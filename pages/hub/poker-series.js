@@ -16,7 +16,8 @@ import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMe
 import PnmImageHeader from '../../src/components/poker-near-me/PnmImageHeader';
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
-import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
+const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
+import { etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import useVenueRealtime from '../../src/hooks/useVenueRealtime';
 import { resolveEntityCoordinates, haversineDistance } from '../../src/lib/geoUtils';
@@ -425,13 +426,9 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
     const menuConfig = getMenuConfig('events');
     // ─── Fetch series data ───
     const fetcher = async (url) => {
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
-        let payload = null;
-        try { payload = await response.json(); } catch { /* handled below */ }
-        if (!response.ok || payload?.success === false) {
-            const error = new Error(payload?.error || `Series directory returned ${response.status}`);
-            error.status = response.status;
-            throw error;
+        const payload = await etagFetchJson(url, { headers: { Accept: 'application/json' } });
+        if (payload?.success === false) {
+            throw new Error(payload?.error || 'Series directory returned an error');
         }
         const data = Array.isArray(payload) ? payload : payload?.data;
         if (!Array.isArray(data)) throw new Error('Series directory returned an invalid payload');
@@ -1207,9 +1204,13 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
                                                         {typeInfo.label}
                                                     </span>
                                                 )}
-                                                {evtCount > 0 && (
+                                                {evtCount > 0 ? (
                                                     <span className="tour-region-tag tour-region-tag--count">
                                                         {evtCount} Events
+                                                    </span>
+                                                ) : (
+                                                    <span className="tour-region-tag" data-testid="series-schedule-pending-badge">
+                                                        Schedule Pending
                                                     </span>
                                                 )}
                                                 {series.main_event_buyin && (

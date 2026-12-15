@@ -395,8 +395,12 @@ export async function getServerSideProps({ req, res } = {}) {
           if (!resp.ok) return [];
           const json = await resp.json();
           const rows = Array.isArray(json?.tournaments) ? json.tournaments : [];
+          const vmMap = json?.venueMeta && typeof json.venueMeta === 'object' ? json.venueMeta : null;
           return rows
-            .map((r) => pickSsrWeekendTournament(r, day, date))
+            .map((r) => {
+              const vm = vmMap && r?.venue_id != null ? vmMap[String(r.venue_id)] : null;
+              return pickSsrWeekendTournament(vm ? { ...r, logo_url: r.logo_url || vm.logo || null } : r, day, date);
+            })
             .filter(Boolean)
             .slice(0, 12);
         } finally {

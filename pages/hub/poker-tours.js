@@ -23,6 +23,7 @@ import { normalizeJsonLdGraph } from '../../src/components/seo/SEOHead';
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
 import { serializePokerJsonLd } from '../../src/lib/poker-near-me/structuredData';
 import { tourCanonical } from '../../src/lib/seo/tourPageSeo';
+import { etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 
 const POKER_TOURS_FAQS = [
     {
@@ -123,10 +124,8 @@ export default function PokerToursPage({ initialTours = [], houseSeries = [] }) 
     const [loading, setLoading] = useState(false);
     
     const fetcher = async (url) => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Tours API returned ${res.status}`);
-        const d = await res.json();
-        return d.data || d;
+        const d = await etagFetchJson(url);
+        return d?.data || d;
     };
     const { data: liveTours, error: swrError, mutate: refreshTours } = useSWR('/api/poker/tours?include_series=true&limit=100&traveling_only=true', fetcher, {
         fallbackData: initialTours,

@@ -875,7 +875,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   // Keep active non-default filters shareable in the URL bar without clobbering unknown params
   useEffect(() => {
     if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-    const OWNED_KEYS = ['dateRange', 'eventType', 'gameType', 'buyInTier', 'minGuaranteed', 'sort', 'q'];
+    const OWNED_KEYS = ['dateRange', 'eventType', 'gameType', 'buyInTier', 'minGuaranteed', 'sort', 'q', 'day', 'view', 'state'];
     const currentQuery = router.query || {};
     const nextQuery = {};
     Object.keys(currentQuery).forEach((k) => {
@@ -888,12 +888,15 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (minGuaranteed) nextQuery.minGuaranteed = minGuaranteed;
     if (sortBy && sortBy !== 'date') nextQuery.sort = sortBy;
     if (deferredSearchQuery) nextQuery.q = deferredSearchQuery;
+    if (dayOfWeek && dayOfWeek !== 'all') nextQuery.day = dayOfWeek;
+    if (viewMode && viewMode !== 'list') nextQuery.view = viewMode;
+    if (userLocation?.state) nextQuery.state = userLocation.state;
     const changed = OWNED_KEYS.some((k) => String(currentQuery[k] ?? '') !== String(nextQuery[k] ?? ''));
     if (changed) {
       router.replace({ pathname: '/hub/events-calendar', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlHydrated, dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery]);
+  }, [urlHydrated, dateRange, eventType, gameType, buyInTier, minGuaranteed, sortBy, deferredSearchQuery, dayOfWeek, viewMode, userLocation?.state]);
 
   const { data: apiData, error, isLoading: loading, mutate } = useSWR(
     apiUrl,
@@ -1249,7 +1252,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
           ))}
         </div>
         <span className="sr-only" role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap' }}>
-          {loading ? 'Loading Poker Events' : `${totalCount.toLocaleString()} Poker Events Found`}
+          {loading ? 'Loading Poker Events' : `${(dayOfWeek !== 'all' ? dateGroups.totalFiltered : totalCount).toLocaleString()} Poker Events Found`}
         </span>
         <details className="ec-map-filter-disclosure">
           <summary>Filters And Location{activeFilterCount > 0 ? ' (' + activeFilterCount + ')' : ''}</summary>
@@ -2892,6 +2895,17 @@ const styles = `
       background: #ffffff !important;
       color: #0f172a !important;
       box-shadow: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ec-page *,
+    .ec-page *::before,
+    .ec-page *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 `;

@@ -1152,6 +1152,14 @@ async function handler(req, res) {
         'Cache-Control',
         degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
       );
+      res.setHeader(
+        'CDN-Cache-Control',
+        degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
+      );
+      res.setHeader(
+        'Vercel-CDN-Cache-Control',
+        degraded ? 'private, no-store' : 'public, s-maxage=900, stale-while-revalidate=86400',
+      );
       res.setHeader('Vary', 'Accept-Encoding');
       if (compactMode) {
         limited = limited.map((s) => ({

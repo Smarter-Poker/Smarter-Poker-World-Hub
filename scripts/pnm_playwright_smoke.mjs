@@ -83,14 +83,22 @@ async function main() {
   );
   interactions.push({ name: 'compare_rooms_tournaments_toggle', ok: true });
 
-  // 3. Daily Tournaments My Plan tray + Copy Plan Link + Export ICS wiring
+  // 3. Compare Memberships & Rewards + Corridor Planner ICS wiring
+  await desktopPage.waitForSelector('[data-testid="compare-membership-rewards"]', { state: 'attached', timeout: 15000 });
+  await desktopPage.waitForSelector('[data-testid="road-trip-corridor-planner"]', { state: 'attached', timeout: 15000 });
+  await desktopPage.waitForSelector('[data-testid="corridor-export-ics-btn"]', { state: 'attached', timeout: 15000 });
+  interactions.push({ name: 'compare_membership_and_corridor_wiring', ok: true });
+
+  // 4. Daily Tournaments My Plan tray + Save Radar + Offline Plan + Copy Plan Link + Export ICS wiring
   await desktopPage.goto(`${origin}/hub/daily-tournaments`, { waitUntil: 'load', timeout: 30000 });
+  await desktopPage.waitForSelector('[data-testid="daily-save-radar-btn"]', { state: 'visible', timeout: 20000 });
   const planToggle = desktopPage.locator('[data-testid="daily-plan-toggle-btn"]').first();
   await planToggle.waitFor({ state: 'visible', timeout: 20000 });
   await planToggle.click();
   await desktopPage.waitForSelector('[data-testid="daily-session-plan-tray"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-copy-link"]', { state: 'attached', timeout: 10000 });
   await desktopPage.waitForSelector('[data-testid="daily-plan-export-ics"]', { state: 'attached', timeout: 10000 });
+  await desktopPage.waitForSelector('[data-testid="daily-plan-save-offline-btn"]', { state: 'attached', timeout: 10000 });
   interactions.push({ name: 'daily_plan_tray_and_export_wiring', ok: true });
 
   await desktopPage.close();

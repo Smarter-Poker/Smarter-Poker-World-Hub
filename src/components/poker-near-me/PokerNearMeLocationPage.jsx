@@ -181,6 +181,55 @@ function VenueCard({ venue }) {
           </div>
         </div>
       </Link>
+      {(venue.commander_enabled === true || Boolean(venue.commander_venue_id)) && venue.id != null && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            padding: '8px 14px 12px',
+            borderTop: '1px solid rgba(56, 189, 248, 0.2)',
+          }}
+        >
+          <Link
+            href={`/hub/commander/waitlist/${encodeURIComponent(String(venue.id))}`}
+            data-testid="location-commander-waitlist-link"
+            style={{
+              minHeight: '44px',
+              padding: '0 12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              borderRadius: '8px',
+              border: '1px solid rgba(52, 211, 153, 0.45)',
+              background: 'rgba(6, 78, 59, 0.45)',
+              color: '#a7f3d0',
+              fontSize: '12px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Join Waitlist
+          </Link>
+          <Link
+            href={`/hub/commander/check-in/${encodeURIComponent(String(venue.id))}`}
+            style={{
+              minHeight: '44px',
+              padding: '0 12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              borderRadius: '8px',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'rgba(15, 23, 42, 0.85)',
+              color: '#bae6fd',
+              fontSize: '12px',
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            Check-In
+          </Link>
+        </div>
+      )}
     </PokerNearMePanelShell>
   );
 }

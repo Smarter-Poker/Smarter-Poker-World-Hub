@@ -403,6 +403,12 @@
     },
     {
       "source": "/api/poker/daily-tournaments",
+      "missing": [
+        {
+          "type": "query",
+          "key": "_rt"
+        }
+      ],
       "headers": [
         {
           "key": "Cache-Control",

@@ -24,9 +24,11 @@ import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink
 import CalendarSubscribeMenu from '../../../src/components/poker-near-me/CalendarSubscribeMenu';
 import PrintScheduleButton from '../../../src/components/poker-near-me/PrintScheduleButton';
 import VenueOfflineBanner from '../../../src/components/poker-near-me/VenueOfflineBanner';
-import RakeCostCalculator from '../../../src/components/poker-near-me/RakeCostCalculator';
-import RoadTripCorridorPlanner from '../../../src/components/poker-near-me/RoadTripCorridorPlanner';
+const RakeCostCalculator = dynamic(() => import('../../../src/components/poker-near-me/RakeCostCalculator'), { ssr: false });
+const RoadTripCorridorPlanner = dynamic(() => import('../../../src/components/poker-near-me/RoadTripCorridorPlanner'), { ssr: false });
+import dynamic from 'next/dynamic';
 import { fetchVenueOfferings } from '../../../src/lib/poker-near-me/venueOfferings.mjs';
+import { etagFetchJson } from '../../../src/lib/poker-near-me/offlineCache';
 import { trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 import useDistanceUnit from '../../../src/hooks/useDistanceUnit';
 import { formatDistance } from '../../../src/lib/poker-near-me/constants.mjs';
@@ -79,6 +81,7 @@ function pickCompactVenue(v) {
     timezone: v.timezone || null,
     latitude: v.latitude ?? null,
     longitude: v.longitude ?? null,
+    commander_enabled: Boolean(v.commander_enabled || v.commander_venue_id),
     commander_venue_id: v.commander_venue_id || null,
   };
 }
@@ -123,6 +126,8 @@ export default function PokerRoomComparePage({
   const [tourneyCountByVenueId, setTourneyCountByVenueId] = useState({});
   const [offeringsByVenueId, setOfferingsByVenueId] = useState({});
   const [metricsLoading, setMetricsLoading] = useState(false);
+  const [partialFeedWarning, setPartialFeedWarning] = useState(false);
+  const [metricsRetryNonce, setMetricsRetryNonce] = useState(0);
   const [shareCopied, setShareCopied] = useState(false);
   const [userCoords, setUserCoords] = useState(null);
   const [gpsStatus, setGpsStatus] = useState('idle');
@@ -213,19 +218,20 @@ export default function PokerRoomComparePage({
     }
     let cancelled = false;
     setMetricsLoading(true);
+    setPartialFeedWarning(false);
     Promise.all(
       selectedVenues.map(async (v) => {
+        let hadErr = false;
         const [lt, dt, offerings] = await Promise.all([
-          fetch(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}&compact=1`)
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null),
-          fetch(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=50&compact=1`)
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null),
-          fetchVenueOfferings(v.id),
+          etagFetchJson(`/api/poker/live-tables?venue_id=${encodeURIComponent(v.id)}&compact=1`)
+            .catch(() => { hadErr = true; return null; }),
+          etagFetchJson(`/api/poker/daily-tournaments?venue_id=${encodeURIComponent(v.id)}&limit=50&compact=1`)
+            .catch(() => { hadErr = true; return null; }),
+          fetchVenueOfferings(v.id).catch(() => { hadErr = true; return null; }),
         ]);
         return {
           id: v.id,
+          hadErr,
           live: Array.isArray(lt?.venues) ? lt.venues.find((x) => String(x.venue_id) === String(v.id)) || null : null,
           tournaments: Array.isArray(dt?.tournaments) ? dt.tournaments : [],
           offerings: offerings || null,
@@ -236,18 +242,21 @@ export default function PokerRoomComparePage({
       const nextLive = {};
       const nextT = {};
       const nextOff = {};
+      let anyErr = false;
       for (const r of results) {
+        if (r.hadErr) anyErr = true;
         nextLive[r.id] = r.live;
         nextT[r.id] = r.tournaments;
         nextOff[r.id] = r.offerings;
       }
+      setPartialFeedWarning(anyErr);
       setLiveByVenueId(nextLive);
       setTourneyCountByVenueId(nextT);
       setOfferingsByVenueId(nextOff);
       setMetricsLoading(false);
     });
     return () => { cancelled = true; };
-  }, [selectedVenues]);
+  }, [selectedVenues, metricsRetryNonce]);
 
   useEffect(() => {
     const onDocClick = (e) => {
@@ -277,6 +286,9 @@ export default function PokerRoomComparePage({
     const query = {};
     if (ids) query.venues = ids;
     if (nextMode === 'tournaments') query.mode = 'tournaments';
+    for (const k of ['corridorFrom', 'corridorTo', 'corridorDetour']) {
+      if (router.query?.[k]) query[k] = router.query[k];
+    }
     router.replace({ pathname: '/hub/poker-near-me/compare', query }, undefined, { shallow: true });
   };
 
@@ -533,6 +545,18 @@ export default function PokerRoomComparePage({
               entityLabel="Room Comparison Directory"
               onRetry={() => typeof window !== 'undefined' && window.location.reload()}
             />
+          )}
+          {partialFeedWarning && (
+            <div className="pnm-cmp-notice" role="status" data-testid="compare-partial-feed-warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span>Some Live Table Or Schedule Feeds Timed Out. Showing Available Data.</span>
+              <button
+                type="button"
+                onClick={() => setMetricsRetryNonce((n) => n + 1)}
+                style={{ minHeight: '44px', padding: '0 14px', borderRadius: '8px', border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(15,23,42,0.85)', color: '#7dd3fc', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Retry Live Data
+              </button>
+            </div>
           )}
           {hadUnknownParam && (
             <div className="pnm-cmp-notice" role="status">
@@ -812,8 +836,33 @@ export default function PokerRoomComparePage({
                             ) : (
                               'Check Room Desk For Comp Program'
                             )}
+                            {(v.commander_enabled || v.commander_venue_id) && (
+                              <span style={{ display: 'inline-flex', gap: '10px', marginLeft: '8px', flexWrap: 'wrap' }}>
+                                <Link
+                                  href={`/hub/commander/waitlist/${encodeURIComponent(String(v.id))}`}
+                                  data-testid="compare-commander-waitlist-link"
+                                  style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+                                >
+                                  Join Waitlist
+                                </Link>
+                                <Link
+                                  href={`/hub/commander/check-in/${encodeURIComponent(String(v.id))}`}
+                                  style={{ color: '#bae6fd', fontWeight: 700, textDecoration: 'underline' }}
+                                >
+                                  Check-In
+                                </Link>
+                              </span>
+                            )}
                           </dd>
                         </div>
+                        {tourneys.some((t) => Number(t.fee_pct) > 0) && (
+                          <div className="pnm-cmp-metric-row" data-testid="compare-fee-pct">
+                            <dt>Lowest Tournament Fee</dt>
+                            <dd>
+                              {Math.min(...tourneys.filter((t) => Number(t.fee_pct) > 0).map((t) => Number(t.fee_pct))).toFixed(1)}% House Fee
+                            </dd>
+                          </div>
+                        )}
                       </dl>
                       {compareMode === 'tournaments' && (
                         <div
