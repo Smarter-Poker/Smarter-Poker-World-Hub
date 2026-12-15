@@ -34,20 +34,23 @@ function hashString(input) {
   return hash >>> 0;
 }
 
+export const SPOT_CACHE_TTL_MS = 15 * 60 * 1000;
+const TOP_CANDIDATE_BATCH_SIZE = 5;
+let _spotCache = null; // { dateCST, at, payload }
+let _spotInFlight = null;
+
+function rankRendezvousItems(dateCST, items, keyFn) {
+  return [...items]
+    .map((item) => {
+      const key = String(keyFn(item) || '');
+      return { item, key, weight: hashString(`${dateCST}:${key}`) };
+    })
+    .sort((a, b) => (b.weight - a.weight) || a.key.localeCompare(b.key))
+    .map((entry) => entry.item);
+}
+
 function selectRendezvousItem(dateCST, items, keyFn) {
-  let best = null;
-  let bestWeight = -1;
-  let bestKey = '';
-  for (const item of items) {
-    const key = String(keyFn(item) || '');
-    const weight = hashString(`${dateCST}:${key}`);
-    if (weight > bestWeight || (weight === bestWeight && key < bestKey)) {
-      bestWeight = weight;
-      best = item;
-      bestKey = key;
-    }
-  }
-  return best;
+  return rankRendezvousItems(dateCST, items, keyFn)[0] || null;
 }
 
 function parseBoardCards(rawBoard) {
@@ -174,38 +177,79 @@ export default async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
 
     const dateCST = getTodayCST();
+    const now = Date.now();
+    if (_spotCache && _spotCache.dateCST === dateCST && (now - _spotCache.at) < SPOT_CACHE_TTL_MS) {
+      res.setHeader('X-Spot-Cache', 'HIT');
+      res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+      if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
+      return res.status(200).json(_spotCache.payload);
+    }
+
     let payload = null;
     let usedFallback = false;
 
-    try {
+    const loadDailySpot = async () => {
       const supabase = getSupabase();
-      const { data, error } = await supabase
+      // Step 1: Fetch lightweight id + scenario_hash only (~10 KB instead of 40+ MB of full JSONB)
+      const { data: metaRows, error: metaError } = await supabase
         .from('solved_spots_gold')
-        .select('id, game_type, stack_depth, street, scenario_hash, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+        .select('id, scenario_hash')
         .eq('quality_status', 'validated')
         .like('scenario_hash', 'v31:%')
         .order('scenario_hash', { ascending: true })
         .limit(200);
 
-      if (error) {
-        reportApiError(error, req);
-        console.warn('[SpotOfTheDay] Solver store query failed:', error?.message || error);
-      } else if (Array.isArray(data) && data.length > 0) {
-        const validatedPool = data.filter((row) => {
-          if (!row?.id) return false;
-          const read = readPioV31Spot(row);
-          return Boolean(
-            read.ok
-            && Array.isArray(read.spot?.servingBlockers)
-            && read.spot.servingBlockers.length === 0,
-          );
-        });
-        if (validatedPool.length > 0) {
-          const chosen = selectRendezvousItem(dateCST, validatedPool, (row) => row.scenario_hash || row.id);
-          if (chosen) {
-            payload = formatSpotPayload(dateCST, chosen);
-          }
+      if (metaError) {
+        reportApiError(metaError, req);
+        console.warn('[SpotOfTheDay] Solver metadata query failed:', metaError?.message || metaError);
+        return null;
+      }
+      if (!Array.isArray(metaRows) || metaRows.length === 0) return null;
+
+      // Step 2: Deterministic Rendezvous (HRW) ranking on lightweight metadata
+      const ranked = rankRendezvousItems(dateCST, metaRows.filter((r) => r?.id), (r) => r.scenario_hash || r.id);
+      if (ranked.length === 0) return null;
+
+      // Step 3: Hydrate full strategy_matrix_v2 only for the top ranked candidates
+      const topBatch = ranked.slice(0, TOP_CANDIDATE_BATCH_SIZE);
+      const topIds = topBatch.map((r) => r.id);
+      const { data: fullRows, error: fullError } = await supabase
+        .from('solved_spots_gold')
+        .select('id, game_type, stack_depth, street, scenario_hash, strategy_matrix_v2, solver_version, solver_binary_checksum, machine_id, pipeline_commit, manifest_version, manifest_checksum, source_artifact_checksum, quality_status, audited_at')
+        .in('id', topIds);
+
+      if (fullError) {
+        reportApiError(fullError, req);
+        console.warn('[SpotOfTheDay] Solver hydration query failed:', fullError?.message || fullError);
+        return null;
+      }
+
+      const byId = new Map((fullRows || []).map((row) => [row.id, row]));
+      for (const candidate of topBatch) {
+        const row = byId.get(candidate.id);
+        if (!row) continue;
+        const read = readPioV31Spot(row);
+        if (
+          read.ok
+          && Array.isArray(read.spot?.servingBlockers)
+          && read.spot.servingBlockers.length === 0
+        ) {
+          return formatSpotPayload(dateCST, row);
         }
+      }
+      return null;
+    };
+
+    try {
+      if (!_spotInFlight || _spotInFlight.dateCST !== dateCST) {
+        const promise = loadDailySpot().finally(() => {
+          if (_spotInFlight?.promise === promise) _spotInFlight = null;
+        });
+        _spotInFlight = { dateCST, promise };
+      }
+      payload = await _spotInFlight.promise;
+      if (payload) {
+        _spotCache = { dateCST, at: Date.now(), payload };
       }
     } catch (dbErr) {
       reportApiError(dbErr, req);
@@ -217,6 +261,7 @@ export default async function handler(req, res) {
       payload = buildFallbackPayload(dateCST);
     }
 
+    res.setHeader('X-Spot-Cache', 'MISS');
     res.setHeader(
       'Cache-Control',
       usedFallback
