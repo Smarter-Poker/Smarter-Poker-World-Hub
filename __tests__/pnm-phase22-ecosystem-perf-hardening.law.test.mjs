@@ -52,6 +52,9 @@ test('Phase 22 Law 2: daily-tournaments and events-calendar APIs enforce routeCa
     assert.match(dtApi, /Math\.abs\(Date\.now\(\)\s*-\s*cached\.time\)\s*<\s*DT_CACHE_TTL_MS/, 'daily-tournaments routeCache must use clock-safe Math.abs TTL check');
     assert.match(dtApi, /buildTournamentQuery\('all'\),\s*\{\s*concurrency:\s*4\s*\}/, 'daily-tournaments day=all must paginate PostgREST concurrently');
     assert.match(dtApi, /commander_enabled:\s*Boolean\(t\.commander_enabled\)/, 'daily-tournaments must project commander_enabled');
+    assert.match(dtApi, /const venueMeta = \{\};/, 'daily-tournaments must deduplicate venue slug and coordinates into venueMeta to stay under 2.5MB');
+    const dtPage = read('pages/hub/daily-tournaments.js');
+    assert.match(dtPage, /d\.venueMeta\[String\(row\.venue_id\)\]/, 'daily-tournaments page must hydrate venue_slug/lat/lng from payload.venueMeta');
 
     assert.match(ecApi, /'north',\s*'south',\s*'east',\s*'west'/, 'events-calendar KNOWN_EC_KEYS must include map bbox keys');
     assert.match(ecApi, /query\.gte\('event_date',\s*rangeStartKey\)\.lte\('event_date',\s*rangeEndKey\)/, 'events-calendar dated daily query must bound event_date in SQL');
