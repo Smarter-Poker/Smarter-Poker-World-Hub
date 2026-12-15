@@ -21,9 +21,9 @@ test('Phase 25 Law 1: events-calendar pushes SQL date bounds onto series queries
   assert.match(ec, /const sortMinByEvent = new WeakMap\(\);/, 'sort comparator must precompute start_time minutes once per event');
 });
 
-test('Phase 25 Law 2: daily-tournaments compact mode strips Unknown venueType and duplicate source_url; live-tables countsOnly emits Edge CDN headers while full live-tables stays private no-store', () => {
+test('Phase 25 Law 2: daily-tournaments compact mode strips Unknown venueType while preserving source_url; live-tables countsOnly emits Edge CDN headers while full live-tables stays private no-store', () => {
   const dt = read('pages/api/poker/daily-tournaments.js');
-  assert.match(dt, /source_url: t\.source_url && t\.source_url !== t\.pokerAtlasUrl \? t\.source_url : null/, 'compact mode must omit duplicate source_url');
+  assert.match(dt, /source_url: t\.source_url \?\? null/, 'compact mode must preserve source_url per Phase 18 contract');
   assert.match(dt, /venueType: t\.venueType && t\.venueType !== 'Unknown' \? t\.venueType : null/, 'compact mode must omit placeholder Unknown venueType');
 
   const lt = read('pages/api/poker/live-tables.js');

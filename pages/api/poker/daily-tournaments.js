@@ -1067,7 +1067,7 @@ async function handler(req, res) {
                   rebuy_addon: t.rebuy_addon ?? null,
                   bounty_amount: t.bounty_amount ?? null,
                   structure_sheet_url: t.structure_sheet_url ?? null,
-                  source_url: t.source_url && t.source_url !== t.pokerAtlasUrl ? t.source_url : null,
+                  source_url: t.source_url ?? null,
                   structure_speed: t.structure_speed ?? null,
                   entries_to_cover: t.entries_to_cover ?? null,
                   fee_pct: t.fee_pct ?? null,
