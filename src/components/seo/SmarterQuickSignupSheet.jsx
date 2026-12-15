@@ -11,7 +11,7 @@ import {
   beginOAuthAttribution,
   withAttributionNonce,
 } from '../../lib/acquisition/firstTouch.mjs';
-import { validateSignupEmail } from '../../lib/acquisition/emailValidation.mjs';
+import { validateSignupEmail, needsEmailRepair } from '../../lib/acquisition/emailValidation.mjs';
 import styles from './SmarterSeoKit.module.css';
 
 const PLATFORM_COUNTS_TTL_MS = 5 * 60 * 1000;
@@ -295,9 +295,10 @@ export default function SmarterQuickSignupSheet() {
     e.preventDefault();
     const trimmed = inlineEmail.trim().toLowerCase();
     if (trimmed) {
+      const repair = needsEmailRepair(trimmed);
       const emailCheck = validateSignupEmail(trimmed);
-      if (!emailCheck.valid) {
-        setOauthError(emailCheck.error || 'Please Enter A Valid Email Address Or Leave Blank To Continue.');
+      if (repair.needsRepair || !emailCheck.valid) {
+        setOauthError(repair.error || emailCheck.error || 'Please Enter A Valid Email Address Or Leave Blank To Continue.');
         return;
       }
     }

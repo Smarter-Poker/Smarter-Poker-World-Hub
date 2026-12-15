@@ -81,3 +81,14 @@ export function validateSignupEmail(raw) {
   }
   return { valid: true, email, suggestion: null, error: null };
 }
+
+export function needsEmailRepair(raw) {
+  const email = String(raw || '').trim().toLowerCase();
+  if (!email) return { needsRepair: false, suggestion: null };
+  const check = validateSignupEmail(email);
+  return {
+    needsRepair: !check.valid,
+    suggestion: check.suggestion,
+    error: check.error,
+  };
+}

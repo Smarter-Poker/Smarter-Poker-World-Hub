@@ -1673,6 +1673,8 @@ import './pnm-phase23-cdn-payload-player-loop.law.test.mjs';
 import './world-hub-phase24-kings-club-invites-and-cro-hardening.law.test.mjs';
 // Phase 25: KINGS CLUB invite email Array-to fix, 72h reminder, 24h auto-invite, owner conversion alert, and /embed/series-2027 widget.
 import './world-hub-phase25-kings-email-embed-cro.law.test.mjs';
+// Phase 26: Dynamic city tournament CTR & lowest-buy-in FAQPage, /api/og/poker-iq share card, GOAT quiz SMS/share CTA, and admin KINGS CLUB invite funnel.
+import './world-hub-phase26-ctr-og-admin-hardening.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';

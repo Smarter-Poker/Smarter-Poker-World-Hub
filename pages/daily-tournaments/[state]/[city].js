@@ -191,8 +191,18 @@ export default function CityDailyTournamentsPage({
   const mdUrl = `${canonicalPath}.md`;
   const chatGptPromptUrl = `https://chatgpt.com/?q=${encodeURIComponent(`Summarize tonight's best daily poker tournaments in ${cityName}, ${stateMeta.name} from ${canonicalUrl}`)}`;
 
-  const pageTitle = `${cityName}, ${stateMeta.code} Daily Poker Tournaments`;
-  const pageDescription = `Live ${cityName}, ${stateMeta.name} daily and nightly poker tournament schedules across ${venueCount} active venues with buy-ins, guarantees, start times, and calendar feeds.`;
+  const numericBuyIns = tournaments.map((t) => Number(t.buyIn || 0)).filter((b) => Number.isFinite(b) && b > 0);
+  const lowestBuyIn = numericBuyIns.length > 0 ? Math.min(...numericBuyIns) : 0;
+  const topVenueNames = [...new Set(tournaments.map((t) => t.venueName).filter(Boolean))].slice(0, 4);
+
+  const pageTitle =
+    tournaments.length > 0 && lowestBuyIn > 0
+      ? `${cityName}, ${stateMeta.code} Daily Poker Tournaments: ${tournaments.length} Games From $${lowestBuyIn.toLocaleString('en-US')}`
+      : `${cityName}, ${stateMeta.code} Daily Poker Tournaments`;
+  const pageDescription =
+    tournaments.length > 0 && lowestBuyIn > 0
+      ? `${tournaments.length} live ${cityName}, ${stateMeta.name} daily and nightly poker tournaments starting from $${lowestBuyIn.toLocaleString('en-US')} across ${venueCount} active venues with guarantees, start times, and calendar feeds.`
+      : `Live ${cityName}, ${stateMeta.name} daily and nightly poker tournament schedules across ${venueCount} active venues with buy-ins, guarantees, start times, and calendar feeds.`;
 
   const jsonLd = [
     {
@@ -256,6 +266,18 @@ export default function CityDailyTournamentsPage({
             text: `Yes. Use the free iCalendar (.ics) feed on this page to add ${cityName}, ${stateMeta.name} nightly poker tournaments directly to Apple Calendar or Google Calendar.`,
           },
         },
+        ...(lowestBuyIn > 0
+          ? [
+              {
+                '@type': 'Question',
+                name: `What Is The Lowest Buy-In Daily Poker Tournament In ${cityName}, ${stateMeta.name}?`,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: `Verified daily poker tournaments in ${cityName}, ${stateMeta.name} start from $${lowestBuyIn.toLocaleString('en-US')}${topVenueNames.length > 0 ? ` across active rooms including ${topVenueNames.join(', ')}` : ''}.`,
+                },
+              },
+            ]
+          : []),
       ],
     },
   ];
