@@ -614,6 +614,11 @@ function SeriesSummary({ series }) {
     <section className="series-summary" aria-label="Series Summary">
       <h1>{(typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name}</h1>
       {factKernel && <p className="series-aeo-kernel">{factKernel}</p>}
+      <SmarterScheduleAlertBar
+        variant="series"
+        label={(typeof seriesHeading === 'function' ? seriesHeading(series) : '') || series.name}
+        redirectPath={`/hub/series/${encodeURIComponent(String(series.id || ''))}`}
+      />
       <dl className="stats-grid-dl">
         {place && (
           <div>

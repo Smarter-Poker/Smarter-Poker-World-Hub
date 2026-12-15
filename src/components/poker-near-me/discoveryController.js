@@ -83,14 +83,14 @@ export const ROUTE_META = {
     breadcrumb: 'Map',
     title: 'Poker Room Map: Casinos And Card Rooms',
     description:
-      'Explore poker rooms, casinos, card rooms, and live-game locations on an interactive map with location-aware discovery.',
+      'Explore US poker rooms, casinos, card rooms, and live cash-game locations on an interactive map with distance filters and schedules on Smarter.Poker.',
   },
   saved: {
     heading: 'SAVED POKER PLACES',
     breadcrumb: 'Saved',
     title: 'Saved Poker Rooms, Casinos & Card Rooms',
     description:
-      'Return to your saved poker rooms, casinos, card rooms, tours, and series in one private discovery workspace.',
+      'Return to your saved US poker rooms, casinos, card rooms, traveling tours, and upcoming tournament series in one private discovery workspace.',
   },
   'live-games': {
     heading: 'CASH GAMES NEAR ME',
@@ -104,49 +104,49 @@ export const ROUTE_META = {
     breadcrumb: 'Tours',
     title: 'Poker Tours: Circuits And Stops Near You',
     description:
-      'Explore poker tours, traveling circuits, upcoming stops, schedules, and host venues across the live poker network.',
+      'Explore US poker tours, traveling circuits, upcoming stops, buy-in schedules, and host venues across the live poker directory on Smarter.Poker.',
   },
   series: {
     heading: 'POKER SERIES',
     breadcrumb: 'Series',
     title: 'Poker Series - Tournament Series Near You',
     description:
-      'Find current and upcoming poker series, festival schedules, host venues, buy-ins, and guarantees.',
+      'Find current and upcoming US poker series, multi-day festival schedules, host cardrooms, event buy-ins, and guaranteed prize pools on Smarter.Poker.',
   },
   'daily-tournaments': {
     heading: 'DAILY TOURNAMENTS',
     breadcrumb: 'Daily Tournaments',
     title: 'Daily Poker Tournaments Near You',
     description:
-      'Find daily poker tournaments by day, game, buy-in, guarantee, distance, and venue.',
+      'Find daily and nightly US poker tournaments by day of week, game format, buy-in, guaranteed prize pool, distance, and host venue on Smarter.Poker.',
   },
   'events-calendar': {
     heading: 'EVENTS CALENDAR',
     breadcrumb: 'Events Calendar',
     title: 'Poker Events Calendar - Tournaments Near You',
     description:
-      'Browse poker tournaments and live events in a location-aware calendar with clear schedules and venue details.',
+      'Browse live poker tournaments, regional series stops, and special cardroom events in a location-aware calendar with schedules and venue details.',
   },
   more: {
     heading: 'DISCOVERY TOOLS',
     breadcrumb: 'Tools',
     title: 'Poker Discovery Tools: Trends And Alerts',
     description:
-      'Plan poker trips, compare venues, review game trends, configure alerts, and use community discovery tools.',
+      'Plan live poker trips, compare cardroom schedules, review regional game trends, configure custom tournament alerts, and save favorite poker venues.',
   },
   roadtrip: {
     heading: 'POKER ROAD TRIP',
     breadcrumb: 'Road Trip Planner',
     title: 'Poker Road Trip Planner: Rooms On Route',
     description:
-      'Plan a poker road trip and find casinos, card rooms, tournaments, and poker stops along your route.',
+      'Plan a live poker road trip across the United States and discover casinos, card rooms, daily tournaments, and festival stops right along your route.',
   },
   alerts: {
     heading: 'TOURNAMENT ALERTS',
     breadcrumb: 'Alerts',
     title: 'Poker Tournament Alerts - Games Near You',
     description:
-      'Configure location-aware poker tournament and live-game alerts by distance, schedule, and game type.',
+      'Configure location-aware live poker tournament and cash-game alerts filtered by distance, schedule window, buy-in range, and preferred game format.',
   },
 };
 
