@@ -15,6 +15,7 @@
  * prices are immutable and an old subscriber keeps the price they signed up at.
  */
 export const COMMANDER_APP = 'club_commander';
+export const COMMANDER_MEMBER_PLAN_APP = 'club_commander_member_plan';
 export const FIRST_MONTH_CENTS = 100;
 export const COMMANDER_PLANS = Object.freeze({
     home_game: { name: 'Home Game', cents: 4900 },
@@ -119,7 +120,28 @@ export async function ensurePortalConfiguration(stripe) {
     return conf.id;
 }
 
-const ID = { customer: /^cus_[A-Za-z0-9]{6,64}$/, session: /^cs_(live|test)_[A-Za-z0-9]{10,200}$/ };
+const ID = {
+    customer: /^cus_[A-Za-z0-9]{6,64}$/,
+    session: /^cs_(live|test)_[A-Za-z0-9]{10,200}$/,
+    uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+};
+const ALLOWED_RETURN_HOSTS = new Set(['smarter.poker', 'commander.smarter.poker']);
+
+function sanitizeReturnUrl(raw, { requireSessionPlaceholder = false } = {}) {
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (!text || text.length > 1024) return null;
+    if (requireSessionPlaceholder && !text.includes('{CHECKOUT_SESSION_ID}')) return null;
+    const probe = text.replace(/\{CHECKOUT_SESSION_ID\}/g, 'cs_test_placeholder');
+    try {
+        const parsed = new URL(probe);
+        if (parsed.protocol !== 'https:') return null;
+        if (!ALLOWED_RETURN_HOSTS.has(parsed.hostname)) return null;
+        if (parsed.username || parsed.password) return null;
+        return text;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Start a Stripe Checkout for one room's plan.
@@ -193,6 +215,109 @@ export async function createCommanderPortal(stripe, customerId) {
 }
 
 /**
+ * Start a one-time Stripe Checkout Session for a player's club membership
+ * renewal or prorated upgrade, priced by Commander's authoritative quote RPC.
+ */
+export async function createMemberPlanCheckout(stripe, input) {
+    const venueId = Number(input?.venueId);
+    const memberId = String(input?.memberId || '').trim();
+    const planId = String(input?.planId || '').trim();
+    const operationId = String(input?.operationId || '').trim();
+    const planName = String(input?.planName || '').trim().slice(0, 120);
+    const venueName = String(input?.venueName || '').trim().slice(0, 120);
+    const amountCents = Number(input?.amountCents);
+    const promoCode = typeof input?.promoCode === 'string' ? input.promoCode.trim().slice(0, 40) : '';
+    const applyCredit = input?.applyCredit === true;
+
+    if (!Number.isInteger(venueId) || venueId <= 0) return { error: 'Room Required' };
+    if (!ID.uuid.test(memberId)) return { error: 'Member Required' };
+    if (!ID.uuid.test(planId)) return { error: 'Plan Required' };
+    if (!ID.uuid.test(operationId)) return { error: 'Operation Required' };
+    if (!planName) return { error: 'Plan Name Required' };
+    if (!Number.isInteger(amountCents) || amountCents < 50 || amountCents > 5_000_000) {
+        return { error: 'Invalid Checkout Amount' };
+    }
+
+    const defaultSuccess = `${COMMANDER_ORIGIN}/commander/rewards/${venueId}?checkout_session_id={CHECKOUT_SESSION_ID}`;
+    const defaultCancel = `${COMMANDER_ORIGIN}/commander/rewards/${venueId}?checkout=canceled`;
+    const successUrl = input?.successUrl
+        ? sanitizeReturnUrl(input.successUrl, { requireSessionPlaceholder: true })
+        : defaultSuccess;
+    const cancelUrl = input?.cancelUrl
+        ? sanitizeReturnUrl(input.cancelUrl, { requireSessionPlaceholder: false })
+        : defaultCancel;
+    if (!successUrl || !cancelUrl) return { error: 'Invalid Return URL' };
+
+    const meta = {
+        app: COMMANDER_MEMBER_PLAN_APP,
+        venue_id: String(venueId),
+        member_id: memberId,
+        plan_id: planId,
+        plan_name: planName,
+        amount_cents: String(amountCents),
+        promo_code: promoCode,
+        apply_credit: applyCredit ? 'true' : 'false',
+        operation_id: operationId,
+    };
+
+    const params = {
+        mode: 'payment',
+        line_items: [{
+            quantity: 1,
+            price_data: {
+                currency: 'usd',
+                unit_amount: amountCents,
+                product_data: {
+                    name: venueName ? `${venueName} - ${planName}` : planName,
+                    metadata: {
+                        app: COMMANDER_MEMBER_PLAN_APP,
+                        venue_id: String(venueId),
+                        plan_id: planId,
+                    },
+                },
+            },
+        }],
+        client_reference_id: `${venueId}:${memberId}`,
+        metadata: meta,
+        payment_intent_data: { metadata: meta },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        billing_address_collection: 'auto',
+    };
+    if (input?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(input.email).trim())) {
+        params.customer_email = String(input.email).trim();
+    }
+    const session = await stripe.checkout.sessions.create(params, {
+        idempotencyKey: `commander-member-plan-${operationId}`,
+    });
+    return { url: session.url, id: session.id };
+}
+
+/** Read a player membership Checkout Session and verify its Commander metadata. */
+export async function readMemberPlanCheckout(stripe, sessionId) {
+    if (!ID.session.test(String(sessionId || ''))) return { error: 'Bad Session' };
+    const s = await stripe.checkout.sessions.retrieve(sessionId);
+    if (s?.metadata?.app !== COMMANDER_MEMBER_PLAN_APP) return { error: 'Not A Member Plan Session' };
+    return {
+        id: s.id,
+        venue_id: Number(s.metadata.venue_id),
+        member_id: s.metadata.member_id || null,
+        plan_id: s.metadata.plan_id || null,
+        plan_name: s.metadata.plan_name || null,
+        amount_cents: Number(s.metadata.amount_cents),
+        amount_total_cents: s.amount_total ?? null,
+        currency: s.currency || 'usd',
+        promo_code: s.metadata.promo_code || null,
+        apply_credit: s.metadata.apply_credit === 'true',
+        operation_id: s.metadata.operation_id || null,
+        session_status: s.status,
+        payment_status: s.payment_status,
+        payment_intent_id: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id || null,
+        email: s.customer_details?.email || s.customer_email || null,
+    };
+}
+
+/**
  * Is this Stripe event about a Club Commander subscription? Returns the
  * metadata that says so, or null. Checkout sessions and subscriptions carry it
  * directly; invoices carry it on their subscription's details.
@@ -206,7 +331,9 @@ export function commanderEventMetadata(event) {
         o.parent?.subscription_details?.metadata,
         o.lines?.data?.[0]?.metadata,
     ];
-    for (const m of candidates) if (m && m.app === COMMANDER_APP) return m;
+    for (const m of candidates) {
+        if (m && (m.app === COMMANDER_APP || m.app === COMMANDER_MEMBER_PLAN_APP)) return m;
+    }
     return null;
 }
 
@@ -214,7 +341,24 @@ export function commanderEventMetadata(event) {
 export function commanderEventSummary(event) {
     const o = event.data.object;
     const meta = commanderEventMetadata(event) || {};
-    const base = { event_id: event.id, type: event.type, venue_id: meta.venue_id ? Number(meta.venue_id) : null, tier: meta.tier || null };
+    const base = {
+        event_id: event.id,
+        type: event.type,
+        app: meta.app || COMMANDER_APP,
+        venue_id: meta.venue_id ? Number(meta.venue_id) : null,
+        tier: meta.tier || null,
+    };
+    if (meta.app === COMMANDER_MEMBER_PLAN_APP) {
+        base.member_plan = {
+            member_id: meta.member_id || null,
+            plan_id: meta.plan_id || null,
+            plan_name: meta.plan_name || null,
+            amount_cents: meta.amount_cents ? Number(meta.amount_cents) : null,
+            promo_code: meta.promo_code || null,
+            apply_credit: meta.apply_credit === 'true',
+            operation_id: meta.operation_id || null,
+        };
+    }
     if (o.object === 'subscription') return { ...base, subscription: summarizeSubscription(o) };
     if (o.object === 'invoice') {
         return {
@@ -237,8 +381,11 @@ export function commanderEventSummary(event) {
                 id: o.id,
                 status: o.status,
                 payment_status: o.payment_status,
+                amount_total_cents: o.amount_total ?? null,
+                currency: o.currency || null,
                 customer_id: typeof o.customer === 'string' ? o.customer : null,
                 subscription_id: typeof o.subscription === 'string' ? o.subscription : null,
+                payment_intent_id: typeof o.payment_intent === 'string' ? o.payment_intent : null,
                 email: o.customer_details?.email || null,
             },
         };

@@ -1718,6 +1718,7 @@ const COMMANDER_PUBLIC_ALLOW_PATHS = [
   '/api/commander/public/member-prefill',
   '/api/commander/public/member-pass',
   '/api/commander/public/member-pass-wallet',
+  '/api/commander/memberships/mobile-checkout',
 ];
 
 const requireFromTest = createRequire(import.meta.url);
@@ -1902,6 +1903,7 @@ test('C1 runtime: real middleware() permits /commander/prefill, /commander/pass/
     '/api/commander/public/member-prefill?venue=1996',
     '/api/commander/public/member-pass?token=v1.abc.def',
     '/api/commander/public/member-pass-wallet?token=v1.abc.def&format=apple',
+    '/api/commander/memberships/mobile-checkout',
   ];
 
   const geosToAllow = [
