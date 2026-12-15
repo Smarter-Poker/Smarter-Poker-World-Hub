@@ -9,6 +9,7 @@ import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import {
@@ -265,6 +266,21 @@ function buildVenueSeo(venue, routeId, scheduleCount) {
   // what this record carries (venueSeoFacts); live game reports load in the
   // browser, so server copy never promises them.
   description += buildVenueOfferSentence(venue, scheduleCount);
+  if (description.length < 125) {
+    const venueTypeLabel = String(venue.venue_type || '')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .trim();
+    const streetAddr = typeof venue.address === 'string' ? venue.address.trim() : '';
+    if (streetAddr && !description.toLowerCase().includes(streetAddr.toLowerCase())) {
+      description += ` Located At ${streetAddr}.`;
+    }
+    if (description.length < 125) {
+      const stateScope = venue.state ? `In ${String(venue.state).trim().toUpperCase()}` : 'Near You';
+      const typePrefix = venueTypeLabel ? `${venueTypeLabel} Listing: ` : '';
+      description += ` ${typePrefix}Compare Nearby Poker Rooms ${stateScope} And Save Favorite Venues Free.`;
+    }
+  }
 
   return {
     title,
@@ -3103,6 +3119,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
               )}
             </PokerNearMePanelShell>
+
+            <SmarterScheduleAlertBar
+              variant="venue"
+              label={venue.name}
+              redirectPath={`/hub/venues/${encodeURIComponent(String(venue.id || id || ''))}`}
+            />
 
             {/* ============================================ */}
             {/* MAP & DIRECTIONS SECTION                     */}

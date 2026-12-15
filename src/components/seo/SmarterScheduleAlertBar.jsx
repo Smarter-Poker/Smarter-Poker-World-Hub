@@ -7,23 +7,64 @@ export default function SmarterScheduleAlertBar({
   label = '2027 Poker Series',
   redirectPath = '/poker-series/2027',
 }) {
-  const isDaily = variant === 'daily';
-  const unlockKey = isDaily ? 'daily-tournament-alert' : 'series-2027-alert';
-  const source = isDaily ? 'daily-tournaments-alert-bar' : 'series-2027-alert-bar';
-
-  const heading = isDaily
-    ? `Save ${label} Rooms & Get Tonight's Guarantee Alerts Free`
-    : `Get Instant Alert When Official ${label} Dates & Structure PDFs Drop`;
-  const subcopy = isDaily
-    ? 'Bookmark Favorite Nightly Schedules, Sync To Your Calendar, And Track Your Live Bankroll With One Free Account.'
-    : 'Create A Free Account In 10 Seconds To Follow Stops, Save Your 2027 Calendar, And Unlock Free ICM Prep Tools.';
-  const ctaText = isDaily ? 'Save Schedule & Alerts Free' : 'Notify Me When Dates Drop';
+  const presets = {
+    daily: {
+      unlockKey: 'daily-tournament-alert',
+      source: 'daily-tournaments-alert-bar',
+      eyebrow: 'Free Tournament Tracker',
+      heading: `Save ${label} Rooms & Get Tonight's Guarantee Alerts Free`,
+      subcopy: 'Bookmark Favorite Nightly Schedules, Sync To Your Calendar, And Track Your Live Bankroll With One Free Account.',
+      ctaText: 'Save Schedule & Alerts Free',
+    },
+    venue: {
+      unlockKey: 'venue-live-alert',
+      source: 'venue-detail-alert-bar',
+      eyebrow: 'Free Poker Room Alerts',
+      heading: `Follow ${label} For Live Cash Game & Tournament Alerts Free`,
+      subcopy: 'Save This Room, Unlock Live Waitlist Updates & Claim 30 Days Free VIP In 10 Seconds.',
+      ctaText: 'Follow Room Free',
+    },
+    series: {
+      unlockKey: 'series-detail-alert',
+      source: 'series-detail-alert-bar',
+      eyebrow: 'Free Series Tracker',
+      heading: `Track ${label} Events, Structure Updates & Payout Alerts Free`,
+      subcopy: 'Save Favorite Flights To Your Calendar, Follow Series Updates & Unlock 30 Days Free VIP.',
+      ctaText: 'Follow Series Free',
+    },
+    map: {
+      unlockKey: 'pnm-map-alert',
+      source: 'pnm-map-alert-bar',
+      eyebrow: 'Free Poker Near Me Account',
+      heading: `Save Favorite ${label} & Get Live Tournament Alerts Free`,
+      subcopy: 'Bookmark Rooms Near You, Track Tonight Guarantees & Unlock 30 Days Free VIP With One Tap.',
+      ctaText: 'Save Favorite Rooms Free',
+    },
+    icm: {
+      unlockKey: 'icm-spot-save',
+      source: 'icm-calculator-top-bar',
+      eyebrow: 'Free ICM Spot Sync',
+      heading: 'Save Final-Table ICM Spots & Unlock 30 Days Free VIP',
+      subcopy: 'Store Payout Structures, Compare Deal Chops & Practice 100+ Free Poker Academy Spots.',
+      ctaText: 'Save ICM Spot Free',
+    },
+    'series-2027': {
+      unlockKey: 'series-2027-alert',
+      source: 'series-2027-alert-bar',
+      eyebrow: 'Free 2027 Schedule Alerts',
+      heading: `Get Instant Alert When Official ${label} Dates & Structure PDFs Drop`,
+      subcopy: 'Create A Free Account In 10 Seconds To Follow Stops, Save Your 2027 Calendar, And Unlock Free ICM Prep Tools.',
+      ctaText: 'Notify Me When Dates Drop',
+    },
+  };
+  const cfg = presets[variant] || presets['series-2027'];
+  const { unlockKey, source, eyebrow, heading, subcopy, ctaText } = cfg;
 
   const handleClick = () => {
     trackSeoFunnelEvent('seo_local_action_bar_click', { variant, label, redirectPath });
     openQuickSignup({
       unlockKey,
-      eyebrow: isDaily ? 'Free Tournament Tracker' : 'Free 2027 Schedule Alerts',
+      eyebrow,
       title: heading,
       subtitle: subcopy,
       benefits: ['100% Free Forever', '1-Tap Google Or Email Signup', 'Sync Calendar & Bankroll'],

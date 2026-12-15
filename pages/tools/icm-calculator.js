@@ -9,6 +9,7 @@
 import ICMCalculatorPage from '../hub/training/icm-calculator';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
@@ -37,6 +38,15 @@ export async function getServerSideProps({ req, res, query }) {
 export default function ICMCalculatorLander() {
     return (
         <>
+            <div style={{ background: '#070b14', padding: '10px 20px 0' }}>
+                <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+                    <SmarterScheduleAlertBar
+                        variant="icm"
+                        label="Tournament ICM Calculator"
+                        redirectPath="/tools/icm-calculator"
+                    />
+                </div>
+            </div>
             <ICMCalculatorPage />
             <section
                 aria-label="Free Smarter.Poker Account Unlock"

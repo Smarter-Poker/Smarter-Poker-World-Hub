@@ -21,6 +21,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import { datasetSchema } from '../../../src/lib/seo/hubPageSchema';
 import HubPageSummary, { HUB_PAGE_SUMMARIES } from '../../../src/components/seo/HubPageSummary';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { useRouter } from 'next/router';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
@@ -4258,6 +4259,13 @@ export default function PokerNearMePage({ initialDirectory = null }) {
               </p>
               <div className="pnm-main">
                 <div id="main-content" className="pnm-content" ref={contentRef}>
+                  {['map', 'events-calendar', 'venues', 'tournaments'].includes(canonicalSlug) && (
+                    <SmarterScheduleAlertBar
+                      variant="map"
+                      label={canonicalSlug === 'events-calendar' ? 'Poker Events & Schedules' : 'Poker Rooms Near You'}
+                      redirectPath={`/hub/poker-near-me/${canonicalSlug}`}
+                    />
+                  )}
                   {/* Fetch error retry banner — A11Y FIX: this was a clickable <div>,
                       which made the page's primary recovery affordance unreachable by
                       keyboard. aria-live announces the failure without overriding the
