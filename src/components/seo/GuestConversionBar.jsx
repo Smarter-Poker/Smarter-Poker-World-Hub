@@ -23,6 +23,12 @@ function guestBarCopyForPath(path) {
   if (path.startsWith('/learn')) {
     return 'Unlock Full Multi-Position Solver Matrices & Save Guides To Your Study Deck';
   }
+  if (path.startsWith('/daily-tournaments')) {
+    return 'Save Favorite Poker Rooms, Sync Nightly Schedules & Get Guarantee Alerts Free';
+  }
+  if (path.startsWith('/poker-series/2027')) {
+    return 'Get Instant Alerts When Official 2027 Dates & Structure PDFs Drop Free';
+  }
   if (
     path.startsWith('/hub/venues') ||
     path.startsWith('/hub/series') ||
@@ -185,7 +191,18 @@ export default function GuestConversionBar() {
     };
   }, [currentPath]);
 
-  if (routeHidden || signedIn || dismissed) return null;
+  if (routeHidden || signedIn || dismissed) {
+    if (
+      !signedIn &&
+      (currentPath === '/' ||
+        currentPath === '/hub/poker-academy' ||
+        currentPath === '/hub/training/academy' ||
+        currentPath.startsWith('/hub/training/academy/'))
+    ) {
+      return <SmarterGoogleOneTap currentPath={currentPath} signedIn={signedIn} />;
+    }
+    return null;
+  }
 
   const encodedRedirect = encodeURIComponent(currentPath);
   const signupHref = `/auth/signup?redirect=${encodedRedirect}&src=guest-bar`;

@@ -356,3 +356,7 @@ _legacy_sql/
 /__tests__/a-bad-scan-can-be-thrown-away.law.test.mjs
 /__tests__/a-bankroll-upsert-names-its-natural-key.law.test.mjs
 /__tests__/a-city-is-a-city.law.test.mjs
+/__tests__/push-*.test.mjs
+# Offline post-deploy SEO/IndexNow verification scripts (run locally or in CI,
+# never imported by Next.js runtime or build:vercel).
+/scripts/seo/

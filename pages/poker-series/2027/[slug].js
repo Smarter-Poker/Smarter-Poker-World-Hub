@@ -9,6 +9,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -113,6 +114,12 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
           <span>/</span>
           <span style={{ color: '#E2E8F0' }}>{schedule.shortName}</span>
         </nav>
+
+        <SmarterScheduleAlertBar
+          variant="series-2027"
+          label={schedule.shortName}
+          redirectPath={canonicalPath}
+        />
 
         <section
           id="series-2027-summary"

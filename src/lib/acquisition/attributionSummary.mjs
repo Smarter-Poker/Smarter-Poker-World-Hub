@@ -418,9 +418,18 @@ export function summarizeSignupAttribution(users, options = {}) {
 
 function isSyntheticProbeUser(user) {
   const email = cleanLower(user?.email || '');
-  if (email.endsWith('.invalid')) return true;
+  if (email.endsWith('.invalid') || email.endsWith('.local') || email.endsWith('@hydra.bot') || email.endsWith('@smarter.poker')) {
+    return true;
+  }
   const meta = extractUserMeta(user);
-  return meta.is_signup_probe === true || meta.synthetic_probe === true;
+  if (meta.is_signup_probe === true || meta.synthetic_probe === true || meta.signup_probe === true) {
+    return true;
+  }
+  const uname = cleanLower(meta.username || meta.poker_alias || meta.display_name || user?.username || '');
+  if (uname.startsWith('postdeploy') || uname.startsWith('crest_cert_') || uname.startsWith('certpost')) {
+    return true;
+  }
+  return false;
 }
 
 /**

@@ -10,6 +10,7 @@ import Link from 'next/link';
 import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { requireServiceRoleKey } from '../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import {
@@ -288,6 +289,11 @@ export default function CityDailyTournamentsPage({
         </p>
 
         {/* Action & AI Discovery Bar */}
+        <SmarterScheduleAlertBar
+          variant="daily"
+          label={`${cityName}, ${stateMeta.code}`}
+          redirectPath={canonicalPath}
+        />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 22 }}>
           <a
             href={icsUrl}

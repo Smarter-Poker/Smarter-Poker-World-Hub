@@ -598,7 +598,7 @@ export default async function handler(req, res) {
 
           // CRITICAL: Ensure new users receive their welcome diamonds in the actual balance table!
           await grantWelcomeDiamonds();
-          // ── MySpace Tom: Auto-friend + auto-follow Dan Bekavac for every new user ──
+                    // ── MySpace Tom: Auto-friend + auto-follow Dan Bekavac for every new user ──
           const DAN_BEKAVAC_ID = '47965354-0e56-43ef-931c-ddaab82af765';
           if (user_id !== DAN_BEKAVAC_ID) {
           // [2026-07-25] AWAITED, not fire-and-forget: on Vercel the lambda
@@ -626,6 +626,14 @@ export default async function handler(req, res) {
                 console.warn('[ANTIGRAVITY] MySpace Tom auto-connect failed (non-fatal):', e?.message || e);
               }
             })();
+          }
+
+          // Owner alert when a real independent user joins (not via owner link, not in any club)
+          try {
+              const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, { profile: newProfile });
+          } catch (alertErr) {
+              console.warn('[ANTIGRAVITY] Owner independent-signup alert failed (non-fatal):', alertErr?.message || alertErr);
           }
 
           return res.json({
