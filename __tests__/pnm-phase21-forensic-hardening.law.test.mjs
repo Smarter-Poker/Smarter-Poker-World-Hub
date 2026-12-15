@@ -42,7 +42,7 @@ test('Phase 21 Law 5: live-tables API computes filtered_tables from tables_runni
     const src = read('pages/api/poker/live-tables.js');
 
     assert.match(src, /v\.tables_running_total\s*\?\?\s*v\.total_tables_running/, 'dedup_stats.filtered_tables must read tables_running_total');
-    assert.match(src, /if\s*\(!venue && !venueIdParam\)\s*\{\s*\n\s*for\s*\(const cv of commanderBridge\.commanderVenues/, 'Commander nationwide merge must not leak into single-venue ?venue= queries');
+    assert.match(src, /if\s*\(!venue\)\s*\{\s*\n\s*for\s*\(const cv of commanderBridge\.commanderVenues[\s\S]{0,160}venueIdParam && String\(cv\.venue_id\) !== String\(venueIdParam\)/, 'Commander nationwide merge must stay isolated from ?venue= and scoped to matching ?venue_id=');
 });
 
 test('Phase 21 Law 6: daily-tournaments API aligns byTimeSlot guard with effectiveCompactMode ETag and filters home games by minGuaranteed', () => {
