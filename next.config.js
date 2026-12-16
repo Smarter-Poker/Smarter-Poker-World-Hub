@@ -4810,6 +4810,30 @@ const nextConfig = {
           destination: '/daily-tournaments/under-100?format=md',
         },
         {
+          source: '/daily-tournaments/tonight.md',
+          destination: '/daily-tournaments/tonight?format=md',
+        },
+        {
+          source: '/daily-tournaments/plo.md',
+          destination: '/daily-tournaments/plo?format=md',
+        },
+        {
+          source: '/daily-tournaments/guaranteed.md',
+          destination: '/daily-tournaments/guaranteed?format=md',
+        },
+        {
+          source: '/daily-tournaments/seniors.md',
+          destination: '/daily-tournaments/seniors?format=md',
+        },
+        {
+          source: '/club-commander.md',
+          destination: '/club-commander?format=md',
+        },
+        {
+          source: '/club-commander/:slug.md',
+          destination: '/club-commander/:slug?format=md',
+        },
+        {
           source: '/daily-tournaments/:state.md',
           destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
         },

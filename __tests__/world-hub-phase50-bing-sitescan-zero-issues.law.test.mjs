@@ -36,7 +36,7 @@ test('Phase 50 Bing Site Scan Law 2 (SEO050): State rooms, city guides, state da
   assert.match(stateRooms, /title=\{`\$\{stateGuide\.name\} Poker Rooms & Laws \(\$\{stateGuide\.code\}\)`\}/);
 
   const cityGuides = read('pages/poker-rooms/guides/[city].js');
-  assert.match(cityGuides, /Poker Rooms & Casino Guide`\.length <= 52/);
+  assert.match(cityGuides, /if \(full\.length <= 52\) return full;/);
 
   const stateTournaments = read('pages/daily-tournaments/[state].js');
   assert.match(stateTournaments, /if \(full\.length <= 54\) return full;/);

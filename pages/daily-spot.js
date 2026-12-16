@@ -447,6 +447,48 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                   {copiedShare ? 'Copied Shareable Result Grid' : 'Copy Shareable Result Grid'}
                 </button>
                 <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Smarter.Poker Daily GTO Spot #${dayNumber} (${streak || 1}-Day Streak) - ${spot.spotTitle}`)}&url=${encodeURIComponent('https://smarter.poker/daily-spot')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="daily-spot-share-x-link"
+                  style={{
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                    background: '#081828',
+                    color: '#f8fafc',
+                    border: '1px solid rgba(148,163,184,0.45)',
+                    borderRadius: 0,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  Post To X
+                </a>
+                <a
+                  href={`https://www.reddit.com/submit?url=${encodeURIComponent('https://smarter.poker/daily-spot')}&title=${encodeURIComponent(`Smarter.Poker Daily GTO Spot #${dayNumber}: ${spot.spotTitle}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="daily-spot-share-reddit-link"
+                  style={{
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                    background: '#081828',
+                    color: '#f8fafc',
+                    border: '1px solid rgba(148,163,184,0.45)',
+                    borderRadius: 0,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  Share On Reddit
+                </a>
+                <a
                   href={`/api/og/daily-spot?day=${encodeURIComponent(String(dayNumber))}&streak=${encodeURIComponent(String(streak || 1))}&result=solved&category=${encodeURIComponent(String(spot.category || 'GTO'))}`}
                   target="_blank"
                   rel="noopener noreferrer"

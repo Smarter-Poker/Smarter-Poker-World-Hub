@@ -54,10 +54,11 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  return { props: {} };
+  const isEmbed = query?.embed === 'true' || query?.embed === '1';
+  return { props: { isEmbed } };
 }
 
-export default function PreflopRangesEntry() {
+export default function PreflopRangesEntry({ isEmbed = false }) {
   const handlePrintChart = () => {
     trackSeoFunnelEvent('seo_preflop_printable_chart_click', { route: '/tools/preflop-ranges' });
     if (hasActiveSession() && typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -79,6 +80,7 @@ export default function PreflopRangesEntry() {
     <PreflopRangeMatrixHub
       showCitationBox={false}
       unlockGateSlot={
+        isEmbed ? null : (
         <>
           <div
             data-testid="preflop-printable-chart-bar"
@@ -142,6 +144,7 @@ export default function PreflopRangesEntry() {
             canonicalUrl="https://smarter.poker/tools/preflop-ranges"
           />
         </>
+        )
       }
     />
   );
