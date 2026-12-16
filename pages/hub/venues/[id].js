@@ -42,6 +42,7 @@ import {
 import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import { claimReward } from '../../../src/lib/claimReward';
 import { getAuthUser, getAccessToken } from '../../../src/lib/authUtils';
+import { captureInboundPnmReferral } from '../../../src/lib/poker-near-me/attribution';
 import VenueContributions, { VenueScheduleEditor } from '../../../src/components/poker-near-me/VenueContributions';
 import { supabase } from '../../../src/lib/supabase';
 import useTrainingBus from '../../../src/hooks/useTrainingBus';
@@ -1266,6 +1267,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     : (/^\d+$/.test(String(routeId || '')) ? String(routeId) : null);
   const isShowingOfflineCache = !liveVenue && Boolean(offlineFallback?.data);
   const [isNetworkOffline, setIsNetworkOffline] = useState(false);
+
+  useEffect(() => {
+    if (!venue?.id && !id) return;
+    captureInboundPnmReferral({ surface: 'venue_detail', venueId: venue?.id || id });
+  }, [venue?.id, id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -3583,9 +3589,29 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           {Number(at.players_remaining) > 0 ? ` • ${at.players_remaining} Remaining` : ''}
                         </div>
                       </div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
-                        {Number(at.buyin_amount) > 0 ? formatMoney(Number(at.buyin_amount) + Number(at.buyin_fee || 0)) : 'Live'}
-                        {Number(at.guaranteed_pool) > 0 ? ` • ${formatMoney(at.guaranteed_pool)} GTD` : ''}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
+                        <span>
+                          {Number(at.buyin_amount) > 0 ? formatMoney(Number(at.buyin_amount) + Number(at.buyin_fee || 0)) : 'Live'}
+                          {Number(at.guaranteed_pool) > 0 ? ` • ${formatMoney(at.guaranteed_pool)} GTD` : ''}
+                        </span>
+                        {at.id && (
+                          <>
+                            <a
+                              href={`/hub/commander/tournament/${encodeURIComponent(String(at.id))}/register`}
+                              data-testid="venue-commander-prereg-link"
+                              style={{ padding: '6px 12px', minHeight: '44px', display: 'inline-flex', alignItems: 'center', borderRadius: '8px', background: '#0369a1', color: '#ffffff', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}
+                            >
+                              Pre-Register
+                            </a>
+                            <a
+                              href={`/hub/commander/tournament/${encodeURIComponent(String(at.id))}/clock`}
+                              data-testid="venue-commander-clock-link"
+                              style={{ padding: '6px 12px', minHeight: '44px', display: 'inline-flex', alignItems: 'center', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.5)', color: '#e0f2fe', fontSize: '13px', fontWeight: 700, textDecoration: 'none' }}
+                            >
+                              Live Clock
+                            </a>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -4129,6 +4155,17 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                     Join The Waitlist
                   </a>
                   <p className="waitlist-powered-by">Powered By Club Commander</p>
+                </div>
+              </section>
+            )}
+
+            {venue?.commander_enabled && waitlistData.length === 0 && (
+              <section className="waitlist-board-section" data-testid="commander-open-waitlist-cta">
+                <div className="waitlist-join-link" style={{ marginTop: 0 }}>
+                  <a href={'/hub/commander/waitlist/' + id} className="waitlist-join-btn">
+                    Join Live Waitlist (No Wait)
+                  </a>
+                  <p className="waitlist-powered-by">Live Seats Powered By Club Commander</p>
                 </div>
               </section>
             )}

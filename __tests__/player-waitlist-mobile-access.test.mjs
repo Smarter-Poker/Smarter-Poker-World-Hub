@@ -44,6 +44,7 @@ async function mount(t, mockFetch, auth = {token:'fixture'}, visits = []) {
     if (name.endsWith('useCommanderSync')) return { useCommanderSync: (_, cb) => { sync = cb; } };
     if (name.endsWith('/supabase')) return { supabase: { channel: () => channel, removeChannel: () => {} } };
     if (name.endsWith('/authUtils')) return { getAccessToken: () => auth.token };
+    if (name.endsWith('/attribution')) return { captureInboundPnmReferral: () => false };
     if (name.endsWith('/SEOHead')) return () => null;
     if (name.endsWith('/CommanderPageShell')) return ({children}) => children;
     return require(name);

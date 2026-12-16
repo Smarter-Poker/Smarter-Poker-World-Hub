@@ -12,6 +12,7 @@ import { ArrowLeft, Users, MapPin, Loader2, ChevronDown, ChevronUp, X, Globe, Ch
 import { useCommanderSync } from '../../../../src/lib/commander/useCommanderSync';
 import { supabase } from '../../../../src/lib/supabase';
 import { getAccessToken } from '../../../../src/lib/authUtils';
+import { captureInboundPnmReferral } from '../../../../src/lib/poker-near-me/attribution';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 
 function PersonalStatus({ entry }) {
@@ -63,6 +64,11 @@ export default function PlayerWaitlistPage() {
   const [success, setSuccess] = useState(null);
   const [error, setError] = useState(null);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+
+  useEffect(() => {
+    if (!router.isReady || !venueId) return;
+    captureInboundPnmReferral({ surface: 'commander_waitlist', venueId });
+  }, [router.isReady, venueId]);
   const [arrived, setArrived] = useState(false);
   const debounceRef = useRef(null);
   const receiptOwner = useRef(null);

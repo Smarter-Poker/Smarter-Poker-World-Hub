@@ -475,6 +475,33 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
         )}
 
         <div className="ev-meta" style={{ marginTop: 4 }}>
+          {event.is_commander_tournament && event.commander_tournament_id && (
+            <>
+              <Link
+                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/register`}
+                className="ev-venue-link"
+                data-testid="ec-commander-prereg-link"
+              >
+                Pre-Register
+              </Link>
+              <Link
+                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/clock`}
+                className="ev-venue-link"
+                data-testid="ec-commander-clock-link"
+              >
+                Live Clock
+              </Link>
+            </>
+          )}
+          {(event.commander_enabled || event.is_commander_tournament) && event.venue_id != null && /^\d+$/.test(String(event.venue_id)) && (
+            <Link
+              href={`/hub/commander/waitlist/${encodeURIComponent(String(event.venue_id))}`}
+              className="ev-venue-link"
+              data-testid="ec-commander-waitlist-link"
+            >
+              Join Waitlist
+            </Link>
+          )}
           <Link
             href={`/hub/bankroll-manager?view=log-session&category=poker_mtt${event.venue_id != null && /^\d+$/.test(String(event.venue_id)) && Number(event.venue_id) > 0 ? `&venue_id=${encodeURIComponent(String(event.venue_id))}` : ''}${event.venue_name ? `&venue_name=${encodeURIComponent(String(event.venue_name).slice(0, 120))}` : ''}${event.buy_in > 0 ? `&buy_in=${encodeURIComponent(String(Math.round(event.buy_in)))}` : ''}${event.event_name ? `&description=${encodeURIComponent(String(event.event_name).slice(0, 160))}` : ''}${event.game_type ? `&game_type=${encodeURIComponent(String(event.game_type).slice(0, 40))}` : ''}`}
             className="ev-venue-link"
@@ -1210,17 +1237,40 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       numberOfItems: ssrList.length,
       itemListElement: ssrList
         .filter((ev) => ev?.event_name || ev?.tournament_name || ev?.series_name)
-        .map((ev, idx) => ({
-          '@type': 'ListItem',
-          position: idx + 1,
-          item: {
-            '@type': 'SportsEvent',
-            name: ev.event_name || ev.tournament_name || ev.series_name,
-            ...(ev.event_date || ev.start_date ? { startDate: ev.event_date || ev.start_date } : {}),
-            ...(ev.venue_name ? { location: { '@type': 'Place', name: ev.venue_name } } : {}),
-            ...(Number(ev.buy_in) > 0 ? { offers: { '@type': 'Offer', price: Number(ev.buy_in), priceCurrency: 'USD' } } : {}),
-          },
-        })),
+        .map((ev, idx) => {
+          const eventUrl = ev.venue_id
+            ? `https://smarter.poker/hub/venues/${encodeURIComponent(String(ev.venue_id))}`
+            : 'https://smarter.poker/hub/events-calendar';
+          return {
+            '@type': 'ListItem',
+            position: idx + 1,
+            item: {
+              '@type': 'SportsEvent',
+              name: ev.event_name || ev.tournament_name || ev.series_name,
+              url: eventUrl,
+              eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+              eventStatus: 'https://schema.org/EventScheduled',
+              ...(ev.event_date || ev.start_date ? { startDate: ev.event_date || ev.start_date } : {}),
+              ...(ev.venue_name ? {
+                location: {
+                  '@type': 'Place',
+                  name: ev.venue_name,
+                  ...((ev.city || ev.state) ? { address: { '@type': 'PostalAddress', ...(ev.city ? { addressLocality: ev.city } : {}), ...(ev.state ? { addressRegion: ev.state } : {}), addressCountry: 'US' } } : {}),
+                },
+                organizer: { '@type': 'Organization', name: ev.venue_name, url: eventUrl },
+              } : {}),
+              ...(Number(ev.buy_in) >= 0 && ev.buy_in != null ? {
+                offers: {
+                  '@type': 'Offer',
+                  price: Number(ev.buy_in),
+                  priceCurrency: 'USD',
+                  availability: 'https://schema.org/InStock',
+                  url: eventUrl,
+                },
+              } : {}),
+            },
+          };
+        }),
     };
     const baseGraph = Array.isArray(EVENTS_SCHEMA?.['@graph']) ? EVENTS_SCHEMA['@graph'] : [EVENTS_SCHEMA];
     return { '@context': 'https://schema.org', '@graph': [...baseGraph, itemListNode] };

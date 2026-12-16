@@ -34,6 +34,10 @@ const ALLOWED_EVENTS = new Set([
   'calendar_subscribe',
   'claim_click',
   'bankroll_prefill',
+  'embed_referral_visit',
+  'qr_scan_visit',
+  'tournament_prereg_click',
+  'waitlist_join_click',
 ]);
 
 export default async function handler(req, res) {
