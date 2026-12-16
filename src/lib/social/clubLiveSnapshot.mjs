@@ -682,9 +682,8 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
             ? safeQuery(() =>
                   supabase
                       .from('commander_tournaments')
-                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, settings')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, broadcast_to_smarter, settings')
                       .in('venue_id', venueIds.slice(0, 100))
-                      .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
                       .is('settings->>test_batch', null)
                       .in('status', ['running', 'registering', 'registration', 'scheduled', 'paused', 'break', 'hand_for_hand', 'final_table'])
                       .order('scheduled_start', { ascending: true })
@@ -790,7 +789,7 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
 
     const tourneysByVenue = new Map();
     for (const tr of cmdTournaments || []) {
-        if (tr?.settings?.is_test_data === true || tr?.settings?.test_batch != null) continue;
+        if (tr?.broadcast_to_smarter === false || tr?.settings?.is_test_data === true || tr?.settings?.test_batch != null) continue;
         const { settings: _s, ...pubTr } = tr;
         const vid = Number(pubTr.venue_id);
         if (!tourneysByVenue.has(vid)) tourneysByVenue.set(vid, []);
@@ -975,9 +974,8 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_tournaments')
-                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, settings')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, broadcast_to_smarter, settings')
                       .eq('venue_id', venueId)
-                      .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
                       .is('settings->>test_batch', null)
                       .in('status', ['running', 'registering', 'registration', 'scheduled', 'paused', 'break', 'hand_for_hand', 'final_table'])
                       .order('scheduled_start', { ascending: true })
@@ -1033,10 +1031,10 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_games')
-                      .select('id, table_id, is_must_move, parent_game_id, settings, status')
+                      .select('id, table_id, is_must_move, parent_game_id, settings, status, created_at, updated_at')
                       .eq('venue_id', venueId)
                       .in('status', ['waiting', 'running'])
-                      .gte('created_at', twentyFourHoursAgoIso)
+                      .order('created_at', { ascending: false })
                       .limit(100)
               )
             : Promise.resolve([]),
@@ -1053,10 +1051,16 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             : Promise.resolve([]),
     ]);
 
+    const cmdGameFreshCutoffMs = nowMs - LIVE_FLOOR_FRESH_MS;
     const cmdGameById = new Map();
     const cmdGameByTableId = new Map();
     for (const cg of cmdGames || []) {
         if (!cg) continue;
+        const tsRaw = cg.updated_at || cg.created_at;
+        if (tsRaw) {
+            const tsMs = Date.parse(tsRaw);
+            if (Number.isFinite(tsMs) && tsMs < cmdGameFreshCutoffMs) continue;
+        }
         if (cg.id) cmdGameById.set(String(cg.id), cg);
         if (cg.table_id) cmdGameByTableId.set(String(cg.table_id), cg);
     }
@@ -1428,7 +1432,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const checkins24h = uniqueCheckins.size;
 
     const cleanCmdTournaments = (cmdTournaments || [])
-        .filter((tr) => tr?.settings?.is_test_data !== true && tr?.settings?.test_batch == null)
+        .filter((tr) => tr?.broadcast_to_smarter !== false && tr?.settings?.is_test_data !== true && tr?.settings?.test_batch == null)
         .map(({ settings: _s, ...pubTr }) => pubTr);
     const validCmdHighHands = (cmdHighHands || []).filter(
         (hh) => !['voided', 'cancelled', 'rejected'].includes(String(hh?.status || '').toLowerCase())

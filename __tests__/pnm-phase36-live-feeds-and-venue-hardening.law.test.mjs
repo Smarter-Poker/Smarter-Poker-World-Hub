@@ -37,48 +37,45 @@ function createMockSupabase(tableResults) {
   };
 }
 
-test('Phase 36: fetchLiveClubFloorDetail bounds commander_games freshness, filters is_test_data tournaments, and drops voided/cancelled/rejected high hands', async () => {
+test('Phase 36: fetchLiveClubFloorDetail excludes >24h stale commander_games, filters broadcast_to_smarter=false & is_test_data tournaments, and drops voided/cancelled/rejected high hands', async () => {
   const nowIso = new Date().toISOString();
+  const staleIso = '2026-01-01T00:00:00Z';
   const sb = createMockSupabase({
     commander_tournaments: [
-      { id: 't-real', venue_id: 1828, name: 'Daily NLH', status: 'running', buyin_amount: 100, scheduled_start: nowIso, settings: null },
-      { id: 't-test', venue_id: 1828, name: 'QA Test', status: 'running', buyin_amount: 100, scheduled_start: nowIso, settings: { is_test_data: true } },
+      { id: 't-real', venue_id: 1828, name: 'Daily NLH', status: 'running', buyin_amount: 100, scheduled_start: nowIso, broadcast_to_smarter: null, settings: null },
+      { id: 't-private', venue_id: 1828, name: 'Private Event', status: 'running', buyin_amount: 100, scheduled_start: nowIso, broadcast_to_smarter: false, settings: null },
+      { id: 't-test', venue_id: 1828, name: 'QA Test', status: 'running', buyin_amount: 100, scheduled_start: nowIso, broadcast_to_smarter: true, settings: { is_test_data: true } },
     ],
     commander_high_hands: [
       { id: 'hh-ok', venue_id: 1828, player_name: 'Alice Smith', hand_rank: 'Quad Aces', prize_amount: 500, status: 'verified', created_at: nowIso },
       { id: 'hh-void', venue_id: 1828, player_name: 'Bob Jones', hand_rank: 'Royal Flush', prize_amount: 1000, status: 'voided', created_at: nowIso },
       { id: 'hh-cancel', venue_id: 1828, player_name: 'Carol Lee', hand_rank: 'Straight Flush', prize_amount: 250, status: 'cancelled', created_at: nowIso },
     ],
-    commander_games: [],
-    commander_tables: [],
+    commander_games: [
+      { id: 'g-stale', venue_id: 1828, table_id: 'tbl-stale', status: 'running', created_at: staleIso },
+      { id: 'g-fresh', venue_id: 1828, table_id: 'tbl-fresh', status: 'running', created_at: nowIso },
+    ],
+    commander_tables: [
+      { id: 'tbl-stale', venue_id: 1828, table_number: 1, max_seats: 9, status: 'in_use', mode: 'cash', game_type: 'NLH', stakes: '1/2' },
+      { id: 'tbl-fresh', venue_id: 1828, table_number: 2, max_seats: 9, status: 'in_use', mode: 'cash', game_type: 'NLH', stakes: '2/5' },
+    ],
     commander_table_sessions: [],
     commander_waitlist: [],
   });
 
   const detail = await fetchLiveClubFloorDetail(sb, { id: 'sp-1', linked_venue_id: '1828' });
 
-  // commander_games must have a SQL >= created_at freshness filter
-  const gamesQuery = sb.seenFilters.find((f) => f.table === 'commander_games');
-  assert.ok(gamesQuery, 'commander_games must be queried');
-  assert.ok(
-    gamesQuery.filters.some(([op, col]) => op === 'gte' && col === 'created_at'),
-    'commander_games query must enforce 24h created_at freshness cutoff',
-  );
-
-  // commander_tournaments must allow broadcast_to_smarter IS NULL or true
-  const tourneyQuery = sb.seenFilters.find((f) => f.table === 'commander_tournaments');
-  assert.ok(
-    tourneyQuery.filters.some(([op, expr]) => op === 'or' && String(expr).includes('broadcast_to_smarter.is.null')),
-    'commander_tournaments must include broadcast_to_smarter IS NULL',
-  );
+  // Stale (>24h) commander_games row must NOT keep tbl-stale alive
+  assert.deepEqual(detail.games.map((g) => g.id), ['tbl-fresh']);
 
   // Only verified/active high hands survive; voided/cancelled are stripped
   assert.equal(detail.high_hands.length, 1);
   assert.equal(detail.high_hands[0].id, 'hh-ok');
   assert.equal(detail.summary.high_hands_count, 1);
 
-  // Only non-test tournament counts in summary
+  // Null broadcast_to_smarter survives; false & is_test_data=true are excluded
   assert.equal(detail.summary.active_tournaments_count, 1);
+  assert.deepEqual(detail.active_tournaments.map((t) => t.id), ['t-real']);
 });
 
 test('Phase 36: public/venue/[id], embed/daily-tournaments, commander/venues/[id], and daily-tournaments Near-Me-Now hardening', () => {
