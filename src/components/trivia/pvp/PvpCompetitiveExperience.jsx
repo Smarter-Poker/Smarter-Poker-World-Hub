@@ -1536,8 +1536,14 @@ export default function PvpCompetitiveExperience({
                 throw error;
             }
             loadedMatchRef.current = { id: match.id, completedCount: progress.completedCount };
+            if (progress.complete) {
+                // PvP status advances fully answered seats. A restoring device
+                // must not submit over the device that recorded the last answer.
+                await readLatestStatus({ action: 'status' });
+                return;
+            }
             setQuestions(progress.questions);
-            setQuestionIndex(progress.currentIndex >= 0 ? progress.currentIndex : progress.questions.length - 1);
+            setQuestionIndex(progress.currentIndex);
             setSelectedAnswer(null);
             setAnswerState('idle');
             setAnswerError(null);
@@ -1547,15 +1553,15 @@ export default function PvpCompetitiveExperience({
                 state: 'playing',
                 opponent_kind: match.opponent?.isHorse ? 'smarter_horse' : 'human',
             });
-            if (progress.complete) await completeSession(match.id);
         } catch (error) {
+            if (error?.name === 'AbortError') return;
             const current = latestDtoRef.current;
             if (loadingMatchRef.current === request && current?.match?.id === match.id
                 && ACTIVE_SESSION_STATES.has(current.state)) setSessionError(pvpErrorCopy(error));
         } finally {
             if (loadingMatchRef.current === request) loadingMatchRef.current = null;
         }
-    }, [completeSession, serverRun.start]);
+    }, [readLatestStatus, serverRun.start]);
 
     useEffect(() => {
         if (showLobby || !dto?.match || !ACTIVE_SESSION_STATES.has(dto.state) || dto.match.me?.finished) return;
