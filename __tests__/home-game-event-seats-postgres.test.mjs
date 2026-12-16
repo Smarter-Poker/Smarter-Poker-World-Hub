@@ -7,6 +7,7 @@ import test from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const projection = join(root, 'supabase/migrations/20261216182801_home_game_follower_board.sql');
 const migration = join(root, 'supabase/migrations/20261216182800_home_game_event_seats.sql');
 // This definition's exact catalog hash was independently read from the installed
 // database in production. The migration refuses any historical/current drift.
@@ -36,7 +37,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
   const port = await portNumber(); let started = false;
   const args = ['-h','127.0.0.1','-p',String(port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-Atq'];
   const query = sql => execFileSync(tool('psql'), [...args,'-c',sql], { encoding:'utf8', stdio:['ignore','pipe','pipe'] }).trim();
-  const apply = () => execFileSync(tool('psql'), [...args,'-f',migration], { encoding:'utf8', stdio:['ignore','pipe','pipe'] });
+  const apply = (file = projection) => execFileSync(tool('psql'), [...args,'-f',file], { encoding:'utf8', stdio:['ignore','pipe','pipe'] });
   const caller = (id, sql) => query(`SET ROLE authenticated; SET request.jwt.claim.sub='${id}'; ${sql}`);
   try {
     execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
@@ -63,6 +64,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
       INSERT INTO social_page_followers VALUES(1,'${pending}','pending');
       INSERT INTO commander_home_game_tables VALUES(1,'${event}',1,9,'open_for_rsvp'),(2,'${event}',2,9,'open_for_rsvp');
       ${original}`);
+    apply(migration);
     apply();
     const read = id => caller(id,`select hg_board('${group}')`);
     assert.equal(read(pending),'');
