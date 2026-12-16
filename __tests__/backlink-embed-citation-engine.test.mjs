@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { computeValidatedSolvedSpot } from '../src/lib/seo/solvedSpotEngine.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { renderBadgeSvg, escapeXml, BADGE_PRESETS } from '../pages/api/seo/badge.js';
-import { renderEmbedsMarkdown } from '../src/lib/seo/markdownIngestion.mjs';
+import { renderPressKitMarkdown, renderEmbedsMarkdown } from '../src/lib/seo/markdownIngestion.mjs';
 import { renderHubToolMarkdown } from '../pages/api/hub-tool-markdown.js';
 import { buildResearchJsonFeed } from '../pages/api/feeds/research.js';
 import { buildRssFeedXml } from '../pages/feed.xml.js';
@@ -1226,3 +1227,55 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
 });
 
 
+
+test('published dataset and push-fold references resolve directly', async () => {
+  const config = read('next.config.js');
+  const rules = [...config.matchAll(/source: '([^']+)',\s*destination: '([^']+)',\s*permanent: (true|false)/g)]
+    .map(([,source,destination,flag]) => ({source,destination,permanent:flag === 'true'}));
+  for (const [source, destination] of [['/research/open-datasets', '/research'], ['/tools/push-fold-charts', '/tools/push-fold-calculator'], ['/hub/series', '/hub/poker-series']]) {
+    assert.deepEqual(rules.find(rule => rule.source === source), {source, destination, permanent: true});
+    assert.ok(!rules.some(rule => rule.source === destination));
+  }
+});
+
+test('press and connector answers cite the same public products, never staff pages', () => {
+  const markdown = renderPressKitMarkdown();
+  const { publicSources } = getBacklinkOpportunitiesPayload();
+  for (const path of ['/tools', '/hub/club-arena', '/features/club-commander', '/hub/commander']) {
+    const url = 'https://smarter.poker' + path;
+    const source = publicSources.find(s => s.url === url);
+    assert.ok(source);
+    assert.ok(markdown.includes('[' + source.title + '](' + url + ')'));
+    assert.ok(markdown.includes(source.answer));
+  }
+  assert.ok(publicSources.every(s => !s.url.includes('smarter.poker/commander/')));
+});
+
+test('sharing keeps calculator inputs and drops campaign, identity and forged results', async () => {
+  const { spotSuffix, escapeHtml, copySource } = await import('../src/lib/seo/authorityLinkGraph.mjs');
+  const spot = computeValidatedSolvedSpot('pot-odds-calculator', {pot:'100', bet:'50', outs:'8', utm_source:'campaign', email:'private', result:'false'});
+  assert.equal(spotSuffix(spot), '?pot=100&bet=50&outs=8');
+  assert.equal(spotSuffix(null), '');
+  assert.equal(spotSuffix({hasValidatedSpot:false,normalizedQuery:{bad:'1'}}), '');
+  assert.equal(escapeHtml('"A & <B>"'), '&quot;A &amp; &lt;B&gt;&quot;');
+  let written;
+  assert.equal(await copySource('link', {writeText: async text => {written=text;}}), true);
+  assert.equal(written, 'link');
+  assert.equal(await copySource('link', null), false);
+  assert.equal(await copySource('link', {writeText: async () => {throw new Error('denied');}}), false);
+});
+
+test('shared calculators distinguish practice and public tool metadata', () => {
+  for (const [file, route, title] of [
+    ['pages/hub/poker-tools.js', '/tools/poker-odds-calculator', 'Multiway Equity Practice'],
+    ['pages/hub/training/icm-calculator.js', '/tools/icm-calculator', 'Final Table ICM Practice'],
+  ]) {
+    const page = read(file);
+    assert.ok(page.includes("title={router.pathname === '" + route + "'"));
+    assert.ok(page.includes(title));
+    assert.ok(page.includes("description={router.pathname === '" + route + "'"));
+  }
+  const matrix = read('src/components/seo/PreflopRangeMatrixHub.jsx');
+  assert.ok(matrix.includes('const pageTitle = isPositionalRoute ?'));
+  assert.ok(matrix.includes('const pageDesc = isPositionalRoute ?'));
+});

@@ -11,6 +11,7 @@
  * House style: Title Case, zero em dashes.
  */
 import Link from 'next/link';
+import { TOOL_HAND_MATCHUPS } from '../src/content/tools/handMatchups.js';
 import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
@@ -25,6 +26,7 @@ import { COMPARE_PAGES, comparePath } from '../src/content/compare/pages';
 import { PLO_MATCHUP_SPOTS } from '../src/content/tools/ploMatchupSpots.mjs';
 import { PUSH_FOLD_SPOTS } from '../src/content/tools/pushFoldSpots.mjs';
 import { reviewedGameId } from '../src/lib/training/trainingReviewCoverage.mjs';
+import { isFixedFlopGame } from '../src/lib/training/pioV31GameIds.mjs';
 import { TRAINING_LIBRARY } from '../src/data/TRAINING_LIBRARY';
 import { SITE_URL, ORGANIZATION_ID } from '../src/lib/learn/learnSite.js';
 
@@ -56,7 +58,23 @@ const CORE_HUB_LINKS = [
   { href: '/hub/video-library/archive', label: 'Poker Video Library Archive (All Curated Videos)' },
   { href: '/hub/news', label: 'Live Poker News' },
   { href: '/hub/news/archive', label: 'Poker News Archive (All Published Stories)' },
-  { href: '/hub/commander', label: 'Club Commander Room Management' },
+  { href: '/hub/club-arena', label: 'Poker Arena Private Online Clubs' },
+  { href: '/hub/club-arena/help', label: 'Poker Arena Help Center' },
+  { href: '/features/club-commander', label: 'Club Commander For Poker Room Operators' },
+  { href: '/hub/commander', label: 'Club Commander For Players' },
+  { href: '/hub/commander/faq', label: 'Club Commander FAQ' },
+  { href: '/hub/commander/venues', label: 'Live Poker Rooms' },
+  { href: '/hub/commander/tournaments', label: 'Club Commander Tournaments' },
+  { href: '/hub/commander/home-games', label: 'Club Commander Home Games' },
+  { href: '/hub/commander/leagues', label: 'Club Commander Leagues' },
+  { href: '/press', label: 'Press Kit And Product Links' },
+  { href: '/hub/trivia', label: 'Poker Trivia' },
+  { href: '/hub/trivia/endless', label: 'Endless Poker Trivia' },
+  { href: '/hub/trivia/mixed', label: 'Mixed Poker Trivia' },
+  { href: '/hub/trivia/time-attack', label: 'Poker Trivia Time Attack' },
+  { href: '/daily-spot', label: 'Daily Poker Strategy Question' },
+  { href: '/daily-tournaments/california/los-angeles', label: 'Los Angeles Daily Poker Tournaments' },
+  { href: '/daily-tournaments/oklahoma/durant', label: 'Durant Daily Poker Tournaments' },
   { href: '/tools', label: 'All 52 Free Poker Calculators' },
   { href: '/learn', label: 'Poker Strategy Encyclopedia' },
   { href: '/learn/best-poker-players', label: 'Best Poker Players Of All Time' },
@@ -146,42 +164,16 @@ export async function getStaticProps() {
       }))
     ),
   ];
-  const priorityDrillIds = [
-    'bluff-catcher',
-    'cash-002',
-    'mtt-024',
-    'mtt-001',
-    'mtt-004',
-    'mtt-005',
-    'cash-001',
-    'spins-001',
-    'adv-003',
-  ];
-  const seenDrillIds = new Set();
-  const topGtoDrills = [];
-  for (const id of priorityDrillIds) {
-    const match = TRAINING_LIBRARY.find((g) => g.id === id);
-    if (match && reviewedGameId(match.id) && !seenDrillIds.has(match.id)) {
-      seenDrillIds.add(match.id);
-      topGtoDrills.push({
-        href: `/hub/training/drills/${match.id}`,
-        label: `${match.name} (${match.category})`,
-      });
-    }
-  }
-  for (const game of TRAINING_LIBRARY) {
-    if (topGtoDrills.length >= 20) break;
-    if (!reviewedGameId(game.id) || seenDrillIds.has(game.id)) continue;
-    seenDrillIds.add(game.id);
-    topGtoDrills.push({
-      href: `/hub/training/drills/${game.id}`,
-      label: `${game.name} (${game.category})`,
-    });
-  }
+  const topGtoDrills = TRAINING_LIBRARY
+    .filter(game => reviewedGameId(game.id) && isFixedFlopGame(game.id))
+    .map(game => ({ href: `/hub/training/drills/${game.id}`, label: `${game.name} (${game.category})` }));
 
   return {
     props: {
       academyCourses,
+      handMatchups: TOOL_HAND_MATCHUPS.map(item => ({
+        href: item.path, label: `${item.handA} Vs ${item.handB} Equity`,
+      })),
       states: US_POKER_STATES.map((s) => ({ href: stateGuidePath(s.slug), label: `${s.name} (${s.code})` })),
       markets: POKER_MARKET_GUIDES.map((m) => ({ href: marketGuidePath(m.slug), label: `${m.regionName} (${m.stateCode})` })),
       lessons: LESSONS.map((l) => ({ href: `/learn/${l.slug}`, label: l.title })),
@@ -223,7 +215,7 @@ function SitemapSection({ title, items }) {
       >
         {items.map((item) => (
           <li key={item.href} style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-            <Link href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
+            <Link prefetch={false} href={item.href} style={{ color: '#38bdf8', textDecoration: 'none' }}>
               {item.label}
             </Link>
           </li>
@@ -235,6 +227,7 @@ function SitemapSection({ title, items }) {
 
 export default function HtmlSitemapPage({
   academyCourses = [],
+  handMatchups = [],
   states = [],
   markets = [],
   lessons = [],
@@ -322,6 +315,7 @@ export default function HtmlSitemapPage({
         <SitemapSection title="Zero-To-Hero Poker Academy (Free 20-Course Interactive Curriculum)" items={academyCourses} />
         <SitemapSection title="All 50 US States & DC Poker Law & Tax Guides" items={states} />
         <SitemapSection title="US Regional Live Poker Market Guides" items={markets} />
+        <SitemapSection title="Poker Hand Matchup Odds" items={handMatchups} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />
         <SitemapSection title="PLO4, PLO5, PLO6 & PLO8 Matchup Equity Guides" items={ploMatchups} />
         <SitemapSection title="Short-Stack (5BB To 20BB) Nash Push/Fold Charts" items={pushFoldCharts} />

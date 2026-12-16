@@ -11,6 +11,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { publicSources, copySource } from '../src/lib/seo/authorityLinkGraph.mjs';
 import SEOHead from '../src/components/seo/SEOHead';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
@@ -185,13 +186,14 @@ const ARCHIVAL_REGISTRIES = [
 export default function PressKitMediaPage() {
   const [copiedId, setCopiedId] = useState(null);
 
-  const handleCopy = (id, text) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => {
-        setCopiedId(id);
-        setTimeout(() => setCopiedId(null), 2200);
-      });
+  const handleCopy = async (id, text) => {
+    setCopiedId(null);
+    if (!(await copySource(text, navigator.clipboard))) {
+      window.prompt('Copy This Text Manually', text);
+      return;
     }
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(current => current === id ? null : current), 2200);
   };
 
   const canonicalUrl = 'https://smarter.poker/press';
@@ -309,6 +311,20 @@ export default function PressKitMediaPage() {
               Data Verification Methodology
             </Link>
           </div>
+        </section>
+
+        <section aria-labelledby="product-links" style={styles.sectionPlate}>
+          <h2 id="product-links" style={styles.h2}>Official Product Links</h2>
+          {publicSources.map(({ title, url, answer }) => (
+            <article key={url} style={{ marginTop: 16 }}>
+              <a href={url} style={{ color: '#9bdcff', fontWeight: 700 }}>{title}</a>
+              <p style={styles.lead}>{answer}</p>
+              <button type="button" style={styles.copyBtn} aria-label={`Copy Link To ${title}`}
+                onClick={() => handleCopy(url, url)}>
+                {copiedId === url ? 'Copied!' : 'Copy Link'}
+              </button>
+            </article>
+          ))}
         </section>
 
         {/* 2026 Poker Industry Fast Facts Table */}

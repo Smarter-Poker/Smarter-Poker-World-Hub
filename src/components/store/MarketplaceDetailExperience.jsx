@@ -165,7 +165,7 @@ export default function MarketplaceDetailExperience({
       <Head>
         <title>{`${copyTitle}: Smarter.Poker Marketplace`}</title>
         <meta name="description" content={copyDescription} />
-        <link rel="canonical" href={canonicalUrl} />
+        <link key="canonical" rel="canonical" href={canonicalUrl} />
         <meta property="og:type" content={openGraphType} />
         <meta property="og:title" content={`${copyTitle}: Smarter.Poker Marketplace`} />
         <meta property="og:description" content={copyDescription} />

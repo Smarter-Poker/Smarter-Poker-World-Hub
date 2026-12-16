@@ -15,6 +15,7 @@
  * - Privacy-safe anonymized hand sharing + authenticated Blob export (JSON / Text).
  */
 
+import { hubWebPageSchema } from '../../../src/lib/seo/hubPageSchema';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -2876,6 +2877,7 @@ export default function PersonalAssistantReviewPage() {
         title="Review My Play - Personal Assistant"
         description="Review Your Saved Club Arena Hands, Step Through Streets, Keep Private Notes, And Launch Verified Hand Analysis Inside Personal Assistant."
         canonical="/hub/personal-assistant/review"
+        jsonLd={hubWebPageSchema('/hub/personal-assistant/review', 'Review My Play')}
       />
       <PersonalAssistantCopyPolicy />
       <HubPageShell

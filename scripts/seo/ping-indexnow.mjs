@@ -61,9 +61,9 @@ export const WAVE18_DISCOVERY_PATHS = Object.freeze([
   '/tools/plo-matchups/top-plo4-starting-hands',
   '/tools/push-fold/10bb-btn-push-fold',
   '/tools/push-fold/15bb-sb-vs-bb-push-fold',
-  '/hub/training/drills/bluff-catcher',
+  '/hub/training/drills/cash-006',
   '/hub/training/drills/cash-002',
-  '/hub/training/drills/mtt-024',
+  '/hub/training/drills/cash-021',
   // Phase 17 Commercial "Best Free [Category]" Hubs
   '/compare/best-free-poker-odds-calculators',
   '/compare/best-free-poker-icm-calculators',

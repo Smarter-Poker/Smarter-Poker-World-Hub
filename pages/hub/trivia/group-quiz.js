@@ -13,6 +13,7 @@
  *
  * Zero DB writes, zero Diamond mutations, zero window.alert.
  */
+import { hubWebPageSchema } from '../../../src/lib/seo/hubPageSchema';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -520,6 +521,7 @@ export default function GroupQuizPage() {
                     title="Challenge Your Poker Group Mini-Quiz"
                     description="Build And Share A Spoiler-Free 5- Or 10-Question Poker Trivia Quiz Across GTO, ICM, PLO, And Pot Odds With Your Poker Group."
                     canonical="/hub/trivia/group-quiz"
+                    jsonLd={hubWebPageSchema('/hub/trivia/group-quiz', 'Challenge Your Poker Group Mini-Quiz')}
                 />
                 <PageTransition>
                     <div

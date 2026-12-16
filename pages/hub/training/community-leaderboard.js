@@ -195,7 +195,7 @@ export default function CommunityLeaderboardPage() {
     return (
       <>
         {pageHead}
-        <HubPageSummary page="training-community-leaderboard" />
+        <HubPageSummary page="training-community-leaderboard" as="h1" />
       </>
     );
   }

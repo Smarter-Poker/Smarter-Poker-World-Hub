@@ -80,3 +80,22 @@ test('every breadcrumb trail starts at the site root', () => {
     assert.match(read(file), /trail: \[/, `${file} declares its trail`);
   }
 });
+
+test('the server supplies one primary heading before interactive headers mount', () => {
+  for (const file of ['personal-assistant/leaks', 'training/community-leaderboard']) {
+    const page = read('pages/hub/' + file + '.js');
+    assert.match(page.slice(page.indexOf('if (!mounted)'), page.indexOf('if (!mounted)') + 1500), /<HubPageSummary [^>]*as="h1"/);
+    assert.equal(page.match(/<HubPageSummary [^>]*as="h1"/g)?.length, 1);
+  }
+});
+
+test('custom heads replace the default canonical and public page data uses static URLs', () => {
+  for (const file of ['src/components/store/MarketplaceDetailExperience.jsx', 'pages/hub/magazine/table-tent.js']) {
+    assert.match(read(file), /<link key="canonical" rel="canonical" href=\{canonicalUrl\}/);
+  }
+  for (const route of ['personal-assistant/review', 'training/gto-vs-exploitative', 'trivia/group-quiz', 'magazine/table-tent']) {
+    const source = read('pages/hub/' + route + '.js');
+    assert.ok(source.includes("hubWebPageSchema('/hub/" + route + "', '"), route);
+  }
+  assert.match(read('src/components/training/TrainingGameEntry.jsx'), /jsonLd=\{indexable \? jsonLd : undefined\}/);
+});

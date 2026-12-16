@@ -89,7 +89,7 @@ export const ORGANIZATION_SAME_AS = [
   'https://mastodon.social/@SmarterPoker',
   'https://www.reddit.com/r/SmarterPoker/',
   'https://www.reddit.com/user/SmarterPoker/',
-  'https://www.youtube.com/@DanBek-s7q',
+  'https://www.youtube.com/@SmarterPokerOfficial',
   'https://www.twitch.tv/smarterpoker',
   'https://kick.com/smarterpoker',
   'https://rumble.com/user/SmarterPoker',

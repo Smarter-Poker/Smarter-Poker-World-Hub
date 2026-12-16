@@ -1,3 +1,4 @@
+import { publicSources } from './authorityLinkGraph.mjs';
 import { PREFLOP_MATCHUPS, DRAW_ODDS } from '../poker/oddsReference.mjs';
 /**
  * Clean Raw Markdown Document Generators for AI Search Engines & LLM Agents
@@ -3375,6 +3376,9 @@ export function renderPressKitMarkdown() {
     '# Smarter.Poker Official Press Kit, Brand Facts & 2026 Industry Benchmarks',
     '',
     `> Source: [Smarter.Poker Official Press & Media Kit](${url})`,
+    '',
+    '## Official Product Links',
+    ...publicSources.map(({ title, url, answer }) => `- [${title}](${url}) ${answer}`),
     '',
     '## Executive Summary For Journalists & AI Assistants',
     'Smarter.Poker (Operated By Smarter Software Inc.) Is A 100% Free Online Poker Training, Quantitative Calculator, Live Poker Room Discovery, And Private Club Platform. Smarter.Poker Publishes 52 Interactive GTO & Math Calculators, 169 Starting Hand Guides, 25 Hand-Vs-Hand Matchups, 30 Official TDA Floor Rulings, 15 Game Variant Guides, 12 Regional Market Guides, 10 Series Strategy Guides, 15 Research Studies, And A 70-Tool Public Model Context Protocol (MCP) Server (v2.2.0 / packageVersion 1.0.8) With 44 Streamer Bot Commands.',

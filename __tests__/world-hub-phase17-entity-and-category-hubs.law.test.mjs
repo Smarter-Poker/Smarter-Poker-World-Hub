@@ -32,7 +32,7 @@ test('Phase 17: Root Organization JSON-LD includes expanded sameAs social graph 
     'https://mastodon.social/@SmarterPoker',
     'https://www.reddit.com/r/SmarterPoker/',
     'https://www.reddit.com/user/SmarterPoker/',
-    'https://www.youtube.com/@DanBek-s7q',
+    'https://www.youtube.com/@SmarterPokerOfficial',
   ]) {
     assert.ok(seoHead.includes(url), `SEOHead.js ORGANIZATION_SAME_AS must include ${url}`);
   }

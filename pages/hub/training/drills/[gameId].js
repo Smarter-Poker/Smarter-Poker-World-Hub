@@ -1,7 +1,7 @@
 /**
  * PROGRAMMATIC GTO DRILL BRIEFING PAGE (/hub/training/drills/[gameId])
  * ============================================================================
- * 100% indexable SSR briefing page for all 107 canonical TRAINING_LIBRARY
+ * Public SSR briefing page for reviewed fixed-flop TRAINING_LIBRARY
  * games. Emits LearningResource + SoftwareApplication ($0 Offer) +
  * BreadcrumbList + FAQPage JSON-LD, Edge CDN caching via setPublicSeoHtmlCache,
  * #SMARTERDESIGN layout, strict Title Case, zero em/en dashes.
@@ -216,7 +216,7 @@ export async function getServerSideProps({ params, res }) {
 
   const config = getGameConfig(game.id);
   const related = getGamesByCategory(game.category)
-    .filter((item) => item.id !== game.id && reviewedGameId(item.id))
+    .filter((item) => item.id !== game.id && reviewedGameId(item.id) && isFixedFlopGame(item.id))
     .slice(0, 6)
     .map((item) => ({
       id: item.id,
