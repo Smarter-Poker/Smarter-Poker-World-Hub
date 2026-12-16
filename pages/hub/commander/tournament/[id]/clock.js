@@ -211,6 +211,14 @@ export default function TournamentLivePage() {
     return () => clearInterval(timer);
   }, [clockState.isRunning, clockState.deadlineAt]);
 
+  const resolvedVenueId = tournament?.venue_id || tournament?.poker_venues?.id || tournament?.venue?.id || null;
+  const resolvedVenueName = tournament?.poker_venues?.name || tournament?.venue?.name || null;
+
+  useEffect(() => {
+    if (!router.isReady || !resolvedVenueId) return;
+    captureInboundPnmReferral({ surface: 'commander_tournament_clock', venueId: resolvedVenueId });
+  }, [router.isReady, resolvedVenueId]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0B1426] flex items-center justify-center">
@@ -246,8 +254,6 @@ export default function TournamentLivePage() {
     || tournament.guaranteed_pool
     || tournament.guaranteed_prizepool
     || 0;
-  const resolvedVenueId = tournament.venue_id || tournament.poker_venues?.id || tournament.venue?.id || null;
-  const resolvedVenueName = tournament.poker_venues?.name || tournament.venue?.name || null;
   const isRegOpen = (
     ['scheduled', 'registering', 'registration'].includes(tournament.status)
     || tournament.late_reg_open === true
@@ -256,11 +262,6 @@ export default function TournamentLivePage() {
     tournament.status === 'paused'
     || (!clockState.isRunning && tournament.status === 'running')
   );
-
-  useEffect(() => {
-    if (!router.isReady || !resolvedVenueId) return;
-    captureInboundPnmReferral({ surface: 'commander_tournament_clock', venueId: resolvedVenueId });
-  }, [router.isReady, resolvedVenueId]);
 
   return (
     // 2026-07-25 audit fix: CommanderPageShell stays at page level (never inside
