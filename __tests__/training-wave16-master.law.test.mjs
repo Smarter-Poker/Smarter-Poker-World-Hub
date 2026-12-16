@@ -1239,3 +1239,47 @@ test('Law 16: Wave AA Personal Hand Notes UI Wiring & Core Training API Timeout 
     assert.match(src, /res\.status\(503\)/, `${rel} must return 503 on timeout`);
   }
 });
+
+test('Law 17: Wave AB Personal Hand Notes CSV Export, Static Study-Groups Import & 6-API Timeout Sweep', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 17a. CSV export neutralizes spreadsheet formula injection and escapes quotes
+  const csv = core.buildPersonalHandNotesExportCsv([
+    {
+      savedAt: '2026-12-16T00:00:00Z',
+      gameId: 'cash-002',
+      questionId: 'q-99',
+      tag: '#overbluff',
+      note: '=SUM(A1:A2) "quoted" — check back',
+    },
+  ]);
+  const lines = csv.split('\n');
+  assert.equal(lines[0], 'SavedAt,GameId,QuestionId,Tag,Note');
+  assert.match(lines[1], /"'=SUM\(A1:A2\) ""quoted"" - check back"/);
+  assert.doesNotMatch(csv, /\u2014/);
+
+  // 17b. Dashboard exports & searches Personal Hand Notes
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /buildPersonalHandNotesExportCsv/);
+  assert.match(dashSrc, /data-training-hand-notes-export="true"/);
+
+  // 17c. study-groups.js no longer dynamically imports trainingApiUtils
+  const groupsSrc = readText('pages/api/training/study-groups.js');
+  assert.doesNotMatch(groupsSrc, /import\(\s*['"][^'"]*trainingApiUtils/);
+
+  // 17d. 6 more Training APIs enforce withTrainingQueryTimeout + 503 codes
+  const guardedApis = [
+    ['pages/api/training/tournaments.js', 'TRAINING_TOURNAMENTS_TIMEOUT'],
+    ['pages/api/training/pvp-match.js', 'TRAINING_PVP_MATCH_TIMEOUT'],
+    ['pages/api/training/study-groups.js', 'TRAINING_STUDY_GROUPS_TIMEOUT'],
+    ['pages/api/training/replay-hand-drill.js', 'TRAINING_REPLAY_DRILL_TIMEOUT'],
+    ['pages/api/training/tool-records.js', 'TRAINING_TOOL_RECORDS_TIMEOUT'],
+    ['pages/api/training/report-question.js', 'TRAINING_REPORT_QUESTION_TIMEOUT'],
+  ];
+  for (const [rel, code] of guardedApis) {
+    const src = readText(rel);
+    assert.match(src, /withTrainingQueryTimeout/, `${rel} must use withTrainingQueryTimeout`);
+    assert.match(src, new RegExp(code), `${rel} must emit ${code}`);
+    assert.match(src, /res\.status\(503\)/, `${rel} must return 503 on timeout`);
+  }
+});

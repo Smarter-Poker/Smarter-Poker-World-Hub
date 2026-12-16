@@ -29,6 +29,7 @@ import {
   buildAnkiStudyDeckTsv,
   buildCategorySkillRatings,
   buildCoachShareReportCsv,
+  buildPersonalHandNotesExportCsv,
   buildPositionStreetLeakHeatmap,
   buildSpoilerFreeSpotCardUrl,
   buildStreakAndLeakNotificationPayload,
@@ -762,6 +763,7 @@ export default function SessionDashboard() {
 
   const [personalHandNotes, setPersonalHandNotes] = useState([]);
   const [selectedNoteTag, setSelectedNoteTag] = useState('all');
+  const [handNoteSearch, setHandNoteSearch] = useState('');
   useEffect(() => {
     const ownerId = opsUser?.id || null;
     if (!ownerId) {
@@ -772,9 +774,25 @@ export default function SessionDashboard() {
   }, [opsUser?.id]);
 
   const filteredHandNotes = useMemo(() => {
-    if (selectedNoteTag === 'all') return personalHandNotes;
-    return personalHandNotes.filter((n) => n.tag === selectedNoteTag);
-  }, [personalHandNotes, selectedNoteTag]);
+    const q = handNoteSearch.trim().toLowerCase();
+    return personalHandNotes.filter((n) => {
+      if (selectedNoteTag !== 'all' && n.tag !== selectedNoteTag) return false;
+      if (!q) return true;
+      return `${n.gameId || ''} ${n.tag || ''} ${n.note || ''}`.toLowerCase().includes(q);
+    });
+  }, [personalHandNotes, selectedNoteTag, handNoteSearch]);
+
+  const handleExportPersonalNotesCsv = useCallback(() => {
+    if (filteredHandNotes.length === 0 || typeof window === 'undefined') return;
+    const csv = buildPersonalHandNotesExportCsv(filteredHandNotes);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smarter-poker-hand-notes-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [filteredHandNotes]);
 
   const handleDeletePersonalNote = useCallback((noteId) => {
     if (!opsUser?.id) return;
@@ -1433,27 +1451,65 @@ export default function SessionDashboard() {
                       <strong style={{ fontSize: 13, color: '#38bdf8' }}>
                         Personal Hand Notes ({countLabel(filteredHandNotes.length, 'Note', 'Notes')})
                       </strong>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {['all', ...HAND_NOTE_TAGS].map((tag) => (
-                          <button
-                            key={tag}
-                            type="button"
-                            onClick={() => setSelectedNoteTag(tag)}
-                            style={{
-                              padding: '3px 8px',
-                              borderRadius: 6,
-                              border: selectedNoteTag === tag ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
-                              background: selectedNoteTag === tag ? 'rgba(56, 189, 248, 0.18)' : 'rgba(2, 6, 23, 0.5)',
-                              color: selectedNoteTag === tag ? '#f8fafc' : '#94a3b8',
-                              fontSize: 12,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {tag === 'all' ? 'All Tags' : tag}
-                          </button>
-                        ))}
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          type="search"
+                          aria-label="Search Personal Hand Notes"
+                          value={handNoteSearch}
+                          onChange={(e) => setHandNoteSearch(e.target.value)}
+                          placeholder="Search Notes..."
+                          style={{
+                            minHeight: 30,
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(148, 163, 184, 0.3)',
+                            background: '#091322',
+                            color: '#f8fafc',
+                            fontSize: 12,
+                            width: 140,
+                          }}
+                        />
+                        <button
+                          type="button"
+                          data-training-hand-notes-export="true"
+                          disabled={filteredHandNotes.length === 0}
+                          onClick={handleExportPersonalNotesCsv}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: 'rgba(12, 39, 68, 0.7)',
+                            color: '#f8fafc',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: filteredHandNotes.length === 0 ? 'not-allowed' : 'pointer',
+                            opacity: filteredHandNotes.length === 0 ? 0.5 : 1,
+                          }}
+                        >
+                          Export Notes
+                        </button>
                       </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {['all', ...HAND_NOTE_TAGS].map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setSelectedNoteTag(tag)}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            border: selectedNoteTag === tag ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: selectedNoteTag === tag ? 'rgba(56, 189, 248, 0.18)' : 'rgba(2, 6, 23, 0.5)',
+                            color: selectedNoteTag === tag ? '#f8fafc' : '#94a3b8',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {tag === 'all' ? 'All Tags' : tag}
+                        </button>
+                      ))}
                     </div>
                     {filteredHandNotes.length === 0 ? (
                       <span style={{ fontSize: 12, color: '#94a3b8' }}>

@@ -8,7 +8,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 
@@ -104,19 +104,23 @@ export default async function handler(req, res) {
 
       try {
           if (tournamentId) {
-              const [tournamentResult, entriesResult] = await Promise.all([
-                  supabase
-                      .from('training_tournaments')
-                      .select(TOURNAMENT_COLUMNS)
-                      .eq('id', tournamentId)
-                      .maybeSingle(),
-                  supabase
-                      .from('training_tournament_entries')
-                      .select(TOURNAMENT_ENTRY_COLUMNS)
-                      .eq('tournament_id', tournamentId)
-                      .order('score', { ascending: false })
-                      .limit(100)
-              ]);
+              const [tournamentResult, entriesResult] = await withTrainingQueryTimeout(
+                  Promise.all([
+                      supabase
+                          .from('training_tournaments')
+                          .select(TOURNAMENT_COLUMNS)
+                          .eq('id', tournamentId)
+                          .maybeSingle(),
+                      supabase
+                          .from('training_tournament_entries')
+                          .select(TOURNAMENT_ENTRY_COLUMNS)
+                          .eq('tournament_id', tournamentId)
+                          .order('score', { ascending: false })
+                          .limit(100)
+                  ]),
+                  6_500,
+                  'TRAINING_TOURNAMENTS_TIMEOUT',
+              );
 
               if (tournamentResult.error?.code === '22P02' || entriesResult.error?.code === '22P02') {
                   return res.status(404).json({
@@ -171,7 +175,11 @@ export default async function handler(req, res) {
               query = query.eq('status', 'complete');
           }
 
-          const tournamentsResult = await query.limit(20);
+          const tournamentsResult = await withTrainingQueryTimeout(
+              query.limit(20),
+              6_500,
+              'TRAINING_TOURNAMENTS_TIMEOUT',
+          );
           if (tournamentsResult.error) {
               return failTournamentRead(res, 'tournament-list', tournamentsResult.error);
           }
@@ -202,6 +210,13 @@ export default async function handler(req, res) {
               userEntries: entries || []
           });
       } catch (error) {
+          if (error?.code === 'TRAINING_TOURNAMENTS_TIMEOUT') {
+              return res.status(503).json({
+                  success: false,
+                  error: 'Tournament lookup timed out. Please retry shortly.',
+                  code: 'TRAINING_TOURNAMENTS_TIMEOUT',
+              });
+          }
           return failTournamentRead(res, 'unexpected-read', error);
       }
   } catch (err) {

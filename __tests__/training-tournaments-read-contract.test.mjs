@@ -108,6 +108,7 @@ async function loadHandler(client) {
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => value,
       withTiming: () => {},
+      withTrainingQueryTimeout: (promise) => promise,
     },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     // The read rate limit added when the lobby opened to everyone (Dan, 2026-10-12).

@@ -1,6 +1,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 
 let client;
 function db() {
@@ -18,35 +19,18 @@ const clean = (value, max, fallback = '') => {
   return text || fallback;
 };
 
-let _timingModulePromise = null;
-async function applyGroupTiming(res) {
-  const start = Date.now();
-  const apply = () => {
-    if (!res.headersSent && typeof res.setHeader === 'function') {
-      res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-    }
-  };
-  if (typeof res?.json === 'function') {
-    const origJson = res.json.bind(res);
-    res.json = (...args) => {
-      apply();
-      return origJson(...args);
-    };
+function applyGroupTiming(res) {
+  if (typeof withTiming === 'function') {
+    withTiming(res);
   }
-  if (typeof res?.end === 'function') {
-    const origEnd = res.end.bind(res);
-    res.end = (...args) => {
-      apply();
-      return origEnd(...args);
-    };
-    if (!_timingModulePromise) {
-      _timingModulePromise = import('../../../src/utils/trainingApiUtils').catch(() => null);
-    }
-    const mod = await _timingModulePromise;
-    if (mod && typeof mod.withTiming === 'function') {
-      mod.withTiming(res);
-    }
-  }
+}
+
+function sendGroupsTimeout(res) {
+  return res.status(503).json({
+    success: false,
+    code: 'TRAINING_STUDY_GROUPS_TIMEOUT',
+    error: 'Study groups lookup timed out. Please retry shortly.',
+  });
 }
 
 export default async function handler(req, res) {
@@ -68,11 +52,15 @@ export default async function handler(req, res) {
   if (!anonymousRead && !user) return res.status(401).json({ success: false, error: 'Authentication required' });
 
   if (req.method === 'GET') {
-    const { data: groups, error } = await db()
-      .from('training_study_groups')
-      .select('id, owner_id, name, format, stakes, timezone, focus, schedule, level, max_members, created_at')
-      .order('created_at', { ascending: false })
-      .limit(100);
+    const { data: groups, error } = await withTrainingQueryTimeout(
+      db()
+        .from('training_study_groups')
+        .select('id, owner_id, name, format, stakes, timezone, focus, schedule, level, max_members, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      6_500,
+      'TRAINING_STUDY_GROUPS_TIMEOUT',
+    );
     if (error) return res.status(500).json({ success: false, error: 'Study groups could not be loaded' });
     const ids = (groups || []).map((group) => group.id);
     const { data: members, error: memberError } = ids.length
@@ -142,7 +130,8 @@ export default async function handler(req, res) {
   res.setHeader('Allow', 'GET, POST');
   return res.status(405).json({ success: false, error: 'Method not allowed' });
   } catch (err) {
-    console.error('[study-groups] unhandled error:', err?.message || err);
+    if (err?.code === 'TRAINING_STUDY_GROUPS_TIMEOUT') return sendGroupsTimeout(res);
+    console.error('[study-groups]', err?.message);
     return res.status(500).json({ success: false, error: 'Study groups request failed' });
   }
 }

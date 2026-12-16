@@ -23,6 +23,7 @@ import {
   VALID_POSITIONS,
   VALID_STREETS,
   withTiming,
+  withTrainingQueryTimeout,
 } from '../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { getGameById } from '../../../src/data/TRAINING_LIBRARY.js';
@@ -430,7 +431,11 @@ export default async function handler(req, res) {
       sisterQuery = sisterQuery.eq('game_type', requestedGameType);
     }
 
-    const { data: solvedRows, error: solvedErr } = await sisterQuery;
+    const { data: solvedRows, error: solvedErr } = await withTrainingQueryTimeout(
+      sisterQuery,
+      6_500,
+      'TRAINING_REPLAY_DRILL_TIMEOUT',
+    );
     if (solvedErr) {
       reportApiError(solvedErr, req);
       return res.status(503).json({
@@ -465,6 +470,17 @@ export default async function handler(req, res) {
       drillLaunchHref: buildDrillLaunchHref(anchorSpot, targetGameId),
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_REPLAY_DRILL_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_REPLAY_DRILL_TIMEOUT',
+        error: 'Replay hand sister-spot lookup timed out. Please retry shortly.',
+        anchorSpot: null,
+        sisterSpots: [],
+        sisterCount: 0,
+        drillLaunchHref: null,
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({
       success: false,
