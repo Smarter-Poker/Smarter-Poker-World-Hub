@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import styles from './SmarterStarterChecklistBanner.module.css';
 import { useRouter } from 'next/router';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
@@ -100,6 +101,7 @@ export default function SmarterStarterChecklistBanner() {
 
   return (
     <aside
+      className={styles.checklist}
       aria-label="Smarter.Poker 3-Step Starter Checklist"
       data-testid="smarter-starter-checklist"
       style={{
@@ -117,17 +119,6 @@ export default function SmarterStarterChecklistBanner() {
         color: '#f1f5f9',
       }}
     >
-      {/* A fixed onboarding prompt must yield to dialogs, including portals outside the app root. */}
-      <style>{`
-        body:has(dialog[open], [role="dialog"]:not([hidden]):not([aria-hidden="true"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"]))
-          [data-testid="smarter-starter-checklist"] { display: none; }
-        [data-testid="smarter-starter-checklist"] :is(button, a) {
-          font-family: system-ui, sans-serif;
-          min-width: 44px;
-          min-height: 44px;
-          box-sizing: border-box;
-        }
-      `}</style>
       {collapsed ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px' }}>
           <button
