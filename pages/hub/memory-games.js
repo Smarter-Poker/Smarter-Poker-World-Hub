@@ -3274,7 +3274,7 @@ export default function MemoryGamesPage() {
     </PageTransition>
     {/* Keep the explanatory copy after the server-rendered lab, in the same
         reading order before and after hydration. */}
-    <HubPageSummary page="preflop-charts" as="h1" />
+    <HubPageSummary page="preflop-charts" />
     {/* The charts themselves, in words, for the reader and the engine that
         never run the lab above (AEO phase 3, 2026-09-19). */}
     <div style={{ maxWidth: 1100, margin: '0 auto 24px', padding: '0 20px' }}>

@@ -15,6 +15,22 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { openQuickSignup } from '../seo/SmarterQuickSignupSheet';
+import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../seo/SmarterScheduleEmbedBox';
+
+const SLUGS_WITH_CUSTOM_ALERT_BAR = new Set([
+  'icm-calculator',
+  'outs-calculator',
+  'variance-calculator',
+  'pot-odds-calculator',
+  'rake-calculator',
+]);
+
+const SLUGS_WITH_CUSTOM_EMBED_BOX = new Set([
+  'outs-calculator',
+  'variance-calculator',
+  'pot-odds-calculator',
+]);
 
 const SAVED_SPOTS_STORAGE_KEY = 'sp_saved_spots_v1';
 
@@ -697,6 +713,24 @@ export default function CalculatorShareAndPresets({
             />
           </div>
         </div>
+      )}
+      {/* Phase 36: Universal CRO conversion bar + zero-cookie embed backlink flywheel across all calculators */}
+      {!SLUGS_WITH_CUSTOM_ALERT_BAR.has(resolvedToolSlug) && (
+        <div style={{ marginTop: 12 }}>
+          <SmarterScheduleAlertBar
+            variant="tool"
+            label={resolvedToolName}
+            redirectPath={resolvedToolPath}
+          />
+        </div>
+      )}
+      {!SLUGS_WITH_CUSTOM_EMBED_BOX.has(resolvedToolSlug) && (
+        <SmarterScheduleEmbedBox
+          embedUrl={`https://smarter.poker${resolvedToolPath}?embed=1`}
+          label={`Embed ${resolvedToolName} Free On Your Site`}
+          iframeTitle={`Smarter.Poker ${resolvedToolName}`}
+          description="Paste This Zero-Cookie Iframe On Any Poker Blog, Discord Wiki, Or Study Group Page To Embed This Live Calculator Free."
+        />
       )}
     </div>
   );

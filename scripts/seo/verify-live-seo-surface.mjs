@@ -2432,6 +2432,82 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 109. Phase 35 Hygiene: /hub/preflop-charts has strictly 1 <h1>
+  {
+    const rPc = await fetchImpl(`${origin}/hub/preflop-charts`);
+    const hPc = rPc.status === 200 ? await rPc.text() : '';
+    const h1Count = (hPc.match(/<h1[\s>]/gi) || []).length;
+    record(
+      'phase35-preflop-charts-single-h1',
+      rPc.status === 200 && h1Count === 1,
+      `status=${rPc.status} h1Count=${h1Count}`,
+    );
+  }
+
+  // 110. Phase 35 Hygiene: /hub/poker-tours & /hub/daily-tournaments meta descriptions are 120-160c
+  {
+    const [rPt, rDt] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-tours`),
+      fetchImpl(`${origin}/hub/daily-tournaments`),
+    ]);
+    const [hPt, hDt] = await Promise.all([
+      rPt.status === 200 ? rPt.text() : Promise.resolve(''),
+      rDt.status === 200 ? rDt.text() : Promise.resolve(''),
+    ]);
+    const dPt = (hPt.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const dDt = (hDt.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const ok =
+      rPt.status === 200 &&
+      rDt.status === 200 &&
+      dPt.length >= 120 &&
+      dPt.length <= 160 &&
+      dDt.length >= 120 &&
+      dDt.length <= 160;
+    record(
+      'phase35-flagship-meta-desc-bounds',
+      ok,
+      `tours=${dPt.length}c daily=${dDt.length}c`,
+    );
+  }
+
+  // 111. Phase 35 Hygiene: calculator vanity slugs return 308 permanent redirects
+  {
+    const [rEq, rPf] = await Promise.all([
+      fetchImpl(`${origin}/tools/equity-calculator`, { redirect: 'manual' }),
+      fetchImpl(`${origin}/tools/push-fold`, { redirect: 'manual' }),
+    ]);
+    const ok = rEq.status === 308 && rPf.status === 308;
+    record(
+      'phase35-calculator-vanity-308-redirects',
+      ok,
+      `equity=${rEq.status} pushFold=${rPf.status}`,
+    );
+  }
+
+  // 112. Phase 36 Calculators CRO & Embed Flywheel: bankroll & push-fold render SmarterScheduleAlertBar + EmbedBox
+  {
+    const [rBr, rPf] = await Promise.all([
+      fetchImpl(`${origin}/tools/bankroll-calculator`),
+      fetchImpl(`${origin}/tools/push-fold-calculator`),
+    ]);
+    const [hBr, hPf] = await Promise.all([
+      rBr.status === 200 ? rBr.text() : Promise.resolve(''),
+      rPf.status === 200 ? rPf.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rBr.status === 200 &&
+      rPf.status === 200 &&
+      hBr.includes('smarter-schedule-alert-bar') &&
+      hBr.includes('smarter-schedule-embed-box') &&
+      hPf.includes('smarter-schedule-alert-bar') &&
+      hPf.includes('smarter-schedule-embed-box');
+    record(
+      'phase36-calculators-cro-and-embed-live',
+      ok,
+      `bankroll=${hBr.includes('smarter-schedule-alert-bar') && hBr.includes('smarter-schedule-embed-box')} pushFold=${hPf.includes('smarter-schedule-alert-bar') && hPf.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

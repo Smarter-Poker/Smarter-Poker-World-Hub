@@ -125,7 +125,7 @@ export default function PotOddsCalculatorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Poker Pot Odds, Required Equity & MDF Calculator';
   const pageDesc =
-    'Calculate Exact Poker Pot Odds, Break-Even Calling Equity, Minimum Defense Frequency (MDF), Optimal Bluff-To-Value Ratios, And Rule Of 4 And 2 Draw Outs Instantly.';
+    'Calculate exact poker pot odds, break-even calling equity, Minimum Defense Frequency (MDF), bluff-to-value ratios, and Rule of 4 and 2 outs instantly.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
