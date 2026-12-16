@@ -80,6 +80,35 @@ for(const table of ['push_subscriptions','notification_preferences','user_notifi
 }
 test('a real empty subscription result is explicitly skipped',async()=>{const f=fixture();f.state.subscriptions=[];
     assert.equal((await f.run()).skipped,1);assert.equal(f.row.failure_reason,'no_subscription');});
+// Exercise the real sender and canonical preference gate together. The older
+// reminder used to be mapped while the last call reached the provider unclassified.
+for (const event of ['tournament_reminder_15m', 'tournament_reminder_2m']) {
+    for (const [reason, prefs, legacy] of [
+        ['type_disabled:tournament_starting', { push_type_prefs: { tournament_starting: false } }, { tournament_reminders: true }],
+        ['legacy_disabled:tournament_starting', { push_type_prefs: { tournament_starting: true } }, { tournament_reminders: false }],
+        ['legacy_disabled:tournament_starting', null, { tournament_reminders: false }],
+        ['push_disabled', { push_enabled: false }, { tournament_reminders: true }],
+    ]) {
+        test(`${event} honors ${reason} ${prefs ? 'with' : 'without'} a push preference row`, async () => {
+            const f = fixture();
+            f.row.event = event;
+            if (prefs) f.state.prefs = [{ user_id: 'user-1', ...prefs }];
+            f.state.legacy = [{ user_id: 'user-1', ...legacy }];
+            const result = await f.run();
+            assert.equal(result.skipped, 1);
+            assert.equal(f.row.failure_reason, reason);
+            assert.equal(f.state.sent.length, 0);
+        });
+    }
+    test(`${event} reaches an enabled player through the ordinary delivery path`, async () => {
+        const f = fixture();
+        f.row.event = event;
+        f.state.prefs = [{ user_id: 'user-1', push_type_prefs: { tournament_starting: true } }];
+        f.state.legacy = [{ user_id: 'user-1', tournament_reminders: true }];
+        assert.equal((await f.run()).sent, 1);
+        assert.equal(f.state.sent[0].payload.data.event, event);
+    });
+}
 test('muted recipients are not sent a push',async()=>{const f=fixture();f.state.prefs=[{user_id:'user-1',mute_all:true}];
     assert.equal((await f.run()).skipped,1);assert.equal(f.state.sent.length,0);});
 test('expiry during reads prevents the provider call',async()=>{const f=fixture();f.state.expire=now-1;

@@ -331,6 +331,7 @@ const EVENT_ALIASES = {
     member_joined: 'club_announcement',
     tournament_cash: 'tournament_starting',
     tournament_reminder_15m: 'tournament_starting',
+    tournament_reminder_2m: 'tournament_starting',
     ticket_received: 'bonus',
     diamond_spin_settlement: 'cashier',
     chip_request: 'cashier',
