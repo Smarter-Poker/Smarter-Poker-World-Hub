@@ -200,7 +200,7 @@ export const TRIVIA_MODES = Object.freeze([
     code: '11',
     category: 'competitive',
     name: '1v1 Battle',
-    description: 'Head-To-Head For Diamonds Against Players Or A House Player',
+    description: 'Head-To-Head For Diamonds With Other Players, Including AI Opponents',
     icon: 'swords',
     color: '#f02849',
     glowColor: '#f02849',

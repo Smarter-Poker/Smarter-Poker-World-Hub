@@ -612,9 +612,6 @@ function PvpOpponentScoutingStrip({ match, historyItems, rivalryCards = [] }) {
         >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <span className="tc-label">Opponent Scouting</span>
-                <span className={isHorse ? 'tc-ink--blue' : 'tc-ink--green'} style={{ fontSize: '0.78rem', fontWeight: 700 }}>
-                    {isHorse ? 'House Player (AI Opponent)' : 'Human Rival'}
-                </span>
             </div>
             <strong style={{ color: '#f2f7ff', fontSize: '0.9rem' }} data-preserve-case="true">
                 {displayOpponent(match)}
@@ -625,7 +622,7 @@ function PvpOpponentScoutingStrip({ match, historyItems, rivalryCards = [] }) {
                 </span>
             ) : (
                 <span className="tc-ink--silver" style={{ fontSize: '0.82rem' }}>
-                    {isHorse ? 'Shared Server Roster And Equal Shot Clock.' : 'First Recorded Match Against This Opponent.'}
+                    No Prior Series Recorded.
                 </span>
             )}
         </div>
@@ -703,8 +700,8 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
             <div>
                 <p className="tc-label" style={{ margin: 0 }}>
                     {isServer && matchesScanned > 0
-                        ? `All-Time Human Opponents (${formatDiamonds(matchesScanned)} Matches Scanned)`
-                        : 'Human Opponents Only'}
+                        ? `Recorded Rivalries (${formatDiamonds(matchesScanned)} Matches Scanned)`
+                        : 'Recorded Rivalries'}
                 </p>
                 <h2 id="pvp-rivalries-title" className="trivia-pvp-section-title" style={{ margin: '2px 0 0' }}>
                     Head-To-Head Rivalries
@@ -855,7 +852,7 @@ function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null
                         {items.map((item, index) => {
                             const itemNumber = offset + index + 1;
                             const isHorse = isPvpHorseOpponent(item);
-                            const opponentLabel = item.opponent?.isHorse ? 'House Player' : (isHorse ? 'House Player' : (item.opponent?.displayName || 'Player'));
+                            const opponentLabel = isHorse ? 'Player' : opponentDisplayName(item.opponent);
                             const opponentKey = !isHorse ? resolvePvpOpponentKey(item) : null;
                             const h2h = opponentKey ? computeHeadToHeadSeries(items, opponentKey) : null;
                             return (
@@ -2433,7 +2430,7 @@ export default function PvpCompetitiveExperience({
 
     if (effectiveState === 'idle') {
         title = 'Choose Your Stake';
-        subtitle = 'Human First Matchmaking';
+        subtitle = 'Head To Head Matchmaking';
         primaryAction = {
             label: busyAction === 'join' ? 'Joining' : (selectedQuote ? `Join For ${formatDiamonds(selectedQuote.stake)}` : 'Join Unavailable'),
             disabled: busyAction !== null
@@ -2448,7 +2445,7 @@ export default function PvpCompetitiveExperience({
                 <section className="trivia-pvp-main" aria-labelledby="pvp-entry-title" style={{ minHeight: '340px' }}>
                     <h2 id="pvp-entry-title" className="trivia-pvp-section-title">Server-Quoted Entry</h2>
                     <p className="trivia-pvp-copy">
-                        Choose A Diamond Stake. The Server Checks Your Balance, Searches For A Human First And Commits The Stake Only When A Match Is Made.
+                        Choose A Diamond Stake. The Server Checks Your Balance, Searches For An Opponent And Commits The Stake Only When A Match Is Made.
                     </p>
                     {activeChallenge?.challengeCode || queryChallengeCode ? (
                         <p className="trivia-pvp-notice" data-tone="info" data-pvp-challenge-banner="true">
@@ -2497,7 +2494,7 @@ export default function PvpCompetitiveExperience({
                                 <DataRow label="Questions" value={formatDiamonds(quote.questionCount)} />
                                 <DataRow label="Rules Version" value={quote.rulesVersion} preserveCase />
                                 <DataRow
-                                    label="House Player"
+                                    label="AI Opponents"
                                     value={pvpHorsesEnabled && quote.horseFallbackEnabled
                                         ? `Eligible After ${quote.horseWaitSeconds.min} To ${quote.horseWaitSeconds.max} Seconds`
                                         : 'Not In Rotation'}
@@ -2518,7 +2515,7 @@ export default function PvpCompetitiveExperience({
         );
     } else if (effectiveState === 'searching') {
         title = 'Finding Your Rival';
-        subtitle = 'Human Tables Searched First';
+        subtitle = 'Finding An Opponent';
         pill = `${formatDiamonds(dto.ticket?.stake)} Diamond Stake`;
         primaryAction = {
             label: busyAction === 'cancel' ? 'Cancelling' : 'Cancel Search',
@@ -2535,12 +2532,12 @@ export default function PvpCompetitiveExperience({
                 <PvpArt priority />
                 <section className="trivia-pvp-main">
                     <h2 className="trivia-pvp-section-title">Search Is Live</h2>
-                    <p className="trivia-pvp-copy">Searching Human Tables First. No Stake Is Taken Until A Match Is Made.</p>
+                    <p className="trivia-pvp-copy">Searching For An Opponent. No Stake Is Taken Until A Match Is Made.</p>
                     <div className="trivia-pvp-radar" data-pvp-radar="true">
                         <div
                             className="trivia-pvp-radar__track"
                             role="progressbar"
-                            aria-label="House Player Matchmaking Progress"
+                            aria-label="Matchmaking Progress"
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={radarPct}
@@ -2559,12 +2556,12 @@ export default function PvpCompetitiveExperience({
                     <p className="trivia-pvp-countdown">
                         {dto.ticket?.horseFallbackEnabled
                             ? formatPvpDuration(horseSeconds)
-                            : 'Human Only'}
+                            : 'Searching'}
                     </p>
                     <p className="trivia-pvp-fine-print">
                         {dto.ticket?.horseFallbackEnabled
-                            ? 'Until House Player Becomes Eligible. The Server Owns This Deadline.'
-                            : 'House Player Fallback Is Not Enabled For This Search.'}
+                            ? 'Until The Search Expands To Include AI Opponents.'
+                            : 'Waiting For A Match.'}
                     </p>
                     <hr className="tc-rule" />
                     <p className="tc-label">Search Window</p>

@@ -21,7 +21,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-    formatLobbyHorseMetric,
+    formatPlayerCount,
     getLobbyPrizePoolDisplay,
     sanitizeNightlySchedule,
 } from '../src/lib/trivia/competitiveLobbyModel.mjs';
@@ -77,27 +77,27 @@ test('lobby schedule allowlist forwards projected prize pool and firstNightlyFre
     const rawText = JSON.stringify(projected);
     assert.doesNotMatch(rawText, /tournamentId|entrantId|entryReference|private-entry-ref/);
 
-    // Before lock, the lobby shows Projected Prize Pool (23,040) and horse target (0 / 112 Target).
+    // Before lock, the lobby shows Projected Prize Pool (23,040) and confirmed player count.
     assert.deepEqual(getLobbyPrizePoolDisplay(inst), {
         label: 'Projected Prize Pool',
         amount: 23040,
         isProjected: true,
     });
-    assert.equal(formatLobbyHorseMetric(inst), '0 / 112 Target');
+    assert.equal(formatPlayerCount(inst), '0');
 
-    // After lock, only the actual prize pool and entered horse count are shown.
+    // After lock, only the actual prize pool and combined player count are shown.
     const live = { ...inst, state: 'live', horsesEntered: 256, estimatedPrizePool: 23040, prizePoolBasis: 'actual' };
     assert.deepEqual(getLobbyPrizePoolDisplay(live), {
         label: 'Prize Pool',
         amount: 23040,
         isProjected: false,
     });
-    assert.equal(formatLobbyHorseMetric(live), '256');
+    assert.equal(formatPlayerCount(live), '256');
 
     // CompetitiveLobbyBriefing consumes both helpers and renders First Nightly Free.
     const briefing = read('src/components/trivia/competitive/CompetitiveLobbyBriefing.jsx');
     assert.match(briefing, /getLobbyPrizePoolDisplay\(featuredTournament\)/);
-    assert.match(briefing, /formatLobbyHorseMetric\(featuredTournament\)/);
+    assert.match(briefing, /formatPlayerCount\(featuredTournament\)/);
     assert.match(briefing, /Free \(First Nightly\)/);
     assert.match(briefing, /Your First Nightly Is Free\./);
 });

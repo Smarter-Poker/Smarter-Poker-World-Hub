@@ -44,7 +44,7 @@ function sanitizeHighlightName(rawName, participantKind) {
         ? rawName.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48)
         : '';
     if (participantKind === 'horse') {
-        if (!clean || /\bhorse\b/i.test(clean)) return 'House Player';
+        if (!clean || /horse|^house player$/i.test(clean)) return 'Player';
         return clean;
     }
     if (clean && !/\bhorse\b/i.test(clean)) return clean;

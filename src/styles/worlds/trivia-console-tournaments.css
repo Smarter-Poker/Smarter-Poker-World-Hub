@@ -435,7 +435,7 @@
 
 @media (min-width: 640px) {
     .trivia-tournaments-page .tt-field-search {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: end;
     }
 

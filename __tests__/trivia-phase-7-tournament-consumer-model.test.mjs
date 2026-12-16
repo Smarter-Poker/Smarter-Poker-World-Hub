@@ -247,8 +247,8 @@ test('history opens the selected event summary and receipt without the eight-day
 
 test('no opponent is ever named or labelled Horse, and the bracket path is exact', () => {
     assert.equal(participantLabel({ displayName: 'RiverBot', participantKind: 'horse' }), 'RiverBot');
-    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'House Player');
-    assert.equal(participantLabel({ displayName: 'Horse 014', participantKind: 'horse' }), 'House Player');
+    assert.equal(participantLabel({ displayName: 'Smarter Horse', participantKind: 'horse' }), 'Player');
+    assert.equal(participantLabel({ displayName: 'Horse 014', participantKind: 'horse' }), 'Player');
     assert.deepEqual([...currentPathMatchupIds({ history: [{ matchupId: 'past' }], current: { matchupId: 'now' } })], ['past', 'now']);
     assert.match(sections, /participantLabel\(seat\)/);
     assert.match(sections, /participantLabel\(opponent\)/);
