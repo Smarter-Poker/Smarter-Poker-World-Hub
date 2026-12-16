@@ -47,6 +47,7 @@ const PLAYER_SURFACES = [
     ...walk('src/lib/trivia').filter(rel => !NOT_PLAYER_FACING.has(rel)),
     'src/config/triviaModeRegistry.mjs',
     'pages/api/trivia/og-result-card.js',
+    'pages/api/trivia/tournament-highlights.js',
 ];
 
 test('no player-facing Trivia source prints the word Horse', () => {
@@ -143,6 +144,7 @@ test('public fields count confirmed players together and expose no player-type c
     }
     assert.equal(formatPlayerCount({ humansEntered: 5 }), 'Pending');
     assert.equal(formatPlayerCount({ humansEntered: 5, horsesEntered: -1 }), 'Pending');
+    assert.doesNotMatch(read('pages/api/trivia/tournament-highlights.js'), /return 'House Player'/);
     for (const rel of PLAYER_SURFACES.filter(path =>
         /^(src\/components\/trivia|pages\/hub\/trivia)\//.test(path) && !path.includes('/admin/'))) {
         const source = stripComments(read(rel)).replace("['House Player', 'Smarter Horse'].includes(value.horseLabel)", '');
