@@ -138,7 +138,7 @@ function loadNextApiModule(relPath, overrides) {
       return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
     }
     if (specifier.includes('trainingApiUtils')) {
-      return { withTiming: () => {} };
+      return { withTiming: () => {}, withTrainingQueryTimeout: (p) => p };
     }
     if (specifier.includes('apiErrorHandler')) {
       return { reportApiError: () => {} };

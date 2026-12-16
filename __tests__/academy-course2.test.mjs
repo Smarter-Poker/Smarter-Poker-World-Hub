@@ -388,7 +388,7 @@ function loadAcademyApi(rel) {
     if (spec.includes('supabaseServerClient')) return { createClient: () => null };
     if (spec.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null }) };
     if (spec.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
-    if (spec.includes('trainingApiUtils')) return { withTiming: () => {} };
+    if (spec.includes('trainingApiUtils')) return { withTiming: () => {}, withTrainingQueryTimeout: (p) => p };
     if (spec.includes('apiErrorHandler')) return { reportApiError: () => {} };
     if (spec.includes('awardGuard')) return { safeAward: async () => ({ ok: false, data: null }) };
     if (spec.includes('course2Curriculum')) return curriculum2;

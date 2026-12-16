@@ -32,7 +32,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { callerSupabase } from '../../../../src/lib/server/callerSupabase';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import {
   ACADEMY_PROVENANCE,
@@ -166,24 +166,32 @@ export function createAcademyAssessmentHandler(deps = {}) {
       if (passedBefore) nextHref = order.nextAfter(targetId).href;
     }
     // Check enrollment for unlock gates (placement and warmup are always eligible)
-    const { data: enrollment, error: enrollErr } = await supabase
-      .from('academy_enrollments')
-      .select('highest_unlocked_phase')
-      .eq('user_id', user.id)
-      .maybeSingle();
+    const { data: enrollment, error: enrollErr } = await withTrainingQueryTimeout(
+      supabase
+        .from('academy_enrollments')
+        .select('highest_unlocked_phase')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      6_500,
+      'ACADEMY_ASSESSMENT_TIMEOUT'
+    );
     if (enrollErr) throw enrollErr;
 
     const highestUnlockedPhase = enrollment?.highest_unlocked_phase || 1;
 
     if (type === 'warmup') {
-      const { data: dueRows, error: dueErr } = await supabase
-        .from('academy_review_queue')
-        .select('question_id, review_lesson_id')
-        .eq('user_id', user.id)
-        .is('mastered_at', null)
-        .lte('next_review_at', new Date().toISOString())
-        .order('next_review_at', { ascending: true })
-        .limit(25);
+      const { data: dueRows, error: dueErr } = await withTrainingQueryTimeout(
+        supabase
+          .from('academy_review_queue')
+          .select('question_id, review_lesson_id')
+          .eq('user_id', user.id)
+          .is('mastered_at', null)
+          .lte('next_review_at', new Date().toISOString())
+          .order('next_review_at', { ascending: true })
+          .limit(25),
+        6_500,
+        'ACADEMY_ASSESSMENT_TIMEOUT'
+      );
 
       if (dueErr) throw dueErr;
       // The five delivered questions favour the course, then the phase, the
@@ -275,6 +283,13 @@ export function createAcademyAssessmentHandler(deps = {}) {
       questions: await learnerQuestions(rawQuestions),
     });
   } catch (error) {
+    if (error?.code === 'ACADEMY_ASSESSMENT_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_ASSESSMENT_TIMEOUT',
+        error: 'Academy assessment lookup timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

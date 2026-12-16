@@ -1162,3 +1162,33 @@ test('Law 14: Wave Y Category Skill Index, Personal Hand Notes & Arena Colorblin
   assert.match(arenaSrc, /data-arena-shortcuts-trigger="true"/);
   assert.match(arenaSrc, /data-arena-colorblind=/);
 });
+
+test('Law 15: Wave Z Academy API Timeout Guards & Legacy TrainingGameEntry Shim Integrity', () => {
+  // 15a. Core Academy API routes enforce bounded query timeouts and 503 codes
+  const academyRoutes = [
+    ['pages/api/training/academy/progress.js', 'ACADEMY_PROGRESS_TIMEOUT'],
+    ['pages/api/training/academy/assessment.js', 'ACADEMY_ASSESSMENT_TIMEOUT'],
+    ['pages/api/training/academy/grade.js', 'ACADEMY_GRADE_TIMEOUT'],
+  ];
+  for (const [rel, code] of academyRoutes) {
+    const src = readText(rel);
+    assert.match(src, /withTrainingQueryTimeout/, `${rel} must use withTrainingQueryTimeout`);
+    assert.match(src, new RegExp(code), `${rel} must emit ${code}`);
+    assert.match(src, /res\.status\(503\)/, `${rel} must return 503 on timeout`);
+  }
+
+  // 15b. Every legacy TrainingGameEntry shim under pages/hub/training/ has valid title, gameId, and /hub/training/ gameHref
+  const trainingPagesDir = absPath('pages/hub/training');
+  const shimFiles = fs
+    .readdirSync(trainingPagesDir)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => path.join('pages/hub/training', f))
+    .filter((rel) => readText(rel).includes('TrainingGameEntry'));
+  assert.ok(shimFiles.length >= 15, `Expected at least 15 TrainingGameEntry shims, found ${shimFiles.length}`);
+  for (const rel of shimFiles) {
+    const src = readText(rel);
+    assert.match(src, /title="[^"]+"/, `${rel} must declare a non-empty title`);
+    assert.match(src, /gameId="[a-z0-9-]+"/, `${rel} must declare a valid gameId`);
+    assert.match(src, /gameHref="\/hub\/training\/[^"]+"/, `${rel} must target a valid /hub/training/ href`);
+  }
+});
