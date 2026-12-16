@@ -48,6 +48,8 @@ async function loadHandler({ authError = null, user = { id: USER_ID }, history, 
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => typeof value === 'string' ? value : '',
       withTiming: () => {},
+      withTrainingQueryTimeout: async (promiseOrFactory) =>
+        typeof promiseOrFactory === 'function' ? promiseOrFactory() : promiseOrFactory,
     },
     '../../../src/config/LevelRegistry': {
       getLevel: () => ({

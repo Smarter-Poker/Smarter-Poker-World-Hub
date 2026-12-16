@@ -388,7 +388,12 @@ test('the public library redacts guard frequencies without deleting sparse keys'
   const mocks = {
     '../../../src/lib/supabaseServerClient': { createClient: () => db },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
-    '../../../src/utils/trainingApiUtils': { withTiming() {}, sanitizeParam: value => value },
+    '../../../src/utils/trainingApiUtils': {
+      withTiming() {},
+      sanitizeParam: value => value,
+      withTrainingQueryTimeout: async (promiseOrFactory) =>
+        typeof promiseOrFactory === 'function' ? promiseOrFactory() : promiseOrFactory,
+    },
     '../../../src/lib/apiErrorHandler': { reportApiError(error) { throw error; } },
   };
   const compiled = require('esbuild').buildSync({

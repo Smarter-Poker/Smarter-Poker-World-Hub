@@ -854,6 +854,10 @@ test('[P1-5] audit-hand-history.js never fabricates hero/board cards or flop str
       '../../../src/lib/supabaseServerClient.js': { createClient: () => dbProxy },
       '../../../src/lib/apiRateLimit.js': { applyRateLimit: () => true, LIMITS: { write: {} } },
       '../../../src/lib/apiErrorHandler.js': { reportApiError() {} },
+      '../../../src/utils/trainingApiUtils.js': {
+        withTrainingQueryTimeout: async (promiseOrFactory) =>
+          typeof promiseOrFactory === 'function' ? promiseOrFactory() : promiseOrFactory,
+      },
       '../../../src/lib/personal-assistant/contextAuthority.js': { checkSandboxAccess, isFeatureAccessible },
       '../../../src/engines/HandHistoryParser.js': {
         parseHandHistory: () => parsedHandsFixture,
