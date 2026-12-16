@@ -376,3 +376,8 @@ _legacy_sql/
 /__tests__/poker-near-me-console-home-games.test.mjs
 /__tests__/pnm-contributions-postgres.test.mjs
 /__tests__/pnm-player-planning-postgres.test.mjs
+
+# Installed through Supabase and exercised by the PostgreSQL gate.
+/supabase/migrations/20261216201500_home_game_personal_text_permissions.sql
+/supabase/migrations/20261216201501_home_game_personal_text_access.sql
+/supabase/migrations/20261216202500_home_game_text_deny_service.sql

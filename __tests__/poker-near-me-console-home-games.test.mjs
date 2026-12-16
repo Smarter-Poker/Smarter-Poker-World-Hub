@@ -1004,3 +1004,24 @@ test('never exports invalid local times or injects calendar fields',()=>{
   const [safe]=playerSchedule([{...game,title:'Hi\r\nLOCATION:private'}]);
   assert.ok(!calendarFile(safe).includes('\r\nLOCATION:'));
 });
+
+test('personal text rechecks one recipient every time, isolates drafts and fails closed on stale access', async () => {
+  const {composeText} = await import('../src/components/home-games/sendAnnouncement.mjs');
+  let calls = 0;
+  let data = {id:'m1',phone:'+12025550127'};
+  const client = {rpc: async (fn, args) => {
+    assert.equal(fn,'hg_personal_text');
+    assert.deepEqual(args,{p_action:'number',p_group_id:'g1',p_member_id:'m1'});
+    calls++;
+    return {data};
+  }};
+  const open = android => composeText(client,'g1','m1','  A & B? #5\n✓  ',android);
+  assert.equal(await open(false),'sms:+12025550127');
+  assert.equal(await open(true),'sms:+12025550127?body=A%20%26%20B%3F%20%235%0A%E2%9C%93');
+  for (const invalid of [{id:'other',phone:data.phone},{id:'m1',phone:data.phone+',+12025550128'},null]) {
+    data = invalid;
+    await assert.rejects(open(true));
+  }
+  await assert.rejects(composeText(client,'g1','m1',' ',true));
+  assert.equal(calls,5);
+});
