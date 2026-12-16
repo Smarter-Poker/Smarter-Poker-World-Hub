@@ -26,6 +26,8 @@ export async function getServerSideProps({ query, res }) {
   const stateMeta = findUsStateByParam(query?.state || 'NV') || findUsStateByParam('NV');
   const citySlug = query?.city ? slugifyCity(query.city) : '';
   const limit = Math.min(25, Math.max(3, Number(query?.limit) || 10));
+  const rawMaxBuyIn = Number(query?.maxBuyIn);
+  const maxBuyIn = Number.isFinite(rawMaxBuyIn) && rawMaxBuyIn > 0 ? Math.round(rawMaxBuyIn) : 0;
 
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
 
@@ -71,6 +73,7 @@ export async function getServerSideProps({ query, res }) {
         .limit(200);
       for (const r of rows || []) {
         if (!isServableDailyTournamentRow(r)) continue;
+        if (maxBuyIn > 0 && (Number(r.buy_in) <= 0 || Number(r.buy_in) > maxBuyIn)) continue;
         if (r.event_date && String(r.event_date).slice(0, 10) < todayIso) continue;
         const v = venueMap.get(Number(r.venue_id));
         if (!v) continue;

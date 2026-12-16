@@ -1725,3 +1725,4 @@ import './global-header-chrome-layers.law.test.mjs';
 import './hub-home-no-floating-header-bars.law.test.mjs';
 // 2026-12-15: Messenger DOM reconciliation safety law (hardens Android Chrome NotFoundError removeChild).
 import './messenger-dom-reconcile-safety.law.test.mjs';
+import './world-hub-phase49-2day-forensic-hardening.law.test.mjs';

@@ -34,8 +34,10 @@ function getSupabase() {
 // this route no longer grows with the number of callers. The answer itself
 // still says when it was measured (`timestamp`) and how old it is (`ageMs`).
 export const PROBE_TTL_MS = 30_000;
+export const NEGATIVE_PROBE_TTL_MS = 2_000;
 export const CACHE_TTL_MS = PROBE_TTL_MS;
-export const HEALTH_QUERY_TIMEOUT_MS = 6_500;
+export const HEALTH_QUERY_TIMEOUT_MS = 3_200;
+export const HEALTH_TELEMETRY_SOFT_TIMEOUT_MS = 2_400;
 const MIN_FRESH_BYPASS_MS = 5_000;
 let _probe = null; // { at, status, body }
 let _probeInFlight = null;
@@ -43,12 +45,17 @@ let _probeInFlight = null;
 async function sharedProbe({ forceFresh = false } = {}) {
     const now = Date.now();
     const canBypass = forceFresh && (!_probe || (now - _probe.at) >= MIN_FRESH_BYPASS_MS);
-    if (!canBypass && _probe && now - _probe.at < PROBE_TTL_MS) {
+    const activeTtl = _probe?.status === 200 ? PROBE_TTL_MS : NEGATIVE_PROBE_TTL_MS;
+    if (!canBypass && _probe && now - _probe.at < activeTtl) {
         return { probe: _probe, cacheHit: true };
     }
     if (!_probeInFlight) {
         _probeInFlight = runProbe()
             .then((result) => {
+                // Never clobber a recent healthy probe with a transient timeout unless forced.
+                if (result.status !== 200 && !forceFresh && _probe?.status === 200 && (Date.now() - _probe.at) < PROBE_TTL_MS * 2) {
+                    return _probe;
+                }
                 _probe = { at: Date.now(), ...result };
                 return _probe;
             })
@@ -116,19 +123,32 @@ async function runProbe() {
             sparseGames: [],
         };
 
-        // 1. Supabase connectivity & exact Training SLO telemetry (with bounded timeout guard)
+        // 1. Supabase connectivity & exact Training SLO telemetry (critical vs soft-bounded telemetry)
         try {
             const supabase = getSupabase();
             const stalledCutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-            const queriesPromise = Promise.all([
+            const softSettle = (promise, ms) => {
+                let t = null;
+                return Promise.race([
+                    Promise.resolve(promise).catch((error) => ({ error })),
+                    new Promise((resolve) => {
+                        t = setTimeout(() => resolve({ error: { code: 'SOFT_TIMEOUT' }, count: null }), ms);
+                    }),
+                ]).finally(() => {
+                    if (t) clearTimeout(t);
+                });
+            };
+            const criticalPromise = Promise.all([
                 supabase.from('training_progress').select('id').limit(1),
                 supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated'),
-                supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO').eq('source_classification', 'SOLVER_EXACT'),
-                supabase.from('memory_charts_gold').select('chart_id', { count: 'exact', head: true }),
-                supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').in('game_type', ['gto_v31_tourney_icm', 'gto_v31_training_mtt_icm']),
-                supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').eq('game_type', 'gto_v31_training_multistreet'),
                 supabase.rpc('training_solver_cache_game_counts_v1'),
-                supabase.from('training_custom_solve_queue').select('id', { count: 'exact', head: true }).in('status', ['queued', 'running']).lt('created_at', stalledCutoffIso),
+            ]);
+            const telemetryPromise = Promise.all([
+                softSettle(supabase.from('training_question_cache').select('id', { count: 'exact', head: true }).eq('quality_status', 'active').eq('engine_type', 'PIO').eq('source_classification', 'SOLVER_EXACT'), HEALTH_TELEMETRY_SOFT_TIMEOUT_MS),
+                softSettle(supabase.from('memory_charts_gold').select('chart_id', { count: 'exact', head: true }), HEALTH_TELEMETRY_SOFT_TIMEOUT_MS),
+                softSettle(supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').in('game_type', ['gto_v31_tourney_icm', 'gto_v31_training_mtt_icm']), HEALTH_TELEMETRY_SOFT_TIMEOUT_MS),
+                softSettle(supabase.from('solved_spots_gold').select('id', { count: 'exact', head: true }).eq('quality_status', 'validated').eq('game_type', 'gto_v31_training_multistreet'), HEALTH_TELEMETRY_SOFT_TIMEOUT_MS),
+                softSettle(supabase.from('training_custom_solve_queue').select('id', { count: 'exact', head: true }).in('status', ['queued', 'running']).lt('created_at', stalledCutoffIso), HEALTH_TELEMETRY_SOFT_TIMEOUT_MS),
             ]);
             let timeoutTimer = null;
             const timeoutPromise = new Promise((_, reject) => {
@@ -138,8 +158,8 @@ async function runProbe() {
                     reject(timeoutErr);
                 }, HEALTH_QUERY_TIMEOUT_MS);
             });
-            const [probeRes, spotsRes, qCacheRes, chartsRes, icmRes, chainRes, perGameRes, stalledQueueRes] = await Promise.race([
-                queriesPromise,
+            const [[probeRes, spotsRes, perGameRes], [qCacheRes, chartsRes, icmRes, chainRes, stalledQueueRes]] = await Promise.race([
+                Promise.all([criticalPromise, telemetryPromise]),
                 timeoutPromise,
             ]).finally(() => {
                 if (timeoutTimer) clearTimeout(timeoutTimer);
@@ -160,9 +180,15 @@ async function runProbe() {
             };
             if (!perGameRes.error && Array.isArray(perGameRes.data)) {
                 const counts = new Map();
+                let rpcTotalActive = 0;
                 for (const row of perGameRes.data) {
                     if (!row?.game_id) continue;
-                    counts.set(row.game_id, Number(row.active_count) || 0);
+                    const c = Number(row.active_count) || 0;
+                    counts.set(row.game_id, c);
+                    rpcTotalActive += c;
+                }
+                if (slo.activeSolverExactQuestions === null && rpcTotalActive > 0) {
+                    slo.activeSolverExactQuestions = rpcTotalActive;
                 }
                 const targetIds = solverCatalogIds.length > 0 ? solverCatalogIds : [...counts.keys()];
                 if (targetIds.length > 0) {

@@ -71,12 +71,23 @@ export default function SmarterMobileStickyCta() {
       }
     };
 
+    const syncAuth = () => {
+      if (hasLocalSession()) {
+        setVisible(false);
+        setDismissed(true);
+      }
+    };
+
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('storage', syncAuth);
+    window.addEventListener('smarter-auth-changed', syncAuth);
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('storage', syncAuth);
+      window.removeEventListener('smarter-auth-changed', syncAuth);
     };
   }, [isEligible]);
 
@@ -102,6 +113,8 @@ export default function SmarterMobileStickyCta() {
 
   return (
     <div
+      role="region"
+      aria-label="Free VIP Signup Bar"
       data-testid="smarter-mobile-sticky-cta"
       style={{
         position: 'fixed',
@@ -125,8 +138,8 @@ export default function SmarterMobileStickyCta() {
         onClick={handleOpen}
         style={{
           flex: 1,
-          minHeight: 40,
-          padding: '8px 12px',
+          minHeight: 44,
+          padding: '10px 12px',
           background: '#00d4ff',
           color: '#06101f',
           fontSize: 13,
@@ -144,8 +157,8 @@ export default function SmarterMobileStickyCta() {
         onClick={handleDismiss}
         aria-label="Dismiss Mobile Signup Bar"
         style={{
-          minWidth: 36,
-          minHeight: 40,
+          minWidth: 44,
+          minHeight: 44,
           background: 'transparent',
           color: '#94a3b8',
           border: '1px solid rgba(148, 163, 184, 0.35)',

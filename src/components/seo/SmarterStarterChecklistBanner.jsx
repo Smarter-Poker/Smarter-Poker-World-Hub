@@ -41,7 +41,10 @@ function hasSignedInSession() {
       const k = window.localStorage.key(i);
       if (k && /^sb-.*-auth-token$/.test(k)) {
         const val = window.localStorage.getItem(k);
-        if (val && val !== '{}' && val !== 'null') return true;
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed?.access_token || parsed?.user) return true;
+        }
       }
     }
   } catch (_) {
@@ -73,31 +76,43 @@ export default function SmarterStarterChecklistBanner() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || isExcluded) return;
-    if (!hasSignedInSession()) return;
-    try {
-      if (window.localStorage.getItem(DISMISS_KEY) === '1') {
-        setDismissed(true);
+    const syncChecklist = () => {
+      if (!hasSignedInSession()) {
+        setReady(false);
         return;
       }
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      const saved = raw ? JSON.parse(raw) : [];
-      const next = Array.isArray(saved) ? [...saved] : [];
-
-      for (const step of STARTER_STEPS) {
-        if (
-          (pathname === step.matchPrefix || pathname.startsWith(`${step.matchPrefix}/`)) &&
-          !next.includes(step.id)
-        ) {
-          next.push(step.id);
+      try {
+        if (window.localStorage.getItem(DISMISS_KEY) === '1') {
+          setDismissed(true);
+          return;
         }
-      }
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const saved = raw ? JSON.parse(raw) : [];
+        const next = Array.isArray(saved) ? [...saved] : [];
 
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setCompletedIds(next);
-      setReady(true);
-    } catch (_) {
-      /* non-blocking */
-    }
+        for (const step of STARTER_STEPS) {
+          if (
+            (pathname === step.matchPrefix || pathname.startsWith(`${step.matchPrefix}/`)) &&
+            !next.includes(step.id)
+          ) {
+            next.push(step.id);
+          }
+        }
+
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        setCompletedIds(next);
+        setReady(true);
+      } catch (_) {
+        /* non-blocking */
+      }
+    };
+    syncChecklist();
+    window.addEventListener('storage', syncChecklist);
+    window.addEventListener('smarter-auth-changed', syncChecklist);
+    return () => {
+      window.removeEventListener('storage', syncChecklist);
+      window.removeEventListener('smarter-auth-changed', syncChecklist);
+    };
   }, [pathname, isExcluded]);
 
   if (isExcluded || !ready || dismissed) return null;

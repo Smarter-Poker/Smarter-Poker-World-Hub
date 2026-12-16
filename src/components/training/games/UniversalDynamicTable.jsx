@@ -1225,9 +1225,9 @@ function LoadingSkeleton() {
             {/* The pulse keyframes normally live in the main component's style
                 block, which is NOT rendered while loading — define them here
                 so the skeleton shimmer actually animates. */}
-            <style dangerouslySetInnerHTML={{ __html: `@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }` }} />
+            <style dangerouslySetInnerHTML={{ __html: `@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .sp-table-skeleton-pulse { animation: none !important; } }` }} />
             <div style={loadingStyles.questionBar}>
-                <div style={loadingStyles.pulse} />
+                <div className="sp-table-skeleton-pulse" style={loadingStyles.pulse} />
             </div>
             <div style={loadingStyles.tableArea}>
                 {/* CSS Felt Table (matches live game) */}
@@ -1691,7 +1691,7 @@ function TrainingResultPopupModal({
         if (typeof window === 'undefined') return undefined;
         const onKeyDown = (e) => {
             if (!isFocused) return;
-            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
+            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[role="dialog"], [data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
             const tag = String(e.target?.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
             const k = e.key;
@@ -3691,7 +3691,7 @@ function UniversalDynamicTable({
         if (typeof window === 'undefined') return undefined;
         const onKeyDown = (e) => {
             if (!isFocused) return;
-            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
+            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[role="dialog"], [data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
             if (e.key === 'Escape') {
                 if (showMistakeReview) {
                     e.preventDefault();
@@ -5938,7 +5938,7 @@ function UniversalDynamicTable({
         const handleUtilityKey = (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (!isFocused) return;
-            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
+            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[role="dialog"], [data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
             const tag = String(e.target?.tagName || '').toUpperCase();
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
             if (showHotkeyModal || showWave9MatrixOverlay || showMistakeReview) return;
@@ -6364,7 +6364,7 @@ function UniversalDynamicTable({
         const handleKeyDown = (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (!isFocused) return;
-            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
+            if (externalModalOpen || (typeof document !== 'undefined' && document.querySelector('[role="dialog"], [data-hotkey-remap-drawer="true"], [data-multistreet-pio-modal="true"]'))) return;
             // Don't intercept if user is typing in an input/select/contentEditable
             const tag = String(e.target?.tagName || '').toUpperCase();
             if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, summary, [role="button"], [role="tab"]')) return;
@@ -7931,10 +7931,15 @@ function UniversalDynamicTable({
                                     </span>
                                 )}
                                 {/* Wave AE: 10-Hand EV-Loss Momentum Sparkline + Screen-Reader Live Announcer */}
-                                {!arenaFocusMode && Array.isArray(recentSessionDecisions) && recentSessionDecisions.length > 0 && (
+                                {!arenaFocusMode && Array.isArray(recentSessionDecisions) && recentSessionDecisions.length > 0 && (() => {
+                                    const recentSlice = recentSessionDecisions.slice(-10);
+                                    const correctInSlice = recentSlice.filter((d) => Boolean(d?.isCorrect)).length;
+                                    return (
                                     <div
                                         data-arena-ev-sparkline="true"
-                                        title="Recent 10-Hand Decision Momentum"
+                                        role="img"
+                                        aria-label={`Recent ${recentSlice.length}-hand decision momentum: ${correctInSlice} of ${recentSlice.length} correct`}
+                                        title={`Recent 10-Hand Decision Momentum (${correctInSlice}/${recentSlice.length} Correct)`}
                                         style={{
                                             display: 'inline-flex',
                                             alignItems: 'center',
@@ -7945,9 +7950,10 @@ function UniversalDynamicTable({
                                             background: 'rgba(15, 23, 42, 0.55)',
                                         }}
                                     >
-                                        {recentSessionDecisions.slice(-10).map((d, idx) => (
+                                        {recentSlice.map((d, idx) => (
                                             <span
                                                 key={idx}
+                                                aria-hidden="true"
                                                 style={{
                                                     width: 6,
                                                     height: 6,
@@ -7958,7 +7964,8 @@ function UniversalDynamicTable({
                                             />
                                         ))}
                                     </div>
-                                )}
+                                    );
+                                })()}
                                 <span
                                     data-arena-a11y-announcer="true"
                                     role="status"

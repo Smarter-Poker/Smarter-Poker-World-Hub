@@ -143,7 +143,8 @@ export default function ArenaTrustAndJarvisDrawer({
                       color: '#38bdf8',
                       fontSize: 12,
                       fontWeight: 600,
-                      padding: '6px 12px',
+                      minHeight: 44,
+                      padding: '8px 14px',
                       cursor: 'pointer',
                     }}
                   >

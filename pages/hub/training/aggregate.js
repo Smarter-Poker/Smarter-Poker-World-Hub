@@ -254,7 +254,7 @@ export default function AggregateReports() {
                             ? `/hub/training/spot-lab?artifactId=${encodeURIComponent(row.sampleArtifactId)}`
                             : '/hub/training/spot-lab?tab=aggregate';
                           const arenaHref = row.sampleArtifactId
-                            ? `/hub/training/arena/cash-002?level=1&artifactId=${encodeURIComponent(row.sampleArtifactId)}`
+                            ? `/hub/training/arena/${activeDataset.gameId}?level=1&artifactId=${encodeURIComponent(row.sampleArtifactId)}`
                             : `/hub/training/arena/${activeDataset.gameId}?level=1&source=aggregate`;
                           const betW = Math.max(0, Math.min(100, Number(row.betPct || 0)));
                           const checkW = Math.max(0, Math.min(100 - betW, Number(row.checkPct || 0)));

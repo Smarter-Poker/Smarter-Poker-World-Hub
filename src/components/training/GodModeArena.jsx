@@ -1622,7 +1622,7 @@ function GodModeArenaInner({
         {/* #10: confetti is a position:fixed full-viewport canvas, so an
             unfocused table in a multi-table grid would paint 400 pieces over
             every other table. Only the focused arena celebrates. */}
-        {levelPassed && isFocused && typeof window !== 'undefined' && (
+        {levelPassed && isFocused && typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && (
           <Confetti
             width={window.innerWidth}
             height={window.innerHeight}

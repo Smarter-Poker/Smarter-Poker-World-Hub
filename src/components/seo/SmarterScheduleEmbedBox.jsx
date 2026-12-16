@@ -1,14 +1,31 @@
 import React, { useState } from 'react';
 
 export default function SmarterScheduleEmbedBox({
-  embedUrl = 'https://smarter.poker/embed/daily-tournaments?state=NV',
-  label = 'Embed This Live Schedule On Your Site',
+  embedUrl,
+  embedPath,
+  label,
+  title,
   height = 460,
-  iframeTitle = 'Smarter.Poker Live Poker Schedule',
-  description = 'Paste This Zero-Cookie Iframe On Any Poker Room Website, Home Game Page, Or Blog To Show Live Verified Schedules Automatically.',
+  iframeTitle,
+  linkText,
+  description,
+  subtitle,
 }) {
+  const resolvedEmbedUrl =
+    embedUrl ||
+    (embedPath
+      ? embedPath.startsWith('http')
+        ? embedPath
+        : `https://smarter.poker${embedPath.startsWith('/') ? embedPath : `/${embedPath}`}`
+      : 'https://smarter.poker/embed/daily-tournaments?state=NV');
+  const resolvedLabel = label || title || 'Embed This Live Schedule On Your Site';
+  const resolvedIframeTitle = iframeTitle || linkText || 'Smarter.Poker Live Poker Schedule';
+  const resolvedDescription =
+    description ||
+    subtitle ||
+    'Paste This Zero-Cookie Iframe On Any Poker Room Website, Home Game Page, Or Blog To Show Live Verified Schedules Automatically.';
   const [copied, setCopied] = useState(false);
-  const iframeCode = `<iframe src="${embedUrl}" width="100%" height="${height}" style="border:0;" loading="lazy" title="${iframeTitle}"></iframe>`;
+  const iframeCode = `<iframe src="${resolvedEmbedUrl}" width="100%" height="${height}" style="border:0;" loading="lazy" title="${resolvedIframeTitle}"></iframe>`;
 
   const handleCopy = async () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -40,7 +57,7 @@ export default function SmarterScheduleEmbedBox({
             Free Zero-Cookie Poker Room &amp; Blog Widget
           </div>
           <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>
-            {label}
+            {resolvedLabel}
           </h2>
         </div>
         <button
@@ -48,7 +65,8 @@ export default function SmarterScheduleEmbedBox({
           onClick={handleCopy}
           data-testid="copy-schedule-embed-btn"
           style={{
-            padding: '9px 14px',
+            minHeight: 44,
+            padding: '10px 14px',
             fontSize: 13,
             fontWeight: 800,
             cursor: 'pointer',
@@ -62,7 +80,7 @@ export default function SmarterScheduleEmbedBox({
         </button>
       </div>
       <p style={{ margin: '0 0 10px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.5 }}>
-        {description}
+        {resolvedDescription}
       </p>
       <code
         style={{

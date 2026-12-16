@@ -1379,7 +1379,7 @@ function WebmasterEmbedPortal() {
   };
 
   const getBotSyntax = (cmdItem) => {
-    const endpoint = cmdItem.nightbot.replace(/^\$\(urlfetch\s+/, '').replace(/\?\$\(querystring\)\)$/, '');
+    const endpoint = cmdItem.nightbot.replace(/^\$\(urlfetch\s+/, '').replace(/&q=\$\(querystring\)\)$/, '');
     if (botPlatform === 'streamelements') {
       return `\${customapi.${endpoint}&q=\${queryencode \${1:}}}`;
     }
@@ -1396,9 +1396,9 @@ function WebmasterEmbedPortal() {
 
   const router = useRouter();
   const rawVenue = String(router?.query?.venue || '').trim();
-  const venueParam = /^[a-zA-Z0-9_-]{1,32}$/.test(rawVenue) ? rawVenue : '';
+  const venueParam = /^[a-zA-Z0-9_-]{1,64}$/.test(rawVenue) ? rawVenue : '';
   const roomScheduleEmbedUrl = venueParam
-    ? `https://smarter.poker/embed/daily-tournaments?venue=${encodeURIComponent(venueParam)}`
+    ? `https://smarter.poker/embed/poker-venue/${encodeURIComponent(venueParam)}`
     : 'https://smarter.poker/embed/daily-tournaments?state=NV';
 
   const handleCopy = async (widget) => {
