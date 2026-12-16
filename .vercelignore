@@ -379,3 +379,4 @@ _legacy_sql/
 
 # Installed through Supabase and exercised by the PostgreSQL gate.
 /supabase/migrations/20261216201500_home_game_personal_text_permissions.sql
+/supabase/migrations/20261216201501_home_game_personal_text_access.sql

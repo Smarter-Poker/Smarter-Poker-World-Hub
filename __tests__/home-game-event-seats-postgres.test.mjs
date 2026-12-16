@@ -155,6 +155,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
       INSERT INTO profiles VALUES ('${pending}','Test Player','+12025550127',true);
       INSERT INTO commander_home_members(group_id,user_id,status,id) VALUES ('${group}','${pending}','pending','${seat}');`);
     apply(join(root,'supabase/migrations/20261216201500_home_game_personal_text_permissions.sql'));
+    apply(join(root,'supabase/migrations/20261216201501_home_game_personal_text_access.sql'));
     const sms = (who, action, args='')=>JSON.parse(caller(who,`SELECT hg_personal_text('${group}','${action}'${args})`));
     const number = () => sms(owner,'number',`,'${seat}'`);
     assert.throws(()=>query("SET ROLE anon; SELECT hg_personal_text(null,'roster')"),/permission denied/);
