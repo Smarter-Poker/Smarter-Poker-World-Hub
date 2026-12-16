@@ -1,0 +1,37 @@
+// Keep the same operation identity after a timeout or unreadable response.
+export async function sendAnnouncement({ groupId, token, audience, push, message }, attempt) {
+  if (!token) throw new Error('Sign in again to send this announcement.');
+  if (!['members','followers','both'].includes(audience) || !message.trim() || !groupId) {
+    throw new Error('Choose an audience and enter an announcement.');
+  }
+  const body = JSON.stringify({
+    title: 'Announcement', body: message.trim(), push,
+    include_members: audience !== 'followers', include_followers: audience !== 'members',
+  });
+  const input = groupId + body;
+  if (attempt.input !== input) {
+    attempt.key = crypto.randomUUID();
+    attempt.input = input;
+  }
+  const unknown = new Error('Delivery unconfirmed. Retry without editing to check the same request.');
+  let res;
+  try {
+    res = await fetch(`/api/commander/home-games/groups/${encodeURIComponent(groupId)}/broadcast`, {
+      method:'POST', headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token}`,
+        'X-Idempotency-Key':attempt.key }, body, signal:AbortSignal.timeout(25000),
+    });
+  } catch { throw unknown; }
+  if (res.status >= 500) throw unknown;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 429) throw new Error('Announcement limit reached. Try again later.');
+    if (res.status === 403) throw new Error('Only the group owner or an approved admin can send announcements.');
+    throw new Error(typeof data?.error === 'string' ? data.error : 'Unable to send this announcement.');
+  }
+  const result = data?.result;
+  if (data?.success !== true || ![result?.members_notified,result?.followers_notified,result?.total]
+    .every(n => Number.isSafeInteger(n) && n >= 0) || result.members_notified + result.followers_notified !== result.total) {
+    throw unknown;
+  }
+  return result;
+}

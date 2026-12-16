@@ -1,3 +1,4 @@
+import { sendAnnouncement } from '../src/components/home-games/sendAnnouncement.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -960,4 +961,29 @@ test('actual Home Games SSR honors unavailable and non-cacheable publication res
     assert.equal(out.props.serverError, status !== 200);
     if (status !== 200) assert.equal(headers['Retry-After'], '60');
   }
+});
+
+
+test('both host composers share a receipt-safe audience contract', async t => {
+  const calls = [];
+  const result = { members_notified: 3, followers_notified: 0, total: 3 };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({url, ...init});
+    if (calls.length === 1) throw new Error('timeout');
+    if (calls.length === 4) return Response.json({success:true});
+    return Response.json({success:true,result});
+  });
+  const attempt = {};
+  const draft = {groupId:'group', message:' Game night ', token:'test', audience:'members', push:false};
+  await assert.rejects(sendAnnouncement(draft,attempt), /unconfirmed/);
+  assert.deepEqual(await sendAnnouncement(draft,attempt), result);
+  assert.equal(calls[0].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
+  assert.equal(calls[0].url,'/api/commander/home-games/groups/group/broadcast');
+  assert.deepEqual(JSON.parse(calls[0].body),{title:'Announcement',body:'Game night',include_members:true,include_followers:false,push:false});
+  await sendAnnouncement({...draft,audience:'followers',push:true},attempt);
+  assert.notEqual(calls[2].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
+  assert.deepEqual(JSON.parse(calls[2].body),{title:'Announcement',body:'Game night',include_members:false,include_followers:true,push:true});
+  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /unconfirmed/);
+  assert.equal(JSON.parse(calls[3].body).include_members,true);
+  assert.equal(JSON.parse(calls[3].body).include_followers,true);
 });

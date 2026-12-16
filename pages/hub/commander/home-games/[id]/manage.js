@@ -1,3 +1,4 @@
+import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
 /**
  * Home Game Group Management Page
  * Host can manage members, schedule events, send announcements
@@ -353,13 +354,6 @@ export default function ManageHomeGamePage() {
   const [actionDialog, setActionDialog] = useState(null);
   const [actionDialogBusy, setActionDialogBusy] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
-  const [broadcastMessage, setBroadcastMessage] = useState('');
-  const [broadcasting, setBroadcasting] = useState(false);
-
-  // In-flight guard for the accessible broadcast dialog. This pairs with the
-  // idempotency key so local double taps and network retries cannot fan out a
-  // duplicate announcement.
-  const broadcastingRef = useRef(false);
   // bug-hunt-zero/B-MGR-7: re-entry guard for the irreversible delete-group action.
   const deletingGroupRef = useRef(false);
 
@@ -536,7 +530,10 @@ export default function ManageHomeGamePage() {
     if (typeof wanted === 'string' && wanted.length > 0) {
       setActiveTab(wanted);
     }
-  }, [router.isReady, router.query?.tab]);
+    const action = router.query?.action;
+    if (action === 'announce' && wanted === 'settings') setBroadcastOpen(true);
+    if (action === 'schedule' && wanted === 'events') setShowScheduleModal(true);
+  }, [router.isReady, router.query?.tab, router.query?.action]);
   // Realtime listener - live updates for home-games/[id]/manage.js
   // v2 suffix forces reconnect for browser sessions opened before the
   // 2026-04-26 publication migration.
@@ -788,38 +785,6 @@ export default function ManageHomeGamePage() {
       setDeleteError(error && error.message ? error.message : 'Failed To Delete Group');
     } finally {
       deletingGroupRef.current = false;
-    }
-  }
-
-  async function handleBroadcastAnnouncement() {
-    const message = broadcastMessage.trim();
-    if (!message || broadcastingRef.current) return;
-    broadcastingRef.current = true;
-    setBroadcasting(true);
-    try {
-      const token = getAccessToken();
-      const res = await fetch(`/api/commander/home-games/groups/${id}/broadcast`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'X-Idempotency-Key': makeIdemKey(),
-        },
-        body: JSON.stringify({ message_text: message }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.error?.message || data.error || `Broadcast failed (${res.status})`);
-      }
-      const result = data.result || {};
-      toast.success(`Sent to ${result.members_notified || 0} members, ${result.followers_notified || 0} followers`);
-      setBroadcastOpen(false);
-      setBroadcastMessage('');
-    } catch (error) {
-      toast.error(error?.message || 'Broadcast Failed');
-    } finally {
-      broadcastingRef.current = false;
-      setBroadcasting(false);
     }
   }
 
@@ -1843,34 +1808,7 @@ export default function ManageHomeGamePage() {
         onClose={() => { if (!actionDialogBusy) setActionDialog(null); }}
       />
 
-      <CasinoActionDialog
-        open={broadcastOpen}
-        eyebrow="Group Communications"
-        title="Broadcast Announcement"
-        message="Send One Announcement To All Opted-In Group Members And Followers."
-        confirmLabel="Send Broadcast"
-        busy={broadcasting}
-        confirmDisabled={!broadcastMessage.trim()}
-        onConfirm={handleBroadcastAnnouncement}
-        onClose={() => {
-          if (!broadcasting) {
-            setBroadcastOpen(false);
-            setBroadcastMessage('');
-          }
-        }}
-      >
-        <label htmlFor="commander-broadcast-message" className="block text-xs font-bold uppercase tracking-wider text-[#9FB3C8] mb-2">
-          Announcement
-        </label>
-        <textarea
-          id="commander-broadcast-message"
-          value={broadcastMessage}
-          onChange={(event) => setBroadcastMessage(event.target.value)}
-          maxLength={2000}
-          placeholder="Game Time, Table, Or Location Update..."
-        />
-        <div className="mt-2 text-right text-xs text-[#9FB3C8]">{broadcastMessage.length} / 2000</div>
-      </CasinoActionDialog>
+      {broadcastOpen && <HomeAnnouncement key={id} groupId={id} onClose={() => setBroadcastOpen(false)} />}
     </>
     </CommanderPageShell>
   );
