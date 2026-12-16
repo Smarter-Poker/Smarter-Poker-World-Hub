@@ -189,6 +189,9 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
       if (name.endsWith('edgeCacheHeaders.mjs')) {
         return { setPublicSeoHtmlCache: () => {} };
       }
+      if (name.endsWith('SmarterScheduleAlertBar')) {
+        return () => null;
+      }
       throw new Error(`Unexpected import in [position].js: ${name}`);
     },
     { window: mockWindow, CustomEvent: CustomEventMock },
