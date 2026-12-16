@@ -3,7 +3,7 @@
  * Dynamic, zero-PII, edge-cached 1200x630 OpenGraph SVG score card for
  * Championship Spot Quiz, Poker IQ Diagnostic (0-200), Poker Academy, and Felt Lab shares.
  */
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
 
 function escXml(value) {
   return String(value ?? '')
