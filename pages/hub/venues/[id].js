@@ -3641,8 +3641,8 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                         alignItems: 'center',
                         gap: '8px',
                         padding: '10px 14px',
-                        background: 'rgba(245, 158, 11, 0.08)',
-                        border: '1px solid rgba(251, 191, 36, 0.35)',
+                        background: 'rgba(14, 165, 233, 0.08)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
                       }}
                     >
                       <div>
@@ -3655,7 +3655,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           {hh.table_number ? `Table ${hh.table_number}` : ''}
                         </div>
                       </div>
-                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#fcd34d' }}>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
                         {Number(hh.prize_amount) > 0 ? formatMoney(Number(hh.prize_amount)) : 'Verified'}
                       </div>
                     </div>
