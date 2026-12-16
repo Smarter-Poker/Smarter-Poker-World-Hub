@@ -82,6 +82,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Authorization');
       if (!applyRateLimit(req, res, LIMITS.write)) return;
       const supabase = getSupabase();
       if (!supabase) {

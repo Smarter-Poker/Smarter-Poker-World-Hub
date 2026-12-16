@@ -308,14 +308,20 @@ export default function TournamentLivePage() {
     || (!clockState.isRunning && tournament.status === 'running')
   );
 
+  const clockSeoTitle = resolvedVenueName
+    ? `${tournament.name} Live Clock | ${resolvedVenueName}`
+    : `${tournament.name} | Live Tournament Clock`;
+  const clockSeoBuyin = `$${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + $${(tournament.buyin_fee ?? 0).toLocaleString('en-US')}`;
+  const clockSeoDescription = `${tournament.name}${resolvedVenueName ? ` At ${resolvedVenueName}` : ''}. Buy-In ${clockSeoBuyin}.${prizePool > 0 ? ` Prize Pool $${Number(prizePool).toLocaleString('en-US')}.` : ''}`;
+
   return (
     // 2026-07-25 audit fix: CommanderPageShell stays at page level (never inside
     // repeated tiles, which stacked fixed hamburger menus).
     <CommanderPageShell>
     <>
       <SEOHead
-        title="Tournament Clock"
-        description="Smarter.Poker - The Future Of The Game."
+        title={clockSeoTitle}
+        description={clockSeoDescription}
         noindex={true}
       />
 

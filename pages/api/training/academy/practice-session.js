@@ -35,5 +35,7 @@ const handlePracticeSession = createPhasePracticeSessionHandler({
 
 export default function practiceSession(req, res) {
   withTiming(res);
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   return handlePracticeSession(req, res);
 }

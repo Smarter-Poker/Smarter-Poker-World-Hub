@@ -39,6 +39,7 @@ export default function TournamentRegisterPage() {
   // The entries API explains the outcome itself (seated at table/seat, or placed
   // on the alternates list). Show its message rather than a generic "Registered!".
   const [successMessage, setSuccessMessage] = useState(null);
+  const [isOfflineCached, setIsOfflineCached] = useState(false);
 
   // Fetch tournament
   useEffect(() => {
@@ -72,6 +73,32 @@ export default function TournamentRegisterPage() {
 
       if (tournamentData?.success && tournamentData.data?.tournament) {
         setTournament(tournamentData.data.tournament);
+        setIsOfflineCached(false);
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.setItem(
+              `cmd_register_cache_${id}`,
+              JSON.stringify({ tournament: tournamentData.data.tournament, savedAt: Date.now() })
+            );
+          }
+        } catch {
+          // Ignore storage quota / private mode errors.
+        }
+      } else if (!tournamentRes) {
+        try {
+          const raw = typeof window !== 'undefined' && window.sessionStorage
+            ? window.sessionStorage.getItem(`cmd_register_cache_${id}`)
+            : null;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.tournament) {
+              setTournament(parsed.tournament);
+              setIsOfflineCached(true);
+            }
+          }
+        } catch {
+          // Ignore malformed cache.
+        }
       }
 
       // 2026-07-25 audit fix: keep ?check_my_entry=true but also fall back to
@@ -253,16 +280,23 @@ export default function TournamentRegisterPage() {
   // the alternates list (entry.status === 'alternate').
   const isAlternate = myEntry?.status === 'alternate';
 
+  const registerSeoTitle = resolvedVenueName
+    ? `${tournament.name} Registration | ${resolvedVenueName}`
+    : `${tournament.name} | Tournament Registration`;
+  const registerSeoBuyin = `$${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + $${(tournament.buyin_fee ?? 0).toLocaleString('en-US')}`;
+  const registerSeoPool = formatTournamentPrizePool(tournament);
+  const registerSeoDescription = `${tournament.name}${resolvedVenueName ? ` At ${resolvedVenueName}` : ''}. Buy-In ${registerSeoBuyin}. Prize Pool ${registerSeoPool}.`;
+
   return (
     // 2026-07-25 audit fix: CommanderPageShell moved here from DetailRow, which
     // wrapped every detail row in its own shell (stacking fixed hamburger menus).
     <CommanderPageShell>
     <>
       <SEOHead
-                title="Tournament Registration"
-                description="Smarter.Poker - The Future Of The Game."
-                noindex={true}
-            />
+        title={registerSeoTitle}
+        description={registerSeoDescription}
+        noindex={true}
+      />
 
       <div className="cmd-page">
         {/* #SMARTERDESIGN page image header (scene, hamburger and painted help from CommanderPageShell) */}
@@ -297,6 +331,11 @@ export default function TournamentRegisterPage() {
 
         {/* Content */}
         <main className="max-w-lg mx-auto px-4">
+          {isOfflineCached && (
+            <div role="status" className="mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
+              Offline: Showing Last Synced Details
+            </div>
+          )}
           {/* Main Card */}
           <div className="cmd-panel overflow-hidden">
             {/* Status Badge */}
@@ -406,7 +445,7 @@ export default function TournamentRegisterPage() {
                   {canRegister && (
                     <button
                       onClick={handleUnregister}
-                      disabled={registering}
+                      disabled={registering || isOfflineCached}
                       className="cmd-btn cmd-btn-danger w-full h-12 disabled:opacity-50"
                     >
                       {registering ? 'Processing...' : isAlternate ? 'Leave Alternates List' : 'Cancel Registration'}
@@ -425,7 +464,7 @@ export default function TournamentRegisterPage() {
                   )}
                   <button
                     onClick={handleRegister}
-                    disabled={registering}
+                    disabled={registering || isOfflineCached}
                     className={`cmd-btn ${isFull ? 'cmd-btn-secondary' : 'cmd-btn-primary'} w-full h-12 disabled:opacity-50 flex items-center justify-center gap-2`}
                   >
                     {registering ? (
