@@ -49,18 +49,33 @@ test('a custom webpack() does not silently move compilation into the main proces
   assert.doesNotMatch(cfg, /webpackBuildWorker:\s*(false|process\.env)/, 'no switch that turns the worker off');
 });
 
-test('webpack memory optimisations, zero-memory-generation disk cache, and disabled prerender source maps stay enabled (2026-12-15 3x OOM)', () => {
+test('server minification stays off, MinifyPlugin concurrency is bounded, disk cache drops memory generations, and prerender source maps stay off (2026-12-15 3x OOM)', () => {
   // Re-measured 2026-12-16 after 3 Vercel Standard (4-core / 8 GB) builds
   // SIGKILLed the webpack client worker (dpl_5BXmYgzDnQGTpX7bMoem4Yq4WWi1,
   // dpl_Dc3Vx9Y1gCW53KuUwEun6qtmnNRU, dpl_DBaWv1kK3FiLMuAHnh6HsBvwXg1G):
   // baseline cold CI reached 6,015 MB PSS / 6,134 MB RSS (run 49843322174),
-  // which crossed 8,192 MB on Vercel when combined with the warm 1.29 GB
-  // filesystem cache under Next 16's default maxMemoryGenerations: Infinity.
+  // and experimental.webpackMemoryOptimizations: true regressed cold CI to
+  // 6,357 MB PSS / 6,476 MB RSS (run 49850271417, +342 MB worse).
+  // Root causes fixed:
+  //   1. experimental.serverMinification: false avoids running Rust SWC
+  //      minification on 1,543 server-only Node.js bundles (never shipped to browsers).
+  //   2. scripts/patch-next.js Patch 1b bounds MinifyPlugin's pLimit(Infinity)
+  //      to libuv's threadpool width (4, clamped 2..8) so all 1,000+ client chunks
+  //      are never materialized into native SWC buffers simultaneously.
+  //   3. config.cache.maxMemoryGenerations = 0 stops deserialized warm cache
+  //      packs from being retained doubly in RAM; enablePrerenderSourceMaps: false
+  //      prevents prerender source-map bloat across 1,177 static routes.
   const cfg = read('next.config.js');
+  const exp = experimentalBlock(cfg);
   assert.match(
-    experimentalBlock(cfg),
-    /\n\s*webpackMemoryOptimizations: true,/,
-    'experimental.webpackMemoryOptimizations must stay true to keep webpack workers below Vercel 8 GB cgroup OOM'
+    exp,
+    /\n\s*serverMinification: false,/,
+    'experimental.serverMinification must stay false so the server webpack worker does not SWC-minify 1,543 server bundles'
+  );
+  assert.doesNotMatch(
+    exp,
+    /\n\s*webpackMemoryOptimizations:\s*true/,
+    'experimental.webpackMemoryOptimizations: true must stay off (empirically measured +138 MB on Nov 28 and +342 MB on Dec 16)'
   );
   assert.match(
     cfg,
@@ -71,6 +86,17 @@ test('webpack memory optimisations, zero-memory-generation disk cache, and disab
     cfg,
     /config\.cache\.maxMemoryGenerations\s*=\s*0;/,
     'production filesystem webpack cache must set maxMemoryGenerations = 0 so deserialized cache packs are not held doubly in RAM'
+  );
+  const patchScript = read('scripts/patch-next.js');
+  assert.match(
+    patchScript,
+    /const limit = \(0, _plimit\.default\)\(Infinity\);/,
+    'scripts/patch-next.js must target Next MinifyPlugin CJS pLimit(Infinity)'
+  );
+  assert.match(
+    patchScript,
+    /const limit = \(0, _plimit\.default\)\(Math\.max\(2, Math\.min\(8, Number\(process\.env\.UV_THREADPOOL_SIZE\) \|\| 4\)\)\);/,
+    'scripts/patch-next.js must bound MinifyPlugin concurrency to libuv threadpool width (2..8)'
   );
   const pkg = JSON.parse(read('package.json'));
   const m = pkg.scripts['build:vercel'].match(/--max-old-space-size=(\d+)/);
