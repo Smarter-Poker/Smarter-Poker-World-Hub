@@ -452,7 +452,7 @@ async function studyGroups(routePath, query = {}) {
       supabaseServerClient: { createClient: () => db },
       serverAuth: { getServerUserWithFallback: async () => ({ user: { id: A }, error: null }) },
       apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
-      trainingApiUtils: { withTiming() {} },
+      trainingApiUtils: { withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
     },
     globals: { process: { env: ENV } },
   });

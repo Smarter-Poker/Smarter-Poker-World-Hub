@@ -254,7 +254,7 @@ async function loadTournaments(client) {
         return { user: res?.data?.user || null, error: res?.error || null, status: res?.error ? 401 : 200 };
       },
     },
-    '../../../src/utils/trainingApiUtils': { sanitizeParam: (value) => value, withTiming: () => {} },
+    '../../../src/utils/trainingApiUtils': { sanitizeParam: (value) => value, withTiming: () => {}, withTrainingQueryTimeout: (promise) => promise },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/apiRateLimit': {
       applyRateLimit: (_req, _res, opts) => { limits.push(opts); return true; },
@@ -356,6 +356,7 @@ async function loadGroups(client, user) {
       applyRateLimit: (_req, _res, opts) => { limits.push(opts); return true; },
       LIMITS: { read: { kind: 'read' }, write: { kind: 'write' } },
     },
+    '../../../src/utils/trainingApiUtils': { withTiming: () => {}, withTrainingQueryTimeout: (promise) => promise },
   });
   return { handler, limits };
 }
