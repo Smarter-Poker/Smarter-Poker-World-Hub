@@ -1,3 +1,4 @@
+import { idBatches } from '../../lib/inBatches.mjs';
 import React, { useEffect, useState } from 'react';
 import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
@@ -28,16 +29,15 @@ export function listingFields(g) {
 // in this mounted pod, bound to both the caller and this particular search.
 export async function nightDetails(client, userId, rows) {
   const details = {};
-  for (let offset = 0; offset < rows.length; offset += 100) {
-    const ids = rows.slice(offset, offset + 100).map(row => row.id);
+  for (const batch of idBatches(rows.map(row => row.id))) {
     const [directory, membership] = await Promise.all([
-      client.rpc('hg_night_directory', { p_groups: ids }),
+      client.rpc('hg_night_directory', { p_groups: batch }),
       client.rpc('get_my_home_groups', { p_caller_user_id: userId }).select('group_id')
-        .eq('my_status', 'approved').in('group_id', ids),
+        .eq('my_status', 'approved').in('group_id', batch),
     ]);
     if (directory.error || membership.error) throw new Error('Personal Results Unavailable');
     const approved = new Set((membership.data || []).map(row => row.group_id));
-    for (const id of ids) {
+    for (const id of batch) {
       const item = directory.data?.[id];
       if (item) details[id] = { friends: Number(item.friends) || 0, live: item.live === true, member: approved.has(id) };
     }

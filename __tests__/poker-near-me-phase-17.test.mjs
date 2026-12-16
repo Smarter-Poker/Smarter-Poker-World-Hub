@@ -1,3 +1,4 @@
+import { idBatches } from '../src/lib/inBatches.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -479,12 +480,12 @@ test('Phase 5 stays on the shared route family instead of forking handlers or da
 test('home game night filters combine with privacy-scoped enrichment on every page', async () => {
   const text = await source('src/components/home-games/NightDirectory.jsx');
   const helpers = text.slice(text.indexOf('export async function nightDetails'), text.indexOf('export function useNightDirectory'));
-  const { browseGames, nightDetails } = new Function(helpers.replaceAll('export ', '') + ';return {browseGames,nightDetails}')();
+  const { browseGames, nightDetails } = new Function('idBatches',helpers.replaceAll('export ', '') + ';return {browseGames,nightDetails}')(idBatches);
   const rows = Array.from({ length: 101 }, (_, i) => ({ id: 'g' + i, distance_mi: i }));
   Object.assign(rows[100], { variant: 'plo', stakes: '5/10', format: 'cash', requires_approval: false,
     frequency: 'weekly', page_verified: true, next_game_date: '2027-01-03', next_game_time: '18:00:00',
     start: 1000, next_game_seats_left: 2 });
-  const pages = [];
+  const pages = [], memberPages = [];
   const details = await nightDetails({ rpc(name, args) {
     if (name === 'hg_night_directory') {
       pages.push(args.p_groups.length);
@@ -494,8 +495,9 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
     assert.equal(args.p_caller_user_id, 'me');
     return { select(c) { assert.equal(c, 'group_id'); return this; },
       eq(k,v) { assert.deepEqual([k,v], ['my_status','approved']); return this; },
-      in(k,ids) { return {data: ids.includes('g100') ? [{group_id:'g100'}] : []}; } };
-  } }, 'me', rows);
+      in(k,ids) { assert.equal(k,'group_id'); memberPages.push(ids.length); return {data: ids.includes('g100') ? [{group_id:'g100'}] : []}; } };
+  } }, 'me', [...rows,rows[0],{id:null}]);
+  assert.deepEqual(memberPages,[100,1]);
   assert.deepEqual(pages,[100,1]);
   const prefs = {variant:'plo', stakes:'5/10', format:'cash', entry:'instant', start:'17:00', day:'0',
     soon:true, now:true, friends:true, verified:true, recurring:true, open:true};
