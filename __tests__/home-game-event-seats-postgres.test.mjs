@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import net from 'node:net';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
+
+const root = resolve(import.meta.dirname, '..');
+const migration = join(root, 'supabase/migrations/20261216182800_home_game_event_seats.sql');
+// This definition's exact catalog hash was independently read from the installed
+// database in production. The migration refuses any historical/current drift.
+const snapshot = readFileSync(join(root, 'supabase/migrations/ZZZZ_snapshot_home_games_schema.sql'), 'utf8');
+const original = snapshot.match(/CREATE OR REPLACE FUNCTION public\.rpc_hg_list_tables_and_reservations\(p_game_id uuid\)[\s\S]*?\$function\$[\s\S]*?\$function\$/)[0] + ';';
+const owner = '11111111-1111-4111-8111-111111111111';
+const pending = '22222222-2222-4222-8222-222222222222';
+const stranger = '33333333-3333-4333-8333-333333333333';
+const group = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+function tool(name) {
+  return [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name),
+    join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)]
+    .filter(Boolean).find(existsSync);
+}
+async function portNumber() {
+  const server = net.createServer();
+  await new Promise((done, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', done); });
+  const port = server.address().port;
+  await new Promise((done, reject) => server.close(error => error ? reject(error) : done()));
+  return port;
+}
+test('event seat uniqueness, visibility and follower admission on PostgreSQL 17', async () => {
+  const base = process.env.HOME_GAMES_OWNER_POSTGRES_ROOT || scratchRoot();
+  assert.ok(base && existsSync(base) && tool('initdb') && tool('pg_ctl') && tool('psql'), 'Required PostgreSQL tools/root must exist; no skipped proof');
+  assert.match(execFileSync(tool('postgres'), ['--version'], { encoding: 'utf8' }), /\b17\./);
+  const scratch = mkdtempSync(join(base, 'run-')); const data = join(scratch, 'data');
+  const port = await portNumber(); let started = false;
+  const args = ['-h','127.0.0.1','-p',String(port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-Atq'];
+  const query = sql => execFileSync(tool('psql'), [...args,'-c',sql], { encoding:'utf8', stdio:['ignore','pipe','pipe'] }).trim();
+  const apply = () => execFileSync(tool('psql'), [...args,'-f',migration], { encoding:'utf8', stdio:['ignore','pipe','pipe'] });
+  const caller = (id, sql) => query(`SET ROLE authenticated; SET request.jwt.claim.sub='${id}'; ${sql}`);
+  try {
+    execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
+    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
+    const event = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const seat = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    query(`CREATE ROLE authenticated NOLOGIN; CREATE ROLE anon NOLOGIN;
+      CREATE SCHEMA auth; CREATE SCHEMA realtime; CREATE SCHEMA extensions;
+      CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      CREATE FUNCTION realtime.send(jsonb,text,text,boolean) RETURNS void LANGUAGE sql AS $$SELECT 1$$;
+      CREATE FUNCTION fn_hg_caller_display_name(uuid) RETURNS text LANGUAGE sql AS $$SELECT 'Dan Bekavac'::text$$;
+      CREATE TABLE commander_home_members(group_id uuid,user_id uuid,status text);
+      CREATE TABLE commander_home_groups(id uuid,owner_id uuid,is_private boolean,is_active boolean);
+      CREATE TABLE commander_home_games(id uuid,group_id uuid,status text,title text,scheduled_date date,start_time time,allow_guests boolean,guest_limit int);
+      CREATE TABLE social_pages(id int,linked_entity_id text,linked_entity_type text,is_public boolean);
+      CREATE TABLE social_page_followers(page_id int,user_id uuid,status text);
+      CREATE TABLE commander_home_game_tables(id int,game_id uuid,table_number int,max_seats int,status text);
+      CREATE TABLE commander_home_seat_reservations(id uuid DEFAULT gen_random_uuid(),table_id int,user_id uuid,
+        seat_number int,status text,is_guest boolean DEFAULT false);
+      CREATE UNIQUE INDEX seat_lock ON commander_home_seat_reservations(table_id,seat_number) WHERE status IN ('seated','reserved');
+      INSERT INTO commander_home_groups VALUES ('${group}','${owner}',false,true);
+      INSERT INTO commander_home_games VALUES ('${event}','${group}','scheduled','Friday',current_date,'19:00',false,0);
+      INSERT INTO social_pages VALUES(1,'${group}','home_group',true);
+      INSERT INTO social_page_followers VALUES(1,'${pending}','pending');
+      INSERT INTO commander_home_game_tables VALUES(1,'${event}',1,9,'open_for_rsvp'),(2,'${event}',2,9,'open_for_rsvp');
+      ${original}`);
+    apply();
+    const read = id => caller(id,`select hg_board('${group}')`);
+    assert.equal(read(pending),'');
+    assert.equal(read(stranger),'');
+    query(`UPDATE social_page_followers SET status='approved';
+      INSERT INTO commander_home_seat_reservations(id,table_id,user_id,seat_number,status) VALUES('${seat}',1,'${owner}',5,'reserved')`);
+    const first = id => JSON.parse(read(id)).events[0].tables[0].seats[0];
+    assert.equal(first(owner).name,'Dan Bekavac');
+    assert.equal(first(pending).name,null);
+    assert.equal(first(pending).mine,null);
+    assert.throws(()=>caller(pending,`SELECT hg_set_seat_visibility('${seat}',true)`),/NOT_YOUR_RESERVATION/);
+    caller(owner,`SELECT hg_set_seat_visibility('${seat}',true)`);
+    assert.equal(first(pending).name,'Dan Bekavac');
+    assert.equal(first(pending).seat,5);
+    for (const [table,user] of [[1,stranger],[2,owner]]) {
+      assert.throws(()=>query(`INSERT INTO commander_home_seat_reservations(table_id,user_id,seat_number,status) VALUES(${table},'${user}',5,'reserved')`),/23505/);
+    }
+    query("UPDATE commander_home_seat_reservations SET status='released'");
+    assert.equal(first(pending),undefined);
+    query("UPDATE commander_home_groups SET is_private=true");
+    assert.equal(read(pending),'');
+    assert.throws(apply,/pre-flight failed/);
+  } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
+});

@@ -12,6 +12,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import PokerNearMeFamilyNav from '../../src/components/poker-near-me/PokerNearMeFamilyNav';
 import PokerNearMeConsole from '../../src/components/poker-near-me/PokerNearMeConsole';
 import DeepRouteSignalDeck from '../../src/components/poker-near-me/DeepRouteSignalDeck';
+import HomeGameLineup from '../../src/components/home-games/HomeGameLineup';
 import { supabase } from '../../src/lib/supabase';
 import { getAccessToken, getAuthUser } from '../../src/lib/authUtils';
 import {
@@ -889,6 +890,8 @@ export default function HomeGamePage() {
                   </div>
                 </div>
               </div>
+
+              <HomeGameLineup key={String(isMember)} groupId={group.id} userId={user?.id} />
 
               {/* Join Instructions for Private Groups */}
               {group.is_private && !isMember && (

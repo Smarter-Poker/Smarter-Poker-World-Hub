@@ -11,6 +11,7 @@ import { bridgeRequest, mapRpcError, LIMITS } from '../../../../src/lib/home-gam
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
   try {
     const method = req.method;
     const limit = method === 'GET' ? LIMITS.read : LIMITS.write;
