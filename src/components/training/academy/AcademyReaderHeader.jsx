@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft, Menu, X } from 'lucide-react';
 import AcademyCourseNav from './AcademyCourseNav';
 import AcademyCourseLanguageToggle from './AcademyCourseLanguageToggle';
-import { ReportedSpotPreview } from './AcademySpotReport';
 import styles from './AcademyReaderHeader.module.css';
+
+const ReportedSpotPreview = dynamic(
+  () => import('./AcademySpotReport').then((m) => m.ReportedSpotPreview),
+  { ssr: false }
+);
 
 // `courseLang` and `onCourseLangChange` show the English / Spanish course
 // text switch under the bar, outside the menu, so it is one tap away.
