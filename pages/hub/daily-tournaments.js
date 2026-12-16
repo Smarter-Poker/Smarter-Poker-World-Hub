@@ -1254,7 +1254,7 @@ export default function DailyTournaments() {
                     </div>
                     {selectedDate && (
                         <div className="selected-date-banner">
-                            Showing Schedule For: <strong>{new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</strong>
+                            Showing Schedule For: <strong>{new Date(selectedDate + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</strong>
                             <button onClick={() => setSelectedDate(null)} className="clear-date-btn" aria-label="Back to week view"><XLuc size={12} aria-hidden /> Back To Week</button>
                         </div>
                     )}
@@ -2908,20 +2908,20 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                 )}
                 {t.is_commander_tournament && t.commander_tournament_id && (
                     <>
-                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/register`} legacyBehavior>
+                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/register?ref=pnm_daily_tournaments`} legacyBehavior>
                             <a className="card-link" data-testid="daily-commander-prereg-link">Pre-Register</a>
                         </Link>
-                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/clock`} legacyBehavior>
+                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/clock?ref=pnm_daily_tournaments`} legacyBehavior>
                             <a className="card-link" data-testid="daily-commander-clock-link">Live Clock</a>
                         </Link>
                     </>
                 )}
                 {t.commander_enabled && isRealVenue && !isHomeGame && (
                     <>
-                        <Link href={`/hub/commander/waitlist/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                        <Link href={`/hub/commander/waitlist/${encodeURIComponent(String(t.venue_id))}?ref=pnm_daily_tournaments`} legacyBehavior>
                             <a className="card-link" data-testid="daily-commander-waitlist-link">Join Waitlist</a>
                         </Link>
-                        <Link href={`/hub/commander/check-in/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                        <Link href={`/hub/commander/check-in/${encodeURIComponent(String(t.venue_id))}?ref=pnm_daily_tournaments`} legacyBehavior>
                             <a className="card-link" data-testid="daily-commander-checkin-link">Check-In &amp; Remind</a>
                         </Link>
                     </>

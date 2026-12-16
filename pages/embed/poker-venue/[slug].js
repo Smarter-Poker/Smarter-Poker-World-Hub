@@ -16,6 +16,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
   const [tournaments, setTournaments] = useState([]);
   const [commanderPromos, setCommanderPromos] = useState([]);
   const [commanderActiveTournaments, setCommanderActiveTournaments] = useState([]);
+  const [commanderHighHands, setCommanderHighHands] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const showCash = initialView !== 'tournaments';
@@ -35,7 +36,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(postHeight) : null;
     if (ro && document.body) ro.observe(document.body);
     return () => { if (ro) ro.disconnect(); };
-  }, [initialSlug, loading, liveGames.length, tournaments.length, commanderPromos.length, commanderActiveTournaments.length]);
+  }, [initialSlug, loading, liveGames.length, tournaments.length, commanderPromos.length, commanderActiveTournaments.length, commanderHighHands.length]);
 
   useEffect(() => {
     if (!initialSlug) {
@@ -51,6 +52,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
     setTournaments([]);
     setCommanderPromos([]);
     setCommanderActiveTournaments([]);
+    setCommanderHighHands([]);
 
     fetch(`/api/poker/venues?id=${encodeURIComponent(initialSlug)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -88,8 +90,10 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
         const cmdActive = Array.isArray(cmdData?.active_tournaments) ? cmdData.active_tournaments : [];
         const cmdUpcoming = Array.isArray(cmdData?.upcoming_tournaments) ? cmdData.upcoming_tournaments : [];
         const cmdPromos = Array.isArray(cmdData?.promotions) ? cmdData.promotions : [];
+        const cmdHighHands = Array.isArray(cmdData?.high_hands) ? cmdData.high_hands : [];
         setCommanderActiveTournaments(cmdActive.slice(0, 4));
         setCommanderPromos(cmdPromos.slice(0, 4));
+        setCommanderHighHands(cmdHighHands.slice(0, 4));
         const dtList = Array.isArray(dtRes?.tournaments) ? dtRes.tournaments : [];
         const safeVenueTz = (() => {
           const tz = v?.timezone || 'America/Chicago';
@@ -219,7 +223,9 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                         <strong>Live Now:</strong> {at.name || 'Club Commander Tournament'}
                       </span>
                       <span className="pnm-embed-row-meta">
+                        {Number(at.current_level) > 0 ? `Lvl ${at.current_level} • ` : ''}
                         {Number(at.current_entries) > 0 ? `${at.current_entries} Entries` : 'Running'}
+                        {at.late_reg_open ? ' • Late Reg Open' : ''}
                         {at.id ? (
                           <>
                             {' • '}
@@ -303,12 +309,31 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
               </ul>
             </section>
             )}
+
+            {commanderHighHands.length > 0 && (
+            <section className="pnm-embed-card" data-testid="embed-commander-high-hands">
+              <h2 className="pnm-embed-section-title">Verified High Hands</h2>
+              <ul className="pnm-embed-list">
+                {commanderHighHands.map((hh, idx) => (
+                  <li key={`hh-${hh.id || idx}`} className="pnm-embed-row">
+                    <span className="pnm-embed-row-main">
+                      {hh.hand_description || hh.hand_rank || 'Verified High Hand'}
+                      {hh.cards ? ` (${hh.cards})` : ''}
+                    </span>
+                    <span className="pnm-embed-row-meta">
+                      {Number(hh.prize_amount) > 0 ? `$${Number(hh.prize_amount).toLocaleString()}` : 'Verified'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            )}
           </div>
         )}
 
         <footer className="pnm-embed-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {venue?.id && /^\d+$/.test(String(venue.id)) ? (
-            <a href={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}`}>
+            <a href={`webcal://smarter.poker/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(venue.id))}&ref=${encodeURIComponent(`embed_${venue.id}`)}`}>
               Subscribe Calendar Feed
             </a>
           ) : <span />}
