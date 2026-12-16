@@ -1445,7 +1445,7 @@ export default function SessionDashboard() {
                               border: selectedNoteTag === tag ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
                               background: selectedNoteTag === tag ? 'rgba(56, 189, 248, 0.18)' : 'rgba(2, 6, 23, 0.5)',
                               color: selectedNoteTag === tag ? '#f8fafc' : '#94a3b8',
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: 600,
                               cursor: 'pointer',
                             }}
