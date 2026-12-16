@@ -1477,6 +1477,18 @@
       "sha256": "4dac4d27457b4cdbca20112244af1b03c2a842cf1744e7de04be751208bfc77a",
       "installedVersion": "20261216192917",
       "installedName": "home_game_seat_rsvp_timestamps"
+    },
+    {
+      "path": "supabase/migrations/20261216201500_home_game_personal_text_permissions.sql",
+      "sha256": "66fe567ae404e9b03079cf6df905475ca15e3333757afe5992f1e72849e38d66",
+      "installedVersion": "20261216201855",
+      "installedName": "home_game_personal_text_permissions"
+    },
+    {
+      "path": "supabase/migrations/20261216201501_home_game_personal_text_access.sql",
+      "sha256": "253268a1fc7d7706bae614f54a267d2e177319e8e31e119b03ac3e4f00b798cb",
+      "installedVersion": "20261216201903",
+      "installedName": "home_game_personal_text_access"
     }
   ]
 }

@@ -35,3 +35,23 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
   }
   return result;
 }
+
+// Keep personal drafts entirely separate from broadcast delivery and its retry key.
+export async function personalText(client, groupId, action, extra = {}) {
+  const {data, error} = await client.rpc('hg_personal_text', {
+    ...extra, p_group_id: groupId, p_action: action,
+  });
+  if (error || data == null) throw new Error('Check Text Settings Again.');
+  return data;
+}
+
+export async function composeText(client, groupId, memberId, draft, android) {
+  if (!groupId || !memberId || !draft.trim()) throw new Error('Choose A Player And Enter A Message.');
+  // Resolve at handoff time. A cached roster is never authority to contact anyone.
+  const result = await personalText(client, groupId, 'number', {p_member_id: memberId});
+  if (result.id !== memberId || typeof result.phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(result.phone)) {
+    throw new Error('Text Permission Unavailable.');
+  }
+  // Apple documents recipient-only SMS links. Offer copy and paste on every device.
+  return 'sms:' + result.phone + (android ? '?body=' + encodeURIComponent(draft.trim()) : '');
+}
