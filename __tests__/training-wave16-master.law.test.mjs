@@ -1207,6 +1207,7 @@ test('Law 16: Wave AA Personal Hand Notes UI Wiring & Core Training API Timeout 
     tag: '#overbluff',
     note: 'Check back weak Ace-highs on K72r',
   }, mockStorage);
+  assert.equal(core.personalHandNotesStorageKey('user-a'), 'sp_training_hand_notes_v1::user-a');
   assert.equal(core.readPersonalHandNotes('user-a', mockStorage).length, 1);
   assert.equal(core.readPersonalHandNotes('user-b', mockStorage).length, 0, 'Notes must stay isolated per userId');
   const afterDelete = core.deletePersonalHandNote('user-a', 'cash-002::q-1', mockStorage);
