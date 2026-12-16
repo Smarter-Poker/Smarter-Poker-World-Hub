@@ -19,6 +19,9 @@ import { readVenueTournamentRows, qualifyVenueTournamentRows } from '../../../sr
 import { parseTimeToMinutes } from '../../../src/lib/poker-near-me/tournamentValue.mjs';
 import { fromPokerSeriesRouteId, toPokerSeriesRouteId } from '../../../src/lib/poker-near-me/seriesRouteIdentity.mjs';
 import { fetchCommanderTournamentsForPnm } from '../../../src/lib/poker-near-me/commanderTournamentBridge.mjs';
+import { foldIcsLine } from '../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
+
+export { foldIcsLine };
 
 let _sb = null;
 function getSupabase() {
@@ -127,33 +130,6 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
 
   lines.push('END:VCALENDAR');
   return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
-}
-
-/**
- * RFC 5545 §3.1: Content lines MUST NOT exceed 75 octets (UTF-8 bytes).
- * Fold long lines with CRLF + single SPACE without splitting multi-byte chars.
- */
-export function foldIcsLine(line) {
-  const str = String(line || '');
-  if (Buffer.byteLength(str, 'utf8') <= 75) return str;
-  const out = [];
-  let current = '';
-  let currentBytes = 0;
-  let maxBytes = 75;
-  for (const ch of str) {
-    const chBytes = Buffer.byteLength(ch, 'utf8');
-    if (currentBytes + chBytes > maxBytes && current.length > 0) {
-      out.push(current);
-      current = ` ${ch}`;
-      currentBytes = 1 + chBytes;
-      maxBytes = 75;
-    } else {
-      current += ch;
-      currentBytes += chBytes;
-    }
-  }
-  if (current.length > 0) out.push(current);
-  return out.join('\r\n');
 }
 
 function isRealIsoDate(raw) {

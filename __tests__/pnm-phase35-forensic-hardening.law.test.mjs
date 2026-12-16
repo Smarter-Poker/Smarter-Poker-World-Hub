@@ -125,7 +125,7 @@ test('Phase 35 P1/P2: intent page renders Club Commander Live, promotions drops 
   assert.match(promosSrc, /\.gte\('created_at', highHandCutoffIso\)/);
 
   const calSrc = read('pages/api/poker/calendar-feed.js');
-  assert.match(calSrc, /export function foldIcsLine/);
+  assert.match(calSrc, /export (?:function foldIcsLine|\{ foldIcsLine \})/);
   assert.match(calSrc, /lines\.map\(foldIcsLine\)\.join/);
   assert.match(calSrc, /if \(req\.method === 'HEAD'\) return res\.status\(200\)\.end\(\);/);
   assert.match(calSrc, /t\.commander_tournament_id \|\| null/);
