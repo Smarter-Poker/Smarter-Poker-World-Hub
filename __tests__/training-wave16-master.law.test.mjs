@@ -1118,3 +1118,47 @@ test('Law 13: Wave X Shared Timeout Helper, 6-API Resilience Sweep, Spot Lab Han
   assert.ok(!cash002After.includes(victimId), 'Revoking a single question ID must immediately exclude it');
   assert.equal(cash002After.length, cash002Before.length - 1, 'Parent game must remain playable with all other approved questions intact');
 });
+
+test('Law 14: Wave Y Category Skill Index, Personal Hand Notes & Arena Colorblind/Shortcuts Controls', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 14a. Deterministic Category Skill Ratings
+  const ratings = core.buildCategorySkillRatings({
+    sessions: [
+      { game_id: 'cash-002', accuracy: 88, hands_played: 20, created_at: '2026-12-15T10:00:00Z' },
+      { game_id: 'cash-006', accuracy: 84, hands_played: 20, created_at: '2026-12-14T10:00:00Z' },
+      { game_id: 'cash-002', accuracy: 72, hands_played: 20, created_at: '2026-12-13T10:00:00Z' },
+      { game_id: 'cash-002', accuracy: 70, hands_played: 20, created_at: '2026-12-12T10:00:00Z' },
+      { game_id: 'mtt-003', accuracy: 58, hands_played: 15, created_at: '2026-12-15T09:00:00Z' },
+    ],
+  });
+  assert.equal(ratings.categories.length, 4);
+  const cash = ratings.categories.find((c) => c.id === 'cash');
+  const mtt = ratings.categories.find((c) => c.id === 'mtt');
+  const spins = ratings.categories.find((c) => c.id === 'spins');
+  assert.equal(cash.sessionsCount, 4);
+  assert.equal(cash.trend, 'Improving');
+  assert.ok(cash.trainingIndex > 1100);
+  assert.equal(mtt.trend, 'Needs Focus');
+  assert.equal(spins.trend, 'Calibrating');
+
+  // 14b. Personal Hand Note sanitization
+  const noteRec = core.buildPersonalHandNoteRecord({
+    gameId: 'cash-002',
+    questionId: 'q-123',
+    tag: '#overbluff',
+    note: 'Over-bluffed dry K72r flop — check back weak Ace-highs.',
+  });
+  assert.equal(noteRec.tag, '#overbluff');
+  assert.doesNotMatch(noteRec.note, /\u2014/);
+
+  // 14c. UI wiring in session-dashboard.js and UniversalDynamicTable.jsx
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /buildCategorySkillRatings/);
+  assert.match(dashSrc, /data-training-category-ratings="true"/);
+
+  const arenaSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(arenaSrc, /data-arena-colorblind-toggle="true"/);
+  assert.match(arenaSrc, /data-arena-shortcuts-trigger="true"/);
+  assert.match(arenaSrc, /data-arena-colorblind=/);
+});

@@ -26,6 +26,7 @@ import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
   buildAnkiStudyDeckTsv,
+  buildCategorySkillRatings,
   buildCoachShareReportCsv,
   buildPositionStreetLeakHeatmap,
   buildSpoilerFreeSpotCardUrl,
@@ -751,6 +752,11 @@ export default function SessionDashboard() {
     [weeklyDigest],
   );
 
+  const categorySkillRatings = useMemo(
+    () => buildCategorySkillRatings({ sessions: sessions || [] }),
+    [sessions],
+  );
+
   const difficultyPromo = useMemo(
     () => evaluateDifficultyPromotionPrompt({
       recentSessions: sessions,
@@ -1339,6 +1345,50 @@ export default function SessionDashboard() {
                           ? weeklyDigest.calibration.avgBrierScore
                           : 'N/A'}
                       </strong>
+                    </div>
+                  </div>
+                  {/* Wave Y: Category Skill-Rating Index (Cash / MTT / Spins / Mental) */}
+                  <div
+                    data-training-category-ratings="true"
+                    style={{
+                      marginTop: 12,
+                      marginBottom: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                        Category Skill Index (Overall {categorySkillRatings.overallIndex})
+                      </strong>
+                      <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                        Derived From Verified Scored Sessions
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                      {categorySkillRatings.categories.map((cat) => (
+                        <div
+                          key={cat.id}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: 6,
+                            background: 'rgba(2, 6, 23, 0.55)',
+                            border: '1px solid rgba(148, 163, 184, 0.22)',
+                            display: 'grid',
+                            gap: 2,
+                          }}
+                        >
+                          <span style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>{cat.label}</span>
+                          <strong style={{ fontSize: 16, color: '#f8fafc' }}>{cat.trainingIndex}</strong>
+                          <span style={{ fontSize: 12, color: cat.trend === 'Improving' ? '#6ee7b7' : (cat.trend === 'Needs Focus' ? '#f87171' : '#38bdf8') }}>
+                            {cat.accuracyPct !== null ? `${cat.accuracyPct}% · ${cat.trend}` : cat.trend}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                   {Array.isArray(weeklyDigest.topLeaks) && weeklyDigest.topLeaks.length > 0 && (
