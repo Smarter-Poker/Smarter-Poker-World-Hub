@@ -113,15 +113,12 @@ function VenueCard({ venue }) {
   const modeled = isModeledCashGameData(venue.live_data);
   const catalog = venue.live_data?.data_mode === 'catalog';
   const unavailable = venue.live_data?.live_count_known === false && !catalog;
-  const venueHref = venue.commander_enabled
-    ? `/hub/venues/${venue.id}?ref=pnm_location`
-    : `/hub/venues/${venue.id}`;
   return (
     <PokerNearMePanelShell
       className={`pnm-location-card${image ? '' : ' pnm-location-card--plate'}`}
       data-venue-type={String(venue.venue_type || 'poker_room')}
     >
-      <Link href={venueHref} aria-label={`View ${venue.name}`}>
+      <Link href={`/hub/venues/${venue.id}${venue.commander_enabled ? '?ref=pnm_location' : ''}`} aria-label={`View ${venue.name}`}>
         <div className="pnm-location-card__media">
           {image ? (
             <img
