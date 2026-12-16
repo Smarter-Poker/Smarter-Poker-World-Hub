@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { TOUR_TYPE_LABELS, tourFaqs } from '../../lib/seo/tourPageSeo';
 import FaqSection from './FaqSection';
 import SmarterAccountUnlockGate from './SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 
 export default function TourPageSummary({ code, name, type, website, stops = [], events = [], facts = null }) {
   const label = (name || '').trim() || `${code} Poker Tour`;
@@ -51,6 +52,11 @@ export default function TourPageSummary({ code, name, type, website, stops = [],
   return (
     <section style={styles.section} aria-labelledby="tour-summary-heading">
       <h1 id="tour-summary-heading" style={styles.heading}>{label}</h1>
+      <SmarterScheduleAlertBar
+        variant="series"
+        label={label}
+        redirectPath={`/hub/tours/${encodeURIComponent(String(code || 'WSOP'))}`}
+      />
       {/* The lead promises a schedule only when there is one to show. A page
           that advertises a list it does not serve is the defect this block
           was built to fix, so it must not commit the same one. */}

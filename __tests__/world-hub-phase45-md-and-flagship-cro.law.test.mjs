@@ -16,6 +16,8 @@ test('Phase 45 AI Markdown Law 1: /daily-spot supports ?format=md, next.config.j
 
   const llmsSrc = fs.readFileSync(path.join(ROOT, 'public/llms.txt'), 'utf8');
   assert.ok(llmsSrc.includes('https://smarter.poker/daily-spot.md'), 'public/llms.txt must link /daily-spot.md');
+  const tourSummarySrc = fs.readFileSync(path.join(ROOT, 'src/components/seo/TourPageSummary.js'), 'utf8');
+  assert.match(tourSummarySrc, /<SmarterScheduleAlertBar\b/);
 });
 
 test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], hub/tours/[code], research, and press mount SmarterScheduleAlertBar', () => {
@@ -38,4 +40,6 @@ test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], hu
     tourAlertMounts.length >= 2,
     `Expected >= 2 SmarterScheduleAlertBar mounts in pages/hub/tours/[code].js (SSR + hydrated), found ${tourAlertMounts.length}`,
   );
+  const tourSummarySrc = fs.readFileSync(path.join(ROOT, 'src/components/seo/TourPageSummary.js'), 'utf8');
+  assert.match(tourSummarySrc, /<SmarterScheduleAlertBar\b/);
 });
