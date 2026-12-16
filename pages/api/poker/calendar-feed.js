@@ -126,7 +126,34 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
   }
 
   lines.push('END:VCALENDAR');
-  return `${lines.join('\r\n')}\r\n`;
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
+
+/**
+ * RFC 5545 §3.1: Content lines MUST NOT exceed 75 octets (UTF-8 bytes).
+ * Fold long lines with CRLF + single SPACE without splitting multi-byte chars.
+ */
+export function foldIcsLine(line) {
+  const str = String(line || '');
+  if (Buffer.byteLength(str, 'utf8') <= 75) return str;
+  const out = [];
+  let current = '';
+  let currentBytes = 0;
+  let maxBytes = 75;
+  for (const ch of str) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    if (currentBytes + chBytes > maxBytes && current.length > 0) {
+      out.push(current);
+      current = ` ${ch}`;
+      currentBytes = 1 + chBytes;
+      maxBytes = 75;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+  if (current.length > 0) out.push(current);
+  return out.join('\r\n');
 }
 
 function isRealIsoDate(raw) {
@@ -417,9 +444,10 @@ export default async function handler(req, res) {
       if (req.headers['if-none-match'] === etag) {
         return res.status(304).end();
       }
-      const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: normalized });
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader('Content-Disposition', 'inline; filename="smarter-poker-itinerary.ics"');
+      if (req.method === 'HEAD') return res.status(200).end();
+      const ics = buildVenueTournamentsIcs({ calendarName: calName, venuesById, tournaments: normalized });
       return res.status(200).send(ics);
     } catch (err) {
       if (sendServiceKeyMissing(res, err)) return;
@@ -547,7 +575,16 @@ export default async function handler(req, res) {
         startBound,
         endBound,
         ids: activeIds,
-        events: qualified.slice(0, MAX_EVENTS).map((t) => [t.id, t.event_date, t.start_time, t.buy_in, t.guaranteed, t.tournament_name]),
+        events: qualified.slice(0, MAX_EVENTS).map((t) => [
+          t.id,
+          t.event_date,
+          t.start_time,
+          t.buy_in,
+          t.guaranteed,
+          t.tournament_name,
+          t.commander_tournament_id || null,
+          t.late_registration || null,
+        ]),
       }))
       .digest('hex')
       .slice(0, 24);

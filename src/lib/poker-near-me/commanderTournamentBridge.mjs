@@ -76,7 +76,7 @@ export function formatCommanderStartInZone(isoString, timeZone) {
 export function mapCommanderTournamentRow(row, venue) {
   if (!row || !venue) return null;
   if (row.broadcast_to_smarter === false) return null;
-  if (row.settings && row.settings.test_batch) return null;
+  if (row.settings && (row.settings.test_batch != null || row.settings.is_test_data === true)) return null;
   const status = String(row.status || 'scheduled').toLowerCase();
   if (!SERVABLE_COMMANDER_TOURNAMENT_STATUSES.includes(status)) return null;
 

@@ -223,6 +223,7 @@ export default function PokerNearMeIntentPage({
                 const openInfo = getVenueOpenStatus(room);
                 const metaParts = [
                   [room.city, room.state].filter(Boolean).join(', '),
+                  (room.commander_enabled || room.commander_venue_id) ? 'Club Commander Live' : null,
                   openInfo && openInfo.state !== 'unknown' ? openInfo.label : null,
                   Number(room.poker_tables) > 0 ? `${room.poker_tables} Tables` : null,
                   Array.isArray(room.games_offered) && room.games_offered.length ? room.games_offered.join(', ') : null,

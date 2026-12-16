@@ -100,11 +100,16 @@ export function buildLocationDirectorySchema({
             streetAddress: isPublishableStreetAddress(venue.address) ? venue.address : undefined,
             addressCountry: 'US',
           } : undefined,
-          geo: Number.isFinite(Number(venue.latitude)) && Number.isFinite(Number(venue.longitude)) ? {
-            '@type': 'GeoCoordinates',
-            latitude: Number(venue.latitude),
-            longitude: Number(venue.longitude),
-          } : undefined,
+          geo: (() => {
+            const rawLat = venue.latitude;
+            const rawLng = venue.longitude;
+            const lat = (rawLat !== null && rawLat !== undefined && rawLat !== '' && typeof rawLat !== 'boolean') ? Number(rawLat) : NaN;
+            const lng = (rawLng !== null && rawLng !== undefined && rawLng !== '' && typeof rawLng !== 'boolean') ? Number(rawLng) : NaN;
+            const valid = Number.isFinite(lat) && Number.isFinite(lng)
+              && !(lat === 0 && lng === 0)
+              && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+            return valid ? { '@type': 'GeoCoordinates', latitude: lat, longitude: lng } : undefined;
+          })(),
         },
       };
     });

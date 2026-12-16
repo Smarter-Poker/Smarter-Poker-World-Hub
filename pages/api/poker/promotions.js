@@ -183,10 +183,12 @@ try {
           .from('commander_promotions')
           .select('id', { count: 'exact', head: true })
           .eq('is_active', true);
+        const highHandCutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         let cmdHighHandQ = getSupabase()
           .from('commander_high_hands')
-          .select('id, venue_id, hand_rank, prize_amount, player_name, table_number, status, created_at, updated_at')
+          .select('id, venue_id, hand_rank, prize_amount, table_number, status, created_at, updated_at')
           .eq('status', 'verified')
+          .gte('created_at', highHandCutoffIso)
           .order('created_at', { ascending: false })
           .range(0, Math.min(mergeWindow - 1, 50));
         if (numericPageId != null) {
