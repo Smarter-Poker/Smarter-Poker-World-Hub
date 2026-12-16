@@ -1010,6 +1010,7 @@ export default function PvpCompetitiveExperience({
     const loadingMatchRef = useRef(null);
     const finishingMatchRef = useRef(null);
     const answerTransitionRef = useRef(null);
+    const answerInFlightRef = useRef(false);
     const deadlineSyncMatchRef = useRef(null);
     const prevEffectiveStateRef = useRef('idle');
     const lastPvpHeartbeatSecRef = useRef(null);
@@ -1303,7 +1304,8 @@ export default function PvpCompetitiveExperience({
     }, [readDto]);
 
     const handleRetryConnection = useCallback(async () => {
-        if (!user?.id || busyAction) return;
+        // A refresh must never revoke a pending answer or submit's authority.
+        if (!user?.id || busyAction || answerInFlightRef.current || finishing) return;
         const authority = dtoAuthorityRef.current;
         const actionGeneration = authority.beginAction();
         setBusyAction('refresh');
@@ -1346,7 +1348,7 @@ export default function PvpCompetitiveExperience({
         } finally {
             if (authority.finishAction(actionGeneration)) setBusyAction(null);
         }
-    }, [busyAction, loadQuote, quote, readDto, readLatestStatus, user?.id]);
+    }, [busyAction, finishing, loadQuote, quote, readDto, readLatestStatus, user?.id]);
 
     useEffect(() => {
         if (!user?.id || bootState !== 'ready' || showLobby) return undefined;
@@ -1464,7 +1466,7 @@ export default function PvpCompetitiveExperience({
 
     const markSessionFinishedLocally = useCallback((matchId) => {
         const current = latestDtoRef.current;
-        if (!current?.match || current.match.id !== matchId) return;
+        if (current?.match?.id !== matchId || !ACTIVE_SESSION_STATES.has(current.state)) return;
         const next = {
             ...current,
             state: 'waiting',
@@ -1475,7 +1477,9 @@ export default function PvpCompetitiveExperience({
     }, []);
 
     const completeSession = useCallback(async (matchId) => {
-        if (!matchId || finishingMatchRef.current === matchId) return;
+        const active = latestDtoRef.current;
+        if (!matchId || finishingMatchRef.current === matchId || active?.match?.id !== matchId
+            || !ACTIVE_SESSION_STATES.has(active.state) || active.match.me?.finished) return;
         const authority = dtoAuthorityRef.current;
         const actionGeneration = authority.beginAction();
         finishingMatchRef.current = matchId;
@@ -1497,9 +1501,10 @@ export default function PvpCompetitiveExperience({
             let current = null;
             try { current = await readLatestStatus({ action: 'status', actionGeneration }); } catch (_statusError) { current = null; }
             if (!authority.isActionCurrent(actionGeneration)) return;
-            if (current?.match?.me?.finished) {
-                markSessionFinishedLocally(matchId);
-            } else {
+            // The status read already adopted the authoritative state, including
+            // settling or result. A local waiting transition would roll it back.
+            if (!current || (current.match?.id === matchId && ACTIVE_SESSION_STATES.has(current.state)
+                && !current.match.me?.finished)) {
                 setSessionError(pvpErrorCopy(error));
                 finishingMatchRef.current = null;
             }
@@ -1509,12 +1514,15 @@ export default function PvpCompetitiveExperience({
     }, [markSessionFinishedLocally, readLatestStatus, serverRun.submit]);
 
     const loadMatchSession = useCallback(async (match) => {
-        if (!match?.id || match.me?.finished || loadingMatchRef.current === match.id) return;
-        loadingMatchRef.current = match.id;
+        if (!match?.id || match.me?.finished || loadingMatchRef.current?.id === match.id) return;
+        const request = { id: match.id };
+        loadingMatchRef.current = request;
+        loadedMatchRef.current = null;
+        setQuestions([]);
         setSessionError(null);
         try {
             const started = await serverRun.start({ matchId: match.id });
-            if (!started) return;
+            if (!started || loadingMatchRef.current !== request) return;
             const currentDto = latestDtoRef.current;
             if (currentDto?.match?.id !== match.id || !ACTIVE_SESSION_STATES.has(currentDto?.state || '')) {
                 return;
@@ -1527,7 +1535,7 @@ export default function PvpCompetitiveExperience({
                 error.payload = { error: progress.error || 'question_not_open' };
                 throw error;
             }
-            loadedMatchRef.current = match.id;
+            loadedMatchRef.current = { id: match.id, completedCount: progress.completedCount };
             setQuestions(progress.questions);
             setQuestionIndex(progress.currentIndex >= 0 ? progress.currentIndex : progress.questions.length - 1);
             setSelectedAnswer(null);
@@ -1541,17 +1549,26 @@ export default function PvpCompetitiveExperience({
             });
             if (progress.complete) await completeSession(match.id);
         } catch (error) {
-            setSessionError(pvpErrorCopy(error));
+            const current = latestDtoRef.current;
+            if (loadingMatchRef.current === request && current?.match?.id === match.id
+                && ACTIVE_SESSION_STATES.has(current.state)) setSessionError(pvpErrorCopy(error));
         } finally {
-            loadingMatchRef.current = null;
+            if (loadingMatchRef.current === request) loadingMatchRef.current = null;
         }
     }, [completeSession, serverRun.start]);
 
     useEffect(() => {
         if (showLobby || !dto?.match || !ACTIVE_SESSION_STATES.has(dto.state) || dto.match.me?.finished) return;
-        if (loadedMatchRef.current === dto.match.id) return;
+        if (finishing) return;
+        // A different device or a lost answer response can advance this seat.
+        // The count only invalidates a stale roster. Session rows choose the cursor.
+        const loaded = loadedMatchRef.current;
+        if (loaded?.id === dto.match.id) {
+            if (answerState === 'sending' || answerState === 'recorded') return;
+            if (!Number.isInteger(dto.match.me?.answered) || dto.match.me.answered <= loaded.completedCount) return;
+        }
         loadMatchSession(dto.match);
-    }, [dto, loadMatchSession, showLobby]);
+    }, [answerState, dto, finishing, loadMatchSession, showLobby]);
 
     useEffect(() => {
         if (!TERMINAL_STATES.has(dto?.state) || terminalQuoteRef.current === `${dto.state}:${dto.match?.id || dto.ticket?.id || ''}`) return;
@@ -1750,11 +1767,11 @@ export default function PvpCompetitiveExperience({
         }
     }, [adoptActionDto, busyAction, loadQuote, readDto]);
 
-    const answerInFlightRef = useRef(false);
     const handleAnswer = useCallback(async (displayIndex) => {
         const question = questions[questionIndex];
         const matchId = latestDtoRef.current?.match?.id;
-        if (!question || !matchId || finishing || answerInFlightRef.current || answerState === 'sending' || answerState === 'recorded') return;
+        if (!question || !matchId || loadedMatchRef.current?.id !== matchId
+            || finishing || answerInFlightRef.current || answerState === 'sending' || answerState === 'recorded') return;
         if (answerState === 'error' && selectedAnswer !== displayIndex) return;
         answerInFlightRef.current = true;
         const authority = dtoAuthorityRef.current;
@@ -1771,6 +1788,7 @@ export default function PvpCompetitiveExperience({
                 error.payload = { error: applied.error || 'question_not_open' };
                 throw error;
             }
+            loadedMatchRef.current = { id: matchId, completedCount: applied.completedCount };
             setSelectedAnswer(applied.storedDisplayIndex);
             setQuestions(applied.questions);
             setAnswerState('recorded');
@@ -1790,6 +1808,7 @@ export default function PvpCompetitiveExperience({
             // it never chooses a horse, advances a deadline or settles money.
             answerTransitionRef.current = window.setTimeout(() => {
                 answerTransitionRef.current = null;
+                if (latestDtoRef.current?.match?.id !== matchId || !ACTIVE_SESSION_STATES.has(latestDtoRef.current.state)) return;
                 if (applied.complete) {
                     completeSession(matchId);
                 } else {
@@ -1813,7 +1832,7 @@ export default function PvpCompetitiveExperience({
 
     const handleRetrySession = useCallback(() => {
         const match = latestDtoRef.current?.match;
-        if (!match) return;
+        if (!match || loadingMatchRef.current || !ACTIVE_SESSION_STATES.has(latestDtoRef.current.state)) return;
         loadedMatchRef.current = null;
         serverRun.reset();
         loadMatchSession(match);

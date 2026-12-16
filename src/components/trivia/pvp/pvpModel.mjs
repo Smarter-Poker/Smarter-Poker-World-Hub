@@ -367,7 +367,7 @@ export function applyPvpAnswerReceipt(questions, questionId, receipt) {
 
     const questionIndex = progress.questions.findIndex((question) => question.id === questionId);
     const question = progress.questions[questionIndex];
-    const storedDisplayIndex = Number(receipt?.storedDisplayIndex);
+    const storedDisplayIndex = receipt?.storedDisplayIndex;
     if (!question
         || receipt?.success !== true
         || receipt?.recorded !== true
