@@ -4,6 +4,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import {
@@ -272,6 +273,13 @@ export default function UsDailyTournamentsDirectory({
             </div>
           ))}
         </section>
+
+        <SmarterScheduleEmbedBox
+          title="Embed Live U.S. Daily Poker Tournament Schedules On Your Site"
+          subtitle="Poker rooms, blogs, and local clubs can embed our free, always-updated national daily tournament directory with zero paywalls."
+          embedPath="/daily-tournaments"
+          linkText="U.S. Daily Poker Tournaments | Smarter.Poker"
+        />
 
         <SmarterAccountUnlockGate variant="video-drill" />
       </main>

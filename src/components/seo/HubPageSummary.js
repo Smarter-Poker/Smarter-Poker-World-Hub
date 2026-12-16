@@ -1694,9 +1694,28 @@ export function HubPageSummarySchema({ page, path }) {
   );
 }
 
+function resolveSafeHubRedirectPath(pageKey, pathProp) {
+  const explicitPath = typeof pathProp === 'string' ? pathProp.trim() : '';
+  if (explicitPath.startsWith('/') && !explicitPath.startsWith('//')) {
+    return explicitPath.split(/[?#]/)[0] || '/hub';
+  }
+  const key = String(pageKey || '').trim();
+  if (!key || key === 'hub') return '/hub';
+  if (key.startsWith('/') && !key.startsWith('//')) return key.split(/[?#]/)[0] || '/hub';
+  if (key === 'authors-index') return '/authors';
+  if (key === 'compare-decision-matrix') return '/compare/decision-matrix';
+  if (key === 'news-sources') return '/hub/news/sources';
+  if (key.startsWith('commander-')) return ['/hub', 'commander', key.slice('commander-'.length)].join('/');
+  if (key.startsWith('personal-assistant-')) return ['/hub', 'personal-assistant', key.slice('personal-assistant-'.length)].join('/');
+  if (key.startsWith('training-')) return ['/hub', 'training', key.slice('training-'.length)].join('/');
+  if (key.startsWith('pnm-')) return ['/hub', 'poker-near-me', key.slice('pnm-'.length)].join('/');
+  return `/hub/${key}`;
+}
+
 export default function HubPageSummary({ page, path, as = 'h2' }) {
   // Entries whose copy states a room count read it inside this page's read.
   const withPageStats = useWithVenueStats();
+  const safeRedirectPath = resolveSafeHubRedirectPath(page, path);
   page = page || path;
   const found = lookupHubSummaryEntry(page);
   if (!found) return null;
@@ -1731,7 +1750,7 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       <SmarterScheduleAlertBar
         variant="daily"
         label={entry.heading || 'Smarter.Poker Hub'}
-        redirectPath={String(page || '/hub').startsWith('/') ? String(page) : `/hub/${String(page || '')}`}
+        redirectPath={safeRedirectPath}
       />
       <SmarterConversionCta
         compact
@@ -1739,7 +1758,7 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         title="Save Progress, Track Sessions & Unlock 107 Free GTO Games"
         description="Create Your Free Account In Seconds To Save Custom Ranges, Bookmark Live Poker Rooms, Track Your Bankroll, And Earn Daily Rewards."
         primaryLabel="Create Free Account"
-        primaryHref={`/auth/signup?redirect=${encodeURIComponent(String(page || '/hub').startsWith('/') ? String(page) : `/hub/${String(page || '')}`)}&src=hub-summary`}
+        primaryHref={`/auth/signup?redirect=${encodeURIComponent(safeRedirectPath)}&src=hub-summary`}
         secondaryLabel="Sign In"
         secondaryHref="/auth/login"
       />

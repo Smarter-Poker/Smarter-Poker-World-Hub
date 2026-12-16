@@ -85,7 +85,7 @@ export default function EsPokerAcademyPage() {
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }} lang="es">
       <SEOHead
         title="Academia De Poker Gratis En Espanol"
-        description="Aprende Poker Texas Hold’em Gratis: 5 Fases, 20 Cursos, 100 Lecciones, 52 Videos Con Subtitulos En Espanol, Mesa 6-Max Felt Lab Y 52 Calculadoras En Smarter.Poker."
+        description="Aprende Poker Texas Holdem Gratis: 5 Fases, 20 Cursos, 100 Lecciones, 52 Videos Con Subtitulos En Espanol, Felt Lab 6-Max Y 52 Calculadoras."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=learn&title=Academia+De+Poker+Gratis&subtitle=100+Lecciones+%7C+52+Videos+Con+Subtitulos+En+Espanol+%7C+Felt+Lab+6-Max&badge=100%25+Gratis"
         jsonLd={jsonLd}

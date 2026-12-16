@@ -21,6 +21,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 import {
@@ -191,6 +192,11 @@ export default function GlossaryIndexPage() {
           />
 
           <div style={{ margin: '28px 0' }}>
+            <SmarterScheduleAlertBar
+              variant="learn"
+              label="Poker Glossary & Strategy"
+              redirectPath="/glossary"
+            />
             <SmarterAccountUnlockGate
               variant="study-deck"
               context="glossary-index"

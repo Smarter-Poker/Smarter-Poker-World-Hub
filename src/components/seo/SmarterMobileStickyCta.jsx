@@ -21,10 +21,20 @@ const ELIGIBLE_PREFIXES = [
 function hasLocalSession() {
   if (typeof window === 'undefined') return false;
   try {
-    if (window.localStorage.getItem('smarter-poker-auth')) return true;
+    const raw = window.localStorage.getItem('smarter-poker-auth');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.access_token || parsed?.user) return true;
+    }
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
-      if (k && /^sb-.*-auth-token$/.test(k)) return true;
+      if (k && /^sb-.*-auth-token$/.test(k)) {
+        const val = window.localStorage.getItem(k);
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed?.access_token || parsed?.user) return true;
+        }
+      }
     }
   } catch (_) {
     return false;

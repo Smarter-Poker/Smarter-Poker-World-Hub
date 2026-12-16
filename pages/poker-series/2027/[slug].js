@@ -10,6 +10,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../../src/components/seo/SmarterScheduleEmbedBox';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   SERIES_2027_BASE_PATH,
@@ -352,6 +353,13 @@ export default function PokerSeries2027DetailPage({ schedule, peers = [] }) {
             ))}
           </div>
         </section>
+
+        <SmarterScheduleEmbedBox
+          title={`Embed The ${schedule.shortName} Schedule On Your Site`}
+          subtitle="Poker rooms, blogs, and communities can embed this free, always-updated 2027 schedule hub with zero paywalls."
+          embedPath={canonicalPath}
+          linkText={`${schedule.shortName} Schedule | Smarter.Poker`}
+        />
 
         <SmarterAccountUnlockGate
           context={`poker-series-2027-${schedule.slug}`}

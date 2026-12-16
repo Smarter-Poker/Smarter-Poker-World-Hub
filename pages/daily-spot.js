@@ -248,8 +248,8 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
     }
   };
 
-  const pageTitle = `Daily GTO Poker Spot #${dayNumber}: ${spot.spotTitle}`;
-  const pageDesc = `Test your poker instincts on Daily GTO Spot #${dayNumber} (${spot.spotTitle}). Get instant solver feedback, track your streak, and share your score free.`;
+  const pageTitle = `Daily GTO Poker Spot #${dayNumber} (Free Quiz)`;
+  const pageDesc = `Solve Daily GTO Poker Spot #${dayNumber} (${spot.category}) with instant solver feedback, streak tracking, and zero paywall on Smarter.Poker.`;
 
   const jsonLd = [
     schemas.organization,

@@ -6,6 +6,7 @@ import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 const STORAGE_KEY = 'sp_starter_checklist_v1';
 const DISMISS_KEY = 'sp_starter_checklist_dismissed_v1';
+const EXCLUDED_PREFIXES = ['/auth', '/admin'];
 
 const STARTER_STEPS = [
   {
@@ -55,11 +56,23 @@ export default function SmarterStarterChecklistBanner() {
   const [collapsed, setCollapsed] = useState(true);
   const [dismissed, setDismissed] = useState(false);
   const [completedIds, setCompletedIds] = useState([]);
+  const [hasKingsClubBanner, setHasKingsClubBanner] = useState(false);
 
   const pathname = router?.pathname || '';
+  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const syncBanner = () => {
+      setHasKingsClubBanner(document.documentElement?.dataset?.kingsClubBanner === '1');
+    };
+    syncBanner();
+    window.addEventListener('smarter-kings-club-banner-change', syncBanner);
+    return () => window.removeEventListener('smarter-kings-club-banner-change', syncBanner);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isExcluded) return;
     if (!hasSignedInSession()) return;
     try {
       if (window.localStorage.getItem(DISMISS_KEY) === '1') {
@@ -85,9 +98,9 @@ export default function SmarterStarterChecklistBanner() {
     } catch (_) {
       /* non-blocking */
     }
-  }, [pathname]);
+  }, [pathname, isExcluded]);
 
-  if (!ready || dismissed) return null;
+  if (isExcluded || !ready || dismissed) return null;
   if (completedIds.length >= STARTER_STEPS.length) return null;
 
   const handleDismiss = () => {
@@ -108,7 +121,9 @@ export default function SmarterStarterChecklistBanner() {
         fontFamily: 'system-ui, sans-serif',
         position: 'fixed',
         right: 14,
-        bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+        bottom: hasKingsClubBanner
+          ? 'calc(96px + env(safe-area-inset-bottom, 0px))'
+          : 'calc(14px + env(safe-area-inset-bottom, 0px))',
         zIndex: 9975,
         width: collapsed ? 'auto' : 310,
         maxWidth: 'calc(100vw - 28px)',

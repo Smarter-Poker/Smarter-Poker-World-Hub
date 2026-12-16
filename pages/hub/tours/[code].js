@@ -18,8 +18,6 @@ import HamburgerMenu from '../../../src/components/ui/HamburgerMenu';
 import StopScheduleModal from '../../../src/components/tours/StopScheduleModal';
 import { busEmit, eventBus, EventType } from '../../../src/engine/EventBus';
 import TourPageSummary from '../../../src/components/seo/TourPageSummary';
-import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
-import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { tourSeo, tourSchema, registryCodeForTour, tourCanonical } from '../../../src/lib/seo/tourPageSeo';
 import { DeepRouteNotice } from '../../../src/components/poker-near-me/DeepRouteSignalDeck';
 import { PokerNearMeConsoleIcon, PokerNearMePanelShell } from '../../../src/components/poker-near-me/PokerNearMeConsole';
@@ -783,13 +781,6 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
     return (
       <>
         {seoHead}
-        <div style={{ maxWidth: 1000, margin: '0 auto', padding: '12px 16px 0' }}>
-          <SmarterScheduleAlertBar
-            variant="series"
-            label={seo.name || String(code || 'Poker Tour')}
-            redirectPath={seo.canonical || `/hub/tours/${encodeURIComponent(String(code || 'WSOP'))}`}
-          />
-        </div>
         {seoSummary}
       </>
     );
@@ -1521,19 +1512,6 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
                 </div>
               </div>
             </PokerNearMePanelShell>
-            <div style={{ marginTop: 24 }}>
-              <SmarterScheduleAlertBar
-                variant="series"
-                label={tour?.tour_name || String(code || 'Poker Tour')}
-                redirectPath={`/hub/tours/${encodeURIComponent(String(code || 'WSOP'))}`}
-              />
-              <SmarterAccountUnlockGate
-                variant="live-venue-intel"
-                context="tour-detail-page"
-                title={`Track ${tour.tour_name} Stops, Guarantees & Late Reg Alerts Free`}
-                redirectPath={seo?.canonical || '/hub/poker-series'}
-              />
-            </div>
           </>
         )}
       </main>
