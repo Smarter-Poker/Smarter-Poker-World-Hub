@@ -1,3 +1,4 @@
+import { copySource, escapeHtml } from '../../src/lib/seo/authorityLinkGraph.mjs';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
@@ -1315,7 +1316,6 @@ function WebmasterEmbedPortal() {
   const [previewWidgetId, setPreviewWidgetId] = useState(null);
   const [featuredSlug, setFeaturedSlug] = useState(FEATURED_EMBED_WIDGETS[0].widgetSlug);
   const [featuredHeight, setFeaturedHeight] = useState(FEATURED_EMBED_WIDGETS[0].height);
-  const [featuredCopied, setFeaturedCopied] = useState(false);
 
   const activeFeaturedWidget =
     FEATURED_EMBED_WIDGETS.find((w) => w.widgetSlug === featuredSlug) || FEATURED_EMBED_WIDGETS[0];
@@ -1325,16 +1325,20 @@ function WebmasterEmbedPortal() {
     height: featuredHeight,
   });
 
-  const handleCopyFeaturedSnippet = () => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        navigator.clipboard.writeText(featuredSnippet);
-      }
-    } catch (_) {
-      /* ignore clipboard permission issues */
+  const featuredCopied = copiedId === featuredSnippet;
+  const copySnippet = async (id, code) => {
+    setCopiedId(null);
+    if (!(await copySource(code, navigator.clipboard))) {
+      window.prompt('Copy This Text Manually', code);
+      return false;
     }
-    setFeaturedCopied(true);
-    setTimeout(() => setFeaturedCopied(false), 2500);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(current => current === id ? null : current), 2500);
+    return true;
+  };
+
+  const handleCopyFeaturedSnippet = async () => {
+    if (!(await copySnippet(featuredSnippet, featuredSnippet))) return;
     trackSeoFunnelEvent('seo_calculator_share_click', {
       toolSlug: 'embeds',
       widget: activeFeaturedWidget.widgetSlug,
@@ -1397,13 +1401,8 @@ function WebmasterEmbedPortal() {
     ? `https://smarter.poker/embed/daily-tournaments?venue=${encodeURIComponent(venueParam)}`
     : 'https://smarter.poker/embed/daily-tournaments?state=NV';
 
-  const handleCopy = (widget) => {
-    const code = getEmbedCode(widget);
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(code);
-      setCopiedId(widget.id);
-      setTimeout(() => setCopiedId(null), 2500);
-    }
+  const handleCopy = async (widget) => {
+    if (!(await copySnippet(widget.id, getEmbedCode(widget)))) return;
     trackSeoFunnelEvent('seo_calculator_share_click', {
       toolSlug: 'embeds',
       widget: widget.id,
@@ -1609,7 +1608,7 @@ function WebmasterEmbedPortal() {
                     onClick={() => {
                       setFeaturedSlug(item.widgetSlug);
                       setFeaturedHeight(item.height);
-                      setFeaturedCopied(false);
+                      setCopiedId(null);
                     }}
                     aria-pressed={isSelected}
                     style={{
@@ -1990,13 +1989,7 @@ function WebmasterEmbedPortal() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                            navigator.clipboard.writeText(badgeSnippet);
-                            setCopiedId(badge.id);
-                            setTimeout(() => setCopiedId(null), 2500);
-                          }
-                        }}
+                        onClick={() => copySnippet(badge.id, badgeSnippet)}
                         style={{
                           position: 'absolute',
                           top: '10px',
@@ -2127,13 +2120,7 @@ function WebmasterEmbedPortal() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                            navigator.clipboard.writeText(botSyntax);
-                            setCopiedId(cmdItem.id);
-                            setTimeout(() => setCopiedId(null), 2500);
-                          }
-                        }}
+                        onClick={() => copySnippet(cmdItem.id, botSyntax)}
                         style={{
                           marginTop: '8px',
                           display: 'inline-flex',
@@ -2169,14 +2156,14 @@ function WebmasterEmbedPortal() {
           {/* 12-Item Dead-Tool Replacement & Webmaster Migration Matrix */}
           <section aria-labelledby="dead-tool-replacements-heading" style={{ marginTop: '48px' }}>
             <h2 id="dead-tool-replacements-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '12px' }}>
-              Legacy &amp; Discontinued Poker Tool Replacement Matrix (12 Drop-In Upgrades)
+              Poker Tool Alternatives For Publishers
             </h2>
             <p style={{ fontSize: '0.96rem', color: 'rgba(255, 255, 255, 0.72)', lineHeight: 1.6, marginBottom: '24px' }}>
-              Maintaining A Poker Strategy Guide, University Syllabus, Or Forum Resource Thread With Broken Links To Discontinued Software? Replace Retired Tools With Free, Zero-Install Browser Calculators And Copy The Clean HTML Anchor Snippet Below.
+              Check Your Existing Link First. Compare The Resource Below With What Your Readers Need Before Copying Its HTML Link.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
               {DEAD_TOOL_REPLACEMENTS.map((item) => {
-                const anchorHtml = `<a href="${item.replacementUrl}" target="_blank" rel="noopener">${item.recommendedAnchorText}</a>`;
+                const anchorHtml = `<a href="${item.replacementUrl}" target="_blank" rel="noopener">${escapeHtml(item.recommendedAnchorText)}</a>`;
                 const copyKey = `dead-${item.id}`;
                 const isDeadCopied = copiedId === copyKey;
                 return (
@@ -2219,18 +2206,14 @@ function WebmasterEmbedPortal() {
                       </h3>
                       <p style={{ fontSize: '0.84rem', color: 'rgba(255, 255, 255, 0.65)', margin: 0, lineHeight: 1.5 }}>
                         {item.status}
+                        {' '}
+                        <a href={item.replacementUrl} style={{ color: '#9bdcff' }}>{item.recommendedAnchorText}</a>
                       </p>
                     </div>
                     <div>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                            navigator.clipboard.writeText(anchorHtml);
-                            setCopiedId(copyKey);
-                            setTimeout(() => setCopiedId(null), 2500);
-                          }
-                        }}
+                        onClick={() => copySnippet(copyKey, anchorHtml)}
                         style={{
                           width: '100%',
                           display: 'inline-flex',

@@ -2324,6 +2324,17 @@ const nextConfig = {
         permanent: true,
       },
       // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, Tools, and Rules hubs
+      // Older external dataset and chart references still point here.
+      {
+        source: '/research/open-datasets',
+        destination: '/research',
+        permanent: true,
+      },
+      {
+        source: '/tools/push-fold-charts',
+        destination: '/tools/push-fold-calculator',
+        permanent: true,
+      },
       {
         source: '/tools/equity-calculator',
         destination: '/tools/poker-odds-calculator',
