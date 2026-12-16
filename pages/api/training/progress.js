@@ -8,7 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { getLevel } from '../../../src/config/LevelRegistry';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
@@ -91,23 +91,27 @@ export default async function handler(req, res) {
           // "Not Attempted / 0 levels completed" no matter how much you played.
           // Rebuild from the tables save-progress.js actually writes:
           // training_level_history (per-attempt rows) + training_progress.
-          const [historyResult, progressResult] = await Promise.all([
-              getSupabase()
-                  .from('training_level_history')
-                  .select('level, accuracy_percentage, passed, questions_answered, questions_correct')
-                  .eq('user_id', userId)
-                  .eq('game_id', gameId)
-                  .not('attempt_id', 'is', null)
-                  .eq('practice_only', false)
-                  .order('completed_at', { ascending: false })
-                  .limit(500),
-              getSupabase()
-                  .from('training_progress')
-                  .select('level:authority_level, hands_played:authority_hands_played, correct_answers:authority_correct_answers, total_answers:authority_total_answers, best_streak:authority_best_streak')
-                  .eq('user_id', userId)
-                  .eq('game_id', gameId)
-                  .maybeSingle(),
-          ]);
+          const [historyResult, progressResult] = await withTrainingQueryTimeout(
+              Promise.all([
+                  getSupabase()
+                      .from('training_level_history')
+                      .select('level, accuracy_percentage, passed, questions_answered, questions_correct')
+                      .eq('user_id', userId)
+                      .eq('game_id', gameId)
+                      .not('attempt_id', 'is', null)
+                      .eq('practice_only', false)
+                      .order('completed_at', { ascending: false })
+                      .limit(500),
+                  getSupabase()
+                      .from('training_progress')
+                      .select('level:authority_level, hands_played:authority_hands_played, correct_answers:authority_correct_answers, total_answers:authority_total_answers, best_streak:authority_best_streak')
+                      .eq('user_id', userId)
+                      .eq('game_id', gameId)
+                      .maybeSingle(),
+              ]),
+              6_500,
+              'TRAINING_GAME_PROGRESS_TIMEOUT',
+          );
 
           const history = historyResult.data || [];
           const prog = progressResult.data || null;

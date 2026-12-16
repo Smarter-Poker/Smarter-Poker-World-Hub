@@ -182,7 +182,7 @@ async function logRequest(db, user = null) {
         serverAuth: { getServerUserWithFallback: async () => ({ user, error: user ? null : 'none' }) },
         supabaseServerClient: { createClient: () => db },
         apiRateLimit: await realRateLimit(context),
-        trainingApiUtils: { withTiming() {} },
+        trainingApiUtils: { withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
     }, context);
     return async (ip, body, headers = {}) => {
         const res = { ...response(), end() { this.headersSent = true; return this; } };

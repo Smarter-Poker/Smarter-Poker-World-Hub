@@ -11,7 +11,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31RangeMatrix } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -65,22 +65,26 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabase();
-    const [nlRes, eqRes] = await Promise.all([
-      supabase
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
-        .eq('game_type', 'gto_v31_training_nodelock')
-        .eq('quality_status', 'validated')
-        .limit(300),
-      supabase
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
-        .eq('game_type', 'gto_v31_training_cash')
-        .eq('quality_status', 'validated')
-        .eq('stack_depth', 100)
-        .like('scenario_hash', 'v31:training-wave2-pio380-20261201:overbet100_btn_bb_%')
-        .limit(220),
-    ]);
+    const [nlRes, eqRes] = await withTrainingQueryTimeout(
+      Promise.all([
+        supabase
+          .from('solved_spots_gold')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
+          .eq('game_type', 'gto_v31_training_nodelock')
+          .eq('quality_status', 'validated')
+          .limit(300),
+        supabase
+          .from('solved_spots_gold')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, machine_id, quality_status')
+          .eq('game_type', 'gto_v31_training_cash')
+          .eq('quality_status', 'validated')
+          .eq('stack_depth', 100)
+          .like('scenario_hash', 'v31:training-wave2-pio380-20261201:overbet100_btn_bb_%')
+          .limit(220),
+      ]),
+      6_500,
+      'TRAINING_NODELOCK_DIFF_TIMEOUT',
+    );
 
     if (nlRes.error || eqRes.error) {
       reportApiError(nlRes.error || eqRes.error, req);
@@ -230,6 +234,13 @@ export default async function handler(req, res) {
     if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
+    if (err?.code === 'TRAINING_NODELOCK_DIFF_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_NODELOCK_DIFF_TIMEOUT',
+        error: 'Node-lock diff lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }

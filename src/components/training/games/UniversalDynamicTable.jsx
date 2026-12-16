@@ -7834,6 +7834,55 @@ function UniversalDynamicTable({
                                 >
                                     Keys (?)
                                 </button>
+                                {/* Wave AE: 10-Hand EV-Loss Momentum Sparkline + Screen-Reader Live Announcer */}
+                                {Array.isArray(recentSessionDecisions) && recentSessionDecisions.length > 0 && (
+                                    <div
+                                        data-arena-ev-sparkline="true"
+                                        title="Recent 10-Hand Decision Momentum"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 3,
+                                            padding: '2px 6px',
+                                            borderRadius: 4,
+                                            border: '1px solid rgba(255,255,255,0.14)',
+                                            background: 'rgba(15, 23, 42, 0.55)',
+                                        }}
+                                    >
+                                        {recentSessionDecisions.slice(-10).map((d, idx) => (
+                                            <span
+                                                key={idx}
+                                                style={{
+                                                    width: 6,
+                                                    height: 6,
+                                                    borderRadius: 2,
+                                                    display: 'inline-block',
+                                                    background: d?.isCorrect ? '#4be89a' : '#f87171',
+                                                }}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                                <span
+                                    data-arena-a11y-announcer="true"
+                                    role="status"
+                                    aria-live="polite"
+                                    style={{
+                                        position: 'absolute',
+                                        width: 1,
+                                        height: 1,
+                                        padding: 0,
+                                        margin: -1,
+                                        overflow: 'hidden',
+                                        clip: 'rect(0, 0, 0, 0)',
+                                        whiteSpace: 'nowrap',
+                                        border: 0,
+                                    }}
+                                >
+                                    {showFeedback && moveClassification
+                                        ? `Decision graded ${String(moveClassification)}${evLossMeasured && Number.isFinite(Number(evLoss)) ? `, EV loss ${Number(evLoss).toFixed(2)} BB` : ''}`
+                                        : ''}
+                                </span>
                                 {!isRatedOrExamMode && (
                                     <button
                                         type="button"

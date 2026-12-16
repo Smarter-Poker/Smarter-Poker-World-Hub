@@ -11,7 +11,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31RangeMatrix } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -81,14 +81,18 @@ async function readRunoutIndex(supabase) {
   const rows = [];
   const PAGE_SIZE = 500;
   for (let offset = 0; offset < 2000; offset += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from('solved_spots_gold')
-      .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
-      .eq('quality_status', 'validated')
-      .eq('game_type', 'gto_v31_training_multistreet')
-      .eq('street', 'turn')
-      .order('scenario_hash', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
+    const { data, error } = await withTrainingQueryTimeout(
+      supabase
+        .from('solved_spots_gold')
+        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, quality_status')
+        .eq('quality_status', 'validated')
+        .eq('game_type', 'gto_v31_training_multistreet')
+        .eq('street', 'turn')
+        .order('scenario_hash', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1),
+      6_500,
+      'TRAINING_NODE_CHAIN_TIMEOUT',
+    );
     if (error) return { byFlop: null, error };
     if (!Array.isArray(data) || data.length === 0) break;
     rows.push(...data);
@@ -416,6 +420,13 @@ export default async function handler(req, res) {
       treeNodeCount: siblings.length + 1,
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_NODE_CHAIN_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_NODE_CHAIN_TIMEOUT',
+        error: 'Node chain lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }

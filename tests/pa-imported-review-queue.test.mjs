@@ -185,6 +185,10 @@ function compileAuditRoute(db, { authenticated = true, allowed = true, auditPers
     'horseBrainTrainingAdapter.js': { evaluateTrainingSpotWithHorseBrain: () => null },
     'importedSavedHands.mjs': { persistImportedSavedHands },
     'wave9Logic.mjs': { matchClubHandToSolverNode: () => null },
+    'trainingApiUtils.js': {
+      withTrainingQueryTimeout: async (promiseOrFactory) =>
+        typeof promiseOrFactory === 'function' ? promiseOrFactory() : promiseOrFactory,
+    },
   };
   const code = ts.transpileModule(read('pages/api/training/audit-hand-history.js'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };

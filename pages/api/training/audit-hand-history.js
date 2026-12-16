@@ -1,6 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth.js';
 import { createClient } from '../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit.js';
+import { withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../src/lib/apiErrorHandler.js';
 import { checkSandboxAccess, isFeatureAccessible } from '../../../src/lib/personal-assistant/contextAuthority.js';
 import { parseHandHistory } from '../../../src/engines/HandHistoryParser.js';
@@ -888,9 +889,13 @@ export default async function handler(req, res) {
             updated_at: nowIso,
           };
         });
-        const bridgeWrite = await getSupabase()
-          .from('training_tool_records')
-          .upsert(leakBridgeRows, { onConflict: 'user_id,tool_id,record_key' });
+        const bridgeWrite = await withTrainingQueryTimeout(
+          getSupabase()
+            .from('training_tool_records')
+            .upsert(leakBridgeRows, { onConflict: 'user_id,tool_id,record_key' }),
+          6_500,
+          'TRAINING_HAND_AUDIT_TIMEOUT',
+        );
         if (bridgeWrite?.error) {
           console.warn('[HandAudit] SM-2 leak queue bridge write failed:', bridgeWrite.error.message || bridgeWrite.error);
         }
@@ -924,6 +929,13 @@ export default async function handler(req, res) {
       topLeakHand: rankedSyncedHands[0] || null,
     });
   } catch (error) {
+    if (error?.code === 'TRAINING_HAND_AUDIT_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_HAND_AUDIT_TIMEOUT',
+        error: 'Hand history audit timed out. Please retry shortly.',
+      });
+    }
     try { reportApiError(error, req); } catch (_) { /* reporting must not mask response */ }
     console.warn('[HandAudit] Unhandled error:', error);
     return res.status(500).json({ success: false, error: 'Internal server error' });

@@ -638,6 +638,10 @@ test('Section 5.2 [All Actionable Guidance Routes]: blocks seated live play, pos
     '../../../src/lib/supabaseServerClient.js': { createClient: () => auditHhDbProxy },
     '../../../src/lib/apiRateLimit.js': rateLimitStub,
     '../../../src/lib/apiErrorHandler.js': { reportApiError() {} },
+    '../../../src/utils/trainingApiUtils.js': {
+      withTrainingQueryTimeout: async (promiseOrFactory) =>
+        typeof promiseOrFactory === 'function' ? promiseOrFactory() : promiseOrFactory,
+    },
     '../../../src/lib/personal-assistant/contextAuthority.js': { checkSandboxAccess, isFeatureAccessible },
     '../../../src/engines/HandHistoryParser.js': {
       parseHandHistory: () => [{ id: 'h-parsed-1', stakes: '$1/$2', hero: { position: 'BTN', holeCards: ['As', 'Kd'], stack: 200 } }],
