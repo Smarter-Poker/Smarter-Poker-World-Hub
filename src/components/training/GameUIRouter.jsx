@@ -82,6 +82,7 @@ const PSYCHOLOGY_GAMES = [
 export default function GameUIRouter({
     gameId,
     gameName,
+    userId = null,
     presetOnly = false,
     trainingSessionId = null,
     streak,
@@ -195,6 +196,7 @@ export default function GameUIRouter({
         <UniversalDynamicTable
             presetOnly={presetOnly}
             gameId={gameId}
+            userId={userId}
             question={question}
             level={level}
             questionNumber={questionNumber}

@@ -1283,3 +1283,61 @@ test('Law 17: Wave AB Personal Hand Notes CSV Export, Static Study-Groups Import
     assert.match(src, /res\.status\(503\)/, `${rel} must return 503 on timeout`);
   }
 });
+
+test('Law 18: Wave AC Forensic Root-Cause Hardening (userId Prop Chain, Draft Reset, Zero Dynamic trainingApiUtils, Chart-Study Cache-Control, 6-API Timeout Sweep)', () => {
+  // 18a. Full userId prop chain: GodModeArena -> GameUIRouter -> UniversalDynamicTable
+  const godModeSrc = readText('src/components/training/GodModeArena.jsx');
+  const gameUiMatches = godModeSrc.match(/<GameUIRouter[\s\S]{0,220}userId=\{userId\}/g) || [];
+  assert.ok(gameUiMatches.length >= 2, 'Both GodModeArena <GameUIRouter /> call sites must forward userId={userId}');
+  const routerSrc = readText('src/components/training/GameUIRouter.jsx');
+  assert.match(routerSrc, /userId\s*=\s*null/, 'GameUIRouter must accept userId prop');
+  assert.match(routerSrc, /<UniversalDynamicTable[\s\S]{0,180}userId=\{userId\}/, 'GameUIRouter must forward userId to UniversalDynamicTable');
+
+  // 18b. UniversalDynamicTable resets handNoteDraft & handNoteSavedKey on hand/account transitions
+  const arenaSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(
+    arenaSrc,
+    /setHandNoteDraft\(''\)[\s\S]{0,80}setHandNoteSavedKey\(''\)[\s\S]{0,80}\[question\?\.id,\s*questionNumber,\s*userId\]/,
+    'UniversalDynamicTable must reset hand note draft and saved state on question or userId change',
+  );
+
+  // 18c. Zero dynamic import(...trainingApiUtils) anywhere in pages/api/training/
+  const walkApiJs = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkApiJs(full));
+      else if (entry.name.endsWith('.js')) out.push(full);
+    }
+    return out;
+  };
+  const apiFiles = walkApiJs(absPath('pages/api/training'));
+  for (const full of apiFiles) {
+    const src = fs.readFileSync(full, 'utf8');
+    assert.doesNotMatch(
+      src,
+      /import\(\s*['"][^'"]*trainingApiUtils/,
+      `${path.relative(ROOT, full)} must never dynamically import trainingApiUtils`,
+    );
+  }
+
+  // 18d. chart-study.js sets explicit private no-store + Vary: Authorization
+  const chartStudySrc = readText('pages/api/training/chart-study.js');
+  assert.match(chartStudySrc, /Cache-Control.*private,\s*no-store/);
+  assert.match(chartStudySrc, /Vary.*Authorization/);
+
+  // 18e. 6 more Training APIs enforce withTrainingQueryTimeout
+  const waveAcApis = [
+    ['pages/api/training/study-groups/[groupId].js', 'TRAINING_STUDY_GROUP_DETAIL_TIMEOUT'],
+    ['pages/api/training/study-groups/[groupId]/messages.js', 'TRAINING_STUDY_GROUP_MESSAGES_TIMEOUT'],
+    ['pages/api/training/daily-bonus.js', 'TRAINING_DAILY_BONUS_TIMEOUT'],
+    ['pages/api/training/diagnostic.js', 'TRAINING_DIAGNOSTIC_TIMEOUT'],
+    ['pages/api/training/drill-pack.js', 'TRAINING_DRILL_PACK_TIMEOUT'],
+    ['pages/api/training/share.js', 'TRAINING_SHARE_TIMEOUT'],
+  ];
+  for (const [rel, code] of waveAcApis) {
+    const src = readText(rel);
+    assert.match(src, /withTrainingQueryTimeout/, `${rel} must use withTrainingQueryTimeout`);
+    assert.match(src, new RegExp(code), `${rel} must emit ${code}`);
+  }
+});

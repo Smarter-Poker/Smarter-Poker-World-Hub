@@ -357,6 +357,7 @@ async function loadApi({ claim = true, rowStateMutator = null } = {}) {
     'node:util': { TextDecoder },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
+    '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
     '../../../src/lib/supabaseServerClient': { createClient: () => client },
     '../../../src/lib/training/solverRowIdentity.mjs': {
       parseSolverScenarioHash,

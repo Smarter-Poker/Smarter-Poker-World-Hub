@@ -7,7 +7,7 @@
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import TRAINING_LIBRARY from '../../../src/data/TRAINING_LIBRARY';
 import { signDrillPackToken, verifyDrillPackToken } from '../../../src/lib/training/drillPackSigner.mjs';
@@ -32,11 +32,15 @@ function getSupabase() {
 // signature (security review WH-D7, 2026-12-10).
 async function creatorNameFor(supabase, userId) {
   try {
-    const { data } = await supabase
-      .from('profiles')
-      .select('display_name, username')
-      .eq('id', userId)
-      .maybeSingle();
+    const { data } = await withTrainingQueryTimeout(
+      supabase
+        .from('profiles')
+        .select('display_name, username')
+        .eq('id', userId)
+        .maybeSingle(),
+      4_000,
+      'TRAINING_DRILL_PACK_TIMEOUT',
+    );
     const name = String(data?.display_name || data?.username || '').trim();
     return name || 'Smarter.Poker Player';
   } catch (_profileError) {

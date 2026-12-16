@@ -1,6 +1,7 @@
 import { TextDecoder } from 'node:util';
 
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { withTiming } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { parseSolverScenarioHash, SOLVER_POSITIONS } from '../../../src/lib/training/solverRowIdentity.mjs';
@@ -398,34 +399,9 @@ async function heartbeat(supabase, worker, payload) {
     if (data !== true) throw new Error('Solver heartbeat returned an invalid receipt');
 }
 
-let _timingModulePromise = null;
-async function applyWorkerTiming(res) {
-    const start = Date.now();
-    const apply = () => {
-        if (!res.headersSent && typeof res.setHeader === 'function') {
-            res.setHeader('Server-Timing', `app;dur=${Date.now() - start}`);
-        }
-    };
-    if (typeof res?.json === 'function') {
-        const origJson = res.json.bind(res);
-        res.json = (...args) => {
-            apply();
-            return origJson(...args);
-        };
-    }
-    if (typeof res?.end === 'function') {
-        const origEnd = res.end.bind(res);
-        res.end = (...args) => {
-            apply();
-            return origEnd(...args);
-        };
-        if (!_timingModulePromise) {
-            _timingModulePromise = import('../../../src/utils/trainingApiUtils').catch(() => null);
-        }
-        const mod = await _timingModulePromise;
-        if (mod && typeof mod.withTiming === 'function') {
-            mod.withTiming(res);
-        }
+function applyWorkerTiming(res) {
+    if (typeof withTiming === 'function') {
+        withTiming(res);
     }
 }
 

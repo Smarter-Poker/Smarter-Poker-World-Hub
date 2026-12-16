@@ -169,7 +169,7 @@ async function drillPack(body, { user = null } = {}) {
     const context = createRouteContext({ process: { env: ENV }, ...globals });
     const route = await loadModule('pages/api/training/drill-pack.js', {
         apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } },
-        trainingApiUtils: { withTiming() {} },
+        trainingApiUtils: { withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
         apiErrorHandler: { reportApiError() {} },
         TRAINING_LIBRARY: { default: [{ id: 'cash-002' }] },
         drillPackSigner: {

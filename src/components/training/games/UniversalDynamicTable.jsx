@@ -3925,6 +3925,10 @@ function UniversalDynamicTable({
     const [handNoteTag, setHandNoteTag] = useState(HAND_NOTE_TAGS[0]);
     const [handNoteDraft, setHandNoteDraft] = useState('');
     const [handNoteSavedKey, setHandNoteSavedKey] = useState('');
+    useEffect(() => {
+        setHandNoteDraft('');
+        setHandNoteSavedKey('');
+    }, [question?.id, questionNumber, userId]);
     const handleSaveHandNote = useCallback(() => {
         const fq = getFeedbackQuestion();
         const qId = String(fq?.id || question?.id || question?.scenario?.id || `q-${questionNumber}`);

@@ -8,7 +8,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getTodayCST } from '../../../src/lib/trivia/getTodayCST';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -61,11 +61,15 @@ export default async function handler(req, res) {
       // GET: Check if daily bonus is available
       if (req.method === 'GET') {
           try {
-              const { data: streak, error: streakError } = await supabase
-                  .from('training_streaks')
-                  .select('current_streak:authority_current_streak')
-                  .eq('user_id', userId)
-                  .maybeSingle();
+              const { data: streak, error: streakError } = await withTrainingQueryTimeout(
+                  supabase
+                      .from('training_streaks')
+                      .select('current_streak:authority_current_streak')
+                      .eq('user_id', userId)
+                      .maybeSingle(),
+                  6_500,
+                  'TRAINING_DAILY_BONUS_TIMEOUT',
+              );
               if (streakError) throw streakError;
               const currentStreak = Number(streak?.current_streak) || 0;
 
@@ -105,6 +109,13 @@ export default async function handler(req, res) {
               });
 
           } catch (error) {
+              if (error?.code === 'TRAINING_DAILY_BONUS_TIMEOUT') {
+                  return res.status(503).json({
+                      success: false,
+                      code: 'TRAINING_DAILY_BONUS_TIMEOUT',
+                      error: 'Daily bonus lookup timed out. Please retry shortly.',
+                  });
+              }
               console.warn('[DailyBonus] Error:', error.message);
               return res.status(500).json({ success: false, error: 'Failed to check daily bonus' });
           }
