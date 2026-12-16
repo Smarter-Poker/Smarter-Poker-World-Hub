@@ -149,6 +149,11 @@ function dispatchFixture({ quiet }) {
         return q;
     }
     const db = { from, async rpc(name) {
+        if (name === 'hg_due_offers') {
+            state.expirations = (state.expirations || 0) + 1;
+            return { data: { ok: true, processed: 0 }, error: null };
+        }
+        if (name === 'hg_alert_dispatch') return state.alerts;
         if (name === 'requeue_stuck_push_outbox') return { data: 0, error: null };
         if (name === 'fn_mint_push_receipt') return { data: false, error: null };
         assert.equal(name, 'claim_push_outbox_batch');
@@ -202,4 +207,26 @@ test('a weekly rakeback push held by quiet hours is released without a refused d
     assert.equal(res.code, 200);
     assert.equal(f.row.status, 'sent');
     assert.equal(f.state.sends.length, 1);
+});
+
+test('Home Game dispatch validates the original notification, consent and seat deadline', async () => {
+    for (const outcome of ['allowed','expired','muted','unavailable']) {
+        const f = dispatchFixture({quiet:false});
+        Object.assign(f.row, {event:'home_game_seat', related_entity_id:WEB, created_at:new Date().toISOString(),
+            url:'/hub/home-games/group?lineupEvent=' + USER + '&rsvpAction=seat#lineup'});
+        f.state.alerts = outcome === 'unavailable' ? {error:{code:'missing'}} : {
+            data: outcome === 'muted' ? {} : { [WEB]:{expires:new Date(Date.now()+(outcome === 'expired' ? -60000 : 60000)).toISOString()} },
+        };
+        const response = await f.run();
+        assert.equal(f.state.expirations,1);
+        assert.equal(f.state.sends.length,outcome === 'allowed' ? 1 : 0);
+        assert.equal(response.code,outcome === 'unavailable' ? 503 : 200);
+        if (outcome === 'allowed') {
+            assert.equal(f.state.sends[0].data.actionUrls.seat,f.row.url);
+            assert.ok(f.state.sends[0].data.expiresAt>Date.now());
+        } else if (outcome === 'unavailable') {
+            assert.equal(f.row.status,'pending');
+            assert.equal(f.row.attempts,0);
+        } else assert.equal(f.row.status,'skipped');
+    }
 });

@@ -64,6 +64,7 @@ function fixture(count = 1, recipientId = 'recipient') {
         return q;
     }
     const db = { from, async rpc(name) {
+        if (name === 'hg_due_offers') return { data: { ok: true, processed: 0 }, error: null };
         if (name === 'requeue_stuck_push_outbox') return { data: 0, error: null };
         assert.equal(name, 'claim_push_outbox_batch');
         const claimed = state.rows.filter(r => r.status === 'pending' && r.attempts < 5

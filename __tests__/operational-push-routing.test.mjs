@@ -22,6 +22,7 @@ function database(initial = [], options = {}) {
   const db = {
     tables, calls,
     async rpc(name) {
+        if (name === 'hg_due_offers') return { data: { ok: true, processed: 0 }, error: null };
       if (name === 'requeue_stuck_push_outbox') return { data: 0 };
       if (name === 'claim_push_outbox_batch') return { data: tables.push_outbox.map((r) => ({ ...r })) };
       throw new Error(`Unexpected RPC ${name}`);
@@ -330,7 +331,10 @@ for (const fault of [null, 'inbox', 'query', 'null', 'object']) {
     if (fault === 'null') options.readData = null;
     if (fault === 'object') options.readData = {};
     const db = database(rows, options), r = recorder({ fail: fault === 'inbox' });
-    db.rpc = () => { throw new Error('unconfigured provider consumed queue claims'); };
+    db.rpc = (name) => {
+      assert.equal(name, 'hg_due_offers', 'unconfigured provider consumed queue claims');
+      return { data: { ok: true, processed: 0 } };
+    };
     const forbidden = () => { throw new Error('unconfigured provider reached customer delivery'); };
     const dispatch = entrypoint('../pages/api/cron/push-dispatch.js', 'handler', {
       createClient: () => db, validateCronAuth: () => true, withCronHealth: (name, fn) => fn,

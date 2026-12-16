@@ -1,4 +1,4 @@
-import {calendarFile,playerSchedule} from '../src/lib/home-games/playerSchedule.mjs';
+import {gameCountdown,calendarLinks,calendarFile,playerSchedule} from '../src/lib/home-games/playerSchedule.mjs';
 import { sendAnnouncement } from '../src/components/home-games/sendAnnouncement.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -77,6 +77,7 @@ function homeGamesLocationFixture(saved = {}) {
       if (specifier === 'react') return React;
       if (specifier === 'next/router') return { useRouter: () => ({ push() {}, back() {} }) };
       if (specifier === 'next/dynamic') return () => props => React.createElement('fixture-map', props);
+      if (specifier.endsWith('/NightDirectory')) return { useNightDirectory: () => ({matches:[],controls:null}) };
       if (specifier.endsWith('/AvatarContext')) return { useAvatar: () => ({ user: null }) };
       if (specifier.endsWith('/authUtils')) return { getAccessToken: () => null };
       if (specifier.endsWith('/hubPageSchema')) return { hubProductSchema: () => ({}) };
@@ -1024,4 +1025,37 @@ test('personal text rechecks one recipient every time, isolates drafts and fails
   }
   await assert.rejects(composeText(client,'g1','m1',' ',true));
   assert.equal(calls,5);
+});
+
+test('public Home Game discovery uses verified pages and never serves private attendance', async () => {
+  const tables = {
+    commander_home_groups: [{ ...publicGroupFixture, requires_approval:false, invite_code:'private', settings:{address:'unlisted'} }],
+    social_pages: [{...publicPageFixture, is_verified:true}],
+    commander_home_games: [{group_id:'group-a',id:'event', status:'scheduled', scheduled_date:'2028-01-01',
+      game_type:'PLO', stakes:'1/2', timezone:'America/Chicago', rsvps_closed:true, address:'secret'}],
+  };
+  const res = await runPublicHomeGameHandler(DISCOVER_API,tables);
+  const row = res.body.groups[0];
+  assert.equal(row.page_verified,true);
+  assert.equal(row.requires_approval,false);
+  assert.equal(row.next_game_type,'PLO');
+  assert.equal(row.next_game_zone,'America/Chicago');
+  assert.equal(row.next_game_stakes,'1/2');
+  assert.equal(row.next_game_rsvp_closed,true);
+  assert.doesNotMatch(JSON.stringify(row), /invite_code|address|friends|member_ids|secret/);
+  tables.social_pages[0].is_verified=false;
+  assert.equal((await runPublicHomeGameHandler(DISCOVER_API,tables)).body.groups[0].page_verified,false);
+});
+
+test('calendar providers honor room time and receive only title and times',()=>{
+  const [night]=playerSchedule([{...game,title:'Friends & Guests?'}]);
+  const {google,outlook}=calendarLinks(night);
+  const params=new URL(google).searchParams;
+  assert.equal(params.get('dates'),'20261219T030000Z/20261219T070000Z');
+  assert.equal(params.get('text'),night.title);
+  assert.equal(new URL(outlook).searchParams.get('enddt'),'2026-12-19T07:00:00.000Z');
+  assert.doesNotMatch(google+outlook,/PRIVATE/);
+  assert.equal(calendarLinks({start:null}),null);
+  assert.equal(gameCountdown(90000000),'1 Day 1 Hour');
+  assert.equal(gameCountdown(61000),'2 Minutes');
 });

@@ -1,0 +1,149 @@
+// No audio or local persistence. Delay is applied before the publisher
+// hands a track to LiveKit. Never fall back to raw video on a buffer error.
+export function cameraConstraints({ device, front, saver, delay }) {
+  const small = saver || delay > 0;
+  return {
+    audio: false,
+    video: {
+      ...(device ? { deviceId: { exact: device } } : { facingMode: { ideal: front ? 'user' : 'environment' } }),
+      width: { ideal: small ? 640 : 1280 }, height: { ideal: small ? 360 : 720 },
+      frameRate: { ideal: small ? 12 : 24, max: small ? 15 : 30 },
+    },
+  };
+}
+
+export function takeDueFrame(queue, now, lag) {
+  let last;
+  while (queue.length && queue[0].timestamp <= now - lag) last = queue.shift();
+  return last;
+}
+
+export function bufferedCamera(input, seconds, onFailure) {
+  if (![5, 15, 30].includes(seconds) || !input?.videoWidth || !input?.videoHeight)
+    throw new Error('Camera preview is not ready.');
+  const capture = document.createElement('canvas');
+  const output = document.createElement('canvas');
+  if (!output.captureStream || typeof createImageBitmap !== 'function')
+    throw new Error('This browser cannot delay video. No video was sent.');
+  const scale = Math.min(1, 640 / Math.max(input.videoWidth, input.videoHeight));
+  output.width = capture.width = Math.round(input.videoWidth * scale);
+  output.height = capture.height = Math.round(input.videoHeight * scale);
+  const encoder = capture.getContext('2d', { alpha: false });
+  const player = output.getContext('2d', { alpha: false });
+  if (!encoder || !player) throw new Error('Cannot start the video delay.');
+  const [track] = output.captureStream(10).getVideoTracks();
+  if (!track) throw new Error('Cannot capture delayed video.');
+  const frames = [];
+  let stopped = false;
+  let encoding = false;
+  let decoding = false;
+  let ready;
+  let reject;
+  const firstFrame = new Promise((resolve, fail) => { ready = resolve; reject = fail; });
+  function dispose() {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    track.stop();
+    frames.length = 0;
+    capture.width = output.width = 0;
+    reject(new Error('Video delay stopped.'));
+  }
+  function fail() {
+    if (stopped) return;
+    dispose();
+    onFailure('Video delay interrupted. Broadcast stopped.');
+  }
+  async function draw() {
+    if (stopped) return;
+    try {
+      if (!encoding && input.readyState >= 2) {
+        encoding = true;
+        encoder.drawImage(input, 0, 0, capture.width, capture.height);
+        capture.toBlob(blob => {
+          if (stopped) return;
+          encoding = false;
+          if (!blob || frames.length >= seconds * 10 + 12 || blob.size > 128 * 1024) return fail();
+          frames.push({ blob, timestamp: performance.now() });
+        }, 'image/jpeg', 0.68);
+      }
+      if (decoding) return;
+      const frame = takeDueFrame(frames, performance.now(), seconds * 1000);
+      if (!frame) return;
+      decoding = true;
+      const bitmap = await createImageBitmap(frame.blob);
+      try {
+        if (!stopped) {
+          player.drawImage(bitmap, 0, 0);
+          ready(track);
+        }
+      } finally { bitmap.close(); decoding = false; }
+    } catch { fail(); }
+  }
+  const timer = setInterval(draw, 100);
+  return { firstFrame, dispose };
+}
+
+const uniqueLabels = values => [...new Set(values.filter(Boolean))].slice(0, 5);
+function directions(place) {
+  return place ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(place) : null;
+}
+
+// Strip players, addresses and any other details outside the summary.
+// Directions require the access decision from the caller's own calendar.
+export function homeSummary(board, calendar, groupId) {
+  const events = board?.events || [];
+  const running = events.filter(e => e.tables.some(t => t.status === 'running'));
+  const game = running[0] || events[0];
+  if (!game) return null;
+  const rows = (running.length ? running : [game]).flatMap(e => e.tables);
+  const tableRows = rows.filter(t => t.status === 'running');
+  const availability = tableRows.length ? tableRows : rows;
+  const details = calendar?.find(e => e.group_id === groupId && e.game_id === game.id);
+  const base = details?.group_slug ? '/hub/home-games/' + encodeURIComponent(details.group_slug)
+    + '?lineupEvent=' + encodeURIComponent(game.id) : null;
+  return {
+    tables: tableRows.length,
+    seated: tableRows.reduce((n, t) => n + t.seats.filter(s => s.status === 'seated').length, 0),
+    open: availability.reduce((n, t) => n + Math.max(0, t.capacity - t.seats.length - (t.offers?.length || 0)), 0),
+    waiting: (running.length ? running : [game]).reduce((n, e) => n + Number(e.waiting || 0), 0),
+    games: uniqueLabels(availability.map(t => [t.gameType || details?.game_type, t.stakes || details?.stakes].filter(Boolean).join(' '))),
+    join: base && base + '#lineup',
+    reserve: base && board.canReserve && game.tables.some(t => t.status === 'open_for_rsvp') ? base + '&rsvpAction=seat#lineup' : null,
+    directions: details?.address_visible === true ? directions(details.address) : null,
+  };
+}
+
+export function venueSummary(data, venueId) {
+  const venue = data?.venue;
+  if (!venue || String(venue.id) !== String(venueId)) return null;
+  const summary = data.live_summary;
+  const tables = data.live_games?.filter(g => g.status === 'running') || [];
+  const coordinates = venue.location_quality?.status !== 'conflict' && venue.latitude != null && venue.longitude != null
+    && Number.isFinite(Number(venue.latitude)) && Number.isFinite(Number(venue.longitude));
+  return {
+    tables: summary?.tables_running ?? tables.length,
+    seated: summary?.total_seated ?? tables.reduce((n, t) => n + Number(t.seated_count ?? t.current_players ?? 0), 0),
+    open: summary?.open_seats ?? tables.reduce((n, t) => n + Math.max(0, Number(t.max_seats || 0) - (t.seated_count ?? t.current_players ?? 0)), 0),
+    waiting: summary?.total_waiting ?? (data.waitlists || []).reduce((n, t) => n + Number(t.count ?? t.players?.length ?? 0), 0),
+    games: uniqueLabels([...(summary?.games_summary || []).map(g => g.label),
+      ...tables.map(t => [t.game_type, t.stakes].filter(Boolean).join(' '))]),
+    join: data.links?.waitlist_join === '/hub/commander/waitlist/' + venueId ? data.links.waitlist_join : null,
+    directions: coordinates ? directions(venue.latitude + ',' + venue.longitude) : null,
+  };
+}
+
+export async function readFloor({ group, venue }, userId) {
+  if (group) {
+    const { supabase } = await import('./supabase');
+    const [board, calendar] = await Promise.all([
+      supabase.rpc('hg_board', { p_group_id: group }),
+      supabase.rpc('get_user_home_games_calendar', { p_caller_user_id: userId }),
+    ]);
+    if (board.error) throw board.error;
+    return homeSummary(board.data, calendar.data, group);
+  }
+  const response = await fetch('/api/public/venue/' + encodeURIComponent(venue), { cache: 'no-store' });
+  if (!response.ok) throw new Error('Floor unavailable.');
+  return venueSummary((await response.json()).data, venue);
+}

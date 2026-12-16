@@ -131,6 +131,12 @@ const EVENT_ALIASES = {
     going_live: 'live',
     // home games
     home_game_rsvp_confirmed: 'home_game_rsvp',
+    home_game_new_followed: 'home_game_new',
+    home_game_seat: 'home_game_rsvp',
+    home_game_waitlist_promoted: 'home_game_rsvp',
+    home_game_late: 'home_game_rsvp',
+    home_game_table: 'home_group_announcement',
+    home_game_live: 'live',
     home_game_new_follower: 'home_group_friend_joined',
     home_game_host_broadcast: 'home_group_announcement',
     home_group_announcement_followed: 'home_group_announcement',

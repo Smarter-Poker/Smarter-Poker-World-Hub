@@ -60,11 +60,19 @@ async function jsonFetch(url, init = {}) {
   return body;
 }
 
+export async function claimLineupSeat(tableId, seatNumber, isGuest = false) {
+      await jsonFetch('/api/home-games/seats/claim', {
+        method: 'POST',
+        body: JSON.stringify({ tableId, seatNumber, isGuest: !!isGuest })
+      });
+}
+
 export default function HomeGamesSeatReservation({
   gameId,
   currentUserId,     // UUID from session, or null when signed-out
   isHost = false,
   onSeatsChanged,
+  lineupTables = [],
   onOpenRosterPicker, // optional ({tableId, seatNumber}) => void — opens a roster modal
   onCreateTable       // optional () => void — opens the Commander "Add Table" flow
 }) {
@@ -161,10 +169,7 @@ export default function HomeGamesSeatReservation({
   const handleClaim = useCallback(async (tableId, seatNumber, isGuest) => {
     setBusy(`seat:${seatNumber}`);
     try {
-      await jsonFetch('/api/home-games/seats/claim', {
-        method: 'POST',
-        body: JSON.stringify({ tableId, seatNumber, isGuest: !!isGuest })
-      });
+      await claimLineupSeat(tableId, seatNumber, isGuest);
       toast.success(isGuest ? 'Guest seat locked up' : 'Seat locked up');
       await load(true);
     } catch (e) {
@@ -234,13 +239,14 @@ export default function HomeGamesSeatReservation({
         .filter((r) => r.status === 'reserved' || r.status === 'seated')
         .map((r) => r.seat_number)
     );
+    for (const seat of lineupTables.find(t => t.id === tableId)?.offers || []) occupied.add(seat);
     onOpenRosterPicker({
       tableId,
       seatNumber: seatNumber || null,
       maxSeats: table.max_seats || 9,
       occupiedSeats: occupied,
     });
-  }, [onOpenRosterPicker, tables]);
+  }, [onOpenRosterPicker, tables, lineupTables]);
 
   // ───────────────────────── host: start a table ──────────────────────────
   // POST /api/home-games/tables/[tableId]/start existed with ZERO callers, so
@@ -346,13 +352,14 @@ export default function HomeGamesSeatReservation({
         <SeatGridTable
           key={table.id}
           table={table}
+          offers={lineupTables.find(item => item.id === table.id)?.offers || []}
           currentUserId={currentUserId}
           isHost={isHost}
           busy={busy}
           onClaim={handleClaim}
           onRelease={handleRelease}
           onChange={handleChange}
-          onHostSeatMember={handleHostSeatMember}
+          onHostSeatMember={onOpenRosterPicker ? handleHostSeatMember : undefined}
           onStartTable={isHost ? handleStartTable : undefined}
         />
       ))}

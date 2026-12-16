@@ -16,6 +16,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import VenueCard from '../VenueCard';
+import { listingFields, useNightDirectory, NightBadges } from '../../home-games/NightDirectory';
 import { cachedFetch } from './PnmApiCache';
 import { homeGameUrl } from '../../../lib/home-games/urls';
 import { daysBetweenIsoDates, viewerTodayIso } from '../../../lib/poker-near-me/pnmToday.mjs';
@@ -98,9 +99,10 @@ export function buildNextGameTournaments(g, now = new Date()) {
 }
 
 function adaptHomeGameToVenueShape(g) {
-  const stakesArr = buildStakesArray(g);
-  const gamesOffered = buildGamesOffered(g);
-  const nextGameTournaments = buildNextGameTournaments(g);
+  const game = { ...g, default_game_type: g.next_game_type || g.default_game_type, default_stakes: g.next_game_stakes || g.default_stakes };
+  const stakesArr = buildStakesArray(game);
+  const gamesOffered = buildGamesOffered(game);
+  const nextGameTournaments = buildNextGameTournaments(game);
 
   // Host data comes from the discover API's nested `host` object
   const host = g.host || null;
@@ -146,14 +148,10 @@ function adaptHomeGameToVenueShape(g) {
     host_id: host?.id || null,
     member_count: g.member_count || 0,
     games_hosted: g.games_hosted || 0,
-    next_game_date: g.next_game_date || null,
-    next_game_title: g.next_game_title || null,
-    next_game_seats_left: g.next_game_seats_left ?? null,
+    ...listingFields(g),
     // Synthetic tournament list for VenueCard right column (next scheduled game)
     has_tournaments: nextGameTournaments.length > 0,
     daily_tournaments: nextGameTournaments,
-    // Distance from discover API (Phase 21)
-    distance_mi: g.distance_miles ?? null,
   };
 }
 
@@ -193,7 +191,7 @@ export default function PodHomeGames({
     const params = new URLSearchParams(request.params);
     params.set('offset', String(offset));
     try {
-      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`);
+      const data = await cachedFetch(`/api/public/home-games/discover?${params.toString()}`, 0);
       if (requestRef.current !== request) return;
       if (!Array.isArray(data?.groups) || data.success === false) throw new Error('Invalid discover response');
       const pagination = data.pagination;
@@ -241,7 +239,7 @@ export default function PodHomeGames({
     setNextOffset(null);
     setDiscoverTotal(null);
     setPodHomeGames([]);
-    setFilters(prev => ({ ...prev, hgSearch: '', hgState: 'all', hgHasSearched: false }));
+    setFilters(prev => ({ ...prev, hgSearch: '', hgState: 'all', hgHasSearched: false, hgRadius: 150 }));
   }, [setFilters, setPodHomeGames]);
 
   const handleSearch = useCallback(() => {
@@ -267,11 +265,7 @@ export default function PodHomeGames({
     if (!hasExplicitScope && userLocation?.lat != null && userLocation?.lng != null) {
       params.set('lat', String(userLocation.lat));
       params.set('lng', String(userLocation.lng));
-      // No radius control exists in this pod, and home games are far sparser
-      // than commercial rooms, so the unscoped default is the widest value the
-      // rest of PNM allows (150) rather than the venue default of 50 — a
-      // tighter box would hand most users an empty list where they previously
-      // got a national one. hgRadius is honoured if a caller ever sets it.
+      // Sparse listings use the widest PNM radius until the player chooses one.
       const parsedRadius = parseInt(filters.hgRadius, 10);
       params.set('radius_miles', String(!parsedRadius || isNaN(parsedRadius) ? 150 : Math.min(parsedRadius, 150)));
     }
@@ -307,11 +301,14 @@ export default function PodHomeGames({
     }
   }, [handleVenueNavigate]);
 
+  const { controls, matches, loading, failed, reset } = useNightDirectory(podHomeGames, userId);
+  useEffect(() => { if (!hgHasSearched) reset(); }, [hgHasSearched]);
+  const byLocation = !hgSearch.trim() && hgState === 'all' && userLocation?.lat != null && userLocation?.lng != null;
   return (
     <LobbyPodConsole className="pnm-lobby-pod--home-games">
       <LobbyPodControlPanel
         title="Home Game Discovery"
-        description="Search The Canonical Club Commander Home Game Directory."
+        description="Find A Home Game By Location, Schedule And Open Seats."
         icon="home"
       >
         <div className="pnm-lobby-pod__field-row">
@@ -335,6 +332,12 @@ export default function PodHomeGames({
               {PNM_US_STATE_CODES.map(st => <option key={st} value={st}>{st}</option>)}
             </select>
           </LobbyPodField>
+          {byLocation && <LobbyPodField label="Distance" icon="filter">
+            <select aria-label="Distance In Miles" value={filters.hgRadius || 150}
+              onChange={e => setFilters(prev => ({ ...prev, hgRadius: Number(e.target.value) }))}>
+              {[5, 10, 25, 50, 100, 150].map(n => <option key={n} value={n}>Within {n} Miles</option>)}
+            </select>
+          </LobbyPodField>}
         </div>
         <div className="pnm-lobby-pod__actions">
           <LobbyPodAction variant="primary" onClick={handleSearch} disabled={discovering}>
@@ -345,12 +348,13 @@ export default function PodHomeGames({
 
       {hgHasSearched ? (
         <>
+          {controls}
           <LobbyPodResultsBar
             onClear={handleClearSearch}
             clearLabel="Clear Home Game Search"
           >
-            <strong>{displayGames.length}</strong> {displayGames.length === 1 ? 'Home Game' : 'Home Games'}
-            {nextOffset != null ? ` Loaded${discoverTotal != null ? ` Of ${discoverTotal}` : ''}. More Games Available.` : ''}
+            <strong>{matches.length}</strong> Matching {matches.length === 1 ? 'Home Game' : 'Home Games'} Of {displayGames.length}
+            {nextOffset != null ? ` Loaded${discoverTotal != null ? ` (${discoverTotal} Total)` : ''}. More Games Available.` : ''}
           </LobbyPodResultsBar>
 
           {discoverError ? (
@@ -373,11 +377,14 @@ export default function PodHomeGames({
             </LobbyPodState>
           ) : null}
 
-          {displayGames.length > 0 ? (
+          {matches.length > 0 ? (
             <LobbyPodCardList>
-              {displayGames.map(v => (
+              {matches.map(game => {
+                const v = game.row;
+                return (
+                  <div key={v.id} className="min-w-0 space-y-2">
+                    <NightBadges game={game} onCamera={url => handleVenueNavigate(url, v)} />
                 <VenueCard
-                  key={v.id}
                   venue={v}
                   isFavorited={!!favorites['venue-' + v.id]}
                   onFavorite={(e) => { e?.stopPropagation(); handleToggleFavorite(v.id, v); }}
@@ -386,7 +393,8 @@ export default function PodHomeGames({
                   checkinCount={checkinCounts[String(v.id)] || 0}
                   reviewStats={reviewStatsMap[String(v.id)]}
                 />
-              ))}
+                </div>
+              ); })}
             </LobbyPodCardList>
           ) : null}
 
@@ -398,9 +406,9 @@ export default function PodHomeGames({
             </div>
           ) : null}
 
-          {displayGames.length === 0 && !discovering && !discoverError ? (
+          {matches.length === 0 && !discovering && !discoverError && !loading && !failed ? (
             <LobbyPodState kind="empty" title="No Home Games Found">
-              <p>Try A Different Search Or State Filter.</p>
+              <p>Try Different Filters Or Load More Games.</p>
             </LobbyPodState>
           ) : null}
         </>

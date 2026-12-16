@@ -19,13 +19,13 @@ const source = process.env.HG_PRIVACY_BEFORE === '1'
   ? execFileSync('git', ['show', 'HEAD:pages/api/social/pages/engage.js'], { encoding: 'utf8' })
   : fs.readFileSync(new URL('../pages/api/social/pages/engage.js', import.meta.url), 'utf8');
 
-function fixture({ privateGroup = true, active = true, member = null, generic = false, error = null, listed = true } = {}) {
+function fixture({ privateGroup = true, active = true, member = null, bannedAt = null, generic = false, error = null, listed = true } = {}) {
   const reads = [];
   const rows = {
     social_page_posts: [{ id: 'private-post', page_id: 'home-page' }, { id: 'public-post', page_id: 'public-page' }],
     social_pages: [{ id: 'home-page', page_type: generic ? 'club' : 'home_game', linked_entity_type: generic ? 'club' : 'home_group', linked_entity_id: 'group', is_public: listed }, { id: 'public-page', page_type: 'club' }],
     commander_home_groups: [{ id: 'group', owner_id: 'host', is_active: active, is_private: privateGroup }],
-    commander_home_members: member ? [{ group_id: 'group', user_id: 'viewer', status: member, role: 'member' }] : [],
+    commander_home_members: member ? [{ group_id: 'group', user_id: 'viewer', status: member, banned_at: bannedAt, role: 'member' }] : [],
     social_page_post_comments: [{ id: 'secret-comment', post_id: 'private-post', user_id: 'viewer', content: 'Protected comment' }],
   };
   return {
@@ -560,6 +560,7 @@ test('room cameras restrict group access, including private rooms and stale rese
     assert.equal(await roomAccess(fixture({ member }), scope, 'viewer'), null);
   }
   assert.equal(await roomAccess(fixture({ active: false }), scope, 'host'), null);
+  assert.equal(await roomAccess(fixture({ member: 'approved', bannedAt: '2026-01-01' }), scope, 'viewer'), null);
   assert.equal((await roomAccess(fixture({ member: 'approved' }), scope, 'viewer')).host, false);
   await assert.rejects(roomAccess(fixture({ error: new Error('offline') }), scope, 'host'));
   assert.deepEqual(roomGrant('name', false), {
@@ -591,9 +592,16 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   let member = 'approved';
   let active;
   let hasTrack = false;
+  let alerts = 0;
   let reserved = false;
   let authorityAvailable = true;
   const claimStart = async (fn, params) => {
+    if (fn === 'hg_live_alert') {
+      assert.equal(params.p_group_id, 'group');
+      assert.equal(params.p_session_id, active.split('.').at(-1));
+      alerts += 1;
+      return { data: { success: true, total: 1 } };
+    }
     assert.equal(fn, 'fn_try_cron_lock');
     assert.equal(params.p_lock_name, 'room-camera:group:group');
     assert.equal(params.p_ttl_seconds, 45);
@@ -642,11 +650,17 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   reserved = false; // The start reservation expires, but provider occupancy must still hold.
   assert.equal((await execute('publish', { consent: true })).code, 409);
   assert.equal((await execute('watch')).code, 409);
+  assert.equal((await execute('announce', grant.binding)).code, 409);
+  assert.equal(alerts, 0);
   hasTrack = true;
+  assert.equal((await execute('announce', grant.binding)).body.total, 1);
   id = 'viewer';
   assert.equal((await execute('publish', { consent: true })).code, 403);
   assert.equal((await execute('stop', { session: active })).code, 403);
   const ticket = (await execute('watch')).body;
+  assert.equal((await execute('announce', ticket.binding)).code, 403);
+  assert.equal((await execute('announce', grant.binding)).code, 403);
+  assert.equal(alerts, 1);
   const watch = await verifier.verify(ticket.token);
   assert.ok(grant.allowed?.includes(watch.sub), 'issuer must authorize this viewer on the publisher');
   assert.notEqual(watch.sub, id);
@@ -691,9 +705,10 @@ test('camera preview is local until consent and Stop Now releases the camera and
   const mock = {
     'next/head': { default: () => null },
     'next/router': { useRouter: () => ({ isReady: true, query: { group: 'test' }, asPath: '/room-live?group=test' }) },
-    '../src/lib/authUtils': { getFreshAccessToken: () => 'fixture' },
+    '../src/lib/authUtils': { getFreshAccessToken: () => 'fixture', getAuthUserId: () => 'owner' },
+    '../src/lib/roomCameraMedia.mjs': { ...await import('../src/lib/roomCameraMedia.mjs'), readFloor: async () => null },
     'livekit-client': { RoomEvent: {}, Track: { Source: { Camera: 'camera' } }, Room: class {
-      on() {} removeAllListeners() {} async connect() {}
+      remoteParticipants = new Map(); on() {} removeAllListeners() {} async connect() {}
       disconnect() { disconnected = true; }
       localParticipant = {
         setTrackSubscriptionPermissions(all, viewers) { assert.equal(all, false); permissions = viewers; },
@@ -737,6 +752,7 @@ test('camera preview is local until consent and Stop Now releases the camera and
   await act(async () => button('Go Live').props.onClick());
   assert.deepEqual(actions[3], { action: 'publish', consent: true });
   assert.ok(sent);
+  assert.equal(actions[4].action, 'announce');
   audience = [];
   await act(async () => tick());
   assert.deepEqual(permissions, []);
@@ -771,4 +787,63 @@ test('venue room camera never treats a linked Home Game as a commercial broadcas
   assert.equal(await access({ commander_tier: 'home_game' }), null);
   assert.equal(await access({ is_active: false }), null);
   assert.equal((await access({})).host, false);
+});
+
+test('commercial camera permissions use active membership and publisher-selected privacy', async () => {
+  const { eligibleVenueMember, activeCamera } = await import('../src/lib/roomLive.mjs');
+  const member = { membership_active: true, membership_status: 'active' };
+  assert.equal(eligibleVenueMember(member), true);
+  assert.equal(eligibleVenueMember({ ...member, membership_active: false }), false);
+  assert.equal(eligibleVenueMember({ ...member, membership_status: 'banned' }), false);
+  assert.equal(eligibleVenueMember({ ...member, membership_expires: '2000-01-01' }), false);
+  assert.equal(eligibleVenueMember({ ...member, membership_expires_at: 'invalid' }), false);
+  const name = 'camera.venue.51.members.9aba6fb8-2bcc-4889-92e4-ca3d910aab8d';
+  const service = {
+    listRooms: async () => [{ name }],
+    listParticipants: async () => [{ identity: 'camera', tracks: [{ type: 1 }] }],
+  };
+  assert.equal(await activeCamera(service, { kind: 'venue', id: '51' }), name);
+  assert.equal(await activeCamera(service, { kind: 'venue', id: '5' }), null);
+});
+
+test('room broadcast delay never uses a newer frame and data saver reduces capture', async () => {
+  const { takeDueFrame, cameraConstraints } = await import('../src/lib/roomCameraMedia.mjs');
+  const frames = [0, 100, 200].map(timestamp => ({ timestamp }));
+  assert.equal(takeDueFrame(frames, 4999, 5000), undefined);
+  assert.deepEqual(takeDueFrame(frames, 5199, 5000), { timestamp: 100 });
+  assert.deepEqual(frames, [{ timestamp: 200 }]);
+  const low = cameraConstraints({ saver: true, front: true });
+  assert.equal(low.audio, false);
+  assert.equal(low.video.facingMode.ideal, 'user');
+  assert.ok(low.video.frameRate.max <= 15);
+  assert.ok(low.video.width.ideal < cameraConstraints({}).video.width.ideal);
+});
+
+test('room floor limits private details, counts held seats once and checks destinations', async () => {
+  const { homeSummary, venueSummary } = await import('../src/lib/roomCameraMedia.mjs');
+  const game = { id: 'g', waiting: 3, tables: [
+    { capacity: 6, status: 'running', gameType: 'PLO', stakes: '1/2', seats: [
+      { status: 'seated', name: 'Private' }, { status: 'reserved' },
+    ], offers: [5] },
+    { capacity: 4, status: 'open_for_rsvp', seats: [] },
+  ] };
+  const calendar = [{ game_id: 'g', group_id: 'h', group_slug: 'club', address: 'Hidden' }];
+  const board = { events: [game], canReserve: true };
+  assert.deepEqual(homeSummary(board, calendar, 'h'), {
+    tables: 1, seated: 1, waiting: 3, open: 3, games: ['PLO 1/2'],
+    join: '/hub/home-games/club?lineupEvent=g#lineup',
+    reserve: '/hub/home-games/club?lineupEvent=g&rsvpAction=seat#lineup', directions: null,
+  });
+  calendar[0].address_visible = true;
+  assert.match(homeSummary(board, calendar, 'h').directions, /destination=Hidden$/);
+  assert.equal(homeSummary(board, calendar, 'other').directions, null);
+  board.canReserve = false;
+  assert.equal(homeSummary(board, calendar, 'h').reserve, null);
+  const venue = { id: 1, latitude: 10, longitude: 20 };
+  assert.equal(venueSummary({ venue }, '2'), null);
+  assert.match(venueSummary({ venue }, '1').directions, /10%2C20$/);
+  venue.location_quality = { status: 'conflict' };
+  const result = venueSummary({ venue, links: { waitlist_join: 'https://example.org' } }, '1');
+  assert.equal(result.directions, null);
+  assert.equal(result.join, null);
 });

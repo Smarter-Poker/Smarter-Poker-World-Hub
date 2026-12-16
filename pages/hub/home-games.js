@@ -43,6 +43,7 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
 });
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
+import { listingFields, useNightDirectory, NightBadges } from '../../src/components/home-games/NightDirectory';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -86,7 +87,7 @@ const PAGE_SIZE = 12;
 // instead of the 16:9 dominant area. All data comes from
 // /api/public/home-games/discover.
 // ═══════════════════════════════════════════════════════════════════
-function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
+function HomeGameCard({ game, onCamera, venue, onNavigate, onFavorite, isFavorited, favoriteRequiresSignIn = false }) {
     const distanceUnit = useDistanceUnit();
     // ── Format helpers ──────────────────────────────────────────────
     const formatTime = (t) => {
@@ -240,6 +241,7 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
                 </section>
             </div>
 
+            <NightBadges game={game} compact onCamera={onCamera} />
             <footer className="hgd-card__footer">
                 <div className="hgd-card__stats">
                     <span><strong>{venue.member_count || 0}</strong> Members</span>
@@ -462,11 +464,10 @@ export default function HomeGamesPage() {
                     // these into `games_offered` and `schedule` strings that
                     // HomeGameCard never consumed, so the card body had no
                     // data to show.
-                    default_game_type: g.default_game_type,
-                    default_stakes: g.default_stakes,
+                    default_game_type: g.next_game_type || g.default_game_type,
+                    default_stakes: g.next_game_stakes || g.default_stakes,
                     typical_buyin_min: g.typical_buyin_min,
                     typical_buyin_max: g.typical_buyin_max,
-                    frequency: g.frequency,
                     typical_day: g.typical_day,
                     typical_time: g.typical_time,
                     max_players: g.max_players || null,
@@ -478,18 +479,15 @@ export default function HomeGamesPage() {
                     saves_count: g.follower_count || 0,
                     games_hosted: g.games_hosted || 0,
                     // Next scheduled game
-                    next_game_date: g.next_game_date,
-                    next_game_time: g.next_game_time,
-                    next_game_title: g.next_game_title,
-                    next_game_seats_left: g.next_game_seats_left,
+                    ...listingFields(g),
                     // Media
                     cover_url: g.cover_url,
                     avatar_url: g.avatar_url,
                     // Legacy passthrough — kept for any downstream consumers
                     // (sort/filter logic, share cards, etc.) that still
                     // reference these flattened representations.
-                    games_offered: g.default_game_type
-                        ? [`${(g.default_game_type || '').toUpperCase()}${g.default_stakes ? ' ' + g.default_stakes : ''}`.trim()]
+                    games_offered: (g.next_game_type || g.default_game_type)
+                        ? [`${(g.next_game_type || g.default_game_type || '').toUpperCase()}${g.next_game_stakes || g.default_stakes ? ' ' + (g.next_game_stakes || g.default_stakes) : ''}`.trim()]
                         : [],
                     schedule: [g.frequency, g.typical_day].filter(Boolean).join(' · ') || null,
                     trust_score: null,
@@ -691,8 +689,10 @@ export default function HomeGamesPage() {
     };
 
     // Sort venues
+    const night = useNightDirectory(venues, userId, sortBy === 'default' ? 'recommended' : 'preserve');
+    const byGroup = new Map(night.matches.map(game => [game.row.id, game]));
     const sortedVenues = useMemo(() => {
-        let filtered = [...venues];
+        let filtered = night.matches.map(game => game.row);
 
         // Apply search filter locally
         if (searchQuery) {
@@ -779,13 +779,11 @@ export default function HomeGamesPage() {
                 filtered.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
                 break;
             default:
-                if (userLocation) {
-                    filtered.sort((a, b) => (a._distance ?? 99999) - (b._distance ?? 99999));
-                }
+                break; // useNightDirectory ranked the matching rows.
         }
 
         return filtered;
-    }, [venues, searchQuery, filters, sortBy, userLocation]);
+    }, [night.matches, searchQuery, filters, sortBy, userLocation]);
 
     const displayed = sortedVenues.slice(0, displayCount);
     const remaining = sortedVenues.length - displayed.length;
@@ -986,6 +984,7 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            {!loading && !loadError && night.controls}
                             {loading ? (
                                 <PokerNearMePanelShell
                                     as="section"
@@ -1052,7 +1051,7 @@ export default function HomeGamesPage() {
                                                     value={sortBy}
                                                     onChange={e => setSortBy(e.target.value)}
                                                 >
-                                                    <option value="default">{userLocation ? 'Nearest First' : 'Default'}</option>
+                                                    <option value="default">Recommended</option>
                                                     <option value="distance">Distance (Nearest)</option>
                                                     <option value="next-game">Next Scheduled Game</option>
                                                     <option value="members-desc">Most Members</option>
@@ -1081,6 +1080,8 @@ export default function HomeGamesPage() {
                                                 {displayed.map((venue, i) => (
                                                     <HomeGameCard
                                                         key={venue.id || i}
+                                                        game={byGroup.get(venue.id)}
+                                                        onCamera={url => router.push(url)}
                                                         venue={venue}
                                                         isFavorited={!!favorites['venue-' + venue.id]}
                                                         favoriteRequiresSignIn={!userId}
