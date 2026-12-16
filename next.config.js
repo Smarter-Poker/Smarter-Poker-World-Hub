@@ -830,6 +830,9 @@ const nextConfig = {
     // instrumentation.js is loaded by default; the old flag is ignored (causes
     // "Unrecognized key" build warning). No replacement needed.
   },
+  // Next 16 enables prerender source maps by default, adding memory pressure
+  // across 1,177 static/prerendered routes on Vercel's 8 GB build container.
+  enablePrerenderSourceMaps: false,
   // ─── Dev Server Memory Management ──────────────────────────────────────────────
   // With 952 pages, the dev server compiles pages on-demand and keeps them in memory.
   // [HARDENED] Keep a reasonable number of pages hot — enough to avoid recompilation
@@ -911,6 +914,16 @@ const nextConfig = {
         'src/lib/authUtils.ts'
       ),
     });
+
+    // Bound webpack's in-memory cache layer on production builds (2026-12-16,
+    // 3x Dec 15 Vercel 8 GB OOM SIGKILLs): Next 16 defaults production filesystem
+    // caches to maxMemoryGenerations: Infinity, retaining a second full RAM copy
+    // of every deserialized module alongside the active compilation graph.
+    // Setting maxMemoryGenerations = 0 keeps the persistent disk cache active
+    // while preventing duplicate RAM retention inside single-pass build workers.
+    if (!dev && config.cache && typeof config.cache === 'object' && config.cache.type === 'filesystem') {
+      config.cache.maxMemoryGenerations = 0;
+    }
 
     // Opt-in compression keeps private SSD qualification builds bounded.
     // Vercel and development retain Next's existing filesystem-cache settings.

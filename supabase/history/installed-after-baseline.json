@@ -1423,6 +1423,30 @@
       "sha256": "ba9a235b33665208c9c5070099d852650a46a975422edb4f30807433d4150c48",
       "installedVersion": "20261215202722",
       "installedName": "training_events_reports_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261216164000_training_cache_drift_audit_indexes.sql",
+      "sha256": "093597d799526cedd1db5d6f91084ee65ccd13892c84f85f2f22c9920243a68e",
+      "installedVersion": "20261216164000",
+      "installedName": "training_cache_drift_audit_indexes"
+    },
+    {
+      "path": "supabase/migrations/20261216164100_training_cache_drift_audit_fast_sweep_and_timeout.sql",
+      "sha256": "3690348ed908d78c68ca6fe98c0313c262b77338905729e43c868b34ca87a2b7",
+      "installedVersion": "20261216164135",
+      "installedName": "training_cache_drift_audit_fast_sweep_and_timeout"
+    },
+    {
+      "path": "supabase/migrations/20261216164200_trivia_nightly_start_settle_set_based_and_timeout.sql",
+      "sha256": "307355b8875ceadd435bda5967bbc775c1a7407a3e4b4bde6eab28f8154662fd",
+      "installedVersion": "20261216164141",
+      "installedName": "trivia_nightly_start_settle_set_based_and_timeout"
+    },
+    {
+      "path": "supabase/migrations/20261216164300_video_reel_candidate_claim_hash_antijoin_and_timeout.sql",
+      "sha256": "9bdc712f9b474a9f3830eabbb73c3f8c90fde9c6e2e5e5cd51ceda4f7052d326",
+      "installedVersion": "20261216164143",
+      "installedName": "video_reel_candidate_claim_hash_antijoin_and_timeout"
     }
   ]
 }

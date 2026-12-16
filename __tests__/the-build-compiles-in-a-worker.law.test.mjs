@@ -49,25 +49,36 @@ test('a custom webpack() does not silently move compilation into the main proces
   assert.doesNotMatch(cfg, /webpackBuildWorker:\s*(false|process\.env)/, 'no switch that turns the worker off');
 });
 
-test('webpack memory optimisations and bounded heap stay enabled (2026-12-15 3x OOM)', () => {
-  // Re-measured 2026-12-15/16 after 3 Vercel Standard (4-core / 8 GB) builds
+test('webpack memory optimisations, zero-memory-generation disk cache, and disabled prerender source maps stay enabled (2026-12-15 3x OOM)', () => {
+  // Re-measured 2026-12-16 after 3 Vercel Standard (4-core / 8 GB) builds
   // SIGKILLed the webpack client worker (dpl_5BXmYgzDnQGTpX7bMoem4Yq4WWi1,
   // dpl_Dc3Vx9Y1gCW53KuUwEun6qtmnNRU, dpl_DBaWv1kK3FiLMuAHnh6HsBvwXg1G):
-  // PR #4200 vercel-build-parity measured 5,424 MB RSS in the client worker
-  // alone and 5,543 MB PSS / 5,660 MB RSS tree peak, which crossed 8,192 MB
-  // with Vercel's warm 1.29 GB build cache.
+  // baseline cold CI reached 6,015 MB PSS / 6,134 MB RSS (run 49843322174),
+  // which crossed 8,192 MB on Vercel when combined with the warm 1.29 GB
+  // filesystem cache under Next 16's default maxMemoryGenerations: Infinity.
+  const cfg = read('next.config.js');
   assert.match(
-    experimentalBlock(read('next.config.js')),
+    experimentalBlock(cfg),
     /\n\s*webpackMemoryOptimizations: true,/,
-    'experimental.webpackMemoryOptimizations must stay true to keep the webpack client worker below Vercel 8 GB cgroup OOM'
+    'experimental.webpackMemoryOptimizations must stay true to keep webpack workers below Vercel 8 GB cgroup OOM'
+  );
+  assert.match(
+    cfg,
+    /\n\s*enablePrerenderSourceMaps: false,/,
+    'enablePrerenderSourceMaps must stay false to avoid prerender source-map RAM bloat'
+  );
+  assert.match(
+    cfg,
+    /config\.cache\.maxMemoryGenerations\s*=\s*0;/,
+    'production filesystem webpack cache must set maxMemoryGenerations = 0 so deserialized cache packs are not held doubly in RAM'
   );
   const pkg = JSON.parse(read('package.json'));
   const m = pkg.scripts['build:vercel'].match(/--max-old-space-size=(\d+)/);
   assert.ok(m, 'build:vercel must set an explicit --max-old-space-size cap');
   const heapMb = Number(m[1]);
   assert.ok(
-    heapMb >= 3072 && heapMb <= 3584,
-    `build:vercel --max-old-space-size=${heapMb} must sit in [3072..3584] MB so parent + webpack worker fit inside Vercel 8 GB`
+    heapMb === 4096,
+    `build:vercel --max-old-space-size=${heapMb} must remain 4096 MB (3584 MB caused V8 SIGABRT in server worker at 3,024 MB)`
   );
 });
 
