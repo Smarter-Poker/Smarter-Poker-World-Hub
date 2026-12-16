@@ -1,7 +1,17 @@
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils';
+
+const GROUP_TIMEOUT = 'TRAINING_STUDY_GROUP_DETAIL_TIMEOUT';
+
+function sendGroupDetailTimeout(res) {
+  return res.status(503).json({
+    success: false,
+    code: GROUP_TIMEOUT,
+    error: 'Study group lookup timed out. Please retry shortly.',
+  });
+}
 
 let client;
 function db() {
@@ -30,11 +40,15 @@ export default async function handler(req, res) {
     const groupId = String(req.query.groupId || '');
     if (!UUID_RE.test(groupId)) return res.status(400).json({ success: false, error: 'Invalid study group id' });
 
-    const { data: group, error: groupError } = await db()
-      .from('training_study_groups')
-      .select('id, owner_id, name, format, stakes, timezone, focus, schedule, level, max_members, created_at')
-      .eq('id', groupId)
-      .maybeSingle();
+    const { data: group, error: groupError } = await withTrainingQueryTimeout(
+      db()
+        .from('training_study_groups')
+        .select('id, owner_id, name, format, stakes, timezone, focus, schedule, level, max_members, created_at')
+        .eq('id', groupId)
+        .maybeSingle(),
+      6_500,
+      'TRAINING_STUDY_GROUP_DETAIL_TIMEOUT',
+    );
     if (groupError) return res.status(503).json({ success: false, error: 'Study group could not be loaded' });
     if (!group) return res.status(404).json({ success: false, error: 'Study group not found' });
 
@@ -76,7 +90,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   } catch (err) {
-    console.error('[study-groups/detail] unhandled error:', err?.message || err);
+    if (err?.code === GROUP_TIMEOUT) return sendGroupDetailTimeout(res);
+    console.error('[study-groups/detail]', err?.message);
     return res.status(500).json({ success: false, error: 'Study group request failed' });
   }
 }

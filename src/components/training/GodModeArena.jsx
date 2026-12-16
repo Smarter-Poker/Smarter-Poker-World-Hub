@@ -4932,6 +4932,7 @@ function GodModeArenaInner({
                   presetOnly={presetOnly}
                   gameId={gameId}
                   gameName={gameName}
+                  userId={userId}
                   trainingSessionId={trainingSessionId}
                   isFocused={isFocused}
                   streak={streak}
@@ -5099,6 +5100,7 @@ function GodModeArenaInner({
             presetOnly={presetOnly}
             gameId={gameId}
             gameName={gameName}
+            userId={userId}
             trainingSessionId={trainingSessionId}
             isFocused={isFocused}
             streak={streak}

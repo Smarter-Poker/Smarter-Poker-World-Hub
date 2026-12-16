@@ -1,7 +1,17 @@
 import { createClient } from '../../../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../../../src/utils/trainingApiUtils';
+
+const MSG_TIMEOUT = 'TRAINING_STUDY_GROUP_MESSAGES_TIMEOUT';
+
+function sendGroupMessagesTimeout(res) {
+  return res.status(503).json({
+    success: false,
+    code: MSG_TIMEOUT,
+    error: 'Study group messages lookup timed out. Please retry shortly.',
+  });
+}
 
 let client;
 function db() {
@@ -40,12 +50,16 @@ export default async function handler(req, res) {
     if (!membership) return res.status(403).json({ success: false, error: 'Join this study group to view its discussion' });
 
     if (req.method === 'GET') {
-      const { data: rawMessages, error } = await db()
-        .from('training_study_group_messages')
-        .select('id, user_id, body, created_at')
-        .eq('group_id', groupId)
-        .order('created_at', { ascending: false })
-        .limit(200);
+      const { data: rawMessages, error } = await withTrainingQueryTimeout(
+        db()
+          .from('training_study_group_messages')
+          .select('id, user_id, body, created_at')
+          .eq('group_id', groupId)
+          .order('created_at', { ascending: false })
+          .limit(200),
+        6_500,
+        'TRAINING_STUDY_GROUP_MESSAGES_TIMEOUT',
+      );
       if (error) return res.status(503).json({ success: false, error: 'Messages could not be loaded' });
       const messages = Array.isArray(rawMessages) ? [...rawMessages].reverse() : [];
       const ids = [...new Set((messages || []).map((message) => message.user_id))];
@@ -75,7 +89,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   } catch (err) {
-    console.error('[study-groups/messages] unhandled error:', err?.message || err);
+    if (err?.code === MSG_TIMEOUT) return sendGroupMessagesTimeout(res);
+    console.error('[study-groups/messages]', err?.message);
     return res.status(500).json({ success: false, error: 'Study group messages request failed' });
   }
 }

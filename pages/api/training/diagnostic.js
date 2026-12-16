@@ -14,7 +14,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { DIAGNOSTIC_PILLARS, computeLeakIndexFromAnswers } from '../../../src/lib/training/wave8Logic.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
@@ -54,12 +54,16 @@ export default async function handler(req, res) {
     let leakProfile = null;
     let recentAnswers = [];
     if (user?.id) {
-      const { data: answers, error } = await callerSupabase(req)
-        .from('training_answers')
-        .select('game_id, question_id, answer_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, answered_at')
-        .eq('user_id', user.id)
-        .order('answered_at', { ascending: false })
-        .limit(500);
+      const { data: answers, error } = await withTrainingQueryTimeout(
+        callerSupabase(req)
+          .from('training_answers')
+          .select('game_id, question_id, answer_id, is_correct, ev_loss, ev_loss_measured, solver_verified, classification, hero_position, street, answered_at')
+          .eq('user_id', user.id)
+          .order('answered_at', { ascending: false })
+          .limit(500),
+        6_500,
+        'TRAINING_DIAGNOSTIC_TIMEOUT',
+      );
       if (error) {
         reportApiError(error, req);
         return res.status(503).json({ success: false, error: 'Diagnostic telemetry temporarily unavailable' });
@@ -92,6 +96,13 @@ export default async function handler(req, res) {
       recentAnswers,
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_DIAGNOSTIC_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_DIAGNOSTIC_TIMEOUT',
+        error: 'Diagnostic telemetry lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
