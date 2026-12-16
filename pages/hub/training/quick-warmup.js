@@ -248,6 +248,14 @@ export default function QuickWarmupPage() {
               ? 'Time Complete - Finish The Signed Arena For Verified Results'
               : formatTime(timeLeft)}
           </div>
+          <button
+            type="button"
+            data-testid="quick-warmup-exit-btn"
+            onClick={() => setPhase('ready')}
+            style={{ minHeight: 44, padding: '8px 14px', background: 'rgba(15,23,42,0.9)', color: '#e2e8f0', border: '1px solid rgba(148,163,184,0.35)', borderRadius: 6, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Exit Warmup
+          </button>
         </div>
         <GodModeArena
           presetOnly
@@ -259,7 +267,6 @@ export default function QuickWarmupPage() {
           sessionId={arenaSessionId}
           initialConfig={WARMUP_ARENA_CONFIG}
           onComplete={handleArenaComplete}
-          onExit={() => setIsPlaying(false)}
         />
         <HubPageSummary page="training-quick-warmup" />
       </div>

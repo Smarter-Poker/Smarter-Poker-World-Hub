@@ -362,6 +362,16 @@ export default function AutopilotPage() {
           description="Stream Continuous GTO Poker Drills Automatically Targeted At Your Lowest-Accuracy Table Positions, Streets, And Scenario Categories On Smarter.Poker."
           canonical="/hub/training/autopilot"
         />
+        <div style={{ background: '#040d18', padding: '8px 14px', borderBottom: '1px solid rgba(56,189,248,0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <button
+            type="button"
+            data-testid="autopilot-exit-btn"
+            onClick={() => setIsPlaying(false)}
+            style={{ minHeight: 44, padding: '8px 14px', background: 'rgba(15,23,42,0.9)', color: '#e2e8f0', border: '1px solid rgba(148,163,184,0.35)', borderRadius: 6, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Exit Autopilot
+          </button>
+        </div>
         <GodModeArena
           presetOnly
           key={`${autopilotRunId}:${currentSpotIdx}:${activeSpot.gameId}`}
@@ -372,7 +382,6 @@ export default function AutopilotPage() {
           sessionId={`${autopilotRunId}-${currentSpotIdx}`}
           initialConfig={AUTOPILOT_ARENA_CONFIG}
           onComplete={handleArenaComplete}
-          onExit={() => setIsPlaying(false)}
         />
         <HubPageSummary page="training-autopilot" />
       </>

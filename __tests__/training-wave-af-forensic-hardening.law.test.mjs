@@ -81,11 +81,15 @@ test('Wave AF Law 21.2 (Privacy & API Resilience): study-groups strips user_id/p
   assert.match(tournSrc, /TRAINING_TOURNAMENTS_USER_ENTRIES_TIMEOUT/);
 });
 
-test('Wave AF Law 21.3 (Arena UX, Hydration, Keyboard, Retry, Rollback & A11y): Autopilot/QuickWarmup wire onExit, tournament/[id] avoids SSR hydration mismatch + adds Retry, GodModeArena guards modifiers/dialogs, training.js rolls back prefs, touch targets >= 44px, and speed-bonus toast cleans up timer', () => {
-  for (const rel of ['pages/hub/training/autopilot.js', 'pages/hub/training/quick-warmup.js']) {
-    const s = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.match(s, /onExit=\{\(\) => setIsPlaying\(false\)\}/, `${rel} must pass onExit to GodModeArena`);
-  }
+test('Wave AF Law 21.3 (Arena UX, Hydration, Keyboard, Retry, Rollback & A11y): Autopilot/QuickWarmup provide dedicated exit buttons without overwriting completion, tournament/[id] avoids SSR hydration mismatch + adds Retry, GodModeArena guards modifiers/dialogs, training.js rolls back prefs, touch targets >= 44px, and speed-bonus toast cleans up timer', () => {
+  const autoSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/autopilot.js'), 'utf8');
+  assert.match(autoSrc, /data-testid="autopilot-exit-btn"/);
+  assert.doesNotMatch(autoSrc, /onExit=/);
+
+  const warmupSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/quick-warmup.js'), 'utf8');
+  assert.match(warmupSrc, /data-testid="quick-warmup-exit-btn"/);
+  assert.match(warmupSrc, /setPhase\('ready'\)/);
+  assert.doesNotMatch(warmupSrc, /onExit=/);
 
   const tidSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/tournament/[id].js'), 'utf8');
   assert.match(tidSrc, /if \(!response\.ok \|\| payload\?\.success === false\)/);
