@@ -179,13 +179,15 @@ export async function getServerSideProps({ req, res, query }) {
       '- Live US Daily Poker Tournaments: https://smarter.poker/daily-tournaments',
     ].join('\n');
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
     res.write(md);
     res.end();
     return { props: {} };
   }
 
-  setPublicSeoHtmlCache(res, { maxAge: 300, sMaxAge: 1800, swr: 86400 });
+  res.setHeader('Vary', 'Accept');
+  setPublicSeoHtmlCache(res, { sMaxAge: 1800, staleWhileRevalidate: 86400 });
   return {
     props: {
       dateStr,
@@ -222,7 +224,16 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
       setSolved(true);
       try {
         const lastDate = window.localStorage.getItem('sp_daily_spot_last_date');
-        const nextStreak = lastDate === dateStr ? Math.max(1, streak) : streak + 1;
+        const yesterdayMs = new Date(`${dateStr}T00:00:00Z`).getTime() - 86400000;
+        const yesterdayStr = Number.isFinite(yesterdayMs)
+          ? new Date(yesterdayMs).toISOString().slice(0, 10)
+          : '';
+        const nextStreak =
+          lastDate === dateStr
+            ? Math.max(1, streak)
+            : lastDate === yesterdayStr
+              ? streak + 1
+              : 1;
         setStreak(nextStreak);
         window.localStorage.setItem('sp_daily_spot_streak', String(nextStreak));
         window.localStorage.setItem('sp_daily_spot_last_date', dateStr);
@@ -380,9 +391,12 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                 <button
                   key={opt.id}
                   type="button"
+                  disabled={solved}
+                  aria-pressed={isSelected}
                   onClick={() => handleChoose(opt.id)}
                   style={{
                     textAlign: 'left',
+                    minHeight: 44,
                     padding: '14px 16px',
                     fontSize: 15,
                     fontWeight: 700,
@@ -400,13 +414,13 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
           </div>
 
           {selectedId && !solved && (
-            <div style={{ marginTop: 14, padding: '12px 14px', background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.4)', color: '#fecaca', fontSize: 14 }}>
+            <div role="status" aria-live="polite" style={{ marginTop: 14, padding: '12px 14px', background: 'rgba(248, 113, 113, 0.12)', border: '1px solid rgba(248, 113, 113, 0.4)', color: '#fecaca', fontSize: 14 }}>
               Not The Solver-Preferred Line. Try Another Option To Lock In The Daily Spot.
             </div>
           )}
 
           {solved && (
-            <div style={{ marginTop: 16, padding: '16px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(52, 211, 153, 0.45)' }}>
+            <div role="status" aria-live="polite" style={{ marginTop: 16, padding: '16px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(52, 211, 153, 0.45)' }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
                 Solver Verdict Confirmed ({attempts.length === 1 ? 'First Try' : `${attempts.length} Tries`})
               </div>
@@ -419,6 +433,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                   onClick={handleCopyShareGrid}
                   data-testid="daily-spot-share-btn"
                   style={{
+                    minHeight: 44,
                     padding: '10px 16px',
                     fontSize: 13.5,
                     fontWeight: 800,
@@ -437,6 +452,7 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                   rel="noopener noreferrer"
                   data-testid="daily-spot-verified-card-link"
                   style={{
+                    minHeight: 44,
                     padding: '10px 16px',
                     fontSize: 13.5,
                     fontWeight: 800,
@@ -454,6 +470,9 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                 <Link
                   href="/hub/poker-academy"
                   style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minHeight: 44,
                     padding: '10px 16px',
                     fontSize: 13.5,
                     fontWeight: 700,

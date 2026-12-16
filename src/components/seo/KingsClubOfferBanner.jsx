@@ -49,25 +49,35 @@ export default function KingsClubOfferBanner() {
       /* ignore */
     }
 
-    const token = readAccessToken();
-    if (!token) return;
-
     let cancelled = false;
-    fetch('/api/club-arena/my-pending-chip-offer', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!cancelled && json?.success && json.hasOffer) {
-          setOffer(json);
-        }
+    const checkOffer = () => {
+      const token = readAccessToken();
+      if (!token) {
+        if (!cancelled) setOffer(null);
+        return;
+      }
+      fetch('/api/club-arena/my-pending-chip-offer', {
+        headers: { Authorization: `Bearer ${token}` },
       })
-      .catch(() => {
-        /* non-blocking */
-      });
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!cancelled && json?.success && json.hasOffer) {
+            setOffer(json);
+          }
+        })
+        .catch(() => {
+          /* non-blocking */
+        });
+    };
+
+    checkOffer();
+    window.addEventListener('storage', checkOffer);
+    window.addEventListener('smarter-auth-changed', checkOffer);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('storage', checkOffer);
+      window.removeEventListener('smarter-auth-changed', checkOffer);
     };
   }, [isExcluded]);
 
@@ -130,7 +140,10 @@ export default function KingsClubOfferBanner() {
           href={offer.claimUrl || '/i/ZG9YGMZ'}
           onClick={() => trackSeoFunnelEvent('kings_club_banner_claim_click', { chips: offer.chips })}
           style={{
-            padding: '9px 14px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            minHeight: 44,
+            padding: '10px 14px',
             fontSize: 13,
             fontWeight: 800,
             background: '#00d4ff',
@@ -146,7 +159,8 @@ export default function KingsClubOfferBanner() {
           onClick={handleDismiss}
           aria-label="Dismiss KINGS CLUB Offer Banner"
           style={{
-            padding: '8px 10px',
+            minHeight: 44,
+            padding: '10px 12px',
             fontSize: 12,
             fontWeight: 700,
             background: 'transparent',

@@ -3264,7 +3264,7 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 Own Or Manage {venue.name}? Update Your Live Schedule Free Or Embed A Verified Widget On Your Site.
               </span>
               <Link
-                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.name || ''))}#poker-room-schedule-badge`}
+                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.id || ''))}#poker-room-schedule-badge`}
                 style={{
                   fontSize: 13,
                   fontWeight: 800,

@@ -138,12 +138,14 @@ export async function getServerSideProps({ req, res, query }) {
       '- [Free Poker Academy](https://smarter.poker/hub/poker-academy)',
     ];
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
     res.statusCode = 200;
     res.end(mdLines.join('\n'));
     return { props: {} };
   }
 
+  res.setHeader('Vary', 'Accept');
   res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=86400');
   return {
     props: {
@@ -214,7 +216,7 @@ export default function DailyTournamentsUnder100Page({
       />
       <UniversalHeader />
 
-      <main style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
+      <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
         <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 14 }}>
           <Link href="/" style={{ color: '#38bdf8' }}>Smarter.Poker</Link>
           {' / '}
@@ -275,40 +277,54 @@ export default function DailyTournamentsUnder100Page({
           <h2 id="under100-list" style={{ fontSize: 21, color: '#f8fafc', marginBottom: 14 }}>
             Top Active Under-$100 Nightly Poker Tournaments
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
-            {events.map((e) => (
+          {events.length === 0 ? (
+            <div style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 24 }}>
+              <p style={{ margin: '0 0 12px', fontSize: 15, color: '#cbd5e1' }}>
+                No Active Under-$100 Daily Tournaments Matched Right Now. Browse All Verified U.S. Casino Tournament Schedules By State.
+              </p>
               <Link
-                key={String(e.id)}
-                href={`/hub/venues/${e.venueId}`}
-                style={{
-                  display: 'block',
-                  background: '#0a1a2b',
-                  border: '1px solid rgba(148,184,224,0.22)',
-                  padding: 16,
-                  textDecoration: 'none',
-                  color: '#f8fafc',
-                }}
+                href="/daily-tournaments"
+                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '10px 16px', background: '#00d4ff', color: '#06101f', fontWeight: 800, textDecoration: 'none' }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 16, fontWeight: 900, color: '#00d4ff' }}>${e.buyIn} Buy-In</span>
-                  {e.guaranteed > 0 ? (
-                    <span style={{ fontSize: 13, fontWeight: 800, color: '#34d399' }}>
-                      ${e.guaranteed.toLocaleString()} GTD
-                    </span>
-                  ) : null}
-                </div>
-                <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
-                  {e.venueName}
-                </div>
-                <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 6 }}>
-                  {e.city ? `${e.city}, ${e.state}` : e.state} · {e.gameType}
-                </div>
-                <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
-                  {e.dayOfWeek}{e.startTime ? ` · ${e.startTime}` : ''}
-                </div>
+                Browse All U.S. Daily Tournaments
               </Link>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+              {events.map((e) => (
+                <Link
+                  key={String(e.id)}
+                  href={`/hub/venues/${e.venueId}`}
+                  style={{
+                    display: 'block',
+                    background: '#0a1a2b',
+                    border: '1px solid rgba(148,184,224,0.22)',
+                    padding: 16,
+                    textDecoration: 'none',
+                    color: '#f8fafc',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 16, fontWeight: 900, color: '#00d4ff' }}>${e.buyIn} Buy-In</span>
+                    {e.guaranteed > 0 ? (
+                      <span style={{ fontSize: 13, fontWeight: 800, color: '#34d399' }}>
+                        ${e.guaranteed.toLocaleString()} GTD
+                      </span>
+                    ) : null}
+                  </div>
+                  <div style={{ fontSize: 14.5, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
+                    {e.venueName}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 6 }}>
+                    {e.city ? `${e.city}, ${e.state}` : e.state} · {e.gameType}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
+                    {e.dayOfWeek}{e.startTime ? ` · ${e.startTime}` : ''}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="under100-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 20, marginBottom: 24 }}>
@@ -324,10 +340,10 @@ export default function DailyTournamentsUnder100Page({
         </section>
 
         <SmarterScheduleEmbedBox
-          title="Embed Live Under-$100 Daily Poker Tournaments On Your Site"
-          subtitle="Share always-updated low-stakes casino tournament schedules with your community using one free iframe."
-          embedPath={PAGE_PATH}
-          linkText="Daily Poker Tournaments Under $100 | Smarter.Poker"
+          label="Embed Live Under-$100 Daily Poker Tournaments On Your Site"
+          description="Share always-updated low-stakes casino tournament schedules with your community using one free iframe."
+          embedUrl="https://smarter.poker/embed/daily-tournaments?maxBuyIn=100"
+          iframeTitle="Daily Poker Tournaments Under $100 | Smarter.Poker"
         />
 
         <SmarterAccountUnlockGate variant="video-drill" />

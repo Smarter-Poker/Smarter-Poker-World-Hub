@@ -347,15 +347,15 @@ function DashboardSkeleton() {
   };
   return (
     <>
-      <style>{`@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }`}</style>
+      <style>{`@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } } @media (prefers-reduced-motion: reduce) { .sd-skeleton-shimmer { animation: none !important; } }`}</style>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {[1,2,3,4,5].map(i => <div key={i} style={{ ...shimmer, height: 90 }} />)}
+        {[1,2,3,4,5].map(i => <div key={i} className="sd-skeleton-shimmer" style={{ ...shimmer, height: 90 }} />)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginBottom: 16 }}>
-        <div style={{ ...shimmer, height: 200 }} />
-        <div style={{ ...shimmer, height: 200 }} />
+        <div className="sd-skeleton-shimmer" style={{ ...shimmer, height: 200 }} />
+        <div className="sd-skeleton-shimmer" style={{ ...shimmer, height: 200 }} />
       </div>
-      <div style={{ ...shimmer, height: 160 }} />
+      <div className="sd-skeleton-shimmer" style={{ ...shimmer, height: 160 }} />
     </>
   );
 }
@@ -1125,133 +1125,6 @@ export default function SessionDashboard() {
                   <StatTile label="Avg Accuracy" value={stats.avgAccuracy === null ? '-' : `${stats.avgAccuracy}%`} tone={stats.avgAccuracy !== null && stats.avgAccuracy >= 70 ? 'up' : 'ice'} />
                   <StatTile label="Measured EV Loss" value={stats.totalEV === null ? '-' : stats.totalEV.toFixed(3)} tone={stats.totalEV === null ? undefined : 'down'} subtitle={stats.totalEV === null ? 'No Solver-Measured Decisions' : `${stats.measuredEVDecisions} Measured Decisions`} />
                   <StatTile label="Pass Rate" value={stats.accuracySessions > 0 ? `${Math.round((stats.wins / stats.accuracySessions) * 100)}%` : '-'} tone="ice" subtitle={`${stats.wins}/${stats.accuracySessions} Scored Sessions`} />
-                  {streakReminder.shouldNotify && (
-                    <div
-                      data-training-streak-alert="true"
-                      style={{
-                        marginBottom: 10,
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(134, 218, 255, 0.35)',
-                        background: 'rgba(12, 34, 58, 0.65)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span><strong>{streakReminder.title}:</strong> {streakReminder.body}</span>
-                      <Link href={streakReminder.deepLinkHref} className="sd-button">
-                        Start Due Drill
-                      </Link>
-                    </div>
-                  )}
-                  {difficultyPromo.shouldPrompt && (
-                    <div
-                      data-training-difficulty-promo="true"
-                      style={{
-                        marginBottom: 10,
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(75, 232, 154, 0.45)',
-                        background: 'rgba(16, 185, 129, 0.14)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span><strong>{difficultyPromo.headline}</strong> {difficultyPromo.detail}</span>
-                      <Link
-                        href={`/hub/training/arena/cash-002?difficulty=${encodeURIComponent(difficultyPromo.nextDifficulty)}`}
-                        className="sd-button sd-primary"
-                      >
-                        Try {difficultyPromo.nextDifficulty === 'exact' ? 'Exact' : 'Grouped'} Mode
-                      </Link>
-                    </div>
-                  )}
-                  <div data-training-pos-street-heatmap="true" style={{ marginBottom: 12 }}>
-                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
-                      Position × Street Leak Heatmap (7-Day Window)
-                    </h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: '56px repeat(4, minmax(0, 1fr))', gap: 4, fontSize: 12 }}>
-                      <div />
-                      {leakHeatmap.streets.map((stName) => (
-                        <div key={stName} style={{ textAlign: 'center', fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
-                          {stName}
-                        </div>
-                      ))}
-                      {leakHeatmap.positions.map((posName) => (
-                        <React.Fragment key={posName}>
-                          <div style={{ fontWeight: 800, color: '#dbeaf7', display: 'flex', alignItems: 'center' }}>{posName}</div>
-                          {leakHeatmap.streets.map((stName) => {
-                            const cell = leakHeatmap.cells.find((c) => c.position === posName && c.street === stName);
-                            const bg = cell?.severity === 'hot'
-                              ? 'rgba(239, 68, 68, 0.28)'
-                              : cell?.severity === 'warm'
-                                ? 'rgba(56, 189, 248, 0.2)'
-                                : 'rgba(255, 255, 255, 0.04)';
-                            return (
-                              <Link
-                                key={`${posName}-${stName}`}
-                                href={cell?.drillHref || '/hub/training/arena/cash-002'}
-                                style={{
-                                  padding: '6px 4px',
-                                  borderRadius: 6,
-                                  textAlign: 'center',
-                                  textDecoration: 'none',
-                                  background: bg,
-                                  border: '1px solid rgba(134, 218, 255, 0.16)',
-                                  color: cell?.severity === 'hot' ? '#fecaca' : '#dbeaf7',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {cell?.missCount ? countLabel(cell.missCount, 'Miss', 'Misses') : 'Clear'}
-                              </Link>
-                            );
-                          })}
-                        </React.Fragment>
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
-                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
-                      Match A Completed Club Arena Hand To A Reviewed Drill
-                    </h3>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-                      <select aria-label="Hand Format" value={handMatchFormat} onChange={(e) => setHandMatchFormat(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="cash">Cash Game</option>
-                        <option value="mtt">MTT Tournament</option>
-                        <option value="spins">Spins / 3-Max</option>
-                      </select>
-                      <select aria-label="Hand Street" value={handMatchStreet} onChange={(e) => setHandMatchStreet(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="preflop">Preflop</option>
-                        <option value="flop">Flop</option>
-                        <option value="turn">Turn</option>
-                        <option value="river">River</option>
-                      </select>
-                      <select aria-label="Pot Type" value={handMatchPotType} onChange={(e) => setHandMatchPotType(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="srp">Single-Raised Pot</option>
-                        <option value="3bp">3-Bet Pot</option>
-                        <option value="4bp">4-Bet Pot</option>
-                      </select>
-                      <select aria-label="Effective Stack" value={handMatchStackBb} onChange={(e) => setHandMatchStackBb(Number(e.target.value))} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value={20}>20 BB Short</option>
-                        <option value={40}>40 BB Mid</option>
-                        <option value={100}>100 BB Deep</option>
-                      </select>
-                      <Link href={handMatchResult.arenaHref} className="sd-button sd-primary">
-                        Launch {handMatchResult.gameTitle}
-                      </Link>
-                    </div>
-                    <p className={sc.copy} style={{ margin: 0, fontSize: 12 }}>
-                      {handMatchResult.caveat}
-                    </p>
-                  </div>
                 </section>
               )}
 
@@ -2072,133 +1945,6 @@ export default function SessionDashboard() {
                       )}
                     </div>
                   ) : null}
-                  {streakReminder.shouldNotify && (
-                    <div
-                      data-training-streak-alert="true"
-                      style={{
-                        marginBottom: 10,
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(134, 218, 255, 0.35)',
-                        background: 'rgba(12, 34, 58, 0.65)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span><strong>{streakReminder.title}:</strong> {streakReminder.body}</span>
-                      <Link href={streakReminder.deepLinkHref} className="sd-button">
-                        Start Due Drill
-                      </Link>
-                    </div>
-                  )}
-                  {difficultyPromo.shouldPrompt && (
-                    <div
-                      data-training-difficulty-promo="true"
-                      style={{
-                        marginBottom: 10,
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(75, 232, 154, 0.45)',
-                        background: 'rgba(16, 185, 129, 0.14)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span><strong>{difficultyPromo.headline}</strong> {difficultyPromo.detail}</span>
-                      <Link
-                        href={`/hub/training/arena/cash-002?difficulty=${encodeURIComponent(difficultyPromo.nextDifficulty)}`}
-                        className="sd-button sd-primary"
-                      >
-                        Try {difficultyPromo.nextDifficulty === 'exact' ? 'Exact' : 'Grouped'} Mode
-                      </Link>
-                    </div>
-                  )}
-                  <div data-training-pos-street-heatmap="true" style={{ marginBottom: 12 }}>
-                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
-                      Position × Street Leak Heatmap (7-Day Window)
-                    </h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: '56px repeat(4, minmax(0, 1fr))', gap: 4, fontSize: 12 }}>
-                      <div />
-                      {leakHeatmap.streets.map((stName) => (
-                        <div key={stName} style={{ textAlign: 'center', fontWeight: 700, color: '#86daff', textTransform: 'uppercase' }}>
-                          {stName}
-                        </div>
-                      ))}
-                      {leakHeatmap.positions.map((posName) => (
-                        <React.Fragment key={posName}>
-                          <div style={{ fontWeight: 800, color: '#dbeaf7', display: 'flex', alignItems: 'center' }}>{posName}</div>
-                          {leakHeatmap.streets.map((stName) => {
-                            const cell = leakHeatmap.cells.find((c) => c.position === posName && c.street === stName);
-                            const bg = cell?.severity === 'hot'
-                              ? 'rgba(239, 68, 68, 0.28)'
-                              : cell?.severity === 'warm'
-                                ? 'rgba(56, 189, 248, 0.2)'
-                                : 'rgba(255, 255, 255, 0.04)';
-                            return (
-                              <Link
-                                key={`${posName}-${stName}`}
-                                href={cell?.drillHref || '/hub/training/arena/cash-002'}
-                                style={{
-                                  padding: '6px 4px',
-                                  borderRadius: 6,
-                                  textAlign: 'center',
-                                  textDecoration: 'none',
-                                  background: bg,
-                                  border: '1px solid rgba(134, 218, 255, 0.16)',
-                                  color: cell?.severity === 'hot' ? '#fecaca' : '#dbeaf7',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {cell?.missCount ? countLabel(cell.missCount, 'Miss', 'Misses') : 'Clear'}
-                              </Link>
-                            );
-                          })}
-                        </React.Fragment>
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(124, 158, 187, 0.2)' }} data-training-club-arena-matcher="true">
-                    <h3 className={sc.sectionTitle} style={{ fontSize: 15, marginBottom: 6 }}>
-                      Match A Completed Club Arena Hand To A Reviewed Drill
-                    </h3>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-                      <select aria-label="Hand Format" value={handMatchFormat} onChange={(e) => setHandMatchFormat(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="cash">Cash Game</option>
-                        <option value="mtt">MTT Tournament</option>
-                        <option value="spins">Spins / 3-Max</option>
-                      </select>
-                      <select aria-label="Hand Street" value={handMatchStreet} onChange={(e) => setHandMatchStreet(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="preflop">Preflop</option>
-                        <option value="flop">Flop</option>
-                        <option value="turn">Turn</option>
-                        <option value="river">River</option>
-                      </select>
-                      <select aria-label="Pot Type" value={handMatchPotType} onChange={(e) => setHandMatchPotType(e.target.value)} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value="srp">Single-Raised Pot</option>
-                        <option value="3bp">3-Bet Pot</option>
-                        <option value="4bp">4-Bet Pot</option>
-                      </select>
-                      <select aria-label="Effective Stack" value={handMatchStackBb} onChange={(e) => setHandMatchStackBb(Number(e.target.value))} style={{ minHeight: 34, padding: '4px 8px', borderRadius: 6, background: '#071525', color: '#f2f7ff', border: '1px solid rgba(124,158,187,0.35)' }}>
-                        <option value={20}>20 BB Short</option>
-                        <option value={40}>40 BB Mid</option>
-                        <option value={100}>100 BB Deep</option>
-                      </select>
-                      <Link href={handMatchResult.arenaHref} className="sd-button sd-primary">
-                        Launch {handMatchResult.gameTitle}
-                      </Link>
-                    </div>
-                    <p className={sc.copy} style={{ margin: 0, fontSize: 12 }}>
-                      {handMatchResult.caveat}
-                    </p>
-                  </div>
                 </section>
               )}
             </>
