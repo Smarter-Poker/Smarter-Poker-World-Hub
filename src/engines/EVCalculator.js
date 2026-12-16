@@ -71,9 +71,9 @@ export function calculateActionEVs(params) {
             frequency: 0,
         };
 
-        // EV of call = equity * (pot + call) - (1 - equity) * call
+        // EV of call = equity * (pot + call) - call  (= equity * pot - (1 - equity) * call)
         actions.call = {
-            ev: equity * potAfterCall - (1 - equity) * callAmount,
+            ev: equity * potAfterCall - callAmount,
             frequency: 0,
         };
 
@@ -82,7 +82,7 @@ export function calculateActionEVs(params) {
         const foldEquity = estimateFoldEquity(madeHand, street, raiseAmount, potSize);
         const potIfCalled = potSize + raiseAmount + raiseAmount;
         actions.raise = {
-            ev: foldEquity * potSize + (1 - foldEquity) * (equity * potIfCalled - (1 - equity) * raiseAmount),
+            ev: foldEquity * potSize + (1 - foldEquity) * (equity * potIfCalled - raiseAmount),
             frequency: 0,
         };
     } else {
@@ -123,7 +123,7 @@ export function calculateActionEVs(params) {
             const potIfCalled = potSize + betAmount * 2;
 
             actions[key] = {
-                ev: foldEquity * potSize + (1 - foldEquity) * (equity * potIfCalled - (1 - equity) * betAmount),
+                ev: foldEquity * potSize + (1 - foldEquity) * (equity * potIfCalled - betAmount),
                 frequency: 0,
                 sizing: fraction,
                 amount: betAmount,

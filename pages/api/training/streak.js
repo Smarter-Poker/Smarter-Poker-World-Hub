@@ -61,7 +61,7 @@ export default async function handler(req, res) {
 
       // GET: Fetch user streak
       if (req.method === 'GET') {
-          res.setHeader('Cache-Control', 'private, max-age=10, stale-while-revalidate=30');
+          res.setHeader('Cache-Control', 'private, no-store');
           res.setHeader('Vary', 'Authorization');
 
           try {
@@ -104,11 +104,20 @@ export default async function handler(req, res) {
               }
               const streak = streakResult.data;
               const claimRows = Array.isArray(claimsResult.data) ? claimsResult.data : [];
+              const chicagoDateFmt = new Intl.DateTimeFormat('en-CA', {
+                  timeZone: 'America/Chicago',
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+              });
               const trainingDays = [...new Set(
                   (Array.isArray(trainingDaysResult.data) ? trainingDaysResult.data : [])
-                      .map((row) => typeof row?.completed_at === 'string'
-                          ? row.completed_at.slice(0, 10)
-                          : null)
+                      .map((row) => {
+                          if (typeof row?.completed_at !== 'string') return null;
+                          const parsed = new Date(row.completed_at);
+                          if (Number.isNaN(parsed.getTime())) return row.completed_at.slice(0, 10);
+                          return chicagoDateFmt.format(parsed);
+                      })
                       .filter(Boolean),
               )];
               const claimsByDay = new Map(claimRows.map((claim) => [Number(claim.milestone_days), claim]));

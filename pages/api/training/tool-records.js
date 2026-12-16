@@ -37,13 +37,14 @@ export default async function handler(req, res) {
 
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-  const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
-  if (authStatus === 503) {
-    return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
-  }
-  if (authError || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
 
   try {
+    const { user, error: authError, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+    if (authStatus === 503) {
+      return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+    }
+    if (authError || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
+
     if (req.method === 'GET') {
       const toolId = String(req.query.toolId || req.query.toolKey || req.query.tool_id || '');
       const recordType = (req.query.recordType || req.query.record_type)

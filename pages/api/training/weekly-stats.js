@@ -26,7 +26,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
@@ -65,16 +65,19 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Invalid token' });
     }
 
-    const { data, error } = await supabase.rpc('rpc_training_weekly_stats', {
-      p_user_id: user.id,
-    });
+    const { data, error } = await withTrainingQueryTimeout(
+      supabase.rpc('rpc_training_weekly_stats', {
+        p_user_id: user.id,
+      }),
+      'TRAINING_WEEKLY_STATS_TIMEOUT',
+    );
 
     if (error) {
       reportApiError(error, req);
       return res.status(503).json({ success: false, error: 'Weekly stats are temporarily unavailable' });
     }
 
-    res.setHeader('Cache-Control', 'private, max-age=30, stale-while-revalidate=60');
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({ success: true, stats: data });
   } catch (err) {
     reportApiError(err, req);

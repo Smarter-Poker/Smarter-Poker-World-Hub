@@ -99,7 +99,9 @@ export default function ArenaTrustAndJarvisDrawer({
                 borderRadius: 6,
                 color: '#e2e8f0',
                 fontSize: 12,
-                padding: '4px 10px',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '6px 12px',
                 cursor: 'pointer',
               }}
             >
@@ -203,7 +205,9 @@ export default function ArenaTrustAndJarvisDrawer({
                 borderRadius: 6,
                 color: '#e2e8f0',
                 fontSize: 12,
-                padding: '4px 10px',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '6px 12px',
                 cursor: 'pointer',
               }}
             >

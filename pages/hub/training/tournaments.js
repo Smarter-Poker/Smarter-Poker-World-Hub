@@ -291,7 +291,7 @@ export default function TournamentsPage() {
               <button
                 key={tab}
                 type="button"
-                aria-label={`Filter by ${tab}`}
+                aria-label={tab === 'live' ? 'Live' : tab === 'scheduled' ? 'Upcoming' : 'Past'}
                 aria-pressed={activeTab === tab}
                 onClick={() => setActiveTab(tab)}
                 className={`sd-button ${s.button}`}

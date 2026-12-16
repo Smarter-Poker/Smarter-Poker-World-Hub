@@ -364,6 +364,7 @@ export default function TrainingPage() {
       setPushPrefsNotice('Sign In To Save Training Push Alert Preferences.');
       return;
     }
+    const prevPrefs = userPrefs;
     const nextPrefs = normalizeUserPreferences({
       ...userPrefs,
       pushPrefs: { ...userPrefs.pushPrefs, [prefKey]: !userPrefs.pushPrefs[prefKey] },
@@ -383,9 +384,11 @@ export default function TrainingPage() {
         setUserPrefs(normalized);
         setPushPrefsNotice('Push Alert Preferences Saved.');
       } else {
+        setUserPrefs(prevPrefs);
         setPushPrefsNotice(json?.error || 'Could Not Save Push Alert Preferences.');
       }
     } catch {
+      setUserPrefs(prevPrefs);
       setPushPrefsNotice('Unable To Reach Preferences Service Right Now.');
     } finally {
       setPushPrefsBusy(false);

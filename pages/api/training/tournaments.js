@@ -193,11 +193,14 @@ export default async function handler(req, res) {
               });
           }
 
-          const entriesResult = await supabase
-              .from('training_tournament_entries')
-              .select('tournament_id, status, score, final_rank')
-              .eq('user_id', userId)
-              .limit(100);
+          const entriesResult = await withTrainingQueryTimeout(
+              supabase
+                  .from('training_tournament_entries')
+                  .select('tournament_id, status, score, final_rank')
+                  .eq('user_id', userId)
+                  .limit(100),
+              'TRAINING_TOURNAMENTS_USER_ENTRIES_TIMEOUT',
+          );
           if (entriesResult.error) {
               return failTournamentRead(res, 'user-entries', entriesResult.error);
           }

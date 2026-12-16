@@ -363,6 +363,7 @@ export default function AutopilotPage() {
           canonical="/hub/training/autopilot"
         />
         <GodModeArena
+          presetOnly
           key={`${autopilotRunId}:${currentSpotIdx}:${activeSpot.gameId}`}
           userId={arenaUserId}
           gameId={activeSpot.gameId}
@@ -371,6 +372,7 @@ export default function AutopilotPage() {
           sessionId={`${autopilotRunId}-${currentSpotIdx}`}
           initialConfig={AUTOPILOT_ARENA_CONFIG}
           onComplete={handleArenaComplete}
+          onExit={() => setIsPlaying(false)}
         />
         <HubPageSummary page="training-autopilot" />
       </>

@@ -348,7 +348,7 @@ export default function TrainingAchievements() {
                 <Link
                   href="/hub/training/academy"
                   style={{
-                    minHeight: 38,
+                    minHeight: 44,
                     padding: '0 14px',
                     borderRadius: 6,
                     background: '#00D4FF',
@@ -525,11 +525,13 @@ export default function TrainingAchievements() {
                 </div>
               ))}
 
-              {filteredAchievements.length === 0 && (
+              {!swrError && filteredAchievements.length === 0 && (
                 <TrainerEmptyState
                   variant={user ? 'no-data' : 'locked'}
                   title={user ? 'No Achievements Yet' : 'Sign In Required'}
                   message={user ? 'No Historical Achievement Definitions Are Available In This Category.' : 'Sign In To View Historical Achievement Snapshots.'}
+                  ctaLabel={user ? undefined : 'Sign In'}
+                  ctaHref={user ? undefined : '/auth/login?redirect=/hub/training/achievements'}
                   compact
                 />
               )}

@@ -6523,20 +6523,24 @@ function UniversalDynamicTable({
 
     // Speed bonus toast & pot award sound on correct feedback
     useEffect(() => {
-        if (!showFeedback || !moveClassification) return;
+        if (!showFeedback || !moveClassification) return undefined;
+        let toastTimer = null;
         if (moveClassification === 'best' || moveClassification === 'correct') {
             soundManager?.play('potWon');
             const elapsed = (Date.now() - answerStartTime.current) / 1000;
             if (elapsed < 5) {
                 setSpeedBonusToast({ label: 'LIGHTNING +5', color: '#86daff' });
                 SoundEngine.play('speed_bonus');
-                setTimeout(() => setSpeedBonusToast(null), 2000);
+                toastTimer = setTimeout(() => setSpeedBonusToast(null), 2000);
             } else if (elapsed < 10) {
                 setSpeedBonusToast({ label: 'SPEED BONUS +2', color: 'var(--sp-accent-green)' });
                 SoundEngine.play('speed_bonus');
-                setTimeout(() => setSpeedBonusToast(null), 2000);
+                toastTimer = setTimeout(() => setSpeedBonusToast(null), 2000);
             }
         }
+        return () => {
+            if (toastTimer) clearTimeout(toastTimer);
+        };
     }, [showFeedback, moveClassification]);
 
     // F9: Keyboard shortcuts — REMOVED (consolidated into Phase 25 unified handler above)

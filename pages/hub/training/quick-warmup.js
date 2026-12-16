@@ -259,6 +259,7 @@ export default function QuickWarmupPage() {
           sessionId={arenaSessionId}
           initialConfig={WARMUP_ARENA_CONFIG}
           onComplete={handleArenaComplete}
+          onExit={() => setIsPlaying(false)}
         />
         <HubPageSummary page="training-quick-warmup" />
       </div>

@@ -56,6 +56,7 @@ export default function AggregateReports() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [sortBy, setSortBy] = useState('betPct');
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +85,7 @@ export default function AggregateReports() {
       });
 
     return () => controller.abort();
-  }, [gameType]);
+  }, [gameType, retryNonce]);
 
   const activeDataset = useMemo(
     () => DATASETS.find((d) => d.id === gameType) || DATASETS[0],
@@ -168,7 +169,15 @@ export default function AggregateReports() {
             </section>
           ) : errorMsg ? (
             <section className={`sd-panel ${s.panel}`} role="alert">
-              <p className={s.copy} style={{ color: '#f87171' }}>{errorMsg}</p>
+              <p className={s.copy} style={{ color: '#f87171', marginBottom: 12 }}>{errorMsg}</p>
+              <button
+                type="button"
+                className="sd-button sd-primary"
+                style={{ minHeight: 44 }}
+                onClick={() => setRetryNonce((n) => n + 1)}
+              >
+                Retry
+              </button>
             </section>
           ) : (
             <>
