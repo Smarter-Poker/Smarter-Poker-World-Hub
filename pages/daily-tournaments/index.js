@@ -344,6 +344,7 @@ export default function UsDailyTournamentsDirectory({
             Explore All U.S. Poker Tours, Series &amp; Live Schedules
           </h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
+            <li><Link href="/daily-tournaments/under-100" style={{ color: '#38bdf8' }}>Live U.S. Daily Poker Tournaments Under $100</Link></li>
             <li><Link href="/hub/daily-tournaments" style={{ color: '#38bdf8' }}>Interactive Daily Tournament Finder (Filter By Buy-In, Day &amp; Guarantee)</Link></li>
             <li><Link href="/hub/poker-tours" style={{ color: '#38bdf8' }}>All U.S. Traveling Poker Tours (WSOP, WPT, WSOPC, MSPT, RGPS, PGT &amp; More)</Link></li>
             <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>

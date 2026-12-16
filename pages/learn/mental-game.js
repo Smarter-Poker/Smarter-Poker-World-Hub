@@ -229,7 +229,7 @@ export default function PokerMentalGamePage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Mental Game And Tilt Control Hub"
-        description="Master The 7 Types Of Poker Tilt, Run Our Interactive A-Game Vs. C-Game Diagnostic Checklist, And Apply Proven Stop-Loss And 12-Hour Live Session Nutrition Protocols."
+        description="Master The 7 Types Of Poker Tilt, Run Our A-Game Vs. C-Game Diagnostic Checklist, And Apply Proven Stop-Loss And Live Session Nutrition Protocols."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />

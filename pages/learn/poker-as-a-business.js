@@ -141,7 +141,7 @@ export default function PokerAsABusinessPage() {
     <div style={styles.page}>
       <SEOHead
         title="Professional Poker Tax And Career Guide"
-        description="Complete Guide To Professional Vs. Amateur Poker Taxes: IRS Schedule C Vs. Schedule 1, Commissioner v. Groetzinger, OBBBA 90% Loss Cap, $2,000 W-2G Threshold, And Staking."
+        description="Pro Vs. Amateur Poker Taxes Guide: IRS Schedule C Vs. Schedule 1, Groetzinger Standard, OBBBA 90% Loss Cap, $2,000 W-2G Threshold, And Staking Rules."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />

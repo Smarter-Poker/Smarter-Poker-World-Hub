@@ -2915,6 +2915,113 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 134. Phase 48: /daily-tournaments/under-100 HTML + .md mirror live with CRO & EmbedBox
+  {
+    const [rHtml, rMd] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments/under-100`),
+      fetchImpl(`${origin}/daily-tournaments/under-100.md`),
+    ]);
+    const html = rHtml.status === 200 ? await rHtml.text() : '';
+    const mdCt = String(rMd.headers.get('content-type') || '').includes('text/markdown');
+    const ok =
+      rHtml.status === 200 &&
+      html.includes('under-100-tournaments-list') &&
+      html.includes('smarter-schedule-alert-bar') &&
+      rMd.status === 200 &&
+      mdCt;
+    record(
+      'phase48-under-100-tournaments-and-md-live',
+      ok,
+      `html=${rHtml.status} list=${html.includes('under-100-tournaments-list')} alert=${html.includes('smarter-schedule-alert-bar')} md=${rMd.status}/${mdCt}`,
+    );
+  }
+
+  // 135. Phase 48: poker-rooms sub-verticals (/by-game, /corridors, /international) mount SmarterScheduleAlertBar live
+  {
+    const [rGame, rCorr, rIntl] = await Promise.all([
+      fetchImpl(`${origin}/poker-rooms/by-game`),
+      fetchImpl(`${origin}/poker-rooms/corridors`),
+      fetchImpl(`${origin}/poker-rooms/international`),
+    ]);
+    const [hGame, hCorr, hIntl] = await Promise.all([
+      rGame.status === 200 ? rGame.text() : Promise.resolve(''),
+      rCorr.status === 200 ? rCorr.text() : Promise.resolve(''),
+      rIntl.status === 200 ? rIntl.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rGame.status === 200 &&
+      rCorr.status === 200 &&
+      rIntl.status === 200 &&
+      hGame.includes('smarter-schedule-alert-bar') &&
+      hCorr.includes('smarter-schedule-alert-bar') &&
+      hIntl.includes('smarter-schedule-alert-bar');
+    record(
+      'phase48-poker-rooms-subverticals-cro-live',
+      ok,
+      `byGame=${hGame.includes('smarter-schedule-alert-bar')} corridors=${hCorr.includes('smarter-schedule-alert-bar')} intl=${hIntl.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 136. Phase 48: poker-rooms guides (/guides, /states, /first-time-guide) mount SmarterScheduleAlertBar live
+  {
+    const [rGuides, rStates, rFirst] = await Promise.all([
+      fetchImpl(`${origin}/poker-rooms/guides`),
+      fetchImpl(`${origin}/poker-rooms/states`),
+      fetchImpl(`${origin}/poker-rooms/first-time-guide`),
+    ]);
+    const [hGuides, hStates, hFirst] = await Promise.all([
+      rGuides.status === 200 ? rGuides.text() : Promise.resolve(''),
+      rStates.status === 200 ? rStates.text() : Promise.resolve(''),
+      rFirst.status === 200 ? rFirst.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rGuides.status === 200 &&
+      rStates.status === 200 &&
+      rFirst.status === 200 &&
+      hGuides.includes('smarter-schedule-alert-bar') &&
+      hStates.includes('smarter-schedule-alert-bar') &&
+      hFirst.includes('smarter-schedule-alert-bar');
+    record(
+      'phase48-poker-rooms-guides-cro-live',
+      ok,
+      `guides=${hGuides.includes('smarter-schedule-alert-bar')} states=${hStates.includes('smarter-schedule-alert-bar')} firstTime=${hFirst.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 137. Phase 48: Tightened meta descriptions on /learn/board-textures and /compare/decision-matrix stay <= 160c without ellipsis
+  {
+    const [rBt, rDm] = await Promise.all([
+      fetchImpl(`${origin}/learn/board-textures`),
+      fetchImpl(`${origin}/compare/decision-matrix`),
+    ]);
+    const [hBt, hDm] = await Promise.all([
+      rBt.status === 200 ? rBt.text() : Promise.resolve(''),
+      rDm.status === 200 ? rDm.text() : Promise.resolve(''),
+    ]);
+    const extractDesc = (html) => {
+      const m =
+        html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']*)["']/i) ||
+        html.match(/<meta[^>]*content=["']([^"']*)["'][^>]*name=["']description["']/i);
+      return m ? m[1] : '';
+    };
+    const dBt = extractDesc(hBt);
+    const dDm = extractDesc(hDm);
+    const ok =
+      rBt.status === 200 &&
+      rDm.status === 200 &&
+      dBt.length > 100 &&
+      dBt.length <= 160 &&
+      !dBt.endsWith('...') &&
+      dDm.length > 100 &&
+      dDm.length <= 160 &&
+      !dDm.endsWith('...');
+    record(
+      'phase48-tightened-meta-descriptions-live',
+      ok,
+      `bt=${dBt.length}c dm=${dDm.length}c`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -16,6 +16,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
@@ -522,6 +523,11 @@ export default function SeasonalLivePokerCalendarPage({ currentMonthNumber = nul
         <HubPageSummary page="poker-rooms-seasonal-calendar" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="series"
+            label="Seasonal Live Poker Calendar"
+            redirectPath="/poker-rooms/seasonal-calendar"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-seasonal-calendar"}

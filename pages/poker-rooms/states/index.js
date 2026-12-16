@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import {
   US_POKER_STATES,
@@ -316,6 +317,11 @@ export default function USStatePokerDirectoryPage({ byState = LISTED_VENUES_BY_S
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="U.S. Poker Rooms By State"
+            redirectPath="/poker-rooms/states"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-states-index"}

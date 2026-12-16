@@ -16,6 +16,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
@@ -496,6 +497,11 @@ export default function PokerTravelCorridorDetailPage({ corridor, peerCorridors 
         <HubPageSummary page="poker-rooms-corridors" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="Regional Live Poker Rooms"
+            redirectPath="/poker-rooms/corridors"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-corridor-${corridor.slug}`}

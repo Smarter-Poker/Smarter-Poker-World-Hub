@@ -153,7 +153,7 @@ export default function OnlineVsLivePokerGuidePage() {
     <div style={styles.page}>
       <SEOHead
         title="Online Vs. Live Poker Strategy And Sizing"
-        description="Complete Strategy Comparison Between Online 6-Max Poker And Live Casino Cash Games: Open Sizing (2.2x Vs 4x), Hands Per Hour (85 Vs 28), Multiway Pots, 3-Bet Frequencies, And Skill Equivalents."
+        description="Strategy Comparison Of Online 6-Max Vs. Live Casino Cash Games: Open Sizing (2.2x Vs 4x), Hands Per Hour, Multiway Pots, 3-Bet Rates, And Skill Levels."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />

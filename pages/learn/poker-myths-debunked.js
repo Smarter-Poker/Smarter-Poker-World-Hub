@@ -324,7 +324,7 @@ export default function PokerMythsDebunkedPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Myths Debunked By GTO Solvers"
-        description="Fact-Checking 15 Widespread Poker Myths Using CFR GTO Solvers And Combinatorial Proof: Dry-Flop Protection Sizing, UTG Limping, Ace-King Equity, Pocket Jacks, And Bubble ICM."
+        description="Fact-Checking 15 Poker Myths With CFR GTO Solvers And Combinatorial Proof: Dry-Flop Sizing, UTG Limping, Ace-King Equity, Pocket Jacks, And Bubble ICM."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />

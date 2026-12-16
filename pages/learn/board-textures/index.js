@@ -120,7 +120,7 @@ export default function BoardTexturesIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Flop Board Texture Strategy Hub"
-        description="Complete 12-Archetype Poker Flop Board Texture Encyclopedia With Range Advantage, Nut Advantage, GTO C-Bet Frequencies, Optimal Sizing (33%, 50%, 75%, Check), And Check-Raise Benchmarks."
+        description="12-Archetype Poker Flop Board Texture Guide With Range Advantage, Nut Advantage, GTO C-Bet Frequencies, Optimal Bet Sizing, And Check-Raise Benchmarks."
         canonical={BOARD_TEXTURES_BASE_PATH}
         jsonLd={jsonLd}
       />

@@ -120,7 +120,7 @@ export default function PokerHudStatsIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker HUD Stats And GTO Targets"
-        description="Complete Reference To 15 Poker HUD Stats (VPIP, PFR, 3-Bet, 4-Bet, C-Bet, WTSD, W$SD, WWSF, AF, Check-Raise) With 6-Max GTO Targets, Population Averages, And Exploits."
+        description="15 Essential Poker HUD Stats (VPIP, PFR, 3-Bet, 4-Bet, C-Bet, WTSD, W$SD, WWSF, AF, Check-Raise) With 6-Max GTO Targets And Exploitative Counters."
         canonical={HUD_STATS_BASE_PATH}
         jsonLd={jsonLd}
       />

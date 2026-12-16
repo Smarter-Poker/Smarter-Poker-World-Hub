@@ -71,7 +71,7 @@ export default function StartingHandsIndexPage() {
     <div style={{ minHeight: '100vh', background: '#071321', color: '#f2f7ff', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="Poker Starting Hand Encyclopedia"
-        description="Complete Texas Hold'em Starting Hand Encyclopedia: Combinatorics, Preflop Rank, Equity Vs. Random Hands, And 6-Max 100BB GTO Opening Strategy For All 169 Starting Hands."
+        description="Texas Hold'em Starting Hand Encyclopedia: Combinatorics, Preflop Rank, Equity Vs. Random Hands, And 6-Max 100BB GTO Opening Strategy For All 169 Hands."
         canonical={HANDS_BASE_PATH}
         jsonLd={handsIndexSchema()}
       />

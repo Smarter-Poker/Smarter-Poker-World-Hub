@@ -120,7 +120,7 @@ export default function PokerPlayerTypesIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Player Types And Exploit Guide"
-        description="Complete Exploitative Poker Strategy Guide Covering 8 Canonical Player Archetypes: Old Man Coffee (OMC), Calling Station, Maniac, TAG, LAG, Short-Stack Nit, Tricky Trapper, And GTO Grinder."
+        description="Exploitative Poker Strategy Guide For 8 Canonical Player Archetypes: OMC, Calling Station, Maniac, TAG, LAG, Short-Stack Nit, Trapper, And GTO Grinder."
         canonical={PLAYER_TYPES_BASE_PATH}
         jsonLd={jsonLd}
       />

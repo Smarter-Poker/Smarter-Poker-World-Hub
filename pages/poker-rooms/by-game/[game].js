@@ -19,6 +19,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../../src/components/seo/SmarterConversionCta';
@@ -480,6 +481,11 @@ export default function PokerRoomsByGameDetailPage({ gameVertical, peerVerticals
         <HubPageSummary page="poker-rooms-by-game" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="Live Poker Rooms By Game Format"
+            redirectPath="/poker-rooms/by-game"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={`poker-rooms-by-game-${gameVertical.slug}`}
