@@ -3,7 +3,7 @@
  * ------------------------------------------------------------------------------------
  * Locks down every Wave 19 contract:
  *   Law 1: All 10 Commercial & Finder Markdown Mirrors + pvp-lobby / drills Markdown Mirrors
- *   Law 2: 107 Programmatic GTO Drill Landers, /compare/finder & Zero-Login CompareMiniTryout
+ *   Law 2: Public GTO Drill Landers, /compare/finder & Zero-Login CompareMiniTryout
  *   Law 3: Spanish/Portuguese Tool Hubs (hreflang) + 24 PLO/Push-Fold Micro-Landers + Share Permalinks
  *   Law 4: Thin SSR Depth Upgrade (5 Flagship Pages + FAQPage) & Token-Guarded PA/HHU Replay Launchers
  *   Law 5: Automated Daily IndexNow Cron, Vercel/Next Edge Cache Headers, AI Corpora & Visibility Audit
@@ -50,7 +50,7 @@ test('Law 1: Commercial Compare Hubs, Finder, pvp-lobby & Drills Emit 200 Markdo
   assert.ok(nextCfg.includes('/pt/ferramentas-poker.md'), 'next.config.js must rewrite /pt/ferramentas-poker.md');
 });
 
-test('Law 2: 107 Programmatic GTO Drill Landers, /compare/finder & CompareMiniTryout Are Wired Cleanly', () => {
+test('Law 2: Public GTO Drill Landers, /compare/finder & CompareMiniTryout Are Wired Cleanly', () => {
   const newFiles = [
     'pages/hub/training/drills/[gameId].js',
     'pages/compare/finder.js',
@@ -146,7 +146,7 @@ test('Law 5: Automated Daily IndexNow Cron, Edge Cache Headers, Sitemap Wiring &
 
   const llmsTxt = readText('public/llms.txt');
   const llmsFull = readText('public/llms-full.txt');
-  for (const url of ['/compare/finder', '/es/herramientas-poker', '/pt/ferramentas-poker', '/hub/training/drills/bluff-catcher', '/tools/plo-matchups/aakk-ds-vs-jt98-ds', '/tools/push-fold/10bb-btn-push-fold']) {
+  for (const url of ['/compare/finder', '/es/herramientas-poker', '/pt/ferramentas-poker', '/hub/training/drills/cash-002', '/tools/plo-matchups/aakk-ds-vs-jt98-ds', '/tools/push-fold/10bb-btn-push-fold']) {
     assert.ok(llmsTxt.includes(url), `public/llms.txt must link ${url}`);
     assert.ok(llmsFull.includes(url), `public/llms-full.txt must link ${url}`);
   }
@@ -157,4 +157,36 @@ test('Law 5: Automated Daily IndexNow Cron, Edge Cache Headers, Sitemap Wiring &
     assert.ok(visSrc.includes('PerplexityBot'), 'visibility-audit.mjs must test PerplexityBot');
     assert.ok(visSrc.includes('Claude-SearchBot'), 'visibility-audit.mjs must test Claude-SearchBot');
   }
+});
+
+test('XML, HTML, AI and indexing surface only nonredirecting drill briefings', async () => {
+  const { STATIC_PAGES } = await import('../src/lib/seo/sitemapBuilders.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  const { isFixedFlopGame } = await import('../src/lib/training/pioV31GameIds.mjs');
+  const { reviewedGameId } = await import('../src/lib/training/trainingReviewCoverage.mjs');
+  const expected = TRAINING_LIBRARY.filter(g => reviewedGameId(g.id) && isFixedFlopGame(g.id))
+    .map(g => '/hub/training/drills/' + g.id).sort();
+  assert.ok(expected.length > 0);
+  assert.deepEqual(STATIC_PAGES.map(p => p.path).filter(p => p.startsWith('/hub/training/drills/')).sort(), expected);
+  for (const file of ['pages/sitemap.js', 'pages/sitemap.xml.js']) {
+    assert.match(readText(file), /reviewedGameId\(game.id\) && isFixedFlopGame\(game.id\)/);
+  }
+  for (const file of ['public/llms.txt', 'public/llms-full.txt', 'pages/api/ai/rag-chunks.js', 'pages/api/ai/corpus.js',
+    'pages/api/cron/seo-indexnow.js']) {
+    const links = readText(file).match(/\/hub\/training\/drills\/[a-z0-9-]+/g) || [];
+    assert.ok(links.length, file);
+    for (const url of links) assert.ok(expected.includes(url), file + ' advertises ' + url);
+  }
+});
+
+test('public directory connects Arena, Commander, practice and equity pages', () => {
+  const source = readText('pages/sitemap.js');
+  for (const href of ['/hub/club-arena', '/hub/club-arena/help', '/hub/commander', '/features/club-commander',
+    '/hub/commander/venues', '/daily-spot', '/daily-tournaments/california/los-angeles',
+    '/daily-tournaments/oklahoma/durant', '/hub/trivia/endless', '/hub/trivia/mixed', '/hub/trivia/time-attack']) {
+    assert.ok(source.includes("href: '" + href + "'"), href);
+  }
+  assert.match(source, /handMatchups: TOOL_HAND_MATCHUPS.map/);
+  assert.match(source, /items=\{handMatchups\}/);
+  assert.match(readText('pages/hub/magazine/table-tent.js'), /key="canonical" rel="canonical"/);
 });

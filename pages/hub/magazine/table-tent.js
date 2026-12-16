@@ -1,3 +1,4 @@
+import { hubWebPageSchema } from '../../../src/lib/seo/hubPageSchema';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -449,8 +450,9 @@ export default function CardroomTableTentKitPage({
         <>
             <Head>
                 <title>{pageTitle}</title>
+                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(hubWebPageSchema('/hub/magazine/table-tent', 'Cardroom QR Table-Tent Kit')).replace(/</g, '\\u003c') }} />
                 <meta name="description" content={pageDesc} />
-                <link rel="canonical" href={canonicalUrl} />
+                <link key="canonical" rel="canonical" href={canonicalUrl} />
                 <meta property="og:title" content={pageTitle} />
                 <meta property="og:description" content={pageDesc} />
                 <meta property="og:url" content={canonicalUrl} />

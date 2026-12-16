@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { resolveEditorialDeskByPath } from '../../lib/seo/authorityLinkGraph.mjs';
+import { copySource, escapeHtml, resolveEditorialDeskByPath, spotSuffix } from '../../lib/seo/authorityLinkGraph.mjs';
 // The solved-spot engine (~90KB of source) is loaded on demand. It only
 // produces a result for a URL that carries a spot in its query string; for a
 // bare URL, which is every server render and most visits, every tool key
@@ -31,7 +31,7 @@ export default function CitationBacklinkBox({
 }) {
   const [copiedKey, setCopiedKey] = useState(null);
   const [liveQuerySuffix, setLiveQuerySuffix] = useState('');
-  const [solvedSpot, setSolvedSpot] = useState(null);
+  const [solution, setSolvedSpot] = useState(null);
 
   useEffect(() => {
     const syncSearchFromLocation = () => {
@@ -56,9 +56,6 @@ export default function CitationBacklinkBox({
     return undefined;
   }, []);
 
-  const sharePermalink = liveQuerySuffix && !canonicalUrl.includes('?')
-    ? `${canonicalUrl}${liveQuerySuffix}`
-    : canonicalUrl;
   const editorialDesk = resolveEditorialDeskByPath(canonicalUrl);
 
   const solvedSpotKey = slug || badgeType;
@@ -71,10 +68,13 @@ export default function CitationBacklinkBox({
     const params = {};
     new URLSearchParams(liveQuerySuffix.slice(1)).forEach((v, k) => { params[k] = v; });
     loadSolvedSpotEngine()
-      .then((engine) => { if (live) setSolvedSpot(engine.computeValidatedSolvedSpot(solvedSpotKey, params)); })
+      .then((engine) => { if (live) setSolvedSpot({ key: solvedSpotKey, query: liveQuerySuffix, spot: engine.computeValidatedSolvedSpot(solvedSpotKey, params) }); })
       .catch(() => { if (live) setSolvedSpot(null); });
     return () => { live = false; };
   }, [liveQuerySuffix, solvedSpotKey]);
+  const solvedSpot = solution?.key === solvedSpotKey && solution.query === liveQuerySuffix ? solution.spot : null;
+  const suffix = spotSuffix(solvedSpot);
+  const sharePermalink = suffix && !canonicalUrl.includes('?') ? canonicalUrl + suffix : canonicalUrl;
   const effectiveSummary = solvedSpot?.hasValidatedSpot && solvedSpot.summaryText
     ? solvedSpot.summaryText
     : summary;
@@ -84,15 +84,15 @@ export default function CitationBacklinkBox({
 
   const badgeUrl = `https://smarter.poker/api/seo/badge?type=${encodeURIComponent(badgeType)}&label=${encodeURIComponent(badgeLabel)}&value=${encodeURIComponent(effectiveBadgeValue)}`;
 
-  const htmlBacklink = `<a href="${canonicalUrl}" target="_blank" rel="noopener">${title} (Smarter.Poker Research)</a>`;
-  const htmlBadgeSnippet = `<a href="${canonicalUrl}" target="_blank" rel="noopener" title="${title}"><img src="${badgeUrl}" alt="${badgeLabel}: ${effectiveBadgeValue}" height="28" /></a>`;
+  const htmlBacklink = `<a href="${escapeHtml(canonicalUrl)}" target="_blank" rel="noopener">${escapeHtml(title)} (Smarter.Poker)</a>`;
+  const htmlBadgeSnippet = `<a href="${escapeHtml(canonicalUrl)}" target="_blank" rel="noopener" title="${escapeHtml(title)}"><img src="${escapeHtml(badgeUrl)}" alt="${escapeHtml(badgeLabel)}: ${escapeHtml(effectiveBadgeValue)}" height="28" /></a>`;
   const markdownSnippet = `[${title} (${effectiveBadgeValue})](${sharePermalink})`;
   const bbcodeSnippet = `[url=${sharePermalink}]${title} (${effectiveBadgeValue})[/url]`;
   const doiUrl = doi ? `https://doi.org/${doi}` : null;
   const journalistQuote = `According to ${title} published by Smarter.Poker (${sharePermalink}${doiUrl ? `, DOI: ${doiUrl}` : ''}), ${effectiveSummary}`;
   const apaCitation = `Smarter.Poker Research Division. (${publishedYear}). ${title}. Smarter Software Inc. ${canonicalUrl}${doiUrl ? ` (DOI: ${doiUrl})` : ''}`;
   const mlaCitation = `Smarter.Poker Research Division. "${title}." Smarter.Poker, Smarter Software Inc., ${publishedYear}, ${canonicalUrl}.${doiUrl ? ` DOI: ${doiUrl}.` : ''}`;
-  const wikipediaSnippet = `{{cite web |title=${title} |url=${canonicalUrl} |website=Smarter.Poker |publisher=Smarter Software Inc.${doi ? ` |doi=${doi}` : ''} |year=${publishedYear} |access-date=${publishedYear}-11-09}}`;
+  const wikipediaSnippet = `{{cite web |title=${title} |url=${canonicalUrl} |website=Smarter.Poker |publisher=Smarter Software Inc.${doi ? ` |doi=${doi}` : ''} |year=${publishedYear} }}`;
   const bibtexKey = String(slug || 'smarterpoker2026').replace(/[^a-zA-Z0-9]/g, '_');
   const bibtexSnippet = `@techreport{${bibtexKey}_${publishedYear},\n  title = {${title}},\n  author = {{Smarter.Poker Research Division}},\n  institution = {Smarter.Poker},\n  year = {${publishedYear}},${doi ? `\n  doi = {${doi}},` : ''}\n  url = {${canonicalUrl}}\n}`;
 
@@ -100,7 +100,7 @@ export default function CitationBacklinkBox({
   const safeSummary = String(effectiveSummary || 'Verified poker industry benchmark data and mathematical analysis published by Smarter.Poker.').replace(/\|/g, '-');
   const redditCitation = `| Resource | Key Benchmark Summary | Source |\n| :--- | :--- | :--- |\n| **${safeTitle}** | ${safeSummary} | [Smarter.Poker: ${safeTitle}](${sharePermalink}) |`;
   const discordCitation = `> **${safeTitle}**\n> ${safeSummary}\n> Solve & Verify Live: <${sharePermalink}>`;
-  const dynamicOgPreviewUrl = `https://smarter.poker/api/og/tool-card?tool=${encodeURIComponent(slug || badgeType)}${liveQuerySuffix ? `&${liveQuerySuffix.slice(1)}` : ''}`;
+  const dynamicOgPreviewUrl = `https://smarter.poker/api/og/tool-card?tool=${encodeURIComponent(slug || badgeType)}${suffix ? `&${suffix.slice(1)}` : ''}`;
 
   const formats = [
     {
@@ -171,12 +171,14 @@ export default function CitationBacklinkBox({
     },
   ];
 
-  const handleCopy = (key, text) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2200);
+  const handleCopy = async (key, text) => {
+    setCopiedKey(null);
+    if (!(await copySource(text, navigator.clipboard))) {
+      window.prompt('Copy This Text Manually', text);
+      return;
     }
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(current => current === key ? null : current), 2200);
     try {
       if (typeof fetch === 'function') {
         fetch(
@@ -223,7 +225,7 @@ export default function CitationBacklinkBox({
             color: '#38bdf8',
           }}
         >
-          Cite This Dataset Or Embed Verified Attribution Badge
+          Cite This Page Or Embed A Badge
         </div>
         <a
           href="/tools/embeds"
@@ -239,7 +241,7 @@ export default function CitationBacklinkBox({
       </div>
 
       <p style={{ margin: '0 0 14px 0', fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
-        Journalists, Bloggers, Forum Authors, And Academic Researchers May Freely Cite This Dataset Under Creative Commons CC-BY 4.0 With Canonical Attribution To Smarter.Poker:
+        Choose A Citation Format Below. Check The Source License Before Reusing Data.
       </p>
 
       <div
@@ -258,7 +260,7 @@ export default function CitationBacklinkBox({
         }}
       >
         <div style={{ fontSize: 12, fontWeight: 700, color: '#86daff' }}>
-          Instant Solved-Spot Permalink &amp; Group-Chat Share:
+          {suffix ? 'Share This Calculation' : 'Share This Page'}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <button
@@ -276,7 +278,7 @@ export default function CitationBacklinkBox({
               cursor: 'pointer',
             }}
           >
-            {copiedKey === 'permalink' ? 'Copied Permalink URL!' : 'Copy Solved-Spot Permalink'}
+            {copiedKey === 'permalink' ? 'Copied Permalink URL!' : suffix ? 'Copy Solved-Spot Permalink' : 'Copy Page Link'}
           </button>
           <button
             type="button"

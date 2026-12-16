@@ -121,3 +121,17 @@ test('8. Phase 2 live SEO canary validates all 5 Phase 2 invariants cleanly', as
   assert.equal(report.ok, true, JSON.stringify(report.results));
   assert.equal(report.passed, 5);
 });
+
+test('IndexNow and visibility CLI links point to serving drill briefings', async () => {
+  const { isFixedFlopGame } = await import('../src/lib/training/pioV31GameIds.mjs');
+  const { reviewedGameId } = await import('../src/lib/training/trainingReviewCoverage.mjs');
+  const { TRAINING_LIBRARY } = await import('../src/data/TRAINING_LIBRARY.js');
+  for (const file of ['scripts/seo/ping-indexnow.mjs', 'scripts/seo/visibility-audit.mjs']) {
+    const links = read(file).match(/\/hub\/training\/drills\/[a-z0-9-]+/g) || [];
+    assert.ok(links.length, file);
+    for (const url of links) {
+      const id = url.split('/').pop();
+      assert.ok(TRAINING_LIBRARY.some(g => g.id === id) && reviewedGameId(id) && isFixedFlopGame(id), file + ' advertises ' + url);
+    }
+  }
+});

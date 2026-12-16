@@ -37,7 +37,7 @@ function fixture({ privateGroup = true, active = true, member = null, generic = 
         select() { return q; }, eq(key, value) { filters.push(row => row[key] === value); return q; },
         neq(key, value) { filters.push(row => row[key] !== value); return q; },
         insert() { return q; }, update() { return q; }, delete() { return q; },
-        order() { return q; }, limit() { return q; }, in() { return q; },
+        order() { return q; }, range() { return q; }, limit() { return q; }, in() { return q; },
         maybeSingle() { return Promise.resolve(result(true)); },
         then(resolve, reject) { return Promise.resolve(result(false)).then(resolve, reject); },
       };
@@ -572,6 +572,9 @@ test('room cameras restrict group access, including private rooms and stale rese
     listParticipants: async id => { assert.equal(id, name); return []; },
   };
   assert.equal(await activeCamera(service, scope), null);
+  service.listParticipants = async () => [{ identity: 'camera', tracks: [] }];
+  assert.equal(await activeCamera(service, scope), null, 'a viewer must wait for actual video');
+  assert.equal(await activeCamera(service, scope, { publishing: true }), name, 'a second publisher cannot take an occupied camera');
   service.listParticipants = async () => [{ identity: 'camera', tracks: [{ type: 1, muted: false }] }];
   assert.equal(await activeCamera(service, scope), name);
 });
@@ -585,11 +588,25 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   const sdk = await import('livekit-server-sdk');
   const group = '07c6f44d-e041-43d0-b7f7-bbcf60933c29';
   let id = 'host';
+  let member = 'approved';
   let active;
+  let hasTrack = false;
+  let reserved = false;
+  let authorityAvailable = true;
+  const claimStart = async (fn, params) => {
+    assert.equal(fn, 'fn_try_cron_lock');
+    assert.equal(params.p_lock_name, 'room-camera:group:group');
+    assert.equal(params.p_ttl_seconds, 45);
+    assert.ok(params.p_owner_id);
+    if (!authorityAvailable) return { error: { code: 'unavailable' } };
+    const winner = !reserved;
+    reserved = true;
+    return { data: winner };
+  };
   const mocks = {
     'node:crypto': require('node:crypto'),
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id } }) },
-    '../../../src/lib/supabaseServerClient': { createClient: () => fixture({ member: 'approved' }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({ ...fixture({ member }), rpc: claimStart }) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
     '../../../src/lib/server/serviceRoleKey': SERVICE_ROLE_KEY_DOUBLE,
     '../../../src/lib/roomLive.mjs': { ...camera, roomScope: body => {
@@ -598,7 +615,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
     } },
     'livekit-server-sdk': { ...sdk, RoomServiceClient: class {
       async listRooms() { return active ? [{ name: active }] : []; }
-      async listParticipants() { return [{ identity: 'camera', tracks: [{ type: sdk.TrackType.VIDEO }] }]; }
+      async listParticipants() { return [{ identity: 'camera', tracks: hasTrack ? [{ type: sdk.TrackType.VIDEO }] : [] }]; }
       async deleteRoom(name) { assert.equal(name, active); active = null; }
     } },
   };
@@ -613,21 +630,45 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   };
   assert.equal((await execute('publish')).code, 403);
   const verifier = new sdk.TokenVerifier(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
-  const claim = await verifier.verify((await execute('publish', { consent: true })).body.token);
+  const overlap = await Promise.all([execute('publish', { consent: true }), execute('publish', { consent: true })]);
+  assert.equal(overlap.filter(r => r.code === 409).length, 1);
+  assert.equal(overlap.filter(r => r.body.token).length, 1);
+  const grant = overlap.find(r => r.body.token).body;
+  const claim = await verifier.verify(grant.token);
+  assert.ok(claim.exp - Math.floor(Date.now()/1000) <= 30);
   assert.equal(claim.video.canSubscribe, false);
   assert.deepEqual(claim.video.canPublishSources, ['camera']);
   active = claim.video.room;
+  reserved = false; // The start reservation expires, but provider occupancy must still hold.
+  assert.equal((await execute('publish', { consent: true })).code, 409);
+  assert.equal((await execute('watch')).code, 409);
+  hasTrack = true;
   id = 'viewer';
   assert.equal((await execute('publish', { consent: true })).code, 403);
   assert.equal((await execute('stop', { session: active })).code, 403);
-  const watch = await verifier.verify((await execute('watch')).body.token);
+  const ticket = (await execute('watch')).body;
+  const watch = await verifier.verify(ticket.token);
+  assert.ok(grant.allowed?.includes(watch.sub), 'issuer must authorize this viewer on the publisher');
+  assert.notEqual(watch.sub, id);
+  assert.equal(ticket.allowed, undefined);
+  assert.equal((await execute('access', ticket.binding)).body.host, false);
+  assert.equal((await execute('access', grant.binding)).code, 403);
+  assert.equal((await execute('access', { ...ticket.binding, session: active + 'other' })).code, 403);
+  member = 'banned';
+  assert.equal((await execute('access', ticket.binding)).code, 403);
+  assert.equal((await execute('watch')).code, 403);
   assert.equal(watch.video.room, active);
   assert.equal(watch.video.canPublish, false);
   assert.equal(watch.video.canSubscribe, true);
   id = 'host';
+  const updated = await execute('access', grant.binding);
+  assert.equal(updated.body.allowed.includes(watch.sub), false);
+  assert.equal(updated.body.token, undefined);
   assert.equal((await execute('stop', { session: 'old' })).code, 409);
   assert.equal((await execute('stop', { session: active })).body.live, false);
   assert.equal((await execute('watch')).code, 409);
+  authorityAvailable = false;
+  assert.equal((await execute('publish', { consent: true })).code, 503);
 });
 
 test('camera preview is local until consent and Stop Now releases the camera and disconnects', async () => {
@@ -641,6 +682,11 @@ test('camera preview is local until consent and Stop Now releases the camera and
   let stopped = false;
   let disconnected = false;
   let sent = false;
+  let live = false;
+  let audience = ['approved'];
+  let denied = false;
+  let tick;
+  let permissions;
   const track = { stop: () => { stopped = true; } };
   const mock = {
     'next/head': { default: () => null },
@@ -649,37 +695,66 @@ test('camera preview is local until consent and Stop Now releases the camera and
     'livekit-client': { RoomEvent: {}, Track: { Source: { Camera: 'camera' } }, Room: class {
       on() {} removeAllListeners() {} async connect() {}
       disconnect() { disconnected = true; }
-      localParticipant = { publishTrack: async t => { sent = t === track; } };
+      localParticipant = {
+        setTrackSubscriptionPermissions(all, viewers) { assert.equal(all, false); permissions = viewers; },
+        publishTrack: async t => { sent = t === track && permissions?.[0]?.participantIdentity === 'approved'; },
+      };
     } },
   };
   const mod = { exports: {} };
   const request = async (_, options) => {
     const { action, consent } = JSON.parse(options.body);
     actions.push({ action, consent });
-    return { ok: true, json: async () => ({ host: true, live: false }) };
+    return denied ? { ok: false, status: 403, json: async () => ({ error: 'Denied' }) }
+      : { ok: true, json: async () => ({ host: true, live, binding: { session: 'session', publisher: action === 'publish' }, allowed: audience }) };
   };
   const mediaDevices = { async getUserMedia(options) {
     assert.equal(options.audio, false);
     return { getVideoTracks: () => [track] };
   } };
-  new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', js)(
-    key => mock[key] || require(key), mod, mod.exports, { addEventListener() {}, removeEventListener() {} }, { mediaDevices }, request);
+  new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', 'document', js)(
+    key => mock[key] || require(key), mod, mod.exports, {
+      addEventListener() {}, removeEventListener() {},
+      setInterval(fn) { tick = fn; return fn; },
+      clearInterval(fn) { if (tick === fn) tick = null; },
+    }, { mediaDevices }, request, { addEventListener() {}, removeEventListener() {} });
   let view;
   await act(async () => {
     view = create(React.createElement(mod.exports.default), { createNodeMock: () => ({ play: async () => {} }) });
   });
   const button = label => view.root.findAllByType('button').find(b => b.props.children === label);
   assert.equal(actions.length, 1);
+  live = true;
+  await act(async () => tick());
+  assert.ok(button('Watch Live'));
+  live = false;
+  await act(async () => tick());
+  assert.equal(button('Watch Live'), undefined);
   await act(async () => button('Preview Camera').props.onClick());
   assert.equal(button('Go Live').props.disabled, true);
-  assert.equal(actions.length, 1);
+  assert.equal(actions.length, 3);
   await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
   await act(async () => button('Go Live').props.onClick());
-  assert.deepEqual(actions[1], { action: 'publish', consent: true });
+  assert.deepEqual(actions[3], { action: 'publish', consent: true });
   assert.ok(sent);
+  audience = [];
+  await act(async () => tick());
+  assert.deepEqual(permissions, []);
+  assert.equal(actions.at(-1).action, 'access');
   await act(async () => button('Stop Now').props.onClick());
   assert.ok(stopped && disconnected);
+  await act(async () => tick());
+  audience = ['approved'];
+  await act(async () => button('Preview Camera').props.onClick());
+  await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
+  await act(async () => button('Go Live').props.onClick());
+  stopped = disconnected = false;
+  denied = true;
+  await act(async () => tick());
+  assert.ok(stopped && disconnected);
+  assert.equal(button('Copy Viewer Link'), undefined);
   await act(async () => view.unmount());
+  assert.equal(tick, null);
 });
 
 test('venue room camera never treats a linked Home Game as a commercial broadcast', async () => {

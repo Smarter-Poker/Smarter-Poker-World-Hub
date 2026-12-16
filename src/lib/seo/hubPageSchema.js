@@ -35,6 +35,20 @@ const absolute = (path, site = SITE) => {
   return `${site}${safePath.startsWith('/') ? '' : '/'}${safePath}`;
 };
 
+// Describe a public utility without serializing any player or session state.
+export function hubWebPageSchema(path, name) {
+  const url = absolute(path);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': url + '#webpage',
+    name,
+    url,
+    isPartOf: { '@id': WEBSITE_ID },
+    publisher: { '@id': ORGANIZATION_ID },
+  };
+}
+
 /**
  * A BreadcrumbList from an ordered trail of [name, path] pairs. The trail
  * always starts at the site root, because a crawler that arrives on a deep

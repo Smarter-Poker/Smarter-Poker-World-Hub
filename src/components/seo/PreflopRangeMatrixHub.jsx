@@ -123,13 +123,12 @@ export default function PreflopRangeMatrixHub({
     };
   }, [selectedHand, rfiMap]);
 
-  const pageTitle = `Free ${posData.abbrev} GTO Preflop Range Chart (100BB)`;
-  const pageDesc = `Free Interactive 13x13 ${posData.abbrev} GTO Preflop Chart (${stats.percent}% Open). Explore 100BB 6-Max Opening Frequencies, Combos & Mixed Hands.`;
+  const isPositionalRoute = canonicalPath !== '/tools/preflop-ranges';
+  const pageTitle = isPositionalRoute ? `Free ${posData.abbrev} GTO Preflop Range Chart (100BB)` : 'Free 6-Max GTO Preflop Ranges By Position (100BB)';
+  const pageDesc = isPositionalRoute ? `Free Interactive 13x13 ${posData.abbrev} GTO Preflop Chart (${stats.percent}% Open). Explore 100BB 6-Max Opening Frequencies, Combos & Mixed Hands.` : 'Compare 100BB Opening Ranges By Position At A Six-Handed Table. Explore The 13x13 Matrix To See Combos, Opening Frequencies And Mixed Hands.';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
 
   const faqs = useMemo(() => preflopRangeFaqs(posData, stats), [posData, stats]);
-
-  const isPositionalRoute = canonicalPath !== '/tools/preflop-ranges';
 
   const schema = useMemo(() => {
     const trail = [

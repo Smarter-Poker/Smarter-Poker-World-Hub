@@ -110,6 +110,40 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE commander_home_rsvps SET response='no'");
     assert.equal(query("SELECT count(*) FROM commander_home_seat_reservations WHERE status='reserved'"),'0');
     assert.equal(query("SELECT count(*) FROM commander_home_rsvps WHERE seat_number IS NOT NULL"),'0');
+
+    // The schema snapshot predates two unrelated production edits. Recreate their
+    // preimages from the patched definitions, verified by the migration's MD5s.
+    const patch = join(root,'supabase/migrations/20261216192900_home_game_seat_rsvp_timestamps.sql');
+    const src = readFileSync(patch,'utf8');
+    const rpc = (source, name) => source.slice(source.indexOf('CREATE OR REPLACE FUNCTION public.rpc_hg_'+name+'(')).split('$function$').slice(0,2).join('$function$')+'$function$;';
+    query(`ALTER TABLE commander_home_rsvps ADD COLUMN updated_at timestamptz DEFAULT now();
+      ALTER TABLE commander_home_seat_reservations ADD COLUMN member_id uuid, ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN updated_at timestamptz;
+      ALTER TABLE commander_home_seats ADD COLUMN seat_number int, ADD COLUMN updated_at timestamptz;
+      CREATE FUNCTION fn_touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN NEW.updated_at:=now(); RETURN NEW; END$$;
+      CREATE FUNCTION guard_stamp() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN
+        IF NEW.updated_at IS DISTINCT FROM OLD.updated_at THEN RAISE EXCEPTION 'SYSTEM_ONLY_FIELD'; END IF;
+        RETURN NEW;
+      END$$;
+      CREATE TRIGGER trg_enforce_home_rsvp_field_permissions BEFORE UPDATE ON commander_home_rsvps FOR EACH ROW EXECUTE FUNCTION guard_stamp();
+      ${rpc(snapshot,'release_seat')}
+      ${rpc(snapshot,'claim_seat')}
+      ${rpc(src,'change_seat').replace('SET seat_number = v_updated.seat_number','SET seat_number = v_updated.seat_number,\n           updated_at  = now()')}
+      ${rpc(src,'host_claim_for_member').replace('responded_at = now();','responded_at = now(), updated_at = now();')}
+      BEGIN; ${reserve}; UPDATE commander_home_rsvps SET response='yes',seat_number=5; COMMIT;`);
+    const active = query("SELECT id FROM commander_home_seat_reservations WHERE status='reserved'");
+    const release = `SELECT rpc_hg_release_seat('${active}')`;
+    assert.throws(()=>caller(owner,release),/SYSTEM_ONLY_FIELD/);
+    apply(patch);
+    assert.throws(()=>caller(stranger,release),/NOT_YOUR_RESERVATION/);
+    assert.throws(()=>query("UPDATE commander_home_rsvps SET updated_at='2000-01-01'"),/SYSTEM_ONLY_FIELD/);
+    caller(owner,`SELECT rpc_hg_change_seat('${active}',4)`);
+    assert.equal(query("SELECT seat_number FROM commander_home_rsvps"),'4');
+    query(`UPDATE commander_home_seat_reservations SET status='seated' WHERE id='${active}';
+      INSERT INTO commander_home_seats(reservation_id,seat_number) VALUES('${active}',4)`);
+    caller(owner,release);
+    assert.equal(query("SELECT count(*) FROM commander_home_seats"),'0');
+    assert.equal(query("SELECT response FROM commander_home_rsvps WHERE seat_number IS NULL"),'no');
+    assert.equal(query("SELECT status FROM commander_home_seat_reservations WHERE id='"+active+"'"),'released');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
 

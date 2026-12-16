@@ -465,8 +465,8 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   return (
     <>
       <SEOHead
-        title="Free Tournament ICM + PKO Bounty Calculator"
-        description="Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker."
+        title={router.pathname === '/tools/icm-calculator' ? "Free Tournament ICM + PKO Bounty Calculator" : "Final Table ICM Practice And Bubble Factors"}
+        description={router.pathname === '/tools/icm-calculator' ? "Free Tournament ICM And PKO Bounty Calculator With 9-Player Malmuth-Harville Bubble Factors, Bounty Chip Values, And Final Table Equity On Smarter.Poker." : "Practice Final Table Decisions By Changing Stacks, Payouts And Bounties. Compare Bubble Factors And Share A Tournament Scenario."}
         canonical={effectiveCanonical}
         jsonLd={schema}
         ogImage={`/api/og/tool-card?tool=icm&title=Tournament+ICM+Calculator&subtitle=${stacks.length}+Players+%7C+${icmOgModeLabel}&statLabel=PRECISION&statValue=EXACT+MODEL`}

@@ -76,7 +76,7 @@ export const WAVE_FLAGSHIP_LINK_AUDIT_HUBS = Object.freeze([
   '/compare/best-free-poker-courses',
   '/compare/finder',
   '/hub/training/spot-lab',
-  '/hub/training/drills/bluff-catcher',
+  '/hub/training/drills/cash-002',
   '/tools/plo-matchups/aakk-ds-vs-jt98-ds',
   '/tools/push-fold/10bb-btn-push-fold',
   '/es/herramientas-poker',

@@ -47,13 +47,16 @@ export function cameraPrefix(scope) {
   return `camera.${scope.kind}.${scope.id}.`;
 }
 
-export async function activeCamera(service, scope) {
+export async function activeCamera(service, scope, { publishing = false } = {}) {
   const prefix = cameraPrefix(scope);
   const rooms = (await service.listRooms()).filter(({ name }) =>
     name.startsWith(prefix) && uuid.test(name.slice(prefix.length)));
   for (const room of rooms) {
     const people = await service.listParticipants(room.name);
-    if (people.some(p => p.identity === 'camera' && p.tracks.some(t => t.type === 1 && !t.muted))) return room.name;
+    // A publisher occupies the room before its track becomes discoverable.
+    // Only viewers require a confirmed, unmuted video track.
+    if (people.some(p => p.identity === 'camera' &&
+      (publishing || p.tracks.some(t => t.type === 1 && !t.muted)))) return room.name;
   }
   return null;
 }

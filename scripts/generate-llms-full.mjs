@@ -59,7 +59,7 @@ export function buildCatalogAppendix() {
     '  - [Best Free Online Poker Clubs With Friends](https://smarter.poker/compare/best-free-online-poker-clubs-with-friends) ([Markdown](https://smarter.poker/compare/best-free-online-poker-clubs-with-friends.md))',
     '  - [Spanish Free Poker Calculators & GTO Hub](https://smarter.poker/es/herramientas-poker)',
     '  - [Portuguese Free Poker Calculators & GTO Hub](https://smarter.poker/pt/ferramentas-poker)',
-    '  - [107 Individual GTO Drill Briefings (Example: River Bluff Catcher)](https://smarter.poker/hub/training/drills/bluff-catcher) ([Markdown](https://smarter.poker/hub/training/drills/bluff-catcher.md))',
+    '  - [Public Cash Game Drill Briefing](https://smarter.poker/hub/training/drills/cash-002) ([Markdown](https://smarter.poker/hub/training/drills/cash-002.md))',
     '  - [12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides](https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds)',
     '  - [12 Short-Stack (5BB-20BB) Nash Push/Fold Charts](https://smarter.poker/tools/push-fold/10bb-btn-push-fold)',
     ...COMPARE_PAGES.map((p) => `  - [${p.title}](https://smarter.poker/compare/${p.slug}) ([Markdown](https://smarter.poker/compare/${p.slug}.md))`),

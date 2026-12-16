@@ -173,3 +173,38 @@ export function resolveEditorialDeskByPath(urlOrPath) {
 
   return EDITORIAL_DESKS.solver;
 }
+
+// Public, stable destinations shared by the press page, Markdown and connector feed.
+export const publicSources = [
+  ['World Hub', '/hub', 'World Hub Connects Poker Training, Calculators, Private Clubs And Live Room Discovery.'],
+  ['Poker Calculators', '/tools', 'Players Can Check Pot Odds, Equity And Tournament Payout Scenarios In A Browser.'],
+  ['Poker Arena', '/hub/club-arena', 'Poker Arena Lets Friends Create Or Join Private Online Poker Clubs And Play With Virtual Chips.'],
+  ['Poker Arena Help', '/hub/club-arena/help', 'The Help Center Answers Questions About Joining Clubs And Playing At Online Tables.'],
+  ['Club Commander For Operators', '/features/club-commander', 'Club Commander Helps Live Poker Rooms Manage Waitlists, Tables And Tournaments.'],
+  ['Club Commander For Players', '/hub/commander', 'Players Can Find Participating Poker Rooms, Browse Tournaments And Check Waitlists.'],
+  ['Live Poker Venues', '/hub/commander/venues', 'The Venue Directory Links Players To Individual Room Listings.'],
+  ['Poker Research', '/research', 'Reports Include Methods And Data For Checking Published Poker Benchmarks.'],
+].map(([title, path, answer]) => ({ title, url: 'https://smarter.poker' + path, answer }));
+
+export function escapeHtml(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+export function spotSuffix(spot) {
+  if (!spot?.hasValidatedSpot) return '';
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(spot.normalizedQuery || {})) {
+    if (value != null && value !== '') params.set(key, String(value));
+  }
+  return params.size ? '?' + params.toString() : '';
+}
+
+export async function copySource(text, clipboard) {
+  try {
+    if (!clipboard?.writeText) return false;
+    await clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
