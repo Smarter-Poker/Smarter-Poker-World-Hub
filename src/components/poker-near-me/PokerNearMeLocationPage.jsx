@@ -123,7 +123,7 @@ function VenueCard({ venue }) {
           {image ? (
             <img
               src={image}
-              alt=""
+              alt={`${venue.name} Poker Room`}
               loading="lazy"
               decoding="async"
               onError={() => setImage('')}
@@ -140,7 +140,7 @@ function VenueCard({ venue }) {
             <img
               className="pnm-location-card__plate"
               src={plate}
-              alt=""
+              alt={`${venue.name} Poker Room`}
               loading="lazy"
               decoding="async"
               width="640"
@@ -151,7 +151,7 @@ function VenueCard({ venue }) {
             <img
               className="pnm-location-card__mark"
               src={mark}
-              alt=""
+              alt={`${venue.name} Emblem`}
               loading="lazy"
               decoding="async"
               width="54"

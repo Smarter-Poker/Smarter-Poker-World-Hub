@@ -159,7 +159,11 @@ function PokerMarketCityGuidePage({ guide }) {
   return (
     <div style={{ minHeight: '100vh', background: '#060d1a', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
-        title={guide.title}
+        title={
+          `${guide.regionName} Poker Rooms & Casino Guide`.length <= 52
+            ? `${guide.regionName} Poker Rooms & Casino Guide`
+            : `${guide.regionName} Poker Rooms Guide`.slice(0, 52).trim()
+        }
         description={guide.summary}
         canonical={canonicalPath}
         ogImage={`/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${guide.regionName} Poker Guide`)}&statLabel=${encodeURIComponent(`${guide.stateCode} Market`)}&statValue=${encodeURIComponent(guide.activeRoomsEstimate || 'Regional Guide')}`}

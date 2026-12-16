@@ -201,7 +201,7 @@ export default function USStatePokerDetailPage({
   return (
     <div style={styles.page}>
       <SEOHead
-        title={stateGuide.title}
+        title={`${stateGuide.name} Poker Rooms & Laws (${stateGuide.code})`}
         description={stateGuide.summary}
         canonical={canonicalPath}
         ogImage={`https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent(`${stateGuide.name} Poker Laws & Rooms`)}&statLabel=${encodeURIComponent(`${stateGuide.code} TAX`)}&statValue=${encodeURIComponent(stateGuide.stateIncomeTaxRate || 'STATE GUIDE')}`}

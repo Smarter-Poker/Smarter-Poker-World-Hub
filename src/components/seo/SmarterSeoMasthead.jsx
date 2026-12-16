@@ -130,8 +130,7 @@ export default function SmarterSeoMasthead({
       <div className={styles.masthead}>
         <img
           src={art.scene}
-          alt=""
-          aria-hidden="true"
+          alt={title ? `${title} - Smarter.Poker` : art.alt}
           className={styles.mastheadScene}
           width={1200}
           height={320}
@@ -139,8 +138,8 @@ export default function SmarterSeoMasthead({
           fetchPriority="high"
           decoding="async"
         />
-        <div className={styles.mastheadSeal} aria-hidden="true">
-          <img src={art.seal} alt="" width={56} height={56} loading="eager" decoding="async" />
+        <div className={styles.mastheadSeal}>
+          <img src={art.seal} alt="Smarter.Poker Official Emblem" width={56} height={56} loading="eager" decoding="async" />
         </div>
         <div style={{ position: 'relative', minWidth: 0 }}>
           <span className={styles.eyebrowTag}>{eyebrow}</span>

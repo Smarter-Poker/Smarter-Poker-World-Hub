@@ -26,10 +26,10 @@ export default function AcademyShellHeader({
       <header className={`sd-masthead ${styles.banner}`} data-header-art="training-study-plan">
         <img className={styles.scene} src={scene} srcSet={optimizedSrcSet(scene)}
           sizes="(max-width: 768px) 100vw, 620px"
-          width="1440" height="480" alt="" fetchpriority="high" decoding="async" />
+          width="1440" height="480" alt="Smarter.Poker Free Poker Academy Banner" fetchpriority="high" decoding="async" />
         <div className={styles.copy}>
           <img className={styles.seal} src="/images/smarterdesign/headers/training-study-plan-seal.webp"
-            width="64" height="64" alt="" />
+            width="64" height="64" alt="Smarter.Poker Academy Seal" />
           <Heading className={styles.brand}>Poker Academy</Heading>
           <p className={styles.counts}>
             <span>{counts.chapters} Chapters · {counts.courses} Courses</span>{' '}
@@ -39,7 +39,7 @@ export default function AcademyShellHeader({
         {onHelp ? (
           <button type="button" className="sd-header-help" data-focus-custom=""
             aria-label={helpLabel} aria-controls={helpControls} onClick={onHelp}>
-            <img src={SD_HEADER_HELP_ICON} width="36" height="37" alt="" />
+            <img src={SD_HEADER_HELP_ICON} width="36" height="37" alt="Poker Academy Help" />
           </button>
         ) : (
           <BankrollHelp title={pageTitle || 'Poker Academy'} section="poker-academy">

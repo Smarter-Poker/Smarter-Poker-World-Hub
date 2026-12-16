@@ -130,7 +130,11 @@ export default function FamousHandDetailPage({ hand, peerHands = [] }) {
   return (
     <div style={styles.page}>
       <SEOHead
-        title={hand.title}
+        title={
+          String(hand.title || '').length <= 52
+            ? hand.title
+            : String(hand.title || '').slice(0, 52).replace(/\s+\S*$/, '').trim()
+        }
         description={hand.summary}
         canonical={canonicalPath}
         jsonLd={jsonLd}

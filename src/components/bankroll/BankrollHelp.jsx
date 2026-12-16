@@ -50,7 +50,7 @@ export default function BankrollHelp({ title, section, faqs = [], children, onTu
     <>
       <button ref={trigger} type="button" className="sd-header-help" data-focus-custom="" aria-label={`Help For ${title}`} aria-haspopup="dialog" aria-controls={id}
         onClick={() => { if (!dialog.current.open) dialog.current.showModal(); }}>
-        <img src={SD_HEADER_HELP_ICON} alt="" width="36" height="37" draggable={false} />
+        <img src={SD_HEADER_HELP_ICON} alt="Help And Guide" width="36" height="37" draggable={false} />
       </button>
       <dialog id={id} ref={dialog} className={styles.dialog} aria-labelledby={id + '-heading'}
         onClose={() => { trigger.current?.focus({ preventScroll: true }); if (launchTutorial.current) { launchTutorial.current = false; onTutorial?.(); } }}>
