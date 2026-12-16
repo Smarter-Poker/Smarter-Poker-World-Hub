@@ -18,7 +18,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import {
@@ -349,12 +349,16 @@ export default async function handler(req, res) {
         }
 
         try {
-            const sessionResult = await callerSupabase(req)
-                .from('training_sessions')
-                .select('id, user_id, game_id, game_name, level, hands_played, correct_count, accuracy, best_streak, gtow_score, score_scale, total_ev_loss, classification_counts, position_stats, hand_history, attempt_id')
-                .eq('id', sessionId)
-                .eq('user_id', user.id)
-                .maybeSingle();
+            const sessionResult = await withTrainingQueryTimeout(
+                callerSupabase(req)
+                    .from('training_sessions')
+                    .select('id, user_id, game_id, game_name, level, hands_played, correct_count, accuracy, best_streak, gtow_score, score_scale, total_ev_loss, classification_counts, position_stats, hand_history, attempt_id')
+                    .eq('id', sessionId)
+                    .eq('user_id', user.id)
+                    .maybeSingle(),
+                6_500,
+                'TRAINING_COACHING_SUMMARY_TIMEOUT',
+            );
             if (sessionResult.error) throw sessionResult.error;
             const session = sessionResult.data;
             if (!session) {
@@ -372,14 +376,18 @@ export default async function handler(req, res) {
                     code: 'TRAINING_COACHING_VERIFIED_ATTEMPT_REQUIRED',
                 });
             }
-            const attemptResult = await callerSupabase(req)
-                .from('training_attempts')
-                .select('id, user_id, status, practice_only')
-                .eq('id', session.attempt_id)
-                .eq('user_id', user.id)
-                .eq('status', 'completed')
-                .eq('practice_only', false)
-                .maybeSingle();
+            const attemptResult = await withTrainingQueryTimeout(
+                callerSupabase(req)
+                    .from('training_attempts')
+                    .select('id, user_id, status, practice_only')
+                    .eq('id', session.attempt_id)
+                    .eq('user_id', user.id)
+                    .eq('status', 'completed')
+                    .eq('practice_only', false)
+                    .maybeSingle(),
+                6_500,
+                'TRAINING_COACHING_SUMMARY_TIMEOUT',
+            );
             if (attemptResult.error) throw attemptResult.error;
             if (!attemptResult.data) {
                 return res.status(409).json({
@@ -429,6 +437,13 @@ export default async function handler(req, res) {
                 attemptId: session.attempt_id,
             });
         } catch (error) {
+            if (error?.code === 'TRAINING_COACHING_SUMMARY_TIMEOUT') {
+                return res.status(503).json({
+                    success: false,
+                    error: 'Verified coaching lookup timed out. Please retry shortly.',
+                    code: 'TRAINING_COACHING_SUMMARY_TIMEOUT',
+                });
+            }
             console.warn('[Coaching] Error building coaching:', error?.message || error);
             return res.status(503).json({
                 success: false,

@@ -1192,3 +1192,50 @@ test('Law 15: Wave Z Academy API Timeout Guards & Legacy TrainingGameEntry Shim 
     assert.match(src, /gameHref="\/hub\/training\/[^"]+"/, `${rel} must target a valid /hub/training/ href`);
   }
 });
+
+test('Law 16: Wave AA Personal Hand Notes UI Wiring & Core Training API Timeout Sweep', async () => {
+  // 16a. Account-isolated Personal Hand Notes storage helpers
+  const core = await import('../src/lib/training/wave16Core.mjs');
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => { mem.set(k, String(v)); },
+  };
+  core.savePersonalHandNote('user-a', {
+    gameId: 'cash-002',
+    questionId: 'q-1',
+    tag: '#overbluff',
+    note: 'Check back weak Ace-highs on K72r',
+  }, mockStorage);
+  assert.equal(core.personalHandNotesStorageKey('user-a'), 'sp_training_hand_notes_v1::user-a');
+  assert.equal(core.readPersonalHandNotes('user-a', mockStorage).length, 1);
+  assert.equal(core.readPersonalHandNotes('user-b', mockStorage).length, 0, 'Notes must stay isolated per userId');
+  const afterDelete = core.deletePersonalHandNote('user-a', 'cash-002::q-1', mockStorage);
+  assert.equal(afterDelete.length, 0);
+
+  // 16b. Arena composer & Dashboard vault UI wiring
+  const arenaSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(arenaSrc, /data-arena-hand-note-composer="true"/);
+  assert.match(arenaSrc, /savePersonalHandNote/);
+
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /data-training-hand-notes-vault="true"/);
+  assert.match(dashSrc, /readPersonalHandNotes/);
+  assert.match(dashSrc, /deletePersonalHandNote/);
+
+  // 16c. 6 high-traffic Training APIs enforce withTrainingQueryTimeout + 503 codes
+  const guardedApis = [
+    ['pages/api/training/get-progress.js', 'TRAINING_PROGRESS_TIMEOUT'],
+    ['pages/api/training/leak-review-queue.js', 'TRAINING_LEAK_QUEUE_TIMEOUT'],
+    ['pages/api/training/bookmark-solution.js', 'TRAINING_BOOKMARK_TIMEOUT'],
+    ['pages/api/training/game-favorites.js', 'TRAINING_FAVORITES_TIMEOUT'],
+    ['pages/api/training/coaching-summary.js', 'TRAINING_COACHING_SUMMARY_TIMEOUT'],
+    ['pages/api/training/roi-correlation.js', 'TRAINING_ROI_TIMEOUT'],
+  ];
+  for (const [rel, code] of guardedApis) {
+    const src = readText(rel);
+    assert.match(src, /withTrainingQueryTimeout/, `${rel} must use withTrainingQueryTimeout`);
+    assert.match(src, new RegExp(code), `${rel} must emit ${code}`);
+    assert.match(src, /res\.status\(503\)/, `${rel} must return 503 on timeout`);
+  }
+});

@@ -18,13 +18,16 @@ import { authedFetch, getAccessToken } from '../../../lib/authUtils';
 import { flopFrequencyFeedback } from '../../../lib/training/reviewedHandPresentation.mjs';
 import {
     EXPLOIT_ARCHETYPES,
+    HAND_NOTE_TAGS,
     STAKES_PRESETS,
     buildExploitArchetypeDelta,
+    buildPersonalHandNoteRecord,
     computePotOddsScratchpad,
     evaluateSessionFatigueAlert,
     extractPokerGlossaryTerms,
     formatEvLossInStakes,
     normalizeUserPreferences,
+    savePersonalHandNote,
 } from '../../../lib/training/wave16Core.mjs';
 import { cacheQuestionsOffline } from '../../../lib/training/offlineQuestionCache';
 import { classifyPloHand } from '../../../lib/training/ploHandTaxonomy.mjs';
@@ -3917,6 +3920,25 @@ function UniversalDynamicTable({
         if (showFeedback) return null;
         return evaluateHandStrength(heroCards, boardCards);
     }, [heroCards, boardCards, showFeedback]);
+
+    // Wave AA: Account-isolated Personal Hand Notes composer state
+    const [handNoteTag, setHandNoteTag] = useState(HAND_NOTE_TAGS[0]);
+    const [handNoteDraft, setHandNoteDraft] = useState('');
+    const [handNoteSavedKey, setHandNoteSavedKey] = useState('');
+    const handleSaveHandNote = useCallback(() => {
+        const fq = getFeedbackQuestion();
+        const qId = String(fq?.id || question?.id || question?.scenario?.id || `q-${questionNumber}`);
+        const gId = String(fq?.gameId || question?.gameId || gameId || 'cash-002');
+        const noteText = handNoteDraft.trim() || `${handNoteTag} Review Spot`;
+        const { record } = savePersonalHandNote(userId || 'anon', buildPersonalHandNoteRecord({
+            gameId: gId,
+            questionId: qId,
+            tag: handNoteTag,
+            note: noteText,
+        }));
+        setHandNoteSavedKey(record.id);
+        setHandNoteDraft('');
+    }, [gameId, getFeedbackQuestion, handNoteDraft, handNoteTag, question, questionNumber, userId]);
 
     // PHASE 6: Bookmark System (localStorage-backed, HARDENED)
     const [bookmarkedHands, setBookmarkedHands] = React.useState(() => {
@@ -10846,16 +10868,88 @@ function UniversalDynamicTable({
                     : `The best play in this spot is ${correctText}.`);
                 const activeHeroHandNotation = handNotationFromCards(fq?.heroCards || heroCards) || '';
 
+                const activeNoteKey = `${String(fq?.gameId || question?.gameId || gameId || 'cash-002')}::${String(fq?.id || question?.id || question?.scenario?.id || `q-${questionNumber}`)}`;
                 const studyToolsNode = (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        <button type="button" data-training-raw-control="true"
-                            aria-pressed={isCurrentBookmarked} onClick={toggleBookmark}
-                            style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8,
-                                border: '1px solid #789bb7', background: '#0b233c',
-                                color: '#dceeff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-                            {isCurrentBookmarked ? 'Saved' : 'Save Spot'}
-                        </button>
-                        <TrainingQuestionReport gameId={gameId} question={getFeedbackQuestion()} attemptId={trainingSessionId} snapshotKey={fq?.solverProvenance?.snapshotKey || fq?.scenario?.scenarioHash || null} trainerConfig={trainerConfig} actionTimeline={streetHistory} />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            <button type="button" data-training-raw-control="true"
+                                aria-pressed={isCurrentBookmarked} onClick={toggleBookmark}
+                                style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8,
+                                    border: '1px solid #789bb7', background: '#0b233c',
+                                    color: '#dceeff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+                                {isCurrentBookmarked ? 'Saved' : 'Save Spot'}
+                            </button>
+                            <TrainingQuestionReport gameId={gameId} question={getFeedbackQuestion()} attemptId={trainingSessionId} snapshotKey={fq?.solverProvenance?.snapshotKey || fq?.scenario?.scenarioHash || null} trainerConfig={trainerConfig} actionTimeline={streetHistory} />
+                        </div>
+                        <div
+                            data-arena-hand-note-composer="true"
+                            style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '8px 10px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(56, 189, 248, 0.25)',
+                                background: 'rgba(15, 23, 42, 0.65)',
+                            }}
+                        >
+                            <select
+                                aria-label="Hand Note Tag"
+                                value={handNoteTag}
+                                onChange={(e) => setHandNoteTag(e.target.value)}
+                                style={{
+                                    minHeight: 36,
+                                    padding: '4px 8px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(148, 163, 184, 0.35)',
+                                    background: '#0b1829',
+                                    color: '#38bdf8',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                }}
+                            >
+                                {HAND_NOTE_TAGS.map((tag) => (
+                                    <option key={tag} value={tag}>{tag}</option>
+                                ))}
+                            </select>
+                            <input
+                                type="text"
+                                aria-label="Personal Hand Note"
+                                value={handNoteDraft}
+                                onChange={(e) => setHandNoteDraft(e.target.value)}
+                                maxLength={220}
+                                placeholder="Add Study Note For This Spot..."
+                                style={{
+                                    flex: '1 1 160px',
+                                    minHeight: 36,
+                                    padding: '4px 10px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                                    background: '#091322',
+                                    color: '#f8fafc',
+                                    fontSize: 12,
+                                }}
+                            />
+                            <button
+                                type="button"
+                                data-training-raw-control="true"
+                                onClick={handleSaveHandNote}
+                                style={{
+                                    minHeight: 36,
+                                    padding: '4px 12px',
+                                    borderRadius: 6,
+                                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                                    background: '#0c2744',
+                                    color: '#dceeff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                {handNoteSavedKey === activeNoteKey ? 'Note Saved' : 'Save Note'}
+                            </button>
+                        </div>
                     </div>
                 );
 

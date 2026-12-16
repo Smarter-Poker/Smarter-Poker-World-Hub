@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
@@ -68,12 +68,16 @@ export default async function handler(req, res) {
 
           // If gameId is provided, fetch progress for that game only
           if (gameId) {
-              const { data, error } = await callerSupabase(req)
-                  .from('training_progress')
-                  .select(AUTHORITY_PROGRESS_SELECT)
-                  .eq('user_id', userId)
-                  .eq('game_id', gameId)
-                  .maybeSingle();
+              const { data, error } = await withTrainingQueryTimeout(
+                  callerSupabase(req)
+                      .from('training_progress')
+                      .select(AUTHORITY_PROGRESS_SELECT)
+                      .eq('user_id', userId)
+                      .eq('game_id', gameId)
+                      .maybeSingle(),
+                  6_500,
+                  'TRAINING_PROGRESS_TIMEOUT',
+              );
 
               if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
                   console.warn('Error fetching game progress:', error);
@@ -87,12 +91,16 @@ export default async function handler(req, res) {
           }
 
           // Fetch all progress for user
-          const { data, error } = await callerSupabase(req)
-              .from('training_progress')
-              .select(AUTHORITY_PROGRESS_SELECT)
-              .eq('user_id', userId)
-              .order('authority_last_played_at', { ascending: false })
-              .limit(200);
+          const { data, error } = await withTrainingQueryTimeout(
+              callerSupabase(req)
+                  .from('training_progress')
+                  .select(AUTHORITY_PROGRESS_SELECT)
+                  .eq('user_id', userId)
+                  .order('authority_last_played_at', { ascending: false })
+                  .limit(200),
+              6_500,
+              'TRAINING_PROGRESS_TIMEOUT',
+          );
 
           if (error) {
               console.warn('Error fetching all progress:', error);
@@ -126,6 +134,13 @@ export default async function handler(req, res) {
           });
 
       } catch (error) {
+          if (error?.code === 'TRAINING_PROGRESS_TIMEOUT') {
+              return res.status(503).json({
+                  success: false,
+                  code: 'TRAINING_PROGRESS_TIMEOUT',
+                  error: 'Training progress lookup timed out. Please retry shortly.',
+              });
+          }
           console.warn('Error in get-progress:', error);
           return res.status(500).json({ success: false, error: 'Internal server error' });
       }

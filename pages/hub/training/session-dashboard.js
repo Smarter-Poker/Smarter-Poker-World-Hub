@@ -25,6 +25,7 @@ import TrainingPageHead from '../../../src/components/training/TrainingPageHead'
 import sc from '../../../src/styles/training/sessions-coaching.module.css';
 import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
+  HAND_NOTE_TAGS,
   buildAnkiStudyDeckTsv,
   buildCategorySkillRatings,
   buildCoachShareReportCsv,
@@ -32,9 +33,11 @@ import {
   buildSpoilerFreeSpotCardUrl,
   buildStreakAndLeakNotificationPayload,
   buildWeeklyProgressJsonSnapshot,
+  deletePersonalHandNote,
   evaluateDailyStudyGoal,
   evaluateDifficultyPromotionPrompt,
   matchClubArenaHandToTrainingGame,
+  readPersonalHandNotes,
 } from '../../../src/lib/training/wave16Core.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
 
@@ -757,6 +760,27 @@ export default function SessionDashboard() {
     [sessions],
   );
 
+  const [personalHandNotes, setPersonalHandNotes] = useState([]);
+  const [selectedNoteTag, setSelectedNoteTag] = useState('all');
+  useEffect(() => {
+    const ownerId = opsUser?.id || null;
+    if (!ownerId) {
+      setPersonalHandNotes([]);
+      return;
+    }
+    setPersonalHandNotes(readPersonalHandNotes(ownerId));
+  }, [opsUser?.id]);
+
+  const filteredHandNotes = useMemo(() => {
+    if (selectedNoteTag === 'all') return personalHandNotes;
+    return personalHandNotes.filter((n) => n.tag === selectedNoteTag);
+  }, [personalHandNotes, selectedNoteTag]);
+
+  const handleDeletePersonalNote = useCallback((noteId) => {
+    if (!opsUser?.id) return;
+    setPersonalHandNotes(deletePersonalHandNote(opsUser.id, noteId));
+  }, [opsUser?.id]);
+
   const difficultyPromo = useMemo(
     () => evaluateDifficultyPromotionPrompt({
       recentSessions: sessions,
@@ -1390,6 +1414,74 @@ export default function SessionDashboard() {
                         </div>
                       ))}
                     </div>
+                  </div>
+                  {/* Wave AA: Personal Hand Notes Vault (Account-Isolated) */}
+                  <div
+                    data-training-hand-notes-vault="true"
+                    style={{
+                      marginTop: 10,
+                      marginBottom: 10,
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(56, 189, 248, 0.24)',
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      display: 'grid',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                        Personal Hand Notes ({countLabel(filteredHandNotes.length, 'Note', 'Notes')})
+                      </strong>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {['all', ...HAND_NOTE_TAGS].map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => setSelectedNoteTag(tag)}
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: 6,
+                              border: selectedNoteTag === tag ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                              background: selectedNoteTag === tag ? 'rgba(56, 189, 248, 0.18)' : 'rgba(2, 6, 23, 0.5)',
+                              color: selectedNoteTag === tag ? '#f8fafc' : '#94a3b8',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {tag === 'all' ? 'All Tags' : tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {filteredHandNotes.length === 0 ? (
+                      <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                        Save Tagged Study Notes After Any Arena Hand To Build Your Personal Review Vault.
+                      </span>
+                    ) : (
+                      <ul className={sc.list}>
+                        {filteredHandNotes.slice(0, 8).map((item) => (
+                          <li key={item.id} className={sc.row}>
+                            <span className={sc.rowLabel}>
+                              <strong style={{ color: '#38bdf8' }}>{item.tag}</strong> · {item.gameId} · {item.note}
+                            </span>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                              <Link href={`/hub/training/arena/${encodeURIComponent(item.gameId)}`} className="sd-button">
+                                Drill Spot
+                              </Link>
+                              <button
+                                type="button"
+                                className="sd-button"
+                                onClick={() => handleDeletePersonalNote(item.id)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   {Array.isArray(weeklyDigest.topLeaks) && weeklyDigest.topLeaks.length > 0 && (
                     <ul className={sc.list}>

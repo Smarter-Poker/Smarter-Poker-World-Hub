@@ -45,6 +45,7 @@ async function loadHandler(rows) {
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value) => typeof value === 'string' ? value : '',
       withTiming: () => {},
+      withTrainingQueryTimeout: (promise) => promise,
     },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
   };
