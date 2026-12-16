@@ -9,7 +9,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getGameById } from '../../../src/data/TRAINING_LIBRARY';
 
@@ -155,9 +155,13 @@ export default async function handler(req, res) {
       if (requestedGroupId) {
         query = query.eq('data->>groupId', requestedGroupId);
       }
-      const { data: rows, error } = await query
-        .order('created_at', { ascending: false })
-        .limit(limit);
+      const { data: rows, error } = await withTrainingQueryTimeout(
+        query
+          .order('created_at', { ascending: false })
+          .limit(limit),
+        6_500,
+        'TRAINING_COACH_ASSIGNMENTS_TIMEOUT',
+      );
 
       if (error) {
         console.warn('[CoachAssignments] Read failed:', error.message);
@@ -175,14 +179,18 @@ export default async function handler(req, res) {
 
       let answers = [];
       if (gameIds.length > 0) {
-        const { data: ansRows, error: ansErr } = await supabase
-          .from('training_answers')
-          .select('game_id, is_correct, ev_loss, ev_loss_measured, solver_verified, answered_at')
-          .eq('user_id', user.id)
-          .in('game_id', gameIds.slice(0, 50))
-          .gte('answered_at', new Date(earliestMs).toISOString())
-          .order('answered_at', { ascending: false })
-          .limit(2000);
+        const { data: ansRows, error: ansErr } = await withTrainingQueryTimeout(
+          supabase
+            .from('training_answers')
+            .select('game_id, is_correct, ev_loss, ev_loss_measured, solver_verified, answered_at')
+            .eq('user_id', user.id)
+            .in('game_id', gameIds.slice(0, 50))
+            .gte('answered_at', new Date(earliestMs).toISOString())
+            .order('answered_at', { ascending: false })
+            .limit(2000),
+          6_500,
+          'TRAINING_COACH_ASSIGNMENTS_TIMEOUT',
+        );
 
         if (ansErr) {
           console.warn('[CoachAssignments] Progress lookup failed:', ansErr.message);
@@ -351,6 +359,9 @@ export default async function handler(req, res) {
       assignment: formatAssignment(updated, computeProgressForAssignment(updated, patchAnswers)),
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_COACH_ASSIGNMENTS_TIMEOUT') {
+      return res.status(503).json({ success: false, code: 'TRAINING_COACH_ASSIGNMENTS_TIMEOUT', error: 'Coach assignments timed out. Please retry.' });
+    }
     try { reportApiError(err, req); } catch (_reportErr) {
       console.warn('[CoachAssignments] Error reporting failed:', _reportErr?.message || _reportErr);
     }

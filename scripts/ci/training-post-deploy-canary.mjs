@@ -16,6 +16,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 export function parseCanaryArgs(argv = process.argv.slice(2)) {
   let baseUrl = DEFAULT_BASE_URL;
   let timeoutMs = DEFAULT_TIMEOUT_MS;
+  let strictSlo = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -31,6 +32,8 @@ export function parseCanaryArgs(argv = process.argv.slice(2)) {
     } else if (arg.startsWith('--timeout-ms=')) {
       const parsed = Number(arg.slice('--timeout-ms='.length));
       if (Number.isFinite(parsed) && parsed >= 1000) timeoutMs = Math.floor(parsed);
+    } else if (arg === '--strict-slo') {
+      strictSlo = true;
     } else if (!arg.startsWith('-') && /^https?:\/\//i.test(arg)) {
       baseUrl = arg;
     }
@@ -39,6 +42,7 @@ export function parseCanaryArgs(argv = process.argv.slice(2)) {
   return {
     baseUrl: baseUrl.replace(/\/+$/, ''),
     timeoutMs,
+    strictSlo,
   };
 }
 
@@ -62,9 +66,17 @@ function extractValidJsonLdBlocks(html) {
   return { parsedBlocks, parseErrors };
 }
 
+export function latencyBudgetMsForCheck(name) {
+  const label = String(name || '');
+  if (label.startsWith('SSR GET ')) return 1_500;
+  if (label.includes('/api/training/health')) return 3_500;
+  return 2_500;
+}
+
 export async function runTrainingPostDeployCanary({
   baseUrl = DEFAULT_BASE_URL,
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  strictSlo = false,
   fetchImpl = globalThis.fetch,
 } = {}) {
   const startedAt = Date.now();
@@ -74,19 +86,27 @@ export async function runTrainingPostDeployCanary({
 
   async function runCheck(name, fn) {
     const checkStart = Date.now();
+    const budgetMs = latencyBudgetMsForCheck(name);
     try {
       const detail = await fn();
+      const durationMs = Date.now() - checkStart;
+      const withinBudget = durationMs <= budgetMs;
       checks.push({
         name,
         ok: true,
-        durationMs: Date.now() - checkStart,
+        durationMs,
+        budgetMs,
+        withinBudget,
         detail: detail || null,
       });
     } catch (err) {
+      const durationMs = Date.now() - checkStart;
       checks.push({
         name,
         ok: false,
-        durationMs: Date.now() - checkStart,
+        durationMs,
+        budgetMs,
+        withinBudget: durationMs <= budgetMs,
         error: String(err?.message || err),
       });
     }
@@ -267,23 +287,27 @@ export async function runTrainingPostDeployCanary({
 
   const passedCount = checks.filter((c) => c.ok).length;
   const failedCount = checks.length - passedCount;
+  const overBudgetCount = checks.filter((c) => !c.withinBudget).length;
+  const maxDurationMs = checks.reduce((max, c) => Math.max(max, Number(c.durationMs) || 0), 0);
 
   return {
-    ok: failedCount === 0,
+    ok: failedCount === 0 && (!strictSlo || overBudgetCount === 0),
     baseUrl: normalizedBase,
     checkedAt: new Date().toISOString(),
     commitSha: observedCommitSha,
     durationMs: Date.now() - startedAt,
+    maxDurationMs,
     passedCount,
     failedCount,
+    overBudgetCount,
     checks,
   };
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  const { baseUrl, timeoutMs } = parseCanaryArgs(process.argv.slice(2));
-  const receipt = await runTrainingPostDeployCanary({ baseUrl, timeoutMs });
+  const { baseUrl, timeoutMs, strictSlo } = parseCanaryArgs(process.argv.slice(2));
+  const receipt = await runTrainingPostDeployCanary({ baseUrl, timeoutMs, strictSlo });
   console.log(JSON.stringify(receipt, null, 2));
   process.exit(receipt.ok ? 0 : 1);
 }

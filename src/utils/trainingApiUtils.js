@@ -133,6 +133,36 @@ export function withTiming(res) {
     }
 }
 
+export const DEFAULT_TRAINING_QUERY_TIMEOUT_MS = 6_500;
+
+/**
+ * Bound an async database query or RPC with a clean timeout that always clears
+ * its timer and works safely in restricted VM test sandboxes.
+ */
+export async function withTrainingQueryTimeout(
+    promise,
+    timeoutMs = DEFAULT_TRAINING_QUERY_TIMEOUT_MS,
+    code = 'TRAINING_QUERY_TIMEOUT',
+) {
+    if (typeof setTimeout !== 'function') return promise;
+    const ms = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0
+        ? Number(timeoutMs)
+        : DEFAULT_TRAINING_QUERY_TIMEOUT_MS;
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+            const err = new Error(code);
+            err.code = code;
+            reject(err);
+        }, ms);
+    });
+    try {
+        return await Promise.race([promise, timeoutPromise]);
+    } finally {
+        if (timer && typeof clearTimeout === 'function') clearTimeout(timer);
+    }
+}
+
 // ── Structured Logger ───────────────────────────────────────────────────
 /**
  * Lightweight structured logger for training API endpoints.

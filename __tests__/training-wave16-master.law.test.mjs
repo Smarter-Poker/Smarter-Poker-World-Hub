@@ -1053,3 +1053,68 @@ test('Law 12: Wave W Forensic Hardening (Spoiler-Free Spot OG Consumer, Jarvis c
     assert.match(canarySrc, /BTN vs BB 80BB/);
   }
 });
+
+test('Law 13: Wave X Shared Timeout Helper, 6-API Resilience Sweep, Spot Lab Hand-Class Jump, Canary SLO Budgets & Single-Question Quarantine Proof', async () => {
+  const apiUtils = await import('../src/utils/trainingApiUtils.js');
+
+  // 13a. Shared withTrainingQueryTimeout resolves fast & rejects with exact code on timeout
+  const fastVal = await apiUtils.withTrainingQueryTimeout(Promise.resolve({ ok: true }), 500, 'TEST_TIMEOUT');
+  assert.deepEqual(fastVal, { ok: true });
+  await assert.rejects(
+    () => apiUtils.withTrainingQueryTimeout(new Promise(() => {}), 25, 'TEST_TIMEOUT_EXACT'),
+    (err) => err && err.code === 'TEST_TIMEOUT_EXACT',
+  );
+
+  // 13b. All 6 newly hardened API routes wire withTrainingQueryTimeout
+  for (const rel of [
+    'pages/api/training/preferences.js',
+    'pages/api/training/achievements.js',
+    'pages/api/training/challenges.js',
+    'pages/api/training/ask-matrix.js',
+    'pages/api/training/range-library.js',
+    'pages/api/training/coach-assignments.js',
+  ]) {
+    const src = readText(rel);
+    assert.match(src, /withTrainingQueryTimeout/, `${rel} must use shared withTrainingQueryTimeout`);
+  }
+
+  // 13c. Spot Lab hand-class quick jump wiring
+  const spotLabSrc = readText('pages/hub/training/spot-lab.js');
+  assert.match(spotLabSrc, /data-spot-lab-hand-search="true"/);
+
+  // 13d. Canary latency SLO budgets
+  if (fs.existsSync(absPath('scripts/ci/training-post-deploy-canary.mjs'))) {
+    const canarySrc = readText('scripts/ci/training-post-deploy-canary.mjs');
+    assert.match(canarySrc, /latencyBudgetMsForCheck/);
+    assert.match(canarySrc, /overBudgetCount/);
+    assert.match(canarySrc, /--strict-slo/);
+  }
+
+  // 13e. Zero-downtime single-question quarantine proof on cloned ledger
+  const { APPROVED_TRAINING_QUESTION_REVIEWS } = await import('../src/lib/training/approvedQuestionReviews.mjs');
+  const { trainingReviewCandidateIds } = await import('../src/lib/training/questionReviewContract.mjs');
+  const cash002Before = trainingReviewCandidateIds(APPROVED_TRAINING_QUESTION_REVIEWS, 'cash-002');
+  assert.ok(cash002Before.length >= 30, 'cash-002 must have at least 30 approved questions');
+  const victimId = cash002Before[0];
+  const victimRecord = APPROVED_TRAINING_QUESTION_REVIEWS.reviews.find(
+    (entry) => entry && entry.gameId === 'cash-002' && entry.questionId === victimId && entry.status === 'approved',
+  );
+  assert.ok(victimRecord && victimRecord.questionFingerprint, 'Must locate approved fingerprint for victim question');
+  const clonedWithRevocation = {
+    ...APPROVED_TRAINING_QUESTION_REVIEWS,
+    reviews: [
+      ...APPROVED_TRAINING_QUESTION_REVIEWS.reviews,
+      {
+        ...victimRecord,
+        reviewId: 'synthetic-quarantine-proof',
+        status: 'revoked',
+        reviewedBy: 'automated-quarantine-law',
+        reviewedAt: '2026-12-16T00:00:00Z',
+        rationale: 'Synthetic quarantine isolation proof',
+      },
+    ],
+  };
+  const cash002After = trainingReviewCandidateIds(clonedWithRevocation, 'cash-002');
+  assert.ok(!cash002After.includes(victimId), 'Revoking a single question ID must immediately exclude it');
+  assert.equal(cash002After.length, cash002Before.length - 1, 'Parent game must remain playable with all other approved questions intact');
+});
