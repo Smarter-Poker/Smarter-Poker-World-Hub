@@ -287,7 +287,7 @@ export default function PokerIqTestPage() {
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Interactive 10-Question GTO & Live Poker IQ Diagnostic Assessment';
   const pageDesc =
-    'Test Your Quantitative Poker IQ On A 100 To 200 Scale Across 10 Curated Scenarios Covering Pot Odds, Position RFI, ICM, PKO Bounties, Board Textures, And TDA Rules.';
+    'Test Your Quantitative Poker IQ On A 100 To 200 Scale Across 10 Curated GTO Scenarios Covering Pot Odds, RFI Ranges, ICM, PKO Bounties, And TDA Rules.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -427,7 +427,7 @@ export default function PokerIqTestPage() {
                 {copiedShare ? 'Copied Score To Clipboard!' : 'Share Score On X / Reddit / Discord'}
               </button>
               <a
-                href={`/api/og/poker-iq?score=${encodeURIComponent(String(diagnosis.iqScore))}&tier=${encodeURIComponent(String(diagnosis.tierLabel || 'Studying Reg'))}`}
+                href={`/api/og/poker-iq?score=${encodeURIComponent(String(diagnosis.iqScore))}&tier=${encodeURIComponent(String(diagnosis.tierLabel || 'Studying Reg'))}&scale=200`}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="poker-iq-verified-card-link"

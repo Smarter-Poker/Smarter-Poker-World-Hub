@@ -20,11 +20,11 @@ test('Phase 45 AI Markdown Law 1: /daily-spot supports ?format=md, next.config.j
   assert.match(tourSummarySrc, /<SmarterScheduleAlertBar\b/);
 });
 
-test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], hub/tours/[code], research, and press mount SmarterScheduleAlertBar', () => {
+test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], TourPageSummary (hub/tours/[code]), research, and press mount SmarterScheduleAlertBar without duplication', () => {
   for (const rel of [
     'pages/tools/preflop-ranges.js',
     'pages/tools/preflop-ranges/[position].js',
-    'pages/hub/tours/[code].js',
+    'src/components/seo/TourPageSummary.js',
     'pages/research/index.js',
     'pages/press.js',
   ]) {
@@ -35,11 +35,10 @@ test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], hu
   assert.match(rangesSrc, /<SmarterScheduleEmbedBox\b/);
 
   const tourSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/tours/[code].js'), 'utf8');
-  const tourAlertMounts = tourSrc.match(/<SmarterScheduleAlertBar\b/g) || [];
-  assert.ok(
-    tourAlertMounts.length >= 2,
-    `Expected >= 2 SmarterScheduleAlertBar mounts in pages/hub/tours/[code].js (SSR + hydrated), found ${tourAlertMounts.length}`,
+  assert.match(tourSrc, /<TourPageSummary\b/);
+  assert.strictEqual(
+    (tourSrc.match(/<SmarterScheduleAlertBar\b/g) || []).length,
+    0,
+    'pages/hub/tours/[code].js must not duplicate SmarterScheduleAlertBar (owned once by TourPageSummary.js)',
   );
-  const tourSummarySrc = fs.readFileSync(path.join(ROOT, 'src/components/seo/TourPageSummary.js'), 'utf8');
-  assert.match(tourSummarySrc, /<SmarterScheduleAlertBar\b/);
 });

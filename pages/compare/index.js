@@ -8,6 +8,7 @@ import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { faqSchema, breadcrumbSchema } from '../../src/lib/seo/hubPageSchema';
@@ -213,6 +214,11 @@ function CompareHubPage() {
           />
           <p className="cmp-checked" style={{ fontSize: '14px', color: '#7E9BB8', margin: '14px 0 6px', textAlign: 'center' }}>{CHECKED_LABEL}</p>
           <p className="cmp-disclosure" style={{ fontSize: '13px', color: '#BACCDD', maxWidth: '780px', margin: '0 auto 12px', lineHeight: 1.5, textAlign: 'center' }}>{PLAY_CREDIT_DISCLOSURE.value}</p>
+          <SmarterScheduleAlertBar
+            variant="compare"
+            label="Smarter.Poker Free Platform"
+            redirectPath="/compare"
+          />
         </div>
 
         {/* AI Citation Summary Box */}

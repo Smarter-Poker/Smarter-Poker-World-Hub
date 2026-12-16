@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 const DISMISS_KEY = 'sp_kings_club_offer_banner_dismissed_v1';
+const EXCLUDED_PREFIXES = ['/auth', '/admin'];
 
 function readAccessToken() {
   if (typeof window === 'undefined') return null;
@@ -29,11 +31,15 @@ function readAccessToken() {
 }
 
 export default function KingsClubOfferBanner() {
+  const router = useRouter();
   const [offer, setOffer] = useState(null);
   const [dismissed, setDismissed] = useState(false);
 
+  const pathname = router?.pathname || '';
+  const isExcluded = EXCLUDED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isExcluded) return;
     try {
       if (window.sessionStorage.getItem(DISMISS_KEY) === '1') {
         setDismissed(true);
@@ -63,9 +69,20 @@ export default function KingsClubOfferBanner() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isExcluded]);
 
-  if (dismissed || !offer) return null;
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const active = !isExcluded && !dismissed && Boolean(offer);
+    document.documentElement.dataset.kingsClubBanner = active ? '1' : '';
+    window.dispatchEvent(new Event('smarter-kings-club-banner-change'));
+    return () => {
+      document.documentElement.dataset.kingsClubBanner = '';
+      window.dispatchEvent(new Event('smarter-kings-club-banner-change'));
+    };
+  }, [isExcluded, dismissed, offer]);
+
+  if (isExcluded || dismissed || !offer) return null;
 
   const handleDismiss = () => {
     setDismissed(true);

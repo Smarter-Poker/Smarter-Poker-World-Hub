@@ -37,6 +37,9 @@ https://smarter.poker/about is the page that states it.
 - U.S. Daily & Nightly Poker Tournaments By State (38 Active States, Live Schedules): https://smarter.poker/daily-tournaments (Nevada: https://smarter.poker/daily-tournaments/nevada | California: https://smarter.poker/daily-tournaments/california | Texas: https://smarter.poker/daily-tournaments/texas | Florida: https://smarter.poker/daily-tournaments/florida | Washington: https://smarter.poker/daily-tournaments/washington | AI JSON API: https://smarter.poker/api/ai/daily-tournaments)
 - 2027 U.S. Live Poker Room & Tournament Series Index (Primary Research & Open Dataset): https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index (Raw Markdown: https://smarter.poker/research/2027-us-live-poker-room-and-tournament-index.md)
 - Multilingual Free Poker Academy (Spanish & Portuguese): https://smarter.poker/es/poker-academy (Markdown: https://smarter.poker/es/poker-academy.md) | https://smarter.poker/pt/poker-academy (Markdown: https://smarter.poker/pt/poker-academy.md)
+- Multilingual Free Poker Trivia (Spanish & Portuguese): https://smarter.poker/es/poker-trivia (Markdown: https://smarter.poker/es/poker-trivia.md) | https://smarter.poker/pt/poker-trivia (Markdown: https://smarter.poker/pt/poker-trivia.md)
+- Interactive GTO Leak Finder & EV Diagnostic: https://smarter.poker/tools/gto-leak-finder
+- Data Provenance & Verification Methodology: https://smarter.poker/verification-methodology (Markdown: https://smarter.poker/verification-methodology.md)
 - Sitemap Index (All 13 Sitemaps): https://smarter.poker/sitemap_index.xml
 - Sitemap: https://smarter.poker/sitemap.xml
 - Calculators & Preflop Odds Sitemap (236 URLs): https://smarter.poker/sitemap-tools.xml

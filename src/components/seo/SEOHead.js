@@ -300,6 +300,8 @@ const PUBLIC_DYNAMIC_OG_VERTICALS = Object.freeze([
   { prefix: '/hub/preflop-charts', tool: 'tools', statLabel: 'GTO CHARTS', statValue: '13X13 MATRIX' },
   { prefix: '/hub/tournaments', tool: 'series', statLabel: 'WEEKEND EVENTS', statValue: 'LIVE POKER' },
   { prefix: '/features', tool: 'about', statLabel: 'PLATFORM SUITE', statValue: '100% FREE' },
+  { prefix: '/daily-spot', tool: 'learn', statLabel: 'DAILY GTO SPOT', statValue: 'SOLVER QUIZ' },
+  { prefix: '/daily-tournaments', tool: 'series', statLabel: 'DAILY SCHEDULES', statValue: 'LIVE TODAY' },
   { prefix: '/sitemap', tool: 'tools', statLabel: 'SITE DIRECTORY', statValue: 'FULL INDEX' },
 ]);
 
@@ -396,6 +398,8 @@ export function resolveEditorialDeskEntity({ pathname = '', canonical = '', noin
   }
   if (
     p.startsWith('/poker-series') ||
+    p === '/daily-tournaments' ||
+    p.startsWith('/daily-tournaments/') ||
     p === '/freerolls' ||
     p.startsWith('/learn/tournament-stages') ||
     p === '/tools/icm-calculator' ||
@@ -666,6 +670,27 @@ export default function SEOHead(props) {
       resolvedMarkdownUrl = 'https://smarter.poker/es/poker-academy.md';
     } else if (pathname === '/pt/poker-academy') {
       resolvedMarkdownUrl = 'https://smarter.poker/pt/poker-academy.md';
+    } else if (pathname === '/es/poker-trivia') {
+      resolvedMarkdownUrl = 'https://smarter.poker/es/poker-trivia.md';
+    } else if (pathname === '/pt/poker-trivia') {
+      resolvedMarkdownUrl = 'https://smarter.poker/pt/poker-trivia.md';
+    } else if (pathname === '/daily-spot') {
+      resolvedMarkdownUrl = 'https://smarter.poker/daily-spot.md';
+    } else if (
+      pathname === '/daily-tournaments' ||
+      pathname === '/daily-tournaments/index' ||
+      pathname === '/daily-tournaments/[state]' ||
+      pathname === '/daily-tournaments/[state]/[city]' ||
+      pathname.startsWith('/daily-tournaments/')
+    ) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : 'https://smarter.poker/daily-tournaments.md';
+    } else if (
+      pathname === '/poker-series/2027' ||
+      pathname === '/poker-series/2027/index' ||
+      pathname === '/poker-series/2027/[slug]' ||
+      pathname.startsWith('/poker-series/2027/')
+    ) {
+      resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : 'https://smarter.poker/poker-series/2027.md';
     } else if (pathname === '/tools/plo-matchups/[slug]' || pathname.startsWith('/tools/plo-matchups/')) {
       resolvedMarkdownUrl = cleanCanon ? `${cleanCanon}.md` : safeMarkdownFallback(pathname);
     } else if (pathname === '/tools/push-fold/[slug]' || pathname.startsWith('/tools/push-fold/')) {

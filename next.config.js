@@ -4726,6 +4726,14 @@ const nextConfig = {
           destination: '/api/hub-tool-markdown?path=/pt/poker-academy',
         },
         {
+          source: '/es/poker-trivia.md',
+          destination: '/es/poker-trivia?format=md',
+        },
+        {
+          source: '/pt/poker-trivia.md',
+          destination: '/pt/poker-trivia?format=md',
+        },
+        {
           source: '/tools/plo-matchups/:slug.md',
           destination: '/api/hub-tool-markdown?path=/tools/plo-matchups/:slug',
         },

@@ -73,8 +73,7 @@ const ES_FAQS = [
     },
 ];
 
-export async function getServerSideProps({ res }) {
-    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
+export async function getServerSideProps({ req, res, query }) {
     const topics = listPublicQuizTopics().map((entry) => ({
         slug: entry.slug,
         title: entry.title,
@@ -83,6 +82,38 @@ export async function getServerSideProps({ res }) {
         educationalLevel: entry.educationalLevel || 'Intermediate',
         questionCount: Array.isArray(entry.questions) ? entry.questions.length : 5,
     }));
+
+    const wantsMd =
+        query?.format === 'md' ||
+        String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+    if (wantsMd && res) {
+        const mdLines = [
+            '# Trivia De Poker Gratis En Espanol | Smarter.Poker',
+            '',
+            `URL: ${PAGE_URL}`,
+            'Idioma: es (Espanol)',
+            `Cuestionarios Gratuitos: ${topics.length}`,
+            'Precio: 100% Gratis Para Siempre (Sin Dinero Real)',
+            '',
+            '## Temas De Trivia De Poker',
+            ...topics.map((t) => `- [${t.heading}](https://smarter.poker/hub/trivia/quiz/${t.slug}) (${t.questionCount} preguntas)`),
+            '',
+            '## Preguntas Frecuentes',
+            ...ES_FAQS.flatMap((f) => [`### ${f.q}`, f.a, '']),
+            '## Enlaces Relacionados',
+            '- [Academia De Poker Gratis En Espanol](https://smarter.poker/es/poker-academy)',
+            '- [Herramientas Y Calculadoras De Poker En Espanol](https://smarter.poker/es/herramientas-poker)',
+            '- [Trivia De Poker Em Portugues](https://smarter.poker/pt/poker-trivia)',
+            '- [English Poker Quiz Library](https://smarter.poker/hub/trivia/quiz)',
+        ];
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+        res.statusCode = 200;
+        res.end(mdLines.join('\n'));
+        return { props: {} };
+    }
+
+    setPublicSeoHtmlCache(res, { sMaxAge: 3600, staleWhileRevalidate: 86400 });
     return {
         props: {
             topics,

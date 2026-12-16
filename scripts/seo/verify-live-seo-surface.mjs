@@ -2750,6 +2750,86 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 125. Phase 46: /api/og/poker-iq renders 200-scale IQ score + tier without clamping to 100
+  {
+    const r = await fetchImpl(`${origin}/api/og/poker-iq?score=148&tier=GTO+Grinder&scale=200`);
+    const body = r.status === 200 ? await r.text() : '';
+    const ctOk = String(r.headers.get('content-type') || '').includes('image/svg+xml');
+    const ok = r.status === 200 && ctOk && body.includes('148/200') && body.includes('GTO Grinder');
+    record(
+      'phase46-poker-iq-og-200-scale-live',
+      ok,
+      `status=${r.status} ctOk=${ctOk} score200=${body.includes('148/200')} tier=${body.includes('GTO Grinder')}`,
+    );
+  }
+
+  // 126. Phase 46: /es/poker-trivia.md and /pt/poker-trivia.md return 200 text/markdown + /api/mcp dynamic tool count
+  {
+    const [rEs, rPt, rMcp] = await Promise.all([
+      fetchImpl(`${origin}/es/poker-trivia.md`),
+      fetchImpl(`${origin}/pt/poker-trivia.md`),
+      fetchImpl(`${origin}/api/mcp`),
+    ]);
+    const esCt = String(rEs.headers.get('content-type') || '').includes('text/markdown');
+    const ptCt = String(rPt.headers.get('content-type') || '').includes('text/markdown');
+    const mcpJson = rMcp.status === 200 ? await rMcp.json().catch(() => ({})) : {};
+    const toolCount = Number(mcpJson?.counts?.tools || 0);
+    const descMatch = toolCount >= 70 && String(mcpJson?.description || '').includes(`exposing ${toolCount} zero-auth`);
+    const ok = rEs.status === 200 && esCt && rPt.status === 200 && ptCt && descMatch;
+    record(
+      'phase46-es-pt-trivia-md-and-mcp-count-live',
+      ok,
+      `es=${rEs.status}/${esCt} pt=${rPt.status}/${ptCt} mcpTools=${toolCount} descMatch=${descMatch}`,
+    );
+  }
+
+  // 127. Phase 46: /daily-spot title <= 65c, <link rel="alternate" type="text/markdown">, and /compare + /glossary CRO bars live
+  {
+    const [rSpot, rCompare, rGloss] = await Promise.all([
+      fetchImpl(`${origin}/daily-spot`),
+      fetchImpl(`${origin}/compare`),
+      fetchImpl(`${origin}/glossary`),
+    ]);
+    const [hSpot, hCompare, hGloss] = await Promise.all([
+      rSpot.status === 200 ? rSpot.text() : Promise.resolve(''),
+      rCompare.status === 200 ? rCompare.text() : Promise.resolve(''),
+      rGloss.status === 200 ? rGloss.text() : Promise.resolve(''),
+    ]);
+    const titleM = hSpot.match(/<title[^>]*>([^<]*)<\/title>/i);
+    const titleLen = titleM ? titleM[1].length : 999;
+    const hasMdLink = hSpot.includes('https://smarter.poker/daily-spot.md');
+    const ok =
+      rSpot.status === 200 &&
+      titleLen <= 65 &&
+      hasMdLink &&
+      hCompare.includes('smarter-schedule-alert-bar') &&
+      hGloss.includes('smarter-schedule-alert-bar');
+    record(
+      'phase46-daily-spot-meta-md-and-compare-glossary-cro-live',
+      ok,
+      `spotTitleLen=${titleLen} spotMdLink=${hasMdLink} compareAlert=${hCompare.includes('smarter-schedule-alert-bar')} glossAlert=${hGloss.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 128. Phase 46: /daily-tournaments and /poker-series/2027/wsop-2027-schedule mount SmarterScheduleEmbedBox
+  {
+    const [rDaily, rSeries] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments`),
+      fetchImpl(`${origin}/poker-series/2027/wsop-2027-schedule`),
+    ]);
+    const [hDaily, hSeries] = await Promise.all([
+      rDaily.status === 200 ? rDaily.text() : Promise.resolve(''),
+      rSeries.status === 200 ? rSeries.text() : Promise.resolve(''),
+    ]);
+    const dailyEmbed = hDaily.includes('smarter-schedule-embed-box');
+    const seriesEmbed = hSeries.includes('smarter-schedule-embed-box');
+    record(
+      'phase46-schedule-embed-parity-live',
+      rDaily.status === 200 && rSeries.status === 200 && dailyEmbed && seriesEmbed,
+      `dailyEmbed=${dailyEmbed} seriesEmbed=${seriesEmbed}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

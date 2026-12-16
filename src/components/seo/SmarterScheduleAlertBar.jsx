@@ -1,12 +1,50 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { openQuickSignup } from './SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+
+function hasValidSignedInSession() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('smarter-poker-auth');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.access_token || parsed?.user) return true;
+    }
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && /^sb-.*-auth-token$/.test(k)) {
+        const val = window.localStorage.getItem(k);
+        if (val) {
+          const parsed = JSON.parse(val);
+          if (parsed?.access_token || parsed?.user) return true;
+        }
+      }
+    }
+  } catch (_) {
+    return false;
+  }
+  return false;
+}
 
 export default function SmarterScheduleAlertBar({
   variant = 'series-2027',
   label = '2027 Poker Series',
   redirectPath = '/poker-series/2027',
 }) {
+  const [isSignedIn, setIsSignedIn] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setIsSignedIn(hasValidSignedInSession());
+    sync();
+    window.addEventListener('storage', sync);
+    window.addEventListener('smarter-auth-changed', sync);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('smarter-auth-changed', sync);
+    };
+  }, []);
+
+  if (isSignedIn) return null;
   const presets = {
     daily: {
       unlockKey: 'daily-tournament-alert',
