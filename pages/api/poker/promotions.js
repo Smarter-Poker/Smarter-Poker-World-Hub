@@ -183,16 +183,38 @@ try {
           .from('commander_promotions')
           .select('id', { count: 'exact', head: true })
           .eq('is_active', true);
+        let cmdHighHandQ = getSupabase()
+          .from('commander_high_hands')
+          .select('id, venue_id, hand_rank, prize_amount, player_name, table_number, status, created_at, updated_at')
+          .eq('status', 'active')
+          .order('created_at', { ascending: false })
+          .range(0, Math.min(mergeWindow - 1, 50));
         if (numericPageId != null) {
           cmdQ = cmdQ.eq('venue_id', numericPageId);
           cmdCountQ = cmdCountQ.eq('venue_id', numericPageId);
+          cmdHighHandQ = cmdHighHandQ.eq('venue_id', numericPageId);
         }
-        const [cmdRes, cmdCntRes] = await Promise.all([cmdQ, cmdCountQ]);
+        const [cmdRes, cmdCntRes, cmdHhRes] = await Promise.all([cmdQ, cmdCountQ, cmdHighHandQ]);
         if (cmdRes.error) {
           cmdPromoError = cmdRes.error;
           console.warn('Error fetching commander promotions:', cmdRes.error.message);
         } else {
-          const rawCmdPromos = cmdRes.data || [];
+          const rawCmdPromos = [
+            ...(cmdRes.data || []),
+            ...((cmdHhRes && !cmdHhRes.error && Array.isArray(cmdHhRes.data)) ? cmdHhRes.data.map((hh) => ({
+              id: `hh-${hh.id}`,
+              venue_id: hh.venue_id,
+              name: hh.hand_rank ? `Active High Hand: ${hh.hand_rank}` : 'Active High Hand Promotion',
+              description: hh.prize_amount ? `$${Number(hh.prize_amount).toLocaleString()} High Hand${hh.table_number ? ` (Table ${hh.table_number})` : ''}` : 'Live Room High Hand Promotion',
+              promotion_type: 'high_hand',
+              prize_value: hh.prize_amount || null,
+              days_of_week: null,
+              start_time: null,
+              end_time: null,
+              created_at: hh.created_at,
+              updated_at: hh.updated_at || hh.created_at,
+            })) : []),
+          ];
           // Filter out promotions belonging to suppressed, inactive, or aliased rooms.
           const distinctPromoVenueIds = Array.from(new Set(
             rawCmdPromos.map((p) => Number(p.venue_id)).filter((id) => Number.isFinite(id) && id > 0)

@@ -153,7 +153,11 @@ export default function EmbedClubLiveBoard() {
   const tablesRunning = Number(summary.tables_running ?? games.length ?? 0);
   const openSeats = Number(summary.open_seats ?? 0);
   const totalWaiting = Number(summary.total_waiting ?? waitlists.reduce((s, w) => s + Number(w.count || 0), 0));
-  const joinUrl = `https://smarter.poker/hub/social-pages/${encodeURIComponent(String(club?.slug || slug || ''))}?tab=games`;
+  const embedVenueId = floor?.venue_id || club?.venue_id || null;
+  const embedRef = embedVenueId ? `embed_${encodeURIComponent(String(embedVenueId))}` : `embed_${encodeURIComponent(String(club?.slug || slug || 'club'))}`;
+  const joinUrl = embedVenueId
+    ? `https://smarter.poker/hub/commander/waitlist/${encodeURIComponent(String(embedVenueId))}?ref=${embedRef}`
+    : `https://smarter.poker/hub/social-pages/${encodeURIComponent(String(club?.slug || slug || ''))}?tab=games&ref=${embedRef}`;
 
   return (
     <>
@@ -373,10 +377,22 @@ export default function EmbedClubLiveBoard() {
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {tournaments.slice(0, 4).map((t) => (
-                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#CBD5E1' }}>
+                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12, color: '#CBD5E1' }}>
                           <span style={{ fontWeight: 700 }}>{t.name}</span>
-                          <span style={{ color: '#34D399', fontWeight: 700 }}>
-                            {t.buyin_amount ? `$${Number(t.buyin_amount).toLocaleString()}` : t.status}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ color: '#34D399', fontWeight: 700 }}>
+                              {t.buyin_amount === 0 ? 'Freeroll' : t.buyin_amount ? `$${Number(t.buyin_amount).toLocaleString()}` : t.status}
+                            </span>
+                            {t.id && (
+                              <a
+                                href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(t.id))}/register?ref=${embedRef}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: '#38BDF8', fontWeight: 700, textDecoration: 'underline' }}
+                              >
+                                Pre-Register
+                              </a>
+                            )}
                           </span>
                         </div>
                       ))}

@@ -62,11 +62,16 @@ export function analyzeBridgeHealth({ venues = [], homeGroups = [], socialPages 
     .filter((g) => socialByGroupId.get(String(g.id))?.is_public === false)
     .map((g) => ({ id: g.id, name: g.name, city: g.city, state: g.state }));
 
+  const missingSlugCommanderVenues = venues
+    .filter((v) => v.commander_enabled === true && v.is_active !== false && v.is_suppressed !== true && v.canonical_venue_id == null && !String(v.slug || '').trim())
+    .map((v) => ({ id: v.id, name: v.name, city: v.city, state: v.state }));
+
   return {
-    ok: hiddenCommanderVenues.length === 0 && duplicateCommanderPairs.length === 0 && visibilityMismatchHomeGroups.length === 0,
+    ok: hiddenCommanderVenues.length === 0 && duplicateCommanderPairs.length === 0 && visibilityMismatchHomeGroups.length === 0 && missingSlugCommanderVenues.length === 0,
     hiddenCommanderVenues,
     duplicateCommanderPairs,
     visibilityMismatchHomeGroups,
+    missingSlugCommanderVenues,
   };
 }
 
@@ -96,12 +101,15 @@ async function main() {
   }
   const sb = createClient(url, key);
   const [venues, homeGroups, socialPages] = await Promise.all([
-    fetchAllRows(() => sb.from('poker_venues').select('id, name, city, state, commander_enabled, is_claimed, is_active, is_suppressed, canonical_venue_id').order('id', { ascending: true })),
+    fetchAllRows(() => sb.from('poker_venues').select('id, name, slug, city, state, commander_enabled, is_claimed, is_active, is_suppressed, canonical_venue_id').order('id', { ascending: true })),
     fetchAllRows(() => sb.from('commander_home_groups').select('id, name, city, state, is_active, is_private').eq('is_active', true).eq('is_private', false).order('id', { ascending: true })),
     fetchAllRows(() => sb.from('social_pages').select('linked_entity_id, linked_entity_type, is_public').eq('linked_entity_type', 'home_group').order('linked_entity_id', { ascending: true })),
   ]);
   const report = analyzeBridgeHealth({ venues, homeGroups, socialPages });
   console.log(JSON.stringify(report, null, 2));
+  if (process.argv.includes('--strict') && !report.ok) {
+    process.exit(1);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

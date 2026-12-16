@@ -103,6 +103,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
         const normSlot = (s) => String(s || '').toLowerCase().replace(/^0(\d)/, '$1').replace(/\s+/g, '');
         const mappedCmdUpcoming = cmdUpcoming.map((ct) => ({
           id: `cmd_up_${ct.id}`,
+          commander_tournament_id: ct.id,
           tournament_name: ct.name || 'Club Commander Tournament',
           buy_in: ct.buyin_amount != null ? Number(ct.buyin_amount) + Number(ct.buyin_fee || 0) : null,
           guaranteed: Number(ct.guaranteed_pool || 0) || null,
@@ -219,6 +220,19 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                       </span>
                       <span className="pnm-embed-row-meta">
                         {Number(at.current_entries) > 0 ? `${at.current_entries} Entries` : 'Running'}
+                        {at.id ? (
+                          <>
+                            {' • '}
+                            <a
+                              href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(at.id))}/register${embedRefParam}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700 }}
+                            >
+                              Pre-Register
+                            </a>
+                          </>
+                        ) : null}
                       </span>
                     </li>
                   ))}
@@ -246,6 +260,19 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                         <span className="pnm-embed-row-meta">
                           {t.buy_in === 0 ? 'Freeroll' : t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
                           {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
+                          {t.commander_tournament_id ? (
+                            <>
+                              {' • '}
+                              <a
+                                href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/register${embedRefParam}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700 }}
+                              >
+                                Pre-Register
+                              </a>
+                            </>
+                          ) : null}
                           {pdfUrl ? (
                             <>
                               {' • '}

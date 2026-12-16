@@ -31,9 +31,42 @@ async function handler(req, res) {
       };
       const [claims, corrections] = await Promise.all([read('venue_claims', status === 'pending' ? ['pending', 'under_review'] : [status]), read('pnm_venue_corrections', [status])]);
       // Verification codes are never review evidence and never leave the server.
-      const safeClaims = claims.slice(0, 50).map(({ verification_code, verification_attempts, ...claim }) => ({ ...claim,
-        contact_name: claim.claimant_name, contact_email: claim.claimant_email, contact_phone: claim.claimant_phone,
-        notes: claim.claimant_notes, source_url: claim.submitted_source_url }));
+      const slicedClaims = claims.slice(0, 50);
+      const claimVenueIds = Array.from(new Set(slicedClaims.map((c) => Number(c.venue_id)).filter((n) => Number.isFinite(n) && n > 0)));
+      const venueMetaById = new Map();
+      if (claimVenueIds.length > 0) {
+        const { data: vRows } = await session.service
+          .from('poker_venues')
+          .select('id, name, city, state, website')
+          // in-list: bounded at most 50 venue IDs from the current admin queue page
+          .in('id', claimVenueIds);
+        for (const v of vRows || []) venueMetaById.set(Number(v.id), v);
+      }
+      const extractHost = (raw) => {
+        try {
+          const u = new URL(/^https?:\/\//i.test(String(raw || '')) ? String(raw) : `https://${raw}`);
+          return u.hostname.replace(/^www\./i, '').toLowerCase();
+        } catch { return ''; }
+      };
+      const safeClaims = slicedClaims.map(({ verification_code, verification_attempts, ...claim }) => {
+        const vm = venueMetaById.get(Number(claim.venue_id)) || null;
+        const emailDomain = String(claim.claimant_email || '').split('@')[1]?.trim().toLowerCase() || '';
+        const siteHost = vm?.website ? extractHost(vm.website) : '';
+        const domainMatch = Boolean(emailDomain && siteHost && (emailDomain === siteHost || siteHost.endsWith(`.${emailDomain}`)));
+        return {
+          ...claim,
+          venue_name: vm?.name || null,
+          venue_city: vm?.city || null,
+          venue_state: vm?.state || null,
+          venue_website: vm?.website || null,
+          domain_match: domainMatch,
+          contact_name: claim.claimant_name,
+          contact_email: claim.claimant_email,
+          contact_phone: claim.claimant_phone,
+          notes: claim.claimant_notes,
+          source_url: claim.submitted_source_url,
+        };
+      });
       return res.status(200).json({ success: true, claims: safeClaims, corrections: corrections.slice(0, 50), offset, has_more: claims.length > 50 || corrections.length > 50, next_offset: offset + 50 });
     }
     const body = contributionBody(req);
@@ -73,6 +106,35 @@ async function handler(req, res) {
     }, operationId);
     if (appliedVenueIdForSync) {
       try { await syncVenueIntegrityState(session.service, { venueIds: [appliedVenueIdForSync] }); } catch (_syncErr) { /* best-effort state sync */ }
+    }
+    // Notify the claimant when a venue claim is approved or rejected (best-effort, non-blocking)
+    if (body.kind === 'claim' && ['approve', 'reject'].includes(payload.action)) {
+      try {
+        const { data: reviewedClaim } = await session.service
+          .from('venue_claims')
+          .select('user_id, venue_id')
+          .eq('id', id)
+          .maybeSingle();
+        if (reviewedClaim?.user_id) {
+          const approved = payload.action === 'approve';
+          const actionUrl = approved
+            ? `https://commander.smarter.poker/commander/register?venue_id=${encodeURIComponent(String(reviewedClaim.venue_id))}&from=pnm_claim_approved`
+            : `/hub/venues/${encodeURIComponent(String(reviewedClaim.venue_id))}`;
+          await session.service.from('notifications').insert({
+            user_id: reviewedClaim.user_id,
+            type: approved ? 'venue_claim_approved' : 'venue_claim_rejected',
+            title: approved ? 'Your Venue Claim Was Approved' : 'Update On Your Venue Claim',
+            message: approved
+              ? 'Your Poker Near Me venue claim is approved. Activate Club Commander to publish live tables, waitlists, and tournaments.'
+              : (payload.reason || 'Your venue claim could not be verified. Review details and resubmit.'),
+            action_url: actionUrl,
+            link: actionUrl,
+            is_read: false,
+            read: false,
+            data: { venue_id: reviewedClaim.venue_id, claim_id: id, action: payload.action },
+          });
+        }
+      } catch (_notifyErr) { /* best-effort notification */ }
     }
     return res.status(200).json({ success: true, ...receipt });
   } catch (error) { if (operationId && !error.code && !error.status) error.operationId = operationId; return contributionError(res, error); }

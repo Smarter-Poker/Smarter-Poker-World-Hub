@@ -514,11 +514,17 @@ export default async function handler(req, res) {
                 current_entries,
                 max_entries,
                 guaranteed_pool,
-                players_remaining
+                actual_prizepool,
+                players_remaining,
+                current_level,
+                late_reg_open,
+                average_stack,
+                tables_remaining,
+                level_time_remaining
               `)
               .eq('venue_id', id)
               .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
-              .in('status', ['scheduled', 'registering', 'registration', 'running', 'break', 'final_table'])
+              .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'final_table'])
               .order('scheduled_start', { ascending: true })
               .limit(20);
             if (tourneysError) console.warn('[venue-detail] Commander tournaments query error (pv path):', tourneysError.message);
@@ -634,6 +640,7 @@ export default async function handler(req, res) {
           active_tournaments: liveFloor?.active_tournaments || [],
           club_logo_url: liveFloor?.club_logo_url || venue?.logo_url || null,
           room_open: liveFloor?.room_open ?? liveGames.length > 0,
+          floor_heartbeat_at: liveFloor?.updated_at || (liveGames.length > 0 ? new Date().toISOString() : null),
           upcoming_tournaments: tournaments || [],
           daily_schedule: dailyTournaments || [],
           daily_schedule_unavailable: dailyScheduleUnavailable,

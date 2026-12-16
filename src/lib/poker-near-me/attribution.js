@@ -11,6 +11,10 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'embed_copy',
   'claim_click',
   'bankroll_prefill',
+  'embed_referral_visit',
+  'qr_scan_visit',
+  'tournament_prereg_click',
+  'waitlist_join_click',
 ]);
 
 export function trackPnmAttribution(eventType, { surface = 'venue_detail', venueId = null, target = null } = {}) {
@@ -45,6 +49,32 @@ export function trackPnmAttribution(eventType, { surface = 'venue_detail', venue
       return true;
     }
     return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Captures inbound ?ref=embed_<id> or ?ref=qr_<id> referrals on PNM & Commander
+ * landing pages so operators can attribute embed widget and lobby QR poster traffic.
+ */
+export function captureInboundPnmReferral({ surface = 'venue_detail', venueId = null } = {}) {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const rawRef = String(params.get('ref') || '').trim();
+    if (!rawRef) return false;
+    const isEmbed = /^embed_[a-zA-Z0-9_-]{1,32}$/.test(rawRef);
+    const isQr = /^qr_[a-zA-Z0-9_-]{1,32}$/.test(rawRef);
+    if (!isEmbed && !isQr) return false;
+    const derivedVenueId = venueId != null
+      ? venueId
+      : (/^(?:embed|qr)_(\d{1,12})$/.exec(rawRef)?.[1] || null);
+    return trackPnmAttribution(isEmbed ? 'embed_referral_visit' : 'qr_scan_visit', {
+      surface,
+      venueId: derivedVenueId,
+      target: rawRef,
+    });
   } catch {
     return false;
   }

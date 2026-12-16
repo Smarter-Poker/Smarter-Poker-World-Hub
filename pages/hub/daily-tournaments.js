@@ -2906,10 +2906,25 @@ const TournamentCard = memo(function TournamentCard({ tournament, isPlanned = fa
                         View Details
                     </a>
                 )}
+                {t.is_commander_tournament && t.commander_tournament_id && (
+                    <>
+                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/register`} legacyBehavior>
+                            <a className="card-link" data-testid="daily-commander-prereg-link">Pre-Register</a>
+                        </Link>
+                        <Link href={`/hub/commander/tournament/${encodeURIComponent(String(t.commander_tournament_id))}/clock`} legacyBehavior>
+                            <a className="card-link" data-testid="daily-commander-clock-link">Live Clock</a>
+                        </Link>
+                    </>
+                )}
                 {t.commander_enabled && isRealVenue && !isHomeGame && (
-                    <Link href={`/hub/commander/check-in/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
-                        <a className="card-link" data-testid="daily-commander-checkin-link">Check-In &amp; Remind</a>
-                    </Link>
+                    <>
+                        <Link href={`/hub/commander/waitlist/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                            <a className="card-link" data-testid="daily-commander-waitlist-link">Join Waitlist</a>
+                        </Link>
+                        <Link href={`/hub/commander/check-in/${encodeURIComponent(String(t.venue_id))}`} legacyBehavior>
+                            <a className="card-link" data-testid="daily-commander-checkin-link">Check-In &amp; Remind</a>
+                        </Link>
+                    </>
                 )}
                 <Link href={warmupHref} legacyBehavior>
                     <a className="card-link" data-testid="daily-warmup-link">

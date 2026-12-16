@@ -137,6 +137,7 @@ import './phases-35-50-aeo.test.mjs';
 import './pnm-commander-bridge-hardening.law.test.mjs';
 import './pnm-commander-ecosystem-phase29.law.test.mjs';
 import './pnm-phase30-forensic-hardening.law.test.mjs';
+import './pnm-phase31-ecosystem-complete.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────
