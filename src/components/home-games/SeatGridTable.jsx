@@ -18,11 +18,11 @@ import { User, X, Lock, ArrowLeftRight, UserPlus, Loader2 } from 'lucide-react';
 
 function getSeatPosition(index, total) {
   const angle = (index / total) * 2 * Math.PI - Math.PI / 2;
-  const radiusX = 140;
-  const radiusY = 72;
+  const radiusX = Math.cos(angle);
+  const radiusY = Math.sin(angle);
   return {
-    left: `calc(50% + ${Math.cos(angle) * radiusX}px - 28px)`,
-    top:  `calc(50% + ${Math.sin(angle) * radiusY}px - 28px)`
+    left: `calc(50% + ${radiusX * 50}% - ${radiusX * 30 + 28}px)`,
+    top:  `calc(50% + ${radiusY * 132}px - 28px)`
   };
 }
 
@@ -113,7 +113,7 @@ export default function SeatGridTable({
           <div className="text-white font-semibold mb-3">
             {pendingSeat.offerGuest
               ? `Seat ${pendingSeat.seatNumber} - bring a +1?`
-              : `Claim seat ${pendingSeat.seatNumber}?`}
+              : `Lock Up Seat ${pendingSeat.seatNumber}?`}
           </div>
           <p className="text-sm text-[#94A3B8] mb-4">
             {pendingSeat.offerGuest
@@ -156,7 +156,7 @@ export default function SeatGridTable({
             </span>
             {isClosed && (
               <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider
-                               text-[#F59E0B] bg-[#F59E0B]/10 px-2 py-0.5 rounded-full">
+                               text-[#86daff] bg-[#86daff]/10 px-2 py-0.5 rounded-full">
                 <Lock className="w-3 h-3" />
                 {table.status === 'running' ? 'Running' :
                  table.status === 'ended'   ? 'Ended'   :
@@ -181,7 +181,7 @@ export default function SeatGridTable({
       </div>
 
       {/* Oval table */}
-      <div className="relative w-full h-72 bg-[#0B5837]/30 rounded-[140px] border-4 border-[#10B981]/70 mx-auto"
+      <div className="relative w-full h-[336px] bg-[#0B5837]/30 rounded-[140px] border-4 border-[#10B981]/70 mx-auto"
            style={{ maxWidth: 400 }}>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
           <span className="text-[#10B981]/70 font-semibold uppercase tracking-widest text-xs">
@@ -216,7 +216,8 @@ export default function SeatGridTable({
             <button
               key={seatNumber}
               onClick={() => handleSeatClick(seatNumber)}
-              disabled={isClosed && !isOwn}
+              aria-label={`Seat ${seatNumber}, ${res ? res.display_name || 'Reserved' : isClosed ? 'Empty' : 'Open'}`}
+              disabled={!!busy || isClosed || (!!res && !isOwn)}
               className={cls}
               style={pos}
               title={res
@@ -225,7 +226,7 @@ export default function SeatGridTable({
             >
               {res ? (
                 <>
-                  <User className="w-4 h-4 mb-0.5" />
+                  <span className="font-bold">{seatNumber}</span>
                   <span className="text-[10px] font-medium truncate max-w-[44px]">
                     {res.is_guest ? 'Guest' : (res.display_name || '').split(' ')[0]}
                   </span>
@@ -233,7 +234,7 @@ export default function SeatGridTable({
               ) : (
                 <>
                   <span className="text-sm font-bold">{seatNumber}</span>
-                  <span className="text-[9px] text-[#94A3B8]">Open</span>
+                  <span className="text-[9px] text-[#94A3B8]">{isClosed ? 'Empty' : 'Open'}</span>
                 </>
               )}
             </button>
@@ -289,12 +290,12 @@ export default function SeatGridTable({
             </div>
           )}
           {changeMode && (
-            <div className="flex items-center gap-2 bg-[#F59E0B]/10 border border-[#F59E0B]/40
-                            rounded-lg px-3 py-2 text-xs text-[#F59E0B]">
+            <div className="flex items-center gap-2 bg-[#86daff]/10 border border-[#F59E0B]/40
+                            rounded-lg px-3 py-2 text-xs text-[#86daff]">
               Tap An Empty Seat To Move There
               <button
                 onClick={() => setChangeMode(null)}
-                className="text-[#F59E0B] hover:text-[#FBBF24]"
+                className="text-[#86daff] hover:text-[#FBBF24]"
               >
                 Cancel
               </button>

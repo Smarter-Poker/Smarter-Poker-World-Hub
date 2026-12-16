@@ -1447,6 +1447,30 @@
       "sha256": "9bdc712f9b474a9f3830eabbb73c3f8c90fde9c6e2e5e5cd51ceda4f7052d326",
       "installedVersion": "20261216164143",
       "installedName": "video_reel_candidate_claim_hash_antijoin_and_timeout"
+    },
+    {
+      "path": "supabase/migrations/20261216182800_home_game_event_seats.sql",
+      "sha256": "8eacfaf948b39181197209a3e39eddc3ba5615ae1d13926de60c2cf40e58359c",
+      "installedVersion": "20261216183558",
+      "installedName": "home_game_event_seats"
+    },
+    {
+      "path": "supabase/migrations/20261216182801_home_game_follower_board.sql",
+      "sha256": "a67f6278a754f0dc2ca7010c2e095b1c24eab4c7a13dc9d86ba8b43f70dac7e0",
+      "installedVersion": "20261216183605",
+      "installedName": "home_game_follower_board"
+    },
+    {
+      "path": "supabase/migrations/20261216183730_home_game_first_cash_table.sql",
+      "sha256": "ac0a1a7e366320509766b582ca79e4b3f29818eaba04fec19201d128ef141de5",
+      "installedVersion": "20261216183809",
+      "installedName": "home_game_first_cash_table"
+    },
+    {
+      "path": "supabase/migrations/20261216184330_home_game_seat_rsvp_consistency.sql",
+      "sha256": "7a6d17150e5354d63734b8815ebbc497a793462549f46392c80f4dc88dd7f4f9",
+      "installedVersion": "20261216184417",
+      "installedName": "home_game_seat_rsvp_consistency"
     }
   ]
 }

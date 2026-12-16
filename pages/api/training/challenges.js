@@ -30,14 +30,15 @@ function getPeriodKeys() {
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
 
-    // ISO week calculation
+    // ISO week calculation (use ISO week-year from Thursday tempDate to prevent Dec/Jan rollover bugs)
     const tempDate = new Date(now.valueOf());
     tempDate.setDate(tempDate.getDate() + 3 - ((now.getDay() + 6) % 7));
-    const week1 = new Date(tempDate.getFullYear(), 0, 4);
+    const isoWeekYear = tempDate.getFullYear();
+    const week1 = new Date(isoWeekYear, 0, 4);
     const weekNum = 1 + Math.round(((tempDate - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
 
     return {
-        weekly: `${year}-W${String(weekNum).padStart(2, '0')}`,
+        weekly: `${isoWeekYear}-W${String(weekNum).padStart(2, '0')}`,
         monthly: `${year}-${month}`
     };
 }

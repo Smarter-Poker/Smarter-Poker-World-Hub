@@ -1,3 +1,4 @@
+import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
@@ -33,40 +34,6 @@ function normalizeRosterMember(row) {
   };
 }
 
-function AnnounceModal({ isOpen, onClose, onSend, sending }) {
-  const [message, setMessage] = useState('');
-
-  useEffect(() => {
-    if (!isOpen) setMessage('');
-  }, [isOpen]);
-
-  return (
-    <CasinoActionDialog
-      open={isOpen}
-      eyebrow="Group Communications"
-      title="Broadcast Announcement"
-      message="Send One Urgent Update To All Opted-In Players."
-      confirmLabel="Send Broadcast"
-      busy={sending}
-      confirmDisabled={!message.trim()}
-      onClose={onClose}
-      onConfirm={() => onSend(message.trim())}
-    >
-      <label htmlFor="roster-announcement" className="block text-xs font-bold uppercase tracking-wider text-[#9FB3C8] mb-2">
-        Announcement
-      </label>
-      <textarea
-        id="roster-announcement"
-        value={message}
-        onChange={(event) => setMessage(event.target.value)}
-        maxLength={2000}
-        placeholder="Game Time, Table, Or Location Update..."
-      />
-      <div className="mt-2 text-right text-xs text-[#9FB3C8]">{message.length} / 2000</div>
-    </CasinoActionDialog>
-  );
-}
-
 export default function HomeGameRosterPage() {
   const router = useRouter();
   const { id } = router.query;
@@ -76,7 +43,6 @@ export default function HomeGameRosterPage() {
   const [roster, setRoster] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAnnounce, setShowAnnounce] = useState(false);
-  const [sending, setSending] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
   const [removing, setRemoving] = useState(false);
 
@@ -199,41 +165,6 @@ export default function HomeGameRosterPage() {
     });
   }
 
-  async function handleBroadcast(message) {
-    setSending(true);
-    try {
-      const token = await getAccessToken();
-      const res = await fetch(`/api/commander/home-games/groups/${id}/broadcast`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          // bug-hunt-zero/B-ROSTER-1: parallel to the manage.js broadcast fix
-          // (PR #317). Without this header a timeout-then-retry could
-          // double-notify every member + follower. setSending already blocks
-          // local re-entry; this defends against network retries.
-          'X-Idempotency-Key': (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID()
-            : 'idem_' + Math.random().toString(36).slice(2) + Date.now().toString(36),
-        },
-        body: JSON.stringify({ message_text: message })
-      });
-      const data = await res.json();
-      if (data.success) {
-        const { members_notified, followers_notified } = data.result || { members_notified: 0, followers_notified: 0 };
-        toast.success(`Announcement sent! Notified ${members_notified || 0} members and ${followers_notified || 0} followers.`);
-        setShowAnnounce(false);
-      } else {
-        toast.error(data.error?.message || data.error || 'Broadcast Failed');
-      }
-    } catch (err) {
-      console.warn(err);
-      toast.error('Failed To Broadcast Message');
-    } finally {
-      setSending(false);
-    }
-  }
-
   if (loading || checking) {
     return (
       <div className="cmd-page flex items-center justify-center p-8" data-pnm-home-games="true" data-pnm-realism="machined-v2" data-pnm-secondary-foundation="interaction-v1">
@@ -346,12 +277,7 @@ export default function HomeGameRosterPage() {
         </main>
       </div>
 
-      <AnnounceModal
-        isOpen={showAnnounce}
-        onClose={() => setShowAnnounce(false)}
-        onSend={handleBroadcast}
-        sending={sending}
-      />
+      {showAnnounce && <HomeAnnouncement key={id} groupId={id} onClose={() => setShowAnnounce(false)} />}
       <CasinoActionDialog
         open={!!removeTarget}
         eyebrow="Roster Control"

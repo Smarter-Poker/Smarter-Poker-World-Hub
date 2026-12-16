@@ -1339,8 +1339,10 @@ function GodModeArenaInner({
       // options — so with both live, one keypress submitted two answers and, in
       // Grouped or Simple mode, the wrong one. Stand down when it is present.
       if (typeof window !== 'undefined' && window.__spUnifiedKeyboard > 0) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) return;
       if (!showFeedback && currentQuestion?.options) {
         const idx = parseInt(e.key) - 1;
         if (idx >= 0 && idx < currentQuestion.options.length) {

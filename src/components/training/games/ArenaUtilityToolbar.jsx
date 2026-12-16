@@ -11,7 +11,7 @@ export function getArenaUtilityButtonStyle(active = false, tone = 'cyan') {
                 : { border: '#00D4FF', bg: 'rgba(0, 212, 255, 0.18)', color: '#00D4FF' };
 
     return {
-        minHeight: 36,
+        minHeight: 44,
         padding: '6px 10px',
         borderRadius: 6,
         fontSize: 12,
