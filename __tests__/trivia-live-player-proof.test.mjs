@@ -87,3 +87,13 @@ test('Nightly waits through reading and observes a positive countdown for each d
     assert.ok(loop.includes('timings.every(t => t.observedRead && t.first > t.next && t.next > 0)'));
     assert.ok(loop.includes('assert.equal(timings.length, 10)'));
 });
+
+test('live PvP verifies the same settlement after reload and scans each rendered phase', () => {
+    assert.match(proof, /page\.addInitScript\(observePlayerLabels\)/);
+    assert.match(proof, /document\.body\.innerText/);
+    assert.match(proof, /await page\.reload\([\s\S]+reference\.trim\(\), \{ exact: true \}/);
+    assert.match(proof, /await checkMatchHistory\(page\)/);
+    assert.match(proof, /assert\.deepEqual\(audit\.findings, \[\]/);
+    assert.match(proof, /assert\.equal\(report\.matchLabels\.questions, 20\)/);
+    assert.equal(proof.match(/await join\.first\(\)\.click\(\)/g)?.length, 1);
+});

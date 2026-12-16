@@ -135,7 +135,81 @@ async function playNightly(page, crashes) {
     pass('Round 1 opened by itself and every question was answered by tapping', { answered, finalViewState: lastState });
 }
 
+// Observe only rendered copy and accessibility text, never transport fields or account data.
+function observePlayerLabels() {
+    const findings = new Set();
+    const states = new Set();
+    const questions = new Set();
+    let samples = 0;
+    function sample() {
+        const root = document.querySelector('[data-pvp-state]');
+        if (!root || !document.body) return;
+        const state = root.dataset.pvpState;
+        states.add(state);
+        samples += 1;
+        const question = root.querySelector('.trivia-pvp-options')?.getAttribute('aria-label');
+        if (question) questions.add(question);
+        const inspect = (text, source) => {
+            for (const match of text.matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
+                findings.add([state, source, match[0].toLowerCase()].join('/'));
+            }
+        };
+        inspect(document.body.innerText, 'rendered');
+        for (const el of document.querySelectorAll('[aria-label],[alt],[title],[placeholder]')) {
+            if (!el.getClientRects().length) continue;
+            for (const attr of ['aria-label', 'alt', 'title', 'placeholder']) {
+                inspect(el.getAttribute(attr) || '', attr);
+            }
+        }
+    }
+    const observer = new MutationObserver(sample);
+    observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true,
+        attributeFilter: ['aria-label', 'title', 'placeholder', 'alt', 'open', 'hidden', 'class', 'data-pvp-state'] });
+    window.readPlayerLabelProof = () => {
+        sample();
+        return { samples, states: [...states], questions: questions.size, findings: [...findings] };
+    };
+}
+
+async function checkMatchHistory(page) {
+    const result = page.locator('[aria-labelledby="pvp-receipts-title"]');
+    await result.getByText('View Exact Reference IDs', { exact: true }).click();
+    const reference = await result.locator('.trivia-pvp-data-row').filter({ hasText: /Settlement Reference/i })
+        .locator('dd').innerText({ timeout: 10_000 });
+    assert(reference.trim(), 'Missing settlement reference');
+    report.matchLabels = await page.evaluate(() => window.readPlayerLabelProof());
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const history = page.locator('.trivia-pvp-history');
+    const heading = history.locator('.trivia-pvp-history-head');
+    await heading.waitFor({ timeout: 45_000 });
+    if (!await history.locator('details').first().evaluate(el => el.open)) await heading.click();
+    const row = history.locator('.trivia-pvp-history-list > li').filter({
+        has: page.getByText(reference.trim(), { exact: true }),
+    });
+    await row.first().waitFor({ state: 'attached', timeout: 25_000 });
+    assert.equal(await row.count(), 1, 'Expected one history row for the new settlement');
+    await row.locator('summary').first().click();
+    await row.getByText('View Exact Reference IDs', { exact: true }).click();
+    await row.getByText(reference.trim(), { exact: true }).first().waitFor({ state: 'visible' });
+    await row.getByText('Opponent Score', { exact: true }).waitFor();
+    await row.scrollIntoViewIfNeeded();
+    await shot(page, 'pvp-history-390');
+    report.historyRows = await history.locator('.trivia-pvp-history-list > li').count();
+    report.historyLabels = await page.evaluate(() => window.readPlayerLabelProof());
+    pass('Reopened the settled match after reload and verified the exact reference in Match History');
+    for (const audit of [report.matchLabels, report.historyLabels]) {
+        assert(audit.samples > 0);
+        assert.deepEqual(audit.findings, [], 'Unexpected player type in public copy');
+    }
+    for (const state of ['idle', 'searching', 'playing', 'result']) {
+        assert(report.matchLabels.states.includes(state), 'Missing state ' + state);
+    }
+    assert.equal(report.matchLabels.questions, 20);
+    pass('Player labels checked throughout matchmaking, all questions, settlement and history');
+}
+
 async function playPvp(page, crashes) {
+    await page.addInitScript(observePlayerLabels);
     await page.goto(`${base}/hub/trivia/pvp`, { waitUntil: 'domcontentloaded' });
     const root = page.locator('[data-pvp-state]');
     await root.first().waitFor({ timeout: 45_000 });
@@ -156,6 +230,7 @@ async function playPvp(page, crashes) {
     assert.equal(await stakes.first().getAttribute('aria-checked'), 'true', 'Expected default first stake');
     assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
     assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
+    report.joinLabel = await join.first().innerText();
     await join.first().click();
     pass('Joined a 1v1 through the real button');
     const deadline = Date.now() + 8 * 60_000;
@@ -174,8 +249,11 @@ async function playPvp(page, crashes) {
         await sleep(2000);
     }
     await shot(page, 'pvp-result-390');
+    report.matchLabels = await page.evaluate(() => window.readPlayerLabelProof());
     assert.equal(state, 'result', `1v1 ended in state ${state}`);
-    assert(answered > 0, 'no 1v1 question was answered');
+    report.answersTapped = answered;
+    await checkMatchHistory(page);
+    assert.equal(answered, 20, 'Expected a tap for every question');
     assert(await root.getByRole('button', { name: 'Play Again', exact: true }).isVisible());
     assert.deepEqual(crashes, []);
     pass('A full 1v1 was played by tapping and reached a settled result', { answered });
