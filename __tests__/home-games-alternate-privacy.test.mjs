@@ -681,3 +681,19 @@ test('camera preview is local until consent and Stop Now releases the camera and
   assert.ok(stopped && disconnected);
   await act(async () => view.unmount());
 });
+
+test('venue room camera never treats a linked Home Game as a commercial broadcast', async () => {
+  const { roomAccess } = await import('../src/lib/roomLive.mjs');
+  const db = venue => ({ from(name) {
+    return { select(){ return this; }, eq(){ return this; }, in(){ return this; }, or(){ return this; },
+      limit(){ return this; }, maybeSingle(){ return { data: name === 'poker_venues' ? venue : null }; } };
+  } });
+  const access = details => roomAccess(db({ is_active: true, commander_tier: 'club', venue_type: 'poker_club',
+    name: 'Club', home_group_id: null, ...details }), { kind: 'venue', id: '12' }, 'viewer');
+  assert.equal(await access({ venue_type: 'home_group', home_group_id: 'group' }), null);
+  assert.equal(await access({ venue_type: 'home_game' }), null);
+  assert.equal(await access({ home_group_id: 'group' }), null);
+  assert.equal(await access({ commander_tier: 'home_game' }), null);
+  assert.equal(await access({ is_active: false }), null);
+  assert.equal((await access({})).host, false);
+});

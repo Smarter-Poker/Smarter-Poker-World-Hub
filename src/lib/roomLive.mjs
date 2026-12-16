@@ -27,9 +27,11 @@ export async function roomAccess(db, { kind, id }, userId) {
     return { host, title: group.name, audience: 'Approved members only' };
   }
   if (kind !== 'venue') return null;
-  const venue = await row(db.from('poker_venues').select('name,commander_tier')
+  const venue = await row(db.from('poker_venues').select('name,commander_tier,is_active,venue_type,home_group_id')
     .eq('id', id).eq('commander_enabled', true));
-  if (!['club', 'charity', 'casino'].includes(venue?.commander_tier)) return null;
+  // Some linked Home Game venues also carry a commercial plan.
+  if (!venue?.is_active || venue.home_group_id !== null || ['home_group', 'home_game'].includes(venue.venue_type)
+      || !['club', 'charity', 'casino'].includes(venue.commander_tier)) return null;
   const staff = await row(db.from('commander_staff').select('id')
     .eq('venue_id', id).eq('is_active', true).in('role', ['owner', 'manager', 'admin'])
     .or(`user_id.eq.${userId},linked_user_id.eq.${userId}`).limit(1));
