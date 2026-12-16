@@ -1228,7 +1228,7 @@ export default function UniversalPokerSearchPage() {
     <div style={styles.page}>
       <SEOHead
         title="Universal Poker Search And Command Directory"
-        description="Search Across 52 Interactive Poker Calculators, 70 MCP Tools, 169 Starting Hands, 25 Hand Matchups, 30 Official Rules, 15 Game Variants, And 15 Research Studies."
+        description="Search across 52 interactive poker calculators, 73 MCP tools, 169 starting hands, 25 hand matchups, 30 official rules, 15 game variants, and guides."
         canonical="/search"
         jsonLd={jsonLd}
       />

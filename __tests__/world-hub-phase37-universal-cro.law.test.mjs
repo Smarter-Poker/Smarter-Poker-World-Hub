@@ -46,7 +46,7 @@ test('Phase 40 B2B Venue Badge Law 4: venues/[id].js renders Claim Listing & Fre
   assert.match(venueSrc, /data-testid="venue-claim-embed-cta"/);
   assert.match(venueSrc, /#poker-room-schedule-badge/);
   const embedsSrc = fs.readFileSync(path.join(ROOT, 'pages/tools/embeds.js'), 'utf8');
-  assert.match(embedsSrc, /id:\s*'poker-room-schedule-badge'/);
+  assert.match(embedsSrc, /id="poker-room-schedule-badge"/);
 });
 
 test('Phase 41 404 Telemetry Law 5: pages/404.js tracks seo_404_hit and links /daily-spot recovery route', () => {

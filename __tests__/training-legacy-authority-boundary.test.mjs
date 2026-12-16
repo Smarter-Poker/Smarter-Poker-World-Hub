@@ -83,6 +83,7 @@ async function loadRoute(path, { client, user = { id: USER_ID } } = {}) {
     },
     '../../../src/utils/trainingApiUtils': {
       withTiming: () => {},
+      withTrainingQueryTimeout: (promise) => promise,
       sanitizeParam: (value) => value,
       clampPagination: (value) => ({ limit: Number(value) || 20 }),
       reconcileAnswerKey: (value) => value,

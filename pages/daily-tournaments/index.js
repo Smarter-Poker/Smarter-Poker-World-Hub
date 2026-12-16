@@ -172,7 +172,7 @@ export default function UsDailyTournamentsDirectory({
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
         title="U.S. Daily & Nightly Poker Tournaments"
-        description="Browse Every Active U.S. Daily And Nightly Live Poker Tournament By State. Live Buy-Ins, Start Times, Guarantees, Game Types, And Venue Schedules Across America."
+        description="Browse every active U.S. daily and nightly live poker tournament by state. Compare buy-ins, start times, guarantees, game types, and venue schedules."
         canonical={PAGE_PATH}
         ogImage="/api/og/tool-card?tool=venues&title=U.S.+Daily+%26+Nightly+Poker+Tournaments&subtitle=Every+Active+State+Schedule%2C+Buy-Ins+%26+Guarantees&badge=Live+U.S.+Directory"
         jsonLd={jsonLd}

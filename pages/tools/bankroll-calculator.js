@@ -107,7 +107,7 @@ export default function BankrollCalculatorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Poker Bankroll & Risk Of Ruin Calculator';
   const pageDesc =
-    'Calculate Exact Poker Bankroll Requirements, Risk Of Ruin (RoR) Probabilities, And Buy-In Buffers Across NLH, PLO, And MTTs Using Winrate And Standard Deviation.';
+    'Calculate exact poker bankroll requirements, Risk of Ruin (RoR) probabilities, and buy-in buffers for NLH, PLO, and MTTs from winrate and variance.';
 
   const schema = useMemo(() => {
     return hubProductSchema({

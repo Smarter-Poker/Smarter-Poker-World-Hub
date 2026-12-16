@@ -1123,7 +1123,7 @@ export default function DailyTournaments() {
         <>
             <SEOHead
                 title="Daily Poker Tournaments - Compete Every Day"
-                description="Live poker tournaments running today at US casino poker rooms and card rooms. Compare start times, buy-ins and guarantees, and browse each day's schedule by state."
+                description="Live poker tournaments running today at US casino poker rooms and card rooms. Compare start times, buy-ins, guarantees, and daily schedules by state."
                 canonical="/hub/daily-tournaments"
                 markdownUrl="https://smarter.poker/hub/daily-tournaments.md"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=pnm&title=Daily%20Live%20Poker%20Tournaments&statLabel=SCHEDULE&statValue=UPDATED%20DAILY"

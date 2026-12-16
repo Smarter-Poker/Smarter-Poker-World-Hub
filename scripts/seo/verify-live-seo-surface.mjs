@@ -2432,6 +2432,146 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 109. Phase 35 Hygiene: /hub/preflop-charts has strictly 1 <h1>
+  {
+    const rPc = await fetchImpl(`${origin}/hub/preflop-charts`);
+    const hPc = rPc.status === 200 ? await rPc.text() : '';
+    const h1Count = (hPc.match(/<h1[\s>]/gi) || []).length;
+    record(
+      'phase35-preflop-charts-single-h1',
+      rPc.status === 200 && h1Count === 1,
+      `status=${rPc.status} h1Count=${h1Count}`,
+    );
+  }
+
+  // 110. Phase 35 Hygiene: /hub/poker-tours & /hub/daily-tournaments meta descriptions are 120-160c
+  {
+    const [rPt, rDt] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-tours`),
+      fetchImpl(`${origin}/hub/daily-tournaments`),
+    ]);
+    const [hPt, hDt] = await Promise.all([
+      rPt.status === 200 ? rPt.text() : Promise.resolve(''),
+      rDt.status === 200 ? rDt.text() : Promise.resolve(''),
+    ]);
+    const dPt = (hPt.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const dDt = (hDt.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/i) || [])[1] || '';
+    const ok =
+      rPt.status === 200 &&
+      rDt.status === 200 &&
+      dPt.length >= 120 &&
+      dPt.length <= 160 &&
+      dDt.length >= 120 &&
+      dDt.length <= 160;
+    record(
+      'phase35-flagship-meta-desc-bounds',
+      ok,
+      `tours=${dPt.length}c daily=${dDt.length}c`,
+    );
+  }
+
+  // 111. Phase 35 Hygiene: calculator vanity slugs return 308 permanent redirects
+  {
+    const [rEq, rPf] = await Promise.all([
+      fetchImpl(`${origin}/tools/equity-calculator`, { redirect: 'manual' }),
+      fetchImpl(`${origin}/tools/push-fold`, { redirect: 'manual' }),
+    ]);
+    const ok = rEq.status === 308 && rPf.status === 308;
+    record(
+      'phase35-calculator-vanity-308-redirects',
+      ok,
+      `equity=${rEq.status} pushFold=${rPf.status}`,
+    );
+  }
+
+  // 112. Phase 36 Calculators CRO & Embed Flywheel: bankroll & push-fold render SmarterScheduleAlertBar + EmbedBox
+  {
+    const [rBr, rPf] = await Promise.all([
+      fetchImpl(`${origin}/tools/bankroll-calculator`),
+      fetchImpl(`${origin}/tools/push-fold-calculator`),
+    ]);
+    const [hBr, hPf] = await Promise.all([
+      rBr.status === 200 ? rBr.text() : Promise.resolve(''),
+      rPf.status === 200 ? rPf.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rBr.status === 200 &&
+      rPf.status === 200 &&
+      hBr.includes('smarter-schedule-alert-bar') &&
+      hBr.includes('smarter-schedule-embed-box') &&
+      hPf.includes('smarter-schedule-alert-bar') &&
+      hPf.includes('smarter-schedule-embed-box');
+    record(
+      'phase36-calculators-cro-and-embed-live',
+      ok,
+      `bankroll=${hBr.includes('smarter-schedule-alert-bar') && hBr.includes('smarter-schedule-embed-box')} pushFold=${hPf.includes('smarter-schedule-alert-bar') && hPf.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
+  // 113. Phase 37/42 Universal CRO: /features/poker-ai-coach, /learn/most-wsop-bracelets & /es/herramientas-poker render SmarterScheduleAlertBar
+  {
+    const [rFeat, rBrac, rEs] = await Promise.all([
+      fetchImpl(`${origin}/features/poker-ai-coach`),
+      fetchImpl(`${origin}/learn/most-wsop-bracelets`),
+      fetchImpl(`${origin}/es/herramientas-poker`),
+    ]);
+    const [hFeat, hBrac, hEs] = await Promise.all([
+      rFeat.status === 200 ? rFeat.text() : Promise.resolve(''),
+      rBrac.status === 200 ? rBrac.text() : Promise.resolve(''),
+      rEs.status === 200 ? rEs.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rFeat.status === 200 &&
+      rBrac.status === 200 &&
+      rEs.status === 200 &&
+      hFeat.includes('smarter-schedule-alert-bar') &&
+      hBrac.includes('smarter-schedule-alert-bar') &&
+      hEs.includes('smarter-schedule-alert-bar');
+    record(
+      'phase37-42-universal-cro-features-learn-es-live',
+      ok,
+      `feat=${hFeat.includes('smarter-schedule-alert-bar')} brac=${hBrac.includes('smarter-schedule-alert-bar')} es=${hEs.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 114. Phase 39 Daily GTO Spot: /daily-spot returns 200 with Quiz JSON-LD & scenario card
+  {
+    const rSpot = await fetchImpl(`${origin}/daily-spot`);
+    const hSpot = rSpot.status === 200 ? await rSpot.text() : '';
+    const ok =
+      rSpot.status === 200 &&
+      hSpot.includes('daily-gto-spot-card') &&
+      hSpot.includes('"@type":"Quiz"') &&
+      hSpot.includes('smarter-schedule-alert-bar');
+    record(
+      'phase39-daily-gto-spot-live',
+      ok,
+      `status=${rSpot.status} card=${hSpot.includes('daily-gto-spot-card')} quizLd=${hSpot.includes('"@type":"Quiz"')}`,
+    );
+  }
+
+  // 115. Phase 40 B2B Venue Badge: /hub/venues/3041 renders Claim Listing & Free Embed CTA and /tools/embeds renders #poker-room-schedule-badge
+  {
+    const [rVen, rEmb] = await Promise.all([
+      fetchImpl(`${origin}/hub/venues/3041`),
+      fetchImpl(`${origin}/tools/embeds`),
+    ]);
+    const [hVen, hEmb] = await Promise.all([
+      rVen.status === 200 ? rVen.text() : Promise.resolve(''),
+      rEmb.status === 200 ? rEmb.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rVen.status === 200 &&
+      rEmb.status === 200 &&
+      hVen.includes('venue-claim-embed-cta') &&
+      hEmb.includes('poker-room-schedule-badge');
+    record(
+      'phase40-b2b-venue-claim-and-embed-badge-live',
+      ok,
+      `venueCta=${hVen.includes('venue-claim-embed-cta')} embedBadge=${hEmb.includes('poker-room-schedule-badge')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

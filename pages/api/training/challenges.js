@@ -9,7 +9,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -77,20 +77,24 @@ export default async function handler(req, res) {
       if (req.method === 'GET') {
           try {
               // Parallel fetch: definitions and user progress are independent
-              const [definitionResult, historicalResult] = await Promise.all([
-                  supabase
-                      .from('training_challenge_definitions')
-                      .select('id, name, description, challenge_type, target_type, target_value, target_category, diamond_reward, icon, is_active, created_at')
-                      .eq('is_active', true)
-                      .order('challenge_type', { ascending: true })
-                      .limit(100),
-                  supabase
-                      .from('training_user_challenges')
-                      .select('id, user_id, challenge_id, period_key, progress, completed, claimed, created_at, completed_at, claimed_at')
-                      .eq('user_id', userId)
-                      .in('period_key', [periods.weekly, periods.monthly])
-                      .limit(100)
-              ]);
+              const [definitionResult, historicalResult] = await withTrainingQueryTimeout(
+                  Promise.all([
+                      supabase
+                          .from('training_challenge_definitions')
+                          .select('id, name, description, challenge_type, target_type, target_value, target_category, diamond_reward, icon, is_active, created_at')
+                          .eq('is_active', true)
+                          .order('challenge_type', { ascending: true })
+                          .limit(100),
+                      supabase
+                          .from('training_user_challenges')
+                          .select('id, user_id, challenge_id, period_key, progress, completed, claimed, created_at, completed_at, claimed_at')
+                          .eq('user_id', userId)
+                          .in('period_key', [periods.weekly, periods.monthly])
+                          .limit(100)
+                  ]),
+                  6_500,
+                  'TRAINING_CHALLENGES_TIMEOUT',
+              );
               if (definitionResult.error) throw definitionResult.error;
               if (historicalResult.error) throw historicalResult.error;
               const definitions = definitionResult.data || [];
@@ -142,6 +146,9 @@ export default async function handler(req, res) {
               });
 
           } catch (error) {
+              if (error?.code === 'TRAINING_CHALLENGES_TIMEOUT') {
+                  return res.status(503).json({ success: false, code: 'TRAINING_CHALLENGES_TIMEOUT', error: 'Training challenges timed out. Please retry.' });
+              }
               console.warn('[Challenges] Error:', error.message);
               return res.status(500).json({ success: false, error: 'Failed to fetch challenges' });
           }

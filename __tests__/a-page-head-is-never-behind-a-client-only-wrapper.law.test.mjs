@@ -107,11 +107,11 @@ test('the three pages that shipped an empty body now say what they are', () => {
   // the rule is now the thing it was always standing in for: exactly one h1,
   // from whichever source actually renders.
   //
-  // memory-games (/hub/preflop-charts) keeps `as="h1"`. Its body server-renders
-  // and still measures 112 words, because it is an interactive drill with no
-  // catalogue behind it, so the summary remains its only heading.
-  const SUMMARY_IS_THE_H1 = { 'pages/hub/memory-games.js': 'preflop-charts' };
+  // Phase 35 (2026-12-16): memory-games (/hub/preflop-charts) also renders its own
+  // hero <h1> via BankrollImageHeader, so all three keep HubPageSummary at <h2>.
+  const SUMMARY_IS_THE_H1 = {};
   const BODY_BRINGS_ITS_OWN_H1 = {
+    'pages/hub/memory-games.js': 'preflop-charts',
     'pages/hub/news.js': 'news',
     'pages/hub/video-library.js': 'video-library',
   };
@@ -133,10 +133,10 @@ test('the three pages that shipped an empty body now say what they are', () => {
         !src.includes(`<HubPageSummary page="${key}" as="h1"`),
         `${file} renders its own h1, so the summary must not be a second one`,
       );
-      // The reason it renders its own: the body is no longer client-only.
-      assert.match(
-        src,
-        /^import PageTransition from '\.\.\/\.\.\/src\/components\/transitions\/PageTransition';$/m,
+      // The reason it renders its own: the body is no longer client-only (either static import or SSR-enabled dynamic import).
+      assert.ok(
+        /^import PageTransition from '\.\.\/\.\.\/src\/components\/transitions\/PageTransition';$/m.test(src) ||
+          /const PageTransition = dynamic\(\(\) => import\('\.\.\/\.\.\/src\/components\/transitions\/PageTransition'\)\);/.test(src),
         `${file} must server-render its body for that h1 to exist`,
       );
     }
