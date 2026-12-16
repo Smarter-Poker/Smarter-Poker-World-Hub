@@ -455,14 +455,14 @@ function Camera({ group, venue }) {
         {cameras.length > 1 && <video ref={secondary} autoPlay muted playsInline hidden={!second}
           className="absolute right-2 top-2 w-1/3 max-h-40 rounded-lg border border-slate-400 bg-black object-contain" />}
         {visibleFeed && <>
-          <div className="absolute inset-x-0 top-0 flex flex-wrap items-start justify-between gap-2 p-2">
+          <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-2">
             <button className={button + ' !bg-slate-950/85'} aria-pressed={showOverlay} onClick={() => setShowOverlay(v => !v)}>
               {showOverlay ? 'Hide Info' : 'Show Info'}
             </button>
             {state === 'Broadcasting' && <button className={button + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>}
             {state === 'Watching' && canExpand && <button className={button} onClick={expand}>Full Screen</button>}
           </div>
-          {showOverlay && <div className="absolute inset-x-0 bottom-0 bg-slate-950/85 px-3 py-2 text-sm break-words">
+          {showOverlay && <div className="absolute inset-x-0 bottom-0 max-h-[55%] overflow-y-auto bg-slate-950/85 px-3 py-2 text-sm break-words">
             <div className="text-sky-100 font-semibold">{info?.title} · {lag ? lag + 's Delay' : 'Live'}</div>
             {overlay}
           </div>}
