@@ -601,7 +601,9 @@ test('cross-surface wiring contracts across LiveClubFloorPanel, ClubWaitlistModa
   assert.match(socialPage, /<ActiveWaitlistPill/);
 
   const homeNearMe = maskComments(read('pages/hub/home-games/near-me.js'));
-  assert.match(homeNearMe, /Address Revealed After Host Approval/);
+  assert.match(homeNearMe, /Address Access Set By Host/);
+  assert.doesNotMatch(homeNearMe, /Address Revealed After Host Approval/);
+  assert.doesNotMatch(homeNearMe, /\bg\.(?:address\b|location_notes\b)/);
   assert.match(homeNearMe, /\/api\/social\/calendar-ics/);
   assert.match(homeNearMe, /\/hub\/commander\/home-games\//);
 
