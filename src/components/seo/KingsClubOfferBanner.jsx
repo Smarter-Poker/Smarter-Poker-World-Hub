@@ -52,10 +52,8 @@ export default function KingsClubOfferBanner() {
     let cancelled = false;
     const checkOffer = () => {
       const token = readAccessToken();
-      if (!token) {
-        if (!cancelled) setOffer(null);
-        return;
-      }
+      if (!token && !cancelled) setOffer(null);
+      if (!token) return;
       fetch('/api/club-arena/my-pending-chip-offer', {
         headers: { Authorization: `Bearer ${token}` },
       })
