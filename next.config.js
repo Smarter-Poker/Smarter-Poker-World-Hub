@@ -812,12 +812,20 @@ const nextConfig = {
     //
     // `webpackBuildWorker: true` is what Next would choose for us without the
     // custom webpack(). Each compiler's worker exits when it finishes, so the
-    // main process stays at ~2.4 GB and the tree peaks at ~5.3 GB in compile
-    // (main + #3299, warm cache): 8,212 MB -> 5,345 MB, compile 67 s -> 106 s.
-    // `webpackMemoryOptimizations` was measured too and left OFF: a further
-    // 143 MB (5,202 MB) for another 56 s of compile on every deployment.
-    // Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
+    // main process stays at ~2.4 GB.
+    //
+    // `webpackMemoryOptimizations: true` (enabled 2026-12-16 after 3x Vercel
+    // OOM SIGKILLs on 2026-12-15: dpl_5BXmYgzDnQGTpX7bMoem4Yq4WWi1,
+    // dpl_Dc3Vx9Y1gCW53KuUwEun6qtmnNRU, dpl_DBaWv1kK3FiLMuAHnh6HsBvwXg1G):
+    // Between Nov 28 (1,094 static pages, 4,945 MB PSS) and Dec 16 (1,177
+    // static pages), PR #4200 Vercel Build Parity measured the client webpack
+    // worker alone at 5,424 MB RSS (5,543 MB tree PSS), which tipped warm
+    // 1.29 GB cached builds past Vercel's 8,192 MB Standard Build Machine
+    // limit. Turning on webpackMemoryOptimizations bounds webpack pack-cache
+    // retention (maxMemoryGenerations: 1) and module-graph memory inside the
+    // client worker. Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
     webpackBuildWorker: true,
+    webpackMemoryOptimizations: true,
     // instrumentationHook removed — no longer an experimental key in Next.js 16.
     // instrumentation.js is loaded by default; the old flag is ignored (causes
     // "Unrecognized key" build warning). No replacement needed.

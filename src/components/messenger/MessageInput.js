@@ -466,7 +466,7 @@ export function MessageInput({
             )}
 
             {uploading && (
-                <div data-upload-progress role="status" style={{
+                <div key="uploading-banner" data-upload-progress role="status" style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
@@ -513,7 +513,7 @@ export function MessageInput({
             )}
 
             {pendingMedia && !uploading && (
-                <div data-attachment-preview style={{
+                <div key="attachment-preview" data-attachment-preview style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
@@ -536,6 +536,7 @@ export function MessageInput({
                     }}>
                         {pendingMedia.kind === 'video' ? (
                             <video
+                                key="video-preview"
                                 src={pendingMedia.previewUrl}
                                 muted
                                 playsInline
@@ -544,6 +545,7 @@ export function MessageInput({
                             />
                         ) : (
                             <img
+                                key="image-preview"
                                 src={pendingMedia.previewUrl}
                                 alt="Attachment Preview"
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

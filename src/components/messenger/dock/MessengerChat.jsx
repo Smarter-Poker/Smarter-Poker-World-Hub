@@ -45,7 +45,7 @@ function DockMediaView({ media, dimensions = null, replyQuote }) {
             {forwardedEl}
             <a className="dock-media-fallback" href={media.url} target="_blank" rel="noopener noreferrer">
                 <span aria-hidden="true">📎</span>
-                <span>{media.kind === 'video' ? 'Video' : 'Photo'} · Tap To Open</span>
+                <span>{`${media.kind === 'video' ? 'Video' : 'Photo'} · Tap To Open`}</span>
             </a>
             {captionEl}
         </>;
