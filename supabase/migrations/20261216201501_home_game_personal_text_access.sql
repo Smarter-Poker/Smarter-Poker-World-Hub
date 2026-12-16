@@ -4,7 +4,7 @@
 BEGIN;
 DO $pre$
 BEGIN
- IF to_regclass('smarter_private.home_host_text_permissions') IS NULL OR
+ IF to_regclass('public.home_host_text_permissions') IS NULL OR
     EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='hg_personal_text')
  THEN RAISE EXCEPTION 'pre-flight failed: personal text access'; END IF;
 END $pre$;
@@ -25,7 +25,7 @@ BEGIN
     PERFORM 1 FROM public.commander_home_members WHERE group_id=p_group_id AND user_id=viewer FOR UPDATE;
   END IF;
   IF p_action='revoke' THEN
-    DELETE FROM smarter_private.home_host_text_permissions t USING public.commander_home_members m
+    DELETE FROM public.home_host_text_permissions t USING public.commander_home_members m
      WHERE m.id=t.member_id AND m.group_id=p_group_id AND m.user_id=viewer;
     RETURN jsonb_build_object('enabled',false);
   END IF;
@@ -53,7 +53,7 @@ BEGIN
         ELSE 'eligible'
       END AS eligibility
     FROM public.commander_home_members m JOIN public.profiles p ON p.id=m.user_id
-    LEFT JOIN smarter_private.home_host_text_permissions t ON t.member_id=m.id
+    LEFT JOIN public.home_host_text_permissions t ON t.member_id=m.id
     WHERE m.group_id=p_group_id AND m.status='approved' AND m.user_id<>host
       AND (CASE WHEN p_action='number' THEN m.id=p_member_id
                 WHEN p_action='roster' THEN t.member_id IS NOT NULL ELSE m.user_id=viewer END)
@@ -66,7 +66,7 @@ BEGIN
       IF person.eligibility<>'eligible' OR p_binding IS DISTINCT FROM encode(person.fingerprint,'hex') THEN
         RAISE EXCEPTION 'CHECK_TEXT_SETTINGS';
       END IF;
-      INSERT INTO smarter_private.home_host_text_permissions(member_id,binding)
+      INSERT INTO public.home_host_text_permissions(member_id,binding)
         VALUES(person.id,person.fingerprint)
         ON CONFLICT (member_id) DO UPDATE SET binding=excluded.binding,granted_at=now();
       RETURN jsonb_build_object('enabled',true);
@@ -86,7 +86,7 @@ DO $post$
 BEGIN
  IF has_function_privilege('anon','public.hg_personal_text(uuid,text,uuid,text)','EXECUTE')
  OR NOT has_function_privilege('authenticated','public.hg_personal_text(uuid,text,uuid,text)','EXECUTE')
- OR has_table_privilege('authenticated','smarter_private.home_host_text_permissions','SELECT')
+ OR has_table_privilege('authenticated','public.home_host_text_permissions','SELECT')
  OR NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='hg_retire_personal_text' AND tgrelid='public.commander_home_members'::regclass)
  THEN RAISE EXCEPTION 'post-apply assertion failed: personal text access'; END IF;
 END $post$;
