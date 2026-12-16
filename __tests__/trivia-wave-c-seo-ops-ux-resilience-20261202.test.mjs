@@ -100,7 +100,7 @@ test('C2: playerLedgerModel computes Nightly career scorecard, unified chronolog
         },
         {
             settledAt: '2026-11-28T19:00:00Z',
-            opponent: { isHorse: true, displayName: 'Horse99' },
+            opponent: { isHorse: true, displayName: 'River Lane' },
             outcome: 'loss',
             stake: 25,
             payout: 0,
@@ -124,7 +124,7 @@ test('C2: playerLedgerModel computes Nightly career scorecard, unified chronolog
     assert.equal(ledger[0].net, 45);
     assert.equal(ledger[1].kind, 'nightly');
     assert.equal(ledger[1].outcomeLabel, 'Champion (1st)');
-    assert.equal(ledger[4].outcomeLabel, 'Lost Vs Player');
+    assert.equal(ledger[4].outcomeLabel, 'Lost Vs River Lane');
 
     const copyText = formatLedgerSummaryForCopy(ledger, career);
     assert.match(copyText, /Nightly Career: 3 Events \| 1 Titles \| 2 Cashes/);

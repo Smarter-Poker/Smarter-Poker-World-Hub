@@ -1,3 +1,4 @@
+import { opponentDisplayName } from '../../../src/lib/trivia/opponentLabel.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -15,8 +16,7 @@ function serviceClient() {
 }
 
 export function resolveOgPlayerLabel(profile) {
-    if (profile?.is_horse === true) return 'Player';
-    return String(profile?.display_name || profile?.username || 'Smarter.Poker Player').trim() || 'Smarter.Poker Player';
+    return opponentDisplayName({ display_name: profile?.display_name?.trim() || profile?.username });
 }
 
 function sendSvg(res, svg, cacheHeader = 'public, max-age=300, s-maxage=300') {
@@ -95,7 +95,7 @@ export default async function handler(req, res) {
                     session.user_id
                         ? client
                             .from('profiles')
-                            .select('display_name, username, is_horse')
+                            .select('display_name, username')
                             .eq('id', session.user_id)
                             .maybeSingle()
                         : Promise.resolve({ data: null }),
@@ -175,13 +175,11 @@ export default async function handler(req, res) {
                     return res.status(404).json({ success: false, error: 'verified_result_not_found' });
                 }
 
-                let playerLabel = entry.participant_kind === 'horse'
-                    ? 'Player'
-                    : (String(entry.display_name || '').trim() || 'Smarter.Poker Finalist');
-                if (entry.participant_kind !== 'horse' && entry.participant_id) {
+                let playerLabel = opponentDisplayName(entry, 'Smarter.Poker Finalist');
+                if (entry.participant_id) {
                     const { data: profile } = await client
                         .from('profiles')
-                        .select('display_name, username, is_horse')
+                        .select('display_name, username')
                         .eq('id', entry.participant_id)
                         .maybeSingle();
                     if (profile) playerLabel = resolveOgPlayerLabel(profile);
@@ -246,7 +244,7 @@ export default async function handler(req, res) {
             if (featuredPlayerId) {
                 const { data: profile } = await client
                     .from('profiles')
-                    .select('display_name, username, is_horse')
+                    .select('display_name, username')
                     .eq('id', featuredPlayerId)
                     .maybeSingle();
                 playerLabel = resolveOgPlayerLabel(profile);

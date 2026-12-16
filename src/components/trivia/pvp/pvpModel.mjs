@@ -747,9 +747,7 @@ export function computePvpEloDelta({ preMatchRating = null, postMatchRating = nu
 export function formatPvpSupportReceipt({ match = null, result = null } = {}) {
     if (!result || typeof result !== 'object') return '';
     const opponent = match?.opponent || result?.opponent || null;
-    const opponentLabel = isPvpHorseOpponent({ opponent })
-        ? 'Player'
-        : opponentDisplayName(opponent, 'Player');
+    const opponentLabel = opponentDisplayName(opponent, 'Player');
     const lines = [
         'Smarter.Poker 1v1 Trivia Receipt',
         `Outcome: ${pvpOutcomeLabel(result)} Vs ${opponentLabel}`,

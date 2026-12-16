@@ -1,3 +1,4 @@
+import { opponentDisplayName } from './opponentLabel.mjs';
 /**
  * Pure, browser-safe projection for the Phase 7 competitive lobby briefing.
  *
@@ -162,10 +163,8 @@ export function sanitizePvpResume(raw) {
         stake: safeInteger(matchRaw.stake),
         opponent: opponentRaw ? {
             kind: isHorse ? 'horse' : 'human',
-            label: isHorse ? 'House Player' : 'Player',
-            displayName: isHorse
-                ? 'House Player'
-                : (safeString(opponentRaw.displayName, 80) || 'Player'),
+            label: 'Player',
+            displayName: opponentDisplayName({ displayName: safeString(opponentRaw.displayName, 80) }),
         } : null,
     } : null;
 

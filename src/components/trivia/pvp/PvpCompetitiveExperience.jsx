@@ -852,7 +852,7 @@ function PvpHistory({ history, loading, error, onPage, onRetry, onRematch = null
                         {items.map((item, index) => {
                             const itemNumber = offset + index + 1;
                             const isHorse = isPvpHorseOpponent(item);
-                            const opponentLabel = isHorse ? 'Player' : opponentDisplayName(item.opponent);
+                            const opponentLabel = opponentDisplayName(item.opponent);
                             const opponentKey = !isHorse ? resolvePvpOpponentKey(item) : null;
                             const h2h = opponentKey ? computeHeadToHeadSeries(items, opponentKey) : null;
                             return (
@@ -2689,7 +2689,7 @@ export default function PvpCompetitiveExperience({
                     <PvpOpponentScoutingStrip match={match} historyItems={history?.items} rivalryCards={rivalryCards} />
                     <dl className="trivia-pvp-data">
                         <DataRow label="You Locked" value={`${formatDiamonds(match?.me?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
-                        <DataRow label={`${displayOpponent(match)} Locked`} value={`${formatDiamonds(match?.opponent?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
+                        <DataRow label={<><span data-preserve-case="true" data-pvp-opponent-name="playing">{displayOpponent(match)}</span> Locked</>} value={`${formatDiamonds(match?.opponent?.answered)} Of ${formatDiamonds(match?.questionCount)}`} />
                         <DataRow label="Stake" value={`${formatDiamonds(match?.stake)} Diamonds`} ink="blue" />
                     </dl>
                     <p className="trivia-pvp-fine-print">Correct Answers Stay Sealed Until Settlement.</p>
@@ -2802,7 +2802,7 @@ export default function PvpCompetitiveExperience({
                             {settledEloDelta ? <PvpEloDeltaCard eloDelta={settledEloDelta} /> : null}
                             <dl className="trivia-pvp-data">
                                 <DataRow label="Your Score" value={formatDiamonds(result.myCorrect)} />
-                                <DataRow label={`${displayOpponent(match)} Score`} value={formatDiamonds(result.opponentCorrect)} />
+                                <DataRow label={<><span data-preserve-case="true" data-pvp-opponent-name="result">{displayOpponent(match)}</span> Score</>} value={formatDiamonds(result.opponentCorrect)} />
                                 <DataRow label="Stake" value={`${formatDiamonds(result.stake)} Diamonds`} ink="blue" />
                                 <DataRow label="Pot" value={`${formatDiamonds(result.pot)} Diamonds`} />
                                 <DataRow label="Rake" value={`${formatDiamonds(result.rake)} Diamonds`} />

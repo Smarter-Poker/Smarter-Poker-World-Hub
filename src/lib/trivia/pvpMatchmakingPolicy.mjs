@@ -1,3 +1,4 @@
+import { opponentDisplayName } from './opponentLabel.mjs';
 /**
  * Trivia PvP v2 (Phase 5) transport policy.
  *
@@ -112,11 +113,8 @@ function sanitizeMatch(m) {
         opponent: {
             kind: isHorse ? 'horse' : 'human',
             isHorse,
-            // Every House Player is disclosed, whatever the database sent.
-            label: isHorse ? 'House Player' : 'Player',
-            // The database still labels this seat with its legacy literal; a
-            // player never sees the word (owner law, 2026-12-02).
-            displayName: (/horse/i.test(str(o.display_name) || '') ? '' : str(o.display_name)) || (isHorse ? 'House Player' : 'Player'),
+            label: 'Player',
+            displayName: opponentDisplayName({ display_name: str(o.display_name) }),
             avatarUrl: str(o.avatar_url),
             answered: int(o.answered) ?? 0,
             finished: bool(o.finished),
@@ -160,8 +158,8 @@ function sanitizeHistoryItem(value) {
         opponent: {
             kind: isHorse ? 'horse' : 'human',
             isHorse,
-            label: isHorse ? 'House Player' : 'Player',
-            displayName: isHorse ? 'House Player' : (str(opponent.display_name) || 'Player'),
+            label: 'Player',
+            displayName: opponentDisplayName({ display_name: str(opponent.display_name) }),
         },
         outcome: str(value.outcome),
         decision: str(value.decision),
