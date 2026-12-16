@@ -44,3 +44,39 @@ for (const worker of ['worker/index.js', 'public/push/sw.js']) {
         assert.match(src, /const actionUrl = event\.action && actionUrls \? actionUrls\[event\.action\] : null;/);
     });
 }
+
+test('Home Game actions preserve one exact event and cannot submit an RSVP on tap', async () => {
+    const { homeGamePushActions } = await import('../src/lib/push/push-actions.mjs');
+    const base = '/hub/home-games/friday-game?lineupEvent=' + PLAYER;
+    const row = {event:'home_game_new',url:base+'#lineup'};
+    const result = homeGamePushActions(row);
+    assert.deepEqual(result.actionUrls,{yes:base+'&rsvpAction=yes#lineup',seat:base+'&rsvpAction=seat#lineup'});
+    assert.equal(homeGamePushActions({...row,event:'home_game_seat'}).actions.length,1);
+    for (const url of ['//other.example'+row.url,base+'&redirect=other#lineup',base+'#other']) {
+        assert.equal(homeGamePushActions({...row,url}),null);
+    }
+    assert.equal(homeGamePushActions({...row,tag:'digest:games'}),null);
+});
+
+test('targeted Home Game messages keep the request key through a timeout and never widen the audience', async () => {
+    const { sendAnnouncement } = await import('../src/components/home-games/sendAnnouncement.mjs');
+    const calls = [];
+    const client = {rpc: async (name, args) => {
+        calls.push([name,args]);
+        if (calls.length===1) throw new Error('unknown');
+        return {data:{success:true,total:1,members_notified:1,followers_notified:0}};
+    }};
+    const draft = {client,token:'test',groupId:CLUB,gameId:PLAYER,audience:'table',push:true,message:' Hello '};
+    const state = {};
+    await assert.rejects(sendAnnouncement(draft,state),/audience/);
+    assert.equal(calls.length,0);
+    draft.tableId=CLUB;
+    await assert.rejects(sendAnnouncement(draft,state),/unconfirmed/);
+    assert.equal((await sendAnnouncement(draft,state)).total,1);
+    assert.deepEqual(calls[0],calls[1]);
+    assert.equal(calls[0][0],'hg_target_announcement');
+    assert.equal(calls[0][1].p_table,CLUB);
+    await sendAnnouncement({...draft,audience:'unanswered'},state);
+    assert.equal(calls[2][1].p_table,null);
+    assert.notEqual(calls[2][1].p_request,calls[0][1].p_request);
+});

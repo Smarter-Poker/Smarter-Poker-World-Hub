@@ -3,26 +3,48 @@ import { toast } from 'react-hot-toast';
 import { getAccessToken } from '../../lib/authUtils';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { supabase } from '../../lib/supabase';
+import { AlertDialog, AlertSwitch, alertControl, audiences } from './HomeAlertPreferences';
+import styles from './HomeAlertPreferences.module.css';
 import { composeText, personalText, sendAnnouncement } from './sendAnnouncement.mjs';
 
 export default function HomeAnnouncement({ groupId, onClose }) {
   const [texting, setTexting] = useState(false);
   const [audience, setAudience] = useState('members');
   const [message, setMessage] = useState('');
-  const [push, setPush] = useState(false);
+  const [push, setPush] = useState(true);
+  const [mode,setMode] = useState('');
+  const [events,setEvents] = useState(null);
+  const [gameId,setGameId] = useState('');
+  const [tableId,setTableId] = useState('');
+  const [load,setLoad] = useState(0);
+  const targeted = !['members','followers','both'].includes(audience);
+  const game = events?.find(event => event.id===gameId);
+  const tableRequired = audience==='table';
+  const ready = !targeted || (game && (!tableRequired || game.openTables.some(t => t.id===tableId)));
+  useEffect(() => {
+    if (!targeted) return;
+    let current = true;
+    setEvents(null);
+    alertControl(groupId,'events').then(rows => {
+      if (current) setEvents(rows);
+    }).catch(() => {
+      if (current) {setEvents([]); setError('Could Not Load Games. Check Your Access.');}
+    });
+    return () => {current=false;};
+  },[targeted,groupId,load]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const attempt = useRef({});
 
   async function send() {
-    if (!message.trim() || sending.current) return;
+    if (!ready || !message.trim() || sending.current) return;
     sending.current = true;
     setBusy(true);
     setError('');
     try {
       const token = await getAccessToken();
-      const receipt = await sendAnnouncement({ groupId, token, audience, push, message }, attempt.current);
+      const receipt = await sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, client:supabase }, attempt.current);
       toast.success(`In-App Notifications Created For ${receipt.members_notified} Members And ${receipt.followers_notified} Followers.${push ? ' Push Requested Where Enabled.' : ''}`);
       onClose();
     } catch (err) {
@@ -33,6 +55,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
     }
   }
 
+  if (mode) return <AlertDialog key={mode} mode={mode} groupId={groupId} onClose={() => setMode('')} />;
   if (texting) return <PersonalTextDialog groupId={groupId} initial={message} onClose={onClose} onBack={() => setTexting(false)} />;
 
   return (
@@ -43,29 +66,41 @@ export default function HomeAnnouncement({ groupId, onClose }) {
       message="Only Players Who Allow Announcements Receive Updates. Keep Private Directions And Gate Codes Out Of Broadcasts."
       confirmLabel="Send Announcement"
       busy={busy}
-      confirmDisabled={!message.trim()}
+      confirmDisabled={!message.trim() || !ready}
       onConfirm={send}
       onClose={() => { if (!sending.current) onClose(); }}
     >
-      <fieldset disabled={busy} className="min-w-0 grid gap-3">
-        <button type="button" className="min-h-11 rounded-lg border border-slate-500 text-sky-200"
-          onClick={() => setTexting(true)}>Text One Player (SMS)</button>
+      <fieldset disabled={busy} className={styles.panel}>
         <label>Audience
-          <select className="w-full min-h-11" value={audience} onChange={e => setAudience(e.target.value)}>
-            <option value="members">Approved Members</option>
-            <option value="followers">Followers</option>
-            <option value="both">Members And Followers</option>
+          <select value={audience} onChange={e => {setAudience(e.target.value);setError('');setTableId('');}}>
+            {Object.entries(audiences).map(([id,label]) => <option value={id} key={id}>{label}</option>)}
           </select>
         </label>
+        {targeted && (!events ? <p role="status">Loading Games...</p> : !events.length ?
+          <button type="button" onClick={() => {setError('');setLoad(n => n+1);}}>No Games Found. Refresh</button> : <>
+          <label>Game
+            <select value={gameId} onChange={e => {setGameId(e.target.value);setTableId('');}}>
+              <option value="">Choose A Game</option>
+              {events.map(g => <option key={g.id} value={g.id}>{g.title || 'Game'} · {g.date} {g.time?.slice(0,5)}</option>)}
+            </select>
+          </label>
+          {tableRequired && game && <label>Table
+            <select value={tableId} onChange={e => setTableId(e.target.value)}>
+              <option value="">{game.openTables.length ? 'Choose A Table' : 'No Open Tables'}</option>
+              {game.openTables.map(t => <option key={t.id} value={t.id}>Table {t.number}</option>)}
+            </select>
+          </label>}
+        </>)}
         <label>Announcement
           <textarea className="w-full" value={message} onChange={e => setMessage(e.target.value)}
             maxLength={2000} placeholder="Share A Game Update..." />
         </label>
         <div className="text-right text-xs text-[#9FB3C8]">{message.length} / 2000</div>
-        <label className="flex items-center gap-2 min-h-11">
-          <input type="checkbox" checked={push} onChange={e => setPush(e.target.checked)} />
-          Also Request Push Notifications On Enabled Devices
-        </label>
+        <AlertSwitch label="Push On Enabled Devices" enabled={push} onChange={setPush} />
+        <button type="button" onClick={() => setMode('host')}>Automatic Alerts</button>
+        <button type="button" onClick={() => setMode('report')}>Delivery Report</button>
+        <button type="button" onClick={() => setMode('player')}>My Game Alerts</button>
+        <button type="button" onClick={() => setTexting(true)}>Text One Player (SMS)</button>
         {error && <p role="alert">{error}</p>}
       </fieldset>
     </CasinoActionDialog>

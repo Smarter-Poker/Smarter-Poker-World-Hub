@@ -1495,6 +1495,42 @@
       "sha256": "d111614041f1d484fecf7301e56d7494a6fc8adde0791258493533db203d8d82",
       "installedVersion": "20261216202507",
       "installedName": "home_game_text_deny_service"
+    },
+    {
+      "path": "supabase/migrations/20261216211400_home_game_night_community.sql",
+      "sha256": "e4c0f98ac199d638d90a9c553bc701efe0bb55567abc46708cc1eb20b08effbb",
+      "installedVersion": "20261216211514",
+      "installedName": "home_game_night_community"
+    },
+    {
+      "path": "supabase/migrations/20261216211200_home_game_seat_queue.sql",
+      "sha256": "70b6bb92cd6e85406eafe567e3571e250f114478a617d9fe7638b1c764813a98",
+      "installedVersion": "20261216211653",
+      "installedName": "home_game_seat_queue"
+    },
+    {
+      "path": "supabase/migrations/20261216211201_home_game_lineup_projection.sql",
+      "sha256": "aef84be5448700ac21fd4c480efc890ab4be85b904369276953866897242fd59",
+      "installedVersion": "20261216211659",
+      "installedName": "home_game_lineup_projection"
+    },
+    {
+      "path": "supabase/migrations/20261216213000_home_game_alerts.sql",
+      "sha256": "6557ec8159d24a639f5d0523ccf38f7230719c77d35aac5150324d3e16312c90",
+      "installedVersion": "20261216212006",
+      "installedName": "home_game_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261216213500_home_game_night_room_clock.sql",
+      "sha256": "47373cdac674d09026062e51a112bcdbebde62c86060fc9695b200ea46e0a612",
+      "installedVersion": "20261216212416",
+      "installedName": "home_game_night_room_clock"
+    },
+    {
+      "path": "supabase/migrations/20261216212400_home_game_seat_timezone.sql",
+      "sha256": "d736b4ec4dc3103d78e971a3aba2010db91b28b5647755ed5a2d6ebc13e9e006",
+      "installedVersion": "20261216212439",
+      "installedName": "home_game_seat_timezone"
     }
   ]
 }

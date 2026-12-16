@@ -45,6 +45,8 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 // the kit does not paint is printed as a text label instead.
 import { hubCollectionSchema } from '../../../src/lib/seo/hubPageSchema';
 import { createClient } from '@supabase/supabase-js';
+import { listingFields, useNightDirectory, NightBadges } from '../../../src/components/home-games/NightDirectory';
+import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../../src/lib/authUtils';
 import { safeImageUrl } from '../../../src/lib/security/imageHosts.js';
 import {
@@ -190,6 +192,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   const [error, setError]     = useState(null);
   const [coords, setCoords]   = useState(null);     // { lat, lng }
   const [groups, setGroups]   = useState([]);
+  const { user } = useAvatar();
+  const night = useNightDirectory(groups, user?.id);
   const [radius, setRadius]   = useState(50);
 
   // Which search the results on screen belong to. Geolocation used to be a
@@ -256,7 +260,8 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'discover failed');
       if (seq !== searchSeqRef.current) return; // superseded by a newer search
-      setGroups(json.groups || []);
+      setGroups((json.groups || []).map(row => ({ ...row, ...listingFields(row),
+        default_game_type: row.next_game_type || row.default_game_type, default_stakes: row.next_game_stakes || row.default_stakes })));
       setStatus('ready');
     } catch (e) {
       if (e?.name === 'AbortError' || seq !== searchSeqRef.current) return;
@@ -596,7 +601,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
         {status === 'ready' && groups.length > 0 && (
           <div className="space-y-3">
             <p className="pnc-label">
-              {groups.length} {groups.length === 1 ? 'Game' : 'Games'} Found
+              {night.matches.length} {night.matches.length === 1 ? 'Game' : 'Games'} Found
               {isNearbyMode
                 ? ` Within ${radius} Miles`
                 : (manualCity || manualState
@@ -604,13 +609,15 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                   : '')}
             </p>
 
+            {night.controls}
             <div className="grid sm:grid-cols-2 gap-4">
-              {groups.map((g) => {
-                const maxSeats = Number(g.next_game_max_players || g.max_players || 9);
+              {night.matches.map(game => {
+                const g = game.row;
+                const maxSeats = Number(g.next_game_max_players || g.max_players || 0);
                 const seatsLeft = g.next_game_seats_left != null ? Number(g.next_game_seats_left) : null;
                 const rsvpTaken = g.next_game_rsvp_yes != null
                   ? Number(g.next_game_rsvp_yes)
-                  : (seatsLeft != null ? Math.max(0, maxSeats - seatsLeft) : null);
+                  : (maxSeats && seatsLeft != null ? Math.max(0, maxSeats - seatsLeft) : null);
                 const icsParams = new URLSearchParams({
                   type: 'home_game',
                   id: String(g.next_game_id || g.id || ''),
@@ -684,6 +691,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                           </div>
                         )}
                       </Link>
+                      <NightBadges game={game} compact onCamera={url => window.location.assign(url)} />
 
                       <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                         <span
@@ -697,7 +705,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
                             color: '#38BDF8',
                           }}
                         >
-                          Address Revealed After Host Approval
+                          Address Access Set By Host
                         </span>
                         <Link
                           href={`/hub/commander/home-games/${encodeURIComponent(String(g.id))}`}

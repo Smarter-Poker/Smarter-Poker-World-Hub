@@ -87,5 +87,83 @@ test('pending public membership preserves authoritative owner integrity on Postg
     caller(pending,`BEGIN; CREATE TEMP TABLE commander_home_groups(id uuid,owner_id uuid); CREATE TEMP TABLE commander_home_members(group_id uuid,user_id uuid,role text); UPDATE public.commander_home_members SET status='pending' WHERE user_id='${pending}'; COMMIT;`);
     assert.equal(query(`SELECT user_id FROM commander_home_members WHERE role='owner';`),owner);
     assert.throws(apply,/catalog contract drifted/,'postimage refuses migration replay');
+    // Keep the same ownership and RLS protections in force for the member dashboard.
+    const nightFile = join(root,'supabase/migrations/20261216211400_home_game_night_community.sql');
+    const legacy = name => 'CREATE OR REPLACE FUNCTION public.' + name + '(' +
+      snapshot.split('CREATE OR REPLACE FUNCTION public.' + name + '(')[1].split('$function$').slice(0,2).join('$function$') + '$function$;';
+    query(`
+      ALTER TABLE commander_home_members ADD id uuid DEFAULT gen_random_uuid(), ADD joined_at timestamptz DEFAULT now();
+      ALTER TABLE commander_home_groups ADD is_active boolean DEFAULT true, ADD created_at timestamptz DEFAULT now(),
+        ADD last_activity_at timestamptz, ADD visibility_override_until timestamptz, ADD updated_at timestamptz, ADD name text;
+      CREATE TABLE commander_home_polls(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_id uuid,created_by uuid,question text,options jsonb,
+         is_closed boolean DEFAULT false,closes_at timestamptz,poll_type text,created_at timestamptz DEFAULT now());
+      CREATE TABLE commander_home_poll_votes(poll_id uuid,user_id uuid,option_ids text[],updated_at timestamptz,PRIMARY KEY(poll_id,user_id));
+      CREATE TABLE commander_home_posts(id uuid DEFAULT gen_random_uuid(),group_id uuid,author_id uuid,content text,post_type text,visible_to text,
+         image_urls text[],video_url text,is_pinned boolean,is_hidden boolean,is_published boolean,likes_count int,created_at timestamptz DEFAULT now());
+      CREATE TABLE commander_home_post_likes(post_id uuid,user_id uuid);
+      CREATE TABLE commander_home_post_comments(id uuid,post_id uuid,author_id uuid,content text,is_hidden boolean,created_at timestamptz);
+      CREATE TABLE commander_home_games(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_id uuid,status text,scheduled_date date DEFAULT current_date,
+         title text,game_type text,stakes text,start_time time,timezone text,food_drinks text,special_rules text,min_players int,allow_guests boolean,guest_limit int);
+      CREATE TABLE commander_home_game_tables(id uuid,game_id uuid,status text,started_at timestamptz);
+      CREATE TABLE commander_home_rsvps(user_id uuid,game_id uuid,checked_in_at timestamptz);
+      CREATE TABLE commander_home_seat_reservations(user_id uuid,table_id uuid,is_guest boolean,status text,show_to_followers boolean);
+      CREATE TABLE friendships(user_id uuid,friend_id uuid,status text);
+      CREATE TABLE social_pages(id uuid,linked_entity_type text,linked_entity_id text,is_public boolean);
+      CREATE TABLE social_page_followers(page_id uuid,user_id uuid,status text);
+      CREATE TABLE commander_home_audit_log(group_id uuid,actor_id uuid,target_type text,target_id uuid,action text,metadata jsonb);
+      CREATE TABLE home_host_text_permissions(member_id uuid);
+      CREATE FUNCTION fn_hg_caller_display_name(uuid) RETURNS text LANGUAGE sql AS $$SELECT 'Player'::text$$;
+      CREATE FUNCTION fn_try_consume_home_rate_limit(uuid,text,int,int) RETURNS boolean LANGUAGE sql AS $$SELECT true$$;
+      ${['create_home_group_poll','vote_home_group_poll','create_home_group_post','transfer_home_group_ownership'].map(legacy).join('\n')}`);
+    execFileSync(tool('psql'),[...args,'-f',nightFile],{stdio:'pipe'});
+    query("ALTER TABLE commander_home_groups ADD timezone text DEFAULT 'America/Los_Angeles'");
+    const clockFile=join(root,'supabase/migrations/20261216213500_home_game_night_room_clock.sql');
+    execFileSync(tool('psql'),[...args,'-f',clockFile],{stdio:'pipe'});
+    assert.throws(()=>execFileSync(tool('psql'),[...args,'-f',clockFile],{stdio:'pipe'}),/community read or write drift/);
+    const night = (who, action='read', payload={})=>JSON.parse(caller(who,`SELECT hg_night('${group}','${action}','${JSON.stringify(payload)}')`)||'null');
+    const directory = who=>JSON.parse(caller(who,`SELECT hg_night_directory(ARRAY['${group}']::uuid[])`));
+    assert.throws(()=>query(`SET ROLE anon; SELECT hg_night('${group}')`),/permission denied/);
+    assert.equal(night(pending),null);
+    assert.throws(()=>night(stranger,'post',{body:'No'}),/MEMBERS_ONLY/);
+    query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
+    assert.equal(night(pending).people.length,2);
+    assert(!JSON.stringify(night(pending)).includes(owner));
+    query(`INSERT INTO commander_home_games(group_id,status,scheduled_date) VALUES ('${group}','scheduled',current_date+1)`);
+    assert.equal(night(pending).upcoming[0].timezone,'America/Los_Angeles');
+    query("UPDATE commander_home_games SET timezone='America/New_York'");
+    assert.equal(night(pending).upcoming[0].timezone,'America/New_York');
+    const poll={body:'When?',options:['Friday','Saturday']};
+    assert.throws(()=>night(pending,'poll',poll),/INVALID_POLL/);
+    assert.throws(()=>night(owner,'poll',{...poll,options:['Fri','fri']}),/INVALID_POLL/);
+    const id=night(owner,'poll',poll).poll_id;
+    night(owner,'poll',poll);
+    assert.equal(night(owner).polls.length,1);
+    assert.throws(()=>night(pending,'vote',{id,choice:'99'}),/INVALID_CHOICE/);
+    night(pending,'vote',{id,choice:'1'});
+    night(pending,'vote',{id,choice:'2'});
+    assert.deepEqual(night(pending).polls[0].options.map(o=>o.votes),[0,1]);
+    night(owner,'close',{id});
+    assert.throws(()=>night(pending,'vote',{id,choice:'1'}),/POLL_CLOSED/);
+    const post={body:'I can bring food'};
+    night(pending,'post',post);night(pending,'post',post);
+    assert.equal(night(owner).posts.length,1);
+    assert.throws(()=>night(pending,'pin',{id:night(owner).posts[0].id,on:true}),/STAFF_ONLY/);
+    query(`INSERT INTO commander_home_games(group_id,status) VALUES('${group}','in_progress');
+      INSERT INTO commander_home_game_tables SELECT '${group}',id,'running',now() FROM commander_home_games;
+      INSERT INTO commander_home_seat_reservations VALUES ('${pending}','${group}',false,'seated',false);
+      INSERT INTO friendships VALUES ('${owner}','${pending}','accepted'),('${stranger}','${pending}','accepted');`);
+    assert.deepEqual(directory(owner)[group],{live:true,friends:1});
+    assert.equal(directory(stranger)[group].friends,0);
+    query(`UPDATE commander_home_groups SET is_private=true; UPDATE commander_home_members SET role='admin' WHERE user_id='${pending}'`);
+    assert.deepEqual(directory(stranger),{});
+    assert.throws(()=>night(owner,'post',{body:'Private',photo:'https://example.org/photo'}),/INVALID_IMAGE/);
+    const handoff={id:pending,confirm:pending};
+    assert.throws(()=>night(owner,'transfer',handoff),/CONFIRM_AFTER_GAME/);
+    query("UPDATE commander_home_games SET status='completed'; INSERT INTO home_host_text_permissions SELECT id FROM commander_home_members");
+    assert.throws(()=>night(owner,'transfer',{id:pending}),/CONFIRM_AFTER_GAME/);
+    assert.equal(night(owner,'transfer',handoff).success,true);
+    assert.equal(night(pending).owner,true);
+    assert.equal(night(owner).owner,false);
+    assert.equal(query('SELECT count(*) FROM home_host_text_permissions'),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

@@ -1,3 +1,4 @@
+import HomeCommunity from '../../../../../src/components/home-games/HomeCommunity';
 import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
 /**
  * Home Game Group Management Page
@@ -18,7 +19,7 @@ function makeIdemKey() {
 }
 import { ArrowLeft, Users, Calendar, Plus, Settings, UserMinus, Clock, DollarSign, Trash2, Loader2, X, Check, Wallet, ArrowUpRight, ArrowDownLeft, RefreshCw, AlertCircle, Heart, Megaphone, MessageSquare, Trophy } from 'lucide-react';
 import RSVPManager from '../../../../../src/components/commander/home-games/RSVPManager';
-import HomeGamesSeatReservation from '../../../../../src/components/home-games/HomeGamesSeatReservation';
+import HomeGameLineup from '../../../../../src/components/home-games/HomeGameLineup';
 import HostRosterPickerModal from '../../../../../src/components/home-games/HostRosterPickerModal';
 import HostCreateTableModal from '../../../../../src/components/home-games/HostCreateTableModal';
 import TournamentList from '../../../../../src/components/home-games/TournamentList';
@@ -33,20 +34,26 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
-function getLocalDateKey() {
+function getLocalDateKey(zone) {
   const now = new Date();
+  if (zone) {
+    try {
+      return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+    } catch { /* Legacy group without a valid zone. */ }
+  }
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
-function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
+function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   const [eventData, setEventData] = useState({
     scheduled_date: '',
     scheduled_time: '19:00',
-    stakes: group?.stakes || '$1/$2',
-    game_type: group?.game_type || 'nlhe',
+    title: '', food_drinks: '', allow_guests: false, guest_limit: 1, min_players: Math.min(4,group?.max_players||9),
+    stakes: group?.default_stakes || group?.stakes || '$1/$2',
+    game_type: group?.default_game_type || group?.game_type || 'nlhe',
     max_players: group?.max_players || 9,
     notes: ''
   });
@@ -55,9 +62,9 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
 
   useEffect(() => {
     if (isOpen) {
-      setMinDate(getLocalDateKey());
+      setMinDate(getLocalDateKey(group?.timezone));
     }
-  }, [isOpen]);
+  }, [isOpen, group?.timezone]);
   // Phase 41/audit-sweep-B-mgmt: idempotency token kept stable across
   // retries until a 2xx or 4xx settles (then rotate). Network/5xx errors
   // keep the token so a safe retry doesn't double-create the event.
@@ -70,7 +77,10 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
 
   async function handleSubmit() {
     if (!eventData.scheduled_date) return;
+    if (eventData.scheduled_date<minDate) return toast.error('Choose A Current Or Future Game Date');
 
+    if (submitting) return;
+    if (!eventData.scheduled_time || !Number.isInteger(eventData.min_players) || eventData.min_players<2 || eventData.min_players>eventData.max_players) return toast.error('Check Start Time And Minimum Players');
     setSubmitting(true);
 
     try {
@@ -90,6 +100,11 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
           group_id: group.id,
           scheduled_date: eventData.scheduled_date,
           start_time: eventData.scheduled_time,
+          title: eventData.title.trim() || undefined,
+          min_players: eventData.min_players,
+          allow_guests: eventData.allow_guests,
+          guest_limit: eventData.guest_limit,
+          food_drinks: eventData.food_drinks.trim() || undefined,
           stakes: eventData.stakes,
           game_type: eventData.game_type,
           max_players: eventData.max_players,
@@ -141,7 +156,7 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
         if (event.target === event.currentTarget && !submitting) onClose?.();
       }}
     >
-      <div className="cmd-panel cmd-corner-lights w-full max-w-md">
+      <div className="cmd-panel cmd-corner-lights w-full max-w-md max-h-[88dvh] overflow-y-auto">
         <div className="flex items-center justify-between p-4 border-b border-[#445E77]">
           <h3 id="schedule-home-game-title" className="text-lg font-semibold text-white">Schedule Game</h3>
           <button
@@ -156,6 +171,19 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
         </div>
 
         <div className="p-4 space-y-4">
+          {!!events.length && <label className="block">Copy Game Settings
+            <select className="w-full cmd-input" value="" onChange={e=>{
+              const game=events.find(item=>item.id===e.target.value);
+              if (!game) return;
+              setEventData(prev=>({...prev,title:game.title||'',scheduled_time:game.start_time?.slice(0,5)||prev.scheduled_time,
+                game_type:game.game_type||prev.game_type,stakes:game.stakes||'',min_players:game.min_players||2,max_players:game.max_players||9,
+                notes:game.special_rules||'',food_drinks:game.food_drinks||'',allow_guests:!!game.allow_guests,guest_limit:game.guest_limit||1}));
+            }}>
+              <option value="">Choose A Game</option>
+              {events.map(game=><option key={game.id} value={game.id}>{game.scheduled_date} · {game.title || game.game_type}</option>)}
+            </select></label>}
+          <label className="block">Game Name<input className="w-full cmd-input" maxLength={100} value={eventData.title} onChange={e=>setEventData({...eventData,title:e.target.value})}/></label>
+          <label className="block">Game Type<input className="w-full cmd-input" maxLength={40} value={eventData.game_type} onChange={e=>setEventData({...eventData,game_type:e.target.value})}/></label>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label htmlFor="schedule-home-game-date" className="block text-sm font-medium text-white mb-2">Date</label>
@@ -170,7 +198,7 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
               />
             </div>
             <div>
-              <label htmlFor="schedule-home-game-time" className="block text-sm font-medium text-white mb-2">Time</label>
+              <label htmlFor="schedule-home-game-time" className="block text-sm font-medium text-white mb-2">Time {group?.timezone || '(Room Time)'}</label>
               <input
                 id="schedule-home-game-time"
                 type="time"
@@ -184,7 +212,7 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
           <div>
             <label htmlFor="schedule-home-game-stakes" className="block text-sm font-medium text-white mb-2">Stakes</label>
             <input
-              id="schedule-home-game-stakes"
+              id="schedule-home-game-stakes" maxLength={40}
               type="text"
               value={eventData.stakes}
               onChange={(e) => setEventData(prev => ({ ...prev, stakes: e.target.value }))}
@@ -212,10 +240,15 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group }) {
             </div>
           </div>
 
+          <label className="block">Minimum Players<input className="w-full cmd-input" type="number" min="2" max={eventData.max_players} value={eventData.min_players} onChange={e=>setEventData({...eventData,min_players:e.target.value ? Number(e.target.value):''})}/></label>
+          <label className="block"><input type="checkbox" checked={eventData.allow_guests} onChange={e=>setEventData({...eventData,allow_guests:e.target.checked})}/> Allow Guest Requests</label>
+          {eventData.allow_guests && <label className="block">Guest Limit<select className="w-full cmd-input" value={eventData.guest_limit} onChange={e=>setEventData({...eventData,guest_limit:Number(e.target.value)})}>
+            {Array.from({length:20},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
+          <label className="block">Food And Drinks<textarea className="w-full cmd-input" maxLength={500} value={eventData.food_drinks} onChange={e=>setEventData({...eventData,food_drinks:e.target.value})}/></label>
           <div>
-            <label htmlFor="schedule-home-game-notes" className="block text-sm font-medium text-white mb-2">Notes (Optional)</label>
+            <label htmlFor="schedule-home-game-notes" className="block text-sm font-medium text-white mb-2">House Rules And Notes (Visible To Members)</label>
             <textarea
-              id="schedule-home-game-notes"
+              id="schedule-home-game-notes" maxLength={2000}
               value={eventData.notes}
               onChange={(e) => setEventData(prev => ({ ...prev, notes: e.target.value }))}
               placeholder="Any Special Details For This Game..."
@@ -1073,12 +1106,12 @@ export default function ManageHomeGamePage() {
                       </div>
                       {expandedEventId === event.id && (
                         <div className="mt-4 pt-4 border-t border-[#445E77] space-y-6">
-                          <HomeGamesSeatReservation
+                          <HomeGameLineup embedded groupId={group.id}
                             key={`seat-res-${event.id}-${seatRefreshKey}`}
-                            gameId={event.id}
-                            currentUserId={currentUserId}
-                            isHost={isGroupStaff}
-                            onOpenRosterPicker={({ tableId, seatNumber, maxSeats, occupiedSeats }) => {
+                            eventId={event.id}
+                            userId={currentUserId}
+                            pickerOptions={{ isHost: isGroupStaff,
+                            onOpenRosterPicker: ({ tableId, seatNumber, maxSeats, occupiedSeats }) => {
                               // All four values are authoritative - resolved by
                               // HomeGamesSeatReservation from the live tables state.
                               // Previously this hardcoded maxSeats=9 + empty
@@ -1091,8 +1124,8 @@ export default function ManageHomeGamePage() {
                                 maxSeats: maxSeats || 9,
                                 occupiedSeats: occupiedSeats || new Set(),
                               });
-                            }}
-                            onCreateTable={() => {
+                            },
+                            onCreateTable: () => {
                               setCreateTableState({
                                 gameId: event.id,
                                 defaults: {
@@ -1104,7 +1137,7 @@ export default function ManageHomeGamePage() {
                                   buyinMax: event.buyin_max
                                 }
                               });
-                            }}
+                            } }}
                           />
                           <RSVPManager
                             rsvps={eventRsvps}
@@ -1200,6 +1233,7 @@ export default function ManageHomeGamePage() {
           {/* Members Tab */}
           {activeTab === 'members' && (
             <div className="space-y-4">
+              <HomeCommunity groupId={id} userId={currentUserId} manage />
               {pendingMembers.length > 0 && (
                 <div className="cmd-panel">
                   <div className="p-4 border-b border-[#445E77]">
@@ -1752,7 +1786,7 @@ export default function ManageHomeGamePage() {
       </div>
 
       {/* Schedule Modal */}
-      <ScheduleEventModal
+      <ScheduleEventModal key={id} events={events}
         isOpen={showScheduleModal}
         onClose={() => setShowScheduleModal(false)}
         onSubmit={() => fetchData()}

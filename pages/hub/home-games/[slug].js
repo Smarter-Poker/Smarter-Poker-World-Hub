@@ -39,7 +39,7 @@ import { supabase } from '../../../src/lib/supabase';
 import { getAccessToken, getSafeUser } from '../../../src/lib/authUtils';
 import PokerNearMeConsole from '../../../src/components/poker-near-me/PokerNearMeConsole';
 import HomeGameLineup from '../../../src/components/home-games/HomeGameLineup';
-import HomeGamesSeatReservation from '../../../src/components/home-games/HomeGamesSeatReservation';
+import HomeCommunity from '../../../src/components/home-games/HomeCommunity';
 import TournamentList from '../../../src/components/home-games/TournamentList';
 import PokerCardText from '../../../src/components/social/PokerCardText';
 import { safeCopyToClipboard } from '../../../src/lib/clipboard';
@@ -1417,6 +1417,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               <a className="hgs-ghost-btn" href={`/room-live?group=${encodeURIComponent(group.id)}`}>Watch Room</a>
             )}
             <HomeGameLineup key={String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} />
+            <HomeCommunity key={"community"+String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} />
             {(group.description || group.tagline) && (
               <section className="hgs-section">
                 <h2>About</h2>
@@ -1807,11 +1808,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 </button>
               </div>
               {canSeeSeatList ? (
-                <HomeGamesSeatReservation
-                  gameId={seatEvent.id}
-                  currentUserId={currentUserId}
-                  isHost={false}
-                />
+                <HomeGameLineup embedded groupId={group.id} eventId={seatEvent.id}
+                  userId={currentUserId} pickerOptions={{ isHost: false }} />
               ) : memberStatus === 'banned' ? (
                 <div className="hgs-seat-request">
                   <p className="hgs-seat-request-lead">

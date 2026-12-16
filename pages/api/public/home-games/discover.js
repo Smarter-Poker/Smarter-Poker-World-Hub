@@ -172,6 +172,8 @@ export default async function handler(req, res) {
         description,
         tagline,
         is_private,
+        requires_approval,
+        timezone,
         is_active,
         city,
         state,
@@ -395,7 +397,7 @@ export default async function handler(req, res) {
     const groupIdStrs = groupIds.map(String);
     const { data: pages, error: pagesError } = await supabase
       .from('social_pages')
-      .select('id, slug, linked_entity_id, avatar_url, cover_url, follower_count, post_count, view_count, is_public')
+      .select('id, slug, linked_entity_id, avatar_url, cover_url, follower_count, post_count, view_count, is_public, is_verified')
       .eq('linked_entity_type', 'home_group')
       .in('linked_entity_id', groupIdStrs);
     if (pagesError) throw pagesError;
@@ -404,7 +406,7 @@ export default async function handler(req, res) {
     const unlistedGroups = new Set();
     (pages || []).forEach((p) => {
       pageByGroupId[p.linked_entity_id] = p;
-      if (p.is_public === false) unlistedGroups.add(String(p.linked_entity_id));
+      if (p.is_public !== true) unlistedGroups.add(String(p.linked_entity_id));
     });
     // Keep raw offsets/has_more: removing unlisted rows must not skip the next
     // database page, including when an entire page is hidden. Consumers already
@@ -423,7 +425,7 @@ export default async function handler(req, res) {
     // next game. Stable tie-breaks and a ceiling sentinel prevent false absence.
     const upcomingResult = groupIds.length ? await fetchAllHomeGameDirectoryRows((start, end) => supabase
       .from('commander_home_games')
-      .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players, status')
+      .select('id, group_id, title, scheduled_date, start_time, timezone, rsvps_closed, rsvp_closes_at, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players, status')
       .in('group_id', groupIds)
       .gte('scheduled_date', today)
       // UNIFIED 2026-08-14: same 'upcoming' definition as both public group
@@ -510,13 +512,20 @@ export default async function handler(req, res) {
         frequency: g.frequency || null,
         typical_day: g.typical_day || null,
         typical_time: g.typical_time || null,
+        page_verified: page?.is_verified === true,
+        requires_approval: g.requires_approval !== false,
         member_count: g.member_count || 0,
         games_hosted: g.games_hosted || 0,
         follower_count: page?.follower_count || 0,
         post_count: page?.post_count || 0,
         view_count: page?.view_count || 0,
+        next_game_max_players: next?.max_players ?? null,
         next_game_date: next?.scheduled_date || null,
         next_game_time: next?.start_time || null,
+        next_game_type: next?.game_type || null,
+        next_game_stakes: next?.stakes || null,
+        next_game_zone: next?.timezone || g.timezone || null,
+        next_game_rsvp_closed: !!next && (next.rsvps_closed === true || (!!next.rsvp_closes_at && Date.parse(next.rsvp_closes_at) <= Date.now())),
         next_game_title: next?.title || null,
         next_game_format: next?.format || null,
         next_game_structure: next?.structure || null,

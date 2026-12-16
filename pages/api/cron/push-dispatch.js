@@ -43,7 +43,7 @@ import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../s
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
 import { DIGEST_THRESHOLD, composeDigest, digestGroupKey } from '../../../src/lib/push/push-digest.mjs';
-import { joinRequestPushActions } from '../../../src/lib/push/push-actions.mjs';
+import { joinRequestPushActions, homeGamePushActions } from '../../../src/lib/push/push-actions.mjs';
 
 // Vercel's default Pages-Router function timeout is short, and this route
 // fans out to every subscription of up to BATCH_LIMIT recipients. Give it room,
@@ -152,6 +152,7 @@ const EVENT_TTL_SECONDS = {
 };
 
 function resolveEventTtlSeconds(row) {
+    if (row?.homeDeadline) return Math.floor((row.homeDeadline - Date.now()) / 1000);
     if (!row || typeof row.event !== 'string') return undefined;
     if (
         row.event === 'trivia_nightly_invite'
@@ -236,6 +237,14 @@ async function handler(req, res) {
         } catch { /* ignore */ }
     };
 
+    // Advance expired offers under the same deduplicated minute slot, even
+    // with no open tabs. A queue failure must not prevent unrelated pushes.
+    try {
+        const { data, error } = await supabase.rpc('hg_due_offers');
+        stats.homeOffers = !error && data?.ok === true ? data : { ok: false };
+    } catch { stats.homeOffers = { ok: false }; }
+    let homeIncomplete = !stats.homeOffers.ok;
+
     // Preserve other pushes even when the email provider is unavailable.
     stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
     const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
@@ -254,7 +263,7 @@ async function handler(req, res) {
         stats.failed = routing.pending;
         const reason = routing.error ? 'operational_inbox_pending' : 'vapid_not_configured';
         await finish(reason);
-        return res.status(routing.error || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
+        return res.status(routing.error || emailIncomplete || messagesIncomplete || homeIncomplete ? 503 : 200).json({ ok: false, reason, ...stats });
     }
 
     try {
@@ -297,10 +306,23 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : 'nothing_pending');
-            return res.status(routing.pending || emailIncomplete || messagesIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete, ...stats, slot });
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : homeIncomplete ? 'home_alert_pending' : 'nothing_pending');
+            return res.status(routing.pending || emailIncomplete || messagesIncomplete || homeIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete && !homeIncomplete, ...stats, slot });
         }
 
+        const homeRows = rows.filter(r => r.related_entity_id &&
+            /^(home_game_(new|new_followed|rsvp|rsvp_confirmed|cancelled|waitlist_promoted|reminder|seat|table|live|late)|home_group_announcement(_followed)?)$/.test(r.event));
+        const homeIds = new Set(homeRows.map(r => r.id));
+        let permitted = null;
+        if (homeRows.length) {
+            try {
+                const { data, error } = await supabase.rpc('hg_alert_dispatch', {
+                    p_ids: homeRows.map(r => r.related_entity_id),
+                });
+                if (!error && data && typeof data === 'object' && !Array.isArray(data)) permitted = data;
+            } catch { /* No push without current consent. */ }
+            if (!permitted) homeIncomplete = true;
+        }
         // Daily-cap counts for the whole batch in one query, but ONLY for the
         // users who actually have a cap configured -- most do not, so this is
         // usually a no-op.
@@ -335,6 +357,25 @@ async function handler(req, res) {
         };
 
         for (const row of rows) {
+            if (homeIds.has(row.id)) {
+                if (!permitted) {
+                    // Keep the claim recoverable without spending a send attempt.
+                    const { error } = await supabase.from('push_outbox').update({
+                        status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
+                        failure_reason: 'home_alert_unconfirmed',
+                    }).eq('id', row.id).eq('status', 'processing');
+                    if (error) stats.failed += 1;
+                    continue;
+                }
+                const allowed = permitted[row.related_entity_id];
+                if (!allowed) { suppress(row, 'home_alert_ineligible'); continue; }
+                if (allowed.expires) {
+                    row.homeDeadline = Date.parse(allowed.expires);
+                    if (!Number.isFinite(row.homeDeadline) || row.homeDeadline <= Date.now()) {
+                        suppress(row, 'home_offer_expired'); continue;
+                    }
+                }
+            }
             // Accounting uses strict, current preference/claim reads in its
             // sender. Never let a default-allow read or digest consume a receipt.
             if (isAccountingPush(row)) { deliverable.push(row); continue; }
@@ -422,7 +463,7 @@ async function handler(req, res) {
         // a digest is never built around a carrier that is about to be gated.
         const digestGroups = new Map();
         for (const row of deliverable) {
-            if (!row.event || isTournamentReminder(row)) continue;
+            if (!row.event || isTournamentReminder(row) || homeIds.has(row.id)) continue;
             if (isAccountingPush(row) || row.event === 'weekly_rakeback_credit') continue;
             // Same person, same type. Invite joins also split joined from
             // requested to join (push-digest.mjs).
@@ -578,6 +619,14 @@ async function handler(req, res) {
             // and delivers it to a phone that reconnects long after the seat
             // was given away.
             const ttl = resolveEventTtlSeconds(row);
+            if (row.homeDeadline && ttl < 1) {
+                const { error } = await supabase.from('push_outbox').update({
+                    status: 'skipped', failure_reason: 'home_offer_expired',
+                }).eq('id', row.id).eq('status', 'processing');
+                if (error) { stats.failed += 1; homeIncomplete = true; }
+                else stats.skipped += 1;
+                continue;
+            }
             if (typeof ttl === 'number') {
                 // `expiresAt` rides along so the service worker can close a
                 // banner that outlived its offer while the device was awake —
@@ -591,7 +640,7 @@ async function handler(req, res) {
             // A single request to join carries Approve / Deny. Each button only
             // opens the club's Applicants page for that request; the page asks
             // and decides under the operator's own session (push-actions.mjs).
-            const joinActions = joinRequestPushActions(row);
+            const joinActions = joinRequestPushActions(row) || homeGamePushActions(row);
             if (joinActions) {
                 payload.actions = joinActions.actions;
                 payload.data.actionUrls = joinActions.actionUrls;
@@ -679,13 +728,13 @@ async function handler(req, res) {
             }
         }
 
-        const note = [messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
+        const note = [homeIncomplete && 'home_alert_pending', messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
             accountingFailures > 0 && `accounting_delivery_incomplete:${accountingFailures}`,
             stats.deferred > 0 && `accounting_deferred:${stats.deferred}`].filter(Boolean).join(' ');
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);

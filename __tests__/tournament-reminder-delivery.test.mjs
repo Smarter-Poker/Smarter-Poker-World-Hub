@@ -131,7 +131,7 @@ test('devices are sent in bounded groups with the same stable outbox identity',a
 });
 test('old cron uses the same reminder sender and never digests separate deadlines',()=>{
     const src=readFileSync(new URL('../pages/api/cron/push-dispatch.js',import.meta.url),'utf8');
-    assert.match(src,/if \(!row.event \|\| isTournamentReminder\(row\)\) continue/);
+    assert.match(src,/if \(!row.event \|\| isTournamentReminder\(row\) \|\| homeIds.has\(row\.id\)\) continue/);
     assert.match(src,/await deliverTournamentReminder\(supabase, row\)/);
 });
 function endpointFixture() {

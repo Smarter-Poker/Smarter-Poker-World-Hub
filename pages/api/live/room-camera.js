@@ -3,7 +3,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { roomScope, roomAccess, cameraPrefix, activeCamera, roomGrant } from '../../../src/lib/roomLive.mjs';
+import { roomScope, roomAccess, cameraPrefix, activeCamera, roomGrant, eligibleVenueMember } from '../../../src/lib/roomLive.mjs';
 
 const clean = v => (v || '').replace(/\\n|\\r|[\r\n]/g, '').trim();
 
@@ -13,17 +13,41 @@ const digest = (secret, ...parts) => createHmac('sha256', secret)
   .update(JSON.stringify(['room-camera-v1', ...parts])).digest('base64url');
 const viewerIdentity = (secret, name, id) => digest(secret, 'viewer', name, id);
 
+const memberFields = 'user_id,membership_active,membership_status,membership_expires_at,membership_expires';
+const restricted = (scope, name) => scope.kind === 'group' || name?.startsWith(cameraPrefix(scope) + 'members.');
+
+async function venueMember(db, venue, id) {
+  const { data, error } = await db.from('commander_members').select(memberFields)
+    .eq('venue_id', venue).eq('user_id', id).maybeSingle();
+  if (error) throw error;
+  return eligibleVenueMember(data);
+}
+
 async function allowedViewers(db, scope, secret, name, ownerId) {
-  if (scope.kind !== 'group') return undefined;
+  if (!restricted(scope, name)) return undefined;
   const viewers = new Set([viewerIdentity(secret, name, ownerId)]);
+  const add = id => { if (id) viewers.add(viewerIdentity(secret, name, id)); };
   const size = 500;
-  for (let offset = 0; ; offset += size) {
-    const { data, error } = await db.from('commander_home_members').select('user_id')
-      .eq('group_id', scope.id).eq('status', 'approved').order('user_id').range(offset, offset + size - 1);
-    if (error) throw error;
-    for (const row of data) viewers.add(viewerIdentity(secret, name, row.user_id));
-    if (data.length < size) return Array.from(viewers);
+  async function collect(query, include) {
+    for (let offset = 0; ; offset += size) {
+      const { data, error } = await query().range(offset, offset + size - 1);
+      if (error) throw error;
+      data.forEach(include);
+      if (data.length < size) return;
+    }
   }
+  if (scope.kind === 'group') {
+    await collect(() => db.from('commander_home_members').select('user_id,banned_at')
+      .eq('group_id', scope.id).eq('status', 'approved').order('user_id'), row => { if (!row.banned_at) add(row.user_id); });
+  } else {
+    await collect(() => db.from('commander_members').select(memberFields)
+      .eq('venue_id', scope.id).eq('membership_active', true).eq('membership_status', 'active')
+      .order('id'), row => { if (eligibleVenueMember(row)) add(row.user_id); });
+    await collect(() => db.from('commander_staff').select('user_id,linked_user_id')
+      .eq('venue_id', scope.id).eq('is_active', true).in('role', ['owner', 'manager', 'admin'])
+      .order('id'), row => { add(row.user_id); add(row.linked_user_id); });
+  }
+  return Array.from(viewers);
 }
 
 export default async function handler(req, res) {
@@ -34,7 +58,7 @@ export default async function handler(req, res) {
   if (!applyRateLimit(req, res, limits)) return;
   if (!req.headers.authorization?.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
   const scope = roomScope(req.body || {});
-  if (!scope || !['inspect', 'access', 'publish', 'watch', 'stop'].includes(action))
+  if (!scope || !['inspect', 'access', 'announce', 'publish', 'watch', 'stop'].includes(action))
     return res.status(400).json({ error: 'Invalid camera request.' });
   try {
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('live/room-camera'));
@@ -48,18 +72,38 @@ export default async function handler(req, res) {
     const key = clean(process.env.LIVEKIT_API_KEY);
     const secret = clean(process.env.LIVEKIT_API_SECRET);
     if (!key || !secret || !url.startsWith('wss://')) return res.status(503).json({ error: 'Camera service unavailable.' });
-    if (action === 'access') {
+    if (action === 'access' || action === 'announce') {
       const { session, proof, publisher } = req.body;
       if (typeof session !== 'string' || !session.startsWith(cameraPrefix(scope)) || typeof publisher !== 'boolean'
           || (publisher && !access.host) || proof !== digest(secret, 'access', session, publisher, user.id))
         return res.status(403).json({ error: 'This camera session is no longer authorized.' });
+      if (action === 'announce') {
+        if (!publisher || scope.kind !== 'group') return res.status(403).json({ error: 'Home Game host required.' });
+        const { RoomServiceClient } = await import('livekit-server-sdk');
+        const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
+        const people = await service.listParticipants(session);
+        if (!people.some(p => p.identity === 'camera' && p.tracks.some(t => t.type === 1 && !t.muted)))
+          return res.status(409).json({ error: 'Camera video is not available yet.' });
+        const { data, error } = await db.rpc('hg_live_alert', {
+          p_group_id: scope.id, p_session_id: session.slice(cameraPrefix(scope).length),
+        });
+        if (error || data?.success !== true) return res.status(503).json({ error: 'Live alerts unavailable.' });
+        return res.json({ total: data.total });
+      }
+      if (scope.kind === 'venue' && restricted(scope, session) && !access.host && !await venueMember(db, scope.id, user.id))
+        return res.status(403).json({ error: 'Active venue membership required.' });
       const allowed = publisher ? await allowedViewers(db, scope, secret, session, user.id) : undefined;
       return res.json({ host: access.host, allowed });
     }
     const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
     const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
     const observedAt = Date.now();
-    const active = await activeCamera(service, scope, { publishing: publish });
+    const active = await activeCamera(service, scope, { publishing: publish || action === 'stop' });
+    if (scope.kind === 'venue' && restricted(scope, active)) {
+      if (!access.host && !await venueMember(db, scope.id, user.id))
+        return res.status(403).json({ error: 'Active venue membership required.' });
+      access.audience = 'Active venue members and managers only';
+    }
     if (action === 'inspect') return res.json({ ...access, live: Boolean(active), session: access.host ? active : undefined });
     if (action === 'stop') {
       if (!active || active !== req.body.session) return res.status(409).json({ error: 'Camera changed. Refresh before stopping.' });
@@ -69,9 +113,14 @@ export default async function handler(req, res) {
     if (publish && active) return res.status(409).json({ error: 'A camera is already live.' });
     if (!publish && !active) return res.status(409).json({ error: 'This camera is off.' });
     // Never reuse a previous audience's grant for a later broadcast.
-    const name = publish ? cameraPrefix(scope) + randomUUID() : active;
+    if (publish && req.body.membersOnly !== undefined && typeof req.body.membersOnly !== 'boolean')
+      return res.status(400).json({ error: 'Invalid camera audience.' });
+    // Private is encoded by the issuer in the signed session, never taken
+    // from a watch request or mutable client-side state.
+    const privateVenue = scope.kind === 'venue' && req.body.membersOnly === true;
+    const name = publish ? cameraPrefix(scope) + (privateVenue ? 'members.' : '') + randomUUID() : active;
     const token = new AccessToken(key, secret, {
-      identity: publish ? 'camera' : scope.kind === 'group' ? viewerIdentity(secret, name, user.id) : randomUUID(),
+      identity: publish ? 'camera' : restricted(scope, name) ? viewerIdentity(secret, name, user.id) : randomUUID(),
       ttl: publish ? 25 : 60,
     });
     token.addGrant({ ...roomGrant(name, publish), ...(publish ? { canPublishSources: [TrackSource.CAMERA] } : {}) });

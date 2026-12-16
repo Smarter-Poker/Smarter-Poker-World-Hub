@@ -41,3 +41,20 @@ export function joinRequestPushActions(row) {
         },
     };
 }
+
+// Browsers typically show two actions. Opening either deep link leaves the
+// final RSVP to an authenticated player on the selected event.
+const HOME_LINEUP = new RegExp(`^(/hub/home-games/[a-z0-9_-]+\\?lineupEvent=${UUID})(?:&rsvpAction=seat)?#lineup$`, 'i');
+export function homeGamePushActions(row) {
+    if (!['home_game_new','home_game_new_followed','home_game_reminder','home_game_seat',
+        'home_game_waitlist_promoted','home_group_announcement'].includes(row?.event)
+        || String(row.tag || '').startsWith('digest:')) return null;
+    const base = String(row.url || '').match(HOME_LINEUP)?.[1];
+    if (!base || base.length > 260) return null;
+    const seatOnly = row.event === 'home_game_seat' || row.event === 'home_game_waitlist_promoted';
+    const actions = seatOnly ? [{ action: 'seat', title: 'Review Seat' }] : [
+        { action: 'yes', title: 'I Am Coming' }, { action: 'seat', title: 'Pick A Seat' },
+    ];
+    return { actions, actionUrls: Object.fromEntries(actions.map(({action}) =>
+        [action, base + '&rsvpAction=' + action + '#lineup'])) };
+}

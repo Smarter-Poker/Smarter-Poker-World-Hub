@@ -22,8 +22,11 @@ export async function roomAccess(db, { kind, id }, userId) {
       .eq('id', id).eq('is_active', true));
     if (!group) return null;
     const host = group.owner_id === userId;
-    if (!host && !await row(db.from('commander_home_members').select('user_id')
-      .eq('user_id', userId).eq('group_id', id).eq('status', 'approved'))) return null;
+    if (!host) {
+      const member = await row(db.from('commander_home_members').select('user_id,banned_at')
+        .eq('user_id', userId).eq('group_id', id).eq('status', 'approved'));
+      if (!member || member.banned_at) return null;
+    }
     return { host, title: group.name, audience: 'Approved members only' };
   }
   if (kind !== 'venue') return null;
@@ -38,6 +41,15 @@ export async function roomAccess(db, { kind, id }, userId) {
   return { host: Boolean(staff), title: venue.name, audience: 'Anyone signed in to Smarter.Poker with this link' };
 }
 
+export function eligibleVenueMember(member, now = Date.now()) {
+  if (!member?.membership_active || member.membership_status !== 'active') return false;
+  // Prefer the exact expiry when provided. Legacy memberships also use
+  // a date-only expiry, valid through that day.
+  const ends = member.membership_expires_at || member.membership_expires;
+  if (!ends) return true;
+  return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(ends) ? ends + 'T23:59:59.999Z' : ends) > now;
+}
+
 export function roomGrant(name, publish) {
   return { room: name, roomJoin: true, roomAdmin: false, roomList: false, roomCreate: false,
     canPublish: publish, canPublishData: false, canSubscribe: !publish };
@@ -49,8 +61,11 @@ export function cameraPrefix(scope) {
 
 export async function activeCamera(service, scope, { publishing = false } = {}) {
   const prefix = cameraPrefix(scope);
-  const rooms = (await service.listRooms()).filter(({ name }) =>
-    name.startsWith(prefix) && uuid.test(name.slice(prefix.length)));
+  const rooms = (await service.listRooms()).filter(({ name }) => {
+    if (!name.startsWith(prefix)) return false;
+    const suffix = name.slice(prefix.length);
+    return uuid.test(suffix) || (scope.kind === 'venue' && suffix.startsWith('members.') && uuid.test(suffix.slice(8)));
+  });
   for (const room of rooms) {
     const people = await service.listParticipants(room.name);
     // A publisher occupies the room before its track becomes discoverable.

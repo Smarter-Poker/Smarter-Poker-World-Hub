@@ -53,6 +53,8 @@ export function mapRpcError(err) {
     // as HTTP 500 "Something went wrong." instead of the truth. These are
     // ordinary user-facing outcomes, not server faults; every one gets a
     // human sentence because toast.error(e.message) renders it verbatim.
+    case 'SEAT_OFFER_REQUIRED':
+      return { status: 409, error: errName, message: 'This seat is held for the waiting list. Accept your offer from the game lineup.' };
     case 'SEAT_TAKEN':
       return { status: 409, error: errName, message: 'That seat was just taken by someone else.' };
     case 'ALREADY_AT_TABLE':
