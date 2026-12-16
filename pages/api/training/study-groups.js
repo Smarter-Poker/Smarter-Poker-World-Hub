@@ -25,6 +25,14 @@ function applyGroupTiming(res) {
   }
 }
 
+function sendGroupsTimeout(res) {
+  return res.status(503).json({
+    success: false,
+    code: 'TRAINING_STUDY_GROUPS_TIMEOUT',
+    error: 'Study groups lookup timed out. Please retry shortly.',
+  });
+}
+
 export default async function handler(req, res) {
   try {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
@@ -122,14 +130,8 @@ export default async function handler(req, res) {
   res.setHeader('Allow', 'GET, POST');
   return res.status(405).json({ success: false, error: 'Method not allowed' });
   } catch (err) {
-    if (err?.code === 'TRAINING_STUDY_GROUPS_TIMEOUT') {
-      return res.status(503).json({
-        success: false,
-        code: 'TRAINING_STUDY_GROUPS_TIMEOUT',
-        error: 'Study groups lookup timed out. Please retry shortly.',
-      });
-    }
-    console.error('[study-groups] unhandled error:', err?.message || err);
+    if (err?.code === 'TRAINING_STUDY_GROUPS_TIMEOUT') return sendGroupsTimeout(res);
+    console.error('[study-groups]', err?.message);
     return res.status(500).json({ success: false, error: 'Study groups request failed' });
   }
 }
