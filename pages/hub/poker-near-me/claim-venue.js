@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
-import { getFreshAccessToken } from '../../../src/lib/authUtils';
+import { getSessionToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { sendContributionRequest } from '../../../src/components/poker-near-me/venueContributionClient.mjs';
 import { captureInboundPnmReferral, trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 
