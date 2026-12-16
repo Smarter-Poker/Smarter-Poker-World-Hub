@@ -53,7 +53,7 @@ export default function ApprovedHeaderSurface({
             <span className={`${prefix}__avatar-slot sp-header-avatar-slot`} aria-hidden="true">
               <img
                 src={avatarSrc || '/default-avatar.png'}
-                alt=""
+                alt="Smarter.Poker Member Avatar"
                 width="64"
                 height="64"
                 decoding="async"

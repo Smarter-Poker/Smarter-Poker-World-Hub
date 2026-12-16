@@ -49,16 +49,15 @@ export default function BankrollImageHeader({
         src={sceneSrc}
         srcSet={optimizedSrcSet(sceneSrc)}
         sizes={HEADER_SCENE_SIZES}
-        alt=""
+        alt={title ? `${title} - Smarter.Poker` : 'Smarter.Poker Header Banner'}
         width="1200"
         height="240"
         fetchpriority="high"
         decoding="async"
-        aria-hidden="true"
       />
       {seal && (
-        <span className={styles.seal} aria-hidden="true">
-          <img src={artwork?.seal || asset + '-seal.webp'} alt="" width="176" height="176" />
+        <span className={styles.seal}>
+          <img src={artwork?.seal || asset + '-seal.webp'} alt={title ? `${title} Seal` : 'Smarter.Poker Seal'} width="176" height="176" />
         </span>
       )}
       <div className={styles.copy}>
