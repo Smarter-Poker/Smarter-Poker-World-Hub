@@ -1489,6 +1489,12 @@
       "sha256": "253268a1fc7d7706bae614f54a267d2e177319e8e31e119b03ac3e4f00b798cb",
       "installedVersion": "20261216201903",
       "installedName": "home_game_personal_text_access"
+    },
+    {
+      "path": "supabase/migrations/20261216202500_home_game_text_deny_service.sql",
+      "sha256": "d111614041f1d484fecf7301e56d7494a6fc8adde0791258493533db203d8d82",
+      "installedVersion": "20261216202507",
+      "installedName": "home_game_text_deny_service"
     }
   ]
 }
