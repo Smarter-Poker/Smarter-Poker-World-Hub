@@ -156,6 +156,9 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
       INSERT INTO commander_home_members(group_id,user_id,status,id) VALUES ('${group}','${pending}','pending','${seat}');`);
     apply(join(root,'supabase/migrations/20261216201500_home_game_personal_text_permissions.sql'));
     apply(join(root,'supabase/migrations/20261216201501_home_game_personal_text_access.sql'));
+    query('CREATE ROLE service_role NOLOGIN BYPASSRLS; GRANT ALL ON public.home_host_text_permissions TO service_role');
+    apply(join(root,'supabase/migrations/20261216202500_home_game_text_deny_service.sql'));
+    assert.throws(()=>query('SET ROLE service_role; SELECT * FROM home_host_text_permissions'),/permission denied/);
     const sms = (who, action, args='')=>JSON.parse(caller(who,`SELECT hg_personal_text('${group}','${action}'${args})`));
     const number = () => sms(owner,'number',`,'${seat}'`);
     assert.throws(()=>query("SET ROLE anon; SELECT hg_personal_text(null,'roster')"),/permission denied/);
