@@ -143,6 +143,7 @@ import './pnm-phase33-embeds-homegames-attribution-jsonld.law.test.mjs';
 import './pnm-phase34-calendar-clock-claim-location.law.test.mjs';
 import './pnm-phase35-forensic-hardening.law.test.mjs';
 import './pnm-phase36-live-feeds-and-venue-hardening.law.test.mjs';
+import './pnm-phase37-jackpots-offline-redirect-dst.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────
