@@ -28,6 +28,8 @@ function getSupabase() {
 }
 
 export default function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   return createCertificateShareHandler({
     supabase: getSupabase(),
     getUser: getServerUserWithFallback,

@@ -1531,10 +1531,45 @@ export default function SessionDashboard() {
                         </button>
                       ))}
                     </div>
+                    <span
+                      data-training-dashboard-announcer="true"
+                      role="status"
+                      aria-live="polite"
+                      style={{
+                        position: 'absolute',
+                        width: 1,
+                        height: 1,
+                        padding: 0,
+                        margin: -1,
+                        overflow: 'hidden',
+                        clip: 'rect(0, 0, 0, 0)',
+                        whiteSpace: 'nowrap',
+                        border: 0,
+                      }}
+                    >
+                      {`Showing ${countLabel(filteredHandNotes.length, 'Personal Hand Note', 'Personal Hand Notes')}`}
+                    </span>
                     {filteredHandNotes.length === 0 ? (
-                      <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                        Save Tagged Study Notes After Any Arena Hand To Build Your Personal Review Vault.
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                          {handNoteSearch.trim() || selectedNoteTag !== 'all'
+                            ? 'No Personal Hand Notes Match The Current Search Or Tag Filter.'
+                            : 'Save Tagged Study Notes After Any Arena Hand To Build Your Personal Review Vault.'}
+                        </span>
+                        {(handNoteSearch.trim() || selectedNoteTag !== 'all') && (
+                          <button
+                            type="button"
+                            data-training-hand-notes-reset="true"
+                            className="sd-button"
+                            onClick={() => {
+                              setHandNoteSearch('');
+                              setSelectedNoteTag('all');
+                            }}
+                          >
+                            Reset Filters
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <ul className={sc.list}>
                         {filteredHandNotes.slice(0, 8).map((item) => (
@@ -1862,6 +1897,37 @@ export default function SessionDashboard() {
                     >
                       <strong>{adminHealthCheck.healthy ? 'Catalog Integrity Verified' : 'Integrity Attention Needed'}:</strong>{' '}
                       {`${adminHealthCheck.playableGames}/${adminHealthCheck.totalGames} Playable Games | ${adminHealthCheck.totalApproved} Approved | ${adminHealthCheck.projectionMismatchCount} Projection Mismatches | ${adminHealthCheck.duplicateActiveApprovals} Duplicate Approvals | ${adminHealthCheck.cacheBelowFloorCount ?? 'N/A'} Cache Below Floor`}
+                      {Array.isArray(adminHealthCheck.solverLiveness) && adminHealthCheck.solverLiveness.length > 0 && (
+                        <div
+                          data-admin-solver-liveness="true"
+                          style={{
+                            marginTop: 8,
+                            paddingTop: 8,
+                            borderTop: '1px solid rgba(148, 163, 184, 0.25)',
+                            display: 'flex',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <strong style={{ fontSize: 12, color: '#38bdf8' }}>Solver Fleet Liveness:</strong>
+                          {adminHealthCheck.solverLiveness.map((worker) => (
+                            <span
+                              key={worker.machineId}
+                              style={{
+                                fontSize: 12,
+                                padding: '2px 8px',
+                                borderRadius: 6,
+                                border: worker.isIdleOver24h ? '1px solid rgba(248, 113, 113, 0.45)' : '1px solid rgba(110, 231, 183, 0.45)',
+                                background: 'rgba(15, 23, 42, 0.7)',
+                                color: worker.isIdleOver24h ? '#fca5a5' : '#6ee7b7',
+                              }}
+                            >
+                              {`${worker.machineId}: ${worker.workerState || 'Unknown'} (${worker.rowsDone ?? 0}/${worker.rowsPlanned ?? 0}, ${worker.invalidRows ?? 0} Invalid${worker.isIdleOver24h ? ', Idle Over 24h' : ''})`}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                   {adminCoverageLoading && !adminCoverage ? (

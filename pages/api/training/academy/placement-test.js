@@ -35,5 +35,7 @@ const handlePlacementTest = createPlacementTestHandler({
 
 export default function placementTest(req, res) {
   withTiming(res);
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   return handlePlacementTest(req, res);
 }

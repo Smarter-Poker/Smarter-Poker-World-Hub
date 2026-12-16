@@ -510,6 +510,7 @@ export function createAcademyDuelHandler(deps = {}) {
     }
 
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
     if (deps.rateLimitFn ? !deps.rateLimitFn(req, res, LIMITS.write || LIMITS.read) : !applyRateLimit(req, res, LIMITS.write || LIMITS.read)) return;
 
     const body = parseRequestBody(req);

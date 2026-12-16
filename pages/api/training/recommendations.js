@@ -59,11 +59,8 @@ const TRAINING_GAMES = (TRAINING_LIBRARY || []).filter(g => reviewedGameId(g.id)
 export default async function handler(req, res) {
   try {
       withTiming(res);
-      // CDN cache: fresh for 300s, serve stale up to 3600s
-      if (req.method === 'GET') {
-          res.setHeader('Cache-Control', 'private, max-age=300, stale-while-revalidate=600');
-          res.setHeader('Vary', 'Authorization');
-      }
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+      res.setHeader('Vary', 'Authorization');
 
       if (!applyRateLimit(req, res, LIMITS.read)) return;
 
