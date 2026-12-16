@@ -208,7 +208,7 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
     <div style={styles.page}>
       <SEOHead
         title="Live Poker Room Guides And Travel Hubs"
-        description="Explore Smarter.Poker's Complete Live Cardroom Intelligence Hub: 10 Travel Corridors, 6 Game-Format Directories, 12 US Regional Markets, 51 US State & DC Tax Guides, 10 Global Destinations, And Floor Security Rules."
+        description="Explore Smarter.Poker's Live Cardroom Intelligence Hub: US poker room directories, regional markets, state tax guides, travel corridors, and floor rules."
         canonical={canonicalPath}
         ogImage={`https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=${encodeURIComponent('Live Poker Room Guides & Travel Hubs')}&statLabel=VERIFIED%20ROOMS&statValue=${encodeURIComponent(`${venueCountLabel} VENUES`)}`}
         jsonLd={jsonLd}

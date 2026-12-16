@@ -2300,7 +2300,27 @@ const nextConfig = {
         destination: '/hub/poker-series.md',
         permanent: true,
       },
-      // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, and Rules hubs
+      // High-intent vanity & AI-guessed entry URLs -> canonical Academy, Lingo, Felt Lab, Tools, and Rules hubs
+      {
+        source: '/tools/equity-calculator',
+        destination: '/tools/poker-odds-calculator',
+        permanent: true,
+      },
+      {
+        source: '/tools/odds-calculator',
+        destination: '/tools/poker-odds-calculator',
+        permanent: true,
+      },
+      {
+        source: '/tools/range-calculator',
+        destination: '/tools/preflop-ranges',
+        permanent: true,
+      },
+      {
+        source: '/tools/push-fold',
+        destination: '/tools/push-fold-calculator',
+        permanent: true,
+      },
       {
         source: '/poker-academy',
         destination: '/hub/poker-academy',
