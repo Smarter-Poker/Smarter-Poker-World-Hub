@@ -89,5 +89,14 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE commander_home_groups SET is_private=true");
     assert.equal(read(pending),'');
     assert.throws(apply,/pre-flight failed/);
+    query(`ALTER TABLE commander_home_games ADD COLUMN format text, ADD COLUMN max_players int,
+      ADD COLUMN game_type text, ADD COLUMN stakes text, ADD COLUMN host_id uuid, ADD COLUMN buyin_min int, ADD COLUMN buyin_max int;
+      ALTER TABLE commander_home_game_tables ADD COLUMN format text, ADD COLUMN game_type text,
+      ADD COLUMN stakes text, ADD COLUMN created_by uuid, ADD COLUMN buyin_min int, ADD COLUMN buyin_max int, ADD COLUMN is_default boolean;`);
+    apply(join(root,'supabase/migrations/20261216183730_home_game_first_cash_table.sql'));
+    query(`INSERT INTO commander_home_games(id,group_id,status,format,max_players)
+      VALUES ('${seat}','${group}','scheduled','cash',6),('${owner}','${group}','scheduled','tournament',9);
+      UPDATE commander_home_games SET status='confirmed' WHERE id='${seat}';`);
+    assert.equal(query("SELECT max_seats FROM commander_home_game_tables WHERE is_default"), '6');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

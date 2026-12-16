@@ -323,7 +323,13 @@ export default function HomeGamesSeatReservation({
 
   if (tables.length === 0) {
     return (
-      <div className="text-center py-8 text-[#94A3B8]">No Tables Yet For This Event.</div>
+      <div className="text-center py-8 text-[#94A3B8]">No Tables Yet For This Event.
+        {isHost && onCreateTable && (
+          <button type="button" onClick={onCreateTable} className="block w-full mt-4 min-h-12 rounded-lg bg-[#175fc6] text-white">
+            Create First Table
+          </button>
+        )}
+      </div>
     );
   }
 
