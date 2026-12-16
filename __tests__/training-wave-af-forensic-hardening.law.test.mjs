@@ -109,7 +109,7 @@ test('Wave AF Law 21.3 (Arena UX, Hydration, Keyboard, Retry, Rollback & A11y): 
 
   const achSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/achievements.js'), 'utf8');
   assert.match(achSrc, /!swrError && filteredAchievements\.length === 0/);
-  assert.match(achSrc, /ctaHref=\{user \? undefined : '\/auth\/login\?redirect=\/hub\/training\/achievements'\}/);
+  assert.match(achSrc, /cta=\{user \? undefined : \{ label: 'Sign In', onClick: \(\) => router\.push\('\/auth\/login\?redirect=\/hub\/training\/achievements'\) \}\}/);
 
   const tournPageSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/tournaments.js'), 'utf8');
   assert.doesNotMatch(tournPageSrc, /aria-label=\{`Filter by \$\{tab\}`\}/);
