@@ -69,7 +69,6 @@ import {
 } from '../../../../../src/content/academy/phases/loadPhaseLessons';
 import AcademyWidgetErrorBoundary from '../../../../../src/components/training/academy/AcademyWidgetErrorBoundary';
 import CourseSeoGeoAeoSection from '../../../../../src/components/training/academy/CourseSeoGeoAeoSection';
-import AcademySpotReport from '../../../../../src/components/training/academy/AcademySpotReport';
 import { academyCourseOrder, academyTestOutHref } from '../../../../../src/lib/academy/courseOrder.mjs';
 import { normalizeReaderPage, readerPageSuffix } from '../../../../../src/lib/academy/readerPage.mjs';
 import AcademyReaderHeader from '../../../../../src/components/training/academy/AcademyReaderHeader';
@@ -112,6 +111,10 @@ const AcademyReaderReviewNudge = dynamic(
 );
 const AcademyInlineVideoButton = dynamic(
   () => import('../../../../../src/components/training/academy/AcademyInlineVideoButton'),
+  { ssr: false }
+);
+const AcademySpotReport = dynamic(
+  () => import('../../../../../src/components/training/academy/AcademySpotReport'),
   { ssr: false }
 );
 

@@ -335,6 +335,41 @@ export default function TrainingPage() {
   const [resumableSession, setResumableSession] = useState(null);
   const [paLaunchContext, setPaLaunchContext] = useState(null);
   const [pushAlertsOpen, setPushAlertsOpen] = useState(false);
+  const [starterTrackDismissed, setStarterTrackDismissed] = useState(true);
+
+  useEffect(() => {
+    try {
+      const dismissed = window.localStorage.getItem('sp_training_starter_track_dismissed_v1');
+      setStarterTrackDismissed(dismissed === '1');
+    } catch {
+      setStarterTrackDismissed(false);
+    }
+  }, []);
+
+  const dismissStarterTrack = useCallback(() => {
+    setStarterTrackDismissed(true);
+    try {
+      window.localStorage.setItem('sp_training_starter_track_dismissed_v1', '1');
+    } catch { /* non-fatal */ }
+  }, []);
+
+  // Wave AG: "/" focuses Lobby search, Escape clears active search/source filter
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onLobbyKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      const isEditing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+      if (e.key === '/' && !isEditing && searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      } else if (e.key === 'Escape' && (filters.query || (filters.truthClassification && filters.truthClassification !== 'ALL'))) {
+        setFilters((prev) => ({ ...prev, query: '', truthClassification: 'ALL' }));
+      }
+    };
+    window.addEventListener('keydown', onLobbyKeyDown);
+    return () => window.removeEventListener('keydown', onLobbyKeyDown);
+  }, [filters.query, filters.truthClassification]);
   const [userPrefs, setUserPrefs] = useState(() => normalizeUserPreferences());
   const pushPrefs = userPrefs.pushPrefs;
   const [pushPrefsBusy, setPushPrefsBusy] = useState(false);
@@ -1088,8 +1123,98 @@ export default function TrainingPage() {
 
             </>}
 
+            {!starterTrackDismissed && (
+              <section
+                data-lobby-starter-track="true"
+                aria-label="Pick Your Starter Training Track"
+                style={{
+                  marginBottom: 14,
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'rgba(15, 23, 42, 0.82)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'grid', gap: 2 }}>
+                  <strong style={{ fontSize: 14, color: '#f8fafc' }}>Pick Your Track</strong>
+                  <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                    Jump Straight Into A Calibrated Drill Matched To Your Game.
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  {[
+                    { id: 'cash-001', label: 'New To Poker' },
+                    { id: 'cash-002', label: 'Cash Game Grinder' },
+                    { id: 'mtt-001', label: 'Tournament Player' },
+                  ].map((track) => {
+                    const targetGame = TRAINING_LIBRARY.find((g) => g.id === track.id);
+                    if (!targetGame) return null;
+                    return (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => playGame(targetGame, { source: 'starter-track' })}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(12, 39, 68, 0.85)',
+                          color: '#f8fafc',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {track.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-label="Dismiss Starter Track"
+                    onClick={dismissStarterTrack}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      border: '1px solid rgba(148, 163, 184, 0.3)',
+                      background: 'transparent',
+                      color: '#94a3b8',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </section>
+            )}
+
             {tab === 'games' && (
             <section id="training-library" className={`sp-arena-lobby-section ${lobbyStyles.library}`} aria-labelledby="lib-h" data-tutorial="library">
+              <span
+                data-lobby-a11y-announcer="true"
+                role="status"
+                aria-live="polite"
+                style={{
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  padding: 0,
+                  margin: -1,
+                  overflow: 'hidden',
+                  clip: 'rect(0, 0, 0, 0)',
+                  whiteSpace: 'nowrap',
+                  border: 0,
+                }}
+              >
+                {`Showing ${filtered.length} Of ${TRAINING_LIBRARY.length} Training Games`}
+              </span>
               <TrainingLobbyControls
                 filters={filters}
                 onUpdateFilters={updateFilters}
@@ -1120,6 +1245,49 @@ export default function TrainingPage() {
                 controlsRef={controlsRef}
                 favoriteCount={favoriteCount}
               />
+
+              <div
+                data-lobby-source-filter="true"
+                role="group"
+                aria-label="Filter Games By Content Source"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  alignItems: 'center',
+                  marginBottom: 10,
+                }}
+              >
+                {[
+                  { code: 'ALL', label: 'All Sources' },
+                  { code: 'SOLVER_VERIFIED', label: 'Solver Verified' },
+                  { code: 'SOLVER_COMPARISON', label: 'Solver Comparison' },
+                  { code: 'MATHEMATICALLY_EXACT', label: 'Exact Math' },
+                  { code: 'EDUCATIONAL_CONCEPT', label: 'Mental Game' },
+                ].map((opt) => {
+                  const active = (filters.truthClassification || 'ALL') === opt.code;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateFilters({ truthClassification: opt.code })}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: 6,
+                        border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.28)',
+                        background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.65)',
+                        color: active ? '#f8fafc' : '#94a3b8',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
 
               <TrainingFavoritesNotice
                 loading={filters.favoritesOnly && favoritesLoading}
