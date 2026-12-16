@@ -82,6 +82,8 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     }
     query("UPDATE commander_home_seat_reservations SET status='released'");
     assert.equal(first(pending),undefined);
+    query("UPDATE commander_home_games SET status='cancelled'");
+    assert.deepEqual(JSON.parse(read(pending)).events,[]);
     query("UPDATE commander_home_groups SET is_private=true");
     assert.equal(read(pending),'');
     assert.throws(apply,/pre-flight failed/);

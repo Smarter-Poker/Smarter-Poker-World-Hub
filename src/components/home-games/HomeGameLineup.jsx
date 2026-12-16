@@ -26,7 +26,7 @@ function Lineup({ groupId, userId }) {
     } catch {
       if (seq === request.current) {
         setBoard(null);
-        setFailure('Seat information is unavailable. Refresh to try again.');
+        setFailure('Seat Information Is Unavailable. Refresh To Try Again.');
       }
     }
   }, [groupId]);
@@ -75,7 +75,7 @@ function Lineup({ groupId, userId }) {
       if (error) throw error;
       await refresh();
     } catch {
-      setFailure('Sharing could not be confirmed. Refresh before trying again.');
+      setFailure('Sharing Could Not Be Confirmed. Refresh Before Trying Again.');
     } finally { setSaving(false); }
   }
 
@@ -89,18 +89,18 @@ function Lineup({ groupId, userId }) {
   const free = game?.tables.reduce((n, t) => n + t.capacity - t.seats.length, 0);
   const own = seats.find(s => s.mine);
   return (
-    <section className={styles.board} id="lineup" aria-label="Game lineup">
+    <section className={styles.board} id="lineup" aria-label="Game Lineup">
       <header><h2>Who’s Playing</h2><button type="button" onClick={refresh}>Refresh</button></header>
       {failure && <p role="alert">{failure}</p>}
       {game && <>
-        {!connected && <p role="status">Live updates disconnected. Refresh for current seats.</p>}
-        <select aria-label="Game date" value={game.id} onChange={e => {
+        {!connected && <p role="status">Live Updates Disconnected. Refresh For Current Seats.</p>}
+        <select aria-label="Game Date" value={game.id} onChange={e => {
           setChanging(false);
           setSelected(e.target.value);
         }}>
           {events.map(g => <option key={g.id} value={g.id}>{g.date} {g.time?.slice(0,5)} · {g.title || 'Home Game'}</option>)}
         </select>
-        <p aria-live="polite">{running} {running === 1 ? 'table' : 'tables'} running · {playing} playing · {seats.length - playing} reserved · {free} empty</p>
+        <p aria-live="polite">{running} {running === 1 ? 'Table' : 'Tables'} Running · {playing} Playing · {seats.length - playing} Reserved · {free} Empty</p>
         {game.tables.map(table => <div key={table.number}>
           <h3>Table {table.number} · {table.status === 'running' ? 'Running' : 'Reservations Open'}</h3>
           <ol>{Array.from({length: table.capacity}, (_, index) => {
@@ -113,7 +113,7 @@ function Lineup({ groupId, userId }) {
           })}</ol>
         </div>)}
         {own && <label><input type="checkbox" disabled={saving} checked={!!own.shared}
-          onChange={() => share(own)} /> Show my name and seat to approved followers. Members already see my name.</label>}
+          onChange={() => share(own)} /> Show My Name And Seat To Approved Followers. Members Already See My Name.</label>}
         {board.canReserve && game.tables.some(t => t.status === 'open_for_rsvp') && <>
           <button className={styles.action} type="button" aria-expanded={changing}
             onClick={() => { setChanging(!changing); refresh(); }}>

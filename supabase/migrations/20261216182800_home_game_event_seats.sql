@@ -28,7 +28,7 @@ BEGIN
   JOIN public.commander_home_games g ON g.id=tab.game_id
   WHERE tab.id=NEW.table_id FOR SHARE OF tab,g;
   NEW.seat_event_id:=t.game_id;
-  IF NEW.status='reserved' THEN
+  IF NEW.status='reserved' AND (TG_OP='INSERT' OR NEW.seat_number IS DISTINCT FROM OLD.seat_number OR NEW.status IS DISTINCT FROM OLD.status) THEN
     IF t.status<>'open_for_rsvp' OR t.game_status NOT IN ('scheduled','confirmed','in_progress') THEN
       RAISE EXCEPTION 'TABLE_NOT_OPEN';
     END IF;
@@ -181,16 +181,20 @@ CREATE FUNCTION public.hg_seats_changed() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE gid uuid; eid uuid;
 BEGIN
-  IF TG_TABLE_NAME='commander_home_seat_reservations' THEN
+  IF TG_TABLE_NAME='commander_home_games' THEN
+    gid:=coalesce(NEW.group_id,OLD.group_id);
+  ELSIF TG_TABLE_NAME='commander_home_seat_reservations' THEN
     eid:=coalesce(NEW.seat_event_id,OLD.seat_event_id);
   ELSE eid:=coalesce(NEW.game_id,OLD.game_id); END IF;
-  SELECT group_id INTO gid FROM public.commander_home_games WHERE id=eid;
+  IF gid IS NULL THEN SELECT group_id INTO gid FROM public.commander_home_games WHERE id=eid; END IF;
   IF gid IS NOT NULL THEN
     PERFORM realtime.send('{}'::jsonb,'changed','hg-board-'||gid::text,false);
   END IF;
   RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION public.hg_seats_changed() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER hg_board_events AFTER UPDATE OF status, scheduled_date, start_time, title OR DELETE ON public.commander_home_games
+FOR EACH ROW EXECUTE FUNCTION public.hg_seats_changed();
 CREATE TRIGGER hg_board_reservations AFTER INSERT OR UPDATE OR DELETE ON public.commander_home_seat_reservations
 FOR EACH ROW EXECUTE FUNCTION public.hg_seats_changed();
 CREATE TRIGGER hg_board_tables AFTER INSERT OR UPDATE OR DELETE ON public.commander_home_game_tables
