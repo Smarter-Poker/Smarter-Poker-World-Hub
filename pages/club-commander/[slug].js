@@ -153,7 +153,7 @@ export default function ClubCommanderDetailPage({ slug }) {
               Claim Your Poker Room Free
             </Link>
             <Link
-              href="/commander"
+              href="/hub/commander"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',

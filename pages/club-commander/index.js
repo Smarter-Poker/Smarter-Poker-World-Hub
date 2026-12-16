@@ -142,7 +142,7 @@ export default function ClubCommanderSeoHubPage() {
               Claim Your Poker Room Free
             </Link>
             <Link
-              href="/commander"
+              href="/hub/commander"
               data-testid="commander-open-console-cta"
               style={{
                 display: 'inline-flex',
