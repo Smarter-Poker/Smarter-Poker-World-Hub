@@ -87,7 +87,7 @@ test('head-to-head DTOs never carry the legacy literal, whatever the database se
             opponent: { is_horse: true, kind: 'horse', display_name: 'Smarter Horse', label: 'Smarter Horse' },
         },
     });
-    assert.equal(status.match?.opponent?.displayName, 'House Player');
+    assert.equal(status.match?.opponent?.displayName, 'Player');
     assert.doesNotMatch(JSON.stringify(status), /Smarter Horse/);
     const history = toPvpHistoryDto({
         success: true,
@@ -119,7 +119,7 @@ test('every opponent name goes through opponentDisplayName and never says Horse'
         { displayName: '', label: 'Smarter Horse' },
     ]) {
         assert.equal(isHouseOpponent(opponent), true);
-        assert.equal(opponentDisplayName(opponent), 'Player');
+        assert.equal(opponentDisplayName(opponent), opponent.displayName === 'RiverKing' ? 'RiverKing' : 'Player');
     }
     assert.equal(opponentDisplayName({ displayName: 'AlicePro', label: 'Player' }), 'AlicePro');
     assert.equal(opponentDisplayName({ display_name: 'Bob' }), 'Bob');
@@ -149,5 +149,25 @@ test('public fields count confirmed players together and expose no player-type c
         /^(src\/components\/trivia|pages\/hub\/trivia)\//.test(path) && !path.includes('/admin/'))) {
         const source = stripComments(read(rel)).replace("['House Player', 'Smarter Horse'].includes(value.horseLabel)", '');
         assert.doesNotMatch(source, /\b(?:Humans?|House Players?|Player Type)\b|kind=(?:human|horse)\b/, rel);
+    }
+});
+
+test('one public screen name survives the live, resume, receipt and history paths for both seat types', async () => {
+    const { sanitizePvpResume } = await import('../src/lib/trivia/competitiveLobbyModel.mjs');
+    const { opponentDisplayName } = await import('../src/lib/trivia/opponentLabel.mjs');
+    const { formatPvpSupportReceipt } = await import('../src/components/trivia/pvp/pvpModel.mjs');
+    for (const is_horse of [true, false]) {
+        const opponent = { is_horse, display_name: '  RiverLane77  ', label: 'Smarter Horse', private_id: 'private' };
+        const live = toPvpDto({ state: 'playing', match: { id: '22222222-2222-4222-8222-222222222222', opponent } });
+        const history = toPvpHistoryDto({ success: true, items: [{ outcome: 'win', opponent }] });
+        for (const seat of [live.match.opponent, sanitizePvpResume(live).match.opponent, history.items[0].opponent]) {
+            assert.equal(opponentDisplayName(seat), 'RiverLane77');
+            assert.equal(seat.displayName, 'RiverLane77');
+            assert.equal('private_id' in seat, false);
+            assert.match(formatPvpSupportReceipt({ result: { outcome: 'win', opponent: seat } }), /Vs RiverLane77/);
+        }
+    }
+    for (const displayName of ['House Player', 'Human', 'Smarter Horse', 'Horse 14', '']) {
+        assert.equal(opponentDisplayName({ displayName, label: 'Internal' }), 'Player');
     }
 });

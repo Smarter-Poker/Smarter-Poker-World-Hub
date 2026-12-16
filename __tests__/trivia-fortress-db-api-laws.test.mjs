@@ -1,3 +1,4 @@
+import { opponentDisplayName } from '../src/lib/trivia/opponentLabel.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,10 +74,9 @@ test('FORTRESS LAW 1: socialGrowthHelpers training spots stay in 100% lockstep w
     assert.match(helperSrc, /from ['"]\.\/trainingSpotMap\.mjs['"]/);
 });
 
-test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Player on both match and session cards', async () => {
+test('FORTRESS LAW 2: og-result-card uses the public screen name on both match and session cards', async () => {
     const src = read('pages/api/trivia/og-result-card.js');
-    assert.match(src, /display_name,\s*username,\s*is_horse/);
-    assert.match(src, /is_horse === true\) return 'Player'/);
+    assert.doesNotMatch(src, /is_horse/);
     assert.doesNotMatch(src, /House Player/);
 
     const matchId = '28aab195-cd29-4cc9-80e4-11feca8cb930';
@@ -139,7 +139,7 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Player on both m
             if (table === 'profiles') {
                 return {
                     select: (cols) => {
-                        assert.match(cols, /\bis_horse\b/, 'profiles query must select is_horse');
+                        assert.equal(cols, 'display_name, username');
                         return {
                             eq: () => ({
                                 maybeSingle: async () => ({ data: activeProfile, error: null }),
@@ -173,26 +173,27 @@ test('FORTRESS LAW 2: og-result-card masks is_horse profiles as Player on both m
                 '../../../src/lib/adminSecondFactor.js': { withAdminSecondFactor: (handler) => handler },
                 '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { read: {} } },
                 '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
+                '../../../src/lib/trivia/opponentLabel.mjs': { opponentDisplayName },
                 '../../../src/lib/trivia/socialGrowthHelpers.mjs': { buildResultCardSvg, isValidTriviaUuid },
             },
         });
         const handler = module.default;
 
-        // PvP match won by a horse: MUST render "Player" and NEVER raw alias
+        // PvP match won by a horse: prefer public name over username
         const matchRes = mockRes();
         await handler({ method: 'GET', query: { matchId } }, matchRes);
         assert.equal(matchRes.statusCode, 200);
-        assert.match(String(matchRes.body), /Player/);
+        assert.match(String(matchRes.body), /Marcus Vance/);
         assert.doesNotMatch(String(matchRes.body), /House Player/);
-        assert.doesNotMatch(String(matchRes.body), /Marcus Vance|marcus_vance_bot/);
+        assert.doesNotMatch(String(matchRes.body), /marcus_vance_bot/);
 
-        // Solo session owned by a horse: MUST render "Player"
+        // Solo session owned by a horse: use the same public name
         const sessionRes = mockRes();
         await handler({ method: 'GET', query: { sessionId } }, sessionRes);
         assert.equal(sessionRes.statusCode, 200);
-        assert.match(String(sessionRes.body), /Player/);
+        assert.match(String(sessionRes.body), /Marcus Vance/);
         assert.doesNotMatch(String(sessionRes.body), /House Player/);
-        assert.doesNotMatch(String(sessionRes.body), /Marcus Vance|marcus_vance_bot/);
+        assert.doesNotMatch(String(sessionRes.body), /marcus_vance_bot/);
 
         // Human profile renders normal display name
         activeProfile = { display_name: 'Real Human', username: 'realhuman', is_horse: false };

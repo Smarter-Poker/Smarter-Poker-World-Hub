@@ -1531,6 +1531,12 @@
       "sha256": "d736b4ec4dc3103d78e971a3aba2010db91b28b5647755ed5a2d6ebc13e9e006",
       "installedVersion": "20261216212439",
       "installedName": "home_game_seat_timezone"
+    },
+    {
+      "path": "supabase/migrations/20261216221500_trivia_pvp_history_screen_names.sql",
+      "sha256": "37dc24a8c15ce8926709c4b15e5e0bb6168eadf20db1596b27a33269a097397c",
+      "installedVersion": "20261216221616",
+      "installedName": "trivia_pvp_history_screen_names"
     }
   ]
 }
