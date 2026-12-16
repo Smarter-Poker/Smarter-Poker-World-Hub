@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import {
@@ -211,6 +212,12 @@ export default function UsDailyTournamentsDirectory({
             </div>
           ) : null}
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="daily"
+          label="US Daily Poker Tournaments"
+          redirectPath="/daily-tournaments"
+        />
 
         <section aria-labelledby="states-directory" style={{ marginBottom: 28 }}>
           <h2 id="states-directory" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

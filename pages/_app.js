@@ -168,6 +168,8 @@ import {
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
 import SmarterQuickSignupSheet from '../src/components/seo/SmarterQuickSignupSheet';
 import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
+import KingsClubOfferBanner from '../src/components/seo/KingsClubOfferBanner';
+import SmarterMobileStickyCta from '../src/components/seo/SmarterMobileStickyCta';
 import SmarterUnlockedWelcomeBanner from '../src/components/seo/SmarterUnlockedWelcomeBanner';
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
@@ -1357,6 +1359,8 @@ export default function App({ Component, pageProps }) {
                                   <SmarterQuickSignupSheet />
                                   <SmarterEngagedConversionPrompt />
                                   <SmarterUnlockedWelcomeBanner />
+                                  <KingsClubOfferBanner />
+                                  <SmarterMobileStickyCta />
                                 </HubErrorBoundary>
                               )}
                               <PageErrorBoundary key={pageErrorBoundaryKey}>

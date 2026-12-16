@@ -22,6 +22,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -441,6 +442,11 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
         </div>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="US Poker Rooms"
+            redirectPath="/poker-rooms"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-master-hub"}
