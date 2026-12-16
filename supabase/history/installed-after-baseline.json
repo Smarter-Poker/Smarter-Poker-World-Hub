@@ -1531,6 +1531,12 @@
       "sha256": "d736b4ec4dc3103d78e971a3aba2010db91b28b5647755ed5a2d6ebc13e9e006",
       "installedVersion": "20261216212439",
       "installedName": "home_game_seat_timezone"
+    },
+    {
+      "path": "supabase/migrations/20261216223000_home_game_directory_viewer.sql",
+      "sha256": "aaeee143dd12c940f4c1f71a4563a59266e3630b4980c083daea0b997c6e28d9",
+      "installedVersion": "20261216222930",
+      "installedName": "home_game_directory_viewer"
     }
   ]
 }

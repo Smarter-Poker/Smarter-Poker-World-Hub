@@ -27,19 +27,14 @@ export function listingFields(g) {
 
 // Only public venue-shaped rows go to the shared map. Personal results stay
 // in this mounted pod, bound to both the caller and this particular search.
-export async function nightDetails(client, userId, rows) {
+export async function nightDetails(client, rows) {
   const details = {};
   for (const batch of idBatches(rows.map(row => row.id))) {
-    const [directory, membership] = await Promise.all([
-      client.rpc('hg_night_directory', { p_groups: batch }),
-      client.rpc('get_my_home_groups', { p_caller_user_id: userId }).select('group_id')
-        .eq('my_status', 'approved').in('group_id', batch),
-    ]);
-    if (directory.error || membership.error) throw new Error('Personal Results Unavailable');
-    const approved = new Set((membership.data || []).map(row => row.group_id));
+    const directory = await client.rpc('hg_night_directory', { p_groups: batch });
+    if (directory.error) throw new Error('Personal Results Unavailable');
     for (const id of batch) {
       const item = directory.data?.[id];
-      if (item) details[id] = { friends: Number(item.friends) || 0, live: item.live === true, member: approved.has(id) };
+      if (item) details[id] = { friends: Number(item.friends) || 0, live: item.live === true, member: item.member === true };
     }
   }
   return details;
@@ -87,7 +82,7 @@ export function useNightDirectory(podHomeGames, userId, sort) {
         const { getAuthUserId } = await import('../../lib/authUtils');
         if (stale) return;
         if (getAuthUserId() !== userId) throw new Error('Session Changed');
-        const details = await nightDetails(supabase, userId, podHomeGames);
+        const details = await nightDetails(supabase, podHomeGames);
         if (!stale && getAuthUserId() === userId) setPersonal({ userId, rows: podHomeGames, details });
       } catch {
         if (!stale) setPersonal({ userId, rows: podHomeGames, error: true });

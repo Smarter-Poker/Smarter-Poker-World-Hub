@@ -485,19 +485,15 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
   Object.assign(rows[100], { variant: 'plo', stakes: '5/10', format: 'cash', requires_approval: false,
     frequency: 'weekly', page_verified: true, next_game_date: '2027-01-03', next_game_time: '18:00:00',
     start: 1000, next_game_seats_left: 2 });
-  const pages = [], memberPages = [];
+  const pages = [];
   const details = await nightDetails({ rpc(name, args) {
-    if (name === 'hg_night_directory') {
-      pages.push(args.p_groups.length);
-      return { data: Object.fromEntries(args.p_groups.map(id => [id, { live: id === 'g100', friends: id === 'g100' ? 1 : 0 }])) };
-    }
-    assert.equal(name, 'get_my_home_groups');
-    assert.equal(args.p_caller_user_id, 'me');
-    return { select(c) { assert.equal(c, 'group_id'); return this; },
-      eq(k,v) { assert.deepEqual([k,v], ['my_status','approved']); return this; },
-      in(k,ids) { assert.equal(k,'group_id'); memberPages.push(ids.length); return {data: ids.includes('g100') ? [{group_id:'g100'}] : []}; } };
-  } }, 'me', [...rows,rows[0],{id:null}]);
-  assert.deepEqual(memberPages,[100,1]);
+    assert.equal(name, 'hg_night_directory');
+    assert.deepEqual(Object.keys(args), ['p_groups']);
+    pages.push(args.p_groups.length);
+    return { data: Object.fromEntries(args.p_groups.map(id => [id, { live: id === 'g100', friends: id === 'g100' ? 1 : 0, member: id === 'g100' }])) };
+  } }, [...rows,rows[0],{id:null}]);
+  assert.equal(details.g1.member,false);
+  await assert.rejects(nightDetails({rpc:async()=>({error:{code:'42501'}})},rows),/Unavailable/);
   assert.deepEqual(pages,[100,1]);
   const prefs = {variant:'plo', stakes:'5/10', format:'cash', entry:'instant', start:'17:00', day:'0',
     soon:true, now:true, friends:true, verified:true, recurring:true, open:true};
