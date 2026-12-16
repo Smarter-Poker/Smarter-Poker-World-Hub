@@ -363,22 +363,161 @@ export function undeliveredTextsTitle(u) {
     return `${u.total} text${u.total === 1 ? '' : 's'} did not reach the phone (${parts.join(', ')})`;
 }
 
+const VERIFIED_RECOVERY_SHA_RE = /^[0-9a-f]{7,40}$/i;
+
+function twinMatchesOriginal(twin, original) {
+    if (!twin || typeof twin !== 'object' || twin.status !== 'resolved') return false;
+    const payload = twin.payload;
+    if (!payload || typeof payload !== 'object') return false;
+    if (original) {
+        if (typeof original.event_key !== 'string' || !original.event_key.trim()) return false;
+        if (twin.source !== original.source || twin.alertname !== original.alertname) return false;
+        if (twin.event_key !== `${original.event_key}:resolved`) return false;
+        if (payload.resolves !== original.event_key) return false;
+        const lastFiringRaw = original.last_received_at || original.received_at;
+        const resolvedRaw = payload.verified_recovery?.verified_at || payload.resolved_at || twin.received_at;
+        const lastFiringMs = lastFiringRaw ? Date.parse(lastFiringRaw) : NaN;
+        const resolvedMs = resolvedRaw ? Date.parse(resolvedRaw) : NaN;
+        if (Number.isFinite(lastFiringMs) && Number.isFinite(resolvedMs) && resolvedMs < lastFiringMs) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Validate structured live-health recovery proof from a linked `:resolved`
+ * operational alert twin. Fail-closed: only accepts health_verified === true
+ * with a valid commit_sha (and matching source/alertname/event_key/resolves
+ * linkage + chronological order when paired with the original firing row).
+ */
+export function extractVerifiedRecovery(twin, original = null) {
+    if (!twinMatchesOriginal(twin, original)) return null;
+    const vr = twin.payload?.verified_recovery;
+    if (!vr || typeof vr !== 'object') return null;
+    if (vr.health_verified !== true) return null;
+    if (vr.health_commit_match !== undefined && vr.health_commit_match !== true) return null;
+    if (vr.health_status !== undefined && vr.health_status !== 'ok') return null;
+    const commitSha = typeof vr.commit_sha === 'string' ? vr.commit_sha.trim() : '';
+    if (!VERIFIED_RECOVERY_SHA_RE.test(commitSha)) return null;
+    return {
+        commit_sha: commitSha,
+        deployment_id: typeof vr.deployment_id === 'string' && vr.deployment_id.trim() ? vr.deployment_id.trim() : null,
+        verified_at: typeof vr.verified_at === 'string' && vr.verified_at.trim() ? vr.verified_at.trim() : null,
+        reference: `verified deploy ${commitSha}`,
+    };
+}
+
+function indexResolvedTwins(resolvedTwins) {
+    const byKey = new Map();
+    for (const twin of resolvedTwins || []) {
+        if (!twin || typeof twin !== 'object' || twin.status !== 'resolved') continue;
+        if (typeof twin.source !== 'string' || typeof twin.event_key !== 'string') continue;
+        const composite = `${twin.source}\0${twin.event_key}`;
+        if (!byKey.has(composite)) byKey.set(composite, []);
+        byKey.get(composite).push(twin);
+    }
+    return byKey;
+}
+
+function candidateTwinsFor(row, twinsByKey) {
+    const list = [];
+    if (row?.resolved_twin) list.push(row.resolved_twin);
+    if (typeof row?.source === 'string' && typeof row?.event_key === 'string' && row.event_key.trim()) {
+        const matched = twinsByKey.get(`${row.source}\0${row.event_key}:resolved`);
+        if (matched) list.push(...matched);
+    }
+    return list;
+}
+
 /**
  * WHICH FIX CLOSED IT (Dan, 2026-11-07): each critical alert type in the
  * grouped "new this week or doubled" item lists how many of its own original
  * alert records are verified fixed and the fix that closed them, read from
- * the records themselves (investigation_status, investigation.fixing_pr).
- * A quiet alert is never shown as fixed: only verified_fixed counts.
+ * the records themselves (investigation_status, investigation.fixing_pr) or
+ * from a linked `:resolved` twin carrying `payload.verified_recovery` with
+ * `health_verified === true` and a recorded `commit_sha`.
+ * An unverified self-recovery is never shown as fixed: it stays in `recovered`
+ * so the digest continues to say "cause not yet verified fixed".
  */
-export function summarizeAlertFixes(sourceEvents, rows) {
+export function summarizeAlertFixes(sourceEvents, rows, resolvedTwins = []) {
     const byId = new Map((rows || []).map((r) => [String(r.id), r]));
+    const twinsByKey = indexResolvedTwins(resolvedTwins);
     return (sourceEvents || []).map((g) => {
         const ids = Array.isArray(g.event_ids) ? g.event_ids.map(String) : [];
         const found = ids.map((id) => byId.get(id)).filter(Boolean);
-        const verified = found.filter((r) => r.investigation_status === 'verified_fixed');
-        const fixes = [...new Set(verified.map((r) => r.fixing_pr).filter(Boolean))];
-        return { alertname: g.alertname, total: ids.length, verified: verified.length, fixes };
+        let verified = 0;
+        let recovered = 0;
+        const fixes = new Set();
+        for (const r of found) {
+            if (r.investigation_status === 'verified_fixed') {
+                verified++;
+                const pr = r.fixing_pr || r.investigation?.fixing_pr || null;
+                if (pr) fixes.add(pr);
+                continue;
+            }
+            const candidates = candidateTwinsFor(r, twinsByKey);
+            let verifiedProof = null;
+            let unverifiedTwin = false;
+            for (const twin of candidates) {
+                const proof = extractVerifiedRecovery(twin, r);
+                if (proof) {
+                    verifiedProof = proof;
+                    break;
+                }
+                if (twinMatchesOriginal(twin, r)) unverifiedTwin = true;
+            }
+            if (verifiedProof) {
+                verified++;
+                fixes.add(verifiedProof.reference);
+            } else if (unverifiedTwin) {
+                recovered++;
+            }
+        }
+        const summary = { alertname: g.alertname, total: ids.length, verified, fixes: [...fixes] };
+        if (recovered) summary.recovered = recovered;
+        return summary;
     });
+}
+
+async function loadResolvedTwins(sb, originalRows) {
+    if (typeof sb?.from !== 'function' || !originalRows.length) return [];
+    const twinKeys = [...new Set(originalRows
+        .filter((r) => typeof r?.event_key === 'string' && r.event_key.trim())
+        .map((r) => `${r.event_key}:resolved`))];
+    if (!twinKeys.length) return [];
+    const twins = [];
+    for (let i = 0; i < twinKeys.length; i += 200) {
+        try {
+            const baseQuery = sb.from('operational_alert_events')
+                .select('id, source, alertname, event_key, status, payload, received_at')
+                .in('event_key', twinKeys.slice(i, i + 200));
+            const filtered = typeof baseQuery?.eq === 'function' ? baseQuery.eq('status', 'resolved') : baseQuery;
+            const { data, error } = await filtered;
+            if (error) return [];
+            for (const row of data || []) {
+                if (row?.status === 'resolved') twins.push(row);
+            }
+        } catch {
+            return [];
+        }
+    }
+    return twins;
+}
+
+function reconcileRecoveredItemStatus(digest, item, { totalMembers, reviewedOrVerified, remainingRecovered, verifiedRefs }) {
+    if (item.status !== 'recovered' || !verifiedRefs.length) return;
+    const refsText = verifiedRefs.join('; ');
+    if (remainingRecovered === 0 && totalMembers > 0 && reviewedOrVerified === totalMembers) {
+        item.status = 'fixed';
+        if (digest?.attention_status && typeof digest.attention_status === 'object') {
+            digest.attention_status.recovered = Math.max(0, Number(digest.attention_status.recovered || 0) - 1);
+            digest.attention_status.fixed = Number(digest.attention_status.fixed || 0) + 1;
+        }
+        item.resolution = `${reviewedOrVerified} of ${totalMembers} linked original alert records verified fixed (${refsText}); historical daily counts are retained.`;
+    } else if (remainingRecovered > 0) {
+        item.resolution = `${reviewedOrVerified} of ${totalMembers} linked original alert records are resolved or reviewed (${refsText}); ${remainingRecovered} recovered on their own, cause not yet verified fixed; historical daily counts are retained.`;
+    }
 }
 
 function originalEventIds(values) {
@@ -452,6 +591,89 @@ export function canonicalAlertFixes(sourceEvents, proof) {
     return result;
 }
 
+async function enrichCanonicalRecoveredProofs(sb, digest, item, fixes) {
+    const proofGroups = item?.canonical_alert_proof?.groups;
+    if (!Array.isArray(proofGroups) || typeof sb?.from !== 'function') return fixes;
+    const recoveredIds = [];
+    for (const group of proofGroups) {
+        for (const row of group?.proofs || []) {
+            if (row?.kind !== 'synthetic_drill' && row?.recovered === true && !row?.reviewed && !row?.verified
+                && typeof row?.recovery === 'string' && row.recovery.trim()) {
+                recoveredIds.push(row.event_id);
+            }
+        }
+    }
+    if (!recoveredIds.length) return fixes;
+
+    const origRows = [];
+    for (let i = 0; i < recoveredIds.length; i += 200) {
+        const { data, error } = await sb.from('operational_alert_events')
+            .select('id, source, alertname, event_key, status, received_at, last_received_at')
+            .in('id', recoveredIds.slice(i, i + 200));
+        if (error) return fixes;
+        for (const r of data || []) origRows.push(r);
+    }
+    if (!origRows.length) return fixes;
+
+    const twins = await loadResolvedTwins(sb, origRows);
+    if (!twins.length) return fixes;
+    const twinsByKey = indexResolvedTwins(twins);
+
+    const verifiedByEventId = new Map();
+    for (const orig of origRows) {
+        for (const twin of candidateTwinsFor(orig, twinsByKey)) {
+            const proof = extractVerifiedRecovery(twin, orig);
+            if (proof) {
+                verifiedByEventId.set(String(orig.id), proof);
+                break;
+            }
+        }
+    }
+    if (!verifiedByEventId.size) return fixes;
+
+    const byAlertName = new Map(proofGroups.map((g) => [g.alertname, g]));
+    let totalMembers = 0;
+    let reviewedOrVerified = 0;
+    let remainingRecovered = 0;
+    const allVerifiedRefs = new Set();
+
+    const updated = fixes.map((summary) => {
+        const proofGroup = byAlertName.get(summary.alertname);
+        if (!proofGroup) return summary;
+        let verified = summary.verified;
+        let recovered = summary.recovered || 0;
+        const fixSet = new Set(summary.fixes || []);
+        for (const row of proofGroup.proofs || []) {
+            totalMembers++;
+            const proof = verifiedByEventId.get(String(row.event_id));
+            if (proof && row.recovered === true && !row.reviewed && !row.verified && row.kind !== 'synthetic_drill') {
+                verified++;
+                recovered = Math.max(0, recovered - 1);
+                fixSet.add(proof.reference);
+                allVerifiedRefs.add(proof.reference);
+                reviewedOrVerified++;
+            } else if (row.reviewed) {
+                reviewedOrVerified++;
+            } else if (row.recovered === true && !row.verified && row.kind !== 'synthetic_drill'
+                && typeof row.recovery === 'string' && row.recovery.trim()) {
+                remainingRecovered++;
+            }
+        }
+        const next = { ...summary, verified, fixes: [...fixSet] };
+        if (recovered > 0) next.recovered = recovered;
+        else delete next.recovered;
+        return next;
+    });
+
+    reconcileRecoveredItemStatus(digest, item, {
+        totalMembers,
+        reviewedOrVerified,
+        remainingRecovered,
+        verifiedRefs: [...allVerifiedRefs],
+    });
+    return updated;
+}
+
 export async function loadAlertFixes(sb, digest) {
     try {
         const item = (digest?.attention || []).find((it) => it.rule === 'critical_alert_rising');
@@ -459,19 +681,52 @@ export async function loadAlertFixes(sb, digest) {
         if (!item || !Array.isArray(groups) || !groups.length) return;
         if (Object.hasOwn(item, 'canonical_alert_proof')) {
             const fixes = canonicalAlertFixes(groups, item.canonical_alert_proof);
-            item.fixes = fixes || summarizeAlertFixes(groups, []);
-            if (!fixes) item.canonical_alert_proof_error = 'Original alert proof is incomplete or inconsistent.';
+            if (!fixes) {
+                item.fixes = summarizeAlertFixes(groups, []);
+                item.canonical_alert_proof_error = 'Original alert proof is incomplete or inconsistent.';
+                return;
+            }
+            item.fixes = await enrichCanonicalRecoveredProofs(sb, digest, item, fixes);
             return;
         }
         const ids = [...new Set(groups.flatMap((g) => (Array.isArray(g.event_ids) ? g.event_ids : [])))];
         const rows = [];
         for (let i = 0; i < ids.length; i += 200) {
             const { data, error } = await sb.from('operational_alert_events')
-                .select('id, investigation_status, investigation').in('id', ids.slice(i, i + 200));
+                .select('id, source, alertname, event_key, status, investigation_status, investigation, received_at, last_received_at')
+                .in('id', ids.slice(i, i + 200));
             if (error) return;
-            for (const r of data || []) rows.push({ id: r.id, investigation_status: r.investigation_status, fixing_pr: r.investigation?.fixing_pr || null });
+            for (const r of data || []) {
+                rows.push({
+                    id: r.id,
+                    source: r.source || null,
+                    alertname: r.alertname || null,
+                    event_key: r.event_key || null,
+                    status: r.status || null,
+                    investigation_status: r.investigation_status,
+                    fixing_pr: r.investigation?.fixing_pr || null,
+                    received_at: r.received_at || null,
+                    last_received_at: r.last_received_at || null,
+                });
+            }
         }
-        item.fixes = summarizeAlertFixes(groups, rows);
+        const lookupCandidates = rows.filter((r) => r.investigation_status !== 'verified_fixed'
+            && typeof r.source === 'string' && r.source.trim()
+            && typeof r.event_key === 'string' && r.event_key.trim());
+        const twins = lookupCandidates.length ? await loadResolvedTwins(sb, lookupCandidates) : [];
+        item.fixes = summarizeAlertFixes(groups, rows, twins);
+        if (item.status === 'recovered' && twins.length) {
+            const totalMembers = item.fixes.reduce((sum, g) => sum + (g.total || 0), 0);
+            const reviewedOrVerified = item.fixes.reduce((sum, g) => sum + (g.verified || 0), 0);
+            const remainingRecovered = item.fixes.reduce((sum, g) => sum + (g.recovered || 0), 0);
+            const verifiedRefs = [...new Set(item.fixes.flatMap((g) => g.fixes || []))];
+            reconcileRecoveredItemStatus(digest, item, {
+                totalMembers,
+                reviewedOrVerified,
+                remainingRecovered,
+                verifiedRefs,
+            });
+        }
     } catch { /* the digest never fails on this annotation */ }
 }
 

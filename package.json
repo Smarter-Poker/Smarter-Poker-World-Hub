@@ -66,6 +66,7 @@
     "deploy:force": "bash scripts/force-redeploy.sh",
     "push": "bash scripts/git-safe-push.sh",
     "verify": "node scripts/verify-deploy.js",
+    "verify:slo": "node scripts/ci/check-post-deploy-slo.mjs",
     "verify:training": "node scripts/verify_training_flow.js",
     "audit:training:award-db": "node scripts/verify-award-diamonds-v2-concurrency-postgres.mjs",
     "audit:training:authority-db": "node scripts/verify-training-authority-postgres.mjs",
