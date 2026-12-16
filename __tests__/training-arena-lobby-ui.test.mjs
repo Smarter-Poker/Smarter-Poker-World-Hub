@@ -341,7 +341,7 @@ test('favorites API rejects a refreshed token for a different account before any
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id: 'second' } }) },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: { write: {} } },
-    '../../../src/utils/trainingApiUtils': { withTiming() {} },
+    '../../../src/utils/trainingApiUtils': { withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
     '../../../src/lib/apiErrorHandler': { reportApiError() { assert.fail('Unexpected API error'); } },
     '../../../src/data/TRAINING_LIBRARY': { TRAINING_LIBRARY },
   });

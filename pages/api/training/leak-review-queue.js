@@ -16,7 +16,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { computeSm2LeakSchedule } from '../../../src/lib/training/sm2LeakQueue.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
@@ -73,16 +73,20 @@ export default async function handler(req, res) {
       query = query.eq('game_id', gameIdFilter);
     }
 
-    const [answersRes, bridgeRes] = await Promise.all([
-      query,
-      callerSupabase(req)
-        .from('training_tool_records')
-        .select('record_key, data, updated_at')
-        .eq('user_id', userId)
-        .eq('tool_id', 'sm2-leak-queue-bridge')
-        .order('updated_at', { ascending: false })
-        .limit(10),
-    ]);
+    const [answersRes, bridgeRes] = await withTrainingQueryTimeout(
+      Promise.all([
+        query,
+        callerSupabase(req)
+          .from('training_tool_records')
+          .select('record_key, data, updated_at')
+          .eq('user_id', userId)
+          .eq('tool_id', 'sm2-leak-queue-bridge')
+          .order('updated_at', { ascending: false })
+          .limit(10),
+      ]),
+      6_500,
+      'TRAINING_LEAK_QUEUE_TIMEOUT',
+    );
     const { data, error } = answersRes;
     if (error) {
       reportApiError(error, req);
@@ -126,6 +130,15 @@ export default async function handler(req, res) {
       clubArenaLeaks: bridgedClubArenaLeaks,
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_LEAK_QUEUE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_LEAK_QUEUE_TIMEOUT',
+        error: 'Leak review queue lookup timed out. Please retry shortly.',
+        dueCount: 0,
+        spots: [],
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error', dueCount: 0, spots: [] });
   }

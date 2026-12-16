@@ -14,7 +14,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { TRAINING_LIBRARY } from '../../../src/data/TRAINING_LIBRARY';
 
@@ -79,12 +79,16 @@ export default async function handler(req, res) {
         res.setHeader('Vary', 'Authorization');
       }
 
-      const { data, error } = await getSupabase()
-        .from('training_game_favorites')
-        .select('game_id')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(200);
+      const { data, error } = await withTrainingQueryTimeout(
+        getSupabase()
+          .from('training_game_favorites')
+          .select('game_id')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(200),
+        6_500,
+        'TRAINING_FAVORITES_TIMEOUT',
+      );
 
       if (error) {
         console.warn('[TrainingGameFavorites] Query error:', error.message);
@@ -155,6 +159,14 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ success: true, action: 'removed', gameId });
   } catch (err) {
+    if (err?.code === 'TRAINING_FAVORITES_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        error: 'Favorites lookup timed out. Please retry shortly.',
+        code: 'TRAINING_FAVORITES_TIMEOUT',
+        retryable: true,
+      });
+    }
     reportApiError(err, req, { endpoint: '/api/training/game-favorites' });
     return res.status(503).json({
       success: false,

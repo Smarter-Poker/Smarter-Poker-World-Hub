@@ -1944,3 +1944,51 @@ export function buildPersonalHandNoteRecord({
     savedAt: new Date().toISOString(),
   };
 }
+
+export function personalHandNotesStorageKey(userId) {
+  const cleanOwner = sanitizeAsciiText(userId || 'anon', 80) || 'anon';
+  return `sp_training_hand_notes_v1::${cleanOwner}`;
+}
+
+export function readPersonalHandNotes(userId, storage = null) {
+  const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+  if (!store || typeof store.getItem !== 'function') return [];
+  try {
+    const raw = JSON.parse(store.getItem(personalHandNotesStorageKey(userId)) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((entry) => entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.gameId === 'string')
+      .slice(0, 100);
+  } catch {
+    return [];
+  }
+}
+
+export function savePersonalHandNote(userId, input, storage = null) {
+  const record = buildPersonalHandNoteRecord(input);
+  const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+  const existing = readPersonalHandNotes(userId, store);
+  const next = [record, ...existing.filter((entry) => entry.id !== record.id)].slice(0, 100);
+  if (store && typeof store.setItem === 'function') {
+    try {
+      store.setItem(personalHandNotesStorageKey(userId), JSON.stringify(next));
+    } catch {
+      // Storage quota or private browsing - return in-memory list cleanly.
+    }
+  }
+  return { record, notes: next };
+}
+
+export function deletePersonalHandNote(userId, noteId, storage = null) {
+  const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+  const existing = readPersonalHandNotes(userId, store);
+  const next = existing.filter((entry) => entry.id !== noteId);
+  if (store && typeof store.setItem === 'function') {
+    try {
+      store.setItem(personalHandNotesStorageKey(userId), JSON.stringify(next));
+    } catch {
+      // Ignore storage write refusal.
+    }
+  }
+  return next;
+}

@@ -9,7 +9,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 let _supabase = null;
@@ -115,24 +115,28 @@ export default async function handler(req, res) {
     const { weeks, byWeek, windowStartDate } = buildEightWeekSkeleton(new Date());
     const windowStartIso = `${windowStartDate}T00:00:00.000Z`;
 
-    const [answersRes, ledgerRes] = await Promise.all([
-      supabase
-        .from('training_answers')
-        .select('answered_at, ev_loss, ev_loss_measured, solver_verified, is_correct')
-        .eq('user_id', user.id)
-        .gte('answered_at', windowStartIso)
-        .order('answered_at', { ascending: true })
-        .limit(2500),
-      supabase
-        .from('bankroll_ledger')
-        .select('gross_in, gross_out, entry_date, category, is_revision')
-        .eq('user_id', user.id)
-        .eq('is_revision', false)
-        .in('category', ['poker_cash', 'poker_mtt'])
-        .gte('entry_date', windowStartDate)
-        .order('entry_date', { ascending: true })
-        .limit(500),
-    ]);
+    const [answersRes, ledgerRes] = await withTrainingQueryTimeout(
+      Promise.all([
+        supabase
+          .from('training_answers')
+          .select('answered_at, ev_loss, ev_loss_measured, solver_verified, is_correct')
+          .eq('user_id', user.id)
+          .gte('answered_at', windowStartIso)
+          .order('answered_at', { ascending: true })
+          .limit(2500),
+        supabase
+          .from('bankroll_ledger')
+          .select('gross_in, gross_out, entry_date, category, is_revision')
+          .eq('user_id', user.id)
+          .eq('is_revision', false)
+          .in('category', ['poker_cash', 'poker_mtt'])
+          .gte('entry_date', windowStartDate)
+          .order('entry_date', { ascending: true })
+          .limit(500),
+      ]),
+      6_500,
+      'TRAINING_ROI_TIMEOUT',
+    );
 
     if (answersRes.error) {
       console.warn('[RoiCorrelation] training_answers query failed:', answersRes.error.message);
@@ -213,6 +217,13 @@ export default async function handler(req, res) {
       },
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_ROI_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_ROI_TIMEOUT',
+        error: 'Training ROI correlation lookup timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(err, req);
     } catch (_reportError) {

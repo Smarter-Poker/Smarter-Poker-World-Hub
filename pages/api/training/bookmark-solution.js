@@ -12,7 +12,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -62,12 +62,16 @@ export default async function handler(req, res) {
 
         // ●●● GET: Retrieve user's bookmarks ●●●●●●●●●●●●●●●●●●●●●●●●●●
         if (req.method === 'GET') {
-            const { data: bookmarks, error } = await getSupabase()
-                .from('solution_bookmarks')
-                .select('id, spot_id, scenario_hash, notes, created_at')
-                .eq('user_id', userId)
-                .order('created_at', { ascending: false })
-                .limit(200);
+            const { data: bookmarks, error } = await withTrainingQueryTimeout(
+                getSupabase()
+                    .from('solution_bookmarks')
+                    .select('id, spot_id, scenario_hash, notes, created_at')
+                    .eq('user_id', userId)
+                    .order('created_at', { ascending: false })
+                    .limit(200),
+                6_500,
+                'TRAINING_BOOKMARK_TIMEOUT',
+            );
 
             if (error) {
                 console.warn('[BookmarkSolution] Query error:', error.message);
@@ -233,6 +237,14 @@ export default async function handler(req, res) {
         return res.status(405).json({ success: false, error: 'Method not allowed' });
 
     } catch (err) {
+        if (err?.code === 'TRAINING_BOOKMARK_TIMEOUT') {
+            return res.status(503).json({
+                success: false,
+                code: 'TRAINING_BOOKMARK_TIMEOUT',
+                error: 'Bookmarks lookup timed out. Please retry shortly.',
+                retryable: true,
+            });
+        }
         try { reportApiError(err, req); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
         console.warn('[BookmarkSolution] Error:', err);
         if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
