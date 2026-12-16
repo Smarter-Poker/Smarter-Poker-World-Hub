@@ -197,7 +197,7 @@ Interactive 100% free GTO poker training platform (107 canonical training games)
 - Multi-Table GTO Practice Simulator: https://smarter.poker/hub/training/multi-table
 - Free GTO Preflop Charts & Range Diff Browser: https://smarter.poker/hub/training/preflop-charts
 - GTO Versus Exploitative Strategy: https://smarter.poker/hub/training/gto-vs-exploitative (Markdown: https://smarter.poker/hub/training/gto-vs-exploitative.md)
-- 107 Individual GTO Drill Briefing Pages: https://smarter.poker/hub/training/drills/bluff-catcher (Markdown: https://smarter.poker/hub/training/drills/bluff-catcher.md)
+- Public Cash Game Drill Briefing: https://smarter.poker/hub/training/drills/cash-002 (Markdown: https://smarter.poker/hub/training/drills/cash-002.md)
 - 12 PLO4/PLO5 Matchup & Wrap Taxonomy Guides: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds (Markdown: https://smarter.poker/tools/plo-matchups/aakk-ds-vs-jt98-ds.md)
 - 12 Short-Stack (5BB-20BB) Nash Push/Fold Charts: https://smarter.poker/tools/push-fold/10bb-btn-push-fold (Markdown: https://smarter.poker/tools/push-fold/10bb-btn-push-fold.md)
 - Spanish Free Poker Calculators & GTO Hub: https://smarter.poker/es/herramientas-poker (Markdown: https://smarter.poker/es/herramientas-poker.md)

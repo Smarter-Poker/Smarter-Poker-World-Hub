@@ -19,6 +19,7 @@ import {
 import { SCHEMA_ROUTES } from '../../src/lib/seo/summarySchema.js';
 import { TRAINING_LIBRARY as catalog } from '../../src/data/TRAINING_LIBRARY.js';
 import { reviewedGameId } from '../../src/lib/training/trainingReviewCoverage.mjs';
+import { isFixedFlopGame } from '../../src/lib/training/pioV31GameIds.mjs';
 const TRAINING_LIBRARY = catalog.filter(game => reviewedGameId(game.id));
 import { computeValidatedSolvedSpot } from '../../src/lib/seo/solvedSpotEngine.js';
 import { getToolHandMatchup } from '../../src/content/tools/handMatchups.js';
@@ -2107,7 +2108,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     const gameId = cleanPath.slice('/hub/training/drills/'.length).replace(/\/.*$/, '').trim();
     const game = TRAINING_LIBRARY.find((g) => g.id === gameId);
     if (game) {
-      const url = `${SITE}/hub/training/drills/${game.id}`;
+      const url = isFixedFlopGame(game.id) ? `${SITE}/hub/training/drills/${game.id}` : `${SITE}/hub/training`;
       const arenaUrl = `${SITE}/hub/training/arena/${game.id}?level=1`;
       return [
         `# ${game.name} - Poker Training Drill | Smarter.Poker`,
@@ -2122,7 +2123,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
         `- **Category**: \`${game.category}\``,
         `- **Difficulty Tier**: ${game.difficulty} / 5`,
         `- **Canonical Route**: [${url}](${url})`,
-        `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
+        `- **Raw Markdown Feed**: [${SITE}${cleanPath}.md](${SITE}${cleanPath}.md)`,
         `- **Launch Interactive Arena Drill**: [${arenaUrl}](${arenaUrl})`,
         `- **Training Hub**: [${SITE}/hub/training](${SITE}/hub/training)`,
         '- **Compliance**: 100% Free-To-Play Poker Training (Zero Real-Money Gambling)',

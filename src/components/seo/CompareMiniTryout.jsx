@@ -337,7 +337,7 @@ function GtoMiniTryout() {
           Launch All 107 Free GTO Games
         </Link>
         <Link
-          href="/hub/training/drills/bluff-catcher?src=compare-tryout-gto"
+          href="/hub/training/play/bluff-catcher?src=compare-tryout-gto"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -351,7 +351,7 @@ function GtoMiniTryout() {
             textDecoration: 'none',
           }}
         >
-          Open Bluff Catcher Drill Briefing
+          Play Bluff Catcher
         </Link>
       </div>
     </section>

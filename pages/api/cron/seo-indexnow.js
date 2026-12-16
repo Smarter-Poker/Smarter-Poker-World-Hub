@@ -44,7 +44,7 @@ export const PRIORITY_WAVE_PATHS = Object.freeze([
   '/hub/training/custom-solve',
   '/hub/training/daily-challenge',
   '/hub/training/gto-preloader',
-  '/hub/training/drills/bluff-catcher',
+  '/hub/training/drills/cash-006',
   '/hub/training/drills/cash-002',
   '/es/herramientas-poker',
   '/pt/ferramentas-poker',

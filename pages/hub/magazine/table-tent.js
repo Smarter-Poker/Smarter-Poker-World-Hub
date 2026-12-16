@@ -450,7 +450,7 @@ export default function CardroomTableTentKitPage({
             <Head>
                 <title>{pageTitle}</title>
                 <meta name="description" content={pageDesc} />
-                <link rel="canonical" href={canonicalUrl} />
+                <link key="canonical" rel="canonical" href={canonicalUrl} />
                 <meta property="og:title" content={pageTitle} />
                 <meta property="og:description" content={pageDesc} />
                 <meta property="og:url" content={canonicalUrl} />
