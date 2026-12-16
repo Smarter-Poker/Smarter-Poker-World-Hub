@@ -112,3 +112,37 @@ test('Law 22.2: Training Lobby exposes inline Content-Source Filter Pills, First
   assert.match(lobbySrc, /e\.key === '\/'/, 'Lobby must support "/" shortcut to focus search');
   assert.match(lobbySrc, /e\.key === 'Escape'/, 'Lobby must support Escape shortcut to clear active search/source filter');
 });
+
+test('Law 23.1: Personal Hand Notes Anki TSV and Markdown exporters are formula-safe and wired in Session Dashboard', async () => {
+  const { buildPersonalHandNotesAnkiTsv, buildPersonalHandNotesMarkdown } = await import('../src/lib/training/wave16Core.mjs');
+  const sample = [
+    { id: 'n1', gameId: 'cash-002', questionId: 'q-1', tag: 'Blocker', note: '=SUM(A1:A2) Check back top pair', savedAt: '2026-12-16T12:00:00Z' },
+  ];
+  const tsv = buildPersonalHandNotesAnkiTsv(sample);
+  assert.ok(tsv.includes('\t'), 'Anki TSV must use tab delimiters');
+  assert.ok(tsv.includes("'=SUM(A1:A2)"), 'Anki TSV must neutralize spreadsheet formula prefixes');
+  assert.ok(tsv.includes('smarter_poker blocker'), 'Anki TSV must include sanitized Anki tags');
+
+  const md = buildPersonalHandNotesMarkdown(sample);
+  assert.match(md, /^# Smarter\.Poker Personal Hand Notes/m, 'Markdown export must include heading');
+  assert.ok(md.includes('**[Blocker] cash-002**'), 'Markdown export must format tag and gameId');
+
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/session-dashboard.js'), 'utf8');
+  assert.match(dashSrc, /data-training-hand-notes-export-anki="true"/, 'Session Dashboard must wire Export Anki CTA');
+  assert.match(dashSrc, /data-training-hand-notes-export-md="true"/, 'Session Dashboard must wire Export MD CTA');
+});
+
+test('Law 23.2: Spot Lab wires Retry Matrix CTA and keyboard tab/retry shortcuts', () => {
+  const spotLabSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/training/spot-lab.js'), 'utf8');
+  assert.match(spotLabSrc, /data-spot-lab-retry="true"/, 'Spot Lab must render inline Retry Matrix CTA on error');
+  assert.match(spotLabSrc, /handleRetryMatrix/, 'Spot Lab must wire handleRetryMatrix callback');
+  assert.match(spotLabSrc, /window\.addEventListener\('keydown', onSpotLabKeyDown\)/, 'Spot Lab must wire keyboard shortcuts');
+});
+
+test('Law 23.3: Arena wires Focus Mode toggle and Multi-Tab Active-Session Guard', () => {
+  const arenaSrc = fs.readFileSync(path.join(ROOT, 'src/components/training/games/UniversalDynamicTable.jsx'), 'utf8');
+  assert.match(arenaSrc, /data-arena-focus-mode-toggle="true"/, 'Arena must expose Focus Mode toggle button');
+  assert.match(arenaSrc, /sp_arena_focus_mode_v1/, 'Focus Mode preference must persist in localStorage');
+  assert.match(arenaSrc, /data-arena-multitab-warning="true"/, 'Arena must render non-destructive Multi-Tab Active-Session Guard');
+  assert.match(arenaSrc, /sp_arena_active_tab_v1_/, 'Multi-Tab guard must use per-game localStorage tab coordination');
+});

@@ -206,12 +206,14 @@ export default function SpotLabPage() {
   const [hydratedQueryContext, setHydratedQueryContext] = useState(null);
   const matrixAbortRef = useRef(null);
   const matrixReqIdRef = useRef(0);
+  const lastMatrixQueryRef = useRef({ artifactId: '', scenarioHash: '' });
   const dragBrushRef = useRef({ active: false, paintValue: true, pointerHandled: false });
 
   const loadMatrixByQuery = useCallback(({ artifactId = '', scenarioHash = '' } = {}) => {
     const cleanArt = String(artifactId || '').trim();
     const cleanHash = String(scenarioHash || '').trim();
     if (!cleanArt && !cleanHash) return;
+    lastMatrixQueryRef.current = { artifactId: cleanArt, scenarioHash: cleanHash };
     if (matrixAbortRef.current) matrixAbortRef.current.abort();
     const ctrl = new AbortController();
     matrixAbortRef.current = ctrl;
@@ -249,6 +251,37 @@ export default function SpotLabPage() {
   const loadMatrixByArtifactId = useCallback((artId) => {
     loadMatrixByQuery({ artifactId: artId });
   }, [loadMatrixByQuery]);
+
+  const handleRetryMatrix = useCallback(() => {
+    const last = lastMatrixQueryRef.current;
+    if (last?.artifactId || last?.scenarioHash) {
+      loadMatrixByQuery(last);
+    }
+  }, [loadMatrixByQuery]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const SPOT_LAB_TABS = ['nodelock', 'aggregate', 'paint', 'runouts'];
+    const onSpotLabKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+      if (e.key === '[' || e.key === ']') {
+        e.preventDefault();
+        const idx = SPOT_LAB_TABS.indexOf(activeTab);
+        const cur = idx >= 0 ? idx : 0;
+        const next = e.key === ']'
+          ? SPOT_LAB_TABS[(cur + 1) % SPOT_LAB_TABS.length]
+          : SPOT_LAB_TABS[(cur - 1 + SPOT_LAB_TABS.length) % SPOT_LAB_TABS.length];
+        setActiveTab(next);
+      } else if ((e.key === 'r' || e.key === 'R') && matrixError) {
+        e.preventDefault();
+        handleRetryMatrix();
+      }
+    };
+    window.addEventListener('keydown', onSpotLabKeyDown);
+    return () => window.removeEventListener('keydown', onSpotLabKeyDown);
+  }, [activeTab, matrixError, handleRetryMatrix]);
 
   useEffect(() => () => {
     if (matrixAbortRef.current) matrixAbortRef.current.abort();
@@ -1618,7 +1651,33 @@ export default function SpotLabPage() {
           {activeTab === 'paint' && (
             <section className={`sd-panel ${at.panel}`} data-paint-range-drill="true">
               <h2 className={at.sectionTitle}>Paint The Range &amp; Indifferent Combos Drill</h2>
-              {matrixError && <p className={at.small}>{matrixError}</p>}
+              {matrixError && (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(248, 113, 113, 0.45)',
+                    background: 'rgba(239, 68, 68, 0.12)',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: '#fecaca' }}>{matrixError}</span>
+                  <button
+                    type="button"
+                    data-spot-lab-retry="true"
+                    className="sd-button"
+                    onClick={handleRetryMatrix}
+                  >
+                    Retry Matrix
+                  </button>
+                </div>
+              )}
               {flipNotice && <p className={at.small}>{flipNotice}</p>}
               {matrixLoading && !paintMatrix && <p className={at.small}>Loading Validated PioSOLVER 3.8.0 Matrix...</p>}
               <p className={at.small}>

@@ -2013,6 +2013,43 @@ export function buildPersonalHandNotesExportCsv(notes = []) {
   return [header, ...rows].join('\n');
 }
 
+export function buildPersonalHandNotesAnkiTsv(notes = []) {
+  const safeField = (raw) => {
+    let text = sanitizeAsciiText(raw, 240).replace(/[\t\r\n]+/g, ' ').trim();
+    if (/^[=+\-@]/.test(text)) text = `'${text}`;
+    return text;
+  };
+  return (Array.isArray(notes) ? notes : [])
+    .filter((entry) => entry && typeof entry === 'object')
+    .slice(0, 100)
+    .map((entry) => {
+      const game = safeField(entry.gameId || 'training');
+      const tag = safeField(entry.tag || 'Study');
+      const qid = safeField(entry.questionId || '');
+      const front = qid ? `${game} (${qid}) [${tag}]` : `${game} [${tag}]`;
+      const back = safeField(entry.note || '');
+      const ankiTag = tag.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      return `${front}\t${back}\tsmarter_poker ${ankiTag}`;
+    })
+    .join('\n');
+}
+
+export function buildPersonalHandNotesMarkdown(notes = []) {
+  const safeText = (raw) => sanitizeAsciiText(raw, 240).replace(/[\r\n]+/g, ' ').trim();
+  const list = (Array.isArray(notes) ? notes : [])
+    .filter((entry) => entry && typeof entry === 'object')
+    .slice(0, 100);
+  const lines = ['# Smarter.Poker Personal Hand Notes', ''];
+  for (const entry of list) {
+    const game = safeText(entry.gameId || 'training');
+    const tag = safeText(entry.tag || 'Study');
+    const saved = safeText(entry.savedAt || '');
+    const note = safeText(entry.note || '');
+    lines.push(`- **[${tag}] ${game}**${saved ? ` (${saved.slice(0, 10)})` : ''}: ${note}`);
+  }
+  return lines.join('\n');
+}
+
 export function mergePersonalHandNotes(localNotes = [], remoteNotes = []) {
   const byId = new Map();
   const ingest = (list) => {

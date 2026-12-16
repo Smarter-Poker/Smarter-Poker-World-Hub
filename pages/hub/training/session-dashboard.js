@@ -29,7 +29,9 @@ import {
   buildAnkiStudyDeckTsv,
   buildCategorySkillRatings,
   buildCoachShareReportCsv,
+  buildPersonalHandNotesAnkiTsv,
   buildPersonalHandNotesExportCsv,
+  buildPersonalHandNotesMarkdown,
   buildPositionStreetLeakHeatmap,
   buildSpoilerFreeSpotCardUrl,
   buildStreakAndLeakNotificationPayload,
@@ -809,6 +811,30 @@ export default function SessionDashboard() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [filteredHandNotes]);
 
+  const handleExportPersonalNotesAnki = useCallback(() => {
+    if (filteredHandNotes.length === 0 || typeof window === 'undefined') return;
+    const tsv = buildPersonalHandNotesAnkiTsv(filteredHandNotes);
+    const blob = new Blob([tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smarter-poker-hand-notes-anki-${new Date().toISOString().slice(0, 10)}.tsv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [filteredHandNotes]);
+
+  const handleExportPersonalNotesMarkdown = useCallback(() => {
+    if (filteredHandNotes.length === 0 || typeof window === 'undefined') return;
+    const md = buildPersonalHandNotesMarkdown(filteredHandNotes);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smarter-poker-hand-notes-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [filteredHandNotes]);
+
   const handleDeletePersonalNote = useCallback((noteId) => {
     if (!opsUser?.id) return;
     setPersonalHandNotes(deletePersonalHandNote(opsUser.id, noteId));
@@ -1507,6 +1533,44 @@ export default function SessionDashboard() {
                           }}
                         >
                           Export Notes
+                        </button>
+                        <button
+                          type="button"
+                          data-training-hand-notes-export-anki="true"
+                          disabled={filteredHandNotes.length === 0}
+                          onClick={handleExportPersonalNotesAnki}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: 'rgba(12, 39, 68, 0.7)',
+                            color: '#f8fafc',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: filteredHandNotes.length === 0 ? 'not-allowed' : 'pointer',
+                            opacity: filteredHandNotes.length === 0 ? 0.5 : 1,
+                          }}
+                        >
+                          Export Anki
+                        </button>
+                        <button
+                          type="button"
+                          data-training-hand-notes-export-md="true"
+                          disabled={filteredHandNotes.length === 0}
+                          onClick={handleExportPersonalNotesMarkdown}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: 'rgba(12, 39, 68, 0.7)',
+                            color: '#f8fafc',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: filteredHandNotes.length === 0 ? 'not-allowed' : 'pointer',
+                            opacity: filteredHandNotes.length === 0 ? 0.5 : 1,
+                          }}
+                        >
+                          Export MD
                         </button>
                       </div>
                     </div>

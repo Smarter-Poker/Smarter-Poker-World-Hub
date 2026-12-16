@@ -3564,6 +3564,45 @@ function UniversalDynamicTable({
             }
         };
     }, [colorblindMatrix, fourColorDeck, feltTheme, textScale, audioCoaching, reducedMotion, handedness, untimedMode]);
+    const [arenaFocusMode, setArenaFocusMode] = useState(false);
+    const [multiTabConflict, setMultiTabConflict] = useState(false);
+    const arenaTabIdRef = useRef(`tab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+
+    useEffect(() => {
+        try {
+            setArenaFocusMode(window.localStorage.getItem('sp_arena_focus_mode_v1') === '1');
+        } catch {}
+    }, []);
+
+    const toggleArenaFocusMode = useCallback(() => {
+        setArenaFocusMode((prev) => {
+            const next = !prev;
+            try { window.localStorage.setItem('sp_arena_focus_mode_v1', next ? '1' : '0'); } catch {}
+            return next;
+        });
+    }, []);
+
+    // Wave AH: Multi-Tab Active-Session Guard (warns non-destructively if same drill opens in another tab)
+    useEffect(() => {
+        if (typeof window === 'undefined' || !gameId) return undefined;
+        const key = `sp_arena_active_tab_v1_${String(gameId)}`;
+        const myId = arenaTabIdRef.current;
+        try {
+            window.localStorage.setItem(key, JSON.stringify({ tabId: myId, ts: Date.now() }));
+        } catch {}
+        const onStorage = (e) => {
+            if (e.key !== key || !e.newValue) return;
+            try {
+                const parsed = JSON.parse(e.newValue);
+                if (parsed?.tabId && parsed.tabId !== myId) {
+                    setMultiTabConflict(true);
+                }
+            } catch {}
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, [gameId]);
+
     const toggleDisplayMode = useCallback(() => {
         setDisplayMode(prev => {
             const next = prev === 'bb' ? 'chips' : 'bb';
@@ -7838,8 +7877,61 @@ function UniversalDynamicTable({
                                 >
                                     Keys (?)
                                 </button>
+                                <button
+                                    type="button"
+                                    data-arena-focus-mode-toggle="true"
+                                    aria-pressed={arenaFocusMode}
+                                    onClick={toggleArenaFocusMode}
+                                    style={{
+                                        padding: '4px 8px',
+                                        borderRadius: 6,
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: arenaFocusMode ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.16)',
+                                        background: arenaFocusMode ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: arenaFocusMode ? '#f8fafc' : '#cbd5e1',
+                                    }}
+                                >
+                                    {arenaFocusMode ? 'Focus On' : 'Focus'}
+                                </button>
+                                {multiTabConflict && (
+                                    <span
+                                        data-arena-multitab-warning="true"
+                                        role="alert"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                            padding: '3px 8px',
+                                            borderRadius: 6,
+                                            fontSize: 12,
+                                            fontWeight: 600,
+                                            border: '1px solid rgba(248, 113, 113, 0.5)',
+                                            background: 'rgba(239, 68, 68, 0.16)',
+                                            color: '#fecaca',
+                                        }}
+                                    >
+                                        Active In Another Tab
+                                        <button
+                                            type="button"
+                                            onClick={() => setMultiTabConflict(false)}
+                                            style={{
+                                                border: 'none',
+                                                background: 'transparent',
+                                                color: '#fecaca',
+                                                fontSize: 12,
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                                padding: 0,
+                                            }}
+                                        >
+                                            Dismiss
+                                        </button>
+                                    </span>
+                                )}
                                 {/* Wave AE: 10-Hand EV-Loss Momentum Sparkline + Screen-Reader Live Announcer */}
-                                {Array.isArray(recentSessionDecisions) && recentSessionDecisions.length > 0 && (
+                                {!arenaFocusMode && Array.isArray(recentSessionDecisions) && recentSessionDecisions.length > 0 && (
                                     <div
                                         data-arena-ev-sparkline="true"
                                         title="Recent 10-Hand Decision Momentum"
