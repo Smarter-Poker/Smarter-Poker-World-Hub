@@ -431,7 +431,9 @@ export function alertFixLines(it) {
         const production = f.total - synthetic;
         const lines = [];
         if (production || !synthetic) {
-            const recovery = f.recovered > 0 ? `. ${fmtInt(f.recovered)} of ${fmtInt(production)} recovered` : '';
+            const recovery = f.recovered > 0
+                ? `. ${fmtInt(f.recovered)} of ${fmtInt(production)} recovered (cause not yet verified fixed)`
+                : '';
             lines.push(`${fmtInt(f.verified)} of ${fmtInt(production)}${synthetic ? ' production alert records' : ''} verified fixed${
                 formatted ? ` (Fix: ${formatted})` : f.verified < production ? ' (no verified fix yet)' : ''}${recovery}`);
         }

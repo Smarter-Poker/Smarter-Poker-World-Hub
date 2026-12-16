@@ -3,7 +3,13 @@
 // the fix that closed them. A quiet alert is never counted as fixed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pushAttention, summarizeAlertFixes, canonicalAlertFixes } from '../src/lib/dailyDigest/assemble.mjs';
+import {
+  extractVerifiedRecovery,
+  loadAlertFixes,
+  pushAttention,
+  summarizeAlertFixes,
+  canonicalAlertFixes,
+} from '../src/lib/dailyDigest/assemble.mjs';
 import { alertFixLines, attentionHtml, buildText, cleanClip, formatFixList } from '../src/lib/dailyDigest/render.mjs';
 
 const groups = [
@@ -172,5 +178,295 @@ test('a recovered digest item stays open and both email formats retain the recov
     assert.ok(rendered.indexOf('Resolved / Verified (1)') > recovered);
     assert.ok(rendered.includes(resolution));
     assert.ok(!rendered.includes('Not Yet Picked Up'));
+  }
+});
+
+test('extractVerifiedRecovery accepts live-verified deploy twins and rejects unverified or forged twins', () => {
+  const sha = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+  const original = {
+    id: 500,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'deploy-key-1',
+    last_received_at: '2026-12-16T21:00:00.000Z',
+  };
+  const validTwin = {
+    id: 501,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'deploy-key-1:resolved',
+    status: 'resolved',
+    received_at: '2026-12-16T21:05:00.000Z',
+    payload: {
+      resolves: 'deploy-key-1',
+      verified_recovery: {
+        health_verified: true,
+        commit_sha: sha,
+        deployment_id: 'dpl-1',
+        deployment_url: 'https://hub.vercel.app',
+        health_status: 'ok',
+        health_commit_match: true,
+        verified_at: '2026-12-16T21:05:00.000Z',
+      },
+    },
+  };
+
+  const proof = extractVerifiedRecovery(validTwin, original);
+  assert.ok(proof);
+  assert.equal(proof.commit_sha, sha);
+  assert.equal(proof.reference, `verified deploy ${sha}`);
+
+  // Reject unverified / forged shapes fail-closed.
+  const invalidTwins = [
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, health_verified: false } } },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, health_verified: 'true' } } },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, commit_sha: '' } } },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, commit_sha: 'not-a-sha' } } },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, health_commit_match: false } } },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, health_status: 'degraded' } } },
+    { ...validTwin, payload: { ...validTwin.payload, resolves: 'other-key' } },
+    { ...validTwin, source: 'other.source' },
+    { ...validTwin, alertname: 'OtherAlert' },
+    { ...validTwin, status: 'firing' },
+    { ...validTwin, payload: { ...validTwin.payload, verified_recovery: { ...validTwin.payload.verified_recovery, verified_at: '2026-12-16T20:59:00.000Z' } } },
+  ];
+  for (const bad of invalidTwins) {
+    assert.equal(extractVerifiedRecovery(bad, original), null);
+  }
+});
+
+test('dailyDigest distinguishes verified deploy recovery proofs from unverified self-recoveries without mutating operational_alert_events', async () => {
+  const sha = 'deadbeef1234567890abcdef1234567890abcdef';
+  const origVerified = {
+    id: 601,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'key-verified',
+    status: 'firing',
+    investigation_status: 'new',
+    investigation: {},
+    received_at: '2026-12-16T20:00:00.000Z',
+    last_received_at: '2026-12-16T20:00:00.000Z',
+  };
+  const origUnverified = {
+    id: 602,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'key-unverified',
+    status: 'firing',
+    investigation_status: 'new',
+    investigation: {},
+    received_at: '2026-12-16T20:10:00.000Z',
+    last_received_at: '2026-12-16T20:10:00.000Z',
+  };
+  const twinVerified = {
+    id: 701,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'key-verified:resolved',
+    status: 'resolved',
+    received_at: '2026-12-16T20:05:00.000Z',
+    payload: {
+      resolves: 'key-verified',
+      verified_recovery: {
+        health_verified: true,
+        commit_sha: sha,
+        deployment_id: 'dpl-ok',
+        deployment_url: 'https://hub.vercel.app',
+        health_status: 'ok',
+        health_commit_match: true,
+        verified_at: '2026-12-16T20:05:00.000Z',
+      },
+    },
+  };
+  const twinUnverified = {
+    id: 702,
+    source: 'worldhub.deploy-monitor',
+    alertname: 'VercelDeploymentFailed',
+    event_key: 'key-unverified:resolved',
+    status: 'resolved',
+    received_at: '2026-12-16T20:15:00.000Z',
+    payload: {
+      resolves: 'key-unverified',
+      verified_recovery: {
+        health_verified: false,
+        commit_sha: sha,
+        deployment_id: 'dpl-unverified',
+        health_status: 'unreachable',
+        health_commit_match: false,
+        verified_at: '2026-12-16T20:15:00.000Z',
+      },
+    },
+  };
+
+  // Read-only Supabase stub: any write method fails the test immediately.
+  const makeReadOnlySb = (allRows) => ({
+    from(table) {
+      assert.equal(table, 'operational_alert_events');
+      const forbid = (op) => () => { assert.fail(`loadAlertFixes must never call ${op} on operational_alert_events`); };
+      return {
+        insert: forbid('insert'),
+        update: forbid('update'),
+        upsert: forbid('upsert'),
+        delete: forbid('delete'),
+        select() {
+          return {
+            in(col, values) {
+              const filtered = allRows.filter((r) => values.includes(r[col]));
+              return {
+                eq(eqCol, eqVal) {
+                  return Promise.resolve({ data: filtered.filter((r) => r[eqCol] === eqVal), error: null });
+                },
+                then(resolve, reject) {
+                  return Promise.resolve({ data: filtered, error: null }).then(resolve, reject);
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  });
+
+  const sb = makeReadOnlySb([origVerified, origUnverified, twinVerified, twinUnverified]);
+
+  // 1. Canonical proof with ONLY live-verified deploy recovery promotes cleanly to fixed with deployed commit SHA.
+  const verifiedDigest = {
+    day: '2026-12-16',
+    metrics: {},
+    attention_status: { fixed: 0, in_progress: 0, recovered: 1, not_picked_up: 0, tracked: 0 },
+    attention: [{
+      rule: 'critical_alert_rising',
+      severity: 'critical',
+      status: 'recovered',
+      title: '1 critical alert type is new this week or doubled: VercelDeploymentFailed (1, 0 the day before)',
+      resolution: '0 of 1 linked original alert records are resolved or reviewed; 1 recovered on their own, cause not yet verified fixed; historical daily counts are retained.',
+      detail: { source_events: [{ alertname: 'VercelDeploymentFailed', expected_count: 1, event_ids: [601] }] },
+      canonical_alert_proof: {
+        version: 1,
+        linkage_complete: true,
+        groups: [{
+          alertname: 'VercelDeploymentFailed',
+          event_ids: [601],
+          total: 1,
+          reviewed: 0,
+          verified: 0,
+          fixes: [],
+          proofs: [{
+            event_id: 601,
+            reviewed: false,
+            verified: false,
+            kind: null,
+            reference: null,
+            recovered: true,
+            recovery: 'Recovered at Dec 16 02:05 PM Chicago (resolved event 701 from worldhub.deploy-monitor); cause not yet verified fixed',
+          }],
+        }],
+      },
+    }],
+  };
+
+  await loadAlertFixes(sb, verifiedDigest);
+  assert.equal(verifiedDigest.attention[0].status, 'fixed');
+  assert.equal(verifiedDigest.attention_status.fixed, 1);
+  assert.equal(verifiedDigest.attention_status.recovered, 0);
+  assert.deepEqual(verifiedDigest.attention[0].fixes, [{
+    alertname: 'VercelDeploymentFailed',
+    total: 1,
+    verified: 1,
+    fixes: [`verified deploy ${sha}`],
+  }]);
+  for (const rendered of [attentionHtml(verifiedDigest), buildText(verifiedDigest)]) {
+    assert.ok(rendered.includes(`verified deploy ${sha}`), rendered);
+    assert.ok(!rendered.includes('cause not yet verified fixed'), rendered);
+    assert.ok(rendered.includes('Resolved Or Reviewed'), rendered);
+  }
+
+  // 2. Unverified self-recovery (health_verified: false) MUST remain open and say "cause not yet verified fixed".
+  const unverifiedDigest = {
+    day: '2026-12-16',
+    metrics: {},
+    attention_status: { fixed: 0, in_progress: 0, recovered: 1, not_picked_up: 0, tracked: 0 },
+    attention: [{
+      rule: 'critical_alert_rising',
+      severity: 'critical',
+      status: 'recovered',
+      title: '1 critical alert type is new this week or doubled: VercelDeploymentFailed (1, 0 the day before)',
+      resolution: '0 of 1 linked original alert records are resolved or reviewed; 1 recovered on their own, cause not yet verified fixed; historical daily counts are retained.',
+      detail: { source_events: [{ alertname: 'VercelDeploymentFailed', expected_count: 1, event_ids: [602] }] },
+      canonical_alert_proof: {
+        version: 1,
+        linkage_complete: true,
+        groups: [{
+          alertname: 'VercelDeploymentFailed',
+          event_ids: [602],
+          total: 1,
+          reviewed: 0,
+          verified: 0,
+          fixes: [],
+          proofs: [{
+            event_id: 602,
+            reviewed: false,
+            verified: false,
+            kind: null,
+            reference: null,
+            recovered: true,
+            recovery: 'Recovered at Dec 16 02:15 PM Chicago (resolved event 702 from worldhub.deploy-monitor); cause not yet verified fixed',
+          }],
+        }],
+      },
+    }],
+  };
+
+  await loadAlertFixes(sb, unverifiedDigest);
+  assert.equal(unverifiedDigest.attention[0].status, 'recovered');
+  assert.equal(unverifiedDigest.attention_status.recovered, 1);
+  assert.equal(unverifiedDigest.attention_status.fixed, 0);
+  assert.deepEqual(unverifiedDigest.attention[0].fixes, [{
+    alertname: 'VercelDeploymentFailed',
+    total: 1,
+    verified: 0,
+    fixes: [],
+    recovered: 1,
+  }]);
+  for (const rendered of [attentionHtml(unverifiedDigest), buildText(unverifiedDigest)]) {
+    assert.ok(rendered.includes('Recovered (Fix Unverified)'), rendered);
+    assert.ok(rendered.includes('cause not yet verified fixed'), rendered);
+    assert.ok(!rendered.includes(`verified deploy ${sha}`), rendered);
+  }
+
+  // 3. Mixed cohort via fallback summarizeAlertFixes + loadAlertFixes keeps item open while surfacing the verified SHA.
+  const mixedDigest = {
+    day: '2026-12-16',
+    metrics: {},
+    attention_status: { fixed: 0, in_progress: 0, recovered: 1, not_picked_up: 0, tracked: 0 },
+    attention: [{
+      rule: 'critical_alert_rising',
+      severity: 'critical',
+      status: 'recovered',
+      title: '1 critical alert type is new this week or doubled: VercelDeploymentFailed (2, 0 the day before)',
+      resolution: '0 of 2 linked original alert records are resolved or reviewed; 2 recovered on their own, cause not yet verified fixed; historical daily counts are retained.',
+      detail: { source_events: [{ alertname: 'VercelDeploymentFailed', expected_count: 2, event_ids: [601, 602] }] },
+    }],
+  };
+
+  await loadAlertFixes(sb, mixedDigest);
+  assert.equal(mixedDigest.attention[0].status, 'recovered');
+  assert.deepEqual(mixedDigest.attention[0].fixes, [{
+    alertname: 'VercelDeploymentFailed',
+    total: 2,
+    verified: 1,
+    fixes: [`verified deploy ${sha}`],
+    recovered: 1,
+  }]);
+  const [mixedLine] = alertFixLines(mixedDigest.attention[0]);
+  assert.equal(
+    mixedLine,
+    `VercelDeploymentFailed: 1 of 2 verified fixed (Fix: verified deploy ${sha}). 1 of 2 recovered (cause not yet verified fixed)`,
+  );
+  for (const rendered of [attentionHtml(mixedDigest), buildText(mixedDigest)]) {
+    assert.ok(rendered.includes(`verified deploy ${sha}`), rendered);
+    assert.ok(rendered.includes('cause not yet verified fixed'), rendered);
+    assert.ok(rendered.includes('Recovered (Fix Unverified)'), rendered);
   }
 });
