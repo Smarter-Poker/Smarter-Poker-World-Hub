@@ -155,7 +155,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
       if (publicData?.success && publicData.data) {
         const floorGames = publicData.data.live_games || [];
         setGames(floorGames);
-        setLiveGames(floorGames);
+        setLiveGames([]);
       }
       if (promosData?.success) {
         setPromotions(promosData.data?.promotions || []);
@@ -266,10 +266,10 @@ export default function VenueDetailPage({ seoVenue = null }) {
               {venue.city}, {venue.state}
             </p>
 
-            {venue.rating && (
+            {Number.isFinite(Number(venue.rating)) && Number(venue.rating) > 0 && (
               <div className="flex items-center gap-1 mt-2">
                 <Star className="w-5 h-5 text-[#22D3EE] fill-[#22D3EE]" />
-                <span className="font-medium">{venue.rating.toFixed(1)}</span>
+                <span className="font-medium">{Number(venue.rating).toFixed(1)}</span>
               </div>
             )}
           </div>
@@ -294,7 +294,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
               </div>
               <div className="divide-y divide-[#445E77]">
                 {venueTournaments.map((t) => {
-                  const isLive = ['running', 'paused', 'final_table'].includes(t.status);
+                  const isLive = ['running', 'paused', 'break', 'hand_for_hand', 'final_table'].includes(t.status);
                   return (
                     <button
                       key={t.id}
@@ -321,15 +321,15 @@ export default function VenueDetailPage({ seoVenue = null }) {
             </div>
           )}
 
-          {/* Edit Social Page - shown when a linked social page exists */}
+          {/* Club Social Page - public view link (never expose /manage to anonymous visitors) */}
           {socialPageSlug && (
             <button
-              id="btn-edit-social-page"
-              onClick={() => router.push(`/hub/social-pages/${socialPageSlug}/manage`)}
+              id="btn-view-social-page"
+              onClick={() => router.push(`/hub/social-pages/${encodeURIComponent(socialPageSlug)}`)}
               className="w-full h-12 flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-[#22D3EE] text-[#22D3EE] bg-transparent hover:bg-[#22D3EE]/10 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-              Edit Social Page
+              View Club Social Page
             </button>
           )}
 
@@ -357,10 +357,10 @@ export default function VenueDetailPage({ seoVenue = null }) {
                   <span className="text-white">{venue.hours}</span>
                 </div>
               )}
-              {venue.total_tables && (
+              {(venue.total_tables || venue.poker_tables) && (
                 <div className="flex items-center gap-3 p-4">
                   <Users className="w-5 h-5 text-[#9FB3C8]" />
-                  <span className="text-white">{venue.total_tables} Tables</span>
+                  <span className="text-white">{venue.total_tables || venue.poker_tables} Tables</span>
                 </div>
               )}
             </div>
@@ -403,17 +403,23 @@ export default function VenueDetailPage({ seoVenue = null }) {
                 </h2>
               </div>
               <div className="divide-y divide-[#445E77]">
-                {promotions.map((promo) => (
-                  <div key={promo.id} className="p-4 flex items-center justify-between">
-                    <div>
-                      <p className="font-medium text-white">{promo.name}</p>
-                      <p className="text-sm text-[#9FB3C8]">{promo.frequency}</p>
+                {promotions.map((promo) => {
+                  const prizeNum = Number(promo.prize_amount ?? promo.prize_value);
+                  const hasPrize = Number.isFinite(prizeNum) && prizeNum > 0;
+                  return (
+                    <div key={promo.id} className="p-4 flex items-center justify-between">
+                      <div>
+                        <p className="font-medium text-white">{promo.name}</p>
+                        <p className="text-sm text-[#9FB3C8]">{promo.frequency || promo.prize_description || ''}</p>
+                      </div>
+                      {hasPrize && (
+                        <span className="text-lg font-bold text-[#10B981]">
+                          ${prizeNum.toLocaleString('en-US')}
+                        </span>
+                      )}
                     </div>
-                    <span className="text-lg font-bold text-[#10B981]">
-                      ${promo.prize_amount?.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

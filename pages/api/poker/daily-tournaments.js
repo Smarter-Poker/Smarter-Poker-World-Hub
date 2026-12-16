@@ -965,11 +965,18 @@ async function handler(req, res) {
                           return false;
                       }
                       if (startWindow.window) {
-                          const startMins = parseTime(ct.start_time);
-                          const nowMins = minutesInTimeZone(now, ct.timezone);
-                          if (startMins < 0 || nowMins == null) return false;
-                          const delta = startMins - nowMins;
-                          if (delta < startWindow.window.afterMin || delta > startWindow.window.beforeMin) return false;
+                          const scheduledMs = ct.scheduled_start ? Date.parse(ct.scheduled_start) : NaN;
+                          if (Number.isFinite(scheduledMs)) {
+                              const delta = Math.round((scheduledMs - now.getTime()) / 60000);
+                              if (delta < startWindow.window.afterMin || delta > startWindow.window.beforeMin) return false;
+                          } else {
+                              if (venueToday && ct.event_date !== venueToday) return false;
+                              const startMins = parseTime(ct.start_time);
+                              const nowMins = minutesInTimeZone(now, ct.timezone);
+                              if (startMins < 0 || nowMins == null) return false;
+                              const delta = startMins - nowMins;
+                              if (delta < startWindow.window.afterMin || delta > startWindow.window.beforeMin) return false;
+                          }
                       }
                       if (Number.isFinite(parsedMinBuyinCmd) && (Number(ct.buy_in) || 0) < parsedMinBuyinCmd) return false;
                       if (Number.isFinite(parsedMaxBuyinCmd) && (Number(ct.buy_in) || 0) > parsedMaxBuyinCmd) return false;

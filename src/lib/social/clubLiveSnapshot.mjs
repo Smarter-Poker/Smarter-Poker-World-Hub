@@ -547,7 +547,9 @@ function buildSummaryForEntities({
                   : null;
 
     const activeTournamentsCount = (tournaments || []).length;
-    const highHandsCount = (highHands || []).length;
+    const highHandsCount = (highHands || []).filter(
+        (hh) => !['voided', 'cancelled', 'rejected'].includes(String(hh?.status || '').toLowerCase())
+    ).length;
     const roomOpen =
         venueSetting?.room_open === true ||
         tablesRunning > 0 ||
@@ -680,9 +682,9 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
             ? safeQuery(() =>
                   supabase
                       .from('commander_tournaments')
-                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, settings')
                       .in('venue_id', venueIds.slice(0, 100))
-                      .eq('broadcast_to_smarter', true)
+                      .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
                       .is('settings->>test_batch', null)
                       .in('status', ['running', 'registering', 'registration', 'scheduled', 'paused', 'break', 'hand_for_hand', 'final_table'])
                       .order('scheduled_start', { ascending: true })
@@ -788,13 +790,16 @@ export async function fetchLiveSnapshotsForPages(supabase, pages, options = {}) 
 
     const tourneysByVenue = new Map();
     for (const tr of cmdTournaments || []) {
-        const vid = Number(tr.venue_id);
+        if (tr?.settings?.is_test_data === true || tr?.settings?.test_batch != null) continue;
+        const { settings: _s, ...pubTr } = tr;
+        const vid = Number(pubTr.venue_id);
         if (!tourneysByVenue.has(vid)) tourneysByVenue.set(vid, []);
-        tourneysByVenue.get(vid).push(tr);
+        tourneysByVenue.get(vid).push(pubTr);
     }
 
     const highHandsByVenue = new Map();
     for (const hh of cmdHighHands || []) {
+        if (['voided', 'cancelled', 'rejected'].includes(String(hh?.status || '').toLowerCase())) continue;
         const vid = Number(hh.venue_id);
         if (!highHandsByVenue.has(vid)) highHandsByVenue.set(vid, []);
         highHandsByVenue.get(vid).push(hh);
@@ -970,9 +975,9 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_tournaments')
-                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels')
+                      .select('id, venue_id, name, tournament_type, buyin_amount, buyin_fee, scheduled_start, status, current_entries, max_entries, guaranteed_pool, actual_prizepool, players_remaining, current_level, level_time_remaining, late_reg_open, late_registration_levels, settings')
                       .eq('venue_id', venueId)
-                      .eq('broadcast_to_smarter', true)
+                      .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
                       .is('settings->>test_batch', null)
                       .in('status', ['running', 'registering', 'registration', 'scheduled', 'paused', 'break', 'hand_for_hand', 'final_table'])
                       .order('scheduled_start', { ascending: true })
@@ -1031,6 +1036,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
                       .select('id, table_id, is_must_move, parent_game_id, settings, status')
                       .eq('venue_id', venueId)
                       .in('status', ['waiting', 'running'])
+                      .gte('created_at', twentyFourHoursAgoIso)
                       .limit(100)
               )
             : Promise.resolve([]),
@@ -1421,14 +1427,21 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const uniqueCheckins = new Set((recentCheckins || []).map((c) => c.user_id || c.created_at));
     const checkins24h = uniqueCheckins.size;
 
+    const cleanCmdTournaments = (cmdTournaments || [])
+        .filter((tr) => tr?.settings?.is_test_data !== true && tr?.settings?.test_batch == null)
+        .map(({ settings: _s, ...pubTr }) => pubTr);
+    const validCmdHighHands = (cmdHighHands || []).filter(
+        (hh) => !['voided', 'cancelled', 'rejected'].includes(String(hh?.status || '').toLowerCase())
+    );
+
     const summary = buildSummaryForEntities({
         pageId,
         venueId,
         cashTables,
         sessions: cmdSessions,
         waitlistRows: cmdWaitlist,
-        tournaments: cmdTournaments,
-        highHands: cmdHighHands,
+        tournaments: cleanCmdTournaments,
+        highHands: validCmdHighHands,
         venueSetting,
         checkins24hCount: checkins24h,
         socialGames,
@@ -1437,7 +1450,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         nowMs,
     });
 
-    const redactedHighHands = (cmdHighHands || []).map((hh) => ({
+    const redactedHighHands = validCmdHighHands.map((hh) => ({
         id: hh.id,
         player_name: redactName(hh.player_name),
         hand_description: hh.hand_description || hh.notes || hh.hand_rank || null,
@@ -1458,7 +1471,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     }
 
     const highHandTicker = buildHighHandTicker(redactedHighHands, nowMs);
-    const enrichedTournaments = (cmdTournaments || []).map((tr) => {
+    const enrichedTournaments = cleanCmdTournaments.map((tr) => {
         const overlay = computeTournamentOverlay(tr);
         const trEntries = entriesByTournament.get(String(tr.id)) || [];
         const trTablesMeta = tournamentTablesAll.filter(
