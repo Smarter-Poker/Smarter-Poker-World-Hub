@@ -18,6 +18,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import { HAND_MATCHUPS, matchupPath } from '../src/content/learn/matchups';
 import { POKER_RULES, rulePath } from '../src/content/rules/rules';
 import { POKER_VARIANTS, gameVariantPath } from '../src/content/games/variants';
@@ -1285,6 +1286,12 @@ export default function UniversalPokerSearchPage() {
             ))}
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="tool"
+          label="Smarter.Poker Directory"
+          redirectPath="/search"
+        />
 
         {matchedQuickAnswer && (
           <section

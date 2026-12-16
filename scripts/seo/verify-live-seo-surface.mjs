@@ -2572,6 +2572,60 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 116. Phase 43 Activation: /api/club-arena/my-pending-chip-offer fails closed 401 when unauthenticated
+  {
+    const rOffer = await fetchImpl(`${origin}/api/club-arena/my-pending-chip-offer`);
+    record(
+      'phase43-kings-club-chip-offer-api-fail-closed',
+      rOffer.status === 401,
+      `status=${rOffer.status}`,
+    );
+  }
+
+  // 117. Phase 43 Flagship CRO: /daily-tournaments & /poker-rooms render SmarterScheduleAlertBar
+  {
+    const [rDt, rPr] = await Promise.all([
+      fetchImpl(`${origin}/daily-tournaments`),
+      fetchImpl(`${origin}/poker-rooms`),
+    ]);
+    const [hDt, hPr] = await Promise.all([
+      rDt.status === 200 ? rDt.text() : Promise.resolve(''),
+      rPr.status === 200 ? rPr.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rDt.status === 200 &&
+      rPr.status === 200 &&
+      hDt.includes('smarter-schedule-alert-bar') &&
+      hPr.includes('smarter-schedule-alert-bar');
+    record(
+      'phase43-flagship-tournaments-rooms-cro-live',
+      ok,
+      `daily=${hDt.includes('smarter-schedule-alert-bar')} rooms=${hPr.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 118. Phase 43 Flagship CRO: /search & /hub/tournaments/this-weekend render SmarterScheduleAlertBar
+  {
+    const [rSr, rWk] = await Promise.all([
+      fetchImpl(`${origin}/search`),
+      fetchImpl(`${origin}/hub/tournaments/this-weekend`),
+    ]);
+    const [hSr, hWk] = await Promise.all([
+      rSr.status === 200 ? rSr.text() : Promise.resolve(''),
+      rWk.status === 200 ? rWk.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rSr.status === 200 &&
+      rWk.status === 200 &&
+      hSr.includes('smarter-schedule-alert-bar') &&
+      hWk.includes('smarter-schedule-alert-bar');
+    record(
+      'phase43-flagship-search-weekend-cro-live',
+      ok,
+      `search=${hSr.includes('smarter-schedule-alert-bar')} weekend=${hWk.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

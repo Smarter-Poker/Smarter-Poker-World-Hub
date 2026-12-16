@@ -31,6 +31,7 @@ import { isoDateInTimeZone, viewerTimeZone, viewerTodayIso } from '../../../src/
 import { datasetSchema, faqSchema, breadcrumbSchema } from '../../../src/lib/seo/hubPageSchema';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { tournamentEventNode } from '../../../src/lib/poker-near-me/eventSchema.mjs';
@@ -824,6 +825,12 @@ function TournamentsThisWeekendPage({
               </div>
             </dl>
           </header>
+
+          <SmarterScheduleAlertBar
+            variant="daily"
+            label="Weekend Poker Tournaments"
+            redirectPath="/hub/tournaments/this-weekend"
+          />
 
           {/* Interactive Filters Bar */}
           <div className="weekend-controls">
