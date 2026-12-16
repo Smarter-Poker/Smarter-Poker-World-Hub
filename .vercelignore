@@ -371,3 +371,8 @@ _legacy_sql/
 # Offline post-deploy SEO/IndexNow verification scripts (run locally or in CI,
 # never imported by Next.js runtime or build:vercel).
 /scripts/seo/
+# Home Games and Poker Near Me qualification runs only in the Actions safety gate.
+/__tests__/a-home-game-page-describes-itself.law.test.mjs
+/__tests__/poker-near-me-console-home-games.test.mjs
+/__tests__/pnm-contributions-postgres.test.mjs
+/__tests__/pnm-player-planning-postgres.test.mjs

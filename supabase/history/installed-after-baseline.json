@@ -1471,6 +1471,12 @@
       "sha256": "7a6d17150e5354d63734b8815ebbc497a793462549f46392c80f4dc88dd7f4f9",
       "installedVersion": "20261216184417",
       "installedName": "home_game_seat_rsvp_consistency"
+    },
+    {
+      "path": "supabase/migrations/20261216192900_home_game_seat_rsvp_timestamps.sql",
+      "sha256": "4dac4d27457b4cdbca20112244af1b03c2a842cf1744e7de04be751208bfc77a",
+      "installedVersion": "20261216192917",
+      "installedName": "home_game_seat_rsvp_timestamps"
     }
   ]
 }
