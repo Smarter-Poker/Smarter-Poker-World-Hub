@@ -252,7 +252,7 @@ function Camera({ group, venue }) {
       {info && <p className="text-sky-100">{info.audience} · Video Only</p>}
       <video className="w-full aspect-video rounded-xl bg-black object-contain" ref={video} autoPlay muted playsInline />
       <p aria-live="polite">{state}{state === 'Broadcasting' && ' · ' + viewers + ' Watching'}</p>
-      {observeIdle && <p className="text-sm text-sky-100">Camera status updates automatically while this page is open.</p>}
+      {observeIdle && <p className="text-sm text-sky-100">Camera Status Updates Automatically While This Page Is Open.</p>}
       {error && <p role="alert">{error}</p>}
       {error.startsWith('Sign in') && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
       <div className="flex flex-wrap gap-3">
