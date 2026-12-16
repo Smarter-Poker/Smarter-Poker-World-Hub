@@ -14,7 +14,9 @@ import GroupCard from '../../../../src/components/commander/home-games/GroupCard
 import GameCalendar from '../../../../src/components/commander/home-games/GameCalendar';
 import { supabase } from '../../../../src/lib/supabase';
 import { usePersistedFilters } from '../../../../src/hooks/usePersistedFilters';
-import { getAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
+import PlayerSchedule from '../../../../src/components/home-games/PlayerSchedule';
+import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import { getAccessToken, getFreshAccessToken, ensureAuthReady } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { resolveCommanderHref } from '../../../../src/lib/commander/openClubCommander';
@@ -45,9 +47,11 @@ export default function PlayerHomeGamesHub() {
   // joins (which can race in the membership upsert at the DB level).
   const joinInFlightRef = useRef(false);
   const [discoverGames, setDiscoverGames] = useState([]);
+  const [discoverFailed,setDiscoverFailed] = useState(false);
+  const [discoverRevision,setDiscoverRevision] = useState(0);
   const [discoverLoading, setDiscoverLoading] = useState(false);
   const [calendarEvents, setCalendarEvents] = useState([]);
-  const [calendarLoading, setCalendarLoading] = useState(false);
+  const calendarLoading = isLoading;
   const [user, setUser] = useState(null);
   const joinDialog = useAccessibleDialog({
     open: showJoinModal,
@@ -64,42 +68,67 @@ export default function PlayerHomeGamesHub() {
   const activeTab = persistedFilters.activeTab;
   const setActiveTab = (val) => setPersistedFilter('activeTab', val);
 
-  useEffect(() => {    const _c = new AbortController();
-
-    loadGames();
-    return () => _c.abort();
-  }, []);
-
-  // Load auth user
+  const [loadError,setLoadError] = useState('');
+  const [revision,setRevision] = useState(0);
+  const joinOperation = useRef(createHomeGameJoinOperation(() => crypto.randomUUID()));
   useEffect(() => {
-    let authUser = {};
-    try { authUser = JSON.parse(localStorage.getItem('smarter-poker-auth') || '{}'); } catch { /* corrupted */ }
-    if (authUser?.user) {
-      setUser(authUser.user);
-    }
+    const {data} = supabase.auth.onAuthStateChange((_event,session) => {
+      setUser(session?.user || null);
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  // Realtime listener - live updates for home-games/index.js
-  // v2 suffix forces WebSocket reconnect for stale pre-migration sessions.
+  useEffect(() => {
+    const controller = new AbortController();
+    const {signal} = controller;
+    setGames([]);
+    setCalendarEvents([]);
+    setLoadError('');
+    setIsLoading(true);
+    async function refresh() {
+      const token = await getFreshAccessToken();
+      if (signal.aborted) return;
+      if (!token) { setLoadError('Sign In To View Your Games'); setIsLoading(false); return; }
+      const headers = {Authorization:'Bearer '+token};
+      const load = async (path,field) => {
+        const res = await fetch('/api/commander/home-games/'+path,{headers,signal,cache:'no-store'});
+        if (!res.ok) throw new Error('Read Failed');
+        const body = await res.json();
+        if (!Array.isArray(body[field])) throw new Error('Invalid Schedule');
+        return body[field];
+      };
+      const [groups,events] = await Promise.allSettled([
+        load('groups?my_groups=true','groups'),load('events?upcoming=true','events')
+      ]);
+      if (signal.aborted) return;
+      if (groups.status==='fulfilled') setGames(groups.value);
+      if (events.status==='fulfilled') setCalendarEvents(events.value);
+      if (groups.status==='rejected' || events.status==='rejected') setLoadError('Some Games Could Not Be Loaded');
+      setIsLoading(false);
+    }
+    refresh().catch(()=>{ if (!signal.aborted) { setLoadError('Unable To Load Games'); setIsLoading(false); } });
+    return ()=>controller.abort();
+  },[user?.id,revision]);
+
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`hg-list-v2:${user?.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_home_groups' }, () => { loadGames(); })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, [user?.id]);
-
-  useEffect(() => {    const _c = new AbortController();
-
-    if (activeTab === 'discover' && discoverGames.length === 0) {
-      loadDiscoverGames();
+    const update = ()=>setRevision(n=>n+1);
+    const channel = supabase.channel('hg-schedule:'+user.id);
+    for (const table of ['commander_home_groups','commander_home_games','commander_home_members','commander_home_rsvps']) {
+      channel.on('postgres_changes',{event:'*',schema:'public',table,
+        ...(['commander_home_members','commander_home_rsvps'].includes(table) ? {filter:'user_id=eq.'+user.id} : {})},update);
     }
-    if (activeTab === 'calendar' && calendarEvents.length === 0) {
-      loadCalendarEvents();
-    }
-    return () => _c.abort();
-  }, [activeTab]);
+    channel.subscribe();
+    window.addEventListener('focus',update);
+    return ()=>{window.removeEventListener('focus',update);supabase.removeChannel(channel);};
+  },[user?.id]);
+
+  useEffect(() => {
+    if (activeTab !== 'discover') return;
+    const controller = new AbortController();
+    loadDiscoverGames(controller.signal);
+    return ()=>controller.abort();
+  }, [activeTab,discoverRevision]);
 
   // Filter games when search or filters change
   useEffect(() => {    const _c = new AbortController();
@@ -143,28 +172,6 @@ export default function PlayerHomeGamesHub() {
     return () => _c.abort();
   }, [games, searchQuery, filters]);
 
-  const loadGames = async(signal) => {
-    setIsLoading(true);
-    try {
-      const token = getAccessToken();
-      // 2026-07-25 audit fix: this feeds the 'My Games' tab but was fetching public
-      // groups (the visibility=public,friends param is unsupported). Use
-      // my_groups=true with the Bearer token to get the caller's own groups.
-      const res = await fetch('/api/commander/home-games/groups?my_groups=true', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.groups) {
-        setGames(data.groups);
-      }
-    } catch (err) {
-      console.warn('Load error:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const handleJoinByCode = async () => {
     if (!joinCode.trim()) return;
     // bug-hunt-zero/B-IDX-1: re-entry guard
@@ -177,32 +184,27 @@ export default function PlayerHomeGamesHub() {
         router.push('/auth/login?redirect=/hub/commander/home-games');
         return;
       }
-      const token = getAccessToken();
-
-      const res = await fetch(`/api/commander/home-games/join/${joinCode.trim()}`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          // bug-hunt-zero/B-IDX-2: idempotency for the join-by-code POST.
-          'X-Idempotency-Key': (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID()
-            : 'idem_' + Math.random().toString(36).slice(2) + Date.now().toString(36),
-        }
+      const token = await getFreshAccessToken();
+      if (!token) throw new Error('Sign In Required');
+      const code = joinCode.trim();
+      const data = await joinOperation.current.run(code, async key => {
+        const res = await fetch('/api/commander/home-games/join/'+encodeURIComponent(code), {
+          method:'POST', headers:{Authorization:'Bearer '+token,'X-Idempotency-Key':key}
+        });
+        const payload = await res.json();
+        return res.ok ? payload : {...payload,success:false};
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-
-      if (data.membership) {
-        setMessage({ type: 'success', text: 'Successfully Joined ' + (data.group?.name || 'the group') });
+      const result = homeGameJoinOutcome(data);
+      const accepted = result.state==='joined' || result.state==='pending';
+      setMessage({type:accepted ? 'success':'error',text:result.message});
+      if (accepted) {
         setShowJoinModal(false);
         setJoinCode('');
-        loadGames();
-      } else {
-        setMessage({ type: 'error', text: data.error || 'Failed To Join' });
+        setRevision(n=>n+1);
       }
     } catch (err) {
       console.warn('Join error:', err);
-      setMessage({ type: 'error', text: 'Failed To Join Game' });
+      setMessage({ type: 'error', text: 'Unable To Verify Membership. Check My Games Before Retrying.' });
     } finally {
       // bug-hunt-zero/B-IDX-1: always clear the in-flight ref
       joinInFlightRef.current = false;
@@ -212,39 +214,23 @@ export default function PlayerHomeGamesHub() {
 
   const loadDiscoverGames = async(signal) => {
     setDiscoverLoading(true);
+    setDiscoverFailed(false);
     try {
       const token = getAccessToken();
-      const res = await fetch('/api/commander/home-games/discover?type=groups&limit=20', {
+      const res = await fetch('/api/public/home-games/discover?limit=20', {
+        signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       const data = await res.json();
-      if (data.groups) {
+      if (!Array.isArray(data.groups)) throw new Error('Invalid Directory Response');
+      if (!signal.aborted) {
         setDiscoverGames(data.groups);
       }
     } catch (err) {
-      console.warn('Discover load error:', err);
+      if (!signal.aborted) setDiscoverFailed(true);
     } finally {
-      setDiscoverLoading(false);
-    }
-  };
-
-  const loadCalendarEvents = async(signal) => {
-    setCalendarLoading(true);
-    try {
-      const token = getAccessToken();
-      const res = await fetch('/api/commander/home-games/events?limit=100', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
-      if (data.events || data.data?.events) {
-        setCalendarEvents(data.events || data.data?.events || []);
-      }
-    } catch (err) {
-      console.warn('Calendar load error:', err);
-    } finally {
-      setCalendarLoading(false);
+      if (!signal.aborted) setDiscoverLoading(false);
     }
   };
 
@@ -254,7 +240,8 @@ export default function PlayerHomeGamesHub() {
       router.push('/auth/login?redirect=/hub/commander/home-games');
       return;
     }
-    router.push(`/hub/commander/home-games/${game.id}`);
+    if (game.slug) router.push('/hub/home-games/'+encodeURIComponent(game.slug));
+    else router.push('/hub/commander/home-games/'+encodeURIComponent(game.id));
   };
 
   return (
@@ -383,6 +370,11 @@ export default function PlayerHomeGamesHub() {
 
         {/* Games Grid */}
         <div className="max-w-6xl mx-auto px-4 py-6">
+          {activeTab !== 'discover' && loadError && <div role="alert" className="cmd-panel p-4">
+            {loadError} <button type="button" className="cmd-btn" onClick={()=>setRevision(n=>n+1)}>Retry</button>
+            {!user && <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>}
+          </div>}
+          {activeTab === 'my-games' && !isLoading && <PlayerSchedule events={calendarEvents} groups={games}/>}
           {activeTab === 'calendar' ? (
             calendarLoading ? (
               <div className="cmd-panel p-12 text-center">
@@ -408,6 +400,8 @@ export default function PlayerHomeGamesHub() {
                   <div key={i} className="h-64 rounded-xl animate-pulse bg-[#132240]" />
                 ))}
               </div>
+            ) : discoverFailed ? (
+              <div role="alert" className="cmd-panel p-4">Directory Unavailable <button type="button" className="cmd-btn" onClick={()=>setDiscoverRevision(n=>n+1)}>Retry</button></div>
             ) : discoverGames.length === 0 ? (
               <div className="cmd-panel p-12 text-center">
                 <div className="cmd-icon-box mx-auto mb-4">
@@ -442,7 +436,7 @@ export default function PlayerHomeGamesHub() {
                 />
               ))}
             </div>
-          ) : filteredGames.length === 0 ? (
+          ) : loadError && !games.length ? null : filteredGames.length === 0 ? (
             <div className="cmd-panel p-12 text-center">
               <div className="cmd-icon-box mx-auto mb-4">
                 <Home className="w-8 h-8" />
