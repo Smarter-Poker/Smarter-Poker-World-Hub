@@ -12,7 +12,7 @@ import {
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { applyListedRoomFilter, isListedRoom } from '../../src/lib/poker-near-me/listedRooms.mjs';
-import { isServableDailyTournamentRow } from '../../src/lib/poker-near-me/servableData.mjs';
+import { isServableDailyTournamentRow } from '../../src/lib/poker-near-me/dailyTournamentData.mjs';
 
 function slugifyCity(city) {
   return String(city || '')
