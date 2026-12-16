@@ -1057,11 +1057,6 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
   const [liveGames, setLiveGames] = useState([]);
   const [commanderFloor, setCommanderFloor] = useState(null);
   const [commanderFloorLoading, setCommanderFloorLoading] = useState(false);
-
-  useEffect(() => {
-    if (!venue?.id && !id) return;
-    captureInboundPnmReferral({ surface: 'venue_detail', venueId: venue?.id || id });
-  }, [venue?.id, id]);
   const [commanderWaitlistOpen, setCommanderWaitlistOpen] = useState(false);
   const [commanderWaitlistGame, setCommanderWaitlistGame] = useState(null);
   const [selectedFloorVibes, setSelectedFloorVibes] = useState([]);
@@ -1272,6 +1267,11 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
     : (/^\d+$/.test(String(routeId || '')) ? String(routeId) : null);
   const isShowingOfflineCache = !liveVenue && Boolean(offlineFallback?.data);
   const [isNetworkOffline, setIsNetworkOffline] = useState(false);
+
+  useEffect(() => {
+    if (!venue?.id && !id) return;
+    captureInboundPnmReferral({ surface: 'venue_detail', venueId: venue?.id || id });
+  }, [venue?.id, id]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
