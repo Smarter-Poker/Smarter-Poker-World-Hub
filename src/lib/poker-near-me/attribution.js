@@ -15,6 +15,7 @@ const ALLOWED_ATTRIBUTION_EVENTS = new Set([
   'qr_scan_visit',
   'tournament_prereg_click',
   'waitlist_join_click',
+  'commander_register_click',
 ]);
 
 export function trackPnmAttribution(eventType, { surface = 'venue_detail', venueId = null, target = null } = {}) {

@@ -77,18 +77,29 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     const tz = venue.timezone || 'America/Chicago';
     const startMin = parseTimeToMinutes(t.start_time);
     const titleParts = [
-      t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : null,
+      t.buy_in ? `$${Number(t.buy_in).toLocaleString('en-US')}` : null,
       t.tournament_name || t.game_type || 'Daily Tournament',
-      t.guaranteed ? `($${Number(t.guaranteed).toLocaleString()} GTD)` : null,
+      t.guaranteed ? `($${Number(t.guaranteed).toLocaleString('en-US')} GTD)` : null,
     ].filter(Boolean);
     const summary = `${venue.name || t.venue_name || 'Poker Room'} - ${titleParts.join(' ')}`;
     const location = [venue.name || t.venue_name, venue.address, venue.city, venue.state].filter(Boolean).join(', ');
+    const cmdTournamentId = t.commander_tournament_id ? encodeURIComponent(String(t.commander_tournament_id)) : null;
+    const cmdRegisterUrl = cmdTournamentId
+      ? `https://smarter.poker/hub/commander/tournament/${cmdTournamentId}/register`
+      : null;
+    const cmdClockUrl = cmdTournamentId
+      ? `https://smarter.poker/hub/commander/tournament/${cmdTournamentId}/clock`
+      : null;
+    const blindsText = t.blind_levels || (t.level_duration_minutes ? `${t.level_duration_minutes} min` : null);
     const descParts = [
       venue.name ? `Room: ${venue.name}` : null,
-      t.buy_in ? `Buy-In: $${Number(t.buy_in).toLocaleString()}` : null,
-      t.guaranteed ? `Guaranteed: $${Number(t.guaranteed).toLocaleString()}` : null,
+      t.buy_in ? `Buy-In: $${Number(t.buy_in).toLocaleString('en-US')}` : null,
+      t.guaranteed ? `Guaranteed: $${Number(t.guaranteed).toLocaleString('en-US')}` : null,
       t.starting_stack ? `Starting Stack: ${t.starting_stack}` : null,
-      t.blind_levels ? `Blinds: ${t.blind_levels}` : null,
+      blindsText ? `Blinds: ${blindsText}` : null,
+      t.late_registration ? `Late Reg: ${t.late_registration}` : null,
+      cmdRegisterUrl ? `Register: ${cmdRegisterUrl}` : null,
+      cmdClockUrl ? `Live Clock: ${cmdClockUrl}` : null,
       t.series_id
         ? `Details: https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`
         : `Details: https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id || ''))}`,
@@ -108,7 +119,8 @@ export function buildVenueTournamentsIcs({ calendarName, venuesById, tournaments
     lines.push(`SUMMARY:${cleanIcsText(summary)}`);
     if (location) lines.push(`LOCATION:${cleanIcsText(location)}`);
     lines.push(`DESCRIPTION:${cleanIcsText(descParts.join('\n'))}`);
-    if (t.series_id) lines.push(`URL:https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`);
+    if (cmdRegisterUrl) lines.push(`URL:${cmdRegisterUrl}`);
+    else if (t.series_id) lines.push(`URL:https://smarter.poker/hub/series/${encodeURIComponent(String(t.series_id))}`);
     else if (t.venue_id) lines.push(`URL:https://smarter.poker/hub/venues/${encodeURIComponent(String(t.venue_id))}`);
     lines.push('END:VEVENT');
   }

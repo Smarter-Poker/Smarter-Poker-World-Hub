@@ -66,6 +66,8 @@ export async function getServerSideProps({ params, req, res, query }) {
     venue_type: room.venue_type || null,
     poker_tables: room.poker_tables ?? null,
     has_tournaments: Boolean(room.has_tournaments),
+    commander_enabled: Boolean(room.commander_enabled),
+    commander_venue_id: room.commander_venue_id ?? null,
     hours: room.hours || null,
     hours_weekday: room.hours_weekday || null,
     hours_weekend: room.hours_weekend || null,

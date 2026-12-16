@@ -6,6 +6,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
 import { getSessionToken } from '../../../src/lib/authUtils';
 import { sendContributionRequest } from '../../../src/components/poker-near-me/venueContributionClient.mjs';
+import { captureInboundPnmReferral, trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 
 const INITIAL_FORM = {
   contact_name: '',
@@ -43,6 +44,8 @@ export default function CommanderClaimVenuePage() {
   const [submitError, setSubmitError] = useState('');
   const [claimReceipt, setClaimReceipt] = useState(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [preloadingVenue, setPreloadingVenue] = useState(false);
+  const [preloadNotice, setPreloadNotice] = useState('');
 
   useEffect(() => {
     setSignedIn(Boolean(getSessionToken()));
@@ -63,18 +66,28 @@ export default function CommanderClaimVenuePage() {
     if (!vid) return;
 
     let cancelled = false;
+    setPreloadingVenue(true);
+    setPreloadNotice('');
+    captureInboundPnmReferral({ surface: 'claim_venue', venueId: vid });
     (async () => {
       try {
         const res = await fetch(`/api/poker/venues?id=${encodeURIComponent(vid)}`, { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setPreloadNotice('We Could Not Pre-Load That Venue Listing. Search By Name Below.');
+          return;
+        }
         const json = await res.json();
         const found = json?.venue || (Array.isArray(json?.data) ? json.data[0] : (json?.data && typeof json.data === 'object' ? json.data : null));
         if (!cancelled && found && found.id) {
           setSelectedVenue(found);
           setSearchQuery(found.name || '');
+        } else if (!cancelled) {
+          setPreloadNotice('We Could Not Find That Venue ID. Search By Name Below.');
         }
       } catch {
-        /* non-fatal */
+        if (!cancelled) setPreloadNotice('We Could Not Pre-Load That Venue Listing. Search By Name Below.');
+      } finally {
+        if (!cancelled) setPreloadingVenue(false);
       }
     })();
     return () => { cancelled = true; };
@@ -148,9 +161,16 @@ export default function CommanderClaimVenuePage() {
     }
   };
 
-  const loginUrl = `/auth/login?redirect=${encodeURIComponent(
-    selectedVenue?.id ? `/hub/poker-near-me/claim-venue?venue_id=${selectedVenue.id}` : '/hub/poker-near-me/claim-venue'
-  )}`;
+  const inboundFrom = typeof router.query.from === 'string' ? router.query.from : '';
+  const inboundRef = typeof router.query.ref === 'string' ? router.query.ref : '';
+  const returnParams = new URLSearchParams();
+  if (selectedVenue?.id) returnParams.set('venue_id', String(selectedVenue.id));
+  if (inboundFrom) returnParams.set('from', inboundFrom);
+  if (inboundRef) returnParams.set('ref', inboundRef);
+  const returnPath = returnParams.toString()
+    ? `/hub/poker-near-me/claim-venue?${returnParams.toString()}`
+    : '/hub/poker-near-me/claim-venue';
+  const loginUrl = `/auth/login?redirect=${encodeURIComponent(returnPath)}`;
 
   const selectedTier = recommendedTierForVenue(selectedVenue);
   const commanderLaunchUrl = selectedVenue?.id
@@ -183,7 +203,7 @@ export default function CommanderClaimVenuePage() {
         <div style={{ maxWidth: '860px', margin: '0 auto' }}>
           <div style={{ marginBottom: '18px' }}>
             <Link
-              href="/hub/poker-near-me/lobby"
+              href={selectedVenue?.id ? `/hub/venues/${encodeURIComponent(String(selectedVenue.id))}` : '/hub/poker-near-me/lobby'}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -194,8 +214,14 @@ export default function CommanderClaimVenuePage() {
                 textDecoration: 'none',
               }}
             >
-              Back To Poker Near Me
+              {selectedVenue?.id ? `Back To ${selectedVenue.name || 'Venue Listing'}` : 'Back To Poker Near Me'}
             </Link>
+            {preloadingVenue && (
+              <div style={{ fontSize: '13px', color: '#94a3b8', marginTop: '4px' }}>Loading Venue Listing...</div>
+            )}
+            {preloadNotice && (
+              <div role="status" style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '4px' }}>{preloadNotice}</div>
+            )}
           </div>
 
           <header style={{ marginBottom: '24px' }}>
@@ -534,6 +560,7 @@ export default function CommanderClaimVenuePage() {
                     </button>
                     <Link
                       href={commanderLaunchUrl}
+                      onClick={() => trackPnmAttribution('commander_register_click', { surface: 'claim_venue', venueId: selectedVenue?.id || null, target: selectedTier })}
                       style={{
                         minHeight: '44px',
                         display: 'inline-flex',

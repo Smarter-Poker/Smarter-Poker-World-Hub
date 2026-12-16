@@ -4,12 +4,14 @@
  * UI: Dark industrial sci-fi gaming theme, cyan accents, mobile-first
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import { Users, Trophy, Clock, DollarSign } from 'lucide-react';
 import { useCommanderSync } from '../../../../../src/lib/commander/useCommanderSync';
 import { supabase } from '../../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
+import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
 
 const TABS = [
   { id: 'clock', label: 'Clock' },
@@ -244,6 +246,21 @@ export default function TournamentLivePage() {
     || tournament.guaranteed_pool
     || tournament.guaranteed_prizepool
     || 0;
+  const resolvedVenueId = tournament.venue_id || tournament.poker_venues?.id || tournament.venue?.id || null;
+  const resolvedVenueName = tournament.poker_venues?.name || tournament.venue?.name || null;
+  const isRegOpen = (
+    ['scheduled', 'registering', 'registration'].includes(tournament.status)
+    || tournament.late_reg_open === true
+  );
+  const isClockPaused = (
+    tournament.status === 'paused'
+    || (!clockState.isRunning && tournament.status === 'running')
+  );
+
+  useEffect(() => {
+    if (!router.isReady || !resolvedVenueId) return;
+    captureInboundPnmReferral({ surface: 'commander_tournament_clock', venueId: resolvedVenueId });
+  }, [router.isReady, resolvedVenueId]);
 
   return (
     // 2026-07-25 audit fix: CommanderPageShell stays at page level (never inside
@@ -261,9 +278,22 @@ export default function TournamentLivePage() {
         <header className="text-center px-4 pt-6 pb-4 relative">
           <h1 className="text-2xl sm:text-4xl font-bold text-white">{tournament.name}</h1>
           <p className="text-base sm:text-xl text-[#9FB3C8] mt-2">
-            ${(tournament.buyin_amount ?? 0).toLocaleString()} + ${(tournament.buyin_fee ?? 0).toLocaleString()} {tournament.tournament_type?.toUpperCase()}
+            ${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + ${(tournament.buyin_fee ?? 0).toLocaleString('en-US')} {tournament.tournament_type?.toUpperCase()}
+            {Number(tournament.starting_chips) > 0 ? ` • ${Number(tournament.starting_chips).toLocaleString('en-US')} Chips` : ''}
           </p>
-          {!clockState.isRunning && tournament.status === 'running' && (
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-2 text-sm">
+            {resolvedVenueId && (
+              <Link href={`/hub/venues/${encodeURIComponent(String(resolvedVenueId))}`} className="text-[#22D3EE] hover:underline font-medium">
+                {resolvedVenueName || 'View Poker Room'}
+              </Link>
+            )}
+            {id && isRegOpen && (
+              <Link href={`/hub/commander/tournament/${encodeURIComponent(String(id))}/register`} className="px-3 py-1 rounded-lg bg-[#0369A1] text-white font-semibold hover:opacity-90">
+                {tournament.late_reg_open ? 'Late Reg Open • Register' : 'Pre-Register'}
+              </Link>
+            )}
+          </div>
+          {isClockPaused && (
             <span className="inline-block mt-2 px-3 py-1 bg-[#EF4444] text-white text-sm font-semibold rounded-lg animate-pulse">
               PAUSED
             </span>
