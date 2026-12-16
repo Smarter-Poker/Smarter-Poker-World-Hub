@@ -7,7 +7,7 @@ export default function PlayerSchedule({events,groups}) {
     <h2 className="text-xl font-bold text-white">My Poker Schedule</h2>
     {items.map(e=>{
       const group=groups.find(g=>g.id===e.group_id);
-      const url=group?.club_code ? '/home-game/'+encodeURIComponent(group.club_code)+'#lineup' :
+      const url=group?.club_code ? '/home-game/'+encodeURIComponent(group.club_code)+'?lineupEvent='+encodeURIComponent(e.id)+'#lineup' :
         '/hub/commander/home-games/'+encodeURIComponent(e.group_id);
       const file=calendarFile(e);
       return <article key={e.id} className="py-3 border-b border-white/10">
