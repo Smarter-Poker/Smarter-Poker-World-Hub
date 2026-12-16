@@ -31,4 +31,11 @@ test('Phase 45 Flagship CRO Law 2: preflop-ranges, preflop-ranges/[position], hu
   }
   const rangesSrc = fs.readFileSync(path.join(ROOT, 'pages/tools/preflop-ranges.js'), 'utf8');
   assert.match(rangesSrc, /<SmarterScheduleEmbedBox\b/);
+
+  const tourSrc = fs.readFileSync(path.join(ROOT, 'pages/hub/tours/[code].js'), 'utf8');
+  const tourAlertMounts = tourSrc.match(/<SmarterScheduleAlertBar\b/g) || [];
+  assert.ok(
+    tourAlertMounts.length >= 2,
+    `Expected >= 2 SmarterScheduleAlertBar mounts in pages/hub/tours/[code].js (SSR + hydrated), found ${tourAlertMounts.length}`,
+  );
 });
