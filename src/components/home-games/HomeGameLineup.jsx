@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import HomeGamesSeatReservation from './HomeGamesSeatReservation';
+import { personalText } from './sendAnnouncement.mjs';
 import styles from './HomeGameLineup.module.css';
 
 export default function HomeGameLineup({ groupId, userId }) {
@@ -90,7 +91,8 @@ function Lineup({ groupId, userId }) {
       scrolled.current = true;
     }
   }, [game]);
-  if (!game && !failure) return null;
+  const texts = board?.canReserve ? <HostTextSettings groupId={groupId} /> : null;
+  if (!game && !failure) return texts;
   const running = game?.tables.filter(t => t.status === 'running').length;
   const seats = game?.tables.flatMap(t => t.seats) || [];
   const playing = seats.filter(s => s.status === 'seated').length;
@@ -131,6 +133,57 @@ function Lineup({ groupId, userId }) {
             currentUserId={userId} isHost={false} onSeatsChanged={refresh} />}
         </>}
       </>}
+      {texts}
     </section>
   );
+}
+
+function HostTextSettings({groupId}) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const pending = useRef(false);
+
+  async function check(action = 'status') {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(false);
+    try {
+      if (action !== 'status') {
+        await personalText(supabase, groupId, action, action === 'grant' ? {p_binding: status.binding} : {});
+      }
+      // Read back the authoritative decision, including changes to notification settings.
+      setStatus(await personalText(supabase, groupId, 'status'));
+    } catch {
+      setStatus(null);
+      setError(true);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <div>
+    <button type="button" className={styles.action} disabled={busy} aria-expanded={open}
+      onClick={() => { if (!open) check(); setOpen(!open); }}>Host Text Settings</button>
+    {open && <div role="status" aria-busy={busy}>
+      {busy ? <p>Checking Text Permission...</p> : error ? <>
+        <p>Could Not Confirm Your Text Permission.</p>
+        <button type="button" className={styles.action} onClick={() => check()}>Check Again</button>
+      </> : status?.owner ? <p>Use Text One Player In Broadcast Announcement To Contact Players Who Opt In.</p> : status && <>
+        {status.reason === 'verify' && <a className="underline" href="/hub/verify-phone">Verify Your Phone To Allow Texts</a>}
+        {status.reason === 'muted' && <p>Texts Are Paused By Your Message Or Notification Preferences.</p>}
+        {status.reason === 'eligible' && <p>
+          {status.enabled ? 'Texts Allowed.' : 'Texts Off.'} If You Allow Texts, The Current Game Owner Can See Your Number Ending In {status.suffix} And Text You From Their Own Phone.
+          Turning This Off Blocks Future Access But Cannot Erase A Saved Number.
+        </p>}
+        {(status.enabled || status.reason === 'eligible') &&
+          <button type="button" className={styles.action} onClick={() => check(status.enabled ? 'revoke' : 'grant')}>
+            {status.enabled ? 'Stop Sharing My Number' : 'Share My Number And Allow Texts'}
+          </button>}
+      </>}
+    </div>}
+  </div>;
 }

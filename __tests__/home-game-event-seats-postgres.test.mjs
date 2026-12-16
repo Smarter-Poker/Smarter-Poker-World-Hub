@@ -144,6 +144,57 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.equal(query("SELECT count(*) FROM commander_home_seats"),'0');
     assert.equal(query("SELECT response FROM commander_home_rsvps WHERE seat_number IS NULL"),'no');
     assert.equal(query("SELECT status FROM commander_home_seat_reservations WHERE id='"+active+"'"),'released');
+    // A membership, even with push notifications enabled, grants no phone access.
+    query(`CREATE SCHEMA smarter_private;
+      ALTER TABLE commander_home_members ADD COLUMN id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        ADD COLUMN notifications_enabled boolean DEFAULT true, ADD COLUMN notify_announcements boolean DEFAULT true;
+      CREATE TABLE profiles(id uuid PRIMARY KEY,display_name text,phone text,phone_verified boolean);
+      CREATE TABLE notification_preferences(user_id uuid,mute_all boolean,sms_enabled boolean);
+      CREATE TABLE user_notification_preferences(user_id uuid,home_game_announcements boolean);
+      CREATE TABLE newsletter_subscribers(email text,is_active boolean,unsubscribed_at timestamptz);
+      INSERT INTO profiles VALUES ('${pending}','Test Player','+12025550127',true);
+      INSERT INTO commander_home_members(group_id,user_id,status,id) VALUES ('${group}','${pending}','pending','${seat}');`);
+    apply(join(root,'supabase/migrations/20261216201500_home_game_personal_text_permissions.sql'));
+    apply(join(root,'supabase/migrations/20261216201501_home_game_personal_text_access.sql'));
+    query('CREATE ROLE service_role NOLOGIN BYPASSRLS; GRANT ALL ON public.home_host_text_permissions TO service_role');
+    apply(join(root,'supabase/migrations/20261216202500_home_game_text_deny_service.sql'));
+    assert.throws(()=>query('SET ROLE service_role; SELECT * FROM home_host_text_permissions'),/permission denied/);
+    const sms = (who, action, args='')=>JSON.parse(caller(who,`SELECT hg_personal_text('${group}','${action}'${args})`));
+    const number = () => sms(owner,'number',`,'${seat}'`);
+    assert.throws(()=>query("SET ROLE anon; SELECT hg_personal_text(null,'roster')"),/permission denied/);
+    assert.throws(()=>sms(pending,'status'),/TEXT_NOT_AVAILABLE/);
+    assert.throws(()=>sms(stranger,'roster'),/OWNER_REQUIRED/);
+    assert.throws(()=>number(),/TEXT_NOT_AVAILABLE/);
+    query("UPDATE commander_home_members SET status='approved'");
+    const consent=()=>sms(pending,'grant',`,null,'${sms(pending,'status').binding}'`);
+    const before=sms(pending,'status');
+    assert.equal(before.enabled,false);
+    assert.equal(before.suffix,'0127');
+    assert.equal(consent().enabled,true);
+    assert.deepEqual(sms(owner,'roster'),[{id:seat,name:'Test Player'}]);
+    assert.equal(number().phone,'+12025550127');
+    assert.throws(()=>sms(stranger,'number',`,'${seat}'`),/OWNER_REQUIRED/);
+    query("UPDATE profiles SET phone='+12025550128'");
+    assert.throws(number,/TEXT_NOT_AVAILABLE/);
+    assert.throws(()=>sms(pending,'grant',`,null,'${before.binding}'`),/CHECK_TEXT_SETTINGS/);
+    consent();
+    query("UPDATE profiles SET phone_verified=false");
+    assert.throws(number,/TEXT_NOT_AVAILABLE/);
+    query("UPDATE profiles SET phone_verified=true; INSERT INTO newsletter_subscribers VALUES ('sms:+12025550128',false,now())");
+    assert.throws(number,/TEXT_NOT_AVAILABLE/);
+    query(`DELETE FROM newsletter_subscribers; INSERT INTO notification_preferences VALUES ('${pending}',false,false)`);
+    assert.throws(number,/TEXT_NOT_AVAILABLE/);
+    query("DELETE FROM notification_preferences; UPDATE commander_home_members SET status='removed'");
+    assert.throws(number,/TEXT_NOT_AVAILABLE/);
+    query("UPDATE commander_home_members SET status='approved'");
+    assert.equal(sms(pending,'status').enabled,false);
+    consent();
+    query(`UPDATE commander_home_groups SET owner_id='${stranger}' WHERE id='${group}'`);
+    assert.deepEqual(sms(stranger,'roster'),[]);
+    assert.throws(number,/OWNER_REQUIRED/);
+    consent();
+    assert.equal(sms(pending,'revoke').enabled,false);
+    assert.deepEqual(sms(stranger,'roster'),[]);
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
 
