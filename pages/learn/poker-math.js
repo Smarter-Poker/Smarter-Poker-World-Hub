@@ -18,6 +18,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
@@ -307,6 +308,12 @@ export default function PokerMathReferencePage() {
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Poker Math & Odds"
+          redirectPath="/learn/poker-math"
+        />
 
         <AcademyPublicEntryBanner
           topic="poker-math"

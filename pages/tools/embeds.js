@@ -9,6 +9,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -1569,6 +1570,15 @@ function WebmasterEmbedPortal() {
             <p style={{ margin: '0 0 18px 0', fontSize: '0.94rem', color: '#cbd5e1', lineHeight: 1.55 }}>
               Pick One Of Our Top Three Embeddable Poker Widgets Below And Copy The Attribution-Ready Responsive HTML Iframe Snippet In One Click.
             </p>
+
+            <div id="poker-room-schedule-badge" style={{ marginBottom: '20px' }}>
+              <SmarterScheduleEmbedBox
+                embedUrl="https://smarter.poker/embed/daily-tournaments?state=NV"
+                label="Verified Live Poker Room Schedule Widget (For Casinos & Card Rooms)"
+                iframeTitle="Verified Live Schedule On Smarter.Poker"
+                description="Paste This Zero-Cookie Iframe On Any Poker Room Website Or Home-Game Page To Display Live Verified Schedules Automatically."
+              />
+            </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
               {FEATURED_EMBED_WIDGETS.map((item) => {

@@ -232,6 +232,7 @@ export const TOOLS_PAGES = [
   { path: '/tools/promo-ev-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/who-wins-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/mixed-game-placards', priority: '0.9', changefreq: 'weekly' },
+  { path: '/daily-spot', priority: '0.9', changefreq: 'daily' },
   { path: '/tools/poker-iq-test', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/plo-outs-calculator', priority: '0.9', changefreq: 'weekly' },
   { path: '/tools/late-reg-calculator', priority: '0.9', changefreq: 'weekly' },

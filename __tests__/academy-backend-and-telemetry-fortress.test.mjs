@@ -1319,6 +1319,9 @@ test('9. getStartingHand resolves all natural-language poker aliases and Academy
     if (spec === 'lucide-react') {
       return new Proxy({}, { get: () => () => null });
     }
+    if (spec.includes('SmarterScheduleAlertBar')) {
+      return () => null;
+    }
     if (spec.includes('academyTelemetry')) {
       return {
         recordAcademyFunnelEvent: (eventOrObj, meta) => {

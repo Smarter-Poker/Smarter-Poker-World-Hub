@@ -5,6 +5,7 @@ import AiPromptLauncher from '../seo/AiPromptLauncher';
 import CitationBacklinkBox from '../seo/CitationBacklinkBox';
 import SmarterConversionCta from '../seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../seo/SmarterScheduleAlertBar';
 import { useRoomLabel } from '../../lib/venueStatsContext.mjs';
 
 const FEATURE_SEMANTIC_MESH = {
@@ -443,6 +444,12 @@ export default function FeatureLanderLayout({
               )}
             </div>
           </header>
+
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label={title || 'Smarter.Poker Features'}
+            redirectPath={canonical || '/features'}
+          />
 
           {features.length > 0 && (
             <section style={styles.section}>

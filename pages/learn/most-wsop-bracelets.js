@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/most-wsop-bracelets';
@@ -125,6 +126,12 @@ export default function MostWsopBraceletsPage() {
             Winning A Single World Series Of Poker Gold Bracelet Defines A Career. Only Ten Legends In Poker History Have Captured Seven Or More Bracelets Across Decades Of Live And Mixed-Game Competition.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Most WSOP Bracelets"
+          redirectPath={PAGE_PATH}
+        />
 
         <section aria-labelledby="wsop-list-heading" style={{ marginBottom: 28 }}>
           <h2 id="wsop-list-heading" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

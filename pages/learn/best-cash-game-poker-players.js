@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/best-cash-game-poker-players';
@@ -123,6 +124,12 @@ export default function BestCashGamePlayersPage() {
             High-Stakes Cash Games Strip Away Tournament Variance And Test Deep-Stack Postflop Mastery Every Hand. These Eight Legends Defined Live Bobby’s Room Battles, Televised Nosebleeds, And Modern 6-Max Online Cash Games.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Best Cash Game Poker Players"
+          redirectPath={PAGE_PATH}
+        />
 
         <section aria-labelledby="cash-list-heading" style={{ marginBottom: 28 }}>
           <h2 id="cash-list-heading" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

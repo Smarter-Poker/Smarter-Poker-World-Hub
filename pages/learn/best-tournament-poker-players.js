@@ -13,6 +13,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/best-tournament-poker-players';
@@ -123,6 +124,12 @@ export default function BestTournamentPlayersPage() {
             Multi-Table Tournaments Demand Short-Stack Precision, Bubble Aggression, And Final Table ICM Mastery. These Eight Champions Defined Both Historic WSOP Eras And Modern Super High Roller Tours.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Best Tournament Poker Players"
+          redirectPath={PAGE_PATH}
+        />
 
         <section aria-labelledby="mtt-list-heading" style={{ marginBottom: 28 }}>
           <h2 id="mtt-list-heading" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

@@ -2508,6 +2508,70 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 113. Phase 37/42 Universal CRO: /features/poker-ai-coach, /learn/most-wsop-bracelets & /es/herramientas-poker render SmarterScheduleAlertBar
+  {
+    const [rFeat, rBrac, rEs] = await Promise.all([
+      fetchImpl(`${origin}/features/poker-ai-coach`),
+      fetchImpl(`${origin}/learn/most-wsop-bracelets`),
+      fetchImpl(`${origin}/es/herramientas-poker`),
+    ]);
+    const [hFeat, hBrac, hEs] = await Promise.all([
+      rFeat.status === 200 ? rFeat.text() : Promise.resolve(''),
+      rBrac.status === 200 ? rBrac.text() : Promise.resolve(''),
+      rEs.status === 200 ? rEs.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rFeat.status === 200 &&
+      rBrac.status === 200 &&
+      rEs.status === 200 &&
+      hFeat.includes('smarter-schedule-alert-bar') &&
+      hBrac.includes('smarter-schedule-alert-bar') &&
+      hEs.includes('smarter-schedule-alert-bar');
+    record(
+      'phase37-42-universal-cro-features-learn-es-live',
+      ok,
+      `feat=${hFeat.includes('smarter-schedule-alert-bar')} brac=${hBrac.includes('smarter-schedule-alert-bar')} es=${hEs.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 114. Phase 39 Daily GTO Spot: /daily-spot returns 200 with Quiz JSON-LD & scenario card
+  {
+    const rSpot = await fetchImpl(`${origin}/daily-spot`);
+    const hSpot = rSpot.status === 200 ? await rSpot.text() : '';
+    const ok =
+      rSpot.status === 200 &&
+      hSpot.includes('daily-gto-spot-card') &&
+      hSpot.includes('"@type":"Quiz"') &&
+      hSpot.includes('smarter-schedule-alert-bar');
+    record(
+      'phase39-daily-gto-spot-live',
+      ok,
+      `status=${rSpot.status} card=${hSpot.includes('daily-gto-spot-card')} quizLd=${hSpot.includes('"@type":"Quiz"')}`,
+    );
+  }
+
+  // 115. Phase 40 B2B Venue Badge: /hub/venues/3041 renders Claim Listing & Free Embed CTA and /tools/embeds renders #poker-room-schedule-badge
+  {
+    const [rVen, rEmb] = await Promise.all([
+      fetchImpl(`${origin}/hub/venues/3041`),
+      fetchImpl(`${origin}/tools/embeds`),
+    ]);
+    const [hVen, hEmb] = await Promise.all([
+      rVen.status === 200 ? rVen.text() : Promise.resolve(''),
+      rEmb.status === 200 ? rEmb.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rVen.status === 200 &&
+      rEmb.status === 200 &&
+      hVen.includes('venue-claim-embed-cta') &&
+      hEmb.includes('poker-room-schedule-badge');
+    record(
+      'phase40-b2b-venue-claim-and-embed-badge-live',
+      ok,
+      `venueCta=${hVen.includes('venue-claim-embed-cta')} embedBadge=${hEmb.includes('poker-room-schedule-badge')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

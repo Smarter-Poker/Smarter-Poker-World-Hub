@@ -11,6 +11,7 @@
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
@@ -196,6 +197,12 @@ export default function EsHerramientasPokerPage() {
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="tool"
+          label="Herramientas De Poker Gratis"
+          redirectPath="/es/herramientas-poker"
+        />
 
         <section aria-labelledby="es-tools-grid" style={{ marginBottom: 28 }}>
           <h2 id="es-tools-grid" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
