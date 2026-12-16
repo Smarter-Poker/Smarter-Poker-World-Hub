@@ -888,14 +888,14 @@ function timeAgo(dateStr) {
 
 function formatDateRange(startDate, endDate) {
   if (!startDate) return 'TBD';
-  var start = new Date(startDate + 'T00:00:00');
-  var end = endDate ? new Date(endDate + 'T00:00:00') : null;
-  var startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  var start = new Date(startDate + 'T00:00:00Z');
+  var end = endDate ? new Date(endDate + 'T00:00:00Z') : null;
+  var startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   if (!end) return startStr;
-  if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
-    return startStr + ' - ' + end.getDate() + ', ' + end.getFullYear();
+  if (start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear()) {
+    return startStr + ' - ' + end.getUTCDate() + ', ' + end.getUTCFullYear();
   }
-  var endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  var endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   return startStr + ' - ' + endStr;
 }
 
@@ -3587,6 +3587,9 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                           {Number(at.current_level) > 0 ? ` • Level ${at.current_level}` : ''}
                           {Number(at.current_entries) > 0 ? ` • ${at.current_entries} Entries` : ''}
                           {Number(at.players_remaining) > 0 ? ` • ${at.players_remaining} Remaining` : ''}
+                          {Number(at.tables_remaining) > 0 ? ` • ${at.tables_remaining} Tables` : ''}
+                          {Number(at.average_stack) > 0 ? ` • Avg ${Number(at.average_stack).toLocaleString()}` : ''}
+                          {at.late_reg_open ? ' • Late Reg Open' : ''}
                         </div>
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
@@ -3612,6 +3615,48 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                             </a>
                           </>
                         )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* ============================================ */}
+            {/* VERIFIED CLUB COMMANDER HIGH HANDS           */}
+            {/* ============================================ */}
+            {Array.isArray(commanderFloor?.high_hands) && commanderFloor.high_hands.length > 0 && (
+              <section className="cash-game-schedule-section" data-testid="commander-high-hands">
+                <div className="section-header-row">
+                  <h2 className="section-title">Recent Verified High Hands</h2>
+                </div>
+                <div style={{ display: 'grid', gap: '8px', marginTop: '10px' }}>
+                  {commanderFloor.high_hands.slice(0, 6).map((hh, idx) => (
+                    <div
+                      key={`cmd-hh-${hh.id || idx}`}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 14px',
+                        background: 'rgba(14, 165, 233, 0.08)',
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: '#ffffff' }}>
+                          {hh.hand_description || hh.hand_rank || 'Verified High Hand'}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
+                          {hh.cards ? `Cards: ${hh.cards}` : ''}
+                          {hh.cards && hh.table_number ? ' • ' : ''}
+                          {hh.table_number ? `Table ${hh.table_number}` : ''}
+                        </div>
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: '#7dd3fc' }}>
+                        {Number(hh.prize_amount) > 0 ? formatMoney(Number(hh.prize_amount)) : 'Verified'}
                       </div>
                     </div>
                   ))}

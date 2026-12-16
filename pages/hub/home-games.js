@@ -208,9 +208,17 @@ function HomeGameCard({ venue, onNavigate, onFavorite, isFavorited, favoriteRequ
                 <div className="hgd-card__next-game">
                     <PokerNearMeConsoleIcon name="calendar" />
                     <div>
-                        <span>Next Game</span>
+                        <span>Next Game{venue.next_game_format === 'tournament' ? ' · Tournament' : ''}</span>
                         <strong>{nextGameDate}{nextTimeLine ? ` · ${nextTimeLine}` : ''}</strong>
                         {venue.next_game_title ? <small>{venue.next_game_title}</small> : null}
+                        {venue.next_game_format === 'tournament' && (Number(venue.next_game_starting_stack) > 0 || venue.next_game_structure) ? (
+                            <small>
+                                {[
+                                    Number(venue.next_game_starting_stack) > 0 ? `${Number(venue.next_game_starting_stack).toLocaleString()} Chips` : null,
+                                    venue.next_game_structure || null,
+                                ].filter(Boolean).join(' · ')}
+                            </small>
+                        ) : null}
                     </div>
                     {hasSeats ? <b>{seatsLeft} Seat{seatsLeft === 1 ? '' : 's'} Left</b> : null}
                     {isFull ? <b className="is-full">Full</b> : null}

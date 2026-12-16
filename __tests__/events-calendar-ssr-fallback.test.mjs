@@ -231,7 +231,7 @@ test('events calendar SSR uses the bounded helper and preserves its empty fallba
   const source = await readFile(pageUrl, 'utf8');
 
   assert.match(source, /fetchJsonWithDeadline\(url, \{ timeoutMs: 5_000 \}\)/);
-  assert.match(source, /const initialDateKey = new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
+  assert.match(source, /const initialDateKey = new Intl\.DateTimeFormat\('en-CA', \{ timeZone: 'America\/New_York' \}\)\.format\(new Date\(\)\)/);
   assert.match(source, /fallbackData: null, initialDateKey/);
 });
 

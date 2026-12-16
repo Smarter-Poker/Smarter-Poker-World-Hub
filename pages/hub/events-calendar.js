@@ -688,11 +688,10 @@ function LocationModal({ isOpen, onClose, onSetLocation, currentLocation }) {
 
 
 export async function getServerSideProps(context) {
-  // Render date-dependent controls from one server-owned calendar key. Vercel
-  // renders in UTC while a visitor renders in their local timezone; calling
-  // `new Date()` independently on both sides marked different day tabs around
-  // midnight UTC and made React discard the server tree during hydration.
-  const initialDateKey = new Date().toISOString().slice(0, 10);
+  // Render date-dependent controls from one server-owned calendar key aligned
+  // with /api/poker/events-calendar's America/New_York default so SSR and API
+  // agree during evening UTC rollover (00:00-05:00 UTC).
+  const initialDateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   try {
     const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http';
     const host = context.req.headers.host || 'localhost:3000';
@@ -1143,8 +1142,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       ? events
       : events.filter(e => {
           if (!e.event_date) return false;
-          const d = new Date(e.event_date + 'T12:00:00');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+          const d = new Date(e.event_date + 'T12:00:00Z');
+          const dayName = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
           if (dayOfWeek === 'weekend') {
             return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
           }
