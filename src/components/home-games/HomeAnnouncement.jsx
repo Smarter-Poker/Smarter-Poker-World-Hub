@@ -21,7 +21,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
     try {
       const token = await getAccessToken();
       const receipt = await sendAnnouncement({ groupId, token, audience, push, message }, attempt.current);
-      toast.success(`In-app notifications created for ${receipt.members_notified} members and ${receipt.followers_notified} followers.${push ? ' Push requested where enabled.' : ''}`);
+      toast.success(`In-App Notifications Created For ${receipt.members_notified} Members And ${receipt.followers_notified} Followers.${push ? ' Push Requested Where Enabled.' : ''}`);
       onClose();
     } catch (err) {
       setError(err.message);
@@ -36,7 +36,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
       open
       eyebrow="Group Communications"
       title="Broadcast Announcement"
-      message="Only players who allow announcements receive updates. Keep private directions and gate codes out of broadcasts."
+      message="Only Players Who Allow Announcements Receive Updates. Keep Private Directions And Gate Codes Out Of Broadcasts."
       confirmLabel="Send Announcement"
       busy={busy}
       confirmDisabled={!message.trim()}
@@ -53,12 +53,12 @@ export default function HomeAnnouncement({ groupId, onClose }) {
         </label>
         <label>Announcement
           <textarea className="w-full" value={message} onChange={e => setMessage(e.target.value)}
-            maxLength={2000} placeholder="Share a game update..." />
+            maxLength={2000} placeholder="Share A Game Update..." />
         </label>
         <div className="text-right text-xs text-[#9FB3C8]">{message.length} / 2000</div>
         <label className="flex items-center gap-2 min-h-11">
           <input type="checkbox" checked={push} onChange={e => setPush(e.target.checked)} />
-          Also request push notifications on enabled devices
+          Also Request Push Notifications On Enabled Devices
         </label>
         {error && <p role="alert">{error}</p>}
       </fieldset>
