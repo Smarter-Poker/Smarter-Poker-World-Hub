@@ -343,6 +343,7 @@ export const STATIC_PAGES = [
 
   { path: '/hub/events-calendar', priority: '0.8', changefreq: 'daily' },
   { path: '/freerolls', priority: '0.9', changefreq: 'daily' },
+  { path: '/daily-tournaments', priority: '0.9', changefreq: 'daily' },
   { path: '/hub/daily-tournaments', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/tournaments/this-weekend', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/poker-tours', priority: '0.8', changefreq: 'daily' },

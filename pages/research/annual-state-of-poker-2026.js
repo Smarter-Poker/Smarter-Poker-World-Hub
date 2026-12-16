@@ -19,6 +19,7 @@ import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { RESEARCH_REPORTS, researchPath, RESEARCH_ARCHIVE_NOTE } from '../../src/content/research/reports';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { currentRoomLabel, currentStateCount } from '../../src/lib/venueClaims.mjs';
@@ -443,6 +444,11 @@ function AnnualStateOfPoker2026WhitepaperPage() {
         />
 
         <div style={{ margin: '28px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Annual State Of Poker 2026 Report"
+            redirectPath="/research/annual-state-of-poker-2026"
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="research-annual-2026"

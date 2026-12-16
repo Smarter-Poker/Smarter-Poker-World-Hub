@@ -14,6 +14,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   PUSH_FOLD_MATRIX_RANKS,
@@ -360,6 +361,7 @@ export default function PushFoldSpotPage({
           </div>
         </section>
 
+        <SmarterScheduleAlertBar variant="icm" label="Push/Fold ICM Spot" redirectPath={pagePath} />
         <SmarterAccountUnlockGate variant="calculator-pro" context={srcParam} redirectPath={pagePath} />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher title={spot.h1} canonicalUrl={pageUrl} />

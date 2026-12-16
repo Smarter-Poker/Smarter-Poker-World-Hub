@@ -16,6 +16,7 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { SITE_URL, ORGANIZATION_ID } from '../../src/lib/learn/learnSite.js';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
@@ -522,6 +523,11 @@ function ResearchReportDetailPage({ report }) {
         />
 
         <div style={{ margin: '28px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Poker Research & Empirical Data"
+            redirectPath="/research"
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="research-detail"

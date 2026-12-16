@@ -183,8 +183,9 @@ export default function CommanderClaimVenuePage() {
         <title>Claim Your Poker Listing | Club Commander</title>
         <meta
           name="description"
-          content="Connect your existing Poker Near Me casino, poker club, or charity listing to Club Commander so live cash tables, waitlists, promotions, and scheduled tournaments sync automatically."
+          content="Connect your existing Poker Near Me casino, poker club, or charity listing to Club Commander so live cash tables, waitlists, and tournaments sync automatically."
         />
+        <link rel="canonical" href="https://smarter.poker/hub/poker-near-me/claim-venue" />
       </Head>
 
       <SkipToMainLink />

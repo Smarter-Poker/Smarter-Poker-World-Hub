@@ -14,6 +14,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
@@ -337,6 +338,11 @@ export default function PokerSeriesGuidesIndexPage() {
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="series"
+            label="U.S. Poker Series Guides"
+            redirectPath="/poker-series/guides"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-series-guides-index"}

@@ -710,6 +710,8 @@ function TrainingArenaSession({ router, game }) {
         <>
             <Head>
                 <title>{gameName} - Level {level} | Smarter.Poker GTO Training</title>
+                <meta name="description" content={`Play ${gameName} Level ${level} in the Smarter.Poker GTO Training Arena with instant solver EV feedback and leak diagnostics.`} />
+                <link rel="canonical" href={`https://smarter.poker/hub/training/arena/${encodeURIComponent(String(gameId || ''))}`} />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             </Head>
             {isPersonalAssistantOrigin && !syncedHandId && (

@@ -16,6 +16,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const PAGE_PATH = '/compare/finder';
@@ -760,6 +761,11 @@ export default function CompareToolFinderPage() {
           </ul>
         </section>
 
+        <SmarterScheduleAlertBar
+          variant="compare"
+          label="Free Poker Tool Finder"
+          redirectPath="/compare/finder"
+        />
         <SmarterAccountUnlockGate
           variant="video-drill"
           context="compare-tool-finder"

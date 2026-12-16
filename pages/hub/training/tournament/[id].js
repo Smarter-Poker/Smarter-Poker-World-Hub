@@ -83,7 +83,11 @@ export default function TrainingTournamentDetail() {
     <PageTransition>
       <SEOHead
         title={tournament ? `${tournament.name} | Training Tournament` : 'Training Tournament'}
-        description={tournament?.description || 'Competitive timed training challenge'}
+        description={
+          tournament?.description ||
+          'Compete in timed GTO poker training tournaments on Smarter.Poker with solver-graded hands, live leaderboards, and zero real-money wagering.'
+        }
+        canonical={id ? `/hub/training/tournament/${encodeURIComponent(String(id))}` : '/hub/training/tournaments'}
       />
       <UniversalHeader />
 

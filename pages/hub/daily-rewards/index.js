@@ -297,8 +297,9 @@ export default function DailyPassport() {
         <title>World Hub Passport | Smarter.Poker</title>
         <meta
           name="description"
-          content="Your Daily Stamps, Collection Choices, And World Hub Visit History."
+          content="Track your daily Smarter.Poker World Hub passport stamps, free reward collection choices, streak milestones, and member visit history."
         />
+        <link rel="canonical" href="https://smarter.poker/hub/daily-rewards" />
       </Head>
       <UniversalHeader pageDepth={2} />
       <main className={styles.page}>

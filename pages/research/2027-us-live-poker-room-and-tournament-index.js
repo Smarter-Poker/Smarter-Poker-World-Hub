@@ -16,6 +16,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { VENUE_COUNT_LABEL } from '../../src/lib/venueCount.mjs';
 
 const PAGE_PATH = '/research/2027-us-live-poker-room-and-tournament-index';
@@ -176,6 +177,7 @@ export default function UsLivePoker2027IndexPage() {
           </ul>
         </section>
 
+        <SmarterScheduleAlertBar variant="daily" label="2027 US Poker Room & Tournament Index" redirectPath={PAGE_PATH} />
         <SmarterAccountUnlockGate variant="video-drill" context="research-2027-us-poker-index" redirectPath={PAGE_PATH} />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher
