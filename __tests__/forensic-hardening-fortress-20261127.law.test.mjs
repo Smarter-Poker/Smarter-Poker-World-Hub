@@ -85,7 +85,7 @@ test('FORENSIC LAW 3 — /hub/bankroll-manager has zero /login? redirect hops an
 test('FORENSIC LAW 4 — Public hub lobby, tour details, home-games, and /about all mount #SMARTERDESIGN conversion funnels', () => {
   for (const rel of [
     'pages/hub/poker-near-me/lobby.js',
-    'pages/hub/tours/[code].js',
+    'src/components/seo/TourPageSummary.js',
     'pages/hub/home-games.js',
     'pages/about.js',
   ]) {
@@ -93,6 +93,8 @@ test('FORENSIC LAW 4 — Public hub lobby, tour details, home-games, and /about 
     assert.match(src, /import SmarterAccountUnlockGate\b/, `${rel} must import SmarterAccountUnlockGate`);
     assert.match(src, /<SmarterAccountUnlockGate\b/, `${rel} must render SmarterAccountUnlockGate`);
   }
+  const tourPageSrc = read('pages/hub/tours/[code].js');
+  assert.match(tourPageSrc, /<TourPageSummary\b/, 'pages/hub/tours/[code].js must render TourPageSummary');
   const aboutSrc = read('pages/about.js');
   assert.match(aboutSrc, /<SmarterConversionCta\b/, 'pages/about.js must render #SMARTERDESIGN SmarterConversionCta');
   assert.doesNotMatch(aboutSrc, /borderRadius:\s*12/, 'pages/about.js must not regress to legacy rounded inline CTA card');
