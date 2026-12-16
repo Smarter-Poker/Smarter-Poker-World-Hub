@@ -186,7 +186,7 @@ try {
         let cmdHighHandQ = getSupabase()
           .from('commander_high_hands')
           .select('id, venue_id, hand_rank, prize_amount, player_name, table_number, status, created_at, updated_at')
-          .eq('status', 'active')
+          .eq('status', 'verified')
           .order('created_at', { ascending: false })
           .range(0, Math.min(mergeWindow - 1, 50));
         if (numericPageId != null) {
