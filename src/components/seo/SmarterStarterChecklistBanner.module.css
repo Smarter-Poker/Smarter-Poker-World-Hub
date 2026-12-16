@@ -1,0 +1,12 @@
+/* Keep onboarding behind active dialogs, including portals outside the app root. */
+body:has(dialog[open], [role="dialog"]:not([hidden]):not([aria-hidden="true"]), [role="alertdialog"]:not([hidden]):not([aria-hidden="true"])) .checklist {
+  display: none;
+}
+
+.checklist button,
+.checklist a {
+  font-family: system-ui, sans-serif;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}

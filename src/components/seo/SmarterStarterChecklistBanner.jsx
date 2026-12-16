@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import styles from './SmarterStarterChecklistBanner.module.css';
 import { useRouter } from 'next/router';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
@@ -100,9 +101,11 @@ export default function SmarterStarterChecklistBanner() {
 
   return (
     <aside
+      className={styles.checklist}
       aria-label="Smarter.Poker 3-Step Starter Checklist"
       data-testid="smarter-starter-checklist"
       style={{
+        fontFamily: 'system-ui, sans-serif',
         position: 'fixed',
         right: 14,
         bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
