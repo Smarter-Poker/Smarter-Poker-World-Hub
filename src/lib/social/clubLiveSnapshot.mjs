@@ -1031,7 +1031,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
             ? safeQuery(() =>
                   supabase
                       .from('commander_games')
-                      .select('id, table_id, is_must_move, parent_game_id, settings, status, created_at, updated_at')
+                      .select('id, table_id, is_must_move, parent_game_id, settings, status, created_at')
                       .eq('venue_id', venueId)
                       .in('status', ['waiting', 'running'])
                       .order('created_at', { ascending: false })
@@ -1056,7 +1056,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
     const cmdGameByTableId = new Map();
     for (const cg of cmdGames || []) {
         if (!cg) continue;
-        const tsRaw = cg.updated_at || cg.created_at;
+        const tsRaw = cg.created_at;
         if (tsRaw) {
             const tsMs = Date.parse(tsRaw);
             if (Number.isFinite(tsMs) && tsMs < cmdGameFreshCutoffMs) continue;
