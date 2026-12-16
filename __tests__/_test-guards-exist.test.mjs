@@ -145,6 +145,7 @@ import './pnm-phase35-forensic-hardening.law.test.mjs';
 import './pnm-phase36-live-feeds-and-venue-hardening.law.test.mjs';
 import './pnm-phase37-jackpots-offline-redirect-dst.law.test.mjs';
 import './pnm-phase38-offline-register-seo-and-shared-ics.law.test.mjs';
+import './pnm-phase39-forensic-audit-and-ui-polish.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────

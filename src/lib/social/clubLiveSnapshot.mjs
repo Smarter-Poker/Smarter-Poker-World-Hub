@@ -1585,6 +1585,12 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         max_tournament_overlay: enrichedTournaments.reduce((mx, t) => Math.max(mx, Number(t.overlay_amount || 0)), 0),
     };
 
+    const latestActivityMs = [
+        ...mergedGames.map((g) => Date.parse(g.updated_at || g.started_at || g.created_at || '')),
+        ...(summary.waitlists || []).map((w) => Date.parse(w.updated_at || w.created_at || '')),
+        ...enrichedTournaments.map((t) => Date.parse(t.updated_at || t.scheduled_start || '')),
+    ].reduce((max, ms) => (Number.isFinite(ms) && ms > max ? ms : max), 0);
+
     return {
         games: mergedGames,
         waitlists: summary.waitlists,
@@ -1604,6 +1610,7 @@ export async function fetchLiveClubFloorDetail(supabase, page, options = {}) {
         checkins_24h: checkins24h,
         arena_tables_total: (arenaTables || []).length,
         arena_tables_displayed: displayedArenaTables.length,
+        updated_at: latestActivityMs > 0 ? new Date(latestActivityMs).toISOString() : null,
     };
 }
 

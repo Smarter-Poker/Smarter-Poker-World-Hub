@@ -386,7 +386,7 @@ export default function PokerNearMeLocationPage({
   const geoRegion = stateCode ? `US-${String(stateCode).trim().toUpperCase()}` : null;
   const geoPlacename = city && (stateName || stateCode) ? `${city}, ${stateName || stateCode}` : stateName || stateCode || null;
   const commanderLiveCount = useMemo(
-    () => (Array.isArray(venues) ? venues.filter((v) => v?.commander_enabled === true).length : 0),
+    () => (Array.isArray(venues) ? venues.filter((v) => v?.commander_enabled === true || Boolean(v?.commander_venue_id)).length : 0),
     [venues]
   );
 
@@ -446,8 +446,8 @@ export default function PokerNearMeLocationPage({
           metrics={[
             { label: 'Poker Venues', value: directoryCount },
             ...(commanderLiveCount > 0 ? [{ label: 'Club Commander Live', value: commanderLiveCount }] : []),
-            { label: stateCode ? 'Cities represented' : 'States represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
-            { label: degraded ? 'Snapshot date' : 'Directory check', value: sourceDateLabel || 'Current request' },
+            { label: stateCode ? 'Cities Represented' : 'States Represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
+            { label: degraded ? 'Snapshot Date' : 'Directory Check', value: sourceDateLabel || 'Current Request' },
           ]}
           actions={(
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -578,7 +578,7 @@ export default function PokerNearMeLocationPage({
               headingId="pnm-venue-index-heading"
               heading={`Every Other Poker Venue In ${placeLabel}`}
               items={indexVenues.map((venue) => ({
-                href: `/hub/venues/${venue.id}`,
+                href: `/hub/venues/${venue.id}${(venue.commander_enabled || venue.commander_venue_id) ? '?ref=pnm_location' : ''}`,
                 name: venue.name,
                 meta: [
                   [venue.city, venue.state].filter(Boolean).join(', '),

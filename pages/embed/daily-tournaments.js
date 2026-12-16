@@ -61,7 +61,7 @@ export async function getServerSideProps({ query, res }) {
       });
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
     for (let i = 0; i < venueIds.length; i += 200) {
       const { data: rows } = await supabase
         .from('venue_daily_tournaments')
@@ -74,6 +74,9 @@ export async function getServerSideProps({ query, res }) {
         if (r.event_date && String(r.event_date).slice(0, 10) < todayIso) continue;
         const v = venueMap.get(Number(r.venue_id));
         if (!v) continue;
+        const buyInVal = r.buy_in === 0
+          ? 'Freeroll'
+          : (Number(r.buy_in) > 0 ? `$${Number(r.buy_in).toLocaleString('en-US')}` : 'See Room');
         tournaments.push({
           id: r.id,
           venue: v.name,
@@ -82,12 +85,13 @@ export async function getServerSideProps({ query, res }) {
           name: r.tournament_name || `${r.game_type || 'NLH'} Daily`,
           day: r.day_of_week || 'Daily',
           time: r.start_time || 'TBD',
-          buyIn: r.buy_in ? `$${Number(r.buy_in).toLocaleString('en-US')}` : 'See Room',
+          buyIn: buyInVal,
           gtd: r.guaranteed ? `$${Number(r.guaranteed).toLocaleString('en-US')}` : '-',
           game: r.game_type || 'NLH',
         });
       }
     }
+    tournaments.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')) || String(a.venue || '').localeCompare(String(b.venue || '')));
   } catch {
     // Graceful fallback
   }

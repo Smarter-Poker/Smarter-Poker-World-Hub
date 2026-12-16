@@ -1572,20 +1572,40 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
         });
         if (Array.isArray(d.promotions) && d.promotions.length > 0) {
           setPromotions((prev) => {
-            const existingIds = new Set((prev || []).map((p) => String(p.id || p.title || '')));
+            const normalizePromoKey = (rawId) => String(rawId || '').replace(/^(?:cmd_promo_|commander-promo-)/, '');
+            const existingIds = new Set();
+            const existingTitles = new Set();
+            for (const p of (prev || [])) {
+              if (p?.id != null) {
+                existingIds.add(String(p.id));
+                existingIds.add(normalizePromoKey(p.id));
+              }
+              if (p?.title) existingTitles.add(String(p.title).trim().toLowerCase());
+            }
             const mapped = d.promotions
-              .map((p) => ({
-                id: `cmd_promo_${p.id}`,
-                title: p.name || p.title || 'Room Promotion',
-                description: p.description || '',
-                promo_type: p.promotion_type || 'special',
-                prize_value: p.prize_value || null,
-                days_active: p.days_of_week || p.days_active || null,
-                start_time: p.start_time || null,
-                end_time: p.end_time || null,
-                source: 'club_commander',
-              }))
-              .filter((p) => !existingIds.has(String(p.id)) && !existingIds.has(String(p.title)));
+              .map((p) => {
+                const title = p.name || p.title || 'Room Promotion';
+                const body = p.description || p.content || title;
+                return {
+                  id: `cmd_promo_${p.id}`,
+                  title,
+                  content: body,
+                  description: p.description || '',
+                  promotion_type: p.promotion_type || 'special',
+                  promo_type: p.promotion_type || 'special',
+                  prize_value: p.prize_value || null,
+                  days_active: p.days_of_week || p.days_active || null,
+                  start_time: p.start_time || null,
+                  end_time: p.end_time || null,
+                  created_at: p.updated_at || p.created_at || null,
+                  source: 'club_commander',
+                };
+              })
+              .filter((p) => (
+                !existingIds.has(String(p.id))
+                && !existingIds.has(normalizePromoKey(p.id))
+                && !existingTitles.has(String(p.title).trim().toLowerCase())
+              ));
             return mapped.length > 0 ? [...mapped, ...(prev || [])] : prev;
           });
         }
@@ -4989,14 +5009,21 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
                 </div>
                 <div className="promotions-list">
                   {promotions.map(function (promo) {
+                    const promoKind = promo.promotion_type || promo.promo_type || '';
+                    const badgeLabel = promoKind === 'jackpot'
+                      ? 'Progressive Jackpot'
+                      : promoKind === 'high_hand'
+                        ? 'High Hand'
+                        : 'Promotion';
+                    const bodyText = promo.content || promo.description || '';
                     return (
                       <div key={promo.id} className="promo-card">
                         <div className="promo-header">
-                          <span className="promo-badge">Promotion</span>
-                          <span className="promo-time">{timeAgo(promo.created_at)}</span>
+                          <span className="promo-badge">{badgeLabel}</span>
+                          {promo.created_at ? <span className="promo-time">{timeAgo(promo.created_at)}</span> : null}
                         </div>
                         {promo.title && <h3 className="promo-title">{promo.title}</h3>}
-                        <p className="promo-content">{promo.content}</p>
+                        {bodyText && <p className="promo-content">{bodyText}</p>}
                       </div>
                     );
                   })}

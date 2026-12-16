@@ -122,6 +122,7 @@ export function mapCommanderTournamentRow(row, venue) {
     day_of_week: local.day_of_week,
     event_date: local.event_date,
     start_time: local.start_time,
+    scheduled_start: row.scheduled_start || null,
     tournament_name: String(row.name || `${totalBuyin ? `$${totalBuyin} ` : ''}${gameType} Tournament`).trim(),
     buy_in: totalBuyin,
     game_type: gameType,

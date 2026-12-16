@@ -274,9 +274,21 @@ export default function TournamentLivePage() {
 
   if (!tournament) {
     return (
-      <div className="min-h-screen bg-[#0B1426] flex items-center justify-center">
-        <p className="text-white text-xl">Tournament Not Found</p>
-      </div>
+      <CommanderPageShell>
+        <>
+          <SEOHead
+            title="Tournament Not Found | Club Commander"
+            description="This Live Tournament Clock Could Not Be Found On Smarter.Poker."
+            noindex={true}
+          />
+          <div className="min-h-screen bg-[#0B1426] flex flex-col items-center justify-center gap-4 px-4 text-center">
+            <p className="text-white text-xl font-semibold">Tournament Not Found</p>
+            <Link href="/hub/daily-tournaments" className="px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
+              Browse Daily Tournaments
+            </Link>
+          </div>
+        </>
+      </CommanderPageShell>
     );
   }
 
@@ -330,7 +342,12 @@ export default function TournamentLivePage() {
         <header className="text-center px-4 pt-6 pb-4 relative">
           <h1 className="text-2xl sm:text-4xl font-bold text-white">{tournament.name}</h1>
           <p className="text-base sm:text-xl text-[#9FB3C8] mt-2">
-            ${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + ${(tournament.buyin_fee ?? 0).toLocaleString('en-US')} {tournament.tournament_type?.toUpperCase()}
+            {(tournament.buyin_amount ?? 0) === 0 && (tournament.buyin_fee ?? 0) === 0
+              ? 'Freeroll'
+              : `$${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + $${(tournament.buyin_fee ?? 0).toLocaleString('en-US')}`}{' '}
+            {tournament.tournament_type
+              ? String(tournament.tournament_type).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+              : ''}
             {Number(tournament.starting_chips) > 0 ? ` • ${Number(tournament.starting_chips).toLocaleString('en-US')} Chips` : ''}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 mt-2 text-sm">
@@ -369,10 +386,13 @@ export default function TournamentLivePage() {
         {/* Tab Bar */}
         <div className="border-b-2 border-[#445E77] bg-[#0F1C32]">
           <div className="max-w-4xl mx-auto px-2 sm:px-4">
-            <div className="flex gap-1 sm:gap-2 overflow-x-auto py-2">
+            <div role="tablist" aria-label="Tournament Clock Views" className="flex gap-1 sm:gap-2 overflow-x-auto py-2">
               {TABS.map(tab => (
                 <button
                   key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex-1 min-w-[80px] px-3 py-2 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors border-2 whitespace-nowrap ${
                     activeTab === tab.id
@@ -388,7 +408,7 @@ export default function TournamentLivePage() {
         </div>
 
         {/* Tab Content */}
-        <div className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
+        <div role="tabpanel" className="flex-1 max-w-4xl w-full mx-auto px-4 py-6">
           {activeTab === 'clock' && (
             <ClockTab
               clockState={clockState}
@@ -424,7 +444,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
           <p className="text-2xl sm:text-3xl text-[#22D3EE] font-semibold mb-4">
             {currentBlind?.label || 'Break'}
           </p>
-          <div className="text-7xl sm:text-9xl font-bold leading-none text-[#22D3EE]">
+          <div className="text-7xl sm:text-9xl font-bold leading-none tabular-nums text-[#22D3EE]">
             {formatTime(clockState.secondsRemaining)}
           </div>
         </div>
@@ -436,7 +456,7 @@ function ClockTab({ clockState, currentBlind, nextBlind, playersRemaining, curre
           </p>
 
           {/* Time Remaining */}
-          <div className={`text-7xl sm:text-9xl font-bold leading-none ${
+          <div className={`text-7xl sm:text-9xl font-bold leading-none tabular-nums ${
             clockState.secondsRemaining <= 60 ? 'text-[#EF4444]' :
             clockState.secondsRemaining <= 300 ? 'text-[#22D3EE]' :
             'text-white'
