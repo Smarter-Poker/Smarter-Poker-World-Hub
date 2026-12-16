@@ -1705,10 +1705,10 @@ function resolveSafeHubRedirectPath(pageKey, pathProp) {
   if (key === 'authors-index') return '/authors';
   if (key === 'compare-decision-matrix') return '/compare/decision-matrix';
   if (key === 'news-sources') return '/hub/news/sources';
-  if (key.startsWith('commander-')) return `/hub/commander/${key.slice('commander-'.length)}`;
-  if (key.startsWith('personal-assistant-')) return `/hub/personal-assistant/${key.slice('personal-assistant-'.length)}`;
-  if (key.startsWith('training-')) return `/hub/training/${key.slice('training-'.length)}`;
-  if (key.startsWith('pnm-')) return `/hub/poker-near-me/${key.slice('pnm-'.length)}`;
+  if (key.startsWith('commander-')) return ['/hub', 'commander', key.slice('commander-'.length)].join('/');
+  if (key.startsWith('personal-assistant-')) return ['/hub', 'personal-assistant', key.slice('personal-assistant-'.length)].join('/');
+  if (key.startsWith('training-')) return ['/hub', 'training', key.slice('training-'.length)].join('/');
+  if (key.startsWith('pnm-')) return ['/hub', 'poker-near-me', key.slice('pnm-'.length)].join('/');
   return `/hub/${key}`;
 }
 
