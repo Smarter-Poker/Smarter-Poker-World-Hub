@@ -71,7 +71,17 @@ export default async function handler(req, res) {
         // The owner's account id stays server-side (2026-12-10, WH-E2):
         // `owned` answers the only question the page asks of it.
         group: (({ owner_id: _ownerId, ...publicGroup }) => ({ ...publicGroup, joined: ids.includes(user.id), owned: group.owner_id === user.id }))(group),
-        members: (members || []).map((member) => ({ ...member, profile: profileMap.get(member.user_id) || null })),
+        members: (members || []).map(({ user_id: memberUserId, ...publicMember }) => {
+          const rawProfile = profileMap.get(memberUserId);
+          const publicProfile = rawProfile
+            ? (({ id: _profileId, ...rest }) => rest)(rawProfile)
+            : null;
+          return {
+            ...publicMember,
+            mine: memberUserId === user.id,
+            profile: publicProfile,
+          };
+        }),
       });
     }
 

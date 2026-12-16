@@ -68,8 +68,11 @@ export default async function handler(req, res) {
       const supabase = getSupabase();
       const _token = req.headers.authorization?.replace('Bearer ', '');
       if (!_token) return res.status(401).json({ success: false, error: 'Auth required' });
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
+      const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+      if (authStatus === 503) {
+          return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+      }
+      const authData = { user: authUser };
       const _authUser = authData?.user;
       if (authErr || !_authUser) return res.status(401).json({ success: false, error: 'Invalid token' });
 

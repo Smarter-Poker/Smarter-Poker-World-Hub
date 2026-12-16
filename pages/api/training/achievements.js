@@ -46,15 +46,18 @@ export default async function handler(req, res) {
       // ●● Auth: verify JWT identity ●●
       const token = req.headers.authorization?.replace('Bearer ', '');
       if (!token) return res.status(401).json({ success: false, error: 'Auth required' });
-      const { user: authUser, error: authErr } = await getServerUserWithFallback(req, getSupabase());
-    const authData = { user: authUser };
+      const { user: authUser, error: authErr, status: authStatus } = await getServerUserWithFallback(req, getSupabase());
+      if (authStatus === 503) {
+          return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
+      }
+      const authData = { user: authUser };
       const user = authData?.user;
       if (authErr || !user) return res.status(401).json({ success: false, error: 'Invalid token' });
       const userId = user.id; // From JWT, not request
 
       // GET: Fetch user achievements
       if (req.method === 'GET') {
-          res.setHeader('Cache-Control', 'private, max-age=60, stale-while-revalidate=120');
+          res.setHeader('Cache-Control', 'private, no-store');
           res.setHeader('Vary', 'Authorization');
 
           try {

@@ -16,6 +16,7 @@
  * browser-authored score path or implying a registration succeeded.
  */
 
+import { useEffect, useState } from 'react';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -35,7 +36,13 @@ const fetcher = async (url) => {
   if (response.status === 401) {
     response = await fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } });
   }
-  return response.json();
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    const err = new Error(payload?.error || `Request failed (${response.status})`);
+    err.status = response.status;
+    throw err;
+  }
+  return payload;
 };
 
 function fmtTime(ts) {
@@ -59,14 +66,18 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 export default function TrainingTournamentDetail() {
   const router = useRouter();
   const { id } = router.query;
-  const userId = getAuthUserId();
+  const [userId, setUserId] = useState(null);
+  useEffect(() => {
+    setUserId(getAuthUserId());
+  }, []);
   const isValidTournamentId = typeof id === 'string' && UUID_RE.test(id);
 
-  const { data, error, isLoading } = useSWR(
-    isValidTournamentId ? `/api/training/tournaments?tournamentId=${encodeURIComponent(id)}` : null,
+  const { data, error, isLoading, mutate } = useSWR(
+    router.isReady && isValidTournamentId ? `/api/training/tournaments?tournamentId=${encodeURIComponent(id)}` : null,
     fetcher,
     { refreshInterval: (latestData) => (latestData?.success === false ? 0 : 15000) }
   );
+  const showLoading = !router.isReady || isLoading;
 
   const tournament = data?.tournament || null;
   const entries = data?.entries || [];
@@ -108,9 +119,37 @@ export default function TrainingTournamentDetail() {
           &larr; All Tournaments
         </Link>
 
-        {isLoading && <SkeletonLoader />}
+        {showLoading && <SkeletonLoader />}
 
-        {!isLoading && (error || !tournament) && (
+        {!showLoading && error && (
+          <div style={{ padding: 28, textAlign: 'center' }} role="alert">
+            <h1 style={{ fontSize: '1.2rem', margin: '12px 0 6px' }}>Could Not Load Tournament</h1>
+            <p style={{ opacity: 0.78, fontSize: 14, marginBottom: 16 }}>
+              {error?.status === 404
+                ? 'This Tournament Could Not Be Found.'
+                : 'The Training Tournament Service Is Temporarily Unavailable.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => mutate()}
+              data-testid="tournament-detail-retry-btn"
+              style={{
+                minHeight: 44,
+                padding: '10px 20px',
+                background: '#00d4ff',
+                color: '#040d18',
+                fontWeight: 800,
+                border: 'none',
+                borderRadius: 0,
+                cursor: 'pointer',
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!showLoading && !error && !tournament && (
           <div style={{ padding: 28, textAlign: 'center' }}>
             <h1 style={{ fontSize: '1.2rem', margin: '12px 0 6px' }}>Tournament Not Found</h1>
             <p style={{ opacity: 0.7, fontSize: 14 }}>
@@ -119,7 +158,7 @@ export default function TrainingTournamentDetail() {
           </div>
         )}
 
-        {!isLoading && tournament && (
+        {!showLoading && !error && tournament && (
           <>
             <header style={{ marginTop: 14, marginBottom: 8 }}>
               <div
