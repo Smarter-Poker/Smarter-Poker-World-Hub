@@ -30,6 +30,7 @@ export default function TrainingGameEntry({
   allowAutoRedirect = false,
   canonical,
   indexable = false,
+  jsonLd,
 }) {
   const router = useRouter();
   const hrefGameId = String(gameHref || '').match(/\/arena\/([^?/]+)/)?.[1];
@@ -79,7 +80,7 @@ export default function TrainingGameEntry({
 
   return (
     <>
-      <SEOHead title={title} description={seoMetaDescription} canonical={canonical} noindex={!indexable} />
+      <SEOHead title={title} description={seoMetaDescription} canonical={canonical} noindex={!indexable} jsonLd={indexable ? jsonLd : undefined} />
       <div className={s.shell}>
         <main className={s.page}>
           <div className="sp-training-head">

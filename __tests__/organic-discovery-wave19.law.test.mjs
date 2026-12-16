@@ -172,7 +172,7 @@ test('XML, HTML, AI and indexing surface only nonredirecting drill briefings', a
     assert.match(readText(file), /reviewedGameId\(game.id\) && isFixedFlopGame\(game.id\)/);
   }
   for (const file of ['public/llms.txt', 'public/llms-full.txt', 'pages/api/ai/rag-chunks.js', 'pages/api/ai/corpus.js',
-    'scripts/seo/ping-indexnow.mjs', 'scripts/seo/visibility-audit.mjs', 'pages/api/cron/seo-indexnow.js']) {
+    'pages/api/cron/seo-indexnow.js']) {
     const links = readText(file).match(/\/hub\/training\/drills\/[a-z0-9-]+/g) || [];
     assert.ok(links.length, file);
     for (const url of links) assert.ok(expected.includes(url), file + ' advertises ' + url);

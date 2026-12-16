@@ -3695,7 +3695,7 @@ export default function LeakFinderPage() {
             <Skeleton h={44} />
             {[0, 1, 2].map(i => <Skeleton key={i} h={132} />)}
           </div>
-          <HubPageSummary page="personal-assistant-leaks" />
+          <HubPageSummary page="personal-assistant-leaks" as="h1" />
         </div>
       </div>
     );
