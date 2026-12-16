@@ -2685,6 +2685,71 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 122. Phase 45 AI Markdown Parity: /daily-spot.md returns 200 text/markdown & /llms.txt links it
+  {
+    const [rMd, rLlms] = await Promise.all([
+      fetchImpl(`${origin}/daily-spot.md`),
+      fetchImpl(`${origin}/llms.txt`),
+    ]);
+    const [tMd, tLlms] = await Promise.all([
+      rMd.status === 200 ? rMd.text() : Promise.resolve(''),
+      rLlms.status === 200 ? rLlms.text() : Promise.resolve(''),
+    ]);
+    const ct = (rMd.headers.get('content-type') || '').toLowerCase();
+    const ok =
+      rMd.status === 200 &&
+      ct.includes('text/markdown') &&
+      tMd.includes('Daily GTO Spot #') &&
+      rLlms.status === 200 &&
+      tLlms.includes('/daily-spot.md');
+    record(
+      'phase45-daily-spot-markdown-and-llms-txt-live',
+      ok,
+      `mdStatus=${rMd.status} ctOk=${ct.includes('text/markdown')} llms=${tLlms.includes('/daily-spot.md')}`,
+    );
+  }
+
+  // 123. Phase 45 Flagship CRO: /tools/preflop-ranges renders SmarterScheduleAlertBar + SmarterScheduleEmbedBox
+  {
+    const rPr = await fetchImpl(`${origin}/tools/preflop-ranges`);
+    const hPr = rPr.status === 200 ? await rPr.text() : '';
+    const ok =
+      rPr.status === 200 &&
+      hPr.includes('smarter-schedule-alert-bar') &&
+      hPr.includes('smarter-schedule-embed-box');
+    record(
+      'phase45-preflop-ranges-cro-and-embed-live',
+      ok,
+      `status=${rPr.status} alert=${hPr.includes('smarter-schedule-alert-bar')} embed=${hPr.includes('smarter-schedule-embed-box')}`,
+    );
+  }
+
+  // 124. Phase 45 Flagship CRO: /hub/tours/WSOP, /research & /press render SmarterScheduleAlertBar
+  {
+    const [rTour, rRes, rPress] = await Promise.all([
+      fetchImpl(`${origin}/hub/tours/WSOP`),
+      fetchImpl(`${origin}/research`),
+      fetchImpl(`${origin}/press`),
+    ]);
+    const [hTour, hRes, hPress] = await Promise.all([
+      rTour.status === 200 ? rTour.text() : Promise.resolve(''),
+      rRes.status === 200 ? rRes.text() : Promise.resolve(''),
+      rPress.status === 200 ? rPress.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rTour.status === 200 &&
+      rRes.status === 200 &&
+      rPress.status === 200 &&
+      hTour.includes('smarter-schedule-alert-bar') &&
+      hRes.includes('smarter-schedule-alert-bar') &&
+      hPress.includes('smarter-schedule-alert-bar');
+    record(
+      'phase45-tours-research-press-cro-live',
+      ok,
+      `tour=${hTour.includes('smarter-schedule-alert-bar')} research=${hRes.includes('smarter-schedule-alert-bar')} press=${hPress.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
