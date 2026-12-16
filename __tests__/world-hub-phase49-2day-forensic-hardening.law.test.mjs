@@ -87,8 +87,9 @@ test('Phase 49 Law 6: Venue embed chain uses venue.id -> /embed/poker-venue/<id>
 
   const ranges = read('pages/tools/preflop-ranges.js');
   const posRanges = read('pages/tools/preflop-ranges/[position].js');
-  assert.doesNotMatch(ranges, /<CitationBacklinkBox/);
-  assert.doesNotMatch(posRanges, /<CitationBacklinkBox/);
+  assert.match(ranges, /canonicalUrl="https:\/\/smarter\.poker\/tools\/preflop-ranges"/);
+  assert.doesNotMatch(ranges, /canonicalPath="/);
+  assert.match(posRanges, /canonicalUrl=\{`https:\/\/smarter\.poker\$\{canonicalPath\}`\}/);
 
   const iq = read('pages/tools/poker-iq-test.js');
   assert.match(iq, /useState\(\(\) => IQ_QUESTIONS\.map\(\(\) => null\)\)/);
