@@ -230,13 +230,26 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                           <>
                             {' • '}
                             <a
-                              href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(at.id))}/register${embedRefParam}`}
+                              href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(at.id))}/clock${embedRefParam}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700 }}
                             >
-                              Pre-Register
+                              Live Clock
                             </a>
+                            {(['scheduled', 'registering', 'registration'].includes(at.status) || at.late_reg_open === true) ? (
+                              <>
+                                {' • '}
+                                <a
+                                  href={`https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(at.id))}/register${embedRefParam}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{ color: 'inherit', textDecoration: 'underline', fontWeight: 700 }}
+                                >
+                                  Pre-Register
+                                </a>
+                              </>
+                            ) : null}
                           </>
                         ) : null}
                       </span>
@@ -245,7 +258,9 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                 </ul>
               )}
               {tournaments.length === 0 ? (
-                <p className="pnm-embed-muted">No Scheduled Daily Tournaments Listed Today.</p>
+                commanderActiveTournaments.length === 0 ? (
+                  <p className="pnm-embed-muted">No Scheduled Daily Tournaments Listed Today.</p>
+                ) : null
               ) : (
                 <ul className="pnm-embed-list">
                   {tournaments.map((t, idx) => {
@@ -265,7 +280,7 @@ export default function PokerVenueEmbedPage({ initialSlug, initialTheme = 'dark'
                         </span>
                         <span className="pnm-embed-row-meta">
                           {t.buy_in === 0 ? 'Freeroll' : t.buy_in ? `$${Number(t.buy_in).toLocaleString()}` : 'TBA'}
-                          {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} Gtd` : ''}
+                          {Number(t.guaranteed) > 0 ? ` • $${Number(t.guaranteed).toLocaleString()} GTD` : ''}
                           {t.commander_tournament_id ? (
                             <>
                               {' • '}

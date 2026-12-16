@@ -110,9 +110,10 @@ export default function PromotionsPage() {
         if (activeTab !== 'all' && p.page_type !== activeTab) return false;
         if (searchQuery) {
             const q = searchQuery.toLowerCase();
+            const matchTitle = (p.title || '').toLowerCase().includes(q);
             const matchContent = (p.content || '').toLowerCase().includes(q);
             const matchPage = (p.page_name || '').toLowerCase().includes(q);
-            if (!matchContent && !matchPage) return false;
+            if (!matchTitle && !matchContent && !matchPage) return false;
         }
         return true;
     });
@@ -301,6 +302,29 @@ export default function PromotionsPage() {
 
                                         {/* Card Body: Promotion content */}
                                         <div className="promo-card-body">
+                                            {(promo.promotion_type === 'jackpot' || promo.promotion_type === 'high_hand') && (
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                                                    <span
+                                                        className="type-badge"
+                                                        style={{
+                                                            background: promo.promotion_type === 'jackpot' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.18)',
+                                                            color: promo.promotion_type === 'jackpot' ? '#FBBF24' : '#34D399',
+                                                        }}
+                                                    >
+                                                        {promo.promotion_type === 'jackpot' ? 'Progressive Jackpot' : 'High Hand'}
+                                                    </span>
+                                                    {Number(promo.prize_value) > 0 && (
+                                                        <span style={{ fontSize: 13, fontWeight: 700, color: '#F8FAFC' }}>
+                                                            ${Number(promo.prize_value).toLocaleString('en-US')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {promo.title && (
+                                                <h3 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}>
+                                                    {promo.title}
+                                                </h3>
+                                            )}
                                             <p className="promo-content">{promo.content}</p>
                                         </div>
 

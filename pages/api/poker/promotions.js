@@ -208,10 +208,15 @@ try {
           cmdPromoError = cmdRes.error;
           console.warn('Error fetching commander promotions:', cmdRes.error.message);
         } else {
-          const nowIso = new Date().toISOString();
+          // Stable hourly timestamp prevents ETag churn on every millisecond while keeping jackpots fresh.
+          const jackpotBucketIso = `${new Date().toISOString().slice(0, 13)}:00:00.000Z`;
+          const highHandRows = (cmdHhRes && !cmdHhRes.error && Array.isArray(cmdHhRes.data)) ? cmdHhRes.data : [];
+          const jackpotRows = (cmdJpRes && !cmdJpRes.error && Array.isArray(cmdJpRes.data))
+            ? cmdJpRes.data.filter((jp) => Number(jp.current_amount) > 0)
+            : [];
           const rawCmdPromos = [
             ...(cmdRes.data || []),
-            ...((cmdHhRes && !cmdHhRes.error && Array.isArray(cmdHhRes.data)) ? cmdHhRes.data.map((hh) => ({
+            ...highHandRows.map((hh) => ({
               id: `hh-${hh.id}`,
               venue_id: hh.venue_id,
               name: hh.hand_rank ? `Active High Hand: ${hh.hand_rank}` : 'Active High Hand Promotion',
@@ -223,22 +228,26 @@ try {
               end_time: null,
               created_at: hh.created_at,
               updated_at: hh.updated_at || hh.created_at,
-            })) : []),
-            ...((cmdJpRes && !cmdJpRes.error && Array.isArray(cmdJpRes.data)) ? cmdJpRes.data
-              .filter((jp) => Number(jp.current_amount) > 0)
-              .map((jp) => ({
+            })),
+            ...jackpotRows.map((jp) => {
+              const rawName = String(jp.name || '').trim();
+              const title = rawName
+                ? (/\bjackpot\b/i.test(rawName) ? rawName : `${rawName} Jackpot`)
+                : 'Progressive Jackpot';
+              return {
                 id: `jp-${jp.id}`,
                 venue_id: jp.venue_id,
-                name: jp.name ? `${jp.name} Jackpot` : 'Progressive Jackpot',
+                name: title,
                 description: `$${Number(jp.current_amount).toLocaleString('en-US')} Progressive Jackpot`,
                 promotion_type: 'jackpot',
                 prize_value: Number(jp.current_amount),
                 days_of_week: null,
                 start_time: null,
                 end_time: null,
-                created_at: nowIso,
-                updated_at: nowIso,
-              })) : []),
+                created_at: jackpotBucketIso,
+                updated_at: jackpotBucketIso,
+              };
+            }),
           ];
           // Filter out promotions belonging to suppressed, inactive, or aliased rooms.
           const distinctPromoVenueIds = Array.from(new Set(
@@ -268,7 +277,8 @@ try {
             ? rawCmdPromos.filter((p) => listedPromoVenueIds.has(Number(p.venue_id)))
             : rawCmdPromos;
           const droppedCount = rawCmdPromos.length - cmdPromoData.length;
-          cmdPromoCount = Math.max(0, (cmdCntRes.count || rawCmdPromos.length) - droppedCount);
+          const totalRawCmdCount = (cmdCntRes.count || (cmdRes.data || []).length) + highHandRows.length + jackpotRows.length;
+          cmdPromoCount = Math.max(0, totalRawCmdCount - droppedCount);
         }
       }
 

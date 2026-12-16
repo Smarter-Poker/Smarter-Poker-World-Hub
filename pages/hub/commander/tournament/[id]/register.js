@@ -53,7 +53,7 @@ export default function TournamentRegisterPage() {
     const ch = supabase
       .channel(`td-register:${id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commander_tournaments', filter: `id=eq.${id}` }, () => { fetchTournament(); })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commander_tournament_entries', filter: `tournament_id=eq.${id}` }, () => { fetchTournament(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commander_tournament_entries', filter: `tournament_id=eq.${id}` }, () => { fetchTournament(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [id]);
@@ -74,6 +74,7 @@ export default function TournamentRegisterPage() {
       if (tournamentData?.success && tournamentData.data?.tournament) {
         setTournament(tournamentData.data.tournament);
         setIsOfflineCached(false);
+        setError(null);
         try {
           if (typeof window !== 'undefined' && window.sessionStorage) {
             window.sessionStorage.setItem(
@@ -84,7 +85,7 @@ export default function TournamentRegisterPage() {
         } catch {
           // Ignore storage quota / private mode errors.
         }
-      } else if (!tournamentRes) {
+      } else if (!tournamentRes || !tournamentRes.ok) {
         try {
           const raw = typeof window !== 'undefined' && window.sessionStorage
             ? window.sessionStorage.getItem(`cmd_register_cache_${id}`)
@@ -115,6 +116,9 @@ export default function TournamentRegisterPage() {
         if (entry) {
           setMyEntry(entry);
           setRegistered(true);
+        } else {
+          setMyEntry(null);
+          setRegistered(false);
         }
       }
     } catch (err) {
@@ -204,6 +208,7 @@ export default function TournamentRegisterPage() {
         setRegistered(false);
         setMyEntry(null);
         setSuccessMessage(null);
+        fetchTournament();
       } else {
         setError(data?.error?.message || (typeof data?.error === 'string' ? data.error : null) || 'Failed To Unregister');
       }
@@ -237,24 +242,38 @@ export default function TournamentRegisterPage() {
 
   if (!tournament) {
     return (
-      <div className="cmd-page">
-        <header className="cmd-header-full text-white">
-          <div className="max-w-lg mx-auto px-4 py-4 sm:py-5">
-            <div className="flex items-center gap-3">
-              <div className="cmd-icon-box w-11 h-11 flex items-center justify-center shrink-0">
-                <Trophy className="w-6 h-6" aria-hidden="true" />
+      <CommanderPageShell>
+        <>
+          <SEOHead
+            title="Tournament Not Found | Club Commander"
+            description="This Tournament Could Not Be Found On Smarter.Poker."
+            noindex={true}
+          />
+          <div className="cmd-page">
+            <header className="cmd-header-full text-white">
+              <div className="max-w-lg mx-auto px-4 py-4 sm:py-5">
+                <div className="flex items-center gap-3">
+                  <div className="cmd-icon-box w-11 h-11 flex items-center justify-center shrink-0">
+                    <Trophy className="w-6 h-6" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h1>Tournament Registration</h1>
+                  </div>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h1>Tournament Registration</h1>
+            </header>
+            <main className="max-w-lg mx-auto px-4 py-12 text-center space-y-4">
+              <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto" />
+              <h2 className="text-xl font-semibold text-white">Tournament Not Found</h2>
+              <div>
+                <Link href="/hub/daily-tournaments" className="inline-flex items-center px-4 py-2.5 rounded-lg bg-[#0369A1] text-white text-sm font-semibold hover:opacity-90">
+                  Browse Daily Tournaments
+                </Link>
               </div>
-            </div>
+            </main>
           </div>
-        </header>
-        <main className="max-w-lg mx-auto px-4 py-12 text-center">
-          <AlertCircle className="w-12 h-12 text-[#EF4444] mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-white">Tournament Not Found</h2>
-        </main>
-      </div>
+        </>
+      </CommanderPageShell>
     );
   }
 
@@ -376,7 +395,11 @@ export default function TournamentRegisterPage() {
               <DetailRow
                 icon={DollarSign}
                 label="Buy-In"
-                value={`$${(tournament.buyin_amount ?? 0).toLocaleString()} + $${(tournament.buyin_fee ?? 0).toLocaleString()} Fee`}
+                value={
+                  (tournament.buyin_amount ?? 0) === 0 && (tournament.buyin_fee ?? 0) === 0
+                    ? 'Freeroll'
+                    : `$${(tournament.buyin_amount ?? 0).toLocaleString('en-US')} + $${(tournament.buyin_fee ?? 0).toLocaleString('en-US')} Fee`
+                }
               />
               <DetailRow
                 icon={Users}
@@ -526,7 +549,7 @@ export default function TournamentRegisterPage() {
                       }`}
                     >
                       <span className="text-sm text-[#9FB3C8]">
-                        {level.is_break ? 'BREAK' : `Level ${displayNumber}`}
+                        {level.is_break ? 'Break' : `Level ${displayNumber}`}
                       </span>
                       <span className="text-sm font-medium text-white">
                         {level.is_break ? `${level.duration ?? level.duration_minutes ?? 0} Min` :

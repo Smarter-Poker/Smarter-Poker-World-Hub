@@ -134,6 +134,12 @@ export default function VenueDetailPage({ seoVenue = null }) {
   const [liveGames, setLiveGames] = useState([]);
   const [venueTournaments, setVenueTournaments] = useState([]); // today's tournaments (from enriched venue payload)
   const [socialPageSlug, setSocialPageSlug] = useState(null); // linked social page slug/id
+  const [viewerUserId, setViewerUserId] = useState(null);
+
+  useEffect(() => {
+    const authUser = getAuthUser();
+    setViewerUserId(authUser?.id ? String(authUser.id) : null);
+  }, []);
 
   const fetchData = useCallback(async () => {
 
@@ -194,7 +200,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
         if (sp && !sp.restricted) setSocialPageSlug(sp.slug || sp.id);
       }
     } catch (_) { /* non-critical */ }
-  }, [id, seoVenue]);
+  }, [id, seoVenue, router.isReady]);
 
   useEffect(() => {
     fetchData();
@@ -342,8 +348,7 @@ export default function VenueDetailPage({ seoVenue = null }) {
                 View Club Social Page
               </button>
               {(() => {
-                const authUser = getAuthUser();
-                const isVerifiedOwner = Boolean(authUser?.id && venue?.claimed_by && String(authUser.id) === String(venue.claimed_by));
+                const isVerifiedOwner = Boolean(viewerUserId && venue?.claimed_by && viewerUserId === String(venue.claimed_by));
                 if (!isVerifiedOwner) return null;
                 return (
                   <button

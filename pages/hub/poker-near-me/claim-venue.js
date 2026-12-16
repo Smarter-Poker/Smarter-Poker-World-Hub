@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import SkipToMainLink from '../../../src/components/poker-near-me/SkipToMainLink';
-import { getSessionToken } from '../../../src/lib/authUtils';
+import { getFreshAccessToken } from '../../../src/lib/authUtils';
 import { sendContributionRequest } from '../../../src/components/poker-near-me/venueContributionClient.mjs';
 import { captureInboundPnmReferral, trackPnmAttribution } from '../../../src/lib/poker-near-me/attribution';
 
@@ -121,7 +121,7 @@ export default function CommanderClaimVenuePage() {
   const handleClaimSubmit = async (ev) => {
     ev.preventDefault();
     if (!selectedVenue || !selectedVenue.id) return;
-    const token = getSessionToken();
+    const token = await getFreshAccessToken();
     if (!token) {
       setSubmitError('Please Sign In To Your Smarter.Poker Account Before Claiming A Venue.');
       return;
@@ -302,7 +302,13 @@ export default function CommanderClaimVenuePage() {
             {hasSearched && !searching && !searchError && searchResults.length === 0 && (
               <div role="status" style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155', fontSize: '14px', color: '#cbd5e1' }}>
                 No Matching Poker Near Me Listings Found For &ldquo;{searchQuery.trim()}&rdquo;.{' '}
-                <a href="https://commander.smarter.poker/commander/register?from=pnm_claim" target="_blank" rel="noopener noreferrer" style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}>
+                <a
+                  href="https://commander.smarter.poker/commander/register?from=pnm_claim"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackPnmAttribution('commander_register_click', { surface: 'claim_venue_empty_search' })}
+                  style={{ color: '#38bdf8', fontWeight: 600, textDecoration: 'underline' }}
+                >
                   Register A New Room On Club Commander
                 </a>
               </div>
@@ -536,7 +542,9 @@ export default function CommanderClaimVenuePage() {
 
                   {claimReceipt && (
                     <div role="status" style={{ padding: '12px 14px', borderRadius: '8px', background: 'rgba(20, 83, 45, 0.35)', border: '1px solid #22c55e', color: '#dcfce7', fontSize: '14px' }}>
-                      <strong>Claim Recorded ({claimReceipt.status || 'pending'})</strong>
+                      <strong>
+                        Claim Recorded ({String(claimReceipt.status || 'Pending').replace(/^\w/, (c) => c.toUpperCase())})
+                      </strong>
                       <div>Receipt ID: {claimReceipt.claim?.id || claimReceipt.operation_id}</div>
                     </div>
                   )}
