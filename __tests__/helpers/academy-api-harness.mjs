@@ -41,7 +41,7 @@ export function loadApi(relPath) {
     if (specifier.includes('server/callerSupabase')) return { callerSupabase: () => { throw new Error('unmocked caller client'); } };
     if (specifier.includes('serverAuth')) return { getServerUserWithFallback: async () => ({ user: null, error: new Error('unmocked') }) };
     if (specifier.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
-    if (specifier.includes('trainingApiUtils')) return { withTiming: () => {} };
+    if (specifier.includes('trainingApiUtils')) return { withTiming: () => {}, withTrainingQueryTimeout: (p) => p };
     if (specifier.includes('apiErrorHandler')) return { reportApiError: () => {} };
     if (specifier.includes('awardGuard')) return { safeAward: async () => ({ ok: false, data: null }) };
     if (specifier.startsWith('.')) return createRequire(absPath)(specifier);

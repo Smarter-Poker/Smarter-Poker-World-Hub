@@ -30,7 +30,7 @@
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { safeAward } from '../../../../src/lib/rewards/awardGuard.js';
 import {
@@ -189,10 +189,14 @@ export function createAcademyGradeHandler(deps = {}) {
       if (!['phase_exam', 'capstone'].includes(assessmentType)) {
         return res.status(400).json({ success: false, error: 'This assessment has no graduation or chapter award.' });
       }
-      const saved = await supabase.from('academy_assessment_attempts')
-        .select('id, graded_at, submitted_answers, question_ids, score_pct, total_count, correct_count')
-        .eq('user_id', user.id).eq('assessment_type', assessmentType).eq('target_id', targetId)
-        .eq('passed', true).order('graded_at', { ascending: true }).order('correct_count', { ascending: false }).limit(1).maybeSingle();
+      const saved = await withTrainingQueryTimeout(
+        supabase.from('academy_assessment_attempts')
+          .select('id, graded_at, submitted_answers, question_ids, score_pct, total_count, correct_count')
+          .eq('user_id', user.id).eq('assessment_type', assessmentType).eq('target_id', targetId)
+          .eq('passed', true).order('graded_at', { ascending: true }).order('correct_count', { ascending: false }).limit(1).maybeSingle(),
+        6_500,
+        'ACADEMY_GRADE_TIMEOUT'
+      );
       if (saved.error) throw saved.error;
       if (!saved.data) return res.status(409).json({ success: false, error: 'There is no recorded pass to restore.' });
       recordedPass = saved.data;
@@ -226,12 +230,16 @@ export function createAcademyGradeHandler(deps = {}) {
         return res.status(400).json({ success: false, error: 'Valid warmup questionIds are required' });
       }
       // Security boundary: warmup can ONLY grade questions already owned in the caller's academy_review_queue
-      const { data: ownedRows, error: ownedErr } = await supabase
-        .from('academy_review_queue')
-        .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
-        .eq('user_id', user.id)
-        // in-list: bounded to 15 distinct warm-up submissions above.
-        .in('question_id', submittedIds);
+      const { data: ownedRows, error: ownedErr } = await withTrainingQueryTimeout(
+        supabase
+          .from('academy_review_queue')
+          .select('question_id, target_id, leitner_box, miss_count, next_review_at, mastered_at, updated_at')
+          .eq('user_id', user.id)
+          // in-list: bounded to 15 distinct warm-up submissions above.
+          .in('question_id', submittedIds),
+        6_500,
+        'ACADEMY_GRADE_TIMEOUT'
+      );
       if (ownedErr) throw ownedErr;
       warmupQueueRows = ownedRows || [];
       const ownedSet = new Set(warmupQueueRows.map((r) => r.question_id));
@@ -709,6 +717,13 @@ export function createAcademyGradeHandler(deps = {}) {
       progress: snapshot,
     });
   } catch (error) {
+    if (error?.code === 'ACADEMY_GRADE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_GRADE_TIMEOUT',
+        error: 'Academy grading request timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

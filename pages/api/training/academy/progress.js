@@ -13,7 +13,7 @@ import { recentStudyScopes } from '../../../../src/lib/academy/recentStudyFocus.
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import {
   ACADEMY_PHASES,
@@ -85,51 +85,55 @@ export async function loadAcademyProgressSnapshot(supabase, userId) {
     dueReviewRes,
     allVaultRes,
     labRunsRes,
-  ] = await Promise.all([
-    supabase
-      .from('academy_lesson_progress')
-      .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at, updated_at')
-      .eq('user_id', userId),
-    supabase
-      .from('academy_assessment_attempts')
-      .select('id, assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
-      .eq('user_id', userId)
-      .neq('assessment_type', 'warmup')
-      .order('graded_at', { ascending: false })
-      .limit(500),
-    supabase
-      .from('academy_assessment_attempts')
-      .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
-      .eq('user_id', userId)
-      .order('graded_at', { ascending: false })
-      .limit(25),
-    supabase
-      .from('academy_milestones')
-      .select('milestone_key, badge_slug, diamonds_awarded, award_reason, awarded_at')
-      .eq('user_id', userId)
-      .order('awarded_at', { ascending: true }),
-    supabase
-      .from('academy_review_queue')
-      .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
-      .eq('user_id', userId)
-      .is('mastered_at', null)
-      .lte('next_review_at', snapshotNowIso)
-      .order('next_review_at', { ascending: true })
-      .limit(25),
-    supabase
-      .from('academy_review_queue')
-      .select('question_id, concept_tag, review_lesson_id, leitner_box, miss_count, mastered_at, next_review_at')
-      .eq('user_id', userId)
-      .order('miss_count', { ascending: false })
-      .order('updated_at', { ascending: false })
-      .limit(400),
-    supabase
-      .from('academy_lab_runs')
-      .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at, metadata')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(200),
-  ]);
+  ] = await withTrainingQueryTimeout(
+    Promise.all([
+      supabase
+        .from('academy_lesson_progress')
+        .select('phase_id, course_id, lesson_id, status, reader_page, lab_completed, completed_at, updated_at')
+        .eq('user_id', userId),
+      supabase
+        .from('academy_assessment_attempts')
+        .select('id, assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+        .eq('user_id', userId)
+        .neq('assessment_type', 'warmup')
+        .order('graded_at', { ascending: false })
+        .limit(500),
+      supabase
+        .from('academy_assessment_attempts')
+        .select('assessment_type, target_id, score_pct, correct_count, total_count, passed, graded_at')
+        .eq('user_id', userId)
+        .order('graded_at', { ascending: false })
+        .limit(25),
+      supabase
+        .from('academy_milestones')
+        .select('milestone_key, badge_slug, diamonds_awarded, award_reason, awarded_at')
+        .eq('user_id', userId)
+        .order('awarded_at', { ascending: true }),
+      supabase
+        .from('academy_review_queue')
+        .select('id, question_id, concept_tag, review_lesson_id, leitner_box, next_review_at')
+        .eq('user_id', userId)
+        .is('mastered_at', null)
+        .lte('next_review_at', snapshotNowIso)
+        .order('next_review_at', { ascending: true })
+        .limit(25),
+      supabase
+        .from('academy_review_queue')
+        .select('question_id, concept_tag, review_lesson_id, leitner_box, miss_count, mastered_at, next_review_at')
+        .eq('user_id', userId)
+        .order('miss_count', { ascending: false })
+        .order('updated_at', { ascending: false })
+        .limit(400),
+      supabase
+        .from('academy_lab_runs')
+        .select('lab_id, mode, tier, correct_count, total_count, accuracy_pct, best_streak, created_at, metadata')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(200),
+    ]),
+    6_500,
+    'ACADEMY_PROGRESS_TIMEOUT'
+  );
 
   if (lessonsRes.error) throw lessonsRes.error;
   if (coreAttemptsRes.error) throw coreAttemptsRes.error;
@@ -345,6 +349,13 @@ export default async function handler(req, res) {
     const snapshot = await loadAcademyProgressSnapshot(supabase, user.id);
     return res.status(200).json({ success: true, ...snapshot });
   } catch (error) {
+    if (error?.code === 'ACADEMY_PROGRESS_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_PROGRESS_TIMEOUT',
+        error: 'Academy progress lookup timed out. Please retry shortly.',
+      });
+    }
     if (isTableMissing(error)) {
       return res.status(503).json({
         success: false,

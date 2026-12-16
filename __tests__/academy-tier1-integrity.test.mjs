@@ -68,7 +68,7 @@ function loadApiModule(relPath, overrides = {}) {
     if (specifier.includes('apiSupabase')) return { getServiceSupabase: () => null };
     if (specifier.includes('serviceRoleKey')) return { sendServiceKeyMissing: () => false };
     if (specifier.includes('apiRateLimit')) return { applyRateLimit: () => true, LIMITS: { read: {}, write: {} } };
-    if (specifier.includes('trainingApiUtils')) return { withTiming: () => {} };
+    if (specifier.includes('trainingApiUtils')) return { withTiming: () => {}, withTrainingQueryTimeout: (p) => p };
     if (specifier.includes('apiErrorHandler')) return { reportApiError: () => {} };
     if (specifier === '@vercel/functions') return { waitUntil: () => {} };
     if (specifier.startsWith('.')) return createRequire(absPath)(specifier);
