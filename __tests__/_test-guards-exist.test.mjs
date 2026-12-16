@@ -140,6 +140,7 @@ import './pnm-phase30-forensic-hardening.law.test.mjs';
 import './pnm-phase31-ecosystem-complete.law.test.mjs';
 import './pnm-phase32-directory-highhands-homegames.law.test.mjs';
 import './pnm-phase33-embeds-homegames-attribution-jsonld.law.test.mjs';
+import './pnm-phase34-calendar-clock-claim-location.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────

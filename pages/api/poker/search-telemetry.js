@@ -38,6 +38,7 @@ const ALLOWED_EVENTS = new Set([
   'qr_scan_visit',
   'tournament_prereg_click',
   'waitlist_join_click',
+  'commander_register_click',
 ]);
 
 export default async function handler(req, res) {

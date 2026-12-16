@@ -575,7 +575,10 @@ export default function PokerNearMeLocationPage({
               items={indexVenues.map((venue) => ({
                 href: `/hub/venues/${venue.id}`,
                 name: venue.name,
-                meta: [venue.city, venue.state].filter(Boolean).join(', '),
+                meta: [
+                  [venue.city, venue.state].filter(Boolean).join(', '),
+                  (venue.commander_enabled || venue.commander_venue_id) ? 'Club Commander Live' : null,
+                ].filter(Boolean).join(' · '),
               }))}
             />
           </section>

@@ -100,6 +100,11 @@ export function buildLocationDirectorySchema({
             streetAddress: isPublishableStreetAddress(venue.address) ? venue.address : undefined,
             addressCountry: 'US',
           } : undefined,
+          geo: Number.isFinite(Number(venue.latitude)) && Number.isFinite(Number(venue.longitude)) ? {
+            '@type': 'GeoCoordinates',
+            latitude: Number(venue.latitude),
+            longitude: Number(venue.longitude),
+          } : undefined,
         },
       };
     });

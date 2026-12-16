@@ -4,6 +4,7 @@
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../../src/components/seo/SEOHead';
 import { Trophy, Calendar, Users, DollarSign, Clock, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
@@ -12,6 +13,7 @@ import { supabase } from '../../../../../src/lib/supabase';
 import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
+import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -185,14 +187,35 @@ export default function TournamentRegisterPage() {
   }
 
   function formatDate(dateStr) {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit'
-    });
+    if (!dateStr || Number.isNaN(Date.parse(dateStr))) return 'TBD';
+    const tz = tournament?.venue?.timezone || 'America/Chicago';
+    try {
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: tz,
+      });
+    } catch {
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: 'UTC',
+      });
+    }
   }
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const vid = tournament?.venue_id || tournament?.venue?.id || null;
+    if (!vid) return;
+    captureInboundPnmReferral({ surface: 'commander_tournament_register', venueId: vid });
+  }, [router.isReady, tournament?.venue_id, tournament?.venue?.id]);
 
   if (loading) {
     return (
@@ -225,7 +248,24 @@ export default function TournamentRegisterPage() {
     );
   }
 
-  const canRegister = tournament.status === 'registering' || tournament.status === 'scheduled';
+  const canRegister = (
+    ['registering', 'registration', 'scheduled'].includes(tournament.status)
+    || (tournament.late_reg_open === true && ['running', 'paused', 'break'].includes(tournament.status))
+  );
+  const resolvedVenueId = tournament.venue_id || tournament.venue?.id || null;
+  const statusLabelMap = {
+    registering: 'Registration Open',
+    registration: 'Registration Open',
+    running: tournament.late_reg_open ? 'Running • Late Reg Open' : 'In Progress',
+    paused: 'Paused',
+    break: 'On Break',
+    hand_for_hand: 'Hand For Hand',
+    final_table: 'Final Table',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
+    scheduled: 'Scheduled',
+  };
+  const statusLabel = statusLabelMap[tournament.status] || 'Scheduled';
   const isFull = Boolean(tournament.max_entries && tournament.current_entries >= tournament.max_entries);
   // A full field no longer hard-rejects: the entries API places the player on
   // the alternates list (entry.status === 'alternate').
@@ -252,7 +292,22 @@ export default function TournamentRegisterPage() {
               </div>
               <div className="min-w-0">
                 <h1>{tournament.name}</h1>
-                {tournament.venue?.name && <p>{tournament.venue.name}</p>}
+                <div className="flex flex-wrap items-center gap-3 text-sm mt-0.5">
+                  {tournament.venue?.name && (
+                    resolvedVenueId ? (
+                      <Link href={`/hub/venues/${encodeURIComponent(String(resolvedVenueId))}`} className="text-[#22D3EE] hover:underline">
+                        {tournament.venue.name}
+                      </Link>
+                    ) : (
+                      <p>{tournament.venue.name}</p>
+                    )
+                  )}
+                  {id && (
+                    <Link href={`/hub/commander/tournament/${encodeURIComponent(String(id))}/clock`} className="text-[#9FB3C8] hover:text-white underline">
+                      Live Clock
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -266,15 +321,13 @@ export default function TournamentRegisterPage() {
             <div className="p-4 border-b border-[#445E77]">
               <div className="flex items-center justify-between">
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  tournament.status === 'registering' ? 'bg-[#22D3EE]/10 text-[#22D3EE]' :
-                  tournament.status === 'running' ? 'bg-[#10B981]/10 text-[#10B981]' :
+                  ['registering', 'registration'].includes(tournament.status) ? 'bg-[#22D3EE]/10 text-[#22D3EE]' :
+                  ['running', 'final_table'].includes(tournament.status) ? 'bg-[#10B981]/10 text-[#10B981]' :
+                  ['paused', 'cancelled'].includes(tournament.status) ? 'bg-[#EF4444]/15 text-[#EF4444]' :
                   tournament.status === 'completed' ? 'bg-[#445E77]/20 text-[#9FB3C8]' :
                   'bg-[#22D3EE]/10 text-[#22D3EE]'
                 }`}>
-                  {tournament.status === 'registering' ? 'Registration Open' :
-                   tournament.status === 'running' ? 'In Progress' :
-                   tournament.status === 'completed' ? 'Completed' :
-                   'Scheduled'}
+                  {statusLabel}
                 </span>
                 {registered && (
                   isAlternate ? (
@@ -317,7 +370,7 @@ export default function TournamentRegisterPage() {
               <DetailRow
                 icon={Clock}
                 label="Starting Stack"
-                value={`${(tournament.starting_chips ?? 0).toLocaleString()} Chips`}
+                value={Number(tournament.starting_chips) > 0 ? `${Number(tournament.starting_chips).toLocaleString('en-US')} Chips` : 'TBD'}
               />
             </div>
 
