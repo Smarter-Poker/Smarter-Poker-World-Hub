@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     }
     const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
     const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
-    const active = await activeCamera(service, scope);
+    const active = await activeCamera(service, scope, { publishing: publish });
     if (action === 'inspect') return res.json({ ...access, live: Boolean(active), session: access.host ? active : undefined });
     if (action === 'stop') {
       if (!active || active !== req.body.session) return res.status(409).json({ error: 'Camera changed. Refresh before stopping.' });

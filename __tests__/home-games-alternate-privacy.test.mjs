@@ -572,6 +572,9 @@ test('room cameras restrict group access, including private rooms and stale rese
     listParticipants: async id => { assert.equal(id, name); return []; },
   };
   assert.equal(await activeCamera(service, scope), null);
+  service.listParticipants = async () => [{ identity: 'camera', tracks: [] }];
+  assert.equal(await activeCamera(service, scope), null, 'a viewer must wait for actual video');
+  assert.equal(await activeCamera(service, scope, { publishing: true }), name, 'a second publisher cannot take an occupied camera');
   service.listParticipants = async () => [{ identity: 'camera', tracks: [{ type: 1, muted: false }] }];
   assert.equal(await activeCamera(service, scope), name);
 });
@@ -587,6 +590,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   let id = 'host';
   let member = 'approved';
   let active;
+  let hasTrack = false;
   const mocks = {
     'node:crypto': require('node:crypto'),
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id } }) },
@@ -599,7 +603,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
     } },
     'livekit-server-sdk': { ...sdk, RoomServiceClient: class {
       async listRooms() { return active ? [{ name: active }] : []; }
-      async listParticipants() { return [{ identity: 'camera', tracks: [{ type: sdk.TrackType.VIDEO }] }]; }
+      async listParticipants() { return [{ identity: 'camera', tracks: hasTrack ? [{ type: sdk.TrackType.VIDEO }] : [] }]; }
       async deleteRoom(name) { assert.equal(name, active); active = null; }
     } },
   };
@@ -619,6 +623,9 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   assert.equal(claim.video.canSubscribe, false);
   assert.deepEqual(claim.video.canPublishSources, ['camera']);
   active = claim.video.room;
+  assert.equal((await execute('publish', { consent: true })).code, 409);
+  assert.equal((await execute('watch')).code, 409);
+  hasTrack = true;
   id = 'viewer';
   assert.equal((await execute('publish', { consent: true })).code, 403);
   assert.equal((await execute('stop', { session: active })).code, 403);
