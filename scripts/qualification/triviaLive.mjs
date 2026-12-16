@@ -140,6 +140,7 @@ function observePlayerLabels() {
     const findings = new Set();
     const states = new Set();
     const questions = new Set();
+    const opponents = new Map();
     let samples = 0;
     function sample() {
         const root = document.querySelector('[data-pvp-state]');
@@ -149,6 +150,10 @@ function observePlayerLabels() {
         samples += 1;
         const question = root.querySelector('.trivia-pvp-options')?.getAttribute('aria-label');
         if (question) questions.add(question);
+        if (state === 'playing' && question) {
+            const label = root.querySelector('[data-pvp-opponent-name="playing"]');
+            if (label?.getClientRects().length) opponents.set(question, label.innerText.trim());
+        }
         const inspect = (text, source) => {
             for (const match of text.matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
                 findings.add([state, source, match[0].toLowerCase()].join('/'));
@@ -165,6 +170,7 @@ function observePlayerLabels() {
     const observer = new MutationObserver(sample);
     observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true,
         attributeFilter: ['aria-label', 'title', 'placeholder', 'alt', 'open', 'hidden', 'class', 'data-pvp-state'] });
+    window.playedScreenNames = () => [...opponents.values()];
     window.readPlayerLabelProof = () => {
         sample();
         return { samples, states: [...states], questions: questions.size, findings: [...findings] };
@@ -172,6 +178,8 @@ function observePlayerLabels() {
 }
 
 async function checkMatchHistory(page) {
+    const names = await page.evaluate(() => window.playedScreenNames());
+    const screenName = (await page.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
     const result = page.locator('[aria-labelledby="pvp-receipts-title"]');
     await result.getByText('View Exact Reference IDs', { exact: true }).click();
     const reference = await result.locator('.trivia-pvp-data-row').filter({ hasText: /Settlement Reference/i })
@@ -188,6 +196,7 @@ async function checkMatchHistory(page) {
     });
     await row.first().waitFor({ state: 'attached', timeout: 25_000 });
     assert.equal(await row.count(), 1, 'Expected one history row for the new settlement');
+    const versus = await row.locator('summary strong').first().innerText();
     await row.locator('summary').first().click();
     await row.getByText('View Exact Reference IDs', { exact: true }).click();
     await row.getByText(reference.trim(), { exact: true }).first().waitFor({ state: 'visible' });
@@ -205,6 +214,11 @@ async function checkMatchHistory(page) {
         assert(report.matchLabels.states.includes(state), 'Missing state ' + state);
     }
     assert.equal(report.matchLabels.questions, 20);
+    assert(screenName && !/^(player|opponent|unknown)$/i.test(screenName), 'Result lacks a screen name');
+    assert.equal(names.length, 20);
+    assert(names.every(name => name === screenName), 'Screen name changed during gameplay');
+    assert(versus.trim() === 'Vs ' + screenName, 'History name differs from the score label');
+    pass('Same non-placeholder screen name on every question, score and reopened match');
     pass('Player labels checked throughout matchmaking, all questions, settlement and history');
 }
 
@@ -215,6 +229,12 @@ async function playPvp(page, crashes) {
     await root.first().waitFor({ timeout: 45_000 });
     report.initialState = await root.first().getAttribute('data-pvp-state');
     await shot(page, 'pvp-entry-390');
+    if (report.initialState === 'result') {
+        const priorName = (await root.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
+        assert(priorName && !/^(player|opponent|unknown)$/i.test(priorName), 'Restored result lacks a screen name');
+        await root.locator('.trivia-pvp-history-list > li').first().getByText('Vs ' + priorName, { exact: true }).waitFor({ state: 'attached' });
+        pass('Restored result and latest history entry share a non-placeholder name');
+    }
     // A prior settled match or expired search survives signing out.
     // Return to the quote without accepting a rematch or duplicating a join.
     if (['result', 'search_ended'].includes(report.initialState)) {

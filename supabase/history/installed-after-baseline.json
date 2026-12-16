@@ -1533,6 +1533,12 @@
       "installedName": "home_game_seat_timezone"
     },
     {
+      "path": "supabase/migrations/20261216221500_trivia_pvp_history_screen_names.sql",
+      "sha256": "37dc24a8c15ce8926709c4b15e5e0bb6168eadf20db1596b27a33269a097397c",
+      "installedVersion": "20261216221616",
+      "installedName": "trivia_pvp_history_screen_names"
+    },
+    {
       "path": "supabase/migrations/20261216223000_home_game_directory_viewer.sql",
       "sha256": "aaeee143dd12c940f4c1f71a4563a59266e3630b4980c083daea0b997c6e28d9",
       "installedVersion": "20261216222930",

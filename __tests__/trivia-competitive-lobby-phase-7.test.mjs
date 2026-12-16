@@ -106,7 +106,7 @@ test('nightly schedule projection keeps only lobby-safe fields and selects the o
     assert.equal(sanitizeNightlySchedule({ success: true, serverTime: 'not-a-date', instances: [] }), null);
 });
 
-test('PvP resume projection discloses House Players and drops match internals', () => {
+test('PvP resume projection rejects legacy role labels and drops match internals', () => {
     const projected = sanitizePvpResume({
         success: true,
         engine: 'pvp-v2',
@@ -142,8 +142,8 @@ test('PvP resume projection discloses House Players and drops match internals', 
     assert.equal(projected.resumeAvailable, true);
     assert.deepEqual(projected.match.opponent, {
         kind: 'horse',
-        label: 'House Player',
-        displayName: 'House Player',
+        label: 'Player',
+        displayName: 'Player',
     });
     assert.doesNotMatch(JSON.stringify(projected), /"id"|mySessionId|correctIndex|secret|Internal Horse Name/);
     assert.equal(sanitizePvpResume({ success: true, state: 'invented' }), null);
