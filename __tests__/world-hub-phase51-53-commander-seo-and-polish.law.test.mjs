@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { COMMANDER_HUB, COMMANDER_PAGES } from '../src/content/commander/seoCatalog.mjs';
+import { COMMANDER_HUB } from '../src/content/commander/hubMeta.mjs';
+import { COMMANDER_PAGES } from '../src/content/commander/seoCatalog.mjs';
 
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

@@ -8,40 +8,6 @@
 
 export const COMMANDER_SITE_URL = 'https://smarter.poker/club-commander';
 
-export const COMMANDER_HUB = {
-  title: 'Club Commander: Poker Room Management Software',
-  description:
-    'Cloud Poker Room Management Software For Casinos, Cardrooms & Clubs. Live Mobile Waitlists, Tournament Clocks, Floor TV Displays, And Player Comps.',
-  heading: 'Club Commander Poker Room Management Software',
-  eyebrow: 'B2B Poker Room Operating System',
-  lead:
-    'Run Live Cash Game Waitlists, Tournament Director Clocks, Floor TV Boards, Digital Kiosks, High-Hand Promotions, And Player Comps From Any Browser With Zero Proprietary Hardware Lock-In.',
-  highlights: [
-    { label: 'Deployment', value: '100% Cloud Browser & Tablet' },
-    { label: 'Player Discovery', value: 'Live Feed On Smarter.Poker' },
-    { label: 'Hardware Lock-In', value: 'Zero Proprietary Servers' },
-    { label: 'Embeddable Widgets', value: 'Free Live Waitlist & Clock Iframes' },
-  ],
-  faqs: [
-    {
-      q: 'What Is Club Commander?',
-      a: 'Club Commander Is Smarter.Poker Cloud-Based Poker Room Management Software Built For Casinos, Cardrooms, Charity Rooms, And Social Poker Clubs To Manage Waitlists, Tournaments, Floor Displays, And Player Comps.',
-    },
-    {
-      q: 'Does Club Commander Require Proprietary On-Premise Servers?',
-      a: 'No. Club Commander Runs In Any Modern Browser, Tablet, Or Floor TV Display With Real-Time Cloud Sync, Eliminating Legacy On-Premise Server Maintenance.',
-    },
-    {
-      q: 'How Do Players See Live Waitlists And Tournaments?',
-      a: 'Every Active Club Commander Room Automatically Publishes Real-Time Cash Table Counts, Waitlists, High Hands, And Daily Tournament Schedules To Its Smarter.Poker Venue Page And Free Embeddable Website Widgets.',
-    },
-    {
-      q: 'Can Poker Rooms Embed Club Commander On Their Own Website?',
-      a: 'Yes. Every Claimed Venue Receives Free Zero-Cookie Embed Codes For Live Waitlists, Active Tables, And Tournament Clocks That Update Automatically In Real Time.',
-    },
-  ],
-};
-
 export const COMMANDER_PAGES = [
   {
     slug: 'waitlist-software',

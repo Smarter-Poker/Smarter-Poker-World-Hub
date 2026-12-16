@@ -5,9 +5,9 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import {
   COMMANDER_HUB,
-  COMMANDER_PAGES,
+  COMMANDER_HUB_CARDS,
   COMMANDER_SITE_URL,
-} from '../../src/content/commander/seoCatalog.mjs';
+} from '../../src/content/commander/hubMeta.mjs';
 
 export async function getServerSideProps({ req, res, query }) {
   const wantsMd =
@@ -23,8 +23,8 @@ export async function getServerSideProps({ req, res, query }) {
       COMMANDER_HUB.lead,
       '',
       '## Key Capabilities',
-      ...COMMANDER_PAGES.map(
-        (p) => `- [${p.heading}](https://smarter.poker/club-commander/${p.slug}): ${p.description}`,
+      ...COMMANDER_HUB_CARDS.map(
+        (p) => `- [${p.cardHeading}](https://smarter.poker/club-commander/${p.slug}): ${p.summary}`,
       ),
       '',
       '## Frequently Asked Questions',
@@ -91,8 +91,8 @@ export default function ClubCommanderSeoHubPage() {
     },
   ];
 
-  const featurePages = COMMANDER_PAGES.filter((p) => p.category === 'Feature');
-  const comparePages = COMMANDER_PAGES.filter((p) => p.category === 'Comparison');
+  const featurePages = COMMANDER_HUB_CARDS.filter((p) => p.category === 'Feature');
+  const comparePages = COMMANDER_HUB_CARDS.filter((p) => p.category === 'Comparison');
 
   return (
     <div style={{ minHeight: '100dvh', background: '#06101f', color: '#e2e8f0' }}>
@@ -213,10 +213,10 @@ export default function ClubCommanderSeoHubPage() {
                   Club Commander Module
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, margin: '0 0 8px', color: '#f8fafc' }}>
-                  {p.title}
+                  {p.cardHeading}
                 </h3>
                 <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>
-                  {p.description}
+                  {p.summary}
                 </p>
               </Link>
             ))}
@@ -245,10 +245,10 @@ export default function ClubCommanderSeoHubPage() {
                   B2B Operator Comparison
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, margin: '0 0 8px', color: '#f8fafc' }}>
-                  {p.title}
+                  {p.cardHeading}
                 </h3>
                 <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>
-                  {p.description}
+                  {p.summary}
                 </p>
               </Link>
             ))}
