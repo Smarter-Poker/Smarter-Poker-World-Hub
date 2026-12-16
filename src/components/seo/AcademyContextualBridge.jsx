@@ -17,6 +17,7 @@ import {
   Play,
 } from 'lucide-react';
 import { recordAcademyFunnelEvent } from '../../lib/academy/academyTelemetry';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 
 export const ACADEMY_CONTEXTUAL_SPOTS = Object.freeze({
   hands: {
@@ -693,6 +694,13 @@ export default function AcademyContextualBridge({ topic = 'general', customHeadl
             <span>All 20 Free Courses</span>
           </Link>
         </div>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label={spot.badge || 'Poker Strategy'}
+          redirectPath={spot.courseHref || '/hub/poker-academy'}
+        />
       </div>
     </section>
   );

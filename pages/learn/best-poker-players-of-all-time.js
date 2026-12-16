@@ -16,6 +16,7 @@ import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AcademyPublicEntryBanner from '../../src/components/training/academy/AcademyPublicEntryBanner';
 
 const PAGE_PATH = '/learn/best-poker-players-of-all-time';
@@ -201,6 +202,12 @@ export default function BestPokerPlayersPage() {
             Debating The Greatest Poker Players Of All Time Means Comparing Four Distinct Disciplines: All-Around Cash Game Dominance, WSOP Tournament Longevity, Mixed-Game Mastery, And Modern Solver-Era High Rollers. Below Is Our Ranked Breakdown Of The 10 Legends Who Defined The Game, With Direct Links To Watch Their Verified Hand Breakdowns.
           </p>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Best Poker Players Of All Time"
+          redirectPath="/learn/best-poker-players-of-all-time"
+        />
 
         <section aria-labelledby="top-10-heading" style={{ marginBottom: 28 }}>
           <h2 id="top-10-heading" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

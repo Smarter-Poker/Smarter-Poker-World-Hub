@@ -3147,6 +3147,38 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               redirectPath={`/hub/venues/${encodeURIComponent(String(venue.id || id || ''))}`}
             />
 
+            <div
+              data-testid="venue-claim-embed-cta"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 16px',
+                margin: '0 0 18px',
+                background: 'rgba(10, 26, 43, 0.85)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: 0,
+              }}
+            >
+              <span style={{ fontSize: 13.5, color: '#cbd5e1', fontWeight: 600 }}>
+                Own Or Manage {venue.name}? Update Your Live Schedule Free Or Embed A Verified Widget On Your Site.
+              </span>
+              <Link
+                href={`/tools/embeds?venue=${encodeURIComponent(String(venue.name || ''))}#poker-room-schedule-badge`}
+                style={{
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: '#00d4ff',
+                  textDecoration: 'underline',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Claim Listing &amp; Get Free Embed
+              </Link>
+            </div>
+
             {/* ============================================ */}
             {/* MAP & DIRECTIONS SECTION                     */}
             {/* ============================================ */}

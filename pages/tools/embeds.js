@@ -18,6 +18,16 @@ import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 
 const WIDGETS = [
   {
+    id: 'poker-room-schedule-badge',
+    title: 'Verified Live Poker Room Schedule Widget',
+    description: 'Zero-cookie embeddable daily tournament schedule and Verified on Smarter.Poker badge for casino poker rooms, card rooms, and home-game clubs.',
+    embedUrl: 'https://smarter.poker/embed/daily-tournaments?state=NV',
+    landerUrl: 'https://smarter.poker/daily-tournaments',
+    height: 480,
+    width: '100%',
+    creditAnchor: 'Verified Live Schedule on Smarter.Poker',
+  },
+  {
     id: 'odds-calculator',
     title: 'Multiway Poker Odds Calculator',
     description: 'Real-time Texas Hold\'em equity calculator supporting 2 to 10 players, exact card pickers, dead cards, and instant simulation.',

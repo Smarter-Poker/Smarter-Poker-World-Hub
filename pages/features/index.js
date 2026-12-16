@@ -5,6 +5,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import FaqSection from '../../src/components/seo/FaqSection';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../../src/components/seo/SmarterSeoMasthead';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
@@ -425,6 +426,11 @@ function FeaturesIndexPage() {
         />
 
         <div style={{ marginTop: 32 }}>
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Smarter.Poker Features"
+            redirectPath="/features"
+          />
           <SmarterAccountUnlockGate
             variant="calculator-pro"
             context="features-index"

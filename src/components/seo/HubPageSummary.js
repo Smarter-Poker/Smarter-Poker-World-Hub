@@ -33,6 +33,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
 import SmarterConversionCta from './SmarterConversionCta';
+import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import { currentRoomLabel } from '../../lib/venueClaims.mjs';
 import { useWithVenueStats } from '../../lib/venueStatsContext.mjs';
 import { WEEKLY_TOURNAMENT_LABEL } from '../../lib/research/tournamentDirectoryFacts.mjs';
@@ -1727,6 +1728,11 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         {entry.heading}
       </Heading>
       <p style={styles.lead}>{entry.lead}</p>
+      <SmarterScheduleAlertBar
+        variant="daily"
+        label={entry.heading || 'Smarter.Poker Hub'}
+        redirectPath={String(page || '/hub').startsWith('/') ? String(page) : `/hub/${String(page || '')}`}
+      />
       <SmarterConversionCta
         compact
         eyebrow="Free Smarter.Poker Account"

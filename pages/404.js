@@ -1,10 +1,17 @@
 import { academyCounts } from '../src/content/academy/publicCounts.mjs';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../src/components/seo/SEOHead';
+import { trackSeoFunnelEvent } from '../src/lib/seo/seoFunnelTelemetry';
 
 const RECOVERY_ROUTES = [
+    {
+        title: 'Daily GTO Spot Of The Day',
+        subtitle: 'Solve Today\'s Free Solver-Backed Poker Spot & Share Your Score Grid',
+        href: '/daily-spot',
+        badge: 'Updated Daily',
+    },
     {
         title: 'Zero-To-Hero Poker Academy',
         subtitle: 'Always-Free 5-Phase, 20-Course, 100-Lesson Interactive Course & Certificate',
@@ -160,6 +167,14 @@ const RECOVERY_ROUTES = [
 export default function Custom404() {
     const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        trackSeoFunnelEvent('seo_404_hit', {
+            path: window.location.pathname || '',
+            referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
+        });
+    }, []);
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
