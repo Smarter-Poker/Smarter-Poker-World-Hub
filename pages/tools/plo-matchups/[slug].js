@@ -14,6 +14,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import { classifyPloHand } from '../../../src/lib/training/ploHandTaxonomy.mjs';
 import {
@@ -322,6 +323,7 @@ export default function PloMatchupSpotPage({
           </div>
         </section>
 
+        <SmarterScheduleAlertBar variant="tool" label="PLO Matchup Solver" redirectPath={pagePath} />
         <SmarterAccountUnlockGate variant="calculator-pro" context={srcParam} redirectPath={pagePath} />
         <div style={{ marginTop: 20 }}>
           <AiPromptLauncher title={spot.h1} canonicalUrl={pageUrl} />

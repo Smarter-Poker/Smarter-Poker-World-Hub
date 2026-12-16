@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { DEAD_TOOL_REPLACEMENTS } from '../../src/lib/seo/backlinkCatalog.mjs';
@@ -9,6 +10,7 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import { Code, Copy, Check, ExternalLink, ShieldCheck, Zap } from 'lucide-react';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -1388,6 +1390,13 @@ function WebmasterEmbedPortal() {
       ? WIDGETS
       : WIDGETS.filter((w) => (WIDGET_CATEGORY_MAP[w.id] || 'equity') === selectedCategory);
 
+  const router = useRouter();
+  const rawVenue = String(router?.query?.venue || '').trim();
+  const venueParam = /^[a-zA-Z0-9_-]{1,32}$/.test(rawVenue) ? rawVenue : '';
+  const roomScheduleEmbedUrl = venueParam
+    ? `https://smarter.poker/embed/daily-tournaments?venue=${encodeURIComponent(venueParam)}`
+    : 'https://smarter.poker/embed/daily-tournaments?state=NV';
+
   const handleCopy = (widget) => {
     const code = getEmbedCode(widget);
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -1480,7 +1489,7 @@ function WebmasterEmbedPortal() {
     <>
       <SEOHead
         title="Free Poker Widgets & Embeds"
-        description="Free embeddable poker widgets for webmasters and bloggers. Embed real-time odds calculators, tournament ICM solvers, and GTO preflop charts with simple HTML iframe snippets."
+        description="Free embeddable poker widgets for webmasters and rooms. Embed live odds calculators, ICM solvers, GTO charts, and schedules with one HTML iframe."
         canonical="https://smarter.poker/tools/embeds"
         jsonLd={EMBEDS_SCHEMA}
         ogImage="/api/og/tool-card?tool=embeds&title=Free+Poker+Widgets+And+Embeds&subtitle=Responsive+Iframe+Widgets+For+Odds+ICM+And+Preflop+Ranges&statLabel=WIDGETS&statValue=100%+FREE"
@@ -1573,12 +1582,22 @@ function WebmasterEmbedPortal() {
 
             <div id="poker-room-schedule-badge" style={{ marginBottom: '20px' }}>
               <SmarterScheduleEmbedBox
-                embedUrl="https://smarter.poker/embed/daily-tournaments?state=NV"
-                label="Verified Live Poker Room Schedule Widget (For Casinos & Card Rooms)"
+                embedUrl={roomScheduleEmbedUrl}
+                label={
+                  venueParam
+                    ? `Verified Live Schedule Widget For Venue #${venueParam}`
+                    : 'Verified Live Poker Room Schedule Widget (For Casinos & Card Rooms)'
+                }
                 iframeTitle="Verified Live Schedule On Smarter.Poker"
-                description="Paste This Zero-Cookie Iframe On Any Poker Room Website Or Home-Game Page To Display Live Verified Schedules Automatically."
+                description="Paste This Zero-Cookie Iframe On Any Poker Room Website Or Home-Game Page To Display Live Verified Schedules Automatically. Append ?venue=ID To Preview Your Exact Room."
               />
             </div>
+
+            <SmarterScheduleAlertBar
+              variant="tool"
+              label="Free Poker Widgets & Embeds"
+              redirectPath="/tools/embeds"
+            />
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
               {FEATURED_EMBED_WIDGETS.map((item) => {

@@ -431,6 +431,26 @@ export default function DailyGtoSpotPage({ dateStr, dayNumber, spot }) {
                 >
                   {copiedShare ? 'Copied Shareable Result Grid' : 'Copy Shareable Result Grid'}
                 </button>
+                <a
+                  href={`/api/og/daily-spot?day=${encodeURIComponent(String(dayNumber))}&streak=${encodeURIComponent(String(streak || 1))}&result=solved&category=${encodeURIComponent(String(spot.category || 'GTO'))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="daily-spot-verified-card-link"
+                  style={{
+                    padding: '10px 16px',
+                    fontSize: 13.5,
+                    fontWeight: 800,
+                    background: '#081828',
+                    color: '#00d4ff',
+                    border: '1px solid rgba(0, 212, 255, 0.5)',
+                    borderRadius: 0,
+                    textDecoration: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  Open Verified Daily Spot Card
+                </a>
                 <Link
                   href="/hub/poker-academy"
                   style={{

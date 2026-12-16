@@ -173,7 +173,8 @@ export default function VerifiedTrainingReports() {
     <>
       <Head>
         <title>Verified Training Reports | Smarter.Poker</title>
-        <meta name="description" content="Review sealed Training results and measured solver evidence without inferred or simulated player statistics." />
+        <meta name="description" content="Review sealed GTO poker training reports and measured solver evidence without inferred or simulated player statistics on Smarter.Poker." />
+        <link rel="canonical" href="https://smarter.poker/hub/training/reports" />
       </Head>
       <div style={{ minHeight: '100dvh', width: '100%', maxWidth: '100vw', overflowX: 'clip', background: '#040d18', color: '#f2f7ff' }}>
         <TrainingPageHead slug="training-reports" backHref={backHref} backLabel={backLabel} />
