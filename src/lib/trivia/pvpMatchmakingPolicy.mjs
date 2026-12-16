@@ -61,16 +61,46 @@ export function parsePvpHistoryQuery(value = {}) {
     const limit = Number(rawLimit);
     const offset = Number(rawOffset);
     if (!Number.isInteger(limit) || limit < 1 || limit > 20
-        || !Number.isInteger(offset) || offset < 0 || offset > 500) {
+        || !Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
         return { ok: false, error: 'invalid_pagination' };
     }
-    return { ok: true, limit, offset };
+    const q = value?.q ?? '';
+    const key = value?.opponentKey ?? '';
+    if (typeof q !== 'string' || q.length > 64 || /[\u0000-\u001f\u007f]/.test(q)
+        || typeof key !== 'string' || (key && !isPvpOpponentKey(key))) {
+        return { ok: false, error: 'invalid_search' };
+    }
+    return { ok: true, limit, offset, ...(q.trim() && { q: q.trim() }), ...(key && { opponentKey: key }) };
 }
 
 const str = (v) => (typeof v === 'string' && v.length <= 200 ? v : null);
 const int = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.trunc(Number(v)) : null);
 const bool = (v) => v === true;
 const uuid = (v) => (isUuid(v) ? v : null);
+
+export function isPvpOpponentKey(value) {
+    return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+}
+
+export function pvpAvatarUrl(value) {
+    if (typeof value !== 'string' || value.length > 2048 || /[\\\s]/.test(value)) return null;
+    if (/^\/(?!\/)/.test(value)) return value;
+    try {
+        return new URL(value).protocol === 'https:' ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+function answerStats(row) {
+    const valid = (value) => Number.isSafeInteger(value) && value >= 0 ? value : null;
+    return {
+        myAnswerMs: valid(row.my_answer_ms),
+        opponentAnswerMs: valid(row.opponent_answer_ms),
+        myAnswerCount: valid(row.my_answer_count),
+        opponentAnswerCount: valid(row.opponent_answer_count),
+    };
+}
 
 function sanitizeTicket(t) {
     if (!t || typeof t !== 'object') return null;
@@ -93,10 +123,22 @@ function sanitizeTicket(t) {
     };
 }
 
+function sanitizeOpponent(o) {
+    const isHorse = o.is_horse === true || o.kind === 'horse';
+    const displayName = opponentDisplayName({ display_name: str(o.display_name) });
+    return {
+        kind: isHorse ? 'horse' : 'human',
+        isHorse,
+        label: displayName,
+        displayName,
+        opponentKey: isPvpOpponentKey(o.opponent_key) ? o.opponent_key : null,
+        avatarUrl: pvpAvatarUrl(o.avatar_url),
+    };
+}
+
 function sanitizeMatch(m) {
     if (!m || typeof m !== 'object') return null;
     const o = m.opponent && typeof m.opponent === 'object' ? m.opponent : {};
-    const isHorse = o.is_horse === true || o.kind === 'horse';
     return {
         id: uuid(m.id),
         kind: str(m.kind),
@@ -109,13 +151,14 @@ function sanitizeMatch(m) {
         deadlineAt: str(m.deadline_at),
         mySide: int(m.my_side),
         mySessionId: uuid(m.my_session_id),
-        me: { answered: int(m.me?.answered) ?? 0, finished: bool(m.me?.finished) },
+        me: {
+            answered: int(m.me?.answered) ?? 0,
+            finished: bool(m.me?.finished),
+            displayName: opponentDisplayName({ display_name: str(m.me?.display_name) }, 'You'),
+            avatarUrl: pvpAvatarUrl(m.me?.avatar_url),
+        },
         opponent: {
-            kind: isHorse ? 'horse' : 'human',
-            isHorse,
-            label: 'Player',
-            displayName: opponentDisplayName({ display_name: str(o.display_name) }),
-            avatarUrl: str(o.avatar_url),
+            ...sanitizeOpponent(o),
             answered: int(o.answered) ?? 0,
             finished: bool(o.finished),
         },
@@ -125,6 +168,7 @@ function sanitizeMatch(m) {
 function sanitizeResult(r) {
     if (!r || typeof r !== 'object') return null;
     return {
+        ...answerStats(r),
         outcome: str(r.outcome),
         decision: str(r.decision),
         forfeit: bool(r.forfeit),
@@ -150,17 +194,13 @@ function sanitizeResult(r) {
 function sanitizeHistoryItem(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const opponent = value.opponent && typeof value.opponent === 'object' ? value.opponent : {};
-    const isHorse = opponent.is_horse === true || opponent.kind === 'horse';
     return {
         matchId: uuid(value.match_id ?? value.matchId),
+        mySessionId: uuid(value.my_session_id),
+        ...answerStats(value),
         settledAt: str(value.settled_at),
         rulesVersion: str(value.rules_version_id),
-        opponent: {
-            kind: isHorse ? 'horse' : 'human',
-            isHorse,
-            label: 'Player',
-            displayName: opponentDisplayName({ display_name: str(opponent.display_name) }),
-        },
+        opponent: sanitizeOpponent(opponent),
         outcome: str(value.outcome),
         decision: str(value.decision),
         forfeit: bool(value.forfeit),
@@ -190,7 +230,7 @@ export function toPvpDto(raw) {
     const state = d.state;
     const ticket = sanitizeTicket(d.ticket);
     const match = sanitizeMatch(d.match);
-    const result = sanitizeResult(d.result);
+    const result = state === 'result' ? sanitizeResult(d.result) : null;
     if (TICKET_REQUIRED_STATES.has(state) && !ticket?.id) {
         throw new Error('invalid_pvp_dto');
     }
@@ -264,6 +304,13 @@ export function toPvpHistoryDto(raw) {
         engine: 'pvp-v2',
         serverNow: str(d.server_now),
         total: int(d.total) ?? 0,
+        summary: d.summary && typeof d.summary === 'object' ? {
+            played: int(d.summary.played),
+            wins: int(d.summary.wins),
+            losses: int(d.summary.losses),
+            ties: int(d.summary.ties),
+            netDiamonds: int(d.summary.netDiamonds),
+        } : null,
         offset: int(d.offset) ?? 0,
         limit: int(d.limit) ?? 10,
         items: (Array.isArray(d.items) ? d.items : [])

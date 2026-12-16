@@ -74,7 +74,7 @@ test('horses: full fleet, persona/tier model, secret-seeded plan, no stake input
     // The horse answers through the same engine v3 RPC as a human browser.
     assert.match(engineSql, /public\.trivia_session_answer_v3\(v_s\.id, v_plan\.horse_id/);
     const dto = toPvpDto({ state: 'playing', match: { id: U, opponent: { kind: 'horse', display_name: 'Clover', is_horse: true } } });
-    assert.equal(dto.match.opponent.label, 'Player');
+    assert.equal(dto.match.opponent.label, 'Clover');
     assert.equal(dto.match.opponent.isHorse, true);
 });
 
@@ -148,7 +148,7 @@ test('Phase 7 history is viewer-scoped, bounded, service-only and receipt-backed
     assert.match(historySql, /GRANT EXECUTE ON FUNCTION public\.trivia_pvp_history_v1[\s\S]*TO service_role/);
     assert.match(historySql, /search_path = ''/);
     assert.doesNotMatch(historyFunction, /'answer|question_ids|session_id|horse_plan|roster/i);
-    assert.match(handler, /rpc = 'trivia_pvp_history_v1'/);
+    assert.match(handler, /rpc = 'trivia_pvp_history_v2'/);
     assert.match(handler, /toPvpHistoryDto\(data\)/);
 });
 
@@ -308,4 +308,85 @@ test('legacy PvP paths cannot move money on a v2 match', () => {
     assert.match(cron, /\.is\('engine_version', null\)/);
     assert.match(cron, /rpc\('trivia_pvp_recovery_run_v1'/);
     assert.doesNotMatch(cron, /rpc\('trivia_pvp_recover_v2'/);
+});
+
+test('history and rivalry v2 have one viewer scope and a shared opaque identity', () => {
+    const sql = migration('_trivia_pvp_settled_rivalries.sql');
+    const membership = sql.slice(sql.indexOf('CREATE FUNCTION public.trivia_pvp__settled_rows'), sql.indexOf('CREATE FUNCTION public.trivia_pvp_history_v2'));
+    assert.match(membership, /p_user_id IN \(m.player1_id, m.player2_id\)/);
+    assert.match(membership, /trivia_pvp_settlement_decisions/);
+    assert.match(membership, /credits.amount - m.stake_amount/);
+    assert.match(membership, /'player_credit'/);
+    assert.doesNotMatch(membership, /horse_side|match_kind|NOT .*is_horse|is_horse IS FALSE/);
+    assert.equal(sql.match(/FROM public.trivia_pvp__settled_rows\(p_user_id\)/g).length, 2);
+    assert.equal(sql.match(/auth.role\(\)\) IS DISTINCT FROM 'service_role'/g).length, 2);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public.trivia_pvp_history_v2[\s\S]*trivia_pvp_rivalries_v2\(uuid,integer\) TO service_role/);
+    assert.match(sql, /SELECT \* FROM filtered ORDER BY completed_at DESC, match_id DESC LIMIT p_limit OFFSET p_offset/);
+    assert.match(sql, /strpos\(lower\(display_name\), lower\(btrim\(p_search\)\)\)/);
+    assert.match(sql, /'my_session_id', max\(session_id::text\) FILTER \(WHERE mine\)/);
+    assert.match(sql, /max\(a.answered_at\) - min\(a.opened_at\)/);
+    assert.doesNotMatch(sql, /'opponent_session_id'|'opponentId'|'correct_index'/);
+    assert.match(handler, /p_user_id: user.id, p_limit: parsed.limit, p_offset: parsed.offset/);
+    assert.match(handler, /p_search: parsed.q \?\? null, p_opponent_key: parsed.opponentKey \?\? null/);
+});
+
+test('history search and paging reject invalid input and keep the filtered totals past the first page', () => {
+    const opponentKey = 'b'.repeat(64);
+    assert.deepEqual(parsePvpHistoryQuery({ q: ' Ace%_ ', opponentKey, offset: '501' }),
+        { ok: true, q: 'Ace%_', opponentKey, limit: 10, offset: 501 });
+    for (const invalid of [{ q: ['Ace'] }, { q: 'a'.repeat(65) }, { q: '\u0000' }, { opponentKey: U },
+        { opponentKey: [opponentKey] }, { offset: '2147483648' }]) {
+        assert.equal(parsePvpHistoryQuery(invalid).ok, false);
+    }
+    const summary = { played: 503, wins: 120, losses: 380, ties: 3, netDiamonds: -17 };
+    const history = toPvpHistoryDto({ total: 503, offset: 510, items: [], summary: { ...summary, rawId: U } });
+    assert.deepEqual(history.summary, summary);
+    assert.equal(history.total, 503);
+    assert.deepEqual(history.items, []);
+});
+
+test('a named seat survives match, settlement and history without exposing private session data', async () => {
+    const { buildPvpRivalryCards, resolvePvpOpponentKey } = await import('../src/lib/trivia/pvpRivalriesModel.mjs');
+    const { sanitizePvpResume } = await import('../src/lib/trivia/competitiveLobbyModel.mjs');
+    const rows = [];
+    for (const is_horse of [true, false]) {
+        const key = (is_horse ? 'a' : 'b').repeat(64);
+        const opponent = { display_name: ' River7 ', is_horse, opponent_key: key, avatar_url: '/pic.jpg', id: U };
+        const match = { id: U, opponent, me: { display_name: 'Ace7', avatar_url: '/me.jpg' } };
+        const result = {
+            outcome: 'win', decision: 'win', receipts: [], stake_reference: 'stake', settlement_reference: 'settled',
+            settled_at: '2026-12-16T00:00:00Z', my_answer_ms: 5300, my_answer_count: 2,
+            opponent_answer_ms: 7500, opponent_answer_count: 3, opponent_session_id: U,
+        };
+        const live = toPvpDto({ state: 'playing', match, result });
+        assert.equal(live.result, null);
+        assert.equal(sanitizePvpResume(live).match.opponent.label, 'River7');
+        assert.equal(live.match.me.displayName, 'Ace7');
+        assert.equal(live.match.me.avatarUrl, '/me.jpg');
+        const settled = toPvpDto({ state: 'result', match, result });
+        const [row] = toPvpHistoryDto({ items: [{ ...result, opponent, my_session_id: U }] }).items;
+        assert.equal(row.mySessionId, U);
+        for (const seat of [live.match.opponent, settled.match.opponent, row.opponent]) {
+            assert.equal(seat.displayName, 'River7');
+            assert.equal(seat.label, 'River7');
+            assert.equal(seat.avatarUrl, '/pic.jpg');
+            assert.equal(resolvePvpOpponentKey(seat), key);
+            assert.equal('id' in seat, false);
+        }
+        for (const stats of [settled.result, row]) {
+            assert.equal(stats.myAnswerMs, 5300);
+            assert.equal(stats.myAnswerCount, 2);
+            assert.equal(stats.opponentAnswerMs, 7500);
+            assert.equal(stats.opponentAnswerCount, 3);
+            assert.doesNotMatch(JSON.stringify(stats), /opponent_session_id|opponentSessionId/);
+        }
+        rows.push(row);
+    }
+    const cards = buildPvpRivalryCards(rows);
+    assert.equal(cards.length, 2);
+    assert.equal(new Set(cards.map((card) => card.opponentKey)).size, 2);
+    assert.ok(cards.every((card) => card.opponentName === 'River7' && !card.opponentId));
+    const [bad] = toPvpHistoryDto({ items: [{ opponent: { opponent_key: U, avatar_url: 'javascript:alert(1)' } }] }).items;
+    assert.equal(bad.opponent.opponentKey, null);
+    assert.equal(bad.opponent.avatarUrl, null);
 });

@@ -5,7 +5,7 @@
  *     - buildPostRoundRecap: latest resolved round summary & advancement/elimination metadata
  *     - findMyBracketFocus: active/latest matchup jump target & TournamentBracketViewport focus wiring
  *   Track 2 - 1v1 PvP Live Experience:
- *     - buildPvpRivalryCards: human-only rivalries, horse & anonymous exclusion, deterministic sort
+ *     - buildPvpRivalryCards: inclusive rivalries, anonymous exclusion, deterministic sort
  *     - computePvpEloDelta: authoritative Elo delta & tier shift without fabricating unsettled math
  *     - Server-synced rematch accept toast (role="status") + zero silent charging on rivalry Rematch
  *   Track 3 - Solo & Study Progression:
@@ -165,7 +165,7 @@ test('Track 1 Unit: buildPostRoundRecap and findMyBracketFocus resolve latest ro
     assert.equal(findMyBracketFocus({ myRun: null }), null);
 });
 
-test('Track 2 Unit: buildPvpRivalryCards aggregates human-only rivalries and excludes Smarter Horses', () => {
+test('Track 2 Unit: buildPvpRivalryCards aggregates named rivals and rejects legacy placeholders', () => {
     const cards = buildPvpRivalryCards([
         {
             outcome: 'win',
@@ -205,7 +205,7 @@ test('Track 2 Unit: buildPvpRivalryCards aggregates human-only rivalries and exc
         },
     ], { maxCards: 4 });
 
-    assert.equal(cards.length, 2, 'Smarter Horses and anonymous Player rows must be excluded');
+    assert.equal(cards.length, 2, 'Unidentified legacy placeholders must not be grouped');
     assert.equal(cards[0].opponentName, 'AlphaPro');
     assert.equal(cards[0].played, 2);
     assert.equal(cards[0].wins, 1);

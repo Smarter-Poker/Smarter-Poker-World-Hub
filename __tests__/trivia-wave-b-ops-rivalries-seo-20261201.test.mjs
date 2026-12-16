@@ -44,10 +44,10 @@ test('B1: /api/trivia/pvp/rivalries preserves Fortress API invariants and is wir
     assert.match(routeSrc, /applyRateLimit/);
     assert.match(routeSrc, /Cache-Control.*private, no-store, max-age=0/);
     assert.match(routeSrc, /getServerUserWithFallback/);
-    assert.match(routeSrc, /trivia_pvp_history_v1/);
+    assert.match(routeSrc, /trivia_pvp_history_v2/);
     assert.match(routeSrc, /toPvpHistoryDto/);
     assert.match(routeSrc, /buildPvpRivalryCards/);
-    assert.doesNotMatch(routeSrc, /\.from\(/, 'rivalries route must read via authoritative trivia_pvp_history_v1 RPC, not direct table reads');
+    assert.doesNotMatch(routeSrc, /\.from\(/, 'rivalries route must read via authoritative trivia_pvp_history_v2 RPC, not direct table reads');
 
     const handlerSrc = readText('src/lib/trivia/pvpApiHandler.js');
     assert.doesNotMatch(handlerSrc, /\.from\(/, 'pvpApiHandler.js must never contain direct .from() calls');
