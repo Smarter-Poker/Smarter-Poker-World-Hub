@@ -57,6 +57,8 @@ export function mapRpcError(err) {
       return { status: 409, error: errName, message: 'That seat was just taken by someone else.' };
     case 'ALREADY_AT_TABLE':
       return { status: 409, error: errName, message: 'You already have a seat at this table.' };
+    case 'GUESTS_DISABLED':
+      return { status: 403, error: errName, message: 'Guest seats are disabled for this game.' };
     case 'GUEST_ALREADY_CLAIMED':
       return { status: 409, error: errName, message: 'You have already claimed a guest seat at this table.' };
     case 'GAME_NOT_ACTIVE':

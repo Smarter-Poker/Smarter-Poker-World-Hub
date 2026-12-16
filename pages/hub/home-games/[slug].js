@@ -38,6 +38,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { supabase } from '../../../src/lib/supabase';
 import { getAccessToken, getSafeUser } from '../../../src/lib/authUtils';
 import PokerNearMeConsole from '../../../src/components/poker-near-me/PokerNearMeConsole';
+import HomeGameLineup from '../../../src/components/home-games/HomeGameLineup';
 import HomeGamesSeatReservation from '../../../src/components/home-games/HomeGamesSeatReservation';
 import TournamentList from '../../../src/components/home-games/TournamentList';
 import PokerCardText from '../../../src/components/social/PokerCardText';
@@ -1412,6 +1413,10 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
         <div className="hgs-body">
           <div className="hgs-col-main">
+            {currentUserId && canSeeSeatList && group.id && (
+              <a className="hgs-ghost-btn" href={`/room-live?group=${encodeURIComponent(group.id)}`}>Watch Room</a>
+            )}
+            <HomeGameLineup key={String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} />
             {(group.description || group.tagline) && (
               <section className="hgs-section">
                 <h2>About</h2>

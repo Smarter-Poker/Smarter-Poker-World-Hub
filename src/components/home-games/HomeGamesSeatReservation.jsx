@@ -64,6 +64,7 @@ export default function HomeGamesSeatReservation({
   gameId,
   currentUserId,     // UUID from session, or null when signed-out
   isHost = false,
+  onSeatsChanged,
   onOpenRosterPicker, // optional ({tableId, seatNumber}) => void — opens a roster modal
   onCreateTable       // optional () => void — opens the Commander "Add Table" flow
 }) {
@@ -76,15 +77,19 @@ export default function HomeGamesSeatReservation({
   const channelsRef                   = useRef([]);
 
   // ────────────────────────────── data load ───────────────────────────────
+  const generation = useRef(0);
   const load = useCallback(async (silent = false) => {
     if (!gameId) return;
+    const seq = ++generation.current;
     if (!silent) setLoading(true);
     setRefreshing(true);
     try {
       const body = await jsonFetch(`/api/home-games/tables?gameId=${encodeURIComponent(gameId)}`);
+      if (seq !== generation.current) return;
       setTables(body.data?.tables || []);
       setError(null);
     } catch (e) {
+      if (seq !== generation.current) return;
       if (e.code === 'AUTH_REQUIRED' || e.status === 401) {
         setError({ code: 'AUTH_REQUIRED',
                    message: 'Sign in to see who\'s playing.' });
@@ -95,12 +100,14 @@ export default function HomeGamesSeatReservation({
         setError({ code: e.code || 'LOAD_FAILED', message: e.message });
       }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (seq === generation.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [gameId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return () => { generation.current++; }; }, [load]);
 
   // ─────────────────────────── realtime subscribe ─────────────────────────
   // audit F-28: this effect used to depend on `tables.length`. A delete
@@ -165,8 +172,9 @@ export default function HomeGamesSeatReservation({
       await load(true); // refetch, another user may have taken it
     } finally {
       setBusy(null);
+      onSeatsChanged?.();
     }
-  }, [load]);
+  }, [load, onSeatsChanged]);
 
   const handleRelease = useCallback(async (reservationId) => {
     setBusy(reservationId);
@@ -181,8 +189,9 @@ export default function HomeGamesSeatReservation({
       await load(true);
     } finally {
       setBusy(null);
+      onSeatsChanged?.();
     }
-  }, [load]);
+  }, [load, onSeatsChanged]);
 
   const handleChange = useCallback(async (reservationId, newSeatNumber) => {
     setBusy(reservationId);
@@ -198,8 +207,9 @@ export default function HomeGamesSeatReservation({
       await load(true);
     } finally {
       setBusy(null);
+      onSeatsChanged?.();
     }
-  }, [load]);
+  }, [load, onSeatsChanged]);
 
   const handleHostSeatMember = useCallback((tableId, seatNumber) => {
     if (!onOpenRosterPicker) {
@@ -282,9 +292,10 @@ export default function HomeGamesSeatReservation({
       toast.error(err?.message || 'Could not start the table');
     } finally {
       setBusy(null);
+      onSeatsChanged?.();
       setStartPrompt(null);
     }
-  }, [startPrompt, load]);
+  }, [startPrompt, load, onSeatsChanged]);
 
   // ───────────────────────────── rendering ────────────────────────────────
   if (loading) {
@@ -298,12 +309,12 @@ export default function HomeGamesSeatReservation({
   if (error) {
     return (
       <div className="rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#F59E0B] mt-0.5" />
+        <AlertCircle className="w-5 h-5 text-[#86daff] mt-0.5" />
         <div className="flex-1">
-          <div className="text-[#F59E0B] font-medium">Can't Show The Seat List</div>
-          <div className="text-sm text-[#F59E0B]/80 mt-1">{error.message}</div>
+          <div className="text-[#86daff] font-medium">Can't Show The Seat List</div>
+          <div className="text-sm text-[#86daff]/80 mt-1">{error.message}</div>
         </div>
-        <button onClick={() => load()} className="text-[#F59E0B] hover:text-[#FBBF24]">
+        <button onClick={() => load()} className="text-[#86daff] hover:text-[#fff]">
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
@@ -312,7 +323,13 @@ export default function HomeGamesSeatReservation({
 
   if (tables.length === 0) {
     return (
-      <div className="text-center py-8 text-[#94A3B8]">No Tables Yet For This Event.</div>
+      <div className="text-center py-8 text-[#94A3B8]">No Tables Yet For This Event.
+        {isHost && onCreateTable && (
+          <button type="button" onClick={onCreateTable} className="block w-full mt-4 min-h-12 rounded-lg bg-[#175fc6] text-white">
+            Create First Table
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -321,7 +338,7 @@ export default function HomeGamesSeatReservation({
       {refreshing && (
         <div className="text-[10px] uppercase tracking-widest text-[#22D3EE]/70
                         flex items-center gap-1 justify-end">
-          <Loader2 className="w-3 h-3 animate-spin" /> Live
+          <Loader2 className="w-3 h-3 animate-spin" /> Refreshing
         </div>
       )}
 
