@@ -14,7 +14,7 @@
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum.js';
 import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server.js';
@@ -235,7 +235,11 @@ export function createAcademyLabRunHandler(deps = {}) {
     }
 
     const loadSnapshot = deps.loadProgressSnapshotFn || loadAcademyProgressSnapshot;
-    const progress = await loadSnapshot(supabase, user.id);
+    const progress = await withTrainingQueryTimeout(
+      loadSnapshot(supabase, user.id),
+      6_500,
+      'ACADEMY_LAB_RUN_TIMEOUT',
+    );
 
     return res.status(200).json({
       success: true,
@@ -245,6 +249,13 @@ export function createAcademyLabRunHandler(deps = {}) {
       progress,
     });
   } catch (error) {
+    if (error?.code === 'ACADEMY_LAB_RUN_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_LAB_RUN_TIMEOUT',
+        error: 'Academy lab run timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

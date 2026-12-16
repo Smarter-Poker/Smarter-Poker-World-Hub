@@ -2012,3 +2012,23 @@ export function buildPersonalHandNotesExportCsv(notes = []) {
     ].join(','));
   return [header, ...rows].join('\n');
 }
+
+export function mergePersonalHandNotes(localNotes = [], remoteNotes = []) {
+  const byId = new Map();
+  const ingest = (list) => {
+    for (const entry of Array.isArray(list) ? list : []) {
+      if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id) continue;
+      const prev = byId.get(entry.id);
+      const prevTs = prev?.savedAt ? Date.parse(prev.savedAt) : -1;
+      const nextTs = entry.savedAt ? Date.parse(entry.savedAt) : 0;
+      if (!prev || (Number.isFinite(nextTs) ? nextTs : 0) >= (Number.isFinite(prevTs) ? prevTs : -1)) {
+        byId.set(entry.id, entry);
+      }
+    }
+  };
+  ingest(localNotes);
+  ingest(remoteNotes);
+  return [...byId.values()]
+    .sort((a, b) => (Date.parse(b.savedAt || 0) || 0) - (Date.parse(a.savedAt || 0) || 0))
+    .slice(0, 100);
+}

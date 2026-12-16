@@ -1341,3 +1341,47 @@ test('Law 18: Wave AC Forensic Root-Cause Hardening (userId Prop Chain, Draft Re
     assert.match(src, new RegExp(code), `${rel} must emit ${code}`);
   }
 });
+
+test('Law 19: Wave AD Cross-Device Hand Notes Sync, Live M1/M2 Admin Liveness & 100% Academy API Timeout Coverage', async () => {
+  const core = await import('../src/lib/training/wave16Core.mjs');
+
+  // 19a. Conflict-safe mergePersonalHandNotes keeps newest savedAt per id
+  const merged = core.mergePersonalHandNotes(
+    [
+      { id: 'cash-002::q1', gameId: 'cash-002', tag: '#overbluff', note: 'Older local note', savedAt: '2026-12-15T10:00:00Z' },
+      { id: 'cash-006::q2', gameId: 'cash-006', tag: '#thin-value', note: 'Local only note', savedAt: '2026-12-15T12:00:00Z' },
+    ],
+    [
+      { id: 'cash-002::q1', gameId: 'cash-002', tag: '#overbluff', note: 'Newer cloud note', savedAt: '2026-12-16T01:00:00Z' },
+      { id: 'mtt-003::q3', gameId: 'mtt-003', tag: '#icm-fold', note: 'Cloud only note', savedAt: '2026-12-15T11:00:00Z' },
+    ],
+  );
+  assert.equal(merged.length, 3);
+  assert.equal(merged[0].id, 'cash-002::q1');
+  assert.equal(merged[0].note, 'Newer cloud note');
+
+  // 19b. Arena & Dashboard wire cross-device tool-records sync for personal-hand-notes
+  const arenaSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(arenaSrc, /tool_id:\s*'personal-hand-notes'/);
+  const dashSrc = readText('pages/hub/training/session-dashboard.js');
+  assert.match(dashSrc, /toolId=personal-hand-notes/);
+  assert.match(dashSrc, /mergePersonalHandNotes/);
+
+  // 19c. Admin Inventory view=health exposes live M1/M2 solver_worker_liveness
+  const adminSrc = readText('pages/api/training/admin-inventory.js');
+  assert.match(adminSrc, /solver_worker_liveness/);
+  assert.match(adminSrc, /isIdleOver24h/);
+  assert.match(adminSrc, /solverLiveness/);
+
+  // 19d. 100% of DB-backed Academy API routes under pages/api/training/academy/ enforce withTrainingQueryTimeout
+  const academyDir = absPath('pages/api/training/academy');
+  const academyFiles = fs.readdirSync(academyDir).filter((f) => f.endsWith('.js'));
+  assert.ok(academyFiles.length >= 10, `Expected at least 10 Academy APIs, found ${academyFiles.length}`);
+  for (const file of academyFiles) {
+    const rel = path.join('pages/api/training/academy', file);
+    const src = readText(rel);
+    if (src.includes('.from(')) {
+      assert.match(src, /withTrainingQueryTimeout/, `${rel} must use withTrainingQueryTimeout`);
+    }
+  }
+});
