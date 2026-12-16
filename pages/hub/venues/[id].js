@@ -756,15 +756,18 @@ export async function getServerSideProps({ params, query, req, res }) {
           try {
             const { data: cmdTourneyRows } = await supabaseServer
               .from('commander_tournaments')
-              .select('id, name, scheduled_start, buyin_amount, buyin_fee, status')
+              .select('id, name, scheduled_start, buyin_amount, buyin_fee, status, settings')
               .eq('venue_id', numericId)
               .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
-              .in('status', ['scheduled', 'registration', 'running'])
+              .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'final_table'])
               .gte('scheduled_start', new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString())
               .order('scheduled_start', { ascending: true })
               .limit(10);
-            if (Array.isArray(cmdTourneyRows) && cmdTourneyRows.length > 0) {
-              overrides.commander_tournaments = cmdTourneyRows;
+            const cleanCmdTourneys = (Array.isArray(cmdTourneyRows) ? cmdTourneyRows : [])
+              .filter((r) => r?.settings?.test_batch == null && r?.settings?.is_test_data !== true)
+              .map(({ settings: _s, ...pub }) => pub);
+            if (cleanCmdTourneys.length > 0) {
+              overrides.commander_tournaments = cleanCmdTourneys;
             }
           } catch (_) {
             /* non-blocking: omit Commander JSON-LD events if lookup fails */

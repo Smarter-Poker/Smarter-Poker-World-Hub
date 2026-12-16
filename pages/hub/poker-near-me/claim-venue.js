@@ -558,8 +558,10 @@ export default function CommanderClaimVenuePage() {
                     >
                       {submitting ? 'Submitting Claim...' : 'Submit Ownership Claim'}
                     </button>
-                    <Link
-                      href={commanderLaunchUrl}
+                    <a
+                      href={`https://commander.smarter.poker${commanderLaunchUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={() => trackPnmAttribution('commander_register_click', { surface: 'claim_venue', venueId: selectedVenue?.id || null, target: selectedTier })}
                       style={{
                         minHeight: '44px',
@@ -576,7 +578,7 @@ export default function CommanderClaimVenuePage() {
                       }}
                     >
                       Need A Club Commander Account? Register Linked Room
-                    </Link>
+                    </a>
                   </div>
                 </form>
               )}

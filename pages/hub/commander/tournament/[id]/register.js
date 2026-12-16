@@ -14,6 +14,11 @@ import { getAccessToken, getAuthUser, getFreshAccessToken } from '../../../../..
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import TournamentCheckInCard from '../../../../../src/components/commander/tournaments/TournamentCheckInCard';
 import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
+import {
+  resolveTournamentVenue,
+  formatTournamentStartTime,
+  formatTournamentPrizePool,
+} from '../../../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
 
 const parseBlinds = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -58,22 +63,20 @@ export default function TournamentRegisterPage() {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [tournamentRes, entriesRes] = await Promise.all([
-        fetch(`/api/commander/tournaments/${id}`, { headers }).catch(() => ({ ok: false })),
-        fetch(`/api/commander/tournaments/${id}/entries?check_my_entry=true`, { headers }).catch(() => ({ ok: false }))
+        fetch(`/api/commander/tournaments/${id}`, { headers }).catch(() => null),
+        fetch(`/api/commander/tournaments/${id}/entries?check_my_entry=true`, { headers }).catch(() => null)
       ]);
 
-      const [tournamentData, entriesData] = await Promise.all([
-        tournamentRes.json(),
-        entriesRes.json()
-      ]);
+      const tournamentData = tournamentRes?.ok ? await tournamentRes.json().catch(() => null) : null;
+      const entriesData = entriesRes?.ok ? await entriesRes.json().catch(() => null) : null;
 
-      if (tournamentData.success) {
+      if (tournamentData?.success && tournamentData.data?.tournament) {
         setTournament(tournamentData.data.tournament);
       }
 
       // 2026-07-25 audit fix: keep ?check_my_entry=true but also fall back to
       // scanning data.entries for the caller's own entry by player_id.
-      if (entriesData.success) {
+      if (entriesData?.success) {
         let entry = entriesData.data?.my_entry || null;
         if (!entry) {
           const userId = getAuthUser()?.id;
@@ -117,10 +120,9 @@ export default function TournamentRegisterPage() {
         })
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (data.success) {
+      if (res.ok && data?.success) {
         const entry = data.data?.entry || null;
         const seat = data.data?.seat_assignment || null;
         setRegistered(true);
@@ -136,7 +138,7 @@ export default function TournamentRegisterPage() {
         // Reflect the new headcount (and any newly-full field) immediately.
         fetchTournament();
       } else {
-        setError(data.error?.message || 'Failed To Register');
+        setError(data?.error?.message || (typeof data?.error === 'string' ? data.error : null) || 'Failed To Register');
       }
     } catch (err) {
       setError('Connection Error. Please Try Again.');
@@ -169,15 +171,14 @@ export default function TournamentRegisterPage() {
         body: JSON.stringify({ entry_id: myEntry.id })
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (data.success) {
+      if (res.ok && data?.success) {
         setRegistered(false);
         setMyEntry(null);
         setSuccessMessage(null);
       } else {
-        setError(data.error?.message || 'Failed To Unregister');
+        setError(data?.error?.message || (typeof data?.error === 'string' ? data.error : null) || 'Failed To Unregister');
       }
     } catch (err) {
       setError('Connection Error. Please Try Again.');
@@ -187,35 +188,17 @@ export default function TournamentRegisterPage() {
   }
 
   function formatDate(dateStr) {
-    if (!dateStr || Number.isNaN(Date.parse(dateStr))) return 'TBD';
-    const tz = tournament?.venue?.timezone || 'America/Chicago';
-    try {
-      return new Date(dateStr).toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: tz,
-      });
-    } catch {
-      return new Date(dateStr).toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: 'UTC',
-      });
-    }
+    return formatTournamentStartTime(dateStr, tournament);
   }
 
+  const resolvedVenue = resolveTournamentVenue(tournament);
+  const resolvedVenueId = resolvedVenue.id;
+  const resolvedVenueName = resolvedVenue.name;
+
   useEffect(() => {
-    if (!router.isReady) return;
-    const vid = tournament?.venue_id || tournament?.venue?.id || null;
-    if (!vid) return;
-    captureInboundPnmReferral({ surface: 'commander_tournament_register', venueId: vid });
-  }, [router.isReady, tournament?.venue_id, tournament?.venue?.id]);
+    if (!router.isReady || !resolvedVenueId) return;
+    captureInboundPnmReferral({ surface: 'commander_tournament_register', venueId: resolvedVenueId });
+  }, [router.isReady, resolvedVenueId]);
 
   if (loading) {
     return (
@@ -252,7 +235,6 @@ export default function TournamentRegisterPage() {
     ['registering', 'registration', 'scheduled'].includes(tournament.status)
     || (tournament.late_reg_open === true && ['running', 'paused', 'break'].includes(tournament.status))
   );
-  const resolvedVenueId = tournament.venue_id || tournament.venue?.id || null;
   const statusLabelMap = {
     registering: 'Registration Open',
     registration: 'Registration Open',
@@ -293,13 +275,13 @@ export default function TournamentRegisterPage() {
               <div className="min-w-0">
                 <h1>{tournament.name}</h1>
                 <div className="flex flex-wrap items-center gap-3 text-sm mt-0.5">
-                  {tournament.venue?.name && (
+                  {resolvedVenueName && (
                     resolvedVenueId ? (
                       <Link href={`/hub/venues/${encodeURIComponent(String(resolvedVenueId))}`} className="text-[#22D3EE] hover:underline">
-                        {tournament.venue.name}
+                        {resolvedVenueName}
                       </Link>
                     ) : (
-                      <p>{tournament.venue.name}</p>
+                      <p>{resolvedVenueName}</p>
                     )
                   )}
                   {id && (
@@ -365,7 +347,7 @@ export default function TournamentRegisterPage() {
               <DetailRow
                 icon={Trophy}
                 label="Prize Pool"
-                value={`$${(tournament.actual_prizepool || tournament.guaranteed_pool || 0).toLocaleString()}${tournament.guaranteed_pool ? ' GTD' : ''}`}
+                value={formatTournamentPrizePool(tournament)}
               />
               <DetailRow
                 icon={Clock}

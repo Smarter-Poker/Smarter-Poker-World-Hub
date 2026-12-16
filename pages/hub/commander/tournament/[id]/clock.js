@@ -12,6 +12,7 @@ import { useCommanderSync } from '../../../../../src/lib/commander/useCommanderS
 import { supabase } from '../../../../../src/lib/supabase';
 import CommanderPageShell, { commanderPageLayout } from '../../../../../src/components/commander/CommanderPageShell';
 import { captureInboundPnmReferral } from '../../../../../src/lib/poker-near-me/attribution';
+import { extractClockMessageText, resolveTournamentVenue } from '../../../../../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
 
 const TABS = [
   { id: 'clock', label: 'Clock' },
@@ -211,8 +212,9 @@ export default function TournamentLivePage() {
     return () => clearInterval(timer);
   }, [clockState.isRunning, clockState.deadlineAt]);
 
-  const resolvedVenueId = tournament?.venue_id || tournament?.poker_venues?.id || tournament?.venue?.id || null;
-  const resolvedVenueName = tournament?.poker_venues?.name || tournament?.venue?.name || null;
+  const resolvedVenue = resolveTournamentVenue(tournament);
+  const resolvedVenueId = resolvedVenue.id;
+  const resolvedVenueName = resolvedVenue.name;
 
   useEffect(() => {
     if (!router.isReady || !resolvedVenueId) return;
@@ -240,7 +242,7 @@ export default function TournamentLivePage() {
   const blindStructure = Array.isArray(clock?.blindStructure) ? clock.blindStructure : [];
   const chips = clock?.chips || null;
   const payouts = clock?.payouts || null;
-  const currentMessage = clock?.currentMessage || null;
+  const currentMessage = extractClockMessageText(clock?.currentMessage);
 
   const playersRemaining = tournament.players_remaining ?? 0;
   const currentEntries = tournament.current_entries || tournament.total_entries || 0;

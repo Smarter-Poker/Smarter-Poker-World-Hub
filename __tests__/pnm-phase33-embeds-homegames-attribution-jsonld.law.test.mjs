@@ -46,7 +46,7 @@ test('Phase 33: venue detail SSR emits Commander SportsEvent JSON-LD and seconda
   const venuePage = read('pages/hub/venues/[id].js');
   const claimCard = read('src/components/poker-near-me/VenueOwnerClaimCard.jsx');
 
-  assert.match(venuePage, /overrides\.commander_tournaments = cmdTourneyRows/);
+  assert.match(venuePage, /overrides\.commander_tournaments = (?:cmdTourneyRows|cleanCmdTourneys)/);
   assert.match(venuePage, /Array\.isArray\(venue\.commander_tournaments\)/);
   assert.match(claimCard, /&from=pnm_venue/);
   assert.match(claimCard, /target:\s*'commander_claim'/);
