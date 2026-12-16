@@ -287,12 +287,15 @@ export default async function handler(req, res) {
             try {
               const { data: tourneys } = await getSupabase()
                 .from('commander_tournaments')
-                .select('id, name, tournament_type, buyin_amount, scheduled_start, status, current_entries, max_entries, guaranteed_pool, players_remaining')
+                .select('id, name, tournament_type, buyin_amount, scheduled_start, status, current_entries, max_entries, guaranteed_pool, players_remaining, settings')
                 .eq('venue_id', venueIdForCommander)
-                .in('status', ['scheduled', 'registering', 'registration', 'running', 'break', 'final_table'])
+                .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
+                .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'hand_for_hand', 'final_table'])
                 .order('scheduled_start', { ascending: true })
                 .limit(20);
-              return tourneys || [];
+              return (tourneys || [])
+                .filter((t) => !(t?.settings && typeof t.settings === 'object' && (t.settings.test_batch != null || t.settings.is_test_data === true)))
+                .map(({ settings: _settings, ...rest }) => rest);
             } catch (cmdErr) {
               console.warn('[venue-detail] Commander tournaments query failed:', cmdErr.message);
               reportApiError(cmdErr, req);
@@ -524,12 +527,12 @@ export default async function handler(req, res) {
               `)
               .eq('venue_id', id)
               .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
-              .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'final_table'])
+              .in('status', ['scheduled', 'registering', 'registration', 'running', 'paused', 'break', 'hand_for_hand', 'final_table'])
               .order('scheduled_start', { ascending: true })
               .limit(20);
             if (tourneysError) console.warn('[venue-detail] Commander tournaments query error (pv path):', tourneysError.message);
             return (tourneysData || [])
-              .filter((t) => !(t?.settings && typeof t.settings === 'object' && t.settings.test_batch))
+              .filter((t) => !(t?.settings && typeof t.settings === 'object' && (t.settings.test_batch != null || t.settings.is_test_data === true)))
               .map(({ settings: _settings, ...rest }) => rest);
           } catch (cmdErr) {
             console.warn('[venue-detail] Commander tournaments query failed (pv path):', cmdErr.message);

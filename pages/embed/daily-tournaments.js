@@ -11,6 +11,8 @@ import {
 } from '../../src/lib/seo/usDailyTournamentStates.mjs';
 import { requireServiceRoleKey } from '../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../src/lib/supabaseServerClient';
+import { applyListedRoomFilter, isListedRoom } from '../../src/lib/poker-near-me/listedRooms.mjs';
+import { isServableDailyTournamentRow } from '../../src/lib/poker-near-me/dailyTournamentData.mjs';
 
 function slugifyCity(city) {
   return String(city || '')
@@ -35,16 +37,18 @@ export async function getServerSideProps({ query, res }) {
     const key = requireServiceRoleKey('pages/embed/daily-tournaments');
     const supabase = createClient(url, key);
 
-    const { data: venues } = await supabase
-      .from('poker_venues')
-      .select('id, name, city, state, venue_type')
-      .eq('is_active', true)
-      .ilike('state', stateMeta.code)
-      .limit(500);
+    const { data: venues } = await applyListedRoomFilter(
+      supabase
+        .from('poker_venues')
+        .select('id, name, city, state, venue_type, is_active, is_suppressed, canonical_venue_id, source, data_quality')
+        .ilike('state', stateMeta.code)
+        .limit(500)
+    );
 
     const venueMap = new Map();
     const venueIds = [];
     for (const v of venues || []) {
+      if (!isListedRoom(v)) continue;
       const id = Number(v.id);
       if (!Number.isInteger(id) || id <= 0) continue;
       if (citySlug && slugifyCity(v.city) !== citySlug) continue;
@@ -57,14 +61,17 @@ export async function getServerSideProps({ query, res }) {
       });
     }
 
+    const todayIso = new Date().toISOString().slice(0, 10);
     for (let i = 0; i < venueIds.length; i += 200) {
       const { data: rows } = await supabase
         .from('venue_daily_tournaments')
-        .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type')
+        .select('id, venue_id, tournament_name, day_of_week, start_time, buy_in, guaranteed, game_type, is_active, is_suppressed, data_quality, event_date, source_url, scrape_source, human_verified')
         .in('venue_id', venueIds.slice(i, i + 200))
         .eq('is_active', true)
         .limit(200);
       for (const r of rows || []) {
+        if (!isServableDailyTournamentRow(r)) continue;
+        if (r.event_date && String(r.event_date).slice(0, 10) < todayIso) continue;
         const v = venueMap.get(Number(r.venue_id));
         if (!v) continue;
         tournaments.push({
