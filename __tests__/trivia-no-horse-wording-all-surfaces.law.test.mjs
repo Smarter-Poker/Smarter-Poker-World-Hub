@@ -118,7 +118,7 @@ test('every opponent name goes through opponentDisplayName and never says Horse'
         { displayName: '', label: 'Smarter Horse' },
     ]) {
         assert.equal(isHouseOpponent(opponent), true);
-        assert.equal(opponentDisplayName(opponent), 'House Player');
+        assert.equal(opponentDisplayName(opponent), 'Player');
     }
     assert.equal(opponentDisplayName({ displayName: 'AlicePro', label: 'Player' }), 'AlicePro');
     assert.equal(opponentDisplayName({ display_name: 'Bob' }), 'Bob');
@@ -133,5 +133,19 @@ test('every opponent name goes through opponentDisplayName and never says Horse'
         const code = stripComments(read(rel));
         assert.doesNotMatch(code, /opponent\??\.(?:displayName|display_name)\s*\|\|\s*[\w?.]*opponent\??\.label/,
             `${rel} falls back to the raw server opponent label; use opponentDisplayName`);
+    }
+});
+
+test('public fields count confirmed players together and expose no player-type controls', async () => {
+    const { formatPlayerCount } = await import('../src/lib/trivia/competitiveLobbyModel.mjs');
+    for (const [humansEntered, horsesEntered] of [[5, 11], [16, 0], [0, 16]]) {
+        assert.equal(formatPlayerCount({ humansEntered, horsesEntered, horseTarget: 97 }), '16');
+    }
+    assert.equal(formatPlayerCount({ humansEntered: 5 }), 'Pending');
+    assert.equal(formatPlayerCount({ humansEntered: 5, horsesEntered: -1 }), 'Pending');
+    for (const rel of PLAYER_SURFACES.filter(path =>
+        /^(src\/components\/trivia|pages\/hub\/trivia)\//.test(path) && !path.includes('/admin/'))) {
+        const source = stripComments(read(rel)).replace("['House Player', 'Smarter Horse'].includes(value.horseLabel)", '');
+        assert.doesNotMatch(source, /\b(?:Humans?|House Players?|Player Type)\b|kind=(?:human|horse)\b/, rel);
     }
 });

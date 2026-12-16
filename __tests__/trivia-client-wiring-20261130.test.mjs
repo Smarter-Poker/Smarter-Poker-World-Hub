@@ -256,9 +256,9 @@ test('(4) the championship route includes horses unless includeHorses=false is e
 
 test('(4) the championship panel shows every player by default and takes qualification from the server', () => {
     const panel = read('src/components/trivia/MonthlyChampionshipPanel.jsx');
-    assert.match(panel, /const \[includeHorses, setIncludeHorses\] = useState\(true\);/);
+    assert.match(panel, /championship\?includeHorses=true/);
     assert.doesNotMatch(panel, /Humans Only \(Default\)/);
-    assert.match(panel, /label=\{includeHorses \? 'Show Humans Only' : 'Show All Players'\}/);
+    assert.doesNotMatch(panel, /setIncludeHorses|Show Humans Only/);
     assert.match(panel, /const qualifiers = Array\.isArray\(eventStatus\?\.qualifiers\) \? eventStatus\.qualifiers : \[\];/);
     assert.match(panel, /const isQualified = qualifierIds\.has\(row\.participantId\);/);
     assert.doesNotMatch(panel, /participantKind !== 'horse'/, 'the browser must not disqualify a horse');
@@ -275,7 +275,7 @@ test('(4) no PvP ratings caller narrows to humans and no board copy claims human
     }
     const leaderboard = read('pages/hub/trivia/leaderboard.js');
     assert.doesNotMatch(leaderboard, /Ranked Human/);
-    assert.match(leaderboard, /Ranked Head To Head Elo Ratings For Humans And House Players\./);
+    assert.match(leaderboard, /Ranked Head To Head Elo Ratings For All Players\./);
 });
 
 test('(4) no trivia surface parses includeHorses as opt-in or starts a horse filter at false', () => {

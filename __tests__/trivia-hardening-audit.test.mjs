@@ -5,7 +5,7 @@ import path from 'node:path';
 
 import { effectivePvpPollDelay } from '../src/components/trivia/pvp/pvpModel.mjs';
 import {
-    formatTournamentHorseCount,
+    formatPlayerCount,
     tournamentConnectedPollDelay,
     tournamentPollDelay,
 } from '../src/components/trivia/tournaments/tournamentModel.mjs';
@@ -144,26 +144,26 @@ test('tournamentPollDelay and tournamentConnectedPollDelay stay brisk near 8 PM 
 // ---------------------------------------------------------------------------
 // 3. Nightly Tournament Full-Bracket Horse Count Display Hardening
 // ---------------------------------------------------------------------------
-test('formatTournamentHorseCount never renders overflow ratios like 256 / 97 after full bracket fill', () => {
+test('formatPlayerCount never renders overflow ratios like 256 / 97 after full bracket fill', () => {
     assert.equal(
-        formatTournamentHorseCount({ state: 'registration', horsesEntered: 62, horseTarget: 97 }),
-        '62 / 97',
+        formatPlayerCount({ state: 'registration', humansEntered: 5, horsesEntered: 62, horseTarget: 97 }),
+        '67',
     );
     assert.equal(
-        formatTournamentHorseCount({ state: 'registration', horsesEntered: 256, horseTarget: 97 }),
+        formatPlayerCount({ state: 'registration', humansEntered: 0, horsesEntered: 256, horseTarget: 97 }),
         '256',
     );
     assert.equal(
-        formatTournamentHorseCount({ state: 'live', horsesEntered: 256, horseTarget: 97 }),
+        formatPlayerCount({ state: 'live', humansEntered: 0, horsesEntered: 256, horseTarget: 97 }),
         '256',
     );
     assert.equal(
-        formatTournamentHorseCount({ state: 'settled', horsesEntered: 250, horseTarget: 112 }),
+        formatPlayerCount({ state: 'settled', humansEntered: 0, horsesEntered: 250, horseTarget: 112 }),
         '250',
     );
 
     const sectionsSrc = read('src/components/trivia/tournaments/TournamentSections.jsx');
-    assert.match(sectionsSrc, /formatTournamentHorseCount\s*\(\s*tournament\s*\)/);
+    assert.match(sectionsSrc, /formatPlayerCount\s*\(\s*tournament\s*\)/);
     assert.doesNotMatch(
         sectionsSrc,
         /exactDiamonds\(tournament\.horsesEntered\)\}\s*\/\s*\$\{exactDiamonds\(tournament\.horseTarget\)/,

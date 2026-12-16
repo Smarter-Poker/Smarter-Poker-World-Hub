@@ -420,7 +420,7 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         <TriviaErrorBoundary pageName="Head To Head Trivia">
             <SEOHead
                 title="Head To Head Poker Trivia"
-                description="Play Server-Graded Head To Head Poker Trivia With A Server-Quoted Diamond Stake, Human-First Matchmaking, Shared Questions And A Durable Settlement Record."
+                description="Play Server-Graded Head To Head Poker Trivia With A Server-Quoted Diamond Stake, Live Matchmaking, Shared Questions And A Durable Settlement Record."
                 canonical="/hub/trivia/pvp"
                 ogImage="https://smarter.poker/api/og/tool-card?tool=trivia&badge=1V1+PVP+BATTLE&title=Head+To+Head+Poker+Trivia&subtitle=Server-Quoted+Diamond+Stakes+%7C+Live+Elo+Ratings"
             />

@@ -82,9 +82,9 @@ test('leaderboard exposes compatible solo boards and stable official tournament 
   assert.match(source, /Previous/);
   assert.match(source, /Next/);
   assert.match(source, /\/api\/trivia\/nightly\/results/);
-  assert.match(source, /kind=human/);
-  assert.match(source, /Humans/);
-  assert.match(source, /All Entrants/);
+  assert.doesNotMatch(source, /kind=human|kind=horse|entrantScope/);
+  assert.doesNotMatch(source, /Humans|House Players/);
+  assert.match(source, /All Players/);
   assert.match(source, /results\.settled === true/);
   assert.match(source, /Pending Settlement/);
   assert.match(source, /entry\?\.payout === null/);

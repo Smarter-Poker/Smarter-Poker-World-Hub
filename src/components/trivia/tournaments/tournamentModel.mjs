@@ -155,7 +155,7 @@ export function participantLabel(participant, fallback = 'Player') {
     // Dan, 2026-12-02: an opponent is never named or labelled "Horse". A house
     // player shows under its own display name like every other entrant.
     if (participant.participantKind === 'horse') {
-        return name && !/horse/i.test(name) ? name : 'House Player';
+        return name && !/horse|^house player$/i.test(name) ? name : fallback;
     }
     return name && !/\bsmarter horse\b/i.test(name) ? name : fallback;
 }
@@ -337,7 +337,7 @@ export function registrationAction(tournament, myRun, nowMs) {
             ? { kind: 'enter', free: true, seatTicket: true, label: 'Enter Free: Your Daily Seat Ticket' }
             : { kind: 'enter', label: `Enter For ${exactDiamonds(tournament.entryFee)} Diamonds` };
     }
-    if (state === 'full') return { kind: 'none', label: 'Human Field Full' };
+    if (state === 'full') return { kind: 'none', label: 'Registration Full' };
     if (state === 'not-open') return { kind: 'none', label: 'Registration Not Open' };
     return { kind: 'none', label: 'Registration Closed' };
 }
@@ -815,23 +815,7 @@ export function tournamentConnectedPollDelay({
     return Math.max(base * 2, 15_000);
 }
 
-/**
- * Formats the house-player count in the Event Ledger.
- * Before start time, horses ramp toward `horseTarget` while leaving open seats
- * for humans (`entered / target`). Once full-bracket fill admits horses past
- * `horseTarget` (or once registration closes), displays the exact entered count
- * so the UI never prints an overflow ratio like `256 / 97`.
- */
-export function formatTournamentHorseCount(tournament) {
-    const entered = Math.max(0, Number(tournament?.horsesEntered) || 0);
-    const target = Math.max(0, Number(tournament?.horseTarget) || 0);
-    const state = String(tournament?.state || '').toLowerCase();
-    const isPreStart = state === 'registration' || state === 'scheduled' || state === 'upcoming';
-    if (isPreStart && target > 0 && entered <= target) {
-        return `${exactDiamonds(entered)} / ${exactDiamonds(target)}`;
-    }
-    return exactDiamonds(entered);
-}
+export { formatPlayerCount } from '../../../lib/trivia/competitiveLobbyModel.mjs';
 
 /**
  * Prize pool rows for the Event Ledger. The server owns both numbers

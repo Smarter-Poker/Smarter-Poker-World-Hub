@@ -222,7 +222,7 @@ export function summarySchema(page, entry) {
           name: 'Is The Nightly Poker Trivia Bracket Always Full?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Any seat a member does not take is filled by a Smarter.Poker house player, an AI competitor run by the site, so every 8 PM CT Nightly runs on time with a full bracket. The Event Ledger shows how many house players are in each field.',
+            text: 'Yes. Smarter.Poker may seat AI opponents to fill the bracket. The Event Ledger shows the total number of players.',
           },
         },
       ],

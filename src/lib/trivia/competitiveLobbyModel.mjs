@@ -111,21 +111,11 @@ export function getLobbyPrizePoolDisplay(tournament) {
     };
 }
 
-/**
- * Formats the lobby House Players count so an unopened field shows its
- * server-published target (e.g. "0 / 112 Target") rather than a bare "0".
- */
-export function formatLobbyHorseMetric(tournament) {
-    if (!tournament || !Number.isInteger(tournament.horsesEntered)) return 'Pending';
-    if (
-        tournament.horsesEntered === 0
-        && Number.isInteger(tournament.horseTarget)
-        && tournament.horseTarget > 0
-        && ['scheduled', 'registration'].includes(tournament.state)
-    ) {
-        return `0 / ${tournament.horseTarget.toLocaleString('en-US')} Target`;
-    }
-    return tournament.horsesEntered.toLocaleString('en-US');
+// Only confirmed entries belong in the field. Targets and projections are not players.
+export function formatPlayerCount(tournament) {
+    const counts = [tournament?.humansEntered, tournament?.horsesEntered];
+    if (!counts.every(value => Number.isSafeInteger(value) && value >= 0)) return 'Pending';
+    return (counts[0] + counts[1]).toLocaleString('en-US');
 }
 
 export function sanitizeNightlySchedule(raw) {

@@ -59,7 +59,7 @@ test('an opponent shows under its own name and is never labelled Horse', () => {
     assert.equal(participantLabel({ displayName: 'RiverKing', participantKind: 'human' }), 'RiverKing');
     for (const name of ['Smarter Horse', 'Horse 014', 'smarter horse', '']) {
         const label = participantLabel({ displayName: name, participantKind: 'horse' });
-        assert.equal(label, 'House Player');
+        assert.equal(label, 'Player');
         assert.doesNotMatch(label, /horse/i);
     }
     assert.doesNotMatch(participantLabel({ displayName: 'Smarter Horse', participantKind: 'human' }, 'Opponent'), /horse/i);

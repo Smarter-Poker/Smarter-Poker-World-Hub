@@ -27,7 +27,7 @@ import {
     findMyBracketFocus,
     formatCountdown,
     formatTieBreakReason,
-    formatTournamentHorseCount,
+    formatPlayerCount,
     formatTournamentSupportReceipt,
     participantLabel,
     prizePoolRows,
@@ -69,7 +69,7 @@ function stateLabel(state) {
         'no-event': 'No Event',
         'not-open': 'Registration Not Open',
         open: 'Registration Open',
-        full: 'Human Field Full',
+        full: 'Registration Full',
         closed: 'Registration Closed',
         entered: 'Entered',
         countdown: 'Round Countdown',
@@ -229,8 +229,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                     { label: 'Entry', value: `${exactDiamonds(tournament.entryFee)} Diamonds` },
                     { label: 'Rake', value: `${exactDiamonds(tournament.rakePerEntry)} Diamond${Number(tournament.rakePerEntry) === 1 ? '' : 's'}` },
                     ...prizePoolRows(tournament),
-                    { label: 'Human Field', value: exactDiamonds(tournament.humansEntered) },
-                    { label: 'House Players', value: formatTournamentHorseCount(tournament), ink: 'blue' },
+                    { label: 'Players', value: formatPlayerCount(tournament), ink: 'blue' },
                     { label: 'Capacity', value: exactDiamonds(tournament.bracketCapacity) },
                     { label: 'Rules', value: tournament.rulesVersionId, wrap: true, preserveCase: true },
                     { label: 'Questions Per Round', value: exactDiamonds(format.questionsPerRound) },
@@ -370,7 +369,7 @@ export function TournamentEventLedger({ tournament, summary, nowMs, onReminder, 
                 <summary>How The Bracket Decides</summary>
                 <p>More Correct Answers, Then Lower Total Answer Time, Then Earlier Completion, Then Better Seed.</p>
                 <p>No-Shows Score Zero With Maximum Time. A Double No-Show Advances The Better Seed.</p>
-                <p>Byes Go To The Top Seeds. Open Seats Are Filled By Smarter.Poker House Players, Counted In The Event Ledger.</p>
+                <p>Byes Go To The Top Seeds. All Players Count Toward The Field. AI Opponents May Participate.</p>
             </details>
         </section>
     );
@@ -403,7 +402,7 @@ function OpponentProgressPulse({ pulse, compact = false }) {
         >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span className="tc-label" style={{ color: '#bdd0e2' }}>
-                    Opponent Pulse: <strong className={pulse.isHorse ? 'tc-ink--blue' : 'tc-ink--silver'} data-preserve-case="true">{pulse.opponentName}</strong>
+                    Opponent Pulse: <strong className="tc-ink--silver" data-preserve-case="true">{pulse.opponentName}</strong>
                 </span>
                 <span className={`tc-ink--${pulse.tone}`} style={{ fontSize: '0.84rem', fontWeight: 700 }}>
                     {pulse.statusLabel} ({exactDiamonds(pulse.answered)} / {exactDiamonds(pulse.questionCount)} Answered)
@@ -748,7 +747,7 @@ export function TournamentMyRun({
                             myRun.entrant?.seed ? { label: 'Seed', value: exactDiamonds(myRun.entrant.seed) } : null,
                             myRun.entrant?.rank ? { label: 'Rank', value: exactDiamonds(myRun.entrant.rank), ink: 'blue' } : null,
                             current?.roundNumber ? { label: 'Round', value: exactDiamonds(current.roundNumber) } : null,
-                            opponent ? { label: 'Opponent', value: participantLabel(opponent), wrap: true, ink: opponent.participantKind === 'horse' ? 'blue' : undefined } : null,
+                            opponent ? { label: 'Opponent', value: participantLabel(opponent), wrap: true } : null,
                             current?.seat ? { label: 'Answered', value: exactDiamonds(current.seat.answered) } : null,
                             opens !== null && opens > 0 ? { label: 'Round Opens In', value: formatCountdown(opens), ink: 'blue' } : null,
                             deadline !== null ? { label: 'Server Deadline', value: formatCountdown(deadline), ink: deadline <= 30 ? 'red' : 'blue' } : null,
@@ -842,7 +841,7 @@ function Seat({ seat, winnerEntrantId }) {
     if (!seat) return <span className="tt-bracket-seat tc-ink--muted">Open Seat</span>;
     const winner = winnerEntrantId && winnerEntrantId === seat.entrantId;
     return (
-        <span className={`tt-bracket-seat ${winner ? 'tc-ink--green' : seat.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}`}>
+        <span className={`tt-bracket-seat ${winner ? 'tc-ink--green' : 'tc-ink--silver'}`}>
             <strong>{participantLabel(seat)}</strong>
             <small>{seat.state === 'bye' ? 'Bye' : `${exactDiamonds(seat.answered)} Answered`}</small>
             {seat.correct !== null && seat.correct !== undefined ? <small>{exactDiamonds(seat.correct)} Correct</small> : null}
@@ -1013,7 +1012,7 @@ export function TournamentBracketViewport({
     );
 }
 
-export function TournamentFieldList({ field, loading, error, query, kind, onQuery, onKind, onSearch, onPage, onRetry }) {
+export function TournamentFieldList({ field, loading, error, query, onQuery, onSearch, onPage, onRetry }) {
     const offset = Number(field?.offset || 0);
     const limit = Number(field?.limit || 50);
     const total = Number(field?.total || 0);
@@ -1022,18 +1021,17 @@ export function TournamentFieldList({ field, loading, error, query, kind, onQuer
             <div className="tt-section-head"><h2 id="tt-field-title" className="tc-label">Searchable Field</h2><span className="tc-ink--muted">{exactDiamonds(total)} Players</span></div>
             <form className="tt-field-search" onSubmit={event => { event.preventDefault(); onSearch(); }}>
                 <label className="tt-search"><span>Player Name</span><input value={query} onChange={event => onQuery(event.target.value)} placeholder="Search The Field" /></label>
-                <label className="tt-search"><span>Player Type</span><select value={kind} onChange={event => onKind(event.target.value)}><option value="">Everyone</option><option value="human">Humans</option><option value="horse">House Players</option></select></label>
                 <TriviaGlassAction label="Search Field" disabled={loading} onClick={onSearch} />
             </form>
             {loading ? <TournamentStateBanner title="Loading Field" message="Reading The Server Roster." tone="muted" /> : null}
             {error ? <TournamentStateBanner title="Field Unavailable" message={error} tone="red" role="alert" action={{ label: 'Retry Field', onClick: onRetry }} /> : null}
-            {!loading && !error && (field?.items || []).length === 0 ? <TournamentStateBanner title="No Players Found" message="Try A Different Name Or Player Type." tone="muted" /> : null}
+            {!loading && !error && (field?.items || []).length === 0 ? <TournamentStateBanner title="No Players Found" message="Try A Different Name." tone="muted" /> : null}
             {!loading && !error && (field?.items || []).length > 0 ? (
                 <div className="tt-field-scroll" tabIndex={0} role="region" aria-label="Paged Tournament Field">
                     <ol className="tt-field-list" start={offset + 1}>
                         {field.items.map(item => (
                             <li key={item.entrantId}>
-                                <span className={item.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}>{participantLabel(item)}</span>
+                                <span className="tc-ink--silver">{participantLabel(item)}</span>
                                 <span>{item.seed ? `Seed ${exactDiamonds(item.seed)}` : 'Awaiting Seed'}</span>
                                 <strong className={item.status === 'eliminated' ? 'tc-ink--red' : item.status === 'champion' ? 'tc-ink--blue' : 'tc-ink--green'}>{toTitleCase(item.status)}</strong>
                             </li>
@@ -1068,7 +1066,7 @@ export function TournamentResults({ results, summary, loading, error, onPage, on
             ) : null}
             {!loading && !error && (results?.items || []).length > 0 ? (
                 <ol className="tt-results-list" start={offset + 1}>
-                    {results.items.map((item, idx) => <li key={`${item.entrantId || item.rank}-${idx}`}><strong>#{exactDiamonds(item.rank)}</strong><span className={item.participantKind === 'horse' ? 'tc-ink--blue' : 'tc-ink--silver'}>{participantLabel(item)}</span><span>{exactDiamonds(item.score)} Correct</span><span className="tc-ink--green">{exactDiamonds(item.payout)} Diamonds</span></li>)}
+                    {results.items.map((item, idx) => <li key={`${item.entrantId || item.rank}-${idx}`}><strong>#{exactDiamonds(item.rank)}</strong><span className="tc-ink--silver">{participantLabel(item)}</span><span>{exactDiamonds(item.score)} Correct</span><span className="tc-ink--green">{exactDiamonds(item.payout)} Diamonds</span></li>)}
                 </ol>
             ) : null}
             {total > limit ? <div className="tt-pager" aria-label="Result Pages"><TriviaGlassAction label="Previous Results" disabled={offset <= 0 || loading} onClick={() => onPage(Math.max(0, offset - limit))} /><span>{exactDiamonds(offset + 1)} To {exactDiamonds(Math.min(total, offset + limit))} Of {exactDiamonds(total)}</span><TriviaGlassAction label="Next Results" disabled={offset + limit >= total || loading} onClick={() => onPage(offset + limit)} /></div> : null}
