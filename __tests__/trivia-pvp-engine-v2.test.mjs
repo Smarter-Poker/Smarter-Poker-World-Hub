@@ -390,3 +390,26 @@ test('a named seat survives match, settlement and history without exposing priva
     assert.equal(bad.opponent.opponentKey, null);
     assert.equal(bad.opponent.avatarUrl, null);
 });
+
+test('offline choice qualification cannot use answer keys, silently guess or certify play', async () => {
+    const { assessChoiceCoverage, sampleBlindChoices } = await import('../scripts/trivia/pvp-choice-qualification.mjs');
+    const coverage = read('scripts/trivia/pvp-choice-coverage.sql');
+    assert.match(coverage, /trivia_p3_candidates_v1\('pvp.standard\/roster@1'/);
+    assert.match(coverage, /count\(DISTINCT s.user_id\)/);
+    assert.match(coverage, /v.independent >= 5/);
+    assert.doesNotMatch(coverage, /correct_index|is_correct|stake_amount|winner_id/i);
+    // Upper bound observed 2026-12-16 UTC, before removing either participant.
+    assert.equal(assessChoiceCoverage({ candidates: 11804, supported: 5, roster_size: 20 }), 'insufficient_for_one_roster');
+    assert.equal(assessChoiceCoverage({ candidates: 21, supported: 20, roster_size: 20 }), 'incomplete_pool');
+    assert.equal(assessChoiceCoverage({ candidates: 20, supported: 20, roster_size: 20 }), 'requires_independent_calibration');
+    assert.throws(() => assessChoiceCoverage({ candidates: 5, supported: 6, roster_size: 20 }), /invalid_coverage/);
+    assert.deepEqual(sampleBlindChoices([[0, 5], [2, 0, 3], [1, 2, 2, 0]], [0, 0.4, 0.999]), [1, 2, 2]);
+    const sampled = Array.from({ length: 100 }, (_, i) => sampleBlindChoices([[0, 2, 1, 2]], [i / 100])[0]);
+    assert.deepEqual([0, 1, 2, 3].map((n) => sampled.filter((x) => x === n).length), [0, 40, 20, 40]);
+    assert.throws(() => sampleBlindChoices([[0, 5], [2, 2]], [0, 0]), /insufficient_ballots/);
+    assert.throws(() => sampleBlindChoices([Object.assign([1, 4], { correctIndex: 1 })], [0]), /invalid_ballots/);
+    for (const row of [[1, -1, 5], [1.5, 4], [5], { counts: [1, 4], stake: 50 }]) {
+        assert.throws(() => sampleBlindChoices([row], [0]), /invalid_ballots/);
+    }
+    assert.throws(() => sampleBlindChoices([[1, 4]], [1]), /invalid_ballots/);
+});
