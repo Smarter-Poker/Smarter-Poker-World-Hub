@@ -112,3 +112,17 @@ test('casino table games filed as cash games stay out of the poker feed, sitemap
     const CATALOG = readFileSync(new URL('../pages/api/video-library/catalog.js', import.meta.url), 'utf8');
     assert.match(CATALOG, /!isCasinoGameFiledAsPoker\(video\)/);
 });
+
+test('retired watch URLs never displace live cards in public lists', async () => {
+    const { RETIRED_VIDEO_WATCH_IDS } = await import('../src/config/retiredVideoWatchRedirects.js');
+    const live = { videoId: 'dR3e6lqWLFM', type: 'tournament', source: 'WSOP', title: 'WSOP Main Event Highlights' };
+    assert.equal(isCuratedFeedVideo(live), true);
+    for (const id of ['kRNfxbSKmf0', 'ng-MTMw8uv4']) assert.ok(RETIRED_VIDEO_WATCH_IDS.includes(id));
+    for (const id of RETIRED_VIDEO_WATCH_IDS) {
+        for (const key of ['videoId', 'youtube_video_id', 'id']) {
+            const retired = { ...live, videoId: undefined, [key]: id };
+            assert.equal(isCuratedFeedVideo(retired), false, id);
+            assert.deepEqual(dedupeVideos([retired, live]), [live]);
+        }
+    }
+});

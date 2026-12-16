@@ -14,6 +14,15 @@
  * what the default feed shows and how a title is written on screen.
  */
 
+import { RETIRED_VIDEO_WATCH_IDS } from '../config/retiredVideoWatchRedirects.js';
+
+// A verified embed can still have a permanently redirected watch URL.
+// Exclude it before pagination or duplicate selection consumes a live slot.
+const retiredWatchIds = new Set(RETIRED_VIDEO_WATCH_IDS);
+function hasRetiredWatchPath(video) {
+    return retiredWatchIds.has(video?.videoId || video?.youtube_video_id || video?.id);
+}
+
 /** "All Videos" shows poker only. Sports and slots appear on their own chips. */
 export const VIDEO_LIBRARY_POKER_TYPES = Object.freeze(['cash', 'tournament']);
 
@@ -137,6 +146,7 @@ export function videoDuplicateKey(video) {
 /** Keeps the first row of each duplicate group, preserving order. */
 export function dedupeVideos(list, seenKeys = new Set()) {
     return (Array.isArray(list) ? list : []).filter(video => {
+        if (hasRetiredWatchPath(video)) return false;
         const key = videoDuplicateKey(video);
         if (!key) return true;
         if (seenKeys.has(key)) return false;
@@ -204,7 +214,8 @@ export function isCasinoGameFiledAsPoker(video) {
 
 /** Every feed rule in one call: readable title, mixed-content channel rule, poker rows that are poker. */
 export function isCuratedFeedVideo(video) {
-    return isDisplayableVideoTitle(video?.rawTitle ?? video?.title)
+    return !hasRetiredWatchPath(video)
+        && isDisplayableVideoTitle(video?.rawTitle ?? video?.title)
         && isMixedContentAllowed(video)
         && !isCasinoGameFiledAsPoker(video);
 }
