@@ -8,7 +8,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 // ●● Lazy Supabase getter (SSG-safe) ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
@@ -57,18 +57,22 @@ export default async function handler(req, res) {
 
           try {
               // Parallel fetch: definitions and user achievements are independent
-              const [definitionResult, historicalResult] = await Promise.all([
-                  supabase
-                      .from('training_achievement_definitions')
-                      .select('id, category, name, description, icon_url, threshold, reward_diamonds, created_at, evidence')
-                      .order('category', { ascending: true })
-                      .limit(100),
-                  supabase
-                      .from('training_user_achievements')
-                      .select('achievement_id, unlocked_at, progress')
-                      .eq('user_id', userId)
-                      .limit(100)
-              ]);
+              const [definitionResult, historicalResult] = await withTrainingQueryTimeout(
+                  Promise.all([
+                      supabase
+                          .from('training_achievement_definitions')
+                          .select('id, category, name, description, icon_url, threshold, reward_diamonds, created_at, evidence')
+                          .order('category', { ascending: true })
+                          .limit(100),
+                      supabase
+                          .from('training_user_achievements')
+                          .select('achievement_id, unlocked_at, progress')
+                          .eq('user_id', userId)
+                          .limit(100)
+                  ]),
+                  6_500,
+                  'TRAINING_ACHIEVEMENTS_TIMEOUT',
+              );
               if (definitionResult.error) throw definitionResult.error;
               if (historicalResult.error) throw historicalResult.error;
 
@@ -113,11 +117,15 @@ export default async function handler(req, res) {
               });
 
           } catch (error) {
+              if (error?.code === 'TRAINING_ACHIEVEMENTS_TIMEOUT') {
+                  return res.status(503).json({ success: false, code: 'TRAINING_ACHIEVEMENTS_TIMEOUT', error: 'Training achievements timed out. Please retry.' });
+              }
               console.warn('[Achievements] Error:', error.message);
               return res.status(500).json({ success: false, error: 'Failed to fetch achievements' });
           }
       }
 
+      res.setHeader('Allow', 'GET');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
 
   } catch (err) {

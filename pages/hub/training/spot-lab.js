@@ -197,6 +197,7 @@ export default function SpotLabPage() {
   const [rangeIoNotice, setRangeIoNotice] = useState('');
   const [multiStreetSimOpen, setMultiStreetSimOpen] = useState(false);
   const [hoveredPaintClass, setHoveredPaintClass] = useState(null);
+  const [handSearchInput, setHandSearchInput] = useState('');
   const [runoutTextureFilter, setRunoutTextureFilter] = useState('all');
   const [savedRanges, setSavedRanges] = useState([]);
   const [savedRangeSignedOut, setSavedRangeSignedOut] = useState(false);
@@ -985,13 +986,68 @@ export default function SpotLabPage() {
             </p>
           </section>
 
-          {/* 13x13 Suit-Combo Hover Popover Detail Card */}
+          {/* 13x13 Suit-Combo Hover Popover Detail Card + Wave X Hand-Class Search */}
           <section
             className={`sd-panel ${at.panel}`}
             data-spot-lab-combo-popover="true"
             aria-live="polite"
-            style={{ padding: '10px 14px' }}
+            style={{ padding: '10px 14px', display: 'grid', gap: 8 }}
           >
+            <div
+              data-spot-lab-hand-search="true"
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const raw = String(handSearchInput || '').trim().toUpperCase();
+                  const norm = raw.length === 3 ? `${raw.slice(0, 2)}${raw[2].toLowerCase()}` : raw;
+                  if (/^(?:[AKQJT98765432]{2}|[AKQJT98765432]{2}[so])$/.test(norm)) {
+                    setHoveredDiffClass(norm);
+                    setHoveredPaintClass(norm);
+                  }
+                }}
+                style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <input
+                  type="text"
+                  value={handSearchInput}
+                  onChange={(e) => setHandSearchInput(e.target.value.slice(0, 4))}
+                  placeholder="Jump To Hand (AKs, QQ, 76s)"
+                  aria-label="Jump To Hand Class"
+                  style={{
+                    minHeight: 32,
+                    width: 190,
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    background: 'rgba(6, 18, 32, 0.85)',
+                    color: '#f8fafc',
+                    fontSize: 12,
+                  }}
+                />
+                <button type="submit" className="sd-button" style={{ fontSize: 12, padding: '4px 10px' }}>
+                  Inspect
+                </button>
+              </form>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                {['AA', 'AKs', 'QQ', 'JTs', '76s', 'A5s'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="sd-button"
+                    onClick={() => {
+                      setHandSearchInput(preset);
+                      setHoveredDiffClass(preset);
+                      setHoveredPaintClass(preset);
+                    }}
+                    style={{ fontSize: 12, padding: '3px 8px' }}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
             {activeComboPopover ? (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <div style={{ display: 'grid', gap: 2 }}>

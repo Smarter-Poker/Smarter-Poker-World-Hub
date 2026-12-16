@@ -9,7 +9,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { getAllHands, VALID_POSITIONS, withTiming } from '../../../src/utils/trainingApiUtils';
+import { getAllHands, VALID_POSITIONS, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 export const config = {
@@ -141,14 +141,18 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const limit = Math.min(100, Math.max(1, Number.parseInt(req.query?.limit, 10) || 50));
-      const { data: rows, error } = await supabase
-        .from('training_tool_records')
-        .select('id, record_key, data, created_at, updated_at')
-        .eq('user_id', user.id)
-        .eq('tool_id', TOOL_ID)
-        .eq('record_type', RECORD_TYPE)
-        .order('updated_at', { ascending: false })
-        .limit(limit);
+      const { data: rows, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('training_tool_records')
+          .select('id, record_key, data, created_at, updated_at')
+          .eq('user_id', user.id)
+          .eq('tool_id', TOOL_ID)
+          .eq('record_type', RECORD_TYPE)
+          .order('updated_at', { ascending: false })
+          .limit(limit),
+        6_500,
+        'TRAINING_RANGE_LIBRARY_TIMEOUT',
+      );
 
       if (error) {
         console.warn('[RangeLibrary] List failed:', error.message);
@@ -256,6 +260,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ success: true, deletedKey: recordKey });
   } catch (err) {
+    if (err?.code === 'TRAINING_RANGE_LIBRARY_TIMEOUT') {
+      return res.status(503).json({ success: false, code: 'TRAINING_RANGE_LIBRARY_TIMEOUT', error: 'Saved range library timed out. Please retry.' });
+    }
     try { reportApiError(err, req); } catch (_reportErr) {
       console.warn('[RangeLibrary] Error reporting failed:', _reportErr?.message || _reportErr);
     }

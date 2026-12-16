@@ -9,7 +9,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeUserPreferences } from '../../../src/lib/training/wave16Core.mjs';
 
@@ -66,14 +66,18 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      const { data: row, error } = await supabase
-        .from('training_tool_records')
-        .select('id, data, updated_at')
-        .eq('user_id', user.id)
-        .eq('tool_id', TOOL_ID)
-        .eq('record_type', RECORD_TYPE)
-        .eq('record_key', RECORD_KEY)
-        .maybeSingle();
+      const { data: row, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('training_tool_records')
+          .select('id, data, updated_at')
+          .eq('user_id', user.id)
+          .eq('tool_id', TOOL_ID)
+          .eq('record_type', RECORD_TYPE)
+          .eq('record_key', RECORD_KEY)
+          .maybeSingle(),
+        6_500,
+        'TRAINING_PREFERENCES_TIMEOUT',
+      );
 
       if (error) {
         console.warn('[TrainingPreferences] Read failed:', error.message);
@@ -104,14 +108,18 @@ export default async function handler(req, res) {
       return res.status(413).json({ success: false, error: 'Preferences payload exceeds 8KB limit' });
     }
 
-    const { data: existingRow, error: existingError } = await supabase
-      .from('training_tool_records')
-      .select('id, data')
-      .eq('user_id', user.id)
-      .eq('tool_id', TOOL_ID)
-      .eq('record_type', RECORD_TYPE)
-      .eq('record_key', RECORD_KEY)
-      .maybeSingle();
+    const { data: existingRow, error: existingError } = await withTrainingQueryTimeout(
+      supabase
+        .from('training_tool_records')
+        .select('id, data')
+        .eq('user_id', user.id)
+        .eq('tool_id', TOOL_ID)
+        .eq('record_type', RECORD_TYPE)
+        .eq('record_key', RECORD_KEY)
+        .maybeSingle(),
+      6_500,
+      'TRAINING_PREFERENCES_TIMEOUT',
+    );
 
     if (existingError) {
       console.warn('[TrainingPreferences] Pre-merge read failed:', existingError.message);
@@ -144,21 +152,25 @@ export default async function handler(req, res) {
     const preferences = normalizeUserPreferences(mergedRaw);
     const now = new Date().toISOString();
 
-    const { data: saved, error: upsertError } = await supabase
-      .from('training_tool_records')
-      .upsert(
-        {
-          user_id: user.id,
-          tool_id: TOOL_ID,
-          record_type: RECORD_TYPE,
-          record_key: RECORD_KEY,
-          data: preferences,
-          updated_at: now,
-        },
-        { onConflict: 'user_id,tool_id,record_key' },
-      )
-      .select('id, data, updated_at')
-      .maybeSingle();
+    const { data: saved, error: upsertError } = await withTrainingQueryTimeout(
+      supabase
+        .from('training_tool_records')
+        .upsert(
+          {
+            user_id: user.id,
+            tool_id: TOOL_ID,
+            record_type: RECORD_TYPE,
+            record_key: RECORD_KEY,
+            data: preferences,
+            updated_at: now,
+          },
+          { onConflict: 'user_id,tool_id,record_key' },
+        )
+        .select('id, data, updated_at')
+        .maybeSingle(),
+      6_500,
+      'TRAINING_PREFERENCES_TIMEOUT',
+    );
 
     if (upsertError) {
       console.warn('[TrainingPreferences] Write failed:', upsertError.message);
@@ -171,6 +183,9 @@ export default async function handler(req, res) {
       updatedAt: saved?.updated_at || now,
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_PREFERENCES_TIMEOUT') {
+      return res.status(503).json({ success: false, code: 'TRAINING_PREFERENCES_TIMEOUT', error: 'Training preferences timed out. Please retry.' });
+    }
     try { reportApiError(err, req); } catch (_reportErr) {
       console.warn('[TrainingPreferences] Error reporting failed:', _reportErr?.message || _reportErr);
     }
