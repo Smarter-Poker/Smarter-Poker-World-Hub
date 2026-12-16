@@ -189,7 +189,7 @@ const IQ_FAQS = [
 
 export default function PokerIqTestPage() {
   const router = useRouter();
-  const [answers, setAnswers] = useState(() => IQ_QUESTIONS.map(() => 0));
+  const [answers, setAnswers] = useState(() => IQ_QUESTIONS.map(() => null));
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
 
@@ -218,41 +218,46 @@ export default function PokerIqTestPage() {
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
-    ans: answers.join(','),
-    score: answers.filter((a, i) => a === IQ_QUESTIONS[i]?.correctIdx).length,
+    ans: answers.every((a) => a !== null) ? answers.join(',') : '',
+    score: answers.filter((a, i) => a !== null && a === IQ_QUESTIONS[i]?.correctIdx).length,
   });
 
   const diagnosis = useMemo(() => {
     let correctCount = 0;
+    let answeredCount = 0;
     const domainResults = IQ_QUESTIONS.map((q, idx) => {
-      const isCorrect = answers[idx] === q.correctIdx;
+      const isAnswered = answers[idx] !== null;
+      if (isAnswered) answeredCount += 1;
+      const isCorrect = isAnswered && answers[idx] === q.correctIdx;
       if (isCorrect) correctCount += 1;
       return {
         ...q,
         chosenIdx: answers[idx],
+        isAnswered,
         isCorrect,
       };
     });
 
     const iqScore = 100 + correctCount * 10;
-    let tierLabel = '100-120 Recreational';
+    let tierLabel = answeredCount === 0 ? 'Select Answers To Calculate IQ' : '100-120 Recreational';
     let tierColor = '#94a3b8';
 
-    if (iqScore >= 180) {
+    if (answeredCount > 0 && iqScore >= 180) {
       tierLabel = '180-200 Solver Master';
       tierColor = '#34d399';
-    } else if (iqScore >= 150) {
+    } else if (answeredCount > 0 && iqScore >= 150) {
       tierLabel = '150-175 Club Crusher';
       tierColor = '#25c8ff';
-    } else if (iqScore >= 125) {
+    } else if (answeredCount > 0 && iqScore >= 125) {
       tierLabel = '125-145 Studying Reg';
       tierColor = '#38bdf8';
     }
 
-    const missedQuestions = domainResults.filter((r) => !r.isCorrect);
+    const missedQuestions = domainResults.filter((r) => r.isAnswered && !r.isCorrect);
 
     return {
       correctCount,
+      answeredCount,
       iqScore,
       tierLabel,
       tierColor,
@@ -492,8 +497,12 @@ export default function PokerIqTestPage() {
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#25c8ff', textTransform: 'uppercase' }}>
                     Question #{qIdx + 1}: {item.domain}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: item.isCorrect ? '#34d399' : '#f87171' }}>
-                    {item.isCorrect ? 'Correct (+10 IQ)' : 'Missed Domain - Review Solver Below'}
+                  <span style={{ fontSize: 12, fontWeight: 700, color: !item.isAnswered ? '#94a3b8' : item.isCorrect ? '#34d399' : '#f87171' }}>
+                    {!item.isAnswered
+                      ? 'Select An Option Below'
+                      : item.isCorrect
+                        ? 'Correct (+10 IQ)'
+                        : 'Missed Domain - Review Solver Below'}
                   </span>
                 </div>
 
@@ -508,9 +517,11 @@ export default function PokerIqTestPage() {
                       <button
                         key={opt}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => handleSelectOption(qIdx, optIdx)}
                         style={{
                           textAlign: 'left',
+                          minHeight: 44,
                           padding: '10px 12px',
                           background: selected ? '#101a20' : '#020608',
                           color: selected ? '#25c8ff' : '#cbd5e1',
@@ -527,12 +538,14 @@ export default function PokerIqTestPage() {
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5 }}>
-                  <strong>Solver Proof:</strong> {item.explanation}{' '}
-                  <Link href={item.toolHref} style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
-                    Open {item.toolLabel}
-                  </Link>
-                </div>
+                {item.isAnswered && (
+                  <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5 }}>
+                    <strong>Solver Proof:</strong> {item.explanation}{' '}
+                    <Link href={item.toolHref} style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+                      Open {item.toolLabel}
+                    </Link>
+                  </div>
+                )}
               </div>
             ))}
           </div>

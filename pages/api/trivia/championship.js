@@ -122,7 +122,7 @@ async function computeSlotFilteredChampionship(client, { month, slot, includeHor
             byParticipant.set(key, {
                 participantId,
                 participantKind: kind,
-                displayName: row.display_name || (kind === 'horse' ? 'House Player' : 'Player'),
+                displayName: row.display_name || 'Player',
                 latestDate: localDate,
                 points: pts,
                 wins: finalRank === 1 ? 1 : 0,

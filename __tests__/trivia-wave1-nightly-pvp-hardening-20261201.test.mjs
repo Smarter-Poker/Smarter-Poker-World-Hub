@@ -166,7 +166,7 @@ test('N3, N4, N5, N6, N7, N9, N10: Nightly model, sections, spectator banner, an
     const page = read('pages/hub/trivia/tournaments.js');
     assert.match(page, /resolveTournamentTabParam\(tabParam\)/, 'N10: supports all TOURNAMENT_TABS in ?tab=');
     assert.match(page, /if \(selectedAnswer !== null \|\| Boolean\(playError\)\) \{[\s\S]{0,100}void refreshSession\(\);/, 'N4: shot-clock timeout guards unresolved failed answer');
-    assert.match(page, /void loadField\(0, undefined, \{ kind: nextKind \}\);/, 'N6: Player Type select immediately reloads field');
+    assert.doesNotMatch(page, /fieldKind|onKind|effectiveKind/, 'N6: field always includes every player');
     assert.match(page, /resultsSettledReloadedForIdRef\.current !== tournamentId|resultsSettledReloadedForIdRef\.current === tournamentId/, 'N3: settled transition refreshes Results tab');
     assert.match(page, /entryDialogAction === 'refresh'[\s\S]{0,120}Refresh Entry Terms/, 'N10: refresh dialog action wired');
 });

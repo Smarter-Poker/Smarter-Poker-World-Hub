@@ -124,7 +124,7 @@ test('C2: playerLedgerModel computes Nightly career scorecard, unified chronolog
     assert.equal(ledger[0].net, 45);
     assert.equal(ledger[1].kind, 'nightly');
     assert.equal(ledger[1].outcomeLabel, 'Champion (1st)');
-    assert.equal(ledger[4].outcomeLabel, 'Lost Vs House Player');
+    assert.equal(ledger[4].outcomeLabel, 'Lost Vs Player');
 
     const copyText = formatLedgerSummaryForCopy(ledger, career);
     assert.match(copyText, /Nightly Career: 3 Events \| 1 Titles \| 2 Cashes/);

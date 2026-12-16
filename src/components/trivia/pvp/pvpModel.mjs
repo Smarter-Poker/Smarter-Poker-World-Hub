@@ -748,7 +748,7 @@ export function formatPvpSupportReceipt({ match = null, result = null } = {}) {
     if (!result || typeof result !== 'object') return '';
     const opponent = match?.opponent || result?.opponent || null;
     const opponentLabel = isPvpHorseOpponent({ opponent })
-        ? 'House Player'
+        ? 'Player'
         : opponentDisplayName(opponent, 'Player');
     const lines = [
         'Smarter.Poker 1v1 Trivia Receipt',

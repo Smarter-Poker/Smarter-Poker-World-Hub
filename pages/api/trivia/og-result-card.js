@@ -15,7 +15,7 @@ function serviceClient() {
 }
 
 export function resolveOgPlayerLabel(profile) {
-    if (profile?.is_horse === true) return 'House Player';
+    if (profile?.is_horse === true) return 'Player';
     return String(profile?.display_name || profile?.username || 'Smarter.Poker Player').trim() || 'Smarter.Poker Player';
 }
 
@@ -176,7 +176,7 @@ export default async function handler(req, res) {
                 }
 
                 let playerLabel = entry.participant_kind === 'horse'
-                    ? 'House Player'
+                    ? 'Player'
                     : (String(entry.display_name || '').trim() || 'Smarter.Poker Finalist');
                 if (entry.participant_kind !== 'horse' && entry.participant_id) {
                     const { data: profile } = await client

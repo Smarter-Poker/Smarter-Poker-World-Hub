@@ -64,6 +64,7 @@ export default function PreflopRangeMatrixHub({
   markdownPath = '/tools/preflop-ranges.md',
   unlockGateSlot = null,
   ogImageOverride = null,
+  showCitationBox = true,
 }) {
   const [activePos, setActivePos] = useState(initialPosition);
   const [selectedHand, setSelectedHand] = useState(null);
@@ -778,15 +779,17 @@ export default function PreflopRangeMatrixHub({
 
           <FaqSection faqs={faqs} />
 
-          <CitationBacklinkBox
-            title={`GTO Preflop Range Matrix: ${posData.name} (${posData.abbrev})`}
-            canonicalUrl={`https://smarter.poker${canonicalPath}`}
-            badgeType="gto"
-            badgeLabel="100BB 6-Max GTO Matrix"
-            badgeValue={`${posData.abbrev} Preflop Range`}
-            summary={`${posData.desc} 6-Max No Limit Hold'em At 100 Big Blinds Depth.`}
-            slug={`preflop-ranges-${posData.abbrev.toLowerCase()}`}
-          />
+          {showCitationBox && (
+            <CitationBacklinkBox
+              title={`GTO Preflop Range Matrix: ${posData.name} (${posData.abbrev})`}
+              canonicalUrl={`https://smarter.poker${canonicalPath}`}
+              badgeType="gto"
+              badgeLabel="100BB 6-Max GTO Matrix"
+              badgeValue={`${posData.abbrev} Preflop Range`}
+              summary={`${posData.desc} 6-Max No Limit Hold'em At 100 Big Blinds Depth.`}
+              slug={`preflop-ranges-${posData.abbrev.toLowerCase()}`}
+            />
+          )}
 
           <AiPromptLauncher
             title={`GTO Preflop Range Matrix: ${posData.name} (${posData.abbrev})`}

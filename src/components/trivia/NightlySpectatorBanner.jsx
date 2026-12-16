@@ -110,8 +110,7 @@ function SpectatorSeatRow({ seat, winnerEntrantId, isBye, followedKey, onToggleF
     }
 
     const isWinner = Boolean(winnerEntrantId && winnerEntrantId === seat.entrantId);
-    const isHorse = seat.participantKind === 'horse';
-    const nameInk = isWinner ? 'green' : isHorse ? 'blue' : 'silver';
+    const nameInk = isWinner ? 'green' : 'silver';
     const scoreText = seat.state === 'bye'
         ? 'Bye'
         : seat.correct !== null && seat.correct !== undefined

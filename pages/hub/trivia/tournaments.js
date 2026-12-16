@@ -295,7 +295,6 @@ function TournamentPageExperience({ user, authLoading }) {
     const [bracketRound, setBracketRound] = useState(1);
     const [bracketQuery, setBracketQuery] = useState('');
     const [fieldQuery, setFieldQuery] = useState('');
-    const [fieldKind, setFieldKind] = useState('');
     const [loading, setLoading] = useState({ core: false, bracket: true, field: true, results: true, receipt: true, history: true });
     const [errors, setErrors] = useState({ core: '', bracket: '', field: '', results: '', receipt: '', history: '' });
     const [pending, setPending] = useState('');
@@ -486,7 +485,6 @@ function TournamentPageExperience({ user, authLoading }) {
         setBracketRound(1);
         setBracketQuery('');
         setFieldQuery('');
-        setFieldKind('');
         setLoading(current => ({
             ...current,
             core: false,
@@ -721,13 +719,12 @@ function TournamentPageExperience({ user, authLoading }) {
         if (!tournamentId || !online) return;
         const id = tournamentId;
         const effectiveQuery = typeof overrides?.query === 'string' ? overrides.query.trim() : fieldQuery.trim();
-        const effectiveKind = typeof overrides?.kind === 'string' ? overrides.kind : fieldKind;
         const requestLease = requestAuthorityRef.current.begin('field');
         fieldRequestedForIdRef.current = id;
         if (!overrides?.quiet) setLaneLoading('field', true);
         setLaneError('field', '');
         try {
-            const payload = await nightlyRequest('field', { params: { tournamentId: id, offset, limit: FIELD_PAGE_SIZE, q: effectiveQuery, kind: effectiveKind }, signal });
+            const payload = await nightlyRequest('field', { params: { tournamentId: id, offset, limit: FIELD_PAGE_SIZE, q: effectiveQuery }, signal });
             if (tournamentIdRef.current !== id || !requestAuthorityRef.current.isCurrent(requestLease)) return;
             setField(payload);
         } catch (error) {
@@ -741,7 +738,7 @@ function TournamentPageExperience({ user, authLoading }) {
                 setLaneLoading('field', false);
             }
         }
-    }, [fieldKind, fieldQuery, online, setLaneError, setLaneLoading, tournamentId]);
+    }, [fieldQuery, online, setLaneError, setLaneLoading, tournamentId]);
 
     const loadResults = useCallback(async (offset = 0, signal) => {
         if (!tournamentId || !online) return;
@@ -1789,12 +1786,7 @@ function TournamentPageExperience({ user, authLoading }) {
                     loading={loading.field}
                     error={errors.field}
                     query={fieldQuery}
-                    kind={fieldKind}
                     onQuery={setFieldQuery}
-                    onKind={(nextKind) => {
-                        setFieldKind(nextKind);
-                        void loadField(0, undefined, { kind: nextKind });
-                    }}
                     onSearch={() => loadField(0)}
                     onPage={offset => loadField(offset)}
                     onRetry={() => loadField(field?.offset || 0)}

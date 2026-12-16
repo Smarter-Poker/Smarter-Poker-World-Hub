@@ -3,6 +3,7 @@
  * canonical mode registry, entry pricing, availability and recovery contracts.
  */
 
+import { opponentDisplayName } from '../../lib/trivia/opponentLabel.mjs';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -157,10 +158,9 @@ function formatPvpRecoveryCopy(pvp) {
   if (pvp.state === 'searching') title = 'Match Search In Progress';
   else if (pvp.state === 'settling') title = 'Match Settlement In Progress';
   else if (pvp.state === 'result') title = 'Match Result Ready';
-  else if (pvp.match?.opponent?.displayName === 'House Player') title = 'Resume Against House Player';
 
   const stake = pvp.match?.stake ?? pvp.ticket?.stake ?? pvp.result?.stake;
-  const opponent = pvp.match?.opponent?.displayName;
+  const opponent = pvp.match?.opponent ? opponentDisplayName(pvp.match.opponent) : null;
   const details = [
     opponent,
     Number.isInteger(stake) ? `${stake.toLocaleString('en-US')} ${Math.abs(stake) === 1 ? 'Diamond' : 'Diamonds'} Stake` : null,

@@ -23,8 +23,6 @@ function serverQualifierIds(eventStatus) {
 }
 
 export default function MonthlyChampionshipPanel() {
-    // Every player is shown by default. Humans only is an explicit opt-out.
-    const [includeHorses, setIncludeHorses] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [data, setData] = useState(null);
@@ -36,7 +34,7 @@ export default function MonthlyChampionshipPanel() {
         setError('');
         try {
             const response = await authedFetch(
-                `/api/trivia/championship?includeHorses=${includeHorses ? 'true' : 'false'}&limit=50`,
+                `/api/trivia/championship?includeHorses=true&limit=50`,
                 { method: 'GET', cache: 'no-store', signal },
             );
             const payload = await response.json().catch(() => ({}));
@@ -53,7 +51,7 @@ export default function MonthlyChampionshipPanel() {
                 setLoading(false);
             }
         }
-    }, [includeHorses]);
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -125,13 +123,8 @@ export default function MonthlyChampionshipPanel() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span className="tc-ink--silver">
-                    Settled Nightlies: {exactDiamonds(data?.settledTournaments || 0)} | Showing {includeHorses ? 'All Players' : 'Humans Only'}
+                    Settled Nightlies: {exactDiamonds(data?.settledTournaments || 0)} | All Players
                 </span>
-                <TriviaGlassAction
-                    label={includeHorses ? 'Show Humans Only' : 'Show All Players'}
-                    ink={includeHorses ? 'blue' : 'green'}
-                    onClick={() => setIncludeHorses((prev) => !prev)}
-                />
             </div>
 
             {awards.length > 0 ? (

@@ -530,8 +530,7 @@ export default function TrainingAchievements() {
                   variant={user ? 'no-data' : 'locked'}
                   title={user ? 'No Achievements Yet' : 'Sign In Required'}
                   message={user ? 'No Historical Achievement Definitions Are Available In This Category.' : 'Sign In To View Historical Achievement Snapshots.'}
-                  ctaLabel={user ? undefined : 'Sign In'}
-                  ctaHref={user ? undefined : '/auth/login?redirect=/hub/training/achievements'}
+                  cta={user ? undefined : { label: 'Sign In', onClick: () => router.push('/auth/login?redirect=/hub/training/achievements') }}
                   compact
                 />
               )}

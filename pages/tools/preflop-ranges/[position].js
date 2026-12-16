@@ -733,7 +733,7 @@ export default function PositionalPreflopRangeMatrixPage({
           />
           <CitationBacklinkBox
             title={`${pos} GTO Preflop Opening Range`}
-            canonicalPath={canonicalPath}
+            canonicalUrl={`https://smarter.poker${canonicalPath}`}
           />
         </>
       }

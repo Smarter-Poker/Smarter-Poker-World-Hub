@@ -220,26 +220,26 @@ export default function QuickWarmupPage() {
           description="Calibrate Your Poker Decision Speed And Solver Accuracy Before Sitting Down At The Table With A Timed 5-Minute GTO Speed Warmup On Smarter.Poker."
           canonical="/hub/training/quick-warmup"
         />
-        {/* Timer overlay */}
+        {/* Non-overlapping top bar for timer + exit (375px mobile safe) */}
         <div
           className="sd-metric"
           style={{
-            position: 'fixed',
-            top: 12,
-            right: 12,
-            zIndex: 100,
-            padding: '8px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            padding: '10px 14px',
+            borderBottom: '1px solid rgba(148,163,184,0.2)',
             background: timeLeft <= 30 ? 'linear-gradient(180deg, #7a1c27, #3a0910)' : 'linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%)',
           }}
         >
           <div
             style={{
-              fontSize: timeLeft === 0 ? 12 : 18,
+              fontSize: timeLeft === 0 ? 13 : 18,
               fontWeight: 800,
               color: timeLeft <= 30 ? '#fff' : '#86daff',
               fontVariantNumeric: 'tabular-nums',
-              maxWidth: timeLeft === 0 ? 170 : 'none',
-              textAlign: 'center',
             }}
             role="status"
             aria-live="polite"

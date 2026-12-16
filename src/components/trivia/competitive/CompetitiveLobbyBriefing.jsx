@@ -1,9 +1,10 @@
+import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import TriviaConsole from '../console/TriviaConsole';
 import {
     deriveCompetitiveLobbyState,
-    formatLobbyHorseMetric,
+    formatPlayerCount,
     getLobbyPrizePoolDisplay,
     getRegistrationLabel,
     getTournamentClock,
@@ -153,9 +154,7 @@ function pvpHeadline(resource, authState, enabled) {
     if (pvp.state === 'searching') return 'Match Search In Progress';
     if (pvp.state === 'settling') return 'Match Settlement In Progress';
     if (pvp.state === 'result') return 'Match Result Ready';
-    return pvp.match?.opponent?.kind === 'horse'
-        ? 'Resume Against House Player'
-        : 'Resume Active Match';
+    return 'Resume Active Match';
 }
 
 function pvpDetail(resource, authState, enabled) {
@@ -174,9 +173,9 @@ function pvpDetail(resource, authState, enabled) {
         return 'Your match was not changed. Retry when the connection is ready.';
     }
     const pvp = resource.data;
-    if (!pvp?.resumeAvailable) return 'No active match. Human opponents are searched before any House Player joins.';
+    if (!pvp?.resumeAvailable) return 'No active match. Start a search to find an opponent.';
     const stake = pvp.match?.stake ?? pvp.ticket?.stake ?? pvp.result?.stake;
-    const opponent = pvp.match?.opponent?.displayName;
+    const opponent = pvp.match?.opponent ? opponentDisplayName(pvp.match.opponent) : null;
     const details = [opponent, Number.isInteger(stake) ? `${stake} Diamond Stake` : null].filter(Boolean);
     return details.length > 0 ? details.join(' / ') : 'Your active match is ready to continue.';
 }
@@ -557,16 +556,12 @@ export default function CompetitiveLobbyBriefing({
                                 <dd>{formatDiamondMetric(featuredTournament?.rakePerEntry)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>Humans</dt>
-                                <dd>{formatMetric(featuredTournament?.humansEntered)}</dd>
+                                <dt>Players</dt>
+                                <dd>{formatPlayerCount(featuredTournament)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
-                                <dt>House Players</dt>
-                                <dd>{formatLobbyHorseMetric(featuredTournament)}</dd>
-                            </div>
-                            <div className={styles.readoutRow}>
-                                <dt>Human Seats Open</dt>
-                                <dd>{formatMetric(featuredTournament?.humanSeatsRemaining)}</dd>
+                                <dt>Capacity</dt>
+                                <dd>{formatMetric(featuredTournament?.bracketCapacity)}</dd>
                             </div>
                             <div className={styles.readoutRow}>
                                 <dt>{prizePoolDisplay.label}</dt>
@@ -607,7 +602,7 @@ export default function CompetitiveLobbyBriefing({
                     eyebrow="1 V 1 Matchmaking"
                     title="Head To Head"
                     titleId="competitive-pvp-title"
-                    subtitle="Human First / House Player Fallback"
+                    subtitle="Head To Head Matchmaking"
                     pill={pvpPill(pvpResource, authState, pvpEnabled)}
                     pillInk={showResume ? 'green' : ['error', 'offline'].includes(overall.key) ? 'red' : 'blue'}
                 >
@@ -630,8 +625,8 @@ export default function CompetitiveLobbyBriefing({
                             <div className={styles.readoutRow}>
                                 <dt>Opponent</dt>
                                 <dd>
-                                    {pvpResource.data?.match?.opponent?.displayName
-                                        || (pvpEnabled ? 'Human Search First' : 'Unavailable')}
+                                    {(pvpResource.data?.match ? opponentDisplayName(pvpResource.data.match.opponent) : null)
+                                        || (pvpEnabled ? 'Find A Match' : 'Unavailable')}
                                 </dd>
                             </div>
                         </dl>

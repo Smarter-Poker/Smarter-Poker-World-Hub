@@ -77,6 +77,7 @@ export default function PreflopRangesEntry() {
 
   return (
     <PreflopRangeMatrixHub
+      showCitationBox={false}
       unlockGateSlot={
         <>
           <div
@@ -138,7 +139,7 @@ export default function PreflopRangesEntry() {
           />
           <CitationBacklinkBox
             title="13x13 GTO Preflop Range Matrix"
-            canonicalPath="/tools/preflop-ranges"
+            canonicalUrl="https://smarter.poker/tools/preflop-ranges"
           />
         </>
       }
