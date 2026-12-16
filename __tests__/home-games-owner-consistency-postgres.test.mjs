@@ -120,10 +120,15 @@ test('pending public membership preserves authoritative owner integrity on Postg
     const clockFile=join(root,'supabase/migrations/20261216213500_home_game_night_room_clock.sql');
     execFileSync(tool('psql'),[...args,'-f',clockFile],{stdio:'pipe'});
     assert.throws(()=>execFileSync(tool('psql'),[...args,'-f',clockFile],{stdio:'pipe'}),/community read or write drift/);
+    const viewerFile = join(root,'supabase/migrations/20261216223000_home_game_directory_viewer.sql');
+    execFileSync(tool('psql'),[...args,'-f',viewerFile],{stdio:'pipe'});
+    assert.throws(()=>execFileSync(tool('psql'),[...args,'-f',viewerFile],{stdio:'pipe'}),/directory drift/);
     const night = (who, action='read', payload={})=>JSON.parse(caller(who,`SELECT hg_night('${group}','${action}','${JSON.stringify(payload)}')`)||'null');
     const directory = who=>JSON.parse(caller(who,`SELECT hg_night_directory(ARRAY['${group}']::uuid[])`));
     assert.throws(()=>query(`SET ROLE anon; SELECT hg_night('${group}')`),/permission denied/);
     assert.equal(night(pending),null);
+    assert.equal(directory(pending)[group].member,false);
+    assert.throws(()=>query("SET ROLE anon; SELECT hg_night_directory('{}')"),/permission denied/);
     assert.throws(()=>night(stranger,'post',{body:'No'}),/MEMBERS_ONLY/);
     query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
     assert.equal(night(pending).people.length,2);
@@ -152,7 +157,9 @@ test('pending public membership preserves authoritative owner integrity on Postg
       INSERT INTO commander_home_game_tables SELECT '${group}',id,'running',now() FROM commander_home_games;
       INSERT INTO commander_home_seat_reservations VALUES ('${pending}','${group}',false,'seated',false);
       INSERT INTO friendships VALUES ('${owner}','${pending}','accepted'),('${stranger}','${pending}','accepted');`);
-    assert.deepEqual(directory(owner)[group],{live:true,friends:1});
+    assert.deepEqual(directory(owner)[group],{live:true,friends:1,member:true});
+    assert.equal(directory(pending)[group].member,true);
+    assert.equal(directory(stranger)[group].member,false);
     assert.equal(directory(stranger)[group].friends,0);
     query(`UPDATE commander_home_groups SET is_private=true; UPDATE commander_home_members SET role='admin' WHERE user_id='${pending}'`);
     assert.deepEqual(directory(stranger),{});
