@@ -779,7 +779,21 @@ export default function TourDetailPage({ seo, stops = [], schemaStops = null, ev
   // Server render, and the hydrating render, take this branch. The summary
   // sits at the foot of the full page below, where it reads as a footer
   // rather than as something wedged above the header.
-  if (!router.isReady) return <>{seoHead}{seoSummary}</>;
+  if (!router.isReady) {
+    return (
+      <>
+        {seoHead}
+        <div style={{ maxWidth: 1000, margin: '0 auto', padding: '12px 16px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="series"
+            label={seo.name || String(code || 'Poker Tour')}
+            redirectPath={seo.canonical || `/hub/tours/${encodeURIComponent(String(code || 'WSOP'))}`}
+          />
+        </div>
+        {seoSummary}
+      </>
+    );
+  }
 
   return (
     <>
