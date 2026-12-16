@@ -1992,3 +1992,23 @@ export function deletePersonalHandNote(userId, noteId, storage = null) {
   }
   return next;
 }
+
+export function buildPersonalHandNotesExportCsv(notes = []) {
+  const safeCell = (raw) => {
+    let text = sanitizeAsciiText(raw, 240);
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const header = ['SavedAt', 'GameId', 'QuestionId', 'Tag', 'Note'].join(',');
+  const rows = (Array.isArray(notes) ? notes : [])
+    .filter((entry) => entry && typeof entry === 'object')
+    .slice(0, 100)
+    .map((entry) => [
+      safeCell(entry.savedAt || ''),
+      safeCell(entry.gameId || ''),
+      safeCell(entry.questionId || ''),
+      safeCell(entry.tag || ''),
+      safeCell(entry.note || ''),
+    ].join(','));
+  return [header, ...rows].join('\n');
+}

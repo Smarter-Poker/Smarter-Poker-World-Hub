@@ -1,7 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeIdentifier, sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeIdentifier, sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const VALID_REASONS = new Set([
@@ -76,18 +76,22 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Canonical question not found' });
     }
 
-    const { error } = await getSupabase()
-      .from('training_question_reports')
-      .upsert({
-        user_id: user.id,
-        game_id: gameId,
-        question_id: questionId,
-        reason,
-        note,
-        created_at: new Date().toISOString(),
-        resolved_at: null,
-        resolution: null,
-      }, { onConflict: 'user_id,game_id,question_id,reason' });
+    const { error } = await withTrainingQueryTimeout(
+      getSupabase()
+        .from('training_question_reports')
+        .upsert({
+          user_id: user.id,
+          game_id: gameId,
+          question_id: questionId,
+          reason,
+          note,
+          created_at: new Date().toISOString(),
+          resolved_at: null,
+          resolution: null,
+        }, { onConflict: 'user_id,game_id,question_id,reason' }),
+      6_500,
+      'TRAINING_REPORT_QUESTION_TIMEOUT',
+    );
     if (error) {
       console.warn('[TrainingQuestionReport] insert failed:', error.message);
       return res.status(500).json({ success: false, error: 'Could not submit report' });
@@ -95,6 +99,13 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ success: true });
   } catch (error) {
+    if (error?.code === 'TRAINING_REPORT_QUESTION_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_REPORT_QUESTION_TIMEOUT',
+        error: 'Question report submission timed out. Please retry shortly.',
+      });
+    }
     try { reportApiError(error, req); } catch (_reportErroror) {
       console.warn('[App] Handled exception:', _reportErroror?.message || _reportErroror);
     }

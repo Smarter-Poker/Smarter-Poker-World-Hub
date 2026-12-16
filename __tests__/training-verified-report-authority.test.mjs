@@ -78,6 +78,7 @@ function loadReportModule(client = {}) {
     '../../../src/utils/trainingApiUtils': {
       sanitizeParam: (value, max) => String(value || '').slice(0, max),
       withTiming() {},
+      withTrainingQueryTimeout: (promise) => promise,
     },
     '../../../src/lib/apiErrorHandler': { reportApiError() {} },
     '../../../src/lib/training/trainingPersistence.mjs': {

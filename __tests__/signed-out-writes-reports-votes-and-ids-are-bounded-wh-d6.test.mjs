@@ -385,7 +385,7 @@ async function pvpLobby(user) {
         supabaseServerClient: { createClient: () => db },
         apiRateLimit: { applyRateLimit: () => true, LIMITS: { write: {}, read: {} } },
         serverAuth: { getServerUserWithFallback: async () => ({ user, status: user ? 200 : 401 }) },
-        trainingApiUtils: { sanitizeParam: v => v, withTiming() {} },
+        trainingApiUtils: { sanitizeParam: v => v, withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
         apiErrorHandler: { reportApiError() {} },
         wave8Logic: { computeEloUpdate: () => ({}) },
         gradingReceipt: { createSignedTrainingDuelToken: () => 't', verifyTrainingDuelToken: () => null },

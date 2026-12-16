@@ -1,7 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { verifyTrainingDuelToken } from '../../../src/lib/training/gradingReceipt.mjs';
 
 let _supabase = null;
@@ -65,13 +65,17 @@ export default async function handler(req, res) {
           });
         }
         const escapedDuelId = String(duelPayload.duelId || '').replace(/[\\%_]/g, (ch) => `\\${ch}`);
-        const { data: duelRows, error: duelErr } = await getSupabase()
-          .from('training_tool_records')
-          .select('id, user_id, record_key, data, created_at, updated_at')
-          .eq('tool_id', 'async-duel')
-          .like('record_key', `${escapedDuelId}:%`)
-          .order('created_at', { ascending: true })
-          .limit(20);
+        const { data: duelRows, error: duelErr } = await withTrainingQueryTimeout(
+          getSupabase()
+            .from('training_tool_records')
+            .select('id, user_id, record_key, data, created_at, updated_at')
+            .eq('tool_id', 'async-duel')
+            .like('record_key', `${escapedDuelId}:%`)
+            .order('created_at', { ascending: true })
+            .limit(20),
+          6_500,
+          'TRAINING_TOOL_RECORDS_TIMEOUT',
+        );
         if (duelErr) throw duelErr;
 
         const exactDuelPrefix = `${duelPayload.duelId}:`;
@@ -452,6 +456,13 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST, DELETE');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   } catch (error) {
+    if (error?.code === 'TRAINING_TOOL_RECORDS_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_TOOL_RECORDS_TIMEOUT',
+        error: 'Training tool records lookup timed out. Please retry shortly.',
+      });
+    }
     console.warn('[TrainingToolRecords]', error?.message || error);
     return res.status(500).json({ success: false, error: 'Training tool record request failed' });
   }

@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { computeEloUpdate } from '../../../src/lib/training/wave8Logic.mjs';
 import {
@@ -218,35 +218,39 @@ export default async function handler(req, res) {
         return res.status(503).json({ success: false, error: 'Authentication service is temporarily unavailable' });
       }
 
-      const [openRes, lbRes, myRatingRes, myMatchesRes] = await Promise.all([
-        supabase
-          .from('training_pvp_matches')
-          .select('id, match_code, game_id, status, challenger_id, hand_count, shot_clock_sec, created_at')
-          .eq('status', 'waiting')
-          .order('created_at', { ascending: false })
-          .limit(15),
-        supabase
-          .from('training_pvp_ratings')
-          .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb, updated_at')
-          .order('elo_rating', { ascending: false })
-          .order('wins', { ascending: false })
-          .limit(25),
-        user?.id
-          ? supabase
-            .from('training_pvp_ratings')
-            .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb')
-            .eq('user_id', user.id)
-            .limit(1)
-          : Promise.resolve({ data: [], error: null }),
-        user?.id
-          ? supabase
+      const [openRes, lbRes, myRatingRes, myMatchesRes] = await withTrainingQueryTimeout(
+        Promise.all([
+          supabase
             .from('training_pvp_matches')
-            .select('id, match_code, game_id, status, challenger_id, opponent_id, hand_count, shot_clock_sec, duel_token, challenger_score, opponent_score, winner_id, created_at')
-            .or(`challenger_id.eq.${user.id},opponent_id.eq.${user.id}`)
+            .select('id, match_code, game_id, status, challenger_id, hand_count, shot_clock_sec, created_at')
+            .eq('status', 'waiting')
             .order('created_at', { ascending: false })
-            .limit(12)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+            .limit(15),
+          supabase
+            .from('training_pvp_ratings')
+            .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb, updated_at')
+            .order('elo_rating', { ascending: false })
+            .order('wins', { ascending: false })
+            .limit(25),
+          user?.id
+            ? supabase
+              .from('training_pvp_ratings')
+              .select('user_id, elo_rating, matches_played, wins, losses, draws, total_ev_loss_bb')
+              .eq('user_id', user.id)
+              .limit(1)
+            : Promise.resolve({ data: [], error: null }),
+          user?.id
+            ? supabase
+              .from('training_pvp_matches')
+              .select('id, match_code, game_id, status, challenger_id, opponent_id, hand_count, shot_clock_sec, duel_token, challenger_score, opponent_score, winner_id, created_at')
+              .or(`challenger_id.eq.${user.id},opponent_id.eq.${user.id}`)
+              .order('created_at', { ascending: false })
+              .limit(12)
+            : Promise.resolve({ data: [], error: null }),
+        ]),
+        6_500,
+        'TRAINING_PVP_MATCH_TIMEOUT',
+      );
 
       const readErr = openRes.error || lbRes.error || myRatingRes.error || myMatchesRes.error;
       if (readErr) {
@@ -705,6 +709,13 @@ export default async function handler(req, res) {
 
     return res.status(400).json({ success: false, error: 'Unsupported action (create | join | cancel | complete)' });
   } catch (err) {
+    if (err?.code === 'TRAINING_PVP_MATCH_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_PVP_MATCH_TIMEOUT',
+        error: 'PvP match lobby lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
