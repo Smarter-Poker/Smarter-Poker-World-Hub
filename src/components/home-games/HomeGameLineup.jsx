@@ -46,6 +46,7 @@ function Lineup({ groupId, userId }) {
         setBoard(null);
       } else refresh();
     }
+    setSelected(new URLSearchParams(window.location.search).get('lineupEvent') || '');
     refresh();
     const channel = supabase.channel('hg-board-' + groupId)
       .on('broadcast', { event: 'changed' }, invalidate)
@@ -82,6 +83,13 @@ function Lineup({ groupId, userId }) {
   const events = board?.events?.filter(g => g.tables.length) || [];
   const game = events.find(g => g.id === selected) || events[0];
   useEffect(() => { setChanging(false); }, [game?.id]);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (game && !scrolled.current && window.location.hash === '#lineup') {
+      document.getElementById('lineup')?.scrollIntoView();
+      scrolled.current = true;
+    }
+  }, [game]);
   if (!game && !failure) return null;
   const running = game?.tables.filter(t => t.status === 'running').length;
   const seats = game?.tables.flatMap(t => t.seats) || [];

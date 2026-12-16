@@ -98,5 +98,17 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
       VALUES ('${seat}','${group}','scheduled','cash',6),('${owner}','${group}','scheduled','tournament',9);
       UPDATE commander_home_games SET status='confirmed' WHERE id='${seat}';`);
     assert.equal(query("SELECT max_seats FROM commander_home_game_tables WHERE is_default"), '6');
+    query(`CREATE TABLE commander_home_rsvps(game_id uuid,user_id uuid,response text,seat_number int);
+      CREATE TABLE commander_home_seats(reservation_id uuid);
+      ALTER TABLE commander_home_seat_reservations ADD COLUMN claimed_by_user_id uuid, ADD COLUMN released_at timestamptz;
+      UPDATE commander_home_game_tables SET id=3 WHERE is_default;`);
+    apply(join(root,'supabase/migrations/20261216184330_home_game_seat_rsvp_consistency.sql'));
+    const reserve=`INSERT INTO commander_home_seat_reservations(table_id,user_id,seat_number,status) VALUES(3,'${owner}',5,'reserved')`;
+    assert.throws(()=>query(reserve),/WAITLISTED_CANNOT_SELF_SEAT/);
+    query(`BEGIN; ${reserve}; INSERT INTO commander_home_rsvps VALUES('${seat}','${owner}','yes',5); COMMIT;`);
+    assert.equal(query("SELECT count(*) FROM commander_home_seat_reservations WHERE status='reserved'"),'1');
+    query("UPDATE commander_home_rsvps SET response='no'");
+    assert.equal(query("SELECT count(*) FROM commander_home_seat_reservations WHERE status='reserved'"),'0');
+    assert.equal(query("SELECT count(*) FROM commander_home_rsvps WHERE seat_number IS NOT NULL"),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
