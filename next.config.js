@@ -3930,6 +3930,10 @@ const nextConfig = {
           destination: '/hub/poker-near-me/in/:state/:city?format=md',
         },
         {
+          source: '/daily-spot.md',
+          destination: '/daily-spot?format=md',
+        },
+        {
           source: '/tools/poker-odds-calculator.md',
           destination: '/tools/poker-odds-calculator?format=md',
         },

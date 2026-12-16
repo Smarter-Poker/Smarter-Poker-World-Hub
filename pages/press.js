@@ -16,6 +16,7 @@ import UniversalHeader from '../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../src/components/seo/SmarterScheduleAlertBar';
 import SmarterSeoMasthead from '../src/components/seo/SmarterSeoMasthead';
 import { VENUE_COUNT_LABEL, VENUE_STATE_COUNT } from '../src/lib/venueCount.mjs';
 import {
@@ -461,6 +462,11 @@ export default function PressKitMediaPage() {
         />
 
         <div style={{ margin: '28px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Smarter.Poker Press & Brand Kit"
+            redirectPath="/press"
+          />
           <SmarterAccountUnlockGate
             variant="dataset-export"
             context="press-kit"

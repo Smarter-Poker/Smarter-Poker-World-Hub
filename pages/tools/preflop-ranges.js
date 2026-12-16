@@ -6,6 +6,8 @@
 
 import PreflopRangeMatrixHub from '../../src/components/seo/PreflopRangeMatrixHub';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
@@ -34,6 +36,16 @@ export default function PreflopRangesEntry() {
     <PreflopRangeMatrixHub
       unlockGateSlot={
         <>
+          <SmarterScheduleAlertBar
+            variant="tool"
+            label="GTO Preflop Ranges"
+            redirectPath="/tools/preflop-ranges"
+          />
+          <SmarterScheduleEmbedBox
+            embedUrl="https://smarter.poker/tools/preflop-ranges?embed=true"
+            label="Embed GTO Preflop Range Charts Free On Your Site"
+            iframeTitle="Smarter.Poker GTO Preflop Ranges"
+          />
           <SmarterAccountUnlockGate
             variant="solver-matrix"
             context="tools-preflop-ranges"

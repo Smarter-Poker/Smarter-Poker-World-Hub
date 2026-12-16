@@ -137,17 +137,60 @@ function getUtcDayNumber(dateStr) {
   return Math.max(1, Math.floor((targetMs - epochMs) / 86400000) + 1);
 }
 
-export async function getServerSideProps({ res }) {
-  setPublicSeoHtmlCache(res, { maxAge: 300, sMaxAge: 1800, swr: 86400 });
+export async function getServerSideProps({ req, res, query }) {
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10);
   const dayNumber = getUtcDayNumber(dateStr);
   const spotIndex = (dayNumber - 1) % DAILY_GTO_SPOTS.length;
+  const spot = DAILY_GTO_SPOTS[spotIndex];
+
+  const accept = String(req?.headers?.accept || '').toLowerCase();
+  const wantsMarkdown =
+    query?.format === 'md' ||
+    (accept.includes('text/markdown') && !accept.includes('text/html'));
+
+  if (wantsMarkdown) {
+    const correctOption = spot.options.find((o) => o.id === spot.correctId);
+    const md = [
+      `# Smarter.Poker Daily GTO Spot #${dayNumber}: ${spot.spotTitle}`,
+      '',
+      `- Date (UTC): ${dateStr}`,
+      `- Category: ${spot.category}`,
+      `- Hero Hand: ${spot.heroHand}`,
+      `- Position: ${spot.position}`,
+      `- Board: ${spot.board}`,
+      `- Pot Size: ${spot.potBb} BB`,
+      `- Interactive URL: https://smarter.poker/daily-spot`,
+      '',
+      '## Scenario',
+      spot.prompt,
+      '',
+      '## Action Choices',
+      ...spot.options.map((o) => `- ${o.label}`),
+      '',
+      '## Solver Verdict',
+      `**Best Play:** ${correctOption ? correctOption.label : spot.correctId}`,
+      '',
+      spot.explanation,
+      '',
+      '## Free Resources',
+      '- Free Zero-To-Hero Poker Academy (100 Lessons): https://smarter.poker/hub/poker-academy',
+      '- 52 Free Poker Calculators: https://smarter.poker/tools',
+      '- Live US Daily Poker Tournaments: https://smarter.poker/daily-tournaments',
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=1800, stale-while-revalidate=86400');
+    res.write(md);
+    res.end();
+    return { props: {} };
+  }
+
+  setPublicSeoHtmlCache(res, { maxAge: 300, sMaxAge: 1800, swr: 86400 });
   return {
     props: {
       dateStr,
       dayNumber,
-      spot: DAILY_GTO_SPOTS[spotIndex],
+      spot,
     },
   };
 }

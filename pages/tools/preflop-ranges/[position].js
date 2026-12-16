@@ -8,6 +8,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import PreflopRangeMatrixHub from '../../../src/components/seo/PreflopRangeMatrixHub';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
@@ -720,6 +721,11 @@ export default function PositionalPreflopRangeMatrixPage({
             )}
           </section>
 
+          <SmarterScheduleAlertBar
+            variant="tool"
+            label="Position Preflop Ranges"
+            redirectPath="/tools/preflop-ranges"
+          />
           <SmarterAccountUnlockGate
             variant="solver-matrix"
             context={`tools-preflop-ranges-${pos.toLowerCase()}`}
