@@ -539,7 +539,7 @@ async function handler(req, res) {
     const buildHomeGameQuery = () => sb
       .from('commander_home_games')
       .select(`id, title, game_type, stakes, buyin_min, buyin_max, scheduled_date, start_time,
-               max_players, rsvp_yes, status, format,
+               max_players, rsvp_yes, status, format, starting_stack, structure,
                group:commander_home_groups!inner ( id, club_code, name, city, state, latitude, longitude,
                  profile_photo_url, is_private, is_active, last_activity_at, created_at,
                  visibility_override_until )`)
@@ -1148,6 +1148,8 @@ async function handler(req, res) {
               venue_name: homeVenueName,
               venue_id: null,
               home_game_id: hg.id,
+              starting_stack: hg.starting_stack ?? null,
+              structure: hg.structure || null,
               club_code: g.club_code || null,
               city: g.city || null,
               state: g.state || null,

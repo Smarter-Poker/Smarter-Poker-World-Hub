@@ -423,7 +423,7 @@ export default async function handler(req, res) {
     // next game. Stable tie-breaks and a ceiling sentinel prevent false absence.
     const upcomingResult = groupIds.length ? await fetchAllHomeGameDirectoryRows((start, end) => supabase
       .from('commander_home_games')
-      .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, rsvp_yes, max_players, status')
+      .select('id, group_id, title, scheduled_date, start_time, game_type, stakes, format, structure, starting_stack, buyin_min, buyin_max, rsvp_yes, max_players, status')
       .in('group_id', groupIds)
       .gte('scheduled_date', today)
       // UNIFIED 2026-08-14: same 'upcoming' definition as both public group
@@ -518,6 +518,11 @@ export default async function handler(req, res) {
         next_game_date: next?.scheduled_date || null,
         next_game_time: next?.start_time || null,
         next_game_title: next?.title || null,
+        next_game_format: next?.format || null,
+        next_game_structure: next?.structure || null,
+        next_game_starting_stack: next?.starting_stack ?? null,
+        next_game_buyin_min: next?.buyin_min ?? null,
+        next_game_buyin_max: next?.buyin_max ?? null,
         next_game_seats_left:
           next && next.max_players != null ? Math.max(0, next.max_players - next.rsvp_seats) : null,
         host: g.profiles
