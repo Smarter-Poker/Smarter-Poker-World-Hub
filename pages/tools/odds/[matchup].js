@@ -15,6 +15,7 @@ import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import SmarterCalculatorSaveBar from '../../../src/components/seo/SmarterCalculatorSaveBar';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../../src/components/seo/SmarterHandPasteTeaser';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import { resolveMatchupLinkMesh } from '../../../src/lib/seo/internalLinkMesh.mjs';
@@ -640,6 +641,11 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
           )}
 
           <div style={{ marginTop: 24 }}>
+            <SmarterScheduleAlertBar
+              variant="tool"
+              label="Poker Odds Matchup"
+              redirectPath="/tools/poker-odds-calculator"
+            />
             <SmarterAccountUnlockGate
               variant="calculator-pro"
               context={`tools-odds-${matchup.slug}`}

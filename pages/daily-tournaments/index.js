@@ -45,24 +45,34 @@ export async function getServerSideProps({ res }) {
 
     const { data: activeVenues } = await supabase
       .from('poker_venues')
-      .select('id, state')
+      .select('id, name, city, state')
       .eq('is_active', true)
       .not('state', 'is', null)
       .limit(2000);
 
     const stateByVenueId = new Map();
+    const venueMetaById = new Map();
     for (const v of activeVenues || []) {
       const code = String(v.state || '').trim().toUpperCase();
-      if (code.length === 2) stateByVenueId.set(Number(v.id), code);
+      if (code.length === 2) {
+        const idNum = Number(v.id);
+        stateByVenueId.set(idNum, code);
+        venueMetaById.set(idNum, {
+          name: String(v.name || '').trim(),
+          city: String(v.city || '').trim(),
+          state: code,
+        });
+      }
     }
 
     const venueSet = new Set();
     const stateVenuesMap = new Map();
+    const topGuaranteedPool = [];
     const PAGE_SIZE = 1000;
     for (let offset = 0; offset < 12000; offset += PAGE_SIZE) {
       const { data: rows, error } = await supabase
         .from('venue_daily_tournaments')
-        .select('venue_id')
+        .select('venue_id, tournament_name, buy_in, guaranteed, start_time, day_of_week')
         .eq('is_active', true)
         .or('is_suppressed.is.null,is_suppressed.eq.false')
         .range(offset, offset + PAGE_SIZE - 1);
@@ -76,10 +86,37 @@ export async function getServerSideProps({ res }) {
         stateCountsMap.set(st, (stateCountsMap.get(st) || 0) + 1);
         if (!stateVenuesMap.has(st)) stateVenuesMap.set(st, new Set());
         stateVenuesMap.get(st).add(vid);
+        const gtd = Number(r.guaranteed || 0);
+        if (gtd >= 5000 && topGuaranteedPool.length < 250) {
+          const vmeta = venueMetaById.get(vid);
+          if (vmeta?.name) {
+            topGuaranteedPool.push({
+              venueId: vid,
+              venueName: vmeta.name,
+              city: vmeta.city,
+              state: vmeta.state,
+              tournamentName: String(r.tournament_name || 'Guaranteed Tournament').trim().slice(0, 72),
+              buyIn: Number(r.buy_in || 0),
+              guaranteed: gtd,
+              dayOfWeek: String(r.day_of_week || 'Daily').trim(),
+              startTime: String(r.start_time || '').trim(),
+            });
+          }
+        }
       }
       if (rows.length < PAGE_SIZE) break;
     }
     totalVenues = venueSet.size;
+    const seenVenueTop = new Set();
+    const topGuaranteed = topGuaranteedPool
+      .sort((a, b) => b.guaranteed - a.guaranteed)
+      .filter((item) => {
+        if (seenVenueTop.has(item.venueId)) return false;
+        seenVenueTop.add(item.venueId);
+        return true;
+      })
+      .slice(0, 6);
+    const updatedDate = new Date().toISOString().slice(0, 10);
 
     const byCode = new Map(US_STATE_REGISTRY.map((s) => [s.code, s]));
     const states = Array.from(stateCountsMap.entries())
@@ -103,6 +140,8 @@ export async function getServerSideProps({ res }) {
         totalTournaments,
         totalVenues,
         totalStates: states.length,
+        topGuaranteed,
+        updatedDate,
       },
     };
   } catch {
@@ -119,6 +158,8 @@ export async function getServerSideProps({ res }) {
         totalTournaments: 0,
         totalVenues: 0,
         totalStates: fallbackStates.length,
+        topGuaranteed: [],
+        updatedDate: new Date().toISOString().slice(0, 10),
       },
     };
   }
@@ -129,6 +170,8 @@ export default function UsDailyTournamentsDirectory({
   totalTournaments = 0,
   totalVenues = 0,
   totalStates = 0,
+  topGuaranteed = [],
+  updatedDate = '',
 }) {
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -219,6 +262,51 @@ export default function UsDailyTournamentsDirectory({
           label="US Daily Poker Tournaments"
           redirectPath="/daily-tournaments"
         />
+
+        {Array.isArray(topGuaranteed) && topGuaranteed.length > 0 ? (
+          <section
+            aria-labelledby="top-guarantees-heading"
+            data-testid="daily-tournaments-top-guarantees"
+            style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 20, marginBottom: 28 }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 14 }}>
+              <h2 id="top-guarantees-heading" style={{ fontSize: 20, color: '#f8fafc', margin: 0 }}>
+                Top Active U.S. Guaranteed Nightly Poker Tournaments
+              </h2>
+              {updatedDate ? (
+                <span style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>
+                  Live Schedule Verified {updatedDate}
+                </span>
+              ) : null}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+              {topGuaranteed.map((t) => (
+                <Link
+                  key={`${t.venueId}-${t.guaranteed}`}
+                  href={`/hub/venues/${t.venueId}`}
+                  style={{
+                    display: 'block',
+                    background: '#06101f',
+                    border: '1px solid rgba(148,184,224,0.22)',
+                    padding: 14,
+                    textDecoration: 'none',
+                    color: '#f8fafc',
+                  }}
+                >
+                  <div style={{ fontSize: 16, fontWeight: 800, color: '#34d399', marginBottom: 4 }}>
+                    ${t.guaranteed.toLocaleString()} Guaranteed
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginBottom: 4 }}>
+                    {t.venueName} ({t.city ? `${t.city}, ${t.state}` : t.state})
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#cbd5e1' }}>
+                    {t.buyIn > 0 ? `$${t.buyIn} Buy-In · ` : ''}{t.dayOfWeek}{t.startTime ? ` · ${t.startTime}` : ''}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section aria-labelledby="states-directory" style={{ marginBottom: 28 }}>
           <h2 id="states-directory" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>

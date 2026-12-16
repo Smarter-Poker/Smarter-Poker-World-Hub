@@ -42,6 +42,8 @@ export default function GuestJoinPage() {
         <>
             <Head>
                 <title>Join As Guest | Smarter.Poker</title>
+                <meta name="description" content="Join a live Smarter.Poker broadcast stream as a guest speaker or poker panelist directly from your browser." />
+                <link rel="canonical" href="https://smarter.poker/hub/live/guest" />
             </Head>
             <div style={{ minHeight: '100vh', background: '#050505', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
                 <GoLiveModal 

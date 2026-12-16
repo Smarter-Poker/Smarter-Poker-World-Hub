@@ -22,6 +22,7 @@ import SEOHead, { schemas } from '../../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
 import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
@@ -1120,6 +1121,11 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
           </section>
 
           <div style={{ marginTop: 28 }}>
+            <SmarterScheduleAlertBar
+              variant="tool"
+              label="GTO Leak Finder"
+              redirectPath="/tools/gto-leak-finder"
+            />
             <SmarterAccountUnlockGate
               variant="training-gto"
               context="gto-leak-finder-report"

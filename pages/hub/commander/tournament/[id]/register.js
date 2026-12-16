@@ -392,6 +392,15 @@ export default function TournamentRegisterPage() {
                       <p className="text-sm text-[#10B981]/80 mt-1">
                         Entry #{myEntry?.entry_number || '?'}
                       </p>
+                      {resolvedVenueId && (
+                        <a
+                          href={`/api/poker/calendar-feed?venue_id=${encodeURIComponent(String(resolvedVenueId))}`}
+                          className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-lg bg-[#0369A1] text-white text-xs font-semibold hover:opacity-90"
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                          Add To Calendar
+                        </a>
+                      )}
                     </div>
                   )}
                   {canRegister && (

@@ -3942,6 +3942,17 @@ function UniversalDynamicTable({
         }));
         setHandNoteSavedKey(record.id);
         setHandNoteDraft('');
+        if (userId && userId !== 'anon') {
+            authedFetch('/api/training/tool-records', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tool_id: 'personal-hand-notes',
+                    record_key: record.id,
+                    data: record,
+                }),
+            }).catch(() => {});
+        }
     }, [gameId, getFeedbackQuestion, handNoteDraft, handNoteTag, question, questionNumber, userId]);
 
     // PHASE 6: Bookmark System (localStorage-backed, HARDENED)

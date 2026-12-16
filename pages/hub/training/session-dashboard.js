@@ -38,6 +38,7 @@ import {
   evaluateDailyStudyGoal,
   evaluateDifficultyPromotionPrompt,
   matchClubArenaHandToTrainingGame,
+  mergePersonalHandNotes,
   readPersonalHandNotes,
 } from '../../../src/lib/training/wave16Core.mjs';
 // TRAIN-WIRE-EMPTY-1a — adoption: shared empty-state primitive
@@ -770,7 +771,21 @@ export default function SessionDashboard() {
       setPersonalHandNotes([]);
       return;
     }
-    setPersonalHandNotes(readPersonalHandNotes(ownerId));
+    const localNotes = readPersonalHandNotes(ownerId);
+    setPersonalHandNotes(localNotes);
+    if (!getAccessToken()) return;
+    let cancelled = false;
+    authedFetch('/api/training/tool-records?toolId=personal-hand-notes&limit=100')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.success || !Array.isArray(json.records)) return;
+        const remoteNotes = json.records
+          .map((row) => row?.data)
+          .filter((item) => item && typeof item === 'object' && typeof item.id === 'string');
+        setPersonalHandNotes((prev) => mergePersonalHandNotes(prev, remoteNotes));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [opsUser?.id]);
 
   const filteredHandNotes = useMemo(() => {
@@ -797,6 +812,11 @@ export default function SessionDashboard() {
   const handleDeletePersonalNote = useCallback((noteId) => {
     if (!opsUser?.id) return;
     setPersonalHandNotes(deletePersonalHandNote(opsUser.id, noteId));
+    authedFetch('/api/training/tool-records', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tool_id: 'personal-hand-notes', record_key: noteId }),
+    }).catch(() => {});
   }, [opsUser?.id]);
 
   const difficultyPromo = useMemo(

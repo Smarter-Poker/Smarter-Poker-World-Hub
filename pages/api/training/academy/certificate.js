@@ -16,7 +16,7 @@
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { ACADEMY_PROVENANCE } from '../../../../src/content/academy/curriculum';
 
@@ -57,12 +57,16 @@ export default async function handler(req, res) {
       if (!CODE_RE.test(rawCode)) {
         return res.status(400).json({ success: false, error: 'Invalid certificate code format' });
       }
-      const { data, error } = await supabase
-        .from('academy_enrollments')
-        .select('user_id, graduated_at, certificate_code, goal_track, best_streak_days, started_at')
-        .eq('certificate_code', rawCode)
-        .not('graduated_at', 'is', null)
-        .maybeSingle();
+      const { data, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('academy_enrollments')
+          .select('user_id, graduated_at, certificate_code, goal_track, best_streak_days, started_at')
+          .eq('certificate_code', rawCode)
+          .not('graduated_at', 'is', null)
+          .maybeSingle(),
+        6_500,
+        'ACADEMY_CERTIFICATE_TIMEOUT',
+      );
       if (error) throw error;
       enrollment = data;
     } else {
@@ -74,12 +78,16 @@ export default async function handler(req, res) {
       if (authError || !user?.id) {
         return res.status(401).json({ success: false, error: 'Invalid token' });
       }
-      const { data, error } = await supabase
-        .from('academy_enrollments')
-        .select('user_id, graduated_at, certificate_code, goal_track, best_streak_days, started_at')
-        .eq('user_id', user.id)
-        .not('graduated_at', 'is', null)
-        .maybeSingle();
+      const { data, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('academy_enrollments')
+          .select('user_id, graduated_at, certificate_code, goal_track, best_streak_days, started_at')
+          .eq('user_id', user.id)
+          .not('graduated_at', 'is', null)
+          .maybeSingle(),
+        6_500,
+        'ACADEMY_CERTIFICATE_TIMEOUT',
+      );
       if (error) throw error;
       enrollment = data;
     }
@@ -100,6 +108,13 @@ export default async function handler(req, res) {
       certificate,
     });
   } catch (error) {
+    if (error?.code === 'ACADEMY_CERTIFICATE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_CERTIFICATE_TIMEOUT',
+        error: 'Academy certificate lookup timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

@@ -143,6 +143,7 @@ import './pnm-phase33-embeds-homegames-attribution-jsonld.law.test.mjs';
 import './pnm-phase34-calendar-clock-claim-location.law.test.mjs';
 import './pnm-phase35-forensic-hardening.law.test.mjs';
 import './pnm-phase36-live-feeds-and-venue-hardening.law.test.mjs';
+import './pnm-phase37-jackpots-offline-redirect-dst.law.test.mjs';
 /**
  * META-GUARD: __tests__/_test-guards-exist.test.mjs
  * ─────────────────────────────────────────────────────────────────────────
@@ -1708,6 +1709,7 @@ import './world-hub-phase43-activation-engine.law.test.mjs';
 import './world-hub-phase44-retention-viral.law.test.mjs';
 import './world-hub-phase45-md-and-flagship-cro.law.test.mjs';
 import './world-hub-phase46-forensic-hardening.law.test.mjs';
+import './world-hub-phase47-complete-cro-og-and-drift-guards.law.test.mjs';
 // Poker Near Me Phase 24: Forensic root-cause fixes & permanent laws (live-tables bbox, Null Island guard, Report Outdated field mapping, cloud plan sync, events-calendar ?view=/?q= hydration, series SSR counts, LocationPage commander_enabled).
 import './pnm-phase24-forensic-root-cause.law.test.mjs';
 import './pnm-phase25-perf-intelligence-seo.law.test.mjs';

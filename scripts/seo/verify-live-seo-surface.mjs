@@ -2830,6 +2830,91 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 129. Phase 47: /api/og/daily-spot renders live SVG streak card
+  {
+    const r = await fetchImpl(`${origin}/api/og/daily-spot?day=42&streak=7&result=solved&category=Final+Table+ICM`);
+    const body = r.status === 200 ? await r.text() : '';
+    const ctOk = String(r.headers.get('content-type') || '').includes('image/svg+xml');
+    const ok = r.status === 200 && ctOk && body.includes('DAILY GTO SPOT #42') && body.includes('7 DAYS');
+    record(
+      'phase47-daily-spot-og-card-live',
+      ok,
+      `status=${r.status} ctOk=${ctOk} day42=${body.includes('DAILY GTO SPOT #42')} streak7=${body.includes('7 DAYS')}`,
+    );
+  }
+
+  // 130. Phase 47: /tools/preflop-ranges printable chart CTA + /tools/embeds ?venue= preview + alert bar live
+  {
+    const [rPreflop, rEmbeds] = await Promise.all([
+      fetchImpl(`${origin}/tools/preflop-ranges`),
+      fetchImpl(`${origin}/tools/embeds?venue=1856`),
+    ]);
+    const [hPreflop, hEmbeds] = await Promise.all([
+      rPreflop.status === 200 ? rPreflop.text() : Promise.resolve(''),
+      rEmbeds.status === 200 ? rEmbeds.text() : Promise.resolve(''),
+    ]);
+    const printBtn = hPreflop.includes('preflop-printable-chart-btn');
+    const embedsAlert = hEmbeds.includes('smarter-schedule-alert-bar');
+    record(
+      'phase47-preflop-print-cta-and-embeds-cro-live',
+      rPreflop.status === 200 && rEmbeds.status === 200 && printBtn && embedsAlert,
+      `printBtn=${printBtn} embedsAlert=${embedsAlert}`,
+    );
+  }
+
+  // 131. Phase 47: /daily-tournaments renders live Top Active Guaranteed Tournaments freshness module
+  {
+    const r = await fetchImpl(`${origin}/daily-tournaments`);
+    const h = r.status === 200 ? await r.text() : '';
+    const hasTop = h.includes('daily-tournaments-top-guarantees');
+    record('phase47-daily-tournaments-top-guarantees-live', r.status === 200 && hasTop, `status=${r.status} hasTop=${hasTop}`);
+  }
+
+  // 132. Phase 47: Newly wired research, compare/finder, and poker-series/guides CRO bars live
+  {
+    const [rBench, rFinder, rGuides] = await Promise.all([
+      fetchImpl(`${origin}/research/benchmarks`),
+      fetchImpl(`${origin}/compare/finder`),
+      fetchImpl(`${origin}/poker-series/guides`),
+    ]);
+    const [hBench, hFinder, hGuides] = await Promise.all([
+      rBench.status === 200 ? rBench.text() : Promise.resolve(''),
+      rFinder.status === 200 ? rFinder.text() : Promise.resolve(''),
+      rGuides.status === 200 ? rGuides.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rBench.status === 200 &&
+      rFinder.status === 200 &&
+      rGuides.status === 200 &&
+      hBench.includes('smarter-schedule-alert-bar') &&
+      hFinder.includes('smarter-schedule-alert-bar') &&
+      hGuides.includes('smarter-schedule-alert-bar');
+    record(
+      'phase47-research-finder-guides-cro-live',
+      ok,
+      `bench=${hBench.includes('smarter-schedule-alert-bar')} finder=${hFinder.includes('smarter-schedule-alert-bar')} guides=${hGuides.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 133. Phase 47: Repaired Hub pages (/hub/poker-arena, /hub/daily-rewards) emit canonical + meta description live
+  {
+    const [rArena, rRewards] = await Promise.all([
+      fetchImpl(`${origin}/hub/poker-arena`),
+      fetchImpl(`${origin}/hub/daily-rewards`),
+    ]);
+    const [hArena, hRewards] = await Promise.all([
+      rArena.status === 200 ? rArena.text() : Promise.resolve(''),
+      rRewards.status === 200 ? rRewards.text() : Promise.resolve(''),
+    ]);
+    const arenaOk = hArena.includes('rel="canonical"') && hArena.includes('name="description"');
+    const rewardsOk = hRewards.includes('rel="canonical"') && hRewards.includes('name="description"');
+    record(
+      'phase47-repaired-hub-canonicals-live',
+      rArena.status === 200 && rRewards.status === 200 && arenaOk && rewardsOk,
+      `arenaOk=${arenaOk} rewardsOk=${rewardsOk}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }

@@ -6,7 +6,9 @@ export default function PokerArenaInvitesPage() {
     return (
         <>
             <Head>
-                <title>Invite Friends - Poker Arena</title>
+                <title>Invite Friends - Poker Arena | Smarter.Poker</title>
+                <meta name="description" content="Invite friends to Smarter.Poker Club Arena private poker clubs, free daily tournaments, and zero-rake practice tables." />
+                <link rel="canonical" href="https://smarter.poker/hub/poker-arena" />
             </Head>
             <UniversalHeader />
             <main style={{

@@ -191,16 +191,24 @@ try {
           .gte('created_at', highHandCutoffIso)
           .order('created_at', { ascending: false })
           .range(0, Math.min(mergeWindow - 1, 50));
+        let cmdJackpotQ = getSupabase()
+          .from('commander_progressive_jackpots')
+          .select('id, venue_id, name, current_amount, seed_amount, status')
+          .eq('status', 'active')
+          .order('current_amount', { ascending: false })
+          .range(0, Math.min(mergeWindow - 1, 50));
         if (numericPageId != null) {
           cmdQ = cmdQ.eq('venue_id', numericPageId);
           cmdCountQ = cmdCountQ.eq('venue_id', numericPageId);
           cmdHighHandQ = cmdHighHandQ.eq('venue_id', numericPageId);
+          cmdJackpotQ = cmdJackpotQ.eq('venue_id', numericPageId);
         }
-        const [cmdRes, cmdCntRes, cmdHhRes] = await Promise.all([cmdQ, cmdCountQ, cmdHighHandQ]);
+        const [cmdRes, cmdCntRes, cmdHhRes, cmdJpRes] = await Promise.all([cmdQ, cmdCountQ, cmdHighHandQ, cmdJackpotQ]);
         if (cmdRes.error) {
           cmdPromoError = cmdRes.error;
           console.warn('Error fetching commander promotions:', cmdRes.error.message);
         } else {
+          const nowIso = new Date().toISOString();
           const rawCmdPromos = [
             ...(cmdRes.data || []),
             ...((cmdHhRes && !cmdHhRes.error && Array.isArray(cmdHhRes.data)) ? cmdHhRes.data.map((hh) => ({
@@ -216,6 +224,21 @@ try {
               created_at: hh.created_at,
               updated_at: hh.updated_at || hh.created_at,
             })) : []),
+            ...((cmdJpRes && !cmdJpRes.error && Array.isArray(cmdJpRes.data)) ? cmdJpRes.data
+              .filter((jp) => Number(jp.current_amount) > 0)
+              .map((jp) => ({
+                id: `jp-${jp.id}`,
+                venue_id: jp.venue_id,
+                name: jp.name ? `${jp.name} Jackpot` : 'Progressive Jackpot',
+                description: `$${Number(jp.current_amount).toLocaleString('en-US')} Progressive Jackpot`,
+                promotion_type: 'jackpot',
+                prize_value: Number(jp.current_amount),
+                days_of_week: null,
+                start_time: null,
+                end_time: null,
+                created_at: nowIso,
+                updated_at: nowIso,
+              })) : []),
           ];
           // Filter out promotions belonging to suppressed, inactive, or aliased rooms.
           const distinctPromoVenueIds = Array.from(new Set(

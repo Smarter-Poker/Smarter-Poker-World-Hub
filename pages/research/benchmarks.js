@@ -24,6 +24,7 @@ import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
 import GeoFollowUpChain from '../../src/components/seo/GeoFollowUpChain';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 /** Listed alphabetically; this is a comparison, not a ranking. */
@@ -237,6 +238,11 @@ export default function PokerIndustryBenchmarksPage() {
         />
 
         <div style={{ margin: '28px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="learn"
+            label="Poker Industry Benchmarks"
+            redirectPath="/research/benchmarks"
+          />
           <SmarterAccountUnlockGate variant="dataset-export" context="research-benchmarks" redirectPath="/research/benchmarks" />
         </div>
 
