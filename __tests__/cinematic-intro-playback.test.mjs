@@ -227,3 +227,17 @@ test('signup starts the provider from the opening gesture and preserves callback
   await result;
   assert.equal(calls.at(-1), 'https://provider.example.invalid');
 });
+
+test('both approved Gold Vortex films are complete and match the source selection', async () => {
+  const { createHash } = await import('node:crypto');
+  const intro = readFileSync(new URL('../src/world/components/CinematicIntro.tsx', import.meta.url), 'utf8');
+  for (const [cut, digest] of Object.entries({
+    tall: '6ac958b4c31fb6ee6d8061d7fdd020a3da9c5fcf7a97aaa06aeb118bfdbfa49b',
+    wide: 'c8308d03def3cb90b0701295f58a00d02988c6b4b81ce1d02e6027a1252df813',
+  })) {
+    const path = '/intro/vortex-' + cut + '.mp4';
+    assert.ok(intro.includes(path));
+    const data = readFileSync(new URL('../public' + path, import.meta.url));
+    assert.equal(createHash('sha256').update(data).digest('hex'), digest, path);
+  }
+});
