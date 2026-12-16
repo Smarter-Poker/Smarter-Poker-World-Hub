@@ -11,6 +11,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { listPublicQuizTopics } from '../../src/lib/trivia/publicQuizTopics.mjs';
@@ -184,6 +185,12 @@ export default function EsPokerTriviaPage({ topics = [] }) {
                         </Link>
                     </div>
                 </header>
+
+                <SmarterScheduleAlertBar
+                    variant="learn"
+                    label="Trivia De Poker Gratis"
+                    redirectPath="/es/poker-trivia"
+                />
 
                 {/* Interactive 3-Question Spanish Mini-Quiz */}
                 <section

@@ -2626,6 +2626,65 @@ export async function runPhase8Wave22FortressCanary({
     );
   }
 
+  // 119. Phase 44 Viral Proof: /tools/poker-iq-test renders Verified Poker IQ Card link (/api/og/poker-iq)
+  {
+    const rIq = await fetchImpl(`${origin}/tools/poker-iq-test`);
+    const hIq = rIq.status === 200 ? await rIq.text() : '';
+    const ok =
+      rIq.status === 200 &&
+      hIq.includes('poker-iq-verified-card-link') &&
+      hIq.includes('/api/og/poker-iq?score=');
+    record(
+      'phase44-poker-iq-verified-card-link-live',
+      ok,
+      `status=${rIq.status} link=${hIq.includes('poker-iq-verified-card-link')}`,
+    );
+  }
+
+  // 120. Phase 44 International CRO: /es/poker-academy & /pt/poker-academy render SmarterScheduleAlertBar
+  {
+    const [rEs, rPt] = await Promise.all([
+      fetchImpl(`${origin}/es/poker-academy`),
+      fetchImpl(`${origin}/pt/poker-academy`),
+    ]);
+    const [hEs, hPt] = await Promise.all([
+      rEs.status === 200 ? rEs.text() : Promise.resolve(''),
+      rPt.status === 200 ? rPt.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rEs.status === 200 &&
+      rPt.status === 200 &&
+      hEs.includes('smarter-schedule-alert-bar') &&
+      hPt.includes('smarter-schedule-alert-bar');
+    record(
+      'phase44-es-pt-academy-cro-live',
+      ok,
+      `es=${hEs.includes('smarter-schedule-alert-bar')} pt=${hPt.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
+  // 121. Phase 44 International CRO: /es/poker-trivia & /pt/poker-trivia render SmarterScheduleAlertBar
+  {
+    const [rEs, rPt] = await Promise.all([
+      fetchImpl(`${origin}/es/poker-trivia`),
+      fetchImpl(`${origin}/pt/poker-trivia`),
+    ]);
+    const [hEs, hPt] = await Promise.all([
+      rEs.status === 200 ? rEs.text() : Promise.resolve(''),
+      rPt.status === 200 ? rPt.text() : Promise.resolve(''),
+    ]);
+    const ok =
+      rEs.status === 200 &&
+      rPt.status === 200 &&
+      hEs.includes('smarter-schedule-alert-bar') &&
+      hPt.includes('smarter-schedule-alert-bar');
+    record(
+      'phase44-es-pt-trivia-cro-live',
+      ok,
+      `es=${hEs.includes('smarter-schedule-alert-bar')} pt=${hPt.includes('smarter-schedule-alert-bar')}`,
+    );
+  }
+
   const passed = results.filter((r) => r.ok).length;
   return { ok: passed === results.length, passed, total: results.length, results };
 }
