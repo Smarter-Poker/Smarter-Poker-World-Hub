@@ -1,0 +1,53 @@
+import { randomUUID } from 'node:crypto';
+import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { roomScope, roomAccess, cameraPrefix, activeCamera, roomGrant } from '../../../src/lib/roomLive.mjs';
+
+const clean = v => (v || '').replace(/\\n|\\r|[\r\n]/g, '').trim();
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+  if (!applyRateLimit(req, res, LIMITS.write)) return;
+  if (!req.headers.authorization?.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
+  const scope = roomScope(req.body || {});
+  const { action, consent } = req.body || {};
+  if (!scope || !['inspect', 'publish', 'watch', 'stop'].includes(action))
+    return res.status(400).json({ error: 'Invalid camera request.' });
+  try {
+    const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('live/room-camera'));
+    const { user } = await getServerUserWithFallback(req, db);
+    if (!user?.id) return res.status(401).json({ error: 'Sign in first.' });
+    const access = await roomAccess(db, scope, user.id);
+    const publish = action === 'publish';
+    if (!access || (action === 'stop' && !access.host) || (publish && (!access.host || consent !== true)))
+      return res.status(403).json({ error: 'You do not have access to this camera action.' });
+    const url = clean(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+    const key = clean(process.env.LIVEKIT_API_KEY);
+    const secret = clean(process.env.LIVEKIT_API_SECRET);
+    if (!key || !secret || !url.startsWith('wss://')) return res.status(503).json({ error: 'Camera service unavailable.' });
+    const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
+    const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
+    const active = await activeCamera(service, scope);
+    if (action === 'inspect') return res.json({ ...access, live: Boolean(active), session: access.host ? active : undefined });
+    if (action === 'stop') {
+      if (!active || active !== req.body.session) return res.status(409).json({ error: 'Camera changed. Refresh before stopping.' });
+      await service.deleteRoom(active);
+      return res.json({ live: false });
+    }
+    if (publish && active) return res.status(409).json({ error: 'A camera is already live.' });
+    if (!publish && !active) return res.status(409).json({ error: 'This camera is off.' });
+    // Never reuse a previous audience's grant for a later broadcast.
+    const name = publish ? cameraPrefix(scope) + randomUUID() : active;
+    const token = new AccessToken(key, secret, {
+      identity: publish ? 'camera' : randomUUID(), ttl: 60,
+    });
+    token.addGrant({ ...roomGrant(name, publish), ...(publish ? { canPublishSources: [TrackSource.CAMERA] } : {}) });
+    return res.json({ token: await token.toJwt(), url });
+  } catch (err) {
+    if (sendServiceKeyMissing(res, err)) return;
+    return res.status(503).json({ error: 'Could not verify room access or camera status. Try again.' });
+  }
+}

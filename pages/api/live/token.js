@@ -69,6 +69,8 @@ export default async function handler(req, res) {
       guestInviteCode = null,
     } = req.body;
     if (!room) return res.status(400).json({ error: 'room required' });
+    // Private camera credentials only come from the membership-aware issuer.
+    if (String(room).startsWith('camera.')) return res.status(403).json({ error: 'Use the room camera page.' });
 
     // Block anonymous from claiming privileged roles outright
     if (isAnonymous && (clientClaimsBroadcaster || guestInviteCode)) {

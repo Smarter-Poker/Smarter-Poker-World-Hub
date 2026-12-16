@@ -548,3 +548,136 @@ test('actual moderation continuation retains rows on failure, advances empty sli
   assert.match(dashboard, /hasMore \? 'No Pending Items In This Slice\. More Reports Are Available\.'/);
   assert.match(dashboard, /onClick=\{\(\) => load\(hasMore\)\}[^\n]*minHeight: 44/);
 });
+
+test('room cameras restrict group access, including private rooms and stale reservations', async () => {
+  const { roomAccess, roomScope, roomGrant, activeCamera } = await import('../src/lib/roomLive.mjs');
+  const scope = { kind: 'group', id: 'group' };
+  assert.equal(roomScope({ venue: '1', group: 'anything' }), null);
+  assert.equal(roomScope({ venue: '-1' }), null);
+  assert.equal(roomScope({ group: ['group'] }), null);
+  assert.equal((await roomAccess(fixture(), scope, 'host')).host, true);
+  for (const member of [null, 'pending', 'declined', 'banned']) {
+    assert.equal(await roomAccess(fixture({ member }), scope, 'viewer'), null);
+  }
+  assert.equal(await roomAccess(fixture({ active: false }), scope, 'host'), null);
+  assert.equal((await roomAccess(fixture({ member: 'approved' }), scope, 'viewer')).host, false);
+  await assert.rejects(roomAccess(fixture({ error: new Error('offline') }), scope, 'host'));
+  assert.deepEqual(roomGrant('name', false), {
+    room: 'name', roomJoin: true, roomAdmin: false, roomList: false, roomCreate: false,
+    canPublish: false, canPublishData: false, canSubscribe: true,
+  });
+  const name = 'camera.group.group.9aba6fb8-2bcc-4889-92e4-ca3d910aab8d';
+  const service = {
+    listRooms: async () => [{ name: name.replace('group.group', 'group.other') }, { name }],
+    listParticipants: async id => { assert.equal(id, name); return []; },
+  };
+  assert.equal(await activeCamera(service, scope), null);
+  service.listParticipants = async () => [{ identity: 'camera', tracks: [{ type: 1, muted: false }] }];
+  assert.equal(await activeCamera(service, scope), name);
+});
+
+test('camera issuer grants only camera video to a consenting host and read-only access to a member', async () => {
+  const config = {
+    LIVEKIT_API_KEY: 'fixture', LIVEKIT_API_SECRET: 'non-production-camera-test-fixture-000000000',
+    NEXT_PUBLIC_LIVEKIT_URL: 'wss://camera.invalid',
+  };
+  const camera = await import('../src/lib/roomLive.mjs');
+  const sdk = await import('livekit-server-sdk');
+  const group = '07c6f44d-e041-43d0-b7f7-bbcf60933c29';
+  let id = 'host';
+  let active;
+  const mocks = {
+    'node:crypto': require('node:crypto'),
+    '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id } }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => fixture({ member: 'approved' }) },
+    '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
+    '../../../src/lib/server/serviceRoleKey': SERVICE_ROLE_KEY_DOUBLE,
+    '../../../src/lib/roomLive.mjs': { ...camera, roomScope: body => {
+      assert.deepEqual(camera.roomScope(body), { kind: 'group', id: group });
+      return { kind: 'group', id: 'group' };
+    } },
+    'livekit-server-sdk': { ...sdk, RoomServiceClient: class {
+      async listRooms() { return active ? [{ name: active }] : []; }
+      async listParticipants() { return [{ identity: 'camera', tracks: [{ type: sdk.TrackType.VIDEO }] }]; }
+      async deleteRoom(name) { assert.equal(name, active); active = null; }
+    } },
+  };
+  const sourceText = fs.readFileSync(new URL('../pages/api/live/room-camera.js', import.meta.url), 'utf8');
+  const code = ts.transpileModule(sourceText, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', 'process', code)(key => mocks[key], mod, mod.exports, { env: config });
+  const execute = async (action, extra) => {
+    const res = { setHeader() {}, status(n) { this.code = n; return this; }, json(body) { this.body = body; } };
+    await mod.exports.default({ method: 'POST', headers: { authorization: 'Bearer test' }, body: { action, group, ...extra } }, res);
+    return res;
+  };
+  assert.equal((await execute('publish')).code, 403);
+  const verifier = new sdk.TokenVerifier(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
+  const claim = await verifier.verify((await execute('publish', { consent: true })).body.token);
+  assert.equal(claim.video.canSubscribe, false);
+  assert.deepEqual(claim.video.canPublishSources, ['camera']);
+  active = claim.video.room;
+  id = 'viewer';
+  assert.equal((await execute('publish', { consent: true })).code, 403);
+  assert.equal((await execute('stop', { session: active })).code, 403);
+  const watch = await verifier.verify((await execute('watch')).body.token);
+  assert.equal(watch.video.room, active);
+  assert.equal(watch.video.canPublish, false);
+  assert.equal(watch.video.canSubscribe, true);
+  id = 'host';
+  assert.equal((await execute('stop', { session: 'old' })).code, 409);
+  assert.equal((await execute('stop', { session: active })).body.live, false);
+  assert.equal((await execute('watch')).code, 409);
+});
+
+test('camera preview is local until consent and Stop Now releases the camera and disconnects', async () => {
+  const React = require('react');
+  const { create, act } = require('react-test-renderer');
+  const page = fs.readFileSync(new URL('../pages/room-live.js', import.meta.url), 'utf8');
+  const js = ts.transpileModule(page, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText;
+  const actions = [];
+  let stopped = false;
+  let disconnected = false;
+  let sent = false;
+  const track = { stop: () => { stopped = true; } };
+  const mock = {
+    'next/head': { default: () => null },
+    'next/router': { useRouter: () => ({ isReady: true, query: { group: 'test' }, asPath: '/room-live?group=test' }) },
+    '../src/lib/authUtils': { getFreshAccessToken: () => 'fixture' },
+    'livekit-client': { RoomEvent: {}, Track: { Source: { Camera: 'camera' } }, Room: class {
+      on() {} removeAllListeners() {} async connect() {}
+      disconnect() { disconnected = true; }
+      localParticipant = { publishTrack: async t => { sent = t === track; } };
+    } },
+  };
+  const mod = { exports: {} };
+  const request = async (_, options) => {
+    const { action, consent } = JSON.parse(options.body);
+    actions.push({ action, consent });
+    return { ok: true, json: async () => ({ host: true, live: false }) };
+  };
+  const mediaDevices = { async getUserMedia(options) {
+    assert.equal(options.audio, false);
+    return { getVideoTracks: () => [track] };
+  } };
+  new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', js)(
+    key => mock[key] || require(key), mod, mod.exports, { addEventListener() {}, removeEventListener() {} }, { mediaDevices }, request);
+  let view;
+  await act(async () => {
+    view = create(React.createElement(mod.exports.default), { createNodeMock: () => ({ play: async () => {} }) });
+  });
+  const button = label => view.root.findAllByType('button').find(b => b.props.children === label);
+  assert.equal(actions.length, 1);
+  await act(async () => button('Preview Camera').props.onClick());
+  assert.equal(button('Go Live').props.disabled, true);
+  assert.equal(actions.length, 1);
+  await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
+  await act(async () => button('Go Live').props.onClick());
+  assert.deepEqual(actions[1], { action: 'publish', consent: true });
+  assert.ok(sent);
+  await act(async () => button('Stop Now').props.onClick());
+  assert.ok(stopped && disconnected);
+  await act(async () => view.unmount());
+});

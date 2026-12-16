@@ -3031,6 +3031,12 @@ export default function VenueDetailPage({ venueId = null, initialVenue = null, i
               />
               <div style={{ margin: '10px 0', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <CasinoFloorModeToggle />
+                {clientAuthUser?.id && venue.commander_enabled && venue.venue_type !== 'home_game' && /^[1-9]\d{0,11}$/.test(String(venue.id)) && (
+                  <Link href={`/room-live?venue=${encodeURIComponent(venue.id)}`}
+                    className="inline-flex items-center min-h-11 px-4 rounded-lg border border-sky-400 text-sky-100 text-sm font-bold">
+                    Room Camera
+                  </Link>
+                )}
                 {venue?.id && (
                   <Link
                     href={`/hub/poker-near-me/compare?venues=${encodeURIComponent(venue.id)}`}
