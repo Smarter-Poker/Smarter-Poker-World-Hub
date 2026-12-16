@@ -63,6 +63,7 @@ test('production build owns explicit Personal Assistant bundle and function budg
   const pkg = JSON.parse(read('package.json'));
   assert.match(script, /\/hub\/personal-assistant\/sandbox/);
   assert.match(script, /pages\/api\/assistant\/leaks\/detect\.js/);
+  assert.match(script, /for \(const \[relative, budget\] of Object\.entries\(serverBudgets\)\)[\s\S]*gzipSync/);
   assert.equal(pkg.scripts['verify:pa-performance'], 'node scripts/check-pa-performance-budget.mjs');
   assert.equal(pkg.scripts.postbuild, 'npm run verify:pa-performance');
 });

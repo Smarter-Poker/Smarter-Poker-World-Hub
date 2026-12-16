@@ -44,6 +44,16 @@ const MIGRATION_REACTIVATE_HYDRATE = resolve(
   'supabase/migrations/20261207005800_training_cache_stamp_hydrates_on_reactivation.sql',
 );
 
+const MIGRATION_DRIFT_AUDIT_INDEXES = resolve(
+  ROOT,
+  'supabase/migrations/20261216164000_training_cache_drift_audit_indexes.sql',
+);
+
+const MIGRATION_DRIFT_AUDIT_FAST_SWEEP = resolve(
+  ROOT,
+  'supabase/migrations/20261216164100_training_cache_drift_audit_fast_sweep_and_timeout.sql',
+);
+
 function psql(sql, label) {
   try {
     return execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-X', '-q'], {
@@ -713,7 +723,27 @@ BEGIN
       v_row.quality_status, v_row.served_count, v_row.answered_count, v_row.correct_count;
   END IF;
 
-  RAISE NOTICE 'ALL 6 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
+  -- ── (vii) Fast-sweep indexes and 25s function-level timeout are installed ──
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = 'public.fn_training_cache_run_drift_audit(date)'::regprocedure
+      AND proconfig @> ARRAY['statement_timeout=25s']
+  ) THEN
+    RAISE EXCEPTION 'invariant (vii) failed: fn_training_cache_run_drift_audit missing statement_timeout=25s';
+  END IF;
+  IF (
+    SELECT count(*) FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname IN (
+        'training_question_cache_dirty_pending_idx',
+        'idx_solved_spots_gold_hash_checksum_cover',
+        'training_question_events_question_counters_cover_idx'
+      )
+  ) <> 3 THEN
+    RAISE EXCEPTION 'invariant (vii) failed: expected all 3 drift-audit covering/partial indexes to be installed';
+  END IF;
+
+  RAISE NOTICE 'ALL 7 PG17 TRAINING CACHE LAW INVARIANTS PASSED';
 END $law$;
 `;
 
@@ -732,7 +762,13 @@ psqlFile(MIGRATION_BOUNDED_AUDIT, '20261206203317');
 console.log('3c/5 Applying 20261207005800_training_cache_stamp_hydrates_on_reactivation.sql...');
 psqlFile(MIGRATION_REACTIVATE_HYDRATE, '20261207005800');
 
+console.log('3d/5 Applying 20261216164000_training_cache_drift_audit_indexes.sql...');
+psqlFile(MIGRATION_DRIFT_AUDIT_INDEXES, '20261216164000');
+
+console.log('3e/5 Applying 20261216164100_training_cache_drift_audit_fast_sweep_and_timeout.sql...');
+psqlFile(MIGRATION_DRIFT_AUDIT_FAST_SWEEP, '20261216164100');
+
 console.log('4/5 Executing PG17 round-trip law assertions...');
 psql(ASSERTIONS_SQL, 'assertions');
 
-console.log('✅ PG17 training cache migration law suite passed all 6 invariants.');
+console.log('✅ PG17 training cache migration law suite passed all 7 invariants.');

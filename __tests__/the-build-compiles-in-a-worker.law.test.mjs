@@ -49,10 +49,63 @@ test('a custom webpack() does not silently move compilation into the main proces
   assert.doesNotMatch(cfg, /webpackBuildWorker:\s*(false|process\.env)/, 'no switch that turns the worker off');
 });
 
-test('webpack memory optimisations stay a measured decision, not a reflex', () => {
-  // Measured 2026-11-28 (audit): +56 s of compile on every deployment for
-  // 143 MB once the worker is on. Turning it on needs a new measurement.
-  assert.doesNotMatch(experimentalBlock(read('next.config.js')), /\n\s*webpackMemoryOptimizations: true,/);
+test('server minification stays off, MinifyPlugin concurrency is bounded, disk cache drops memory generations, and prerender source maps stay off (2026-12-15 3x OOM)', () => {
+  // Re-measured 2026-12-16 after 3 Vercel Standard (4-core / 8 GB) builds
+  // SIGKILLed the webpack client worker (dpl_5BXmYgzDnQGTpX7bMoem4Yq4WWi1,
+  // dpl_Dc3Vx9Y1gCW53KuUwEun6qtmnNRU, dpl_DBaWv1kK3FiLMuAHnh6HsBvwXg1G):
+  // baseline cold CI reached 6,015 MB PSS / 6,134 MB RSS (run 49843322174),
+  // and experimental.webpackMemoryOptimizations: true regressed cold CI to
+  // 6,357 MB PSS / 6,476 MB RSS (run 49850271417, +342 MB worse).
+  // Root causes fixed:
+  //   1. experimental.serverMinification: false avoids running Rust SWC
+  //      minification on 1,543 server-only Node.js bundles (never shipped to browsers).
+  //   2. scripts/patch-next.js Patch 1b bounds MinifyPlugin's pLimit(Infinity)
+  //      to libuv's threadpool width (4, clamped 2..8) so all 1,000+ client chunks
+  //      are never materialized into native SWC buffers simultaneously.
+  //   3. config.cache.maxMemoryGenerations = 0 stops deserialized warm cache
+  //      packs from being retained doubly in RAM; enablePrerenderSourceMaps: false
+  //      prevents prerender source-map bloat across 1,177 static routes.
+  const cfg = read('next.config.js');
+  const exp = experimentalBlock(cfg);
+  assert.match(
+    exp,
+    /\n\s*serverMinification: false,/,
+    'experimental.serverMinification must stay false so the server webpack worker does not SWC-minify 1,543 server bundles'
+  );
+  assert.doesNotMatch(
+    exp,
+    /\n\s*webpackMemoryOptimizations:\s*true/,
+    'experimental.webpackMemoryOptimizations: true must stay off (empirically measured +138 MB on Nov 28 and +342 MB on Dec 16)'
+  );
+  assert.match(
+    cfg,
+    /\n\s*enablePrerenderSourceMaps: false,/,
+    'enablePrerenderSourceMaps must stay false to avoid prerender source-map RAM bloat'
+  );
+  assert.match(
+    cfg,
+    /config\.cache\.maxMemoryGenerations\s*=\s*0;/,
+    'production filesystem webpack cache must set maxMemoryGenerations = 0 so deserialized cache packs are not held doubly in RAM'
+  );
+  const patchScript = read('scripts/patch-next.js');
+  assert.match(
+    patchScript,
+    /const limit = \(0, _plimit\.default\)\(Infinity\);/,
+    'scripts/patch-next.js must target Next MinifyPlugin CJS pLimit(Infinity)'
+  );
+  assert.match(
+    patchScript,
+    /const limit = \(0, _plimit\.default\)\(Math\.max\(2, Math\.min\(8, Number\(process\.env\.UV_THREADPOOL_SIZE\) \|\| 4\)\)\);/,
+    'scripts/patch-next.js must bound MinifyPlugin concurrency to libuv threadpool width (2..8)'
+  );
+  const pkg = JSON.parse(read('package.json'));
+  const m = pkg.scripts['build:vercel'].match(/--max-old-space-size=(\d+)/);
+  assert.ok(m, 'build:vercel must set an explicit --max-old-space-size cap');
+  const heapMb = Number(m[1]);
+  assert.ok(
+    heapMb === 4096,
+    `build:vercel --max-old-space-size=${heapMb} must remain 4096 MB (3584 MB caused V8 SIGABRT in server worker at 3,024 MB)`
+  );
 });
 
 test('nothing in the build is made incompatible with the build worker', () => {
@@ -78,23 +131,28 @@ test('the memory measurement exists, never gates, and runs the production comman
   assert.match(sampler, /smaps_rollup/, 'it sums PSS over the whole process tree, as the container counts');
 });
 
-test('Vercel Build Parity enforces a process-tree PSS ceiling below Vercel 8 GB limit (incident 86bcafc1)', () => {
+test('Vercel Build Parity enforces strict process-tree PSS and RSS ceilings below Vercel 8 GB limit (incidents 86bcafc1 & 2026-12-15 3x OOM)', () => {
   const gate = read('.github/workflows/build-safety-gate.yml');
   const m = gate.match(
-    /python3 scripts\/ci\/measure-build-memory\.py[^\n]*--max-pss-mb\s+(\d+)[^\n]*--\s+npm run build:vercel/
+    /python3 scripts\/ci\/measure-build-memory\.py[^\n]*--max-pss-mb\s+(\d+)\s+--max-rss-mb\s+(\d+)[^\n]*--\s+npm run build:vercel/
   );
   assert.ok(
     m,
-    'vercel-build-parity in build-safety-gate.yml must run npm run build:vercel under measure-build-memory.py --max-pss-mb'
+    'vercel-build-parity in build-safety-gate.yml must run npm run build:vercel under measure-build-memory.py --max-pss-mb <N> --max-rss-mb <M>'
   );
-  const ceilingMb = Number(m[1]);
+  const pssCeilingMb = Number(m[1]);
+  const rssCeilingMb = Number(m[2]);
   assert.ok(
-    ceilingMb >= 5500 && ceilingMb <= 7200,
-    `vercel-build-parity --max-pss-mb=${ceilingMb} must sit safely below Vercel 8,192 MB container limit (expected 5500..7200)`
+    pssCeilingMb >= 4500 && pssCeilingMb <= 6200,
+    `vercel-build-parity --max-pss-mb=${pssCeilingMb} must sit strictly below 6,200 MB so Vercel's warm 1.29 GB cache never crosses 8,192 MB`
+  );
+  assert.ok(
+    rssCeilingMb >= pssCeilingMb && rssCeilingMb <= 6400,
+    `vercel-build-parity --max-rss-mb=${rssCeilingMb} must sit strictly below 6,400 MB`
   );
 
-  // Exercise the real Python check_memory_ceilings helper directly: OOM peak (7400 MB) refused,
-  // healthy worker peak (4945 MB) allowed.
+  // Exercise the real Python check_memory_ceilings helper directly: OOM peak refused,
+  // healthy worker peak allowed.
   const out = execFileSync(
     'python3',
     [
@@ -103,8 +161,8 @@ test('Vercel Build Parity enforces a process-tree PSS ceiling below Vercel 8 GB 
         'import importlib.util, json, sys',
         'spec = importlib.util.spec_from_file_location("mbm", sys.argv[1])',
         'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)',
-        'ok = mod.check_memory_ceilings({"peak_tree_pss_mb": 4945, "peak_tree_rss_mb": 5061, "peak_phase": "compile"}, max_pss_mb=7000)',
-        'bad = mod.check_memory_ceilings({"peak_tree_pss_mb": 7400, "peak_tree_rss_mb": 7600, "peak_phase": "collect page data"}, max_pss_mb=7000)',
+        'ok = mod.check_memory_ceilings({"peak_tree_pss_mb": 4945, "peak_tree_rss_mb": 5061, "peak_phase": "compile"}, max_pss_mb=6000, max_rss_mb=6200)',
+        'bad = mod.check_memory_ceilings({"peak_tree_pss_mb": 6300, "peak_tree_rss_mb": 6500, "peak_phase": "compile"}, max_pss_mb=6000, max_rss_mb=6200)',
         'print(json.dumps({"ok": ok, "bad": bad}))',
       ].join('; '),
       join(ROOT, 'scripts/ci/measure-build-memory.py'),
@@ -112,7 +170,8 @@ test('Vercel Build Parity enforces a process-tree PSS ceiling below Vercel 8 GB 
     { encoding: 'utf8' }
   );
   const parsed = JSON.parse(out.trim());
-  assert.deepEqual(parsed.ok, [], 'healthy 4,945 MB build must pass 7,000 MB ceiling');
-  assert.equal(parsed.bad.length, 1, '7,400 MB build must be refused by 7,000 MB ceiling');
-  assert.match(parsed.bad[0], /7400 MB.*exceeds ceiling 7000 MB/);
+  assert.deepEqual(parsed.ok, [], 'healthy 4,945 MB build must pass 6,000 MB PSS / 6,200 MB RSS ceiling');
+  assert.equal(parsed.bad.length, 2, '6,300 MB PSS / 6,500 MB RSS build must trigger both ceilings');
+  assert.match(parsed.bad[0], /6300 MB.*exceeds ceiling 6000 MB/);
+  assert.match(parsed.bad[1], /6500 MB.*exceeds ceiling 6200 MB/);
 });

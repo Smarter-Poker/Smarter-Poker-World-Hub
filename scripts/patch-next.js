@@ -46,6 +46,46 @@ if (fs.existsSync(minifyPluginPath)) {
   console.log('   ⚠️ MinifyWebpackPlugin path not found, skipping patch 1.');
 }
 
+// ── 1b. Bound MinifyWebpackPlugin pLimit(Infinity) concurrency (2026-12-16) ──
+// Next 16's MinifyPlugin queues EVERY JS asset with `pLimit(Infinity)` before
+// any SWC task completes, materializing all 1,000+ unminified client/server
+// bundles via `inputSource.sourceAndMap()` into V8 + N-API Rust threadpool
+// queues simultaneously even though libuv runs only UV_THREADPOOL_SIZE (4)
+// native workers at once. On Vercel's 4-core / 8 GB Standard Build Machine
+// with a restored warm cache, that native spike SIGKILLed the client worker
+// three times on 2026-12-15. Bounding pLimit to the libuv worker count
+// (default 4, clamped 2..8) saturates all native threads with zero wasted
+// queued-bundle RAM. Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
+for (const [rel, target, replacement] of [
+  [
+    '../node_modules/next/dist/build/webpack/plugins/minify-webpack-plugin/src/index.js',
+    'const limit = (0, _plimit.default)(Infinity);',
+    'const limit = (0, _plimit.default)(Math.max(2, Math.min(8, Number(process.env.UV_THREADPOOL_SIZE) || 4)));',
+  ],
+  [
+    '../node_modules/next/dist/esm/build/webpack/plugins/minify-webpack-plugin/src/index.js',
+    'const limit = pLimit(Infinity);',
+    'const limit = pLimit(Math.max(2, Math.min(8, Number(process.env.UV_THREADPOOL_SIZE) || 4)));',
+  ],
+]) {
+  const p = path.resolve(__dirname, rel);
+  const flavor = rel.includes('/esm/') ? 'esm' : 'cjs';
+  if (!fs.existsSync(p)) {
+    console.log(`   ⚠️ MinifyPlugin (${flavor}) path not found, skipping patch 1b.`);
+    continue;
+  }
+  let content = fs.readFileSync(p, 'utf8');
+  if (content.includes(replacement)) {
+    console.log(`   ✅ MinifyPlugin concurrency (${flavor}) is already bounded.`);
+  } else if (content.includes(target)) {
+    content = content.replace(target, replacement);
+    fs.writeFileSync(p, content, 'utf8');
+    console.log(`   ✅ MinifyPlugin concurrency (${flavor}) bounded to libuv pool size.`);
+  } else {
+    throw new Error(`MinifyPlugin (${flavor}) pLimit(Infinity) anchor not found at ${p}; re-derive patch 1b.`);
+  }
+}
+
 // ── 2. Patch build/index.js custom webpack resolver failures ────────────────
 const buildIndexPath = path.resolve(__dirname, '../node_modules/next/dist/build/index.js');
 if (fs.existsSync(buildIndexPath)) {

@@ -80,4 +80,26 @@ describe('Messenger DOM Reconciliation Safety Law (hardens Dec 15 Android Chrome
     assert.match(itemSrc, /<span key="draft-preview">/);
     assert.match(itemSrc, /<span key="last-message-preview">/);
   });
+
+  it('keys conditional banners/buttons and eliminates adjacent text nodes in messenger.js, MessageBubble, MessengerChat, and MessageInput (2026-12-16 sibling audit)', () => {
+    assert.match(mainBlock, /<div key="connection-banner"/);
+    assert.match(mainBlock, /<div key="continuity-bar"/);
+    assert.match(mainBlock, /<button key="jump-first-unread"/);
+    assert.match(mainBlock, /<button key="jump-latest"/);
+    assert.match(mainBlock, /<button key="retry-history"/);
+
+    const bubbleSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/MessageBubble.js'), 'utf8');
+    assert.doesNotMatch(bubbleSrc, /(?<!\$)\{media\.kind === 'video' \? 'Video' : media\.kind === 'audio' \? 'Voice Message' : 'Photo'\}\s*·\s*Tap To Open/);
+    assert.match(bubbleSrc, /\{\`\$\{media\.kind === 'video' \? 'Video' : media\.kind === 'audio' \? 'Voice Message' : 'Photo'\} · Tap To Open\`\}/);
+
+    const chatSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/dock/MessengerChat.jsx'), 'utf8');
+    assert.doesNotMatch(chatSrc, /(?<!\$)\{media\.kind === 'video' \? 'Video' : 'Photo'\}\s*·\s*Tap To Open/);
+    assert.match(chatSrc, /<span>\{\`\$\{media\.kind === 'video' \? 'Video' : 'Photo'\} · Tap To Open\`\}<\/span>/);
+
+    const inputSrc = readFileSync(join(REPO_ROOT, 'src/components/messenger/MessageInput.js'), 'utf8');
+    assert.match(inputSrc, /<div key="uploading-banner" data-upload-progress/);
+    assert.match(inputSrc, /<div key="attachment-preview" data-attachment-preview/);
+    assert.match(inputSrc, /<video[\s\S]*?key="video-preview"/);
+    assert.match(inputSrc, /<img[\s\S]*?key="image-preview"/);
+  });
 });

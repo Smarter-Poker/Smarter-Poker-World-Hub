@@ -259,7 +259,7 @@ function MediaAttachmentView({ media, dimensions = null, isOwn, theme: C = defau
                 >
                     <span style={{ fontSize: 20 }} aria-hidden="true">📎</span>
                     <span style={{ fontSize: 13, fontWeight: 600 }}>
-                        {media.kind === 'video' ? 'Video' : media.kind === 'audio' ? 'Voice Message' : 'Photo'} · Tap To Open
+                        {`${media.kind === 'video' ? 'Video' : media.kind === 'audio' ? 'Voice Message' : 'Photo'} · Tap To Open`}
                     </span>
                 </a>
                 {caption}

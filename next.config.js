@@ -812,16 +812,29 @@ const nextConfig = {
     //
     // `webpackBuildWorker: true` is what Next would choose for us without the
     // custom webpack(). Each compiler's worker exits when it finishes, so the
-    // main process stays at ~2.4 GB and the tree peaks at ~5.3 GB in compile
-    // (main + #3299, warm cache): 8,212 MB -> 5,345 MB, compile 67 s -> 106 s.
-    // `webpackMemoryOptimizations` was measured too and left OFF: a further
-    // 143 MB (5,202 MB) for another 56 s of compile on every deployment.
+    // main process stays at ~2.4 GB.
+    //
+    // `serverMinification: false` (2026-12-16, after 3x Dec 15 Vercel 8 GB OOM
+    // SIGKILLs: dpl_5BXmYgzDnQGTpX7bMoem4Yq4WWi1, dpl_Dc3Vx9Y1gCW53KuUwEun6qtmnNRU,
+    // dpl_DBaWv1kK3FiLMuAHnh6HsBvwXg1G):
+    // Between Nov 28 (1,333 pages) and Dec 16 (1,543 pages), the server webpack
+    // worker peaked at 5,898 MB RSS (6,015 MB tree PSS, run 49843322174) because
+    // Next 16 defaults `serverMinification` to true and runs SWC's Rust minifier
+    // across all 1,543 server/API bundles (never shipped to browsers) with
+    // `pLimit(Infinity)` (bounded in scripts/patch-next.js Patch 1b). Note:
+    // `webpackMemoryOptimizations: true` is deliberately NOT enabled — measured
+    // on both Nov 28 (+138 MB, +56 s) and Dec 16 (run 49850271417: 6,015 ->
+    // 6,357 MB PSS, +342 MB worse). Client and edge bundles stay fully minified.
     // Pinned by __tests__/the-build-compiles-in-a-worker.law.test.mjs.
     webpackBuildWorker: true,
+    serverMinification: false,
     // instrumentationHook removed — no longer an experimental key in Next.js 16.
     // instrumentation.js is loaded by default; the old flag is ignored (causes
     // "Unrecognized key" build warning). No replacement needed.
   },
+  // Next 16 enables prerender source maps by default, adding memory pressure
+  // across 1,177 static/prerendered routes on Vercel's 8 GB build container.
+  enablePrerenderSourceMaps: false,
   // ─── Dev Server Memory Management ──────────────────────────────────────────────
   // With 952 pages, the dev server compiles pages on-demand and keeps them in memory.
   // [HARDENED] Keep a reasonable number of pages hot — enough to avoid recompilation
@@ -903,6 +916,16 @@ const nextConfig = {
         'src/lib/authUtils.ts'
       ),
     });
+
+    // Bound webpack's in-memory cache layer on production builds (2026-12-16,
+    // 3x Dec 15 Vercel 8 GB OOM SIGKILLs): Next 16 defaults production filesystem
+    // caches to maxMemoryGenerations: Infinity, retaining a second full RAM copy
+    // of every deserialized module alongside the active compilation graph.
+    // Setting maxMemoryGenerations = 0 keeps the persistent disk cache active
+    // while preventing duplicate RAM retention inside single-pass build workers.
+    if (!dev && config.cache && typeof config.cache === 'object' && config.cache.type === 'filesystem') {
+      config.cache.maxMemoryGenerations = 0;
+    }
 
     // Opt-in compression keeps private SSD qualification builds bounded.
     // Vercel and development retain Next's existing filesystem-cache settings.

@@ -3903,7 +3903,7 @@ function MessengerPage() {
                                 {/* Messages */}
                                 {/* Phase 3: Connection status banner */}
                                 {connectionStatus !== 'connected' && (
-                                    <div style={{
+                                    <div key="connection-banner" style={{
                                         padding: '6px 16px',
                                         background: connectionStatus === 'reconnecting' ? '#FFA500' : C.red,
                                         color: 'white',
@@ -3924,10 +3924,10 @@ function MessengerPage() {
                                     </div>
                                 )}
 
-                                {!activeConversation.isJarvis && <div style={{ display: 'flex', gap: 8, padding: '6px 12px', flexWrap: 'wrap' }}>
-                                    {firstUnreadMessageId && <button type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { anchorMessageId: firstUnreadMessageId })}>Jump To First Unread</button>}
-                                    {hasNewerMessages && <button type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { latest: true })}>Jump To Latest</button>}
-                                    {historyError && <button type="button" style={continuityButtonStyle} onClick={() => {
+                                {!activeConversation.isJarvis && <div key="continuity-bar" style={{ display: 'flex', gap: 8, padding: '6px 12px', flexWrap: 'wrap' }}>
+                                    {firstUnreadMessageId && <button key="jump-first-unread" type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { anchorMessageId: firstUnreadMessageId })}>Jump To First Unread</button>}
+                                    {hasNewerMessages && <button key="jump-latest" type="button" style={continuityButtonStyle} onClick={() => loadMessages(activeConversation.id, { latest: true })}>Jump To Latest</button>}
+                                    {historyError && <button key="retry-history" type="button" style={continuityButtonStyle} onClick={() => {
                                         const retry = historyError; setHistoryError(null);
                                         if (retry.direction === 'newer') void loadNewerMessages();
                                         else if (retry.direction === 'older') void loadMessages(activeConversation.id, { anchorMessageId: messages.find(message => isMessageId(message.id))?.id });

@@ -314,7 +314,9 @@ jobs:
         # installed; the audit went from 2 s to 36 s behind an 8 s limit. Every
         # migration after 20261206230000 must pin md5(pg_get_functiondef(...))
         # or prove the function is new before CREATE OR REPLACE FUNCTION.
-        run: node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs
+        # 2026-12-16: openclaw-cron-sql-budgets pins explicit statement_timeout
+        # and set-based/anti-join invariants on training-cache, trivia, and video-reel RPCs.
+        run: node --test __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs __tests__/training-cache-drift-audit-stays-inside-its-time-budget.law.test.mjs __tests__/openclaw-cron-sql-budgets.law.test.mjs
 
       - name: An API Error Names Its Route
         # 2026-11-26: 97 marketplace-health errors a day were logged as
@@ -2362,11 +2364,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'placeholder' }}
-        # Measure process-tree PSS and refuse builds exceeding 7,000 MB before
-        # merge (Vercel's Standard Build Machine OOM-kills at 8,192 MB; incident
-        # 86bcafc1 / 2026-11-28, where warm builds with webpackBuildWorker: true
-        # peak ~4,945 MB PSS vs 7,022-8,212 MB without it).
-        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 7000 -- npm run build:vercel
+        # Measure process-tree PSS/RSS and refuse builds exceeding 6,000 MB PSS
+        # / 6,200 MB RSS before merge (Vercel's Standard Build Machine OOM-kills
+        # at 8,192 MB; tightened from 7,000 MB after 3x Dec 15 2026 warm-cache
+        # OOM SIGKILLs when CI PSS reached 5,543 MB with a 5,424 MB client worker).
+        run: python3 scripts/ci/measure-build-memory.py --label vercel-parity --out /tmp/build-memory --max-pss-mb 6000 --max-rss-mb 6200 -- npm run build:vercel
 
   # ═══════════════════════════════════════════════════════════════════
   # VERCEL DEPLOY RETRY — Automatically re-triggers any Vercel deploy

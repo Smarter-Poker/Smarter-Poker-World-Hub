@@ -36,11 +36,18 @@ for (const [route, budget] of Object.entries(routeBudgets)) {
   if (gzipBytes <= 0 || gzipBytes > budget) failed = true;
 }
 
+// Serverless functions are deployed compressed, and next.config.js sets
+// `experimental.serverMinification = false` so Vercel's 8 GB Standard Build
+// Machine does not SWC-minify 1,543 server-only bundles into OOM. Measure
+// gzipped bytes (matching routeBudgets above) so real dependency/code bloat is
+// caught without penalizing unminified comments and whitespace.
 for (const [relative, budget] of Object.entries(serverBudgets)) {
   const absolute = path.join(root, '.next', 'server', relative);
-  const bytes = fs.existsSync(absolute) ? fs.statSync(absolute).size : 0;
-  report.server[relative] = { bytes, budget, remaining: budget - bytes };
-  if (bytes <= 0 || bytes > budget) failed = true;
+  const exists = fs.existsSync(absolute);
+  const rawBytes = exists ? fs.statSync(absolute).size : 0;
+  const gzipBytes = exists ? gzipSync(fs.readFileSync(absolute)).length : 0;
+  report.server[relative] = { gzipBytes, rawBytes, budget, remaining: budget - gzipBytes };
+  if (gzipBytes <= 0 || gzipBytes > budget) failed = true;
 }
 
 console.log('Personal Assistant performance budget');
