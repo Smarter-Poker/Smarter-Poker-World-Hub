@@ -93,6 +93,7 @@ import './route-secrets-are-judged-in-constant-time.test.mjs';
 import './no-server-code-falls-back-to-the-anon-key.law.test.mjs';
 // 2026-12-12 (security wave 3): enforced CSP promotion, Pages Router 404 CSP fix, COOP/CORP headers, SRI guard, safeRedirectPath, and pinned deps.
 import './wave3-csp-headers-redirect-pins.law.test.mjs';
+import './post-deploy-slo-check.test.mjs';
 import './academy-w3-voice-timings-coverage.test.mjs';
 import './pnm-listing-privacy-and-seo.test.mjs';
 import './pnm-backend-hardening.law.test.mjs';
