@@ -149,7 +149,8 @@ test('staff reviews require platform role and actual MFA gate before service RPC
     assert.equal(result.statusCode, 403); assert.equal(f.calls.some(call => call.name), false);
   }
   const f = fixture(); const result = await f.run('admin/venue-contributions', 'POST', { kind: 'claim', id: CLAIM, operation_id: OPERATION, actor_id: 'stranger', payload: { action: 'approve', expected_updated_at: REVISION, source_url: source, reason: 'Independent venue source checked' } });
-  assert.equal(result.statusCode, 200); assert.equal(f.calls.at(-1).args.p_actor_id, OWNER); assert.equal(f.calls.at(-1).service, true);
+  const rpcCall = f.calls.find((call) => call.name === 'pnm_review_venue_claim');
+  assert.equal(result.statusCode, 200); assert.equal(rpcCall?.args?.p_actor_id, OWNER); assert.equal(rpcCall?.service, true);
 });
 test('staff queue never exposes stored verification codes', async () => {
   const f = fixture(); const result = await f.run('admin/venue-contributions', 'GET');
