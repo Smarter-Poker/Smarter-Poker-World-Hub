@@ -381,3 +381,4 @@ _legacy_sql/
 /supabase/migrations/20261216201500_home_game_personal_text_permissions.sql
 /supabase/migrations/20261216201501_home_game_personal_text_access.sql
 /supabase/migrations/20261216202500_home_game_text_deny_service.sql
+/supabase/migrations/20261216221500_trivia_pvp_history_screen_names.sql
