@@ -1,3 +1,5 @@
+import {calendarFile,playerSchedule} from '../src/lib/home-games/playerSchedule.mjs';
+import { sendAnnouncement } from '../src/components/home-games/sendAnnouncement.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -960,4 +962,45 @@ test('actual Home Games SSR honors unavailable and non-cacheable publication res
     assert.equal(out.props.serverError, status !== 200);
     if (status !== 200) assert.equal(headers['Retry-After'], '60');
   }
+});
+
+
+test('both host composers share a receipt-safe audience contract', async t => {
+  const calls = [];
+  const result = { members_notified: 3, followers_notified: 0, total: 3 };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push({url, ...init});
+    if (calls.length === 1) throw new Error('timeout');
+    if (calls.length === 4) return Response.json({success:true});
+    return Response.json({success:true,result});
+  });
+  const attempt = {};
+  const draft = {groupId:'group', message:' Game night ', token:'test', audience:'members', push:false};
+  await assert.rejects(sendAnnouncement(draft,attempt), /unconfirmed/);
+  assert.deepEqual(await sendAnnouncement(draft,attempt), result);
+  assert.equal(calls[0].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
+  assert.equal(calls[0].url,'/api/commander/home-games/groups/group/broadcast');
+  assert.deepEqual(JSON.parse(calls[0].body),{title:'Announcement',body:'Game night',include_members:true,include_followers:false,push:false});
+  await sendAnnouncement({...draft,audience:'followers',push:true},attempt);
+  assert.notEqual(calls[2].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
+  assert.deepEqual(JSON.parse(calls[2].body),{title:'Announcement',body:'Game night',include_members:false,include_followers:true,push:true});
+  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /unconfirmed/);
+  assert.equal(JSON.parse(calls[3].body).include_members,true);
+  assert.equal(JSON.parse(calls[3].body).include_followers,true);
+});
+
+const game={id:'1',title:'Friday, Poker',status:'scheduled',scheduled_date:'2026-12-18',start_time:'21:00:00',end_time:'01:00:00',timezone:'America/Chicago',my_rsvp:'yes',address:'PRIVATE'};
+test('room time, cross-midnight conflict, ignored cancellations and no false endpoint conflict',()=>{
+  const slots=playerSchedule([game,{...game,id:'2',status:'cancelled'}, {...game,id:'3',scheduled_date:'2026-12-19',start_time:'00:00',end_time:'01:00'}, {...game,id:'4',scheduled_date:'2026-12-19',start_time:'01:00',end_time:null}]);
+  assert.deepEqual(slots.map(s=>s.conflict),[true,true,false]);
+  const file=calendarFile(slots[0]);
+  assert.match(file,/DTSTART:20261219T030000Z/);
+  assert.match(file,/DTEND:20261219T070000Z/);
+  assert.ok(!file.includes('PRIVATE'));
+});
+test('never exports invalid local times or injects calendar fields',()=>{
+  const [missing]=playerSchedule([{...game,scheduled_date:'2026-03-08',start_time:'02:30'}]);
+  assert.equal(calendarFile(missing),null);
+  const [safe]=playerSchedule([{...game,title:'Hi\r\nLOCATION:private'}]);
+  assert.ok(!calendarFile(safe).includes('\r\nLOCATION:'));
 });
