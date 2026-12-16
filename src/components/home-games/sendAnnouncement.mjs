@@ -1,19 +1,38 @@
 // Keep the same operation identity after a timeout or unreadable response.
-export async function sendAnnouncement({ groupId, token, audience, push, message }, attempt) {
+export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, client }, attempt) {
   if (!token) throw new Error('Sign in again to send this announcement.');
-  if (!['members','followers','both'].includes(audience) || !message.trim() || !groupId) {
+  const targeted = ['confirmed','unanswered','waiting','seated','table'].includes(audience);
+  if ((!targeted && !['members','followers','both'].includes(audience)) || !message.trim() || !groupId
+    || (targeted && (!client || !gameId || (audience==='table' && !tableId)))) {
     throw new Error('Choose an audience and enter an announcement.');
   }
   const body = JSON.stringify({
     title: 'Announcement', body: message.trim(), push,
     include_members: audience !== 'followers', include_followers: audience !== 'members',
   });
-  const input = groupId + body;
+  const parameters = {
+    p_group_id:groupId, p_game:gameId, p_table:audience==='table' ? tableId : null, p_audience:audience,
+    p_message:message.trim(), p_push:push,
+  };
+  const input = targeted ? JSON.stringify(parameters) : groupId + body;
   if (attempt.input !== input) {
     attempt.key = crypto.randomUUID();
     attempt.input = input;
   }
   const unknown = new Error('Delivery unconfirmed. Retry without editing to check the same request.');
+  if (targeted) {
+    let response;
+    try {
+      response = await client.rpc('hg_target_announcement', {...parameters,p_request:attempt.key});
+    } catch { throw unknown; }
+    if (response.error?.code==='42501') throw new Error('Only group staff can send this announcement.');
+    if (response.error?.message==='Announcement limit reached') throw new Error('Announcement limit reached. Try again later.');
+    if (response.error?.message==='Game or table unavailable') throw new Error('This game or table is no longer available.');
+    const result = response.data;
+    if (response.error || result?.success!==true || !Number.isSafeInteger(result.total) || result.total<0 ||
+        result.members_notified!==result.total || result.followers_notified!==0) throw unknown;
+    return result;
+  }
   let res;
   try {
     res = await fetch(`/api/commander/home-games/groups/${encodeURIComponent(groupId)}/broadcast`, {

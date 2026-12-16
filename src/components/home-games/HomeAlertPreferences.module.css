@@ -1,0 +1,23 @@
+.panel {
+  display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr);
+  color:#edf6ff; font:500 15px/1.45 var(--font-inter),Inter,sans-serif;
+}
+.panel label { display:grid; min-width:0; gap:4px; color:#cce9ff }
+.panel label :is(input,textarea,select) {
+  width:100%; min-width:0; min-height:46px; box-sizing:border-box; padding:10px;
+  appearance:auto; background:#091c36; color:#fff; border:1px solid #6288a5; border-radius:10px;
+  color-scheme:dark; font-size:16px;
+}
+.action, .panel button {
+  display:flex; align-items:center; justify-content:center; gap:10px; padding:8px 12px;
+  min-width:0; min-height:44px; width:100%; background:linear-gradient(#234566,#0b213e);
+  color:#edf7ff; font-size:15px; font-weight:650; border:1px solid #6389aa; border-radius:11px;
+  overflow-wrap:anywhere; cursor:pointer;
+}
+.panel button[aria-pressed] { justify-content:space-between; text-align:left }
+.panel button[aria-pressed=true] {background:linear-gradient(#175bb0,#0b3675); border-color:#87c7ff}
+.panel button span {color:#c0e7ff; font-variant-numeric:tabular-nums}
+.action:focus-visible,.panel :focus-visible {outline:2px solid #abe6ff; outline-offset:2px}
+.panel :disabled,.panel button:disabled {opacity:.65;cursor:default}
+.panel article {border-top:1px solid #40618b; padding-top:10px; font-variant-numeric:tabular-nums}
+.panel article p,.panel small {color:#b5ddfb; font-size:14px}

@@ -374,7 +374,7 @@ export default function PlayerHomeGamesHub() {
             {loadError} <button type="button" className="cmd-btn" onClick={()=>setRevision(n=>n+1)}>Retry</button>
             {!user && <a className="cmd-btn" href="/auth/login?redirect=/hub/commander/home-games">Sign In</a>}
           </div>}
-          {activeTab === 'my-games' && !isLoading && <PlayerSchedule events={calendarEvents} groups={games}/>}
+          {activeTab === 'my-games' && !isLoading && <PlayerSchedule userId={user?.id} events={calendarEvents} groups={games}/>}
           {activeTab === 'calendar' ? (
             calendarLoading ? (
               <div className="cmd-panel p-12 text-center">

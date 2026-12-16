@@ -27,6 +27,7 @@ function getSeatPosition(index, total) {
 }
 
 export default function SeatGridTable({
+  offers = [],
   table,                  // { id, table_number, name, game_type, stakes, max_seats, status, is_default, reservations: [] }
   currentUserId,          // UUID or null
   onClaim,                // async (tableId, seatNumber, isGuest) -> void
@@ -67,7 +68,7 @@ export default function SeatGridTable({
   const isClosed = table.status !== 'open_for_rsvp';
 
   function handleSeatClick(seatNumber) {
-    if (isClosed) return;
+    if (isClosed || offers.includes(seatNumber)) return;
     const taken = bySeat.get(seatNumber);
 
     // Change-mode: clicking a new seat commits the move
@@ -106,7 +107,7 @@ export default function SeatGridTable({
   }
 
   function renderClaimConfirm() {
-    if (!pendingSeat) return null;
+    if (!pendingSeat || offers.includes(pendingSeat.seatNumber) || bySeat.has(pendingSeat.seatNumber)) return null;
     return (
       <div className="absolute inset-0 z-10 bg-[#0B1324]/95 flex items-center justify-center rounded-lg backdrop-blur-sm">
         <div className="bg-[#132240] border border-[#22D3EE]/40 rounded-lg p-5 max-w-sm w-full m-4 shadow-2xl">
@@ -181,16 +182,17 @@ export default function SeatGridTable({
       </div>
 
       {/* Oval table */}
-      <div className="relative w-full h-[336px] bg-[#0B5837]/30 rounded-[140px] border-4 border-[#10B981]/70 mx-auto"
+      <div className="relative w-full h-[336px] bg-[#0c2548] rounded-[140px] border-4 border-[#7896bf] mx-auto"
            style={{ maxWidth: 400 }}>
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
-          <span className="text-[#10B981]/70 font-semibold uppercase tracking-widest text-xs">
+          <span className="text-[#96deff] font-semibold uppercase tracking-widest text-xs">
             {table.stakes || (table.name || 'Table ' + table.table_number)}
           </span>
         </div>
 
         {Array.from({ length: maxSeats }, (_, i) => {
           const seatNumber = i + 1;
+          const held = offers.includes(seatNumber);
           const res = bySeat.get(seatNumber);
           const isOwn = res && (
             res.is_self ||
@@ -208,7 +210,7 @@ export default function SeatGridTable({
                 ? 'bg-[#4B5563] text-white cursor-not-allowed'
                 : 'bg-[#132240] border-2 border-[#4A5E78] hover:border-[#22D3EE] ' +
                   'hover:bg-[#1A2A52] text-white cursor-pointer',
-            changeMode && !res ? 'ring-2 ring-[#F59E0B] animate-pulse' : '',
+            changeMode && !res ? 'ring-2 ring-[#96deff] animate-pulse' : '',
             isClosed && !isOwn ? 'opacity-60' : ''
           ].join(' ');
 
@@ -216,8 +218,8 @@ export default function SeatGridTable({
             <button
               key={seatNumber}
               onClick={() => handleSeatClick(seatNumber)}
-              aria-label={`Seat ${seatNumber}, ${res ? res.display_name || 'Reserved' : isClosed ? 'Empty' : 'Open'}`}
-              disabled={!!busy || isClosed || (!!res && !isOwn)}
+              aria-label={`Seat ${seatNumber}, ${res ? res.display_name || 'Reserved' : held ? 'Held' : isClosed ? 'Empty' : 'Open'}`}
+              disabled={!!busy || held || isClosed || (!!res && !isOwn)}
               className={cls}
               style={pos}
               title={res
@@ -234,7 +236,7 @@ export default function SeatGridTable({
               ) : (
                 <>
                   <span className="text-sm font-bold">{seatNumber}</span>
-                  <span className="text-[9px] text-[#94A3B8]">{isClosed ? 'Empty' : 'Open'}</span>
+                  <span className="text-[9px] text-[#94A3B8]">{held ? 'Held' : isClosed ? 'Empty' : 'Open'}</span>
                 </>
               )}
             </button>
@@ -308,7 +310,7 @@ export default function SeatGridTable({
           audit F-29: this was gated on !ownSelfRes, so it vanished as soon as
           the host took their own seat — the common case — leaving no way to
           seat anyone else. */}
-      {isHost && !isClosed && (
+      {isHost && onHostSeatMember && !isClosed && (
         <div className="mt-4 pt-4 border-t border-[#1E2A47]">
           <button
             onClick={() => onHostSeatMember?.(table.id, null)}

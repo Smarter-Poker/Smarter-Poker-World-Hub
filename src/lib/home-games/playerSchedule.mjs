@@ -52,3 +52,21 @@ export function calendarFile(event, now=Date.now()) {
     return folded;
   }).join('\r\n')+'\r\n';
 }
+
+export function gameCountdown(ms) {
+  const minutes = Math.max(0, Math.ceil(ms / 60000));
+  return [[Math.floor(minutes/1440),'Day'],[Math.floor(minutes/60)%24,'Hour'],[minutes%60,'Minute']]
+    .filter(([n])=>n).slice(0,2).map(([n,label])=>n+' '+label+(n===1?'':'s')).join(' ') || 'Less Than A Minute';
+}
+
+// Keep addresses, guest lists and member links out of calendar providers.
+export function calendarLinks({start,end,title}) {
+  if (!Number.isFinite(start)) return null;
+  const name = title || 'Home Game';
+  const stop = end > start ? end : start;
+  const google = new URLSearchParams({action:'TEMPLATE',text:name,dates:stamp(start)+'/'+stamp(stop)});
+  const outlook = new URLSearchParams({subject:name,startdt:new Date(start).toISOString()});
+  if (stop>start) outlook.set('enddt',new Date(stop).toISOString());
+  return {google:'https://calendar.google.com/calendar/render?'+google,
+    outlook:'https://outlook.live.com/calendar/0/deeplink/compose?'+outlook};
+}
