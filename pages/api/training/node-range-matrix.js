@@ -9,7 +9,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31WhyAnalysis } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -123,7 +123,11 @@ export default async function handler(req, res) {
     if (artifactId) query = query.eq('id', artifactId);
     else query = query.eq('scenario_hash', scenarioHash);
 
-    const { data, error } = await query;
+    const { data, error } = await withTrainingQueryTimeout(
+      query,
+      6_500,
+      'TRAINING_NODE_RANGE_MATRIX_TIMEOUT',
+    );
     if (error) {
       reportApiError(error, req);
       return res.status(503).json({ success: false, error: 'Solver store temporarily unavailable' });
@@ -189,6 +193,13 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     return res.status(200).json(payload);
   } catch (err) {
+    if (err?.code === 'TRAINING_NODE_RANGE_MATRIX_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_NODE_RANGE_MATRIX_TIMEOUT',
+        error: 'Solver node range matrix lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }

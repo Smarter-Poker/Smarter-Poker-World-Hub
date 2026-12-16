@@ -259,7 +259,7 @@ async function customTrain(gameId) {
         deterministicEnginePatches: { applyDeterministicEnginePatches() {} },
         SolverPolicyService: { SolverPolicyService },
         apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
-        trainingApiUtils: { sanitizeParam: (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), withTiming() {} },
+        trainingApiUtils: { sanitizeParam: (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
         apiErrorHandler: { reportApiError() {} },
         questionContract: { enforceTrainingQuestionContract: (q) => q, isTrainingQuestionValid: () => true },
         gradingReceipt: { createTrainingSessionId: () => 'session-1' },
@@ -324,7 +324,7 @@ test('restricted: runout lookups for different flops share one solver index read
     const route = await loadModule('pages/api/training/node-chain.js', {
         supabaseServerClient: { createClient: () => db },
         apiRateLimit: { applyRateLimit: () => true, LIMITS: { read: {} } },
-        trainingApiUtils: { sanitizeParam: (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), withTiming() {} },
+        trainingApiUtils: { sanitizeParam: (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), withTiming() {}, withTrainingQueryTimeout: (promise) => promise },
         apiErrorHandler: { reportApiError() {} },
         pioV31Spot: { readPioV31Spot: () => ({ ok: true, spot: { servingBlockers: [] } }) },
         pioV31WhyEngine: { buildPioV31RangeMatrix: () => ({ actions: [{ family: 'bet', frequencyPct: 40 }, { family: 'check', frequencyPct: 60 }] }) },

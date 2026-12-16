@@ -11,7 +11,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 const VALID_POSITIONS = new Set(['UTG', 'LJ', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
@@ -52,12 +52,16 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
-      const { data, error } = await supabase
-        .from('training_custom_solve_queue')
-        .select('id, hero_position, villain_position, stack_depth, pot_type, board_cards, rake_pct, rake_cap_bb, status, result_artifact_id, error_message, created_at, completed_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
+      const { data, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('training_custom_solve_queue')
+          .select('id, hero_position, villain_position, stack_depth, pot_type, board_cards, rake_pct, rake_cap_bb, status, result_artifact_id, error_message, created_at, completed_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(20),
+        6_500,
+        'TRAINING_CUSTOM_SOLVE_TIMEOUT',
+      );
 
       if (error) {
         reportApiError(error, req);
@@ -146,6 +150,13 @@ export default async function handler(req, res) {
       message: 'Spot queued for M1/M2 PioSOLVER 3.8.0 processing. Completed solves are sealed into the global solver catalog.',
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_CUSTOM_SOLVE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_CUSTOM_SOLVE_TIMEOUT',
+        error: 'Custom solve queue lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }

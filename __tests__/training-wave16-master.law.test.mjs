@@ -1385,3 +1385,35 @@ test('Law 19: Wave AD Cross-Device Hand Notes Sync, Live M1/M2 Admin Liveness & 
     }
   }
 });
+
+test('Law 20: Wave AE 100% Directory-Wide Training & Academy API Timeout Coverage + Arena EV Sparkline & A11y Announcer', () => {
+  // 20a. Every DB-backed route under pages/api/training/ (excluding HMAC solver-worker ingest) enforces a bounded timeout guard
+  const walkApiJs = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkApiJs(full));
+      else if (entry.name.endsWith('.js')) out.push(full);
+    }
+    return out;
+  };
+  const TIMEOUT_GUARD_RE = /withTrainingQueryTimeout|runTrainingPersistenceQuery|Promise\.race|withAdminTimeout/;
+  const apiFiles = walkApiJs(absPath('pages/api/training'));
+  assert.ok(apiFiles.length >= 45, `Expected at least 45 Training API routes, found ${apiFiles.length}`);
+  const unguarded = [];
+  for (const full of apiFiles) {
+    const rel = path.relative(ROOT, full).replace(/\\/g, '/');
+    if (rel === 'pages/api/training/solver-worker.js') continue;
+    const src = fs.readFileSync(full, 'utf8');
+    if (src.includes('.from(') && !TIMEOUT_GUARD_RE.test(src)) {
+      unguarded.push(rel);
+    }
+  }
+  assert.deepEqual(unguarded, [], `Unguarded Training DB API routes found: ${unguarded.join(', ')}`);
+
+  // 20b. Arena 10-Hand EV-Loss Momentum Sparkline & ARIA live-region move announcer
+  const arenaSrc = readText('src/components/training/games/UniversalDynamicTable.jsx');
+  assert.match(arenaSrc, /data-arena-ev-sparkline="true"/);
+  assert.match(arenaSrc, /data-arena-a11y-announcer="true"/);
+  assert.match(arenaSrc, /aria-live="polite"/);
+});

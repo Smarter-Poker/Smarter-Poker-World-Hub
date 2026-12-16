@@ -19,7 +19,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS, durableCallerKey, durableRateLimitAllows } from '../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 
 function attachServerTiming(res) {
     const start = Date.now();
@@ -115,18 +115,22 @@ export default async function handler(req, res) {
             && await durableRateLimitAllows(getSupabase(), { key: `train-this-spot:${callerKey}`, max: 30, windowSeconds: 600 });
         if (!counted) return res.status(200).json({ ok: true, recorded: false });
 
-        const { error } = await getSupabase().from('training_events').insert({
-            user_id: userId,
-            event_type: 'train_this_spot',
-            event_data: {
-                source_ref: boundedText(ref, 40),                // 'video-library' | 'reels' | 'sandbox'
-                video_id: String(vid).slice(0, 100),
-                video_title: String(title || '').slice(0, 200),
-                video_source: String(source || '').slice(0, 100),
-                video_tags: boundedList(Array.isArray(tags) ? tags : String(tags || '').split(',').filter(Boolean)),
-                matched_game_ids: boundedList(Array.isArray(matchedGameIds) ? matchedGameIds : []),
-            },
-        });
+        const { error } = await withTrainingQueryTimeout(
+            getSupabase().from('training_events').insert({
+                user_id: userId,
+                event_type: 'train_this_spot',
+                event_data: {
+                    source_ref: boundedText(ref, 40),                // 'video-library' | 'reels' | 'sandbox'
+                    video_id: String(vid).slice(0, 100),
+                    video_title: String(title || '').slice(0, 200),
+                    video_source: String(source || '').slice(0, 100),
+                    video_tags: boundedList(Array.isArray(tags) ? tags : String(tags || '').split(',').filter(Boolean)),
+                    matched_game_ids: boundedList(Array.isArray(matchedGameIds) ? matchedGameIds : []),
+                },
+            }),
+            5_000,
+            'TRAINING_LOG_REQUEST_TIMEOUT',
+        );
 
         if (error) {
             console.warn('[training/log-request] Insert failed:', error.message);

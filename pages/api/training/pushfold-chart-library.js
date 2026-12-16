@@ -9,7 +9,7 @@
 import { chartReferenceMatrix, chartJamOpenerSeat } from '../../../src/lib/training/chartHandMix.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { AUDITED_TOURNAMENT_CHART_GAME_TYPES } from '../../../src/lib/training/cacheContract.mjs';
 
@@ -72,7 +72,11 @@ export default async function handler(req, res) {
     if (heroPosition) query = query.eq('hero_position', heroPosition.toUpperCase());
     if (villainAction) query = query.eq('villain_action', villainAction);
 
-    const { data, error } = await query;
+    const { data, error } = await withTrainingQueryTimeout(
+      query,
+      6_500,
+      'TRAINING_PUSHFOLD_CHART_TIMEOUT',
+    );
     if (error) {
       reportApiError(error, req);
       return res.status(503).json({ success: false, error: 'Chart library temporarily unavailable' });
@@ -92,6 +96,13 @@ export default async function handler(req, res) {
       })),
     });
   } catch (err) {
+    if (err?.code === 'TRAINING_PUSHFOLD_CHART_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_PUSHFOLD_CHART_TIMEOUT',
+        error: 'Push/fold chart library lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }

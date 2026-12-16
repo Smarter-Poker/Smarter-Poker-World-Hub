@@ -10,7 +10,7 @@
 
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
-import { sanitizeParam, withTiming } from '../../../src/utils/trainingApiUtils';
+import { sanitizeParam, withTiming, withTrainingQueryTimeout } from '../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { readPioV31Spot } from '../../../src/lib/training/pioV31Spot.mjs';
 import { buildPioV31RangeMatrix } from '../../../src/lib/training/pioV31WhyEngine.mjs';
@@ -112,13 +112,17 @@ export default async function handler(req, res) {
     };
 
     {
-      const { data, error } = await supabase
-        .from('solved_spots_gold')
-        .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
-        .eq('game_type', gameType)
-        .eq('quality_status', 'validated')
-        .order('scenario_hash', { ascending: true })
-        .limit(350);
+      const { data, error } = await withTrainingQueryTimeout(
+        supabase
+          .from('solved_spots_gold')
+          .select('id, scenario_hash, game_type, stack_depth, street, strategy_matrix_v2, solver_version, quality_status')
+          .eq('game_type', gameType)
+          .eq('quality_status', 'validated')
+          .order('scenario_hash', { ascending: true })
+          .limit(350),
+        6_500,
+        'TRAINING_TEXTURE_AGGREGATE_TIMEOUT',
+      );
 
       if (error) {
         reportApiError(error, req);
@@ -183,6 +187,13 @@ export default async function handler(req, res) {
     if (typeof res.removeHeader === 'function') res.removeHeader('Vary');
     return res.status(200).json(payload);
   } catch (err) {
+    if (err?.code === 'TRAINING_TEXTURE_AGGREGATE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'TRAINING_TEXTURE_AGGREGATE_TIMEOUT',
+        error: 'Texture aggregate lookup timed out. Please retry shortly.',
+      });
+    }
     reportApiError(err, req);
     return res.status(500).json({ success: false, error: 'Internal server error' });
   }
