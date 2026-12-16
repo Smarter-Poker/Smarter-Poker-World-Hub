@@ -165,3 +165,28 @@ export function formatTournamentPrizePool(tournament) {
   }
   return 'TBD';
 }
+
+/**
+ * RFC 5545 §3.1: Content lines MUST NOT exceed 75 octets (UTF-8 bytes).
+ * Fold long lines with CRLF + single SPACE without splitting multi-byte chars.
+ */
+export function foldIcsLine(line) {
+  const str = String(line || '');
+  if (Buffer.byteLength(str, 'utf8') <= 75) return str;
+  const out = [];
+  let current = '';
+  let currentBytes = 0;
+  for (const ch of str) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    if (currentBytes + chBytes > 75 && current.length > 0) {
+      out.push(current);
+      current = ` ${ch}`;
+      currentBytes = 1 + chBytes;
+    } else {
+      current += ch;
+      currentBytes += chBytes;
+    }
+  }
+  if (current.length > 0) out.push(current);
+  return out.join('\r\n');
+}

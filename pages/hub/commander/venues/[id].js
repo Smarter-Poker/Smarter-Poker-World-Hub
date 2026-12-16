@@ -10,6 +10,7 @@ import { fetchVenue, venueTitle, venueDescription, venueEntityPath, isPublicVenu
 import { commanderBreadcrumbs } from '../../../../src/lib/seo/commanderBreadcrumbs';
 import { ArrowLeft, MapPin, Clock, Users, Phone, Star, Gift, Loader2, MessageSquare, Zap, ExternalLink } from 'lucide-react';
 import { supabase } from '../../../../src/lib/supabase';
+import { getAuthUser } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import VenueActiveLeagues from '../../../../src/components/poker-near-me/VenueActiveLeagues';
 
@@ -54,6 +55,14 @@ function GameRow({ game, onJoinWaitlist }) {
  */
 export async function getServerSideProps({ params, res }) {
   const { venue: seoVenue, status } = await fetchVenue(params.id);
+  if (seoVenue?.canonical_venue_id != null && String(seoVenue.canonical_venue_id) !== String(params.id)) {
+    return {
+      redirect: {
+        destination: `/hub/commander/venues/${encodeURIComponent(String(seoVenue.canonical_venue_id))}`,
+        permanent: true,
+      },
+    };
+  }
   if (status === 'unavailable') {
     // The API did not answer: the browser will fetch as before, but a
     // crawler is told to come back later rather than to index a spinner.
@@ -321,16 +330,33 @@ export default function VenueDetailPage({ seoVenue = null }) {
             </div>
           )}
 
-          {/* Club Social Page - public view link (never expose /manage to anonymous visitors) */}
+          {/* Club Social Page - public view link + owner-only manage link */}
           {socialPageSlug && (
-            <button
-              id="btn-view-social-page"
-              onClick={() => router.push(`/hub/social-pages/${encodeURIComponent(socialPageSlug)}`)}
-              className="w-full h-12 flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-[#22D3EE] text-[#22D3EE] bg-transparent hover:bg-[#22D3EE]/10 transition-colors"
-            >
-              <ExternalLink className="w-4 h-4" />
-              View Club Social Page
-            </button>
+            <div className="space-y-2">
+              <button
+                id="btn-view-social-page"
+                onClick={() => router.push(`/hub/social-pages/${encodeURIComponent(socialPageSlug)}`)}
+                className="w-full h-12 flex items-center justify-center gap-2 text-sm font-semibold rounded-xl border border-[#22D3EE] text-[#22D3EE] bg-transparent hover:bg-[#22D3EE]/10 transition-colors"
+              >
+                <ExternalLink className="w-4 h-4" />
+                View Club Social Page
+              </button>
+              {(() => {
+                const authUser = getAuthUser();
+                const isVerifiedOwner = Boolean(authUser?.id && venue?.claimed_by && String(authUser.id) === String(venue.claimed_by));
+                if (!isVerifiedOwner) return null;
+                return (
+                  <button
+                    id="btn-manage-social-page"
+                    onClick={() => router.push(`/hub/social-pages/${encodeURIComponent(socialPageSlug)}/manage`)}
+                    className="w-full h-11 flex items-center justify-center gap-2 text-xs font-semibold rounded-xl border border-[#445E77] text-[#9FB3C8] bg-transparent hover:bg-[#132240] transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Manage Club Social Page
+                  </button>
+                );
+              })()}
+            </div>
           )}
 
           {/* Venue Info */}

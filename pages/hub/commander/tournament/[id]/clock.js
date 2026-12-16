@@ -66,6 +66,7 @@ export default function TournamentLivePage() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('clock');
+  const [isOfflineCached, setIsOfflineCached] = useState(false);
 
   /* fetchTournament reads mountedRef four times and nothing ever declared it.
      That is a ReferenceError, and the placement made it fatal rather than
@@ -107,9 +108,14 @@ export default function TournamentLivePage() {
 
       if (signal?.aborted || !mountedRef.current) return;
 
+      let nextTournament = null;
+      let nextClock = null;
+      let nextClockState = null;
+
       if (tRes.ok) {
         const tData = await tRes.json().catch(() => null);
         if (tData?.success && tData.data?.tournament && mountedRef.current) {
+          nextTournament = tData.data.tournament;
           setTournament(prev => ({ ...(prev || {}), ...tData.data.tournament }));
         }
       }
@@ -118,20 +124,57 @@ export default function TournamentLivePage() {
         const cData = await cRes.json().catch(() => null);
         if (cData?.success && cData.data && mountedRef.current) {
           const c = cData.data;
+          nextClock = c;
           setClock(c);
           const remaining = Math.max(0, Math.floor(Number(c.clock?.timeRemaining) || 0));
           const running = !!c.clock?.isRunning;
-          setClockState({
+          nextClockState = {
             currentLevel: c.currentBlind?.level || ((c.tournament?.current_level || 0) + 1),
             secondsRemaining: remaining,
             deadlineAt: running ? Date.now() + remaining * 1000 : null,
             isRunning: running,
             isOnBreak: !!c.currentBlind?.isBreak
-          });
+          };
+          setClockState(nextClockState);
           // Merge the live subset (players remaining, entries, avg stack) onto the
           // static tournament record so the stat row stays current.
-          if (c.tournament) setTournament(prev => ({ ...(prev || {}), ...c.tournament }));
+          if (c.tournament) {
+            nextTournament = { ...(nextTournament || {}), ...c.tournament };
+            setTournament(prev => ({ ...(prev || {}), ...c.tournament }));
+          }
         }
+      }
+
+      const cacheKey = `cmd_clock_cache_${id}`;
+      if (tRes.ok || cRes.ok) {
+        if (mountedRef.current) setIsOfflineCached(false);
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage && (nextTournament || nextClock)) {
+            const existingRaw = window.sessionStorage.getItem(cacheKey);
+            const existing = existingRaw ? JSON.parse(existingRaw) : {};
+            window.sessionStorage.setItem(cacheKey, JSON.stringify({
+              tournament: nextTournament ? { ...(existing.tournament || {}), ...nextTournament } : existing.tournament || null,
+              clock: nextClock || existing.clock || null,
+              clockState: nextClockState || existing.clockState || null,
+              cachedAt: Date.now(),
+            }));
+          }
+        } catch { /* ignore storage quota errors */ }
+      } else {
+        try {
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            const raw = window.sessionStorage.getItem(cacheKey);
+            if (raw) {
+              const cached = JSON.parse(raw);
+              if (cached?.tournament && mountedRef.current) {
+                setTournament(cached.tournament);
+                if (cached.clock) setClock(cached.clock);
+                if (cached.clockState) setClockState({ ...cached.clockState, isRunning: false, deadlineAt: null });
+                setIsOfflineCached(true);
+              }
+            }
+          }
+        } catch { /* ignore corrupt cache */ }
       }
     } catch (err) {
       if (err?.name !== 'AbortError') console.warn('Failed to fetch tournament:', err);
@@ -302,6 +345,13 @@ export default function TournamentLivePage() {
             </span>
           )}
         </header>
+
+        {/* Offline Stale-While-Offline Banner */}
+        {isOfflineCached && (
+          <div role="status" className="mx-4 mb-3 px-4 py-2 rounded-lg bg-[#1E293B] border border-[#445E77] text-[#9FB3C8] text-center text-xs font-semibold">
+            Offline: Showing Last Synced Level
+          </div>
+        )}
 
         {/* Floor Announcement Banner */}
         {currentMessage && (

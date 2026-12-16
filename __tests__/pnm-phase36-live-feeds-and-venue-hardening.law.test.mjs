@@ -91,7 +91,8 @@ test('Phase 36: public/venue/[id], embed/daily-tournaments, commander/venues/[id
   assert.match(embedDaily, /isServableDailyTournamentRow\(r\)/);
 
   const cmdVenuePage = read('pages/hub/commander/venues/[id].js');
-  assert.doesNotMatch(cmdVenuePage, /\/manage`/);
+  assert.match(cmdVenuePage, /View Club Social Page/);
+  assert.match(cmdVenuePage, /isVerifiedOwner/);
   assert.match(cmdVenuePage, /promo\.prize_amount \?\? promo\.prize_value/);
   assert.match(cmdVenuePage, /venue\.total_tables \|\| venue\.poker_tables/);
   assert.match(cmdVenuePage, /Number\.isFinite\(Number\(venue\.rating\)\)/);
