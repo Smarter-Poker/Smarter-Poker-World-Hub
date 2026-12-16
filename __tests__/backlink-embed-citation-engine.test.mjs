@@ -1232,7 +1232,7 @@ test('published dataset and push-fold references resolve directly', async () => 
   const config = read('next.config.js');
   const rules = [...config.matchAll(/source: '([^']+)',\s*destination: '([^']+)',\s*permanent: (true|false)/g)]
     .map(([,source,destination,flag]) => ({source,destination,permanent:flag === 'true'}));
-  for (const [source, destination] of [['/research/open-datasets', '/research'], ['/tools/push-fold-charts', '/tools/push-fold-calculator']]) {
+  for (const [source, destination] of [['/research/open-datasets', '/research'], ['/tools/push-fold-charts', '/tools/push-fold-calculator'], ['/hub/series', '/hub/poker-series']]) {
     assert.deepEqual(rules.find(rule => rule.source === source), {source, destination, permanent: true});
     assert.ok(!rules.some(rule => rule.source === destination));
   }
@@ -1263,4 +1263,19 @@ test('sharing keeps calculator inputs and drops campaign, identity and forged re
   assert.equal(written, 'link');
   assert.equal(await copySource('link', null), false);
   assert.equal(await copySource('link', {writeText: async () => {throw new Error('denied');}}), false);
+});
+
+test('shared calculators distinguish practice and public tool metadata', () => {
+  for (const [file, route, title] of [
+    ['pages/hub/poker-tools.js', '/tools/poker-odds-calculator', 'Multiway Equity Practice'],
+    ['pages/hub/training/icm-calculator.js', '/tools/icm-calculator', 'Final Table ICM Practice'],
+  ]) {
+    const page = read(file);
+    assert.ok(page.includes("title={router.pathname === '" + route + "'"));
+    assert.ok(page.includes(title));
+    assert.ok(page.includes("description={router.pathname === '" + route + "'"));
+  }
+  const matrix = read('src/components/seo/PreflopRangeMatrixHub.jsx');
+  assert.ok(matrix.includes('const pageTitle = isPositionalRoute ?'));
+  assert.ok(matrix.includes('const pageDesc = isPositionalRoute ?'));
 });

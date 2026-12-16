@@ -2312,6 +2312,12 @@ const nextConfig = {
         destination: '/research/us-live-poker-room-rake-and-jackpot-benchmark.md',
         permanent: true,
       },
+      // Public MCP directory links use the collection path without a series ID.
+      {
+        source: '/hub/series',
+        destination: '/hub/poker-series',
+        permanent: true,
+      },
       // Retired GSC 404 series ID -> canonical Poker Series directory
       {
         source: '/hub/series/5001340',
