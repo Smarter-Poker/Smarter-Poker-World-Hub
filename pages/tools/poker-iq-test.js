@@ -426,6 +426,26 @@ export default function PokerIqTestPage() {
               >
                 {copiedShare ? 'Copied Score To Clipboard!' : 'Share Score On X / Reddit / Discord'}
               </button>
+              <a
+                href={`/api/og/poker-iq?score=${encodeURIComponent(String(diagnosis.iqScore))}&tier=${encodeURIComponent(String(diagnosis.tierLabel || 'Studying Reg'))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="poker-iq-verified-card-link"
+                style={{
+                  padding: '8px 14px',
+                  background: '#081828',
+                  color: '#00d4ff',
+                  border: '1px solid rgba(0, 212, 255, 0.5)',
+                  borderRadius: '2px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                Open Verified Poker IQ Card
+              </a>
             </div>
           </div>
 

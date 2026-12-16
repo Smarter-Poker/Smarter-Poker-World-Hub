@@ -11,6 +11,7 @@
 import React from 'react';
 import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
@@ -123,6 +124,12 @@ export default function PtPokerAcademyPage() {
             </Link>
           </div>
         </header>
+
+        <SmarterScheduleAlertBar
+          variant="learn"
+          label="Academia De Poker Gratis"
+          redirectPath="/pt/poker-academy"
+        />
 
         <section aria-labelledby="pt-phases" style={{ marginBottom: 28 }}>
           <h2 id="pt-phases" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>Curriculo Completo Em 5 Fases</h2>
