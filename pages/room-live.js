@@ -4,10 +4,26 @@ import { useEffect, useRef, useState } from 'react';
 import { getFreshAccessToken } from '../src/lib/authUtils';
 
 async function request(scope, action, consent = false) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await Promise.race([
+      send(scope, action, consent, controller.signal),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error('Could not confirm camera access. Please try again.'));
+        }, 12000);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+
+async function send(scope, action, consent, signal) {
   const token = await getFreshAccessToken();
   if (!token) throw new Error('Sign in to Smarter.Poker to open this room.');
   const response = await fetch('/api/live/room-camera', {
-    method: 'POST',
+    method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ ...scope, action, consent }),
   });
@@ -39,6 +55,7 @@ function Camera({ group, venue }) {
 
   function close() {
     const old = session.current;
+    clearTimeout(old.connectTimer);
     session.current = {};
     old.track?.stop();
     if (video.current) video.current.srcObject = null;
@@ -55,6 +72,7 @@ function Camera({ group, venue }) {
   }
 
   async function inspect() {
+    close();
     const current = session.current;
     setState('Loading');
     setError('');
@@ -64,22 +82,87 @@ function Camera({ group, venue }) {
       setInfo(next);
       setState(next.live ? 'Camera Live' : 'Camera Off');
     } catch (err) {
-      if (current === session.current) stop(err.message);
+      if (current === session.current) { setInfo(null); stop(err.message); }
     }
   }
 
   useEffect(() => {
     inspect();
     function leave() { stop(); }
+    function restore(event) { if (event.persisted) inspect(); }
+    window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', leave);
     return () => {
+      window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', leave);
       close();
     };
   }, []); // The page is keyed to the full route, including the room.
 
+  // Observe only while the camera page is open. A status change cannot turn on
+  // hardware, publish, or start playback. An active session must keep access.
+  const idle = state === 'Camera Live' || state === 'Camera Off' || state === 'Stopped';
+  const active = ['Broadcasting', 'Watching', 'Reconnecting', 'Connecting'].includes(state);
+  const observeIdle = idle && Boolean(info);
+  useEffect(() => {
+    if (!observeIdle && !active) {
+      // A network failure clears sensitive details. Coming online can
+      // re-open status only, never resume video or turn the camera on.
+      if (state !== 'Stopped') return;
+      window.addEventListener('online', inspect);
+      return () => window.removeEventListener('online', inspect);
+    }
+    const current = session.current;
+    let disposed = false;
+    let pending = false;
+    async function observe() {
+      if (pending || disposed || current !== session.current) return;
+      if (observeIdle && (document.hidden || current.connecting)) return;
+      if (active && !current.binding) return;
+      pending = true;
+      try {
+        const next = active
+          ? await request({ ...scope, ...current.binding }, 'access')
+          : await request(scope, 'inspect');
+        if (disposed || current !== session.current) return;
+        if (active) {
+          if (current.binding.publisher && group) permit(current, next.allowed);
+        } else {
+          setInfo(next);
+          setError('');
+          setState(next.live ? 'Camera Live' : 'Camera Off');
+        }
+      } catch (err) {
+        if (!disposed && current === session.current) {
+          setInfo(null);
+          stop(err.message);
+        }
+      } finally { pending = false; }
+    }
+    const timer = window.setInterval(observe, active ? 15000 : 8000);
+    const resume = () => { if (!document.hidden) observe(); };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+    };
+  }, [observeIdle, active, idle]);
+
+  function permit(current, allowed) {
+    if (!Array.isArray(allowed)) throw new Error('Could not verify the approved audience.');
+    const key = allowed.join(',');
+    if (current.permissions === key) return;
+    current.room.localParticipant.setTrackSubscriptionPermissions(false,
+      allowed.map(participantIdentity => ({ participantIdentity, allowAll: true })));
+    current.permissions = key;
+  }
+
   async function endRemote() {
     if (!window.confirm('Stop this broadcast for everyone, including the camera device?')) return;
+    close();
     const current = session.current;
     setState('Stopping Camera');
     try {
@@ -91,6 +174,7 @@ function Camera({ group, venue }) {
   }
 
   async function preview() {
+    close();
     const current = session.current;
     setState('Opening Camera');
     try {
@@ -111,8 +195,12 @@ function Camera({ group, venue }) {
   }
 
   async function connect(publish) {
+    if (session.current.connecting) return;
+    if (!publish) close();
     const current = session.current;
-    if (current.connecting) return;
+    current.connectTimer = setTimeout(() => {
+      if (current === session.current) stop('Camera connection timed out. Please try again.');
+    }, 30000);
     current.connecting = true;
     setState('Connecting');
     try {
@@ -122,6 +210,8 @@ function Camera({ group, venue }) {
       if (current !== session.current) return;
       const room = new Room({ adaptiveStream: true, dynacast: true });
       current.room = room;
+      current.binding = auth.binding;
+      if (!current.binding) throw new Error('Could not verify this camera session.');
       const update = () => setViewers(room.remoteParticipants.size);
       room.on(RoomEvent.Disconnected, () => stop('Connection ended.'));
       room.on(RoomEvent.Reconnecting, () => setState('Reconnecting'));
@@ -132,6 +222,7 @@ function Camera({ group, venue }) {
       } else {
         room.on(RoomEvent.TrackSubscribed, (track, _, participant) => {
           if (participant.identity !== 'camera' || track.kind !== 'video') return;
+          clearTimeout(current.connectTimer);
           track.attach(video.current);
           setState('Watching');
         });
@@ -143,7 +234,9 @@ function Camera({ group, venue }) {
       await room.connect(auth.url, auth.token);
       if (current !== session.current) return room.disconnect();
       if (publish) {
+        if (group && current.permissions === undefined) permit(current, auth.allowed);
         await room.localParticipant.publishTrack(current.track, { name: 'room', source: Track.Source.Camera, simulcast: true });
+        clearTimeout(current.connectTimer);
         if (current === session.current) setState('Broadcasting');
       } else if (!room.remoteParticipants.has('camera')) stop('Camera stopped.');
     } catch (err) {
@@ -151,7 +244,6 @@ function Camera({ group, venue }) {
     }
   }
 
-  const idle = state === 'Camera Live' || state === 'Camera Off' || state === 'Stopped';
   const key = 'min-h-12 rounded-xl px-5 py-3 font-semibold border border-slate-500 bg-slate-800 disabled:opacity-50';
   return <main className="min-h-screen bg-[#050e1b] text-white px-4 pt-8 pb-32">
     <section className="mx-auto max-w-2xl space-y-4 rounded-2xl border border-slate-500 bg-[#0a1d35] p-5 shadow-xl">
@@ -160,6 +252,7 @@ function Camera({ group, venue }) {
       {info && <p className="text-sky-100">{info.audience} · Video Only</p>}
       <video className="w-full aspect-video rounded-xl bg-black object-contain" ref={video} autoPlay muted playsInline />
       <p aria-live="polite">{state}{state === 'Broadcasting' && ' · ' + viewers + ' Watching'}</p>
+      {observeIdle && <p className="text-sm text-sky-100">Camera status updates automatically while this page is open.</p>}
       {error && <p role="alert">{error}</p>}
       {error.startsWith('Sign in') && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
       <div className="flex flex-wrap gap-3">
