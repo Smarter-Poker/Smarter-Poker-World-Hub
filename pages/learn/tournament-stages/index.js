@@ -105,7 +105,7 @@ export default function TournamentStagesIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="MTT Tournament Stage Playbooks"
-        description="Master All 8 Multi-Table Tournament Stages: Early Deepstack, Late-Registration, Pre-Bubble, Direct Money Bubble, ITM Laddering, Final Two Tables, Final Table ICM, And Heads-Up."
+        description="Master All 8 MTT Stages: Early Deepstack, Late Registration, Pre-Bubble, Money Bubble, ITM Laddering, Final Two Tables, Final Table ICM, And Heads-Up."
         canonical={TOURNAMENT_STAGES_BASE_PATH}
         jsonLd={jsonLd}
       />

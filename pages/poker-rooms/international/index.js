@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import {
@@ -286,6 +287,11 @@ export default function InternationalPokerGuidesIndexPage() {
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="International Live Poker Rooms"
+            redirectPath="/poker-rooms/international"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-international-index"}

@@ -15,6 +15,7 @@ import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import { SITE_URL, ORGANIZATION_ID } from '../../../src/lib/learn/learnSite.js';
 import {
   MARKET_GUIDES_AS_OF,
@@ -315,6 +316,11 @@ function PokerMarketGuidesIndexPage({ guides = POKER_MARKET_GUIDES, stateLabels 
         />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="U.S. City Poker Room Guides"
+            redirectPath="/poker-rooms/guides"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-guides-index"}

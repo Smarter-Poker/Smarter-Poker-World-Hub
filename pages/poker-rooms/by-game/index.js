@@ -15,6 +15,7 @@ import SEOHead from '../../../src/components/seo/SEOHead';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../../src/components/seo/GeoCitationCapsule';
@@ -125,7 +126,7 @@ export default function PokerRoomsByGameIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Live Poker Rooms By Game Format"
-        description="Explore 6 Curated National Live Poker Venue Directories Ranked By Game Format: Pot-Limit Omaha, Double-Board Bomb Pots, Daily Tournaments, Bad Beat Jackpots, Time-Rake Clubs, And High-Stakes Cash."
+        description="Explore 6 U.S. Live Poker Directories By Format: PLO, Double-Board Bomb Pots, Daily Tournaments, Bad Beat Jackpots, Time-Rake Clubs, And High-Stakes."
         canonical={BY_GAME_BASE_PATH}
         ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Live%20Poker%20Rooms%20By%20Game%20Format&statLabel=FORMATS&statValue=6%20DIRECTORIES"
         jsonLd={jsonLd}
@@ -325,6 +326,11 @@ export default function PokerRoomsByGameIndexPage() {
         <HubPageSummary page="poker-rooms-by-game" path={BY_GAME_BASE_PATH} />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="U.S. Live Poker Rooms By Game"
+            redirectPath="/poker-rooms/by-game"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-by-game-index"}

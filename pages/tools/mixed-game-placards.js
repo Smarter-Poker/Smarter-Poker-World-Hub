@@ -288,7 +288,7 @@ export default function MixedGamePlacardsPage() {
     <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="Mixed Game Rotation Tracker And Placards"
-        description="Track Live HORSE, 8-Game, 10-Game, And Dealer Choice Mixed Game Rotations With Orbit Hand Counters, Hi-Lo 8-Or-Better Qualifier Reminders, And Printable Table Placards."
+        description="Track Live HORSE, 8-Game, 10-Game, And Dealer Choice Rotations With Orbit Hand Counters, Hi-Lo 8-Or-Better Qualifiers, And Printable Table Placards."
         canonical="/tools/mixed-game-placards"
         jsonLd={schema}
       />

@@ -264,7 +264,7 @@ function PromoEvCalculatorPage({
     <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="Bad Beat Jackpot And High-Hand EV Calculator"
-        description="Calculate Exact Qualifier Hit Odds, Per-Hand And Hourly Expected Value ($EV) From Bad Beat Jackpots And High-Hand Promotions, And The Breakeven Jackpot Pool Threshold."
+        description="Calculate Qualifier Hit Odds, Per-Hand And Hourly Expected Value ($EV) From Bad Beat Jackpots And High-Hand Promos, Plus Breakeven Pool Thresholds."
         canonical="/tools/promo-ev-calculator"
         jsonLd={schema}
       />

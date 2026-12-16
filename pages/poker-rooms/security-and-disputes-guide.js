@@ -19,6 +19,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import HubPageSummary from '../../src/components/seo/HubPageSummary';
 import GeoCitationCapsule from '../../src/components/seo/GeoCitationCapsule';
@@ -238,7 +239,7 @@ export default function PokerSecurityAndDisputesGuidePage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Floor Security And Disputes Guide"
-        description="Comprehensive Live Poker Reference On Calling The Floor, Surveillance Camera Reviews, $10,000 FinCEN CTR Cage Compliance, Safe Deposit Boxes, And Angle-Shoot Remedies."
+        description="Live Poker Reference On Calling The Floor, Surveillance Reviews, $10,000 FinCEN CTR Cage Compliance, Safe Deposit Boxes, And Angle-Shoot Remedies."
         canonical={canonicalPath}
         ogImage="https://smarter.poker/api/og/tool-card?tool=poker-rooms&title=Live%20Poker%20Security%20%26%20Disputes&statLabel=PROTOCOLS&statValue=TDA%20%2B%20FINCEN"
         jsonLd={jsonLd}
@@ -419,6 +420,11 @@ export default function PokerSecurityAndDisputesGuidePage() {
         <HubPageSummary page="poker-rooms-security-and-disputes-guide" path={canonicalPath} />
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="Live Poker Floor & Security Rules"
+            redirectPath="/poker-rooms/security-and-disputes-guide"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-security-disputes"}

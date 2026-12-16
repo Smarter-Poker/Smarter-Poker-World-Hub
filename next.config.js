@@ -4766,6 +4766,10 @@ const nextConfig = {
           destination: '/api/discovery-markdown?slug=daily-tournaments-national',
         },
         {
+          source: '/daily-tournaments/under-100.md',
+          destination: '/daily-tournaments/under-100?format=md',
+        },
+        {
           source: '/daily-tournaments/:state.md',
           destination: '/api/discovery-markdown?slug=daily-tournaments-state&state=:state',
         },

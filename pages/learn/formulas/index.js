@@ -121,7 +121,7 @@ export default function PokerFormulasIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Math Formulas Encyclopedia"
-        description="Complete Encyclopedia Of 15 Core Poker Math Equations: Pot Odds, Minimum Defense Frequency, Expected Value, SPR, Kelly Criterion, Risk Of Ruin, Malmuth-Harville ICM, And Bubble Factor."
+        description="15 Core Poker Math Equations Explained: Pot Odds, Minimum Defense Frequency, Expected Value, SPR, Kelly Criterion, Risk Of Ruin, ICM, And Bubble Factor."
         canonical={FORMULAS_BASE_PATH}
         jsonLd={jsonLd}
       />

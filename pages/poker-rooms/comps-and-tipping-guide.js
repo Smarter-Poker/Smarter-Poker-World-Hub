@@ -16,6 +16,7 @@ import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
+import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 
 const CASINO_REWARDS_PROGRAMS = [
@@ -400,6 +401,11 @@ export default function CompsAndTippingGuidePage() {
         </section>
 
         <div style={{ margin: '24px 0' }}>
+          <SmarterScheduleAlertBar
+            variant="map"
+            label="Live Poker Comps & Tipping"
+            redirectPath="/poker-rooms/comps-and-tipping-guide"
+          />
           <SmarterAccountUnlockGate
             variant="live-venue-intel"
             context={"poker-rooms-comps-tipping"}
