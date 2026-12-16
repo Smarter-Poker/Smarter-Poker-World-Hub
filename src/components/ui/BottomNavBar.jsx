@@ -791,7 +791,7 @@ function ArtworkBottomNav({ footer, activeHref, warm, hidden = false, armed = fa
           ))}
           <img
             src={artwork.src}
-            alt=""
+            alt="Smarter.Poker Bottom Navigation Bar"
             aria-hidden="true"
             draggable="false"
             // Decoded in the frame that first paints it, like the header art.

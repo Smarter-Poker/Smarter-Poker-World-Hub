@@ -320,11 +320,15 @@ export default function StateDailyTournamentsPage({
   return (
     <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#e2e8f0' }}>
       <SEOHead
-        title={
-          totalTournaments > 0 && minBuyIn
-            ? `${stateMeta.name} Daily Poker Tournaments: ${totalTournaments.toLocaleString()} Games From $${minBuyIn.toLocaleString()}`
-            : `${stateMeta.name} Daily Poker Tournaments`
-        }
+        title={(() => {
+          if (totalTournaments > 0 && minBuyIn) {
+            const full = `${stateMeta.name} Daily Poker Tournaments: ${totalTournaments.toLocaleString()} From $${minBuyIn.toLocaleString()}`;
+            if (full.length <= 54) return full;
+            const compact = `${stateMeta.name} Daily Poker Tournaments (${totalTournaments.toLocaleString()})`;
+            if (compact.length <= 54) return compact;
+          }
+          return `${stateMeta.name} Daily Poker Tournaments`;
+        })()}
         description={
           totalTournaments > 0 && minBuyIn
             ? `${totalTournaments.toLocaleString()} Live ${stateMeta.name} (${stateMeta.code}) Daily Poker Tournaments Starting From $${minBuyIn.toLocaleString()} Across ${totalVenues || 'All'} Rooms With Buy-Ins, Guarantees, And Start Times.`
