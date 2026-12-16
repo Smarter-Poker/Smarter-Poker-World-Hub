@@ -7762,6 +7762,41 @@ function UniversalDynamicTable({
                                 >
                                     {`Stakes: ${activeStakesPreset.label}`}
                                 </button>
+                                <button
+                                    type="button"
+                                    data-arena-colorblind-toggle="true"
+                                    aria-pressed={Boolean(colorblindMatrix)}
+                                    onClick={() => setColorblindMatrix((prev) => !prev)}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: colorblindMatrix ? '1px solid rgba(75, 232, 154, 0.6)' : '1px solid rgba(255,255,255,0.16)',
+                                        background: colorblindMatrix ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.05)',
+                                        color: colorblindMatrix ? '#6ee7b7' : '#cbd5e1',
+                                    }}
+                                >
+                                    {colorblindMatrix ? 'Colorblind: On' : 'Colorblind: Off'}
+                                </button>
+                                <button
+                                    type="button"
+                                    data-arena-shortcuts-trigger="true"
+                                    onClick={() => setShowHotkeyModal(true)}
+                                    style={{
+                                        padding: '2px 7px',
+                                        borderRadius: 4,
+                                        fontSize: 11,
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        border: '1px solid rgba(255,255,255,0.16)',
+                                        background: 'rgba(255,255,255,0.05)',
+                                        color: '#cbd5e1',
+                                    }}
+                                >
+                                    Keys (?)
+                                </button>
                                 {!isRatedOrExamMode && (
                                     <button
                                         type="button"
@@ -10344,7 +10379,7 @@ function UniversalDynamicTable({
                 // buttons would push the felt off a phone screen.
                 gridTemplateColumns: `repeat(${actionColumnCount}, minmax(0, 1fr))`,
                 direction: handedness === 'left' ? 'rtl' : 'ltr',
-            }} data-arena-handedness={handedness}>
+            }} data-arena-handedness={handedness} data-arena-colorblind={String(Boolean(colorblindMatrix))}>
                 {/* YOUR ACTION turn indicator */}
                 {!showFeedback && (
                     <motion.div

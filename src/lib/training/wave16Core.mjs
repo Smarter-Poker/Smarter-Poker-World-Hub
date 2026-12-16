@@ -1828,3 +1828,119 @@ export function buildDailyConsistencyStrip({
     slots,
   };
 }
+
+// ============================================================================
+// WAVE Y - CATEGORY SKILL RATINGS & PERSONAL HAND TAKEAWAY NOTES
+// ============================================================================
+
+const SKILL_CATEGORIES = Object.freeze([
+  { id: 'cash', label: 'Cash Games', prefix: 'cash-' },
+  { id: 'mtt', label: 'Tournaments (MTT)', prefix: 'mtt-' },
+  { id: 'spins', label: 'Spins & SNG', prefix: 'spins-' },
+  { id: 'mental', label: 'Mental Game', prefix: 'psy-' },
+]);
+
+function inferSkillCategory(gameId) {
+  const id = String(gameId || '').toLowerCase();
+  if (id.startsWith('mtt-')) return 'mtt';
+  if (id.startsWith('spins-') || id.startsWith('sng-')) return 'spins';
+  if (id.startsWith('psy-')) return 'mental';
+  return 'cash';
+}
+
+export function buildCategorySkillRatings({ sessions = [] } = {}) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const buckets = new Map(SKILL_CATEGORIES.map((cat) => [cat.id, []]));
+
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue;
+    const acc = Number(s.accuracy ?? s.verifiedAccuracy);
+    if (!Number.isFinite(acc)) continue;
+    const catId = inferSkillCategory(s.game_id || s.gameId);
+    const hands = Math.max(1, Number(s.hands_played ?? s.handsPlayed ?? 10) || 10);
+    buckets.get(catId).push({
+      accuracy: Math.min(100, Math.max(0, acc)),
+      hands,
+      ts: new Date(s.created_at || s.createdAt || 0).getTime() || 0,
+    });
+  }
+
+  const categories = SKILL_CATEGORIES.map((cat) => {
+    const entries = (buckets.get(cat.id) || []).sort((a, b) => b.ts - a.ts);
+    if (entries.length === 0) {
+      return {
+        id: cat.id,
+        label: cat.label,
+        sessionsCount: 0,
+        handsTotal: 0,
+        accuracyPct: null,
+        trainingIndex: 1000,
+        trend: 'Calibrating',
+      };
+    }
+
+    const totalHands = entries.reduce((sum, e) => sum + e.hands, 0);
+    const weightedAcc = entries.reduce((sum, e) => sum + e.accuracy * e.hands, 0) / Math.max(1, totalHands);
+    const roundedAcc = Math.round(weightedAcc);
+    const volumeBonus = Math.min(180, Math.round(Math.log2(entries.length + 1) * 45));
+    const rawIndex = Math.round(1000 + (roundedAcc - 65) * 14 + volumeBonus);
+    const trainingIndex = Math.min(2200, Math.max(800, rawIndex));
+
+    let trend = 'Steady';
+    if (entries.length >= 4) {
+      const recentAvg = entries.slice(0, 2).reduce((s, e) => s + e.accuracy, 0) / 2;
+      const priorAvg = entries.slice(2, 4).reduce((s, e) => s + e.accuracy, 0) / 2;
+      if (recentAvg - priorAvg >= 5) trend = 'Improving';
+      else if (priorAvg - recentAvg >= 5) trend = 'Needs Focus';
+    } else if (roundedAcc < 65) {
+      trend = 'Needs Focus';
+    }
+
+    return {
+      id: cat.id,
+      label: cat.label,
+      sessionsCount: entries.length,
+      handsTotal: totalHands,
+      accuracyPct: roundedAcc,
+      trainingIndex,
+      trend,
+    };
+  });
+
+  const active = categories.filter((c) => c.sessionsCount > 0);
+  const overallIndex = active.length > 0
+    ? Math.round(active.reduce((sum, c) => sum + c.trainingIndex, 0) / active.length)
+    : 1000;
+
+  return {
+    overallIndex,
+    activeCategoryCount: active.length,
+    categories,
+  };
+}
+
+export const HAND_NOTE_TAGS = Object.freeze([
+  '#overbluff',
+  '#thin-value',
+  '#icm-fold',
+  '#blocker-miss',
+  '#sizing-tell',
+]);
+
+export function buildPersonalHandNoteRecord({
+  gameId = 'cash-002',
+  questionId = '',
+  tag = '#blocker-miss',
+  note = '',
+} = {}) {
+  const cleanNote = sanitizeAsciiText(note, 220);
+  const safeTag = HAND_NOTE_TAGS.includes(tag) ? tag : '#blocker-miss';
+  return {
+    id: `${sanitizeAsciiText(gameId, 64)}::${sanitizeAsciiText(questionId || 'spot', 120)}`,
+    gameId: sanitizeAsciiText(gameId, 64) || 'cash-002',
+    questionId: sanitizeAsciiText(questionId, 120),
+    tag: safeTag,
+    note: cleanNote,
+    savedAt: new Date().toISOString(),
+  };
+}
