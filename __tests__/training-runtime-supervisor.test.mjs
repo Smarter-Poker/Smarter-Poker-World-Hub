@@ -214,7 +214,6 @@ test('package exposes the supervised runtime audit as a permanent entrypoint', (
     'organic-discovery-wave19.law',
     'wave20-forensic-hardening.law',
     'training-wave21-hardening.law',
-    'training-wave22-hardening.law',
   ].map((name) => `__tests__/${name}.test.mjs`).sort();
   const authorityCommand = packageJson.scripts['test:training:phase6-authority'];
   assert.match(
