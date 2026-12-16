@@ -34,6 +34,7 @@ import {
 import * as calendarExport from '../src/lib/poker-near-me/calendarExport.mjs';
 import * as dailyTournamentData from '../src/lib/poker-near-me/dailyTournamentData.mjs';
 import * as tournamentValue from '../src/lib/poker-near-me/tournamentValue.mjs';
+import * as commanderTournamentDisplay from '../src/lib/poker-near-me/commanderTournamentDisplay.mjs';
 import { serviceRoleKeyDoubleFor, isServiceRoleKeySpecifier } from './helpers/service-role-key-double.mjs';
 // 2026-12-11 (security wave 2): routes resolve their server key through src/lib/server/serviceRoleKey.js;
 // these suites run as a configured server.
@@ -68,6 +69,11 @@ async function loadCalendarFeedModule(mockSupabaseClient) {
     if (specifier.includes('calendarExport')) {
       return new vm.SyntheticModule(Object.keys(calendarExport), function () {
         for (const [k, v] of Object.entries(calendarExport)) this.setExport(k, v);
+      });
+    }
+    if (specifier.includes('commanderTournamentDisplay')) {
+      return new vm.SyntheticModule(Object.keys(commanderTournamentDisplay), function () {
+        for (const [k, v] of Object.entries(commanderTournamentDisplay)) this.setExport(k, v);
       });
     }
     if (specifier.includes('dailyTournamentData')) {

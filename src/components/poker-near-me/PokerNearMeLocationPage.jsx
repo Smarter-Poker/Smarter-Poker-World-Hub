@@ -118,7 +118,7 @@ function VenueCard({ venue }) {
       className={`pnm-location-card${image ? '' : ' pnm-location-card--plate'}`}
       data-venue-type={String(venue.venue_type || 'poker_room')}
     >
-      <Link href={`/hub/venues/${venue.id}`} aria-label={`View ${venue.name}`}>
+      <Link href={`/hub/venues/${venue.id}${venue.commander_enabled ? '?ref=pnm_location' : ''}`} aria-label={`View ${venue.name}`}>
         <div className="pnm-location-card__media">
           {image ? (
             <img
@@ -385,6 +385,10 @@ export default function PokerNearMeLocationPage({
 
   const geoRegion = stateCode ? `US-${String(stateCode).trim().toUpperCase()}` : null;
   const geoPlacename = city && (stateName || stateCode) ? `${city}, ${stateName || stateCode}` : stateName || stateCode || null;
+  const commanderLiveCount = useMemo(
+    () => (Array.isArray(venues) ? venues.filter((v) => v?.commander_enabled === true).length : 0),
+    [venues]
+  );
 
   return (
     <div className="pnm-location-listing" data-pnm-realism="machined-v2">
@@ -441,6 +445,7 @@ export default function PokerNearMeLocationPage({
           freshness={{ label: sourceLabel, dateTime: sourceTimestamp || undefined }}
           metrics={[
             { label: 'Poker Venues', value: directoryCount },
+            ...(commanderLiveCount > 0 ? [{ label: 'Club Commander Live', value: commanderLiveCount }] : []),
             { label: stateCode ? 'Cities represented' : 'States represented', value: stateCode ? new Set(venues.map((venue) => venue.city).filter(Boolean)).size : states.length },
             { label: degraded ? 'Snapshot date' : 'Directory check', value: sourceDateLabel || 'Current request' },
           ]}
