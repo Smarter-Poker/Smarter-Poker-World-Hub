@@ -371,3 +371,5 @@ _legacy_sql/
 # Offline post-deploy SEO/IndexNow verification scripts (run locally or in CI,
 # never imported by Next.js runtime or build:vercel).
 /scripts/seo/
+/__tests__/training-wave21-hardening.law.test.mjs
+/__tests__/training-wave22-hardening.law.test.mjs
