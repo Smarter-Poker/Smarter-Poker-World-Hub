@@ -14,7 +14,7 @@
 
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { isSyntheticAnalyticsRequest } from '../../../../src/lib/academy/isSyntheticAnalyticsRequest.mjs';
 
@@ -173,16 +173,20 @@ export function createAcademyTelemetryHandler(deps = {}) {
     try {
       const supabase = deps.supabase !== undefined ? deps.supabase : getSupabase();
       if (supabase) {
-        const { error: insertErr } = await supabase.from('academy_funnel_events').insert({
-          event_type: metric.eventType,
-          phase_id: metric.phaseId ?? null,
-          course_id: metric.courseId ?? null,
-          lesson_id: metric.lessonId ?? null,
-          lab_id: metric.labId ?? null,
-          result: metric.result ?? null,
-          duration_sec:
-            metric.durationSec !== undefined ? Math.max(0, Math.round(metric.durationSec)) : 0,
-        });
+        const { error: insertErr } = await withTrainingQueryTimeout(
+          supabase.from('academy_funnel_events').insert({
+            event_type: metric.eventType,
+            phase_id: metric.phaseId ?? null,
+            course_id: metric.courseId ?? null,
+            lesson_id: metric.lessonId ?? null,
+            lab_id: metric.labId ?? null,
+            result: metric.result ?? null,
+            duration_sec:
+              metric.durationSec !== undefined ? Math.max(0, Math.round(metric.durationSec)) : 0,
+          }),
+          4_000,
+          'ACADEMY_TELEMETRY_TIMEOUT',
+        );
         if (!insertErr) {
           persisted = true;
         } else {

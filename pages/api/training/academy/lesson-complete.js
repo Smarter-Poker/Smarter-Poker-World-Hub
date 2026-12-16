@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
-import { withTiming } from '../../../../src/utils/trainingApiUtils';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { getLessonMetaById } from '../../../../src/content/academy/curriculum';
 import { computeUpdatedStreak } from '../../../../src/lib/academy/academyEngine.server';
@@ -84,7 +84,11 @@ export function createLessonCheckpointHandler(deps = {}) {
       return res.status(400).json({ success: false, error: 'Unknown lessonId' });
     }
 
-    const { rows, order } = await loadReaderOrder(supabase, user.id);
+    const { rows, order } = await withTrainingQueryTimeout(
+      loadReaderOrder(supabase, user.id),
+      6_500,
+      'ACADEMY_LESSON_COMPLETE_TIMEOUT',
+    );
     const row = rows.find(value => value.lesson_id === lessonId);
     const limit = readerTopics(lessonId).length;
     const snapshot = () => (deps.loadSnapshot || loadAcademyProgressSnapshot)(supabase, user.id);
@@ -177,6 +181,13 @@ export function createLessonCheckpointHandler(deps = {}) {
     if (finishError) throw finishError;
     return await success(streakUpdate.shieldConsumed);
   } catch (error) {
+    if (error?.code === 'ACADEMY_LESSON_COMPLETE_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_LESSON_COMPLETE_TIMEOUT',
+        error: 'Academy lesson checkpoint timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

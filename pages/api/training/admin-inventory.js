@@ -286,12 +286,41 @@ export default async function handler(req, res) {
         ledger: APPROVED_TRAINING_QUESTION_REVIEWS,
         reportRows: [],
       });
-      const cacheCountsOutcome = await withAdminTimeout(
-        supabase
-          .rpc('training_solver_cache_game_counts_v1')
-          .then((result) => result)
-          .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } })),
+      const [cacheCountsOutcome, livenessOutcome] = await withAdminTimeout(
+        Promise.all([
+          supabase
+            .rpc('training_solver_cache_game_counts_v1')
+            .then((result) => result)
+            .catch(() => ({ data: null, error: { message: 'cache_counts_unavailable' } })),
+          supabase
+            .from('solver_worker_liveness')
+            .select('machine_id, worker_state, phase_id, received_at, rows_planned, rows_done, rows_written, invalid_rows')
+            .order('machine_id', { ascending: true })
+            .limit(10)
+            .then((result) => result)
+            .catch(() => ({ data: null, error: { message: 'liveness_unavailable' } })),
+        ]),
       );
+      const livenessAvailable = !livenessOutcome?.error && Array.isArray(livenessOutcome?.data);
+      const nowMs = Date.now();
+      const solverLiveness = livenessAvailable
+        ? livenessOutcome.data.map((row) => {
+            const receivedMs = row?.received_at ? Date.parse(row.received_at) : NaN;
+            const heartbeatAgeSeconds = Number.isFinite(receivedMs) ? Math.max(0, Math.round((nowMs - receivedMs) / 1000)) : null;
+            return {
+              machineId: row.machine_id || null,
+              workerState: row.worker_state || null,
+              phaseId: row.phase_id || null,
+              receivedAt: row.received_at || null,
+              heartbeatAgeSeconds,
+              isIdleOver24h: heartbeatAgeSeconds !== null ? heartbeatAgeSeconds > 86_400 : null,
+              rowsPlanned: Number(row.rows_planned) || 0,
+              rowsDone: Number(row.rows_done) || 0,
+              rowsWritten: Number(row.rows_written) || 0,
+              invalidRows: Number(row.invalid_rows) || 0,
+            };
+          })
+        : null;
       const cacheAvailable = !cacheCountsOutcome?.error && Array.isArray(cacheCountsOutcome?.data);
       const cacheRows = cacheAvailable ? cacheCountsOutcome.data : [];
       const cacheBelowFloorCount = cacheAvailable
@@ -332,6 +361,7 @@ export default async function handler(req, res) {
         duplicateActiveApprovals,
         cacheAvailable,
         cacheBelowFloorCount,
+        solverLiveness,
       });
     }
 

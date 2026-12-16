@@ -20,7 +20,7 @@ import crypto from 'crypto';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import {
   DUEL_CODE_RE,
@@ -192,11 +192,15 @@ async function handleGet(req, res, deps = {}) {
     return res.status(404).json({ success: false, error: 'Duel challenge not found' });
   }
 
-  const { data: row, error } = await supabase
-    .from('academy_duel_challenges')
-    .select(DUEL_SELECT_COLUMNS)
-    .eq('duel_code', duelCode)
-    .maybeSingle();
+  const { data: row, error } = await withTrainingQueryTimeout(
+    supabase
+      .from('academy_duel_challenges')
+      .select(DUEL_SELECT_COLUMNS)
+      .eq('duel_code', duelCode)
+      .maybeSingle(),
+    6_500,
+    'ACADEMY_DUEL_TIMEOUT',
+  );
 
   if (error) {
     console.warn('[AcademyDuel] GET lookup error:', error.message || error.code);
@@ -523,6 +527,13 @@ export function createAcademyDuelHandler(deps = {}) {
 
     return res.status(400).json({ success: false, error: 'Unsupported duel action' });
   } catch (error) {
+    if (error?.code === 'ACADEMY_DUEL_TIMEOUT') {
+      return res.status(503).json({
+        success: false,
+        code: 'ACADEMY_DUEL_TIMEOUT',
+        error: 'Academy duel lookup timed out. Please retry shortly.',
+      });
+    }
     try {
       reportApiError(error, req);
     } catch (_) {}

@@ -27,7 +27,7 @@
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { safeAward } from '../../../../src/lib/rewards/awardGuard.js';
 import {
@@ -96,7 +96,11 @@ export function createCourse2Handler(deps = {}) {
       const { user, error: authError } = await (deps.getUser || getServerUserWithFallback)(req, supabase);
       if (authError || !user?.id) return res.status(401).json({ success: false, error: 'Invalid token' });
 
-      const state = await loadCourse2State(supabase, user.id);
+      const state = await withTrainingQueryTimeout(
+        loadCourse2State(supabase, user.id),
+        6_500,
+        'ACADEMY_COURSE2_TIMEOUT',
+      );
 
       if (req.method === 'GET') {
         const unitId = typeof req.query?.unit === 'string' ? req.query.unit : '';
@@ -142,6 +146,13 @@ export function createCourse2Handler(deps = {}) {
       }
       return res.status(400).json({ success: false, error: 'Unknown action' });
     } catch (error) {
+      if (error?.code === 'ACADEMY_COURSE2_TIMEOUT') {
+        return res.status(503).json({
+          success: false,
+          code: 'ACADEMY_COURSE2_TIMEOUT',
+          error: 'Academy Course 2 lookup timed out. Please retry shortly.',
+        });
+      }
       try { reportApiError(error, req); } catch (_) {}
       console.warn('[AcademyCourse2] Error:', error?.message || error);
       return res.status(500).json({ success: false, error: 'Internal server error' });

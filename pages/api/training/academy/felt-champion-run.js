@@ -32,7 +32,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth.js';
 import { createClient } from '../../../../src/lib/supabaseServerClient.js';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit.js';
-import { withTiming } from '../../../../src/utils/trainingApiUtils.js';
+import { withTiming, withTrainingQueryTimeout } from '../../../../src/utils/trainingApiUtils.js';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler.js';
 import { safeAward } from '../../../../src/lib/rewards/awardGuard.js';
 import { ACADEMY_BONUS_REWARDS } from '../../../../src/content/academy/curriculum.js';
@@ -231,7 +231,11 @@ export function createFeltChampionRunHandler(deps = {}) {
       const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
 
       if (body.action === 'start') {
-        const used = await gradedRunsToday(supabase, user.id, now);
+        const used = await withTrainingQueryTimeout(
+        gradedRunsToday(supabase, user.id, now),
+        6_500,
+        'ACADEMY_FELT_CHAMPION_TIMEOUT',
+      );
         const attemptsLeft = Math.max(0, FELT_CHAMPION_RUN.dailyAttempts - used);
         if (attemptsLeft === 0) {
           return res.status(429).json({ success: false, code: 'CHAMPION_RUN_DAILY_LIMIT', attemptsLeft: 0,
@@ -275,7 +279,11 @@ export function createFeltChampionRunHandler(deps = {}) {
         if (claims.pool !== FELT_CHAMPION_RUN.poolVersion || claims.set !== championSetDigest(claims.seed)) {
           return res.status(409).json({ success: false, code: 'CHAMPION_RUN_STALE', error: 'The spots changed. Start a new run.' });
         }
-        const used = await gradedRunsToday(supabase, user.id, now);
+        const used = await withTrainingQueryTimeout(
+        gradedRunsToday(supabase, user.id, now),
+        6_500,
+        'ACADEMY_FELT_CHAMPION_TIMEOUT',
+      );
         if (used >= FELT_CHAMPION_RUN.dailyAttempts) {
           return res.status(429).json({ success: false, code: 'CHAMPION_RUN_DAILY_LIMIT', attemptsLeft: 0,
             error: 'You have used today\'s Champion Runs. Come back tomorrow.' });
@@ -314,7 +322,11 @@ export function createFeltChampionRunHandler(deps = {}) {
         if (!row?.id) throw new Error('Missing Champion Run receipt');
       }
 
-      const used = await gradedRunsToday(supabase, user.id, now);
+      const used = await withTrainingQueryTimeout(
+        gradedRunsToday(supabase, user.id, now),
+        6_500,
+        'ACADEMY_FELT_CHAMPION_TIMEOUT',
+      );
       const result = receiptBody(row, Math.max(0, FELT_CHAMPION_RUN.dailyAttempts - used));
       let badgeAwarded = null;
       if (result.passed) {
@@ -325,6 +337,13 @@ export function createFeltChampionRunHandler(deps = {}) {
         badgeAwarded, rewardsAwarded: badgeAwarded ? [badgeAwarded] : [],
       });
     } catch (error) {
+      if (error?.code === 'ACADEMY_FELT_CHAMPION_TIMEOUT') {
+        return res.status(503).json({
+          success: false,
+          code: 'ACADEMY_FELT_CHAMPION_TIMEOUT',
+          error: 'Academy Champion Run lookup timed out. Please retry shortly.',
+        });
+      }
       try { reportApiError(error, req); } catch (_) {}
       console.warn('[AcademyFeltChampionRun] Error:', error?.message || error);
       return res.status(500).json({ success: false, error: 'Internal server error' });
