@@ -305,6 +305,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
   const hasSchedulePdf = /^https?:\/\//i.test(event.schedule_pdf_url || '');
   const hasStructureMeta = Boolean(
     stackDisplay
+    || event.structure
     || event.level_duration_minutes
     || event.blind_levels
     || lateRegDisplay
@@ -431,6 +432,11 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
                 Stack: {stackDisplay}
               </span>
             )}
+            {event.structure && (
+              <span className="ev-meta-item">
+                Structure: {event.structure}
+              </span>
+            )}
             {(event.level_duration_minutes || event.blind_levels) && (
               <span className="ev-meta-item">
                 Blinds: {event.level_duration_minutes ? `${event.level_duration_minutes}m` : event.blind_levels}
@@ -478,14 +484,14 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           {event.is_commander_tournament && event.commander_tournament_id && (
             <>
               <Link
-                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/register`}
+                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/register?ref=pnm_events_calendar`}
                 className="ev-venue-link"
                 data-testid="ec-commander-prereg-link"
               >
                 Pre-Register
               </Link>
               <Link
-                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/clock`}
+                href={`/hub/commander/tournament/${encodeURIComponent(String(event.commander_tournament_id))}/clock?ref=pnm_events_calendar`}
                 className="ev-venue-link"
                 data-testid="ec-commander-clock-link"
               >
@@ -495,7 +501,7 @@ const EventCard = memo(function EventCard({ event, todayKey }) {
           )}
           {(event.commander_enabled || event.is_commander_tournament) && event.venue_id != null && /^\d+$/.test(String(event.venue_id)) && (
             <Link
-              href={`/hub/commander/waitlist/${encodeURIComponent(String(event.venue_id))}`}
+              href={`/hub/commander/waitlist/${encodeURIComponent(String(event.venue_id))}?ref=pnm_events_calendar`}
               className="ev-venue-link"
               data-testid="ec-commander-waitlist-link"
             >

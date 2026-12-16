@@ -61,7 +61,7 @@ export default function VenueOwnerClaimCard({ venue }) {
     ? 'charity'
     : 'club';
   const commanderRegisterHref = `/commander/register?venue_id=${encodeURIComponent(String(venue.id))}&tier=${recommendedCommanderTier}&from=pnm_venue`;
-  const claimVenueHref = `/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}`;
+  const claimVenueHref = `/hub/poker-near-me/claim-venue?venue_id=${encodeURIComponent(String(venue.id))}&from=pnm_venue`;
 
   return (
     <section
@@ -162,6 +162,7 @@ export default function VenueOwnerClaimCard({ venue }) {
           </Link>
           <Link
             href={claimVenueHref}
+            onClick={() => trackPnmAttribution('claim_click', { surface: 'venue_detail', venueId: venue.id, target: 'commander_claim' })}
             style={{
               minHeight: '44px',
               display: 'inline-flex',

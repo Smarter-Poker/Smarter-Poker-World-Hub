@@ -317,6 +317,7 @@ export default function HomeGamesPage() {
     const [filters, setFilters] = useState({
         radius: 'Any',
         gameType: 'all',
+        format: 'all',
         selectedState: 'all',
     });
     const [urlHydrated, setUrlHydrated] = useState(false);
@@ -330,6 +331,9 @@ export default function HomeGamesPage() {
         const nextFilters = {
             radius: typeof q.radius === 'string' && q.radius ? q.radius : 'Any',
             gameType: typeof q.game === 'string' && q.game ? q.game : 'all',
+            format: typeof q.format === 'string' && ['cash', 'tournament'].includes(q.format.trim().toLowerCase())
+                ? q.format.trim().toLowerCase()
+                : 'all',
             selectedState: typeof q.state === 'string' && /^[A-Za-z]{2}$/.test(q.state.trim())
                 ? q.state.trim().toUpperCase()
                 : 'all',
@@ -344,7 +348,7 @@ export default function HomeGamesPage() {
     // preserving unrelated query params (utm_*, ref, etc.).
     useEffect(() => {
         if (!urlHydrated || !router?.isReady || typeof router?.replace !== 'function') return;
-        const OWNED_KEYS = ['state', 'game', 'radius', 'sort', 'q'];
+        const OWNED_KEYS = ['state', 'game', 'format', 'radius', 'sort', 'q'];
         const currentQuery = router.query || {};
         const nextQuery = {};
         Object.keys(currentQuery).forEach((k) => {
@@ -352,6 +356,7 @@ export default function HomeGamesPage() {
         });
         if (filters.selectedState && filters.selectedState !== 'all') nextQuery.state = filters.selectedState;
         if (filters.gameType && filters.gameType !== 'all') nextQuery.game = filters.gameType;
+        if (filters.format && filters.format !== 'all') nextQuery.format = filters.format;
         if (filters.radius && filters.radius !== 'Any') nextQuery.radius = filters.radius;
         if (sortBy && sortBy !== 'default') nextQuery.sort = sortBy;
         if (searchQuery.trim()) nextQuery.q = searchQuery.trim();
@@ -360,7 +365,7 @@ export default function HomeGamesPage() {
             router.replace({ pathname: '/hub/home-games', query: nextQuery }, undefined, { shallow: true }).catch(() => {});
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [urlHydrated, filters.selectedState, filters.gameType, filters.radius, sortBy, searchQuery]);
+    }, [urlHydrated, filters.selectedState, filters.gameType, filters.format, filters.radius, sortBy, searchQuery]);
 
     // Load home games from the unified public discovery API. This hits
     // /api/public/home-games/discover which joins commander_home_groups
@@ -717,6 +722,15 @@ export default function HomeGamesPage() {
             });
         }
 
+        // Apply format filter (cash vs tournament)
+        if (filters.format && filters.format !== 'all') {
+            filtered = filtered.filter(v => {
+                const fmt = String(v.next_game_format || '').toLowerCase();
+                if (filters.format === 'tournament') return fmt === 'tournament';
+                return fmt === 'cash' || (!fmt && Boolean(v.default_stakes));
+            });
+        }
+
         // Calculate distance if we have user location
         if (userLocation) {
             filtered = filtered.map(v => {
@@ -920,6 +934,21 @@ export default function HomeGamesPage() {
                                             <option value="nlh">No-Limit Hold&apos;Em</option>
                                             <option value="plo">Pot-Limit Omaha (PLO)</option>
                                             <option value="mixed">Mixed Games</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="hgd-filter-field">
+                                    <label htmlFor="home-games-format">Format</label>
+                                    <div className="hgd-select-well">
+                                        <select
+                                            id="home-games-format"
+                                            value={filters.format}
+                                            onChange={e => setFilters(f => ({ ...f, format: e.target.value }))}
+                                        >
+                                            <option value="all">All Formats</option>
+                                            <option value="cash">Cash Games</option>
+                                            <option value="tournament">Tournaments</option>
                                         </select>
                                     </div>
                                 </div>

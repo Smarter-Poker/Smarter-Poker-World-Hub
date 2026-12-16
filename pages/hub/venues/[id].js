@@ -501,6 +501,50 @@ export function buildVenueJsonLd(venue, canonical, image, ratingStats) {
     });
   }
 
+  // Also emit live/upcoming Club Commander tournaments with concrete scheduled_start ISO timestamps
+  if (Array.isArray(venue.commander_tournaments)) {
+    venue.commander_tournaments.slice(0, 10).forEach((ct) => {
+      if (!ct || !ct.name || !ct.scheduled_start) return;
+      const startIso = String(ct.scheduled_start).trim();
+      if (!Number.isFinite(Date.parse(startIso))) return;
+      const buyInVal = Number(ct.buyin_amount || 0) + Number(ct.buyin_fee || 0);
+      const registerUrl = ct.id
+        ? `https://smarter.poker/hub/commander/tournament/${encodeURIComponent(String(ct.id))}/register`
+        : canonical;
+      eventNodes.push({
+        '@type': 'SportsEvent',
+        name: ct.name,
+        startDate: startIso,
+        url: registerUrl,
+        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+        eventStatus: 'https://schema.org/EventScheduled',
+        organizer: {
+          '@type': 'Organization',
+          name: venue.name,
+          url: canonical,
+        },
+        performer: {
+          '@type': 'Organization',
+          name: venue.name,
+          url: canonical,
+        },
+        location: {
+          '@type': isCasino ? 'Casino' : (isCardRoomOrClub ? 'SportsActivityLocation' : 'LocalBusiness'),
+          name: venue.name,
+          address: venueNode.address,
+        },
+        offers: Number.isFinite(buyInVal) && buyInVal > 0 ? {
+          '@type': 'Offer',
+          price: buyInVal,
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/InStock',
+          validFrom: deriveOfferValidFrom(startIso),
+          url: registerUrl,
+        } : undefined,
+      });
+    });
+  }
+
   if (eventNodes.length > 0) {
     venueNode.event = eventNodes;
   }
@@ -706,6 +750,25 @@ export async function getServerSideProps({ params, query, req, res }) {
           }
         } catch (_) {
           /* non-blocking: omit AggregateRating if review lookup fails */
+        }
+        // Lightweight SSR read of upcoming Club Commander tournaments for Google Event JSON-LD.
+        if (data.commander_enabled) {
+          try {
+            const { data: cmdTourneyRows } = await supabaseServer
+              .from('commander_tournaments')
+              .select('id, name, scheduled_start, buyin_amount, buyin_fee, status')
+              .eq('venue_id', numericId)
+              .or('broadcast_to_smarter.is.null,broadcast_to_smarter.eq.true')
+              .in('status', ['scheduled', 'registration', 'running'])
+              .gte('scheduled_start', new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString())
+              .order('scheduled_start', { ascending: true })
+              .limit(10);
+            if (Array.isArray(cmdTourneyRows) && cmdTourneyRows.length > 0) {
+              overrides.commander_tournaments = cmdTourneyRows;
+            }
+          } catch (_) {
+            /* non-blocking: omit Commander JSON-LD events if lookup fails */
+          }
         }
         // Narrow before it becomes a prop — see PUBLIC_VENUE_FIELDS. This is
         // the point where is_suppressed (already consumed above) and the rest

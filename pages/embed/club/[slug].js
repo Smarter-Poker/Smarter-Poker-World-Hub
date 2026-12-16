@@ -54,6 +54,7 @@ export default function EmbedClubLiveBoard() {
                   games: gJson.data || [],
                   waitlists: gJson.waitlists || [],
                   summary: gJson.summary || null,
+                  high_hand_ticker: gJson.high_hand_ticker || null,
                   active_tournaments: gJson.active_tournaments || [],
                   room_open: gJson.room_open === true,
                   venue_id: gJson.venue_id || null,
@@ -68,6 +69,11 @@ export default function EmbedClubLiveBoard() {
             games: d.live_games || [],
             waitlists: d.waitlists || [],
             summary: d.live_summary || null,
+            high_hand_ticker: d.high_hand_ticker || (Array.isArray(d.high_hands) && d.high_hands[0] ? {
+              hand_description: d.high_hands[0].hand_description || d.high_hands[0].hand_rank || 'High Hand',
+              prize_amount: d.high_hands[0].prize_amount || null,
+              table_number: d.high_hands[0].table_number || null,
+            } : null),
             active_tournaments: d.active_tournaments || d.tournaments || [],
             room_open: d.room_open === true,
             venue_id: v.linked_venue_id || (Number.isFinite(Number(v.id)) ? Number(v.id) : null),
@@ -378,7 +384,11 @@ export default function EmbedClubLiveBoard() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {tournaments.slice(0, 4).map((t) => (
                         <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12, color: '#CBD5E1' }}>
-                          <span style={{ fontWeight: 700 }}>{t.name}</span>
+                          <span style={{ fontWeight: 700 }}>
+                            {t.name}
+                            {Number(t.current_level) > 0 ? ` • Lvl ${t.current_level}` : ''}
+                            {t.late_reg_open ? ' • Late Reg Open' : ''}
+                          </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                             <span style={{ color: '#34D399', fontWeight: 700 }}>
                               {t.buyin_amount === 0 ? 'Freeroll' : t.buyin_amount ? `$${Number(t.buyin_amount).toLocaleString()}` : t.status}
@@ -419,7 +429,7 @@ export default function EmbedClubLiveBoard() {
             <span>Powered By Smarter.Poker Club Commander</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <a
-                href={`/display/${encodeURIComponent(String(club?.slug || slug || ''))}`}
+                href={`https://smarter.poker/display/${encodeURIComponent(String(club?.slug || slug || ''))}?ref=${embedRef}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ color: '#34D399', fontWeight: 700, textDecoration: 'none' }}
