@@ -70,10 +70,10 @@ export default function TrainingTournamentDetail() {
   useEffect(() => {
     setUserId(getAuthUserId());
   }, []);
-  const isValidTournamentId = router.isReady && typeof id === 'string' && UUID_RE.test(id);
+  const isValidTournamentId = typeof id === 'string' && UUID_RE.test(id);
 
   const { data, error, isLoading, mutate } = useSWR(
-    isValidTournamentId ? `/api/training/tournaments?tournamentId=${encodeURIComponent(id)}` : null,
+    router.isReady && isValidTournamentId ? `/api/training/tournaments?tournamentId=${encodeURIComponent(id)}` : null,
     fetcher,
     { refreshInterval: (latestData) => (latestData?.success === false ? 0 : 15000) }
   );
