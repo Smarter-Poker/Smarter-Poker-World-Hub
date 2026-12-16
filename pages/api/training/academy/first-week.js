@@ -33,5 +33,7 @@ const handle = createFirstWeekHandler({
 
 export default function handler(req, res) {
   withTiming(res);
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('Vary', 'Authorization');
   return handle(req, res);
 }
