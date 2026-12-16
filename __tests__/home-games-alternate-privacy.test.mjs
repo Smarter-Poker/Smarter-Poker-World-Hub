@@ -591,10 +591,22 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   let member = 'approved';
   let active;
   let hasTrack = false;
+  let reserved = false;
+  let authorityAvailable = true;
+  const claimStart = async (fn, params) => {
+    assert.equal(fn, 'fn_try_cron_lock');
+    assert.equal(params.p_lock_name, 'room-camera:group:group');
+    assert.equal(params.p_ttl_seconds, 45);
+    assert.ok(params.p_owner_id);
+    if (!authorityAvailable) return { error: { code: 'unavailable' } };
+    const winner = !reserved;
+    reserved = true;
+    return { data: winner };
+  };
   const mocks = {
     'node:crypto': require('node:crypto'),
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id } }) },
-    '../../../src/lib/supabaseServerClient': { createClient: () => fixture({ member }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({ ...fixture({ member }), rpc: claimStart }) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
     '../../../src/lib/server/serviceRoleKey': SERVICE_ROLE_KEY_DOUBLE,
     '../../../src/lib/roomLive.mjs': { ...camera, roomScope: body => {
@@ -618,11 +630,16 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   };
   assert.equal((await execute('publish')).code, 403);
   const verifier = new sdk.TokenVerifier(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
-  const grant = (await execute('publish', { consent: true })).body;
+  const overlap = await Promise.all([execute('publish', { consent: true }), execute('publish', { consent: true })]);
+  assert.equal(overlap.filter(r => r.code === 409).length, 1);
+  assert.equal(overlap.filter(r => r.body.token).length, 1);
+  const grant = overlap.find(r => r.body.token).body;
   const claim = await verifier.verify(grant.token);
+  assert.ok(claim.exp - Math.floor(Date.now()/1000) <= 30);
   assert.equal(claim.video.canSubscribe, false);
   assert.deepEqual(claim.video.canPublishSources, ['camera']);
   active = claim.video.room;
+  reserved = false; // The start reservation expires, but provider occupancy must still hold.
   assert.equal((await execute('publish', { consent: true })).code, 409);
   assert.equal((await execute('watch')).code, 409);
   hasTrack = true;
@@ -650,6 +667,8 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   assert.equal((await execute('stop', { session: 'old' })).code, 409);
   assert.equal((await execute('stop', { session: active })).body.live, false);
   assert.equal((await execute('watch')).code, 409);
+  authorityAvailable = false;
+  assert.equal((await execute('publish', { consent: true })).code, 503);
 });
 
 test('camera preview is local until consent and Stop Now releases the camera and disconnects', async () => {

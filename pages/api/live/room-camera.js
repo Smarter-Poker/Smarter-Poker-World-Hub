@@ -58,6 +58,7 @@ export default async function handler(req, res) {
     }
     const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
     const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
+    const observedAt = Date.now();
     const active = await activeCamera(service, scope, { publishing: publish });
     if (action === 'inspect') return res.json({ ...access, live: Boolean(active), session: access.host ? active : undefined });
     if (action === 'stop') {
@@ -71,12 +72,30 @@ export default async function handler(req, res) {
     const name = publish ? cameraPrefix(scope) + randomUUID() : active;
     const token = new AccessToken(key, secret, {
       identity: publish ? 'camera' : scope.kind === 'group' ? viewerIdentity(secret, name, user.id) : randomUUID(),
-      ttl: 60,
+      ttl: publish ? 25 : 60,
     });
     token.addGrant({ ...roomGrant(name, publish), ...(publish ? { canPublishSources: [TrackSource.CAMERA] } : {}) });
     const allowed = publish ? await allowedViewers(db, scope, secret, name, user.id) : undefined;
     const binding = { session: name, publisher: publish, proof: digest(secret, 'access', name, publish, user.id) };
-    return res.json({ token: await token.toJwt(), url, binding, allowed });
+    // The provider cannot see a publisher until it connects. Sign first so
+    // the short grant expires before the cross-instance reservation, even
+    // when the reservation response is delayed. Never return a losing grant.
+    const jwt = await token.toJwt();
+    if (publish) {
+      if (Date.now() - observedAt > 10000)
+        return res.status(503).json({ error: 'Camera status expired. Check the room again.' });
+      const claim = await db.rpc('fn_try_cron_lock', {
+        p_lock_name: 'room-camera:' + scope.kind + ':' + scope.id,
+        p_ttl_seconds: 45, p_owner_id: name,
+      });
+      if (claim.error || typeof claim.data !== 'boolean' || Date.now() - observedAt > 10000)
+        return res.status(503).json({ error: 'Could not confirm camera reservation. Check the room again.' });
+      if (!claim.data) {
+        res.setHeader('Retry-After', '45');
+        return res.status(409).json({ error: 'A camera is starting or recently stopped. Allow up to 45 seconds before trying again.' });
+      }
+    }
+    return res.json({ token: jwt, url, binding, allowed });
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     return res.status(503).json({ error: 'Could not verify room access or camera status. Try again.' });
