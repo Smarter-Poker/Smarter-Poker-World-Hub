@@ -32,6 +32,7 @@ import { broadcastSync, BROADCAST_TAB_ID } from '../../../src/lib/broadcastSync'
 import PokerCardText from '../../../src/components/social/PokerCardText';
 
 import dynamic from 'next/dynamic';
+const HomeGameLineup = dynamic(() => import('../home-games/HomeGameLineup'), { ssr: false });
 const SharePostModal = dynamic(() => import('../../../src/components/social/SharePostModal'), {
   ssr: false,
 });
@@ -1091,7 +1092,9 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
             </button>
           )}
           <button
-            onClick={() => router.push(`/club/${page.id}`)}
+            onClick={() => router.push(page.page_type === 'home_game'
+              ? `/hub/social-pages/${encodeURIComponent(page.slug || page.id)}`
+              : `/club/${page.id}`)}
             style={{
               padding: '8px 16px',
               borderRadius: 8,
@@ -1108,6 +1111,10 @@ function ClubPageDashboard({ C, page, userId, userName, onBack, onPageUpdated, o
             View Public Page
           </button>
         </div>
+
+        {page.page_type === 'home_game' && page.linked_entity_id && userId && (
+          <HomeGameLineup groupId={page.linked_entity_id} userId={userId} />
+        )}
 
         {/* Tabs */}
         <div style={{ display: 'flex', borderTop: `1px solid ${C.border}` }}>

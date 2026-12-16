@@ -112,3 +112,11 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.equal(query("SELECT count(*) FROM commander_home_rsvps WHERE seat_number IS NOT NULL"),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
+
+test('club dashboard and public social link use the home game lineup', () => {
+  const dashboard = readFileSync('src/components/social/ClubPageDashboard.jsx', 'utf8');
+  assert.match(dashboard, /page\.page_type === 'home_game' && page\.linked_entity_id && userId && \(\s*<HomeGameLineup groupId=\{page\.linked_entity_id\} userId=\{userId\}/);
+  assert.ok(dashboard.includes('/hub/social-pages/${encodeURIComponent(page.slug || page.id)}'));
+  assert.ok(readFileSync('pages/hub/social-pages/[pageId].js', 'utf8').includes('/hub/home-games/${data.slug}'));
+  assert.ok(readFileSync('pages/hub/home-games/[slug].js', 'utf8').includes('<HomeGameLineup'));
+});
