@@ -841,7 +841,7 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                 <span>{formatNet(item.net)} Diamonds</span>
                                                 {h2h && h2h.played >= 1 ? (
                                                     <span className="tc-ink--blue" data-pvp-h2h-series="true" data-preserve-case="true">
-                                                        Series Vs {h2h.opponentName}: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
+                                                        Record Vs {h2h.opponentName}: {formatSeriesRecord(h2h)} ({formatNet(h2h.netDiamonds)} Diamonds)
                                                     </span>
                                                 ) : null}
                                             </summary>
@@ -856,7 +856,7 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                     <DataRow label="Payout" value={`${formatDiamonds(item.payout)} Diamonds`} ink={item.payout > 0 ? 'green' : 'silver'} />
                                                     {h2h && h2h.played >= 1 ? (
                                                         <DataRow
-                                                            label="Head To Head Series"
+                                                            label="Head To Head Record"
                                                             value={`${formatSeriesRecord(h2h)} (${formatNet(h2h.netDiamonds)} Diamonds)`}
                                                             ink={h2h.netDiamonds >= 0 ? 'green' : 'red'}
                                                         />
@@ -2694,7 +2694,7 @@ export default function PvpCompetitiveExperience({
                                     }}
                                 >
                                     <strong className="tc-ink--blue" data-preserve-case="true">
-                                        Series Vs {settledH2h.opponentName}: {formatSeriesRecord(settledH2h)}
+                                        Record Vs {settledH2h.opponentName}: {formatSeriesRecord(settledH2h)}
                                     </strong>
                                     <span className={settledH2h.netDiamonds >= 0 ? 'tc-ink--green' : 'tc-ink--red'}>
                                         {formatNet(settledH2h.netDiamonds)} Diamonds

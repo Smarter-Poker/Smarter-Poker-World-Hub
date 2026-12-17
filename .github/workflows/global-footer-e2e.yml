@@ -35,10 +35,10 @@ on:
         default: none
         options: [none, pvp, nightly]
       trivia_runback:
-        description: Optional Signed PvP Format After One Public Match (10 Diamonds Per Game)
+        description: Optional PvP Proof (10 Diamonds Per Game, Review Latest Makes No Entry)
         type: choice
         default: none
-        options: [none, rematch, best_of_three, best_of_five, sudden_death, restored_sudden_death, restored_best_of_three, restored_best_of_five, restored_rematch]
+        options: [none, rematch, best_of_three, best_of_five, sudden_death, restored_sudden_death, restored_best_of_three, restored_best_of_five, restored_rematch, review_latest]
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
