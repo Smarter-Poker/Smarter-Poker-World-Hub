@@ -358,6 +358,8 @@ export const STATIC_PAGES = [
   { path: '/club-commander/vs-bravo-poker-live', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/vs-pokeratlas-tablecaptain', priority: '0.9', changefreq: 'weekly' },
   { path: '/club-commander/embeds', priority: '0.85', changefreq: 'weekly' },
+  { path: '/club-commander/pricing', priority: '0.9', changefreq: 'weekly' },
+  { path: '/club-commander/charity-and-social-clubs', priority: '0.85', changefreq: 'weekly' },
   { path: '/hub/daily-tournaments', priority: '0.7', changefreq: 'daily' },
   { path: '/hub/tournaments/this-weekend', priority: '0.8', changefreq: 'daily' },
   { path: '/hub/poker-tours', priority: '0.8', changefreq: 'daily' },

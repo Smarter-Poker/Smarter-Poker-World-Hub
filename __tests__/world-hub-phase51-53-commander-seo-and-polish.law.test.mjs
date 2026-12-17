@@ -46,7 +46,7 @@ test('Phase 53 Law: Club Commander SEO/AEO/GEO/Backlink suite ships flagship hub
   assert.ok(COMMANDER_HUB.title.length <= 54, `Hub title must be <= 54c, got ${COMMANDER_HUB.title.length}`);
   assert.ok(COMMANDER_HUB.description.length <= 165, `Hub description must be <= 165c`);
   assert.ok(!/[\u2014\u2013]/.test(JSON.stringify(COMMANDER_HUB)), 'Zero em/en dashes in COMMANDER_HUB');
-  assert.equal(COMMANDER_PAGES.length, 7, 'Club Commander must have 7 sub-pages (4 features, 2 comparisons, 1 embeds)');
+  assert.ok(COMMANDER_PAGES.length >= 9, 'Club Commander must have at least 9 sub-pages (5 features, 3 comparisons, 1 embeds)');
 
   for (const p of COMMANDER_PAGES) {
     assert.ok(p.title.length <= 54, `${p.slug} title must be <= 54c, got ${p.title.length}`);

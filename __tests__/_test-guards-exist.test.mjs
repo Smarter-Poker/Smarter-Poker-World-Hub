@@ -1729,3 +1729,4 @@ import './messenger-dom-reconcile-safety.law.test.mjs';
 import './world-hub-phase49-2day-forensic-hardening.law.test.mjs';
 import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
+import './world-hub-phase54-commander-funnel-and-roi.law.test.mjs';
