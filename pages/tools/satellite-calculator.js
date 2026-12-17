@@ -104,12 +104,19 @@ export default function SatelliteCalculatorPage({
     if (typeof q.stacks === 'string' && q.stacks) setStackListText(parseStackList(q.stacks.replace(/-/g, ' ')).join(', '));
   }, [router.isReady, router.query]);
 
+  // Every input the page restores from the address bar is written back to it,
+  // so a reload or a copied address reproduces the spot on screen. (Until
+  // 2026-12-17 start, val and the stack list were read but never written, so
+  // a reload silently fell back to defaults.)
   useSolvedSpotUrlSync({
     total: totalPlayers,
+    start: startingStack,
     seats: seatsAwarded,
+    val: seatValue,
     rem: playersRemaining,
     hero: heroStack,
     bb: bigBlind,
+    stacks: parseStackList(stackListText).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1).join('-'),
   });
 
   const metrics = useMemo(() => {
