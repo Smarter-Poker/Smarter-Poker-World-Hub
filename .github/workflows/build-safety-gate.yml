@@ -1757,6 +1757,7 @@ jobs:
             __tests__/phase-4-deliverables.test.mjs \
             __tests__/trivia-phase-8-auth-boundary.test.mjs \
             __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
+            __tests__/trivia-pvp-abandoned-match.law.test.mjs \
             __tests__/trivia-phase-8-custody-consumers.test.mjs \
             __tests__/trivia-phase-8-daily-ui.test.mjs \
             __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \

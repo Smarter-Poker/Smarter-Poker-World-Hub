@@ -42,9 +42,13 @@ started=1
 "$bin/createdb" -U postgres -h "$work" -p 54896 pvp_series
 db=("$bin/psql" -XqAt -U postgres -d pvp_series -h "$work" -p 54896 -v ON_ERROR_STOP=1)
 node "$suite/extract.mjs" >"$work/predecessors.sql"
-"${db[@]}" -f "$suite/fixture.sql" -f "$work/predecessors.sql" -f supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql -f "$migration" \
+"${db[@]}" -f "$suite/fixture.sql" -f "$suite/abandoned-fixture.sql" -f "$work/predecessors.sql" -f supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql -f "$migration" \
     -f supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql \
     -f supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql -f supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql -f "$suite/assertions.sql"
+# Abandoned matches: the installed answer and sweep functions, real driver and settlement.
+abandoned="${PVP_ABANDONED_MIGRATION-supabase/migrations/20261217224048_trivia_pvp_abandoned_match_settles_on_the_answers.sql}"
+[[ -z "$abandoned" ]] || "${db[@]}" -f "$abandoned"
+"${db[@]}" -f "$suite/abandoned.sql"
 # Two real connections accept the same invite at once. Both receive the
 # same bound match, exactly two distinct holds and zero open public tickets.
 clients=()
