@@ -23,6 +23,9 @@ import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matc
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit D2
+import { formatRakeDollars, formatRakeNumber, solveRakeSpot } from '../../../src/lib/poker/tools/rake-calculator.mjs';
+import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot } from '../../../src/lib/poker/tools/straddle-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -76,7 +79,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!rake',
-    description: 'Live Cash Game Rake Cap Vs. Timed Seat Rental BB/100 Drag Comparison',
+    description: 'Live Cash Game Rake Vs. Timed Seat Estimate In $/Hr And BB/100 (!rake 3 5 1 = Big Blind, Cap, Promo Drop)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=rake&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=rake&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/rake-calculator',
@@ -426,9 +429,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'rake') {
+    // One source of truth: src/lib/poker/tools/rake-calculator.mjs.
+    // "!rake 3 5 1" = big blind, cap, promo drop. A typed 0 stays 0.
+    const rakeNums = (queryText.match(/\d+(?:\.\d+)?/g) || []).map((n) => parseFloat(n)).filter((n) => Number.isFinite(n));
+    const spot = solveRakeSpot({
+      bigBlind: rakeNums.length >= 1 ? rakeNums[0] : 3,
+      rakeCap: rakeNums.length >= 2 ? rakeNums[1] : 5,
+      promoDrop: rakeNums.length >= 3 ? rakeNums[2] : 1,
+      timeChargeHalfHour: 6.5,
+    });
+    const ri = spot.inputs;
     return {
       command: '!rake',
-      text: `[Smarter.Poker Rake Math] $1/$3 (10% To $5 Cap + $1 Drop) = ~15.3 BB/100 Drag (~$13.80/Hr) | Texas $13/Hr Time Charge Taxes 0% Of Individual Pots | Compare Live Rake: https://smarter.poker/tools/rake-calculator`,
+      text: `[Smarter.Poker Rake Math] $${formatRakeDollars(ri.bigBlind)} BB, ${formatRakeNumber(ri.rakePercent)}% To $${formatRakeDollars(ri.rakeCap)} Cap + $${formatRakeDollars(ri.promoDrop)} Drop, $${formatRakeDollars(ri.avgRakedPot)} Avg Raked Pot, ${formatRakeNumber(ri.handsPerHour)} Hands/Hr (${formatRakeNumber(ri.rakedHandSharePct)}% Raked), ${ri.players} Players Equal Shares = Est. $${spot.hourlyPotRake.toFixed(2)}/Hr (${spot.potRakeBbPer100.toFixed(2)} BB/100) | $${spot.hourlyTimeCharge.toFixed(2)}/Hr Time Charge = ${spot.timeChargeBbPer100.toFixed(2)} BB/100 | Compare Live Rake: https://smarter.poker/tools/rake-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/rake-calculator',
     };
   }
@@ -703,16 +716,25 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const sb = nums && nums.length >= 1 ? nums[0] : 1;
-    const bb = nums && nums.length >= 2 ? nums[1] : 3;
-    const straddle = nums && nums.length >= 3 ? nums[2] : bb * 2;
-    const stackDollars = bb * 100;
-    const effBlinds = (stackDollars / straddle).toFixed(0);
-    const bombPot8Way = bb * 5 * 8;
+    // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+    // Stack is 100 big blinds and the bomb pot is 8 players at a 5 big blind ante.
+    const sbIn = nums && nums.length >= 1 ? nums[0] : 1;
+    const bbIn = nums && nums.length >= 2 ? nums[1] : 3;
+    const spot = solveStraddleSpot({
+      sb: sbIn,
+      bb: bbIn,
+      straddle: nums && nums.length >= 3 ? nums[2] : bbIn * 2,
+      stack: bbIn * 100,
+      bombAnte: bbIn * 5,
+      bombPlayers: 8,
+      straddleType: 'UTG_2X',
+    });
+    const si = spot.inputs;
+    const sn = formatStraddleNumber;
 
     return {
       command: '!straddle',
-      text: `[Smarter.Poker Straddle] $${sb}/$${bb}/$${straddle}: Halves Stack From 100BB To ${effBlinds} Effective Blinds | 8-Way $5BB Double-Board Bomb Pot = $${bombPot8Way} Dead Money | Calculator: https://smarter.poker/tools/straddle-calculator`,
+      text: `[Smarter.Poker Straddle] $${sn(si.sb)}/$${sn(si.bb)}/$${sn(si.straddle)}: $${sn(si.stack)} Stack Goes From ${spot.unstraddledBbs.toFixed(0)}BB To ${spot.straddledBbs.toFixed(0)} Effective Blinds | Straddler Raise To $${sn(spot.raiseTotal)} Needs ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds ($${sn(spot.deadMoney)} Dead) | 8-Way $${sn(si.bombAnte)} Bomb Pot = $${sn(spot.bombPool)} Dead Money, SPR ${formatStraddleRatio(spot.bombSpr)} | Calculator: https://smarter.poker/tools/straddle-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/straddle-calculator',
     };
   }

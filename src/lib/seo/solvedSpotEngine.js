@@ -18,6 +18,9 @@
 
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit D2
+import { formatRakeDollars, formatRakeNumber, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -767,24 +770,32 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 7. Live Cash Game Rake Calculator
   if (key === 'rake-calculator' || key === 'rake') {
-    const bb = clampNum(q.bb, 1, 1000, null);
-    const cap = clampNum(q.cap, 0, 100, null);
+    const bb = clampNum(q.bb, 0.01, 1000000, null);
+    const cap = clampNum(q.cap, 0, 1000000, null);
     if (bb !== null && cap !== null) {
-      const promo = clampNum(q.promo, 0, 20, 2);
-      const hph = clampNum(q.hph, 10, 500, 28);
-      const potsWon = clampNum(q.pots, 0.5, 25, 3.5);
-      const halfHour = clampNum(q.time, 0, 100, 7);
-      const avgRakePerPot = cap * 0.82 + promo;
-      const hourlyPotRake = potsWon * avgRakePerPot;
-      const potRakeBb100 = ((hourlyPotRake / bb) / hph) * 100;
-      const hourlyTime = halfHour * 2;
+      // One source of truth: src/lib/poker/tools/rake-calculator.mjs. An
+      // estimate from stated inputs, so the label says estimate, not solved.
+      const spot = solveRakeSpot(q);
+      const i = spot.inputs;
+      const normalizedQuery = {
+        bb: i.bigBlind,
+        pct: i.rakePercent,
+        cap: i.rakeCap,
+        promo: i.promoDrop,
+        hph: i.handsPerHour,
+        share: i.rakedHandSharePct,
+        avgpot: i.avgRakedPot,
+        players: i.players,
+        time: i.timeChargeHalfHour,
+      };
+      if (i.potsWonPerHour !== null) normalizedQuery.pots = i.potsWonPerHour;
       return {
         hasValidatedSpot: true,
         tool: 'rake-calculator',
-        statLabel: `SOLVED LIVE RAKE ($${cap} CAP + $${promo} DROP @ $${bb} BB)`,
-        statValue: `$${hourlyPotRake.toFixed(2)}/Hr (${potRakeBb100.toFixed(2)} BB/100)`,
-        summaryText: `Live $${bb} BB Cash Game ($${cap} Cap + $${promo} Promo Drop, ${potsWon} Pots Won/Hr): $${hourlyPotRake.toFixed(2)}/Hr Pot Rake (${potRakeBb100.toFixed(2)} BB/100) Vs. $${hourlyTime.toFixed(2)}/Hr Timed Seat Charge.`,
-        normalizedQuery: { bb, cap, promo, hph: Math.round(hph), pots: potsWon, time: halfHour },
+        statLabel: `ESTIMATED LIVE RAKE (${formatRakeNumber(i.rakePercent)}% TO $${formatRakeDollars(i.rakeCap)} CAP + $${formatRakeDollars(i.promoDrop)} DROP @ $${formatRakeDollars(i.bigBlind)} BB)`,
+        statValue: `$${spot.hourlyPotRake.toFixed(2)}/Hr (${spot.potRakeBbPer100.toFixed(2)} BB/100)`,
+        summaryText: `Live $${formatRakeDollars(i.bigBlind)} BB Cash Game (${formatRakeNumber(i.rakePercent)}% Up To $${formatRakeDollars(i.rakeCap)} Cap + $${formatRakeDollars(i.promoDrop)} Promo Drop, $${formatRakeDollars(i.avgRakedPot)} Average Raked Pot, ${formatRakeNumber(i.handsPerHour)} Hands/Hr With ${formatRakeNumber(i.rakedHandSharePct)}% Raked, ${rakeShareBasisLabel(spot)}): Estimated $${spot.hourlyPotRake.toFixed(2)}/Hr Pot Rake (${spot.potRakeBbPer100.toFixed(2)} BB/100) Vs. $${spot.hourlyTimeCharge.toFixed(2)}/Hr Timed Seat Charge.`,
+        normalizedQuery,
       };
     }
   }
@@ -1078,22 +1089,20 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 20. Straddle & Bomb Pot EV Calculator
   if (key === 'straddle-calculator' || key === 'straddle') {
-    const stack = clampNum(q.stack, 100, 1000000, null);
-    const ante = clampNum(q.ante, 1, 5000, null);
+    const stack = clampNum(q.stack, 0.01, 100000000, null);
+    const ante = clampNum(q.ante, 0, 1000000, null);
     if (stack !== null && ante !== null) {
-      const blinds = String(q.blinds || '2/5').trim();
-      const bb = clampNum(blinds.split('/')[1], 1, 1000, 5);
-      const straddleAmt = bb * 2;
-      const effBb = stack / straddleAmt;
-      const players = Math.round(clampNum(q.players, 2, 10, 8));
-      const bombDead = ante * players;
+      // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+      const spot = solveStraddleSpot(q);
+      const i = spot.inputs;
+      const n = formatStraddleNumber;
       return {
         hasValidatedSpot: true,
         tool: 'straddle-calculator',
-        statLabel: `SOLVED STRADDLE & BOMB POT ($${blinds} -> $${straddleAmt} STRADDLE)`,
-        statValue: `${effBb.toFixed(1)} Straddle BBs • $${Math.round(bombDead)} Bomb Pot`,
-        summaryText: `$${blinds} Cash Game With $${straddleAmt} Straddle ($${Math.round(stack)} Stack): Effective Depth ${effBb.toFixed(1)} Straddle BBs; ${players}-Way $${Math.round(ante)} Bomb Pot Creates $${Math.round(bombDead)} Dead Money.`,
-        normalizedQuery: { blinds, stack: Math.round(stack), ante: Math.round(ante), players },
+        statLabel: `STRADDLE & BOMB POT MATH ($${i.blinds} -> $${n(i.straddle)} STRADDLE)`,
+        statValue: `${spot.straddledBbs.toFixed(1)} Straddle BBs • $${n(spot.bombPool)} Bomb Pot`,
+        summaryText: `$${i.blinds} Cash Game With $${n(i.straddle)} ${i.straddleTypeLabel} ($${n(i.stack)} Stack): Effective Depth ${spot.straddledBbs.toFixed(1)} Straddle BBs; Steal Breakeven ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds (${stealLineLabel(spot)}); ${i.bombPlayers}-Way $${n(i.bombAnte)} Bomb Pot Creates $${n(spot.bombPool)} Dead Money At Flop SPR ${formatStraddleRatio(spot.bombSpr)}.`,
+        normalizedQuery: { blinds: i.blinds, type: i.straddleType, stack: i.stack, limpers: i.limpers, raise: i.raiseMultiple, ante: i.bombAnte, players: i.bombPlayers, board: i.bombFormat },
       };
     }
   }

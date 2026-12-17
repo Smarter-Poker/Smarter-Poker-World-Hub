@@ -57,6 +57,9 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit D2
+import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, numberOr as rakeNumberOr, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, callEquityFraction, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -851,8 +854,36 @@ export const MCP_TOOLS = [
         },
         promo_drop_dollars: {
           type: 'number',
-          description: 'Additional bad beat / high-hand promotional drop per pot (default: 1).',
+          description: 'Additional bad beat / high-hand promotional drop per pot (default: 1). 0 means no promo drop.',
           default: 1,
+        },
+        rake_percent: {
+          type: 'number',
+          description: 'Rake percentage taken from each raked pot before the cap (default: 10).',
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands dealt per hour at the table (default: 28).',
+        },
+        raked_hand_share_percent: {
+          type: 'number',
+          description: 'Share of hands that are raked, in percent (default: 70). Models no-flop-no-drop.',
+        },
+        average_raked_pot_dollars: {
+          type: 'number',
+          description: 'Average size of a raked pot in dollars (default: 16 big blinds).',
+        },
+        players_at_table: {
+          type: 'integer',
+          description: 'Players at the table sharing the rake equally (default: 9).',
+        },
+        raked_pots_won_per_hour: {
+          type: 'number',
+          description: 'Optional. Your own raked pots won per hour; replaces the equal share when given.',
+        },
+        time_charge_half_hour_dollars: {
+          type: 'number',
+          description: 'Timed seat charge per half hour in dollars, for comparison (default: 7).',
         },
       },
     },
@@ -1331,6 +1362,19 @@ export const MCP_TOOLS = [
           type: 'integer',
           enum: [1, 2],
           description: 'Number of bomb pot boards dealt: 1 (single-board) or 2 (double-board split pot, default 2)',
+        },
+        limpers_in_pot: {
+          type: 'integer',
+          description: 'Players who have already limped in at the straddle price before the steal raise (default 0)',
+        },
+        steal_raise_multiple: {
+          type: 'number',
+          description: 'Steal raise total as a multiple of the straddle (default 3.5)',
+        },
+        steal_raiser: {
+          type: 'string',
+          enum: ['straddler', 'other'],
+          description: 'Who raises: "straddler" (default, risks the raise less the straddle already posted) or "other" (a player with nothing posted)',
         },
       },
     },
@@ -5380,12 +5424,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const maxRaiseTotal = Number((3 * facingBet + trailCalls + prevPot - 2 * heroIn).toFixed(2));
       const resultingPot = Number((maxRaiseTotal + facingBet + trailCalls + prevPot - heroIn).toFixed(2));
 
-      const bbDollars = Math.max(Number(args?.big_blind_dollars) || 3, 1);
-      const rakeCap = Math.max(Number(args?.rake_cap_dollars) || 5, 0);
-      const promoDrop = Math.max(Number(args?.promo_drop_dollars) || 1, 0);
-      const avgPotsWonPerHour = 3.2;
-      const hourlyRakePaid = Number(((rakeCap * 0.86 + promoDrop) * avgPotsWonPerHour).toFixed(2));
-      const rakeDragBb100 = Number(((hourlyRakePaid / bbDollars / 30) * 100).toFixed(2));
+      // Rake: one source of truth, src/lib/poker/tools/rake-calculator.mjs.
+      // The tool's own documented defaults (3 / 5 / 1) apply only when an
+      // argument is missing; an explicit 0 stays 0.
+      const rakeSpot = solveRakeSpot({
+        ...args,
+        big_blind_dollars: rakeNumberOr(args?.big_blind_dollars, 3),
+        rake_cap_dollars: rakeNumberOr(args?.rake_cap_dollars, 5),
+        promo_drop_dollars: rakeNumberOr(args?.promo_drop_dollars, 1),
+      });
+      const bbDollars = rakeSpot.inputs.bigBlind;
+      const rakeCap = rakeSpot.inputs.rakeCap;
+      const promoDrop = rakeSpot.inputs.promoDrop;
+      const hourlyRakePaid = Number(rakeSpot.hourlyPotRake.toFixed(2));
+      const rakeDragBb100 = Number(rakeSpot.potRakeBbPer100.toFixed(2));
 
       return {
         content: [
@@ -5407,8 +5459,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   big_blind_dollars: bbDollars,
                   rake_cap_dollars: rakeCap,
                   promo_drop_dollars: promoDrop,
+                  rake_percent: rakeSpot.inputs.rakePercent,
+                  hands_per_hour: rakeSpot.inputs.handsPerHour,
+                  raked_hand_share_percent: rakeSpot.inputs.rakedHandSharePct,
+                  average_raked_pot_dollars: rakeSpot.inputs.avgRakedPot,
+                  players_at_table: rakeSpot.inputs.players,
+                  rake_per_raked_pot_dollars: Number(rakeSpot.rakePerRakedPot.toFixed(2)),
+                  table_rake_per_hour_dollars: Number(rakeSpot.tableRakePerHour.toFixed(2)),
+                  player_share_basis: rakeShareBasisLabel(rakeSpot),
                   estimated_hourly_rake_paid_dollars: hourlyRakePaid,
                   estimated_rake_drag_bb100: rakeDragBb100,
+                  time_charge_hourly_dollars: Number(rakeSpot.hourlyTimeCharge.toFixed(2)),
+                  time_charge_bb100: Number(rakeSpot.timeChargeBbPer100.toFixed(2)),
+                  estimate_method: RAKE_MODEL_LINE,
+                  not_modelled: RAKE_NOT_MODELLED_LINE,
                   interactive_calculator_url: `${base}/tools/rake-calculator`,
                 },
               },
@@ -6308,30 +6372,53 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_straddle_bomb_pot_ev': {
-      const sb = Math.max(0.5, Number(args?.small_blind ?? 1));
-      const bb = Math.max(1, Number(args?.big_blind ?? 3));
-      const straddle = Math.max(bb * 2, Number(args?.straddle_amount) || bb * 2);
-      const straddleType = ['utg', 'button', 'sleeper'].includes(String(args?.straddle_type || '').toLowerCase())
-        ? String(args.straddle_type).toLowerCase()
-        : 'utg';
-      const effectiveStackDollars = Math.max(bb * 20, Number(args?.effective_stack_dollars) || bb * 100);
-      const bombPotAnte = Math.max(bb, Number(args?.bomb_pot_ante_dollars) || bb * 5);
-      const players = Math.max(2, Math.min(10, Math.round(Number(args?.players) || 8)));
-      const boards = Number(args?.boards) === 1 ? 1 : 2;
+      // One source of truth: src/lib/poker/tools/straddle-calculator.mjs.
+      // `blinds`, `bomb_ante` and `bomb_players` are accepted as aliases.
+      const straddleNum = (v, fallback) => {
+        const n = v === undefined || v === null || v === '' ? NaN : Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const hasBlindsText = typeof args?.blinds === 'string' && args.blinds.includes('/');
+      const sbArg = straddleNum(args?.small_blind, null);
+      const bbArg = straddleNum(args?.big_blind, null);
+      const bbForDefaults = bbArg !== null && bbArg > 0 ? bbArg : hasBlindsText ? Number(args.blinds.replace(/\$/g, '').split('/')[1]) || 3 : 3;
+      const spot = solveStraddleSpot({
+        blinds: hasBlindsText ? args.blinds : undefined,
+        sb: sbArg !== null && sbArg > 0 ? sbArg : hasBlindsText ? undefined : 1,
+        bb: bbArg !== null && bbArg > 0 ? bbArg : hasBlindsText ? undefined : 3,
+        straddle: args?.straddle_amount,
+        straddleType: args?.straddle_type || 'utg',
+        stack: straddleNum(args?.effective_stack_dollars, bbForDefaults * 100),
+        limpers: args?.limpers_in_pot,
+        raiseMultiple: args?.steal_raise_multiple,
+        raiser: args?.steal_raiser,
+        bombAnte: straddleNum(args?.bomb_pot_ante_dollars ?? args?.bomb_ante, bbForDefaults * 5),
+        bombPlayers: args?.players ?? args?.bomb_players,
+        boards: Number(args?.boards) === 1 ? 1 : 2,
+        bombFormat: Number(args?.boards) === 1 ? 'SINGLE_NLH' : 'DOUBLE_NLH',
+      });
+      const sb = spot.inputs.sb;
+      const bb = spot.inputs.bb;
+      const straddle = spot.inputs.straddle;
+      const straddleType = { UTG_2X: 'utg', MISSISSIPPI_BTN: 'button', SLEEPER: 'sleeper' }[spot.inputs.straddleType];
+      const effectiveStackDollars = spot.inputs.stack;
+      const bombPotAnte = spot.inputs.bombAnte;
+      const players = spot.inputs.bombPlayers;
+      const boards = spot.boards;
+      const round = (v, d) => (v === null || v === undefined ? null : Number(v.toFixed(d)));
 
-      const normalStackBb = Number((effectiveStackDollars / bb).toFixed(1));
-      const straddledEffectiveBlinds = Number((effectiveStackDollars / straddle).toFixed(1));
-      const stackReductionPct = Number(((1 - straddledEffectiveBlinds / normalStackBb) * 100).toFixed(1));
-      const deadMoneyStraddlePot = Number((sb + bb + straddle).toFixed(2));
-      const openRaise3xStraddle = Number((straddle * 3).toFixed(2));
-      const requiredStealFoldEquityPct = Number(((openRaise3xStraddle / (openRaise3xStraddle + deadMoneyStraddlePot)) * 100).toFixed(1));
+      const normalStackBb = round(spot.unstraddledBbs, 1);
+      const straddledEffectiveBlinds = round(spot.straddledBbs, 1);
+      const stackReductionPct = round(spot.stackReductionFraction * 100, 1);
+      const deadMoneyStraddlePot = round(spot.deadMoney, 2);
+      const requiredStealFoldEquityPct = round(spot.breakevenStealPct, 1);
 
-      const bombPotDeadMoneyDollars = Number((bombPotAnte * players).toFixed(2));
-      const bombPotDeadMoneyBb = Number((bombPotDeadMoneyDollars / bb).toFixed(1));
-      const remainingBombPotStack = Math.max(0, effectiveStackDollars - bombPotAnte);
-      const bombPotFlopSpr = Number((remainingBombPotStack / bombPotDeadMoneyDollars).toFixed(2));
-      const halfPotBetDollars = Number((bombPotDeadMoneyDollars * 0.5).toFixed(2));
-      const requiredFlopCallEquityPct = Number(((halfPotBetDollars / (bombPotDeadMoneyDollars + halfPotBetDollars * 2)) * 100).toFixed(1));
+      const bombPotDeadMoneyDollars = round(spot.bombPool, 2);
+      const bombPotDeadMoneyBb = round(spot.bombPool / bb, 1);
+      const bombPotFlopSpr = round(spot.bombSpr, 2);
+      const halfPotBetDollars = Math.min(spot.bombStackBehind, spot.bombPool * 0.5);
+      const halfPotEquity = spot.bombPool > 0 && halfPotBetDollars > 0 ? callEquityFraction(spot.bombPool, halfPotBetDollars, halfPotBetDollars) : null;
+      const requiredFlopCallEquityPct = halfPotEquity === null ? null : round(halfPotEquity * 100, 1);
 
       return {
         content: [
@@ -6349,6 +6436,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 effective_stack_reduction_percent: stackReductionPct,
                 dead_money_in_straddled_pot_dollars: deadMoneyStraddlePot,
                 required_steal_fold_equity_percent: requiredStealFoldEquityPct,
+                steal_line: stealLineLabel(spot),
+                steal_risk_dollars: round(spot.risk, 2),
+                steal_raise_total_dollars: round(spot.raiseTotal, 2),
+                same_raise_by_player_with_nothing_posted_fold_equity_percent: round(spot.breakevenStealOtherRaiserPct, 1),
+                method: STRADDLE_MODEL_LINE,
+                not_modelled: STRADDLE_NOT_MODELLED_LINE,
                 straddle_positional_note:
                   straddleType === 'button'
                     ? 'Mississippi Button Straddle acts last pre-flop (when blinds act first) and retains full IP advantage across all post-flop streets.'
@@ -6361,6 +6454,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   total_dead_money_pot_bb: bombPotDeadMoneyBb,
                   flop_spr: bombPotFlopSpr,
                   required_equity_to_call_half_pot_percent: requiredFlopCallEquityPct,
+                  required_equity_to_call_pot_sized_bet_percent: round(spot.bombPotBetCallEquityPct, 1),
                   double_board_strategy:
                     boards === 2
                       ? 'Never stack off holding a lock on only one board without redraws on the second board; otherwise best-case outcome is a 0-EV quarter/chop.'

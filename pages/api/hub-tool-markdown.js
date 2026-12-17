@@ -365,7 +365,8 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pot = query.pot ?? 100;
       normalizedQuery.bet = query.bet ?? query.call ?? 50;
       normalizedQuery.trail = query.trail ?? 0;
-    } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined)) {
+    } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined || query.pct !== undefined || query.hph !== undefined || query.share !== undefined || query.avgpot !== undefined || query.pots !== undefined)) {
+      // Same defaults as the page and src/lib/poker/tools/rake-calculator.mjs; every other key passes through.
       normalizedQuery.bb = query.bb ?? 5;
       normalizedQuery.cap = query.cap ?? 6;
       normalizedQuery.promo = query.promo ?? 2;
@@ -396,8 +397,9 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.wr = query.wr ?? 8;
       normalizedQuery.hrs = query.hrs ?? 6;
     } else if (slug === 'straddle-calculator' && (query.stack !== undefined || query.ante !== undefined || query.players !== undefined)) {
+      // Same defaults as the page and src/lib/poker/tools/straddle-calculator.mjs (the ante default was 10 here and 15 in the body above it).
       normalizedQuery.stack = query.stack ?? 1000;
-      normalizedQuery.ante = query.ante ?? 10;
+      normalizedQuery.ante = query.ante ?? 15;
       normalizedQuery.players = query.players ?? 8;
     } else if (slug === 'satellite-calculator' && (query.total !== undefined || query.seats !== undefined || query.hero !== undefined || query.rem !== undefined)) {
       const seatsVal = Number(query.seats) || 10;
@@ -1234,6 +1236,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderPayoutCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/rake-calculator') {
+    // The renderer maps the page's URL keys (bb, pct, cap, promo, hph, share, avgpot, players, pots, time) itself.
     return withLiveScenario(renderRakeCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/3bet-calculator') {
@@ -1273,6 +1276,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderSessionPlannerMarkdown(query));
   }
   if (cleanPath === '/tools/straddle-calculator') {
+    // The renderer maps the page's URL keys (blinds, type, stack, limpers, raise, ante, players, board) itself.
     return withLiveScenario(renderStraddleCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/hand-converter') {
