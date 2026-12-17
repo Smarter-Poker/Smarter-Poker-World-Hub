@@ -12,7 +12,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipIntroOfferPublicTerms } from '../../../src/lib/store/vipIntroOffer.mjs';
-import { resolveVipIntroOffer } from '../../../src/lib/store/vipIntroEligibility';
+import { resolveVipIntroOffer, readVipRunningTermBlocksCard } from '../../../src/lib/store/vipIntroEligibility';
 import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
 import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
@@ -95,11 +95,13 @@ export default async function handler(req, res) {
        verified contact). `eligible` is null when it could not be read: a
        display must then show the regular price. `reason` says why the offer
        is not on the table so a display can explain it:
-         offer_off | already_subscribed | verify_contact | lifetime
-         (unknown:) eligibility_unknown | contact_unknown | switch_unknown
-       `checkoutOpensAt` is set while a prepaid or complimentary VIP term is
-       running without a Card subscription: Card checkout refuses to sell
-       overlapping time (VIP_ENTITLEMENT_ACTIVE) until that moment. */
+         offer_off | already_subscribed | vip_term_running | verify_contact | lifetime
+         (unknown:) eligibility_unknown | term_unknown | contact_unknown | switch_unknown
+       `checkoutOpensAt` is set only while Card checkout would actually refuse
+       (VIP_ENTITLEMENT_ACTIVE): a running term paid on another rail
+       (Diamonds, a gift). A free month does not block Card checkout
+       (migration 20261127074620), so it never sets this. Same rule as the
+       checkout claim, through readVipRunningTermBlocksCard. */
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);
@@ -117,6 +119,7 @@ export default async function handler(req, res) {
           : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt =
       !isLifetime && !isCardSubscription && entitlementIsActive(profile)
+        && (await readVipRunningTermBlocksCard(getSupabase(), user.id)) === true
         ? profile.vip_expires_at
         : null;
 
