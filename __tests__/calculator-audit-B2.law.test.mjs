@@ -77,7 +77,7 @@ test('zero is a value: the parser keeps 0 and only falls back on blank or junk',
 
 // ───────────────────────── bounty-calculator ─────────────────────────
 
-test('bounty: chips = cash won now / (regular pool dollars / chips in play), against an independent event-total reference', () => {
+test('bounty: chips = cash won now / dollars per chip, with retained bounty priced into a chip, against an independent event-total reference', () => {
   // Independent reference: build the whole event and value the cash at the
   // event's dollars per chip, instead of the per-entry shortcut the module uses.
   const events = [
@@ -91,28 +91,37 @@ test('bounty: chips = cash won now / (regular pool dollars / chips in play), aga
     const cash = (e.target * e.nowPct) / 100;
     const chipsThatCashBuys = (cash / totalPool) * totalChips; // share of the pool, taken in chips
     close(bountyChipEquivalent({ bountyCashNow: cash, regularPoolDollars: totalPool, totalChipsInPlay: totalChips }), chipsThatCashBuys, 1e-6);
+    // The solved spot prices a chip on the regular pool PLUS the bounty money
+    // not paid on elimination (starting bounty 50 x (1 - share paid now) per
+    // entry), built here from event totals.
+    const retainedTotal = e.entries * 50 * (1 - e.nowPct / 100);
+    const withRetained = (cash / (totalPool + retainedTotal)) * totalChips;
     const s = solveBountySpot({ startStack: e.startStack, startBounty: 50, targetBounty: e.target, regularPerEntry: e.regularPerEntry, immediateSharePct: e.nowPct });
-    close(s.chipEquivalentExact, chipsThatCashBuys, 1e-6);
+    close(s.chipEquivalentExact, withRetained, 1e-6);
   }
 });
 
-test('bounty: the audit example is 10,000 chips, not 6,667 / 3,333', () => {
-  // $100 50/50 PKO, 20,000 stack: $50 to the pool, $50 on the head, $25 paid now.
-  // 25 / (50 / 20000) = 25 / 0.0025 = 10,000.
+test('bounty: a standard PKO starting bounty is one third of a starting stack on every surface, by derivation', () => {
+  // $100 50/50 PKO, 20,000 stack: $50 to the pool, $50 on the head, $25 paid now,
+  // $25 stays attached to chips. 25 / ((50 + 25) / 20000) = 6,666.67 -> 6,667.
+  // The audit found three surfaces showing 6,667, 3,333 and 10,000 for one spot.
   const s = solveBountySpot({ startStack: 20000, startBounty: 50, targetBounty: 50, pot: 12000, call: 10000 });
-  assert.equal(s.chipEquivalent, 10000);
-  assert.notEqual(s.chipEquivalent, 6667);
-  // Required equity: 10000 / (12000 + 10000 + 10000) = 31.25%.
-  close(s.adjustedRequiredEquityPct, 31.25);
+  assert.equal(s.chipEquivalent, 6667);
+  close(s.chipEquivalentPctOfStartStack, 100 / 3, 1e-9);
+  // A different split moves it: 70% of the buy-in to the regular pool gives
+  // 25 / ((70 + 25) / 20000) = 5,263.
+  assert.equal(solveBountySpot({ startStack: 20000, startBounty: 50, targetBounty: 50, regularPerEntry: 70 }).chipEquivalent, 5263);
+  // Required equity: 10000 / (12000 + 10000 + 6667) = 34.883%.
+  close(s.adjustedRequiredEquityPct, (10000 / 28667) * 100);
   close(requiredEquityPct(10000, 12000, 0), (10000 / 22000) * 100);
-  // Counting the whole $50 head instead: 50 / 0.0025 = 20,000.
+  // A flat knockout pays the whole $50 now and retains nothing: 50 / (50 / 20000) = 20,000.
   assert.equal(solveBountySpot({ startStack: 20000, startBounty: 50, targetBounty: 50, immediateSharePct: 100 }).chipEquivalent, 20000);
 });
 
 test('bounty: every surface returns the module number for one spot', async () => {
   const q = { startStack: '20000', startBounty: '50', targetBounty: '200', pot: '35000', call: '25000' };
   const s = solveBountySpot({ startStack: 20000, startBounty: 50, targetBounty: 200, pot: 35000, call: 25000 });
-  assert.equal(s.chipEquivalent, 40000); // 100 / (50 / 20000)
+  assert.equal(s.chipEquivalent, 26667); // 100 / ((50 + 25) / 20000)
   const chipText = `${s.chipEquivalent.toLocaleString('en-US')}`;
 
   const md = renderBountyCalculatorMarkdown(q);
@@ -123,25 +132,26 @@ test('bounty: every surface returns the module number for one spot', async () =>
   const routeMd = renderHubToolMarkdown('/tools/bounty-calculator', q);
   assert.ok(routeMd.includes(`Chip-Equivalent Bounty Value**: ${chipText} Chips`));
   assert.ok(routeMd.includes('Tournament Starting Stack**: 20,000 Chips'));
-  assert.ok(!routeMd.includes('3333') && !routeMd.includes('3,333'));
+  // The stale default-stack figure (3,333 chips for any link) is gone: the route shows this link's own number.
+  assert.ok(!routeMd.includes('Value**: 3,333 Chips'));
 
   const solved = computeValidatedSolvedSpot('bounty-calculator', q);
   assert.ok(solved.statValue.includes(`+${chipText} Chips`));
 
   // MCP input is the cash paid now ($100 of the $200 head).
-  const json = await mcp('calculate_bounty_chip_equity', { bounty_dollars: 100, regular_pool_buyin: 50, starting_stack: 20000, pot_chips: 35000, call_chips: 25000 });
+  const json = await mcp('calculate_bounty_chip_equity', { bounty_dollars: 100, regular_pool_buyin: 50, retained_bounty_dollars: 25, starting_stack: 20000, pot_chips: 35000, call_chips: 25000 });
   assert.equal(json.bounty_chip_equivalent, s.chipEquivalent);
   close(json.bounty_adjusted_required_equity_percent, Number(s.adjustedRequiredEquityPct.toFixed(2)));
   // Event totals give the same answer as the per-entry form.
-  const totals = await mcp('calculate_bounty_chip_equity', { bounty_dollars: 100, regular_prize_pool_dollars: 50 * 800, total_chips_in_play: 20000 * 800 });
+  const totals = await mcp('calculate_bounty_chip_equity', { bounty_dollars: 100, regular_prize_pool_dollars: 50 * 800, retained_bounty_dollars: 25 * 800, total_chips_in_play: 20000 * 800 });
   assert.equal(totals.bounty_chip_equivalent, s.chipEquivalent);
 
-  assert.ok(bountyStreamLine({ targetBounty: 200, startStack: 20000, regularPerEntry: 50 }).includes('+40,000 Chips'));
+  assert.ok(bountyStreamLine({ targetBounty: 200, startStack: 20000, regularPerEntry: 50 }).includes('+26,667 Chips'));
 });
 
 test('bounty: reference rows are generated and the retired constants are gone', () => {
   for (const row of bountyReferenceRows()) {
-    close(row.chipEquivalentExact, (row.targetBounty * 0.5) / (50 / 20000), 1e-6);
+    close(row.chipEquivalentExact, (row.targetBounty * 0.5) / ((50 + 25) / 20000), 1e-6);
   }
   const page = read(SURFACES.page('bounty-calculator'));
   assert.ok(!page.includes('safeStartStack / 3'));

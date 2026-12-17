@@ -5,12 +5,12 @@ export default [
   {
     id: 'bounty-calculator-chip-equivalent-2026-12-17',
     date,
-    title: 'PKO Bounty Chip Equivalent Is Now Cash Won Now Divided By Dollars Per Chip',
+    title: 'PKO Bounty Chip Equivalent Is Now Computed From The Prize Split On Every Surface',
     affected: ['/tools/bounty-calculator'],
     whatWasWrong:
-      'The Page Valued One Starting Bounty At A Fixed One Third Of A Starting Stack. For A $50 Bounty In A 50/50 Knockout With A 20,000 Stack The Page Showed 6,667 Chips, The Markdown Version 3,333 And The MCP Tool 10,000. The Stage Table Was Typed In And Did Not Match The Formula (7,400, 14,800, 32,000 And 48,000 Chips).',
+      'The Page Used A Fixed One Third Of A Starting Stack Whatever The Prize Split, And The Other Surfaces Used Different Formulas. For A $50 Bounty In A 50/50 Knockout With A 20,000 Stack The Page Showed 6,667 Chips, The Markdown Version 3,333 And The MCP Tool 10,000. The Stage Table Was Typed In And Did Not Match Any Formula (7,400, 14,800, 32,000 And 48,000 Chips).',
     whatItSaysNow:
-      'Every Surface Computes Cash Won Now / (Regular Prize Pool Dollars / Chips In Play). The Same Spot Is 10,000 Chips Everywhere ($25 Paid Now / $0.0025 Per Chip). The Table Is Generated, And The Page Has Inputs For Regular Pool Per Entry And The Share Paid Now.',
+      'Every Surface Computes Cash Won Now / Dollars Per Chip, Where A Chip Is Priced On The Regular Prize Pool Plus The Bounty Money Not Paid Out On Elimination. The Standard 50/50 Spot Is 6,667 Chips Everywhere, One Third Of A Starting Stack By Derivation, And It Changes When The Split Does (5,263 Chips With $70 Of Each Entry In The Regular Pool). The Table Is Generated, And The Page Has Inputs For Regular Pool Per Entry And The Share Paid Now.',
     guard,
   },
   {

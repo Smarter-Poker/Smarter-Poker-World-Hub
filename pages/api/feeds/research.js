@@ -25,7 +25,7 @@ const CALCULATOR_BADGE_VALUES = {
   'preflop-ranges': '100BB 6-Max GTO Matrix',
   'pot-odds-calculator': 'Pot Odds & MDF Solver',
   'push-fold-calculator': '3BB-20BB Push/Fold',
-  'bankroll-calculator': 'Bankroll & Kelly Solver',
+  'bankroll-calculator': 'Bankroll & Risk Of Ruin',
   'bounty-calculator': 'PKO & Mystery Bounty',
   'poker-winrate-calculator': 'BB/100 To $/Hr Converter',
   'side-pot-calculator': 'Multi-Way Side Pot Solver',

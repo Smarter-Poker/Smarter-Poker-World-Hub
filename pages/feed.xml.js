@@ -472,9 +472,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+        title: 'Home Game Tournament Director: Blind Clock, Prize Pool & Payouts',
         link: `${SITE_URL}/tools/home-game-director`,
-        description: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+        description: 'Run A Home Poker Tournament With A Full-Screen Blind Clock, A Rebuy And Add-On Prize Pool Counter, A Table Average M-Ratio Monitor And A Payout Splitter.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },

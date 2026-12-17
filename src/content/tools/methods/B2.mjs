@@ -1,7 +1,7 @@
 export default {
   'bounty-calculator': {
     method:
-      'Bounty Chips Equal Cash Won Now Divided By Regular Prize Pool Dollars Per Chip In Play. Required Equity Equals Call Divided By Pot Plus Call Plus Bounty Chips.',
+      'Bounty Chips Equal Cash Won Now Divided By Dollars Per Chip, With A Chip Priced On The Regular Prize Pool Plus Bounty Money Not Paid On Elimination. Required Equity Equals Call Divided By Pot Plus Call Plus Bounty Chips.',
     notModelled:
       'ICM (Chips Are Valued At Their Share Of The Regular Pool), The Share Of A Progressive Bounty Added To Your Own Head, And Add-On Chips Sold At A Different Price.',
   },

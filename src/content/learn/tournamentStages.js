@@ -72,9 +72,9 @@ export const TOURNAMENT_STAGES = [
     averageBubbleFactor: '1.06 - 1.14 (Early ICM Chip Appreciation)',
     optimalVpipPfr: '21% - 25% VPIP / 18% - 22% PFR',
     summary:
-      'Entering Or Grinding Through The Late-Registration Window (20BB To 45BB) Captures An Immediate +5% To +14% Malmuth-Harville ICM Equity Boost Because 30% To 50% Of The Starting Field Has Already Busted. At 25BB To 35BB Depth, Eliminate Set-Mining Calls And Shift To Compact 2.0x-2.2x Opens Paired With Aggressive 3-Bet Resteal Shoves.',
+      'Entering Or Grinding Through The Late-Registration Window (20BB To 45BB) Captures A Small Malmuth-Harville ICM Premium, About +1% To +3% When 25% To 50% Of The Starting Field Has Already Busted (400 Entries, Top 15% Paid, Equal Stacks; See The Late-Registration Calculator For Your Event). At 25BB To 35BB Depth, Eliminate Set-Mining Calls And Shift To Compact 2.0x-2.2x Opens Paired With Aggressive 3-Bet Resteal Shoves.',
     strategyPillars: [
-      'Instant ICM Chip Appreciation: A Fresh Starting Stack Bought At The Close Of Late Registration Is Worth 108% To 114% Of Its Net Prize-Pool Contribution Because Early Eliminations Move You Closer To The Money For Free.',
+      'Instant ICM Chip Appreciation: A Fresh Starting Stack Bought At The Close Of Late Registration Is Worth About 102% Of Its Net Prize-Pool Contribution With 40% Of The Field Gone And About 105% With 60% Gone (Exact ICM, 400 Entries, Top 15% Paid, Equal Stacks), Because Early Eliminations Move You Closer To The Money For Free.',
       'Compact 2.0x-2.1x Open Sizing: At 25BB To 35BB Depth, Opening To 2.0x Risks Only 4BB To Win 2.5BB Dead Money While Keeping Postflop SPR Manageable.',
       'The 18BB-28BB 3-Bet Resteal Jam: Punish Wide Late-Position Openers By 3-Bet Shoving High-Card Blockers (AJo+, KQo, A9s+, A5s) And Pocket Pairs (55-TT) Over Their 2.2x Opens.',
       'Retire Implied-Odds Set-Mining: Calling A 2.2x Open With 33 Or 44 At 22BB Depth Loses EV Because You Lack The 15x Stack Behind Required To Paid Off When Hitting A Set.',

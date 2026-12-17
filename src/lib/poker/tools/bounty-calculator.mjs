@@ -5,27 +5,34 @@
  * command `!bounty`, and (through bountyChipEquivalent) the Mystery Bounty
  * tracker.
  *
- * The formula is the standard chip-proportional conversion:
+ * The formula is the chip-proportional conversion:
  *
- *   dollars per chip = regular prize pool dollars / total chips in play
+ *   dollars per chip = dollars a chip is a claim on / total chips in play
  *   bounty chips     = bounty cash won now / dollars per chip
  *
- * Every entry adds the same regular-pool dollars and the same starting stack,
- * so the entry count cancels: dollars per chip is also
- * (regular pool dollars per entry) / (starting stack). The per-entry helper
- * below is that same division, not a second formula.
+ * What a chip is a claim on: its share of the regular prize pool, plus, in a
+ * progressive knockout, the part of each player's starting bounty that is NOT
+ * paid out in cash when they are eliminated (it rides on stacks until the end,
+ * so it is prize money still attached to chips). Per entry that is
+ *   regular pool per entry + starting bounty x (1 - share paid now).
+ * In a standard progressive knockout (half the buy-in to bounties, half of a
+ * bounty paid now) one starting bounty is 25 / (50 + 25) = one third of a
+ * starting stack, the same derivation published at
+ * /learn/formulas/bounty-chip-equivalence and used by the ICM calculator's PKO
+ * panel (src/lib/training/pkoBountyIcmEngine.mjs). In a flat knockout (all of
+ * the bounty paid now) nothing is retained and a chip is priced on the regular
+ * pool alone. Every entry adds the same dollars and the same stack, so the
+ * entry count cancels.
  *
  * What the model leaves out (callers must say so next to the numbers):
- * - ICM. A chip is valued at its share of the regular pool; late in a
- *   tournament a chip won is worth less than that, so the true bounty value in
- *   chips is higher than shown.
- * - In a progressive knockout only the share paid immediately is counted. The
- *   part added to the winner's own head is not valued.
+ * - ICM. Late in a tournament a chip won is worth less than its proportional
+ *   share, so the true bounty value in chips is higher than shown.
+ * - The value to the winner of the bounty added to their own head.
  * - Add-on or discounted chips that were sold at a different price.
  *
  * Until 2026-12-17 the page used a fixed "one third of a starting stack"
- * constant, the Markdown twin a second formula and the MCP tool a third, so one
- * spot showed 6,667, 3,333 and 10,000 chips.
+ * constant whatever the split, the Markdown twin a second formula and the MCP
+ * tool a third, so one spot showed 6,667, 3,333 and 10,000 chips.
  */
 
 /** Parse a number and keep a legitimate zero. Blank, missing or NaN gives the fallback. */
@@ -51,14 +58,15 @@ export const BOUNTY_DEFAULTS = Object.freeze({
 });
 
 export const BOUNTY_MODEL_LINE =
-  'Method: Bounty Chips = Cash Won Now / (Regular Prize Pool Dollars / Chips In Play). Chip-Proportional Value Only: No ICM, And The Share Added To Your Own Bounty Is Not Counted.';
+  'Method: Bounty Chips = Cash Won Now / Dollars Per Chip, Where A Chip Is Priced On The Regular Prize Pool Plus The Part Of Each Starting Bounty Not Paid Out Now. Chip-Proportional Value Only: No ICM, And The Share Added To Your Own Bounty Is Not Valued.';
 
 /**
  * THE shared conversion.
  *
  * @param {object} input
  * @param {number} input.bountyCashNow Dollars paid to the winner right now.
- * @param {number} input.regularPoolDollars Dollars in the regular (non-bounty) prize pool.
+ * @param {number} input.regularPoolDollars Dollars the chips in play are a claim on: the
+ *   regular prize pool plus any bounty money not paid out on elimination.
  * @param {number} input.totalChipsInPlay Chips in play that share that pool.
  * @returns {number} Chips (not rounded). 0 when an input is missing or not positive.
  */
@@ -105,9 +113,12 @@ export function solveBountySpot(input = {}) {
 
   const bountyCashNow = targetBounty * (immediateSharePct / 100);
   // One entry stands for the whole field: the entry count cancels.
+  // Starting-bounty dollars that stay attached to chips (not paid on a knockout).
+  const retainedBountyPerEntry = startBounty * (1 - immediateSharePct / 100);
+  const stackPriceDollars = regularPerEntry + retainedBountyPerEntry;
   const chipEquivalentExact = bountyChipEquivalent({
     bountyCashNow,
-    regularPoolDollars: regularPerEntry,
+    regularPoolDollars: stackPriceDollars,
     totalChipsInPlay: startStack,
   });
   const chipEquivalent = Math.round(chipEquivalentExact);
@@ -123,7 +134,9 @@ export function solveBountySpot(input = {}) {
     pot,
     call,
     bountyCashNow,
-    dollarsPerChip: regularPerEntry / startStack,
+    retainedBountyPerEntry,
+    stackPriceDollars,
+    dollarsPerChip: stackPriceDollars / startStack,
     bountyMultiplier: targetBounty / startBounty,
     chipEquivalentExact,
     chipEquivalent,

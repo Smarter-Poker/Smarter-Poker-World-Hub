@@ -174,7 +174,7 @@ export function buildCatalogAppendix() {
     '  - Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver: https://smarter.poker/tools/blind-vs-blind-calculator ([Markdown](https://smarter.poker/tools/blind-vs-blind-calculator.md))',
     '  - Two-Tier Bankroll Shot-Taking & Stop-Loss Trigger Calculator: https://smarter.poker/tools/shot-taking-calculator ([Markdown](https://smarter.poker/tools/shot-taking-calculator.md))',
     '  - Pre-Session Mental Warmup & Post-Session Tilt Cooldown Routine: https://smarter.poker/tools/warmup-cooldown-routine ([Markdown](https://smarter.poker/tools/warmup-cooldown-routine.md))',
-    '  - Private Home Game Tournament Director, Rebuy & Settlement Ledger: https://smarter.poker/tools/home-game-director ([Markdown](https://smarter.poker/tools/home-game-director.md))',
+    '  - Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter: https://smarter.poker/tools/home-game-director ([Markdown](https://smarter.poker/tools/home-game-director.md))',
     '  - Embeddable Webmaster Poker Widgets & Streamer Bot Commands: https://smarter.poker/tools/embeds ([Markdown](https://smarter.poker/tools/embeds.md))',
     '  - Personal AI Assistant Hub: https://smarter.poker/hub/personal-assistant ([Markdown](https://smarter.poker/hub/personal-assistant.md))',
     '  - Leak Finder & EV Audit: https://smarter.poker/hub/personal-assistant/leaks ([Markdown](https://smarter.poker/hub/personal-assistant/leaks.md))',

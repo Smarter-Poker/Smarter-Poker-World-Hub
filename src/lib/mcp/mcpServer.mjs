@@ -641,6 +641,10 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Optional. Total regular (non-bounty) prize pool in dollars. Give it together with total_chips_in_play to use event totals instead of the per-entry figures.',
         },
+        retained_bounty_dollars: {
+          type: 'number',
+          description: 'Optional. Bounty money that is NOT paid out when a player is eliminated and so stays attached to chips: per entry, starting bounty x (1 - share paid now), e.g. 25 for a $50 starting bounty in a standard progressive knockout. Use the event total when giving event totals. Default 0 (flat knockout or mystery bounty). With it, a standard PKO starting bounty is one third of a starting stack.',
+        },
         total_chips_in_play: {
           type: 'number',
           description: 'Optional. Total chips in play that share the regular prize pool.',
@@ -3180,9 +3184,9 @@ export const POKER_FORMULAS_CATALOG = [
   {
     slug: 'pko-bounty-chips',
     name: 'PKO & Mystery Bounty Chip Equivalence',
-    latex: 'C_{\\text{bounty}} = \\frac{\\text{CashWonNow}_{\\$}}{\\text{RegularPool}_{\\$} / \\text{ChipsInPlay}}',
-    equation: 'Bounty_Chip_Value = Cash_Won_Now / (Regular_Prize_Pool_Dollars / Total_Chips_In_Play)',
-    example: `In a 50/50 PKO with 10,000 starting chips, a $50 starting bounty (half, $25, paid now) and $50 of each entry in the regular pool, 1 starting knockout equals ${Math.round(bountyChipEquivalent({ bountyCashNow: 25, regularPoolDollars: 50, totalChipsInPlay: 10000 })).toLocaleString('en-US')} tournament chips (chip-proportional value, no ICM).`,
+    latex: 'C_{\\text{bounty}} = \\frac{\\text{CashWonNow}_{\\$}}{(\\text{RegularPool}_{\\$} + \\text{RetainedBounty}_{\\$}) / \\text{ChipsInPlay}}',
+    equation: 'Bounty_Chip_Value = Cash_Won_Now / ((Regular_Prize_Pool_Dollars + Bounty_Dollars_Not_Paid_On_Elimination) / Total_Chips_In_Play)',
+    example: `In a 50/50 PKO with 10,000 starting chips, a $50 starting bounty (half, $25, paid now; the other $25 stays attached to chips) and $50 of each entry in the regular pool, 1 starting knockout equals ${Math.round(bountyChipEquivalent({ bountyCashNow: 25, regularPoolDollars: 50 + 25, totalChipsInPlay: 10000 })).toLocaleString('en-US')} tournament chips, one third of a starting stack (chip-proportional value, no ICM).`,
     calculatorUrl: 'https://smarter.poker/tools/bounty-calculator',
   },
   {
@@ -3433,8 +3437,8 @@ export const POKER_MYTHS_CATALOG = [
   {
     slug: 'late-reg-is-always-bad',
     claim: 'Late-Registering Tournaments Wastes Edge Because You Miss Early Deepstack Levels',
-    verdict: 'DEBUNKED (Malmuth-Harville ICM Proves +5% To +14% Instant Chip Appreciation)',
-    solverProof: 'Entering a freezeout or re-entry MTT at the close of late-reg (20BB, 40% field eliminated) grants an instant +10% to +14% ICM dollar equity boost because eliminated players subsidized the prize pool.',
+    verdict: 'DEBUNKED (Exact ICM Gives A Late Entry A Small Premium: About +2% With 40% Of The Field Gone, +5% With 60% Gone)',
+    solverProof: 'Entering a freezeout or re-entry MTT at the close of late-reg (20BB, 40% field eliminated) is worth more than its share of the prize pool because every elimination moved the remaining players closer to the money. Exact Malmuth-Harville ICM for a 400-entry event paying the top 15%, with every opponent on the average stack, puts a starting stack at about +1% with 25% of the field gone, +2% at 40%, +3% at 50%, +5% at 60% and +13% at 75%. The premium does not include the skill edge given up by skipping the early levels. Compute a specific event at /tools/late-reg-calculator.',
   },
   {
     slug: 'straddling-is-plus-ev',
@@ -5060,7 +5064,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const eventChips = bountyToNumber(args?.total_chips_in_play, null);
       const useEventTotals = eventPool !== null && eventPool > 0 && eventChips !== null && eventChips > 0;
       // One entry stands for the field when totals are not given: the entry count cancels.
-      const regularPoolDollars = useEventTotals ? eventPool : regularBuyin;
+      // In a progressive knockout the part of each starting bounty that is not
+      // paid out on elimination stays attached to chips, so it is priced into
+      // a chip (see src/lib/poker/tools/bounty-calculator.mjs). Per entry when
+      // per-entry figures are used, in total when event totals are used.
+      const retainedBounty = Math.max(bountyToNumber(args?.retained_bounty_dollars, 0), 0);
+      const regularPoolDollars = (useEventTotals ? eventPool : regularBuyin) + retainedBounty;
       const totalChipsInPlay = useEventTotals ? eventChips : startingStack;
       const bountyChipValue = Math.round(
         bountyChipEquivalent({ bountyCashNow: bountyDollars, regularPoolDollars, totalChipsInPlay })
@@ -5078,7 +5087,9 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 bounty_dollars: bountyDollars,
                 regular_pool_buyin: regularBuyin,
                 starting_stack: startingStack,
-                regular_prize_pool_dollars_used: regularPoolDollars,
+                retained_bounty_dollars: retainedBounty,
+                chip_price_basis_dollars_used: regularPoolDollars,
+                regular_prize_pool_dollars_used: regularPoolDollars - retainedBounty,
                 total_chips_in_play_used: totalChipsInPlay,
                 dollars_per_chip: regularPoolDollars / totalChipsInPlay,
                 bounty_chip_equivalent: bountyChipValue,

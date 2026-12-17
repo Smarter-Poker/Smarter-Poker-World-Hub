@@ -67,7 +67,7 @@ const BOUNTY_CALCULATOR_FAQS = [
   {
     question: 'How Do You Convert A PKO Bounty Into Tournament Chips?',
     answer:
-      `Divide The Cash You Win Right Now By The Dollars Each Chip Is Worth In The Regular Prize Pool: Bounty Chips = Cash Won Now / (Regular Prize Pool Dollars / Chips In Play). In A Progressive Knockout With A 20,000 Starting Stack, $50 Of Each Entry In The Regular Pool And A $50 Starting Bounty, Half The Bounty ($25) Is Paid Now, So One Starting Bounty Is Worth ${fmtInt(PKO_REFERENCE_ROWS[0].chipEquivalent)} Chips. This Is Chip-Proportional Value And Does Not Include ICM.`,
+      `Divide The Cash You Win Right Now By The Dollars Each Chip Is A Claim On (Its Share Of The Regular Prize Pool Plus The Bounty Money That Is Not Paid Out On Elimination): Bounty Chips = Cash Won Now / Dollars Per Chip, Where Dollars Per Chip = (Regular Prize Pool Dollars + Bounty Dollars Not Paid On Elimination) / Chips In Play. In A Progressive Knockout With A 20,000 Starting Stack, $50 Of Each Entry In The Regular Pool And A $50 Starting Bounty, Half The Bounty ($25) Is Paid Now, So One Starting Bounty Is Worth ${fmtInt(PKO_REFERENCE_ROWS[0].chipEquivalent)} Chips. This Is Chip-Proportional Value And Does Not Include ICM.`,
   },
   {
     question: 'How Does Bounty Power Change Required Calling Equity?',

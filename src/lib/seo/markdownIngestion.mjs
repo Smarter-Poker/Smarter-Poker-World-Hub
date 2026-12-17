@@ -2338,7 +2338,7 @@ export function renderBountyCalculatorMarkdown(params = {}) {
     '> Source: [PKO & Mystery Bounty Calculator on Smarter.Poker](https://smarter.poker/tools/bounty-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Bounty Chips = Cash Won Now / (Regular Prize Pool Dollars / Chips In Play). For A $${usd(spot.targetBounty)} Bounty With ${spot.immediateSharePct}% Paid Now ($${usd(spot.bountyCashNow)}), $${usd(spot.regularPerEntry)} Of Regular Prize Pool Per ${int(spot.startStack)} Chip Starting Stack, The Bounty Equals ${int(spot.chipEquivalent)} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
+    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Bounty Chips = Cash Won Now / Dollars Per Chip, Where Dollars Per Chip = (Regular Prize Pool Dollars + Bounty Dollars Not Paid On Elimination) / Chips In Play. For A $${usd(spot.targetBounty)} Bounty With ${spot.immediateSharePct}% Paid Now ($${usd(spot.bountyCashNow)}), $${usd(spot.regularPerEntry)} Of Regular Prize Pool Per ${int(spot.startStack)} Chip Starting Stack, The Bounty Equals ${int(spot.chipEquivalent)} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
     '',
     '## Live Bounty Conversion Output',
     `- **Bounty On The Covered Player**: $${usd(spot.targetBounty)}`,

@@ -41,7 +41,7 @@ const INDEX_FAQS = [
   },
   {
     q: 'Why Is Late-Registration Mathematically Profitable In Freezeout And Re-Entry MTTs?',
-    a: 'Under Malmuth-Harville ICM Math, Early Eliminations Increase Every Remaining Player Share Of The Fixed Prize Pool, Giving A Fresh Late-Reg Stack An Immediate +5% To +14% Dollar Equity Boost On Entry.',
+    a: 'Under Malmuth-Harville ICM Math, Early Eliminations Increase Every Remaining Player Share Of The Fixed Prize Pool, Giving A Fresh Late-Reg Stack A Small Dollar Equity Premium On Entry: About +1% To +3% With 25% To 50% Of A 400-Entry Field Gone, And More As The Field Shrinks.',
   },
 ];
 

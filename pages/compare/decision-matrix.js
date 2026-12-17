@@ -130,7 +130,7 @@ export const DECISION_SCENARIOS = [
     winnerHref: '/tools/late-reg-calculator',
     selectionCriteria: 'Quantifies Instant Dollar Equity Gain From Early Field Eliminations At 15BB-35BB Entry Depth',
     quantitativeJustification:
-      'Shows The Exact +5% To +14% ICM Dollar Appreciation Of Late Entry Along With The Breakeven Skill-Edge Threshold Required To Justify Level 1 Registration.',
+      'Shows The Exact ICM Dollar Value Of A Late Entry (About +2% With 40% Of A 400-Entry Field Gone, More As The Field Shrinks) Along With The Breakeven Skill-Edge Threshold Required To Justify Level 1 Registration.',
     runnerUp: 'Manual Spreadsheet Malmuth-Harville Approximations',
   },
   {

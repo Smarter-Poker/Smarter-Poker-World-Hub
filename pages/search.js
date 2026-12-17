@@ -371,10 +371,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Three-Minute Pre-Session A-Game Readiness Diagnostic, Hard Stop-Loss Contract, And Post-Session Decision Grading Journal.',
   },
   {
-    title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    title: 'Home Game Tournament Director: Blind Clock, Prize Pool & Payouts',
     href: '/tools/home-game-director',
     badge: 'Host Console & Ledger',
-    summary: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+    summary: 'Run A Home Poker Tournament With A Full-Screen Blind Clock, A Rebuy And Add-On Prize Pool Counter, A Table Average M-Ratio Monitor And A Payout Splitter.',
   },
 ];
 
