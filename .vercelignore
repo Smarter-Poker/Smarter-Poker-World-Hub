@@ -409,3 +409,8 @@ _legacy_sql/
 /supabase/migrations/20261216213500_home_game_night_room_clock.sql
 /supabase/migrations/20261216212400_home_game_seat_timezone.sql
 /supabase/migrations/20261216223000_home_game_directory_viewer.sql
+/supabase/migrations/20261216235200_trivia_pvp_settled_rivalries.sql
+/supabase/migrations/20261217000400_trivia_pvp_season.sql
+/supabase/migrations/20261217000500_trivia_rule_citation_review.sql
+/scripts/trivia/pvp-choice-coverage.sql
+/scripts/trivia/pvp-choice-qualification.mjs

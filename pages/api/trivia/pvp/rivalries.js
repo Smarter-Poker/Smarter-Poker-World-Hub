@@ -1,13 +1,8 @@
 /**
  * GET /api/trivia/pvp/rivalries
  *
- * Authenticated, rate-limited endpoint returning a player's server-aggregated
- * human-only head-to-head PvP rivalry summaries across up to 100 settled
- * matches (5 pages x 20 via the authoritative trivia_pvp_history_v1 RPC).
- *
- * Keeps all sanitization, privacy, and House Player exclusion invariants
- * identical to /api/trivia/pvp/history by routing every page through
- * toPvpHistoryDto and buildPvpRivalryCards.
+ * Aggregate the authenticated viewer's full settled record. If the aggregate
+ * RPC is unavailable, return a bounded history sample with explicit coverage.
  */
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -15,7 +10,8 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull } from '../../../../src/lib/server/serviceRoleKey.js';
-import { toPvpHistoryDto } from '../../../../src/lib/trivia/pvpMatchmakingPolicy.mjs';
+import { opponentDisplayName } from '../../../../src/lib/trivia/opponentLabel.mjs';
+import { isPvpOpponentKey, pvpAvatarUrl, toPvpHistoryDto } from '../../../../src/lib/trivia/pvpMatchmakingPolicy.mjs';
 import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
@@ -40,13 +36,13 @@ function isMissingRpcError(err) {
     const msg = String(err.message || err || '');
     return code === '42883'
         || code === 'PGRST202'
-        || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
+        || /Could not find the function|function .* does not exist/i.test(msg);
 }
 
 function mapRpcRivalryCard(row) {
     if (!row || typeof row !== 'object') return null;
-    const opponentId = typeof row.opponentId === 'string' && row.opponentId.trim() ? row.opponentId.trim() : null;
-    const rawName = typeof row.displayName === 'string' && row.displayName.trim() ? row.displayName.trim().slice(0, 48) : 'Player';
+    if (!isPvpOpponentKey(row.opponentKey)) return null;
+    const rawName = opponentDisplayName(row);
     const played = Math.max(0, Math.trunc(Number(row.matchesPlayed) || 0));
     const wins = Math.max(0, Math.trunc(Number(row.wins) || 0));
     const losses = Math.max(0, Math.trunc(Number(row.losses) || 0));
@@ -55,11 +51,11 @@ function mapRpcRivalryCard(row) {
     const lastStakeAmount = Number.isInteger(rawStake) && rawStake > 0 ? rawStake : null;
     const lastMatchId = typeof row.lastMatchId === 'string' && row.lastMatchId.trim() ? row.lastMatchId.trim() : null;
     return {
-        opponentKey: opponentId || rawName,
-        opponentId,
+        opponentKey: row.opponentKey,
+        isHorse: row.isHorse === true,
         opponentName: rawName,
         displayName: rawName,
-        avatarUrl: typeof row.avatarUrl === 'string' && row.avatarUrl.trim() ? row.avatarUrl.trim() : null,
+        avatarUrl: pvpAvatarUrl(row.avatarUrl),
         played,
         matchesPlayed: played,
         wins,
@@ -105,10 +101,10 @@ export default async function handler(req, res) {
 
         const maxCards = parseMaxCards(req.query?.limit);
 
-        // Primary single-query SQL path: trivia_pvp_rivalries_v1
+        // Primary single-query SQL path: trivia_pvp_rivalries_v2
         if (typeof sb.rpc === 'function') {
             try {
-                const { data: rpcData, error: rpcErr } = await sb.rpc('trivia_pvp_rivalries_v1', {
+                const { data: rpcData, error: rpcErr } = await sb.rpc('trivia_pvp_rivalries_v2', {
                     p_user_id: user.id,
                     p_limit: maxCards,
                 });
@@ -138,10 +134,10 @@ export default async function handler(req, res) {
             }
         }
 
-        // Resilient paginated fallback for unit test mocks lacking trivia_pvp_rivalries_v1:
+        // A missing aggregate RPC can still serve bounded, explicitly partial history.
         // fetch page 0 first, only fetch remaining pages when needed, and deduplicate by
         // settlementReference / matchId so shifting pagination windows never double-count.
-        const firstPage = await sb.rpc('trivia_pvp_history_v1', {
+        const firstPage = await sb.rpc('trivia_pvp_history_v2', {
             p_user_id: user.id,
             p_limit: PAGE_LIMIT,
             p_offset: 0,
@@ -155,7 +151,7 @@ export default async function handler(req, res) {
         const allItems = [];
         const addUniqueItems = (items) => {
             for (const item of items) {
-                const dedupKey = item?.settlementReference || item?.matchId || null;
+                const dedupKey = item?.matchId || item?.settlementReference || null;
                 if (dedupKey) {
                     if (seenMatchKeys.has(dedupKey)) continue;
                     seenMatchKeys.add(dedupKey);
@@ -178,7 +174,7 @@ export default async function handler(req, res) {
             }
             if (extraOffsets.length > 0) {
                 const extraResults = await Promise.all(
-                    extraOffsets.map((offset) => sb.rpc('trivia_pvp_history_v1', {
+                    extraOffsets.map((offset) => sb.rpc('trivia_pvp_history_v2', {
                         p_user_id: user.id,
                         p_limit: PAGE_LIMIT,
                         p_offset: offset,

@@ -50,3 +50,20 @@ test('question reports bind the exact served question and revision without accep
     assert.match(migration, /revision_provenance_unavailable/);
     assert.doesNotMatch(migration, /s\.question_ids && ARRAY\(/, 'canonical siblings cannot stand in for the exact served question');
 });
+
+test('reports require an intake receipt, keep notes for retry and isolate nested keyboard handling', () => {
+    const button = read('src/components/trivia/ReportQuestionButton.jsx');
+    const endpoint = read('pages/api/trivia/report-question.js');
+    assert.match(button, /maxLength=\{500\}/);
+    assert.match(button, /note: note\.trim\(\)/);
+    assert.match(endpoint, /note\.length > 500/);
+    assert.match(endpoint, /p_note: typeof note === 'string' \? note\.trim\(\)/);
+    assert.match(button, /if \(requestRef\.current \|\| submitting \|\| done\) return/);
+    assert.match(button, /json\?\.ok !== true[\s\S]*json\.deduped !== true && !UUID_RE\.test\(json\.report_id\)[\s\S]*throw new Error[\s\S]*setDone\(json\.deduped/);
+    assert.match(button, /setDone\(false\);\s*setNote\(''\)/);
+    assert.doesNotMatch(button.split('} catch (e) {')[1].split('} finally')[0], /setNote/);
+    assert.match(button, /createPortal\(<TriviaConsoleDialog[\s\S]*document\.body/);
+    const dialog = read('src/components/trivia/console/TriviaConsoleDialog.jsx');
+    assert.match(dialog, /if \(!isTopDialog\(\) \|\| event\.defaultPrevented\) return/);
+    assert.match(dialog, /openDialogs\.delete\(dialog\);\s*if \(!openDialogs\.size\) document\.body\.style\.overflow = originalOverflow/);
+});

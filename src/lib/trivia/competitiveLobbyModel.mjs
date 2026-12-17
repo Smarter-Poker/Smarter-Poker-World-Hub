@@ -143,6 +143,7 @@ export function sanitizePvpResume(raw) {
         ? matchRaw.opponent
         : null;
     const isHorse = opponentRaw?.isHorse === true || opponentRaw?.kind === 'horse';
+    const displayName = opponentDisplayName({ displayName: safeString(opponentRaw?.displayName, 80) });
     const resultRaw = raw.result && typeof raw.result === 'object' && !Array.isArray(raw.result)
         ? raw.result
         : null;
@@ -163,8 +164,8 @@ export function sanitizePvpResume(raw) {
         stake: safeInteger(matchRaw.stake),
         opponent: opponentRaw ? {
             kind: isHorse ? 'horse' : 'human',
-            label: 'Player',
-            displayName: opponentDisplayName({ displayName: safeString(opponentRaw.displayName, 80) }),
+            label: displayName,
+            displayName,
         } : null,
     } : null;
 

@@ -180,6 +180,19 @@ function observePlayerLabels() {
 async function checkMatchHistory(page) {
     const names = await page.evaluate(() => window.playedScreenNames());
     const screenName = (await page.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
+    const board = page.locator('[data-pvp-board="result"]');
+    await board.waitFor();
+    const stats = await board.innerText();
+    assert.equal((stats.match(/% Correct/gi) || []).length, 2, 'Both settled accuracies');
+    assert(!/NaN|Pending|No Recorded Time/i.test(stats), 'Score or elapsed time missing');
+    await page.locator('[data-pvp-season="ready"]').waitFor();
+    await page.locator('[data-pvp-coach] summary').click();
+    const series = page.locator('[data-pvp-series-tracker]');
+    await series.locator('summary').click();
+    await series.getByRole('button', { name: 'Best Of 5' }).click();
+    await series.getByRole('button', { name: 'Best Of 5', pressed: true }).waitFor();
+    await series.getByText(/Lifetime/i).waitFor();
+    pass('Verified final scorecard, elapsed times, series, career and coaching');
     const result = page.locator('[aria-labelledby="pvp-receipts-title"]');
     await result.getByText('View Exact Reference IDs', { exact: true }).click();
     const reference = await result.locator('.trivia-pvp-data-row').filter({ hasText: /Settlement Reference/i })
@@ -197,13 +210,28 @@ async function checkMatchHistory(page) {
     await row.first().waitFor({ state: 'attached', timeout: 25_000 });
     assert.equal(await row.count(), 1, 'Expected one history row for the new settlement');
     const versus = await row.locator('summary strong').first().innerText();
-    await row.locator('summary').first().click();
+    if (!await row.locator('details').first().evaluate(el => el.open)) await row.locator('summary').first().click();
     await row.getByText('View Exact Reference IDs', { exact: true }).click();
     await row.getByText(reference.trim(), { exact: true }).first().waitFor({ state: 'visible' });
     await row.getByText('Opponent Score', { exact: true }).waitFor();
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'pvp-history-390');
     report.historyRows = await history.locator('.trivia-pvp-history-list > li').count();
+    await history.getByRole('searchbox').fill(screenName);
+    await history.getByRole('button', { name:'Search', exact:true }).click();
+    await history.getByRole('status').filter({hasText:/Matches .* Diamonds/i}).waitFor();
+    if (!await row.locator('details').first().evaluate(el => el.open)) await row.locator('summary').first().click();
+    await row.getByRole('button', {name:'Review Questions',exact:true}).click();
+    await page.getByRole('group',{name:'Filter Reviewed Questions'}).waitFor();
+    await page.locator('.trivia-question-report-trigger').first().click();
+    await page.locator('.trivia-question-report-reasons').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.trivia-question-report-reasons').waitFor({state:'hidden'});
+    await page.getByRole('group',{name:'Filter Reviewed Questions'}).waitFor();
+    await page.keyboard.press('Escape');
+    await history.getByRole('button',{name:'Clear',exact:true}).click();
+    await row.first().waitFor({state:'attached'});
+    pass('Searched history, reopened questions, opened and dismissed reporting without filing, cleared search');
     report.historyLabels = await page.evaluate(() => window.readPlayerLabelProof());
     pass('Reopened the settled match after reload and verified the exact reference in Match History');
     for (const audit of [report.matchLabels, report.historyLabels]) {

@@ -304,7 +304,12 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE hg_seat_queue SET offered_until=now()-interval '1 second' WHERE state='offered'");
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(c).myQueue.state,'expired');
-    query(`UPDATE commander_home_games SET scheduled_date=current_date-1 WHERE id='${seat}';`);
+    // UTC yesterday at 19:00 can still be in the future in Honolulu.
+    // Keep the expired game within the lineup window across midnight.
+    query(`WITH fixture AS (SELECT (now()-interval '2 hours') AT TIME ZONE 'Pacific/Honolulu' AS started)
+      UPDATE commander_home_games SET scheduled_date=started::date,start_time=started::time
+      FROM fixture WHERE id='${seat}';`);
+    assert.ok(localStart('Pacific/Honolulu') + 5 * 60_000 < Date.now(), 'Arrival deadline must already have elapsed');
     query("UPDATE commander_home_seat_reservations SET claimed_at=now()-interval '1 hour' WHERE status='reserved'");
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(players[50]).response,'no');

@@ -911,7 +911,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'easy',
-        question: 'Under 2024 TDA rules (Rule 42), a player acting in turn clearly announces "Raise to 6,000" and then accidentally pushes out only 2,000 in chips. What is the ruling?',
+        question: 'Under 2024 TDA rules (Rule 50), a player acting in turn clearly announces "Raise to 6,000" and then accidentally pushes out only 2,000 in chips. What is the ruling?',
         options: [
             'Chips always overrule speech, so the bet is only 2,000',
             'Verbal bets in turn bind, so 6,000 must stand',
@@ -919,13 +919,13 @@ export const WAVE_K_QUESTIONS = Object.freeze([
             'The player must fold their hand as a verbal penalty',
         ],
         correct_index: 1,
-        explanation: 'TDA Rule 42 states that accepted verbal declarations in turn are strictly binding. The player must complete the full 6,000 raise they verbally declared.',
+        explanation: 'TDA Rule 50 states that accepted verbal declarations in turn are strictly binding. The player must complete the full 6,000 raise they verbally declared.',
     },
     {
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'easy',
-        question: 'Under 2024 TDA rules (Rule 48), facing a 1,000 bet, a player silently pushes 1,000 forward, then reaches back to their stack for 2,000 more. What is the floor ruling?',
+        question: 'Under 2024 TDA rules (Rule 56), facing a 1,000 bet, a player silently pushes 1,000 forward, then reaches back to their stack for 2,000 more. What is the floor ruling?',
         options: [
             'The full 3,000 raise is accepted as long as chips touch',
             'The player must make a minimum raise to 2,000 total',
@@ -933,7 +933,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
             'The player hand is immediately declared dead by dealer',
         ],
         correct_index: 2,
-        explanation: 'Without a prior verbal declaration of raise, returning to your stack for additional chips is an illegal string bet under TDA Rule 48. Only the first forward motion (calling 1,000) stands.',
+        explanation: 'Without a prior verbal declaration of raise, returning to your stack for additional chips is an illegal string bet under TDA Rule 56. Only the first forward motion (calling 1,000) stands.',
     },
     {
         category: 'rule_knowledge',
@@ -967,7 +967,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'medium',
-        question: 'Under 2024 TDA rules (Rule 37), how does the "Dead Button" rule handle blind movement when the player who just paid the small blind busts out?',
+        question: 'Under 2024 TDA rules (Rule 32), how does the "Dead Button" rule handle blind movement when the small blind busts out, six players remain and nobody changes seats?',
         options: [
             'The button jumps two seats forward so nobody pays dead',
             'The button moves to the empty seat so blinds never skip',
@@ -975,7 +975,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
             'The big blind posts both blinds until a new seat fills',
         ],
         correct_index: 1,
-        explanation: 'TDA Rule 37 enforces the Dead Button rule: the big blind always advances one seat clockwise, and the dealer button moves onto the vacated seat so every player pays each blind fairly.',
+        explanation: 'TDA Rule 32 enforces the Dead Button rule: the big blind always advances one seat clockwise, and the dealer button moves onto the vacated seat so every player pays each blind fairly.',
     },
     {
         category: 'rule_knowledge',
@@ -995,15 +995,15 @@ export const WAVE_K_QUESTIONS = Object.freeze([
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'easy',
-        question: 'Under 2024 TDA rules (Rule 68), after winning a pot without showdown, a player flashes one hole card to their neighbor before mucking. What is the rule?',
+        question: 'Under 2024 TDA rules (Rule 68), a player accidentally exposes a card on the flop with action pending. What happens solely because of the exposure?',
         options: [
-            'The player can privately show one friend without issue',
-            'Only players who called the preflop raise may see it',
-            'The hand is voided and the pot moves to the runner-up',
-            'Show one, show all - the whole table may see it',
+            'The dealer immediately replaces the exposed card',
+            'The player forfeits the pot and must leave the table',
+            'The dealer starts a new hand with the same blinds',
+            'The hand stays live but a penalty is possible',
         ],
         correct_index: 3,
-        explanation: 'Under the universal "show one, show all" principle (TDA Rule 68), players are obligated to protect the integrity of the game; exposing a hand to one seated player entitles every player at the table to see it.',
+        explanation: 'TDA Rule 68 keeps the exposed hand live. The floor may impose a penalty that begins after this hand ends.',
     },
     {
         category: 'rule_knowledge',
@@ -1051,7 +1051,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'medium',
-        question: 'Under 2024 TDA rules (Rule 27), during a tournament color-up chip race, a player holds only two odd chips left in their entire stack and loses both race cards. What happens?',
+        question: 'Under 2024 TDA rules (Rule 24), during a tournament color-up chip race, a player holds only two odd chips left in their entire stack and loses both race cards. What happens?',
         options: [
             'The player is officially eliminated during the chip race',
             'The player receives a re-draw until they win one chip',
@@ -1059,7 +1059,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
             'A player cannot bust in a race and gets one lowest chip',
         ],
         correct_index: 3,
-        explanation: 'Under TDA Rule 27 (Odd Chips and Chip Race), no player may be eliminated by a chip race. Any player who loses their final chips in the race is awarded one chip of the lowest denomination still in play.',
+        explanation: 'Under TDA Rule 24 (Chip Race), no player may be eliminated by a chip race. Any player who loses their final chips in the race is awarded one chip of the lowest denomination still in play.',
     },
     {
         category: 'rule_knowledge',
@@ -1093,7 +1093,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
         category: 'rule_knowledge',
         subcategory: 'tda_2024_rulings',
         difficulty: 'easy',
-        question: 'Under 2024 TDA rules (Rule 14), a player tables A♠ K♠ on a J♠ 9♠ 4♠ 2♦ 7♣ board and mistakenly announces "Ace-high". How does the dealer award the pot?',
+        question: 'Under 2024 TDA rules (Rule 12), a player tables A♠ K♠ on a J♠ 9♠ 4♠ 2♦ 7♣ board and mistakenly announces "Ace-high". How does the dealer award the pot?',
         options: [
             'The verbal misdeclaration forfeits the flush to opponent',
             'The hand is downgraded to a pair as a verbal penalty',
@@ -1101,7 +1101,7 @@ export const WAVE_K_QUESTIONS = Object.freeze([
             'The pot is split equally because of the verbal error',
         ],
         correct_index: 2,
-        explanation: 'Under TDA Rule 14 (Cards Speak), a properly tabled hand always plays at its true five-card value. Verbal misdeclarations of hand strength are non-binding, so the dealer reads the nut flush.',
+        explanation: 'Under TDA Rule 12 (Cards Speak), a properly tabled hand always plays at its true five-card value. Verbal misdeclarations of hand strength are non-binding, so the dealer reads the nut flush.',
     },
 
     // =========================================================================

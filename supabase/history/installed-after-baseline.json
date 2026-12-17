@@ -1543,6 +1543,24 @@
       "sha256": "aaeee143dd12c940f4c1f71a4563a59266e3630b4980c083daea0b997c6e28d9",
       "installedVersion": "20261216222930",
       "installedName": "home_game_directory_viewer"
+    },
+    {
+      "path": "supabase/migrations/20261216235200_trivia_pvp_settled_rivalries.sql",
+      "sha256": "4ea205abd7bc7039fb0676b7f66c7dffd42323766132c1372a9cf5b55fed65d0",
+      "installedVersion": "20261217000307",
+      "installedName": "trivia_pvp_settled_rivalries"
+    },
+    {
+      "path": "supabase/migrations/20261217000400_trivia_pvp_season.sql",
+      "sha256": "d057ecd10714eef08085ec99bfdc0bd4950a6f09a0db60077c3dc793adcdf498",
+      "installedVersion": "20261217000311",
+      "installedName": "trivia_pvp_season"
+    },
+    {
+      "path": "supabase/migrations/20261217000500_trivia_rule_citation_review.sql",
+      "sha256": "b6becd5b41893dc726aca0bb34d3864ab672e791a16864e19992120f3cf722d2",
+      "installedVersion": "20261217000316",
+      "installedName": "trivia_rule_citation_review"
     }
   ]
 }

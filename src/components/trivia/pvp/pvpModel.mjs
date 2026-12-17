@@ -367,7 +367,7 @@ export function applyPvpAnswerReceipt(questions, questionId, receipt) {
 
     const questionIndex = progress.questions.findIndex((question) => question.id === questionId);
     const question = progress.questions[questionIndex];
-    const storedDisplayIndex = Number(receipt?.storedDisplayIndex);
+    const storedDisplayIndex = receipt?.storedDisplayIndex;
     if (!question
         || receipt?.success !== true
         || receipt?.recorded !== true
@@ -526,9 +526,7 @@ function formatCategoryFallbackLabel(category) {
 // live in `src/lib/trivia/pvpRivalriesModel.mjs` and are re-exported above.
 
 /**
- * Computes the head-to-head series record against a single human opponent from
- * authoritative /api/trivia/pvp/history rows. House Player matches and rows
- * with missing/anonymous opponent identity are always excluded.
+ * Group settled rows by stable identity. Screen names may collide or change.
  */
 export function computeHeadToHeadSeries(historyRows, opponentId) {
     const empty = {
@@ -554,10 +552,10 @@ export function computeHeadToHeadSeries(historyRows, opponentId) {
 
     for (const row of historyRows) {
         if (!row || typeof row !== 'object') continue;
-        if (isPvpHorseOpponent(row)) continue;
+        if (!['win','loss','tie'].includes(row.outcome)) continue;
 
         const opponent = row.opponent && typeof row.opponent === 'object' ? row.opponent : null;
-        const idCandidates = [
+        const idCandidates = opponent?.opponentKey ? [opponent.opponentKey] : [
             opponent?.id,
             opponent?.userId,
             opponent?.user_id,
@@ -575,14 +573,7 @@ export function computeHeadToHeadSeries(historyRows, opponentId) {
             ?? '',
         ).trim();
 
-        let matched = false;
-        if (idCandidates.length > 0) {
-            matched = idCandidates.some((candidate) => candidate.toLowerCase() === targetLower);
-        } else if (rawName && rawName.toLowerCase() !== 'player' && rawName.toLowerCase() !== 'smarter horse') {
-            matched = rawName.toLowerCase() === targetLower;
-        }
-        if (!matched) continue;
-
+        if (!idCandidates.some(candidate => candidate.toLowerCase()===targetLower)) continue;
         played += 1;
         const outcome = String(row.outcome || '').trim().toLowerCase();
         if (outcome === 'win') wins += 1;
@@ -605,7 +596,7 @@ export function computeHeadToHeadSeries(historyRows, opponentId) {
         losses,
         ties,
         netDiamonds,
-        opponentName: played > 0 ? (opponentName || target) : null,
+        opponentName: played > 0 ? (opponentName || null) : null,
     };
 }
 

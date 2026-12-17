@@ -74,7 +74,7 @@ test('horses: full fleet, persona/tier model, secret-seeded plan, no stake input
     // The horse answers through the same engine v3 RPC as a human browser.
     assert.match(engineSql, /public\.trivia_session_answer_v3\(v_s\.id, v_plan\.horse_id/);
     const dto = toPvpDto({ state: 'playing', match: { id: U, opponent: { kind: 'horse', display_name: 'Clover', is_horse: true } } });
-    assert.equal(dto.match.opponent.label, 'Player');
+    assert.equal(dto.match.opponent.label, 'Clover');
     assert.equal(dto.match.opponent.isHorse, true);
 });
 
@@ -148,7 +148,7 @@ test('Phase 7 history is viewer-scoped, bounded, service-only and receipt-backed
     assert.match(historySql, /GRANT EXECUTE ON FUNCTION public\.trivia_pvp_history_v1[\s\S]*TO service_role/);
     assert.match(historySql, /search_path = ''/);
     assert.doesNotMatch(historyFunction, /'answer|question_ids|session_id|horse_plan|roster/i);
-    assert.match(handler, /rpc = 'trivia_pvp_history_v1'/);
+    assert.match(handler, /rpc = 'trivia_pvp_history_v2'/);
     assert.match(handler, /toPvpHistoryDto\(data\)/);
 });
 
@@ -308,4 +308,163 @@ test('legacy PvP paths cannot move money on a v2 match', () => {
     assert.match(cron, /\.is\('engine_version', null\)/);
     assert.match(cron, /rpc\('trivia_pvp_recovery_run_v1'/);
     assert.doesNotMatch(cron, /rpc\('trivia_pvp_recover_v2'/);
+});
+
+test('history and rivalry v2 have one viewer scope and a shared opaque identity', () => {
+    const sql = migration('_trivia_pvp_settled_rivalries.sql');
+    const membership = sql.slice(sql.indexOf('CREATE FUNCTION public.trivia_pvp__settled_rows'), sql.indexOf('CREATE FUNCTION public.trivia_pvp_history_v2'));
+    assert.match(membership, /p_user_id IN \(m.player1_id, m.player2_id\)/);
+    assert.match(membership, /trivia_pvp_settlement_decisions/);
+    assert.match(membership, /credits.amount - m.stake_amount/);
+    assert.match(membership, /'player_credit'/);
+    assert.doesNotMatch(membership, /horse_side|match_kind|NOT .*is_horse|is_horse IS FALSE/);
+    assert.equal(sql.match(/FROM public.trivia_pvp__settled_rows\(p_user_id\)/g).length, 2);
+    assert.equal(sql.match(/auth.role\(\)\) IS DISTINCT FROM 'service_role'/g).length, 2);
+    assert.match(sql, /GRANT EXECUTE ON FUNCTION public.trivia_pvp_history_v2[\s\S]*trivia_pvp_rivalries_v2\(uuid,integer\) TO service_role/);
+    assert.match(sql, /SELECT \* FROM filtered ORDER BY completed_at DESC, match_id DESC LIMIT p_limit OFFSET p_offset/);
+    assert.match(sql, /strpos\(lower\(display_name\), lower\(btrim\(p_search\)\)\)/);
+    assert.match(sql, /'my_session_id', max\(session_id::text\) FILTER \(WHERE mine\)/);
+    assert.match(sql, /max\(a.answered_at\) - min\(a.opened_at\)/);
+    assert.doesNotMatch(sql, /'opponent_session_id'|'opponentId'|'correct_index'/);
+    assert.match(handler, /p_user_id: user.id, p_limit: parsed.limit, p_offset: parsed.offset/);
+    assert.match(handler, /p_search: parsed.q \?\? null, p_opponent_key: parsed.opponentKey \?\? null/);
+});
+
+test('history search and paging reject invalid input and keep the filtered totals past the first page', () => {
+    const opponentKey = 'b'.repeat(64);
+    assert.deepEqual(parsePvpHistoryQuery({ q: ' Ace%_ ', opponentKey, offset: '501' }),
+        { ok: true, q: 'Ace%_', opponentKey, limit: 10, offset: 501 });
+    for (const invalid of [{ q: ['Ace'] }, { q: 'a'.repeat(65) }, { q: '\u0000' }, { opponentKey: U },
+        { opponentKey: [opponentKey] }, { offset: '2147483648' }]) {
+        assert.equal(parsePvpHistoryQuery(invalid).ok, false);
+    }
+    const summary = { played: 503, wins: 120, losses: 380, ties: 3, netDiamonds: -17 };
+    const history = toPvpHistoryDto({ total: 503, offset: 510, items: [], summary: { ...summary, rawId: U } });
+    assert.deepEqual(history.summary, summary);
+    assert.equal(history.total, 503);
+    assert.deepEqual(history.items, []);
+});
+
+test('a named seat survives match, settlement and history without exposing private session data', async () => {
+    const { buildPvpRivalryCards, resolvePvpOpponentKey } = await import('../src/lib/trivia/pvpRivalriesModel.mjs');
+    const { sanitizePvpResume } = await import('../src/lib/trivia/competitiveLobbyModel.mjs');
+    const rows = [];
+    for (const is_horse of [true, false]) {
+        const key = (is_horse ? 'a' : 'b').repeat(64);
+        const opponent = { display_name: ' River7 ', is_horse, opponent_key: key, avatar_url: '/pic.jpg', id: U };
+        const match = { id: U, opponent, me: { display_name: 'Ace7', avatar_url: '/me.jpg' } };
+        const result = {
+            outcome: 'win', decision: 'win', receipts: [], stake_reference: 'stake', settlement_reference: 'settled',
+            settled_at: '2026-12-16T00:00:00Z', my_answer_ms: 5300, my_answer_count: 2,
+            opponent_answer_ms: 7500, opponent_answer_count: 3, opponent_session_id: U,
+        };
+        const live = toPvpDto({ state: 'playing', match, result });
+        assert.equal(live.result, null);
+        assert.equal(sanitizePvpResume(live).match.opponent.label, 'River7');
+        assert.equal(live.match.me.displayName, 'Ace7');
+        assert.equal(live.match.me.avatarUrl, '/me.jpg');
+        const settled = toPvpDto({ state: 'result', match, result });
+        const [row] = toPvpHistoryDto({ items: [{ ...result, opponent, my_session_id: U }] }).items;
+        assert.equal(row.mySessionId, U);
+        for (const seat of [live.match.opponent, settled.match.opponent, row.opponent]) {
+            assert.equal(seat.displayName, 'River7');
+            assert.equal(seat.label, 'River7');
+            assert.equal(seat.avatarUrl, '/pic.jpg');
+            assert.equal(resolvePvpOpponentKey(seat), key);
+            assert.equal('id' in seat, false);
+        }
+        for (const stats of [settled.result, row]) {
+            assert.equal(stats.myAnswerMs, 5300);
+            assert.equal(stats.myAnswerCount, 2);
+            assert.equal(stats.opponentAnswerMs, 7500);
+            assert.equal(stats.opponentAnswerCount, 3);
+            assert.doesNotMatch(JSON.stringify(stats), /opponent_session_id|opponentSessionId/);
+        }
+        rows.push(row);
+    }
+    const cards = buildPvpRivalryCards(rows);
+    assert.equal(cards.length, 2);
+    assert.equal(new Set(cards.map((card) => card.opponentKey)).size, 2);
+    assert.ok(cards.every((card) => card.opponentName === 'River7' && !card.opponentId));
+    const [bad] = toPvpHistoryDto({ items: [{ opponent: { opponent_key: U, avatar_url: 'javascript:alert(1)' } }] }).items;
+    assert.equal(bad.opponent.opponentKey, null);
+    assert.equal(bad.opponent.avatarUrl, null);
+});
+
+test('offline choice qualification cannot use answer keys, silently guess or certify play', async () => {
+    const { assessChoiceCoverage, sampleBlindChoices } = await import('../scripts/trivia/pvp-choice-qualification.mjs');
+    const coverage = read('scripts/trivia/pvp-choice-coverage.sql');
+    assert.match(coverage, /trivia_p3_candidates_v1\('pvp.standard\/roster@1'/);
+    assert.match(coverage, /count\(DISTINCT s.user_id\)/);
+    assert.match(coverage, /v.independent >= 5/);
+    assert.doesNotMatch(coverage, /correct_index|is_correct|stake_amount|winner_id/i);
+    // Upper bound observed 2026-12-16 UTC, before removing either participant.
+    assert.equal(assessChoiceCoverage({ candidates: 11804, supported: 5, roster_size: 20 }), 'insufficient_for_one_roster');
+    assert.equal(assessChoiceCoverage({ candidates: 21, supported: 20, roster_size: 20 }), 'incomplete_pool');
+    assert.equal(assessChoiceCoverage({ candidates: 20, supported: 20, roster_size: 20 }), 'requires_independent_calibration');
+    assert.throws(() => assessChoiceCoverage({ candidates: 5, supported: 6, roster_size: 20 }), /invalid_coverage/);
+    assert.deepEqual(sampleBlindChoices([[0, 5], [2, 0, 3], [1, 2, 2, 0]], [0, 0.4, 0.999]), [1, 2, 2]);
+    const sampled = Array.from({ length: 100 }, (_, i) => sampleBlindChoices([[0, 2, 1, 2]], [i / 100])[0]);
+    assert.deepEqual([0, 1, 2, 3].map((n) => sampled.filter((x) => x === n).length), [0, 40, 20, 40]);
+    assert.throws(() => sampleBlindChoices([[0, 5], [2, 2]], [0, 0]), /insufficient_ballots/);
+    assert.throws(() => sampleBlindChoices([Object.assign([1, 4], { correctIndex: 1 })], [0]), /invalid_ballots/);
+    for (const row of [[1, -1, 5], [1.5, 4], [5], { counts: [1, 4], stake: 50 }]) {
+        assert.throws(() => sampleBlindChoices([row], [0]), /invalid_ballots/);
+    }
+    assert.throws(() => sampleBlindChoices([[1, 4]], [1]), /invalid_ballots/);
+});
+
+import { summarizeSeries, division, elapsed, avatarSource, scorePercent } from '../src/components/trivia/pvp/pvpProgress.mjs';
+
+test('Series lock at two or three wins, count ties without awarding them and deduplicate settlement replay', () => {
+    const rows = ['win','loss','tie','loss','win','win','loss'].map((outcome,i) => ({outcome,settlementReference:'m'+i}));
+    assert.deepEqual(summarizeSeries([rows[0], ...rows.slice(0,3)],3),
+        {wins:1,losses:1,ties:1,closed:false,decider:true});
+    assert.deepEqual(summarizeSeries(rows.slice(0,4),3), {wins:1,losses:2,ties:1,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries(rows.slice(0,6),3), {wins:2,losses:0,ties:0,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries(rows.slice(0,6),5), {wins:3,losses:2,ties:1,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries([...rows,{outcome:'win'},{matchId:'other',outcome:'refund'}],5),
+        {wins:0,losses:1,ties:0,closed:false,decider:false});
+    assert.throws(()=>summarizeSeries(rows,4),RangeError);
+});
+
+test('Progress projections reject missing scores, invalid clocks and unsafe avatar URLs', () => {
+    assert.deepEqual([5,6,14,15,29,30].map(division),['Open','Silver','Silver','Platinum','Platinum','Diamond']);
+    assert.equal(elapsed(1251),'1.3s');
+    for (const value of [null, undefined, -1, NaN, Infinity]) {
+        assert.equal(elapsed(value),'No Recorded Time');
+        assert.equal(scorePercent(value,20),null);
+    }
+    assert.equal(scorePercent(0,20),0);
+    assert.equal(scorePercent(17,20),85);
+    assert.equal(scorePercent(21,20),null);
+    assert.equal(scorePercent(1,0),null);
+    assert.equal(avatarSource('/avatars/a.png'),'https://smarter.poker/avatars/a.png');
+    for (const value of ['//untrusted.invalid','javascript:alert(1)','https://x@smarter.poker','http://smarter.poker']) assert.equal(avatarSource(value),null);
+});
+
+test('Season route is viewer-bound and settled only. Practice and history cannot mutate the original match', () => {
+    const season = read('pages/api/trivia/pvp/season.js');
+    const sql = read('supabase/migrations/20261217000400_trivia_pvp_season.sql');
+    const ui = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
+    const center = read('src/components/trivia/pvp/PvpMatchCenter.jsx');
+    assert.match(season,/getServerUserWithFallback[\s\S]+p_user_id:\s*user.id/);
+    assert.doesNotMatch(season,/req\.(query|body)/);
+    assert.match(sql,/auth.role\(\) IS DISTINCT FROM 'service_role'/);
+    assert.match(sql,/d.decision_kind IN \('win','tie'\)/);
+    assert.match(sql,/a.server_voided_at IS NULL/);
+    assert.match(sql,/count\(\*\)>=5 THEN round\(avg\(score\)/);
+    assert.doesNotMatch(sql,/\b(INSERT|DELETE|UPDATE|TRUNCATE)\b/i);
+    assert.match(ui,/isSettledResult && effectiveReviewSessionId[\s\S]+<Practice/);
+    assert.match(ui,/onReview\(item.mySessionId\)/);
+    assert.doesNotMatch(center,/session-answer|session-submit|request\(['"]join/);
+    assert.doesNotMatch(ui,/data-pvp-rematch-kind|user\?\.email/);
+});
+
+test('The next match queue reuses the same durable join path after an ambiguous transport failure', () => {
+    const source = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
+    assert.equal(source.match(/requestPvp\('join'/g)?.length,1);
+    assert.equal(source.match(/joinNonceRef.current = createPvpClientNonce/g)?.length,1);
+    assert.match(source,/const handleInstantRematch[\s\S]+return handleJoin\(stake\)/);
+    assert.match(source,/if \(!joinNonceRef.current\) joinNonceRef.current = createPvpClientNonce/);
 });

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { resolveArenaCardUrl } from '../../lib/clubArenaCardUrl';
+import { isFourColorDeckEnabled } from '../../hooks/useTriviaPreferenceRuntime';
+import { reviewRiverSpot } from '../../lib/trivia/verifiedMathSolver.mjs';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import TriviaCardText from './TriviaCardText';
 import TriviaFormulaPill from './TriviaFormulaPill';
@@ -23,6 +26,67 @@ import { buildSpoilerFreeSpotShareText } from '../../lib/trivia/referralAttribut
 import { toTitleCase } from '../../lib/trivia/titleCase';
 import { buildPvpCategoryBreakdown } from './pvp/pvpModel.mjs';
 import { postSettlementReviewErrorMessage } from './postSettlementReviewCopy.mjs';
+
+const SUITS = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+
+function ReviewCards({ label, cards }) {
+    const deck = isFourColorDeckEnabled() ? '4color' : '2color';
+    return (
+        <div style={{ minWidth: 0 }}>
+            <strong className="tc-ink--silver">{label}</strong>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                {cards.map(([rank, suit]) => {
+                    const value = rank === 'T' ? '10' : rank;
+                    return (
+                        <img key={rank + suit} width={36} height={50}
+                            style={{ width: 36, height: 'auto', aspectRatio: '5 / 7', objectFit: 'contain', backgroundColor: '#ffffff', borderRadius: 4 }}
+                            src={resolveArenaCardUrl(SUITS[suit], value.toLowerCase(), deck)}
+                            alt={`${value} of ${SUITS[suit]}`} />
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+// Run the exhaustive calculation only for the spot the player expands.
+// A mismatched key should be investigated, never silently regraded here.
+function RiverReview({ question, answer }) {
+    const [expanded, setExpanded] = useState(false);
+    const spot = useMemo(() => expanded ? reviewRiverSpot(question) : null, [expanded, question]);
+    if (!question?.startsWith('The turn board is ')) return null;
+    return (
+        <details onToggle={event => setExpanded(event.currentTarget.open)}>
+            <summary className="tc-ink--blue" style={{ padding: '12px 0', cursor: 'pointer', fontWeight: 700 }}>
+                Explore River Outcomes
+            </summary>
+            {expanded && (!spot || spot.answer !== answer) ? (
+                <p role="status">This Hand Could Not Be Verified. Use Report Question To Request A Review.</p>
+            ) : spot ? (
+                <div style={{ display: 'grid', gap: 10, fontSize: 14 }}>
+                    <ReviewCards label="Turn Board" cards={spot.board} />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18 }}>
+                        <ReviewCards label="Your Hand" cards={spot.hero} />
+                        <ReviewCards label="Opponent" cards={spot.opponent} />
+                    </div>
+                    <div className="tc-ink--white">
+                        44 Possible Rivers
+                        <div aria-hidden="true" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', margin: '6px 0' }}>
+                            <span style={{ flex: spot.wins.length, background: 'var(--tc-ink-green)' }} />
+                            <span style={{ flex: spot.splits.length, background: 'var(--tc-ink-blue)' }} />
+                            <span style={{ flex: spot.losses.length, background: 'var(--tc-ink-red)' }} />
+                        </div>
+                        <span className="tc-ink--green">Wins {spot.wins.length}</span>
+                        {' · '}<span className="tc-ink--blue">Splits {spot.splits.length}</span>
+                        {' · '}<span className="tc-ink--red">Losses {spot.losses.length}</span>
+                    </div>
+                    {spot.wins.length > 0 && <ReviewCards label="Winning Rivers" cards={spot.wins} />}
+                    {spot.splits.length > 0 && <ReviewCards label="Split Pot Rivers" cards={spot.splits} />}
+                </div>
+            ) : null}
+        </details>
+    );
+}
 
 function wrapCanvasLines(ctx, text, maxWidth, maxLines = 10) {
     const words = String(text || '').trim().split(/\s+/).filter(Boolean);
@@ -322,10 +386,10 @@ export default function PostSettlementReviewDrawer({
         <TriviaConsoleDialog
             open={open}
             onClose={onClose}
-            eyebrow="Verified Answer Key"
+            eyebrow="Answer Key"
             title={title}
             subtitle={review ? `${review.correctCount ?? 0} Of ${review.totalQuestions ?? items.length} Correct` : 'Available After Settlement'}
-            pill={loading ? 'Loading' : lockedMessage ? 'Locked' : items.length > 0 ? `${items.length} Questions` : 'Review'}
+            pill={loading ? 'Loading' : lockedMessage ? 'Locked' : items.length > 0 ? `${items.length} ${items.length === 1 ? 'Question' : 'Questions'}` : 'Review'}
             pillInk={lockedMessage ? 'blue' : error ? 'red' : 'blue'}
             secondaryAction={{ label: 'Close Review', onClick: onClose }}
             primaryAction={error ? { label: 'Retry', onClick: () => triggerLoadReview() } : undefined}
@@ -629,10 +693,12 @@ export default function PostSettlementReviewDrawer({
                                                 );
                                             })}
                                         </ul>
-                                        {item.explanation ? (
+                                        <RiverReview question={item.question} answer={item.options?.[item.correctIndex]} />
+                                        {item.explanation?.trim() ? (
                                             <>
-                                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '13px', lineHeight: 1.5 }}>
-                                                    <TriviaCardText text={item.explanation} cardStyle="mini" />
+                                                <strong className="tc-ink--blue">Answer Explained</strong>
+                                                <p style={{ margin: 0, color: '#e4e7ec', fontSize: '14px', lineHeight: 1.5 }}>
+                                                    <TriviaCardText text={item.explanation} formatText={String} cardStyle="mini" />
                                                 </p>
                                                 <TriviaFormulaPill
                                                     question={item.question || ''}
@@ -640,7 +706,7 @@ export default function PostSettlementReviewDrawer({
                                                     category={item.category || ''}
                                                 />
                                             </>
-                                        ) : null}
+                                        ) : <p className="tc-ink--muted">No Explanation Is Available For This Question.</p>}
                                         {!item.wasCorrect && distractorNotes.length > 0 ? (
                                             <section
                                                 data-distractor-coaching="true"
