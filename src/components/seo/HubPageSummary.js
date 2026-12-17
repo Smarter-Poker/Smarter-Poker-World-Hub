@@ -1367,24 +1367,24 @@ export const HUB_PAGE_SUMMARIES = {
     ],
   },
   'tools-heads-up-push-fold-calculator': {
-    heading: 'About The Heads-Up And 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    heading: 'About The Heads-Up Push Or Fold Nash Equilibrium Chart',
     lead:
-      'The Heads-Up And 3-Max Short-Stack Nash Equilibrium Solver Computes Unexploitable 1BB-To-25BB Small Blind Open-Shove, Limp-Trap, Limp-Fold, Min-Raise, And Big Blind All-In Calling Ranges Across Zero-Ante Spin-And-Go, Hyper-Turbo Heads-Up Sit-And-Go, And Big-Blind-Ante Multi-Table Tournament Finale Structures With Interactive 13x13 Hand Matrix Charts For Every Stack Depth. Free Short-Stack Chart.',
+      'The Heads-Up Push Or Fold Nash Chart Shows The Nash Equilibrium Small Blind Pushing Range And Big Blind Calling Range For Every Effective Stack From 1BB To 20BB, With And Without A Big Blind Ante, On An Interactive 13x13 Hand Grid. The Ranges Are Computed By Fictitious Play Over Exactly Enumerated Preflop All-In Equity. Limps And Small Raises Are Not Modelled. Free Short-Stack Chart.',
     metrics: [
-      { label: 'Solved Stack Depth Window', value: '1 BB To 25 BB Effective' },
-      { label: 'Equilibrium Formats', value: 'Heads-Up (2-Max) & 3-Max Finale' },
-      { label: 'SB Action Branches', value: 'Open-Shove, Limp-Trap & Min-Raise' },
+      { label: 'Stack Depth Window', value: '1 BB To 20 BB Effective' },
+      { label: 'Game Solved', value: 'Heads-Up Push Or Fold (Chip EV)' },
+      { label: 'Ante Structures', value: 'No Ante Or Big Blind Ante' },
     ],
     links: [
       { name: '6-Max Push/Fold Calculator', href: '/tools/push-fold-calculator', text: 'Compare Full-Table 6-Max And 9-Max Short-Stack Shove Charts.' },
-      { name: 'Blind-Vs-Blind GTO Matrix', href: '/tools/blind-vs-blind-calculator', text: 'Move To 25BB, 50BB And 100BB Small Blind Versus Big Blind Strategy.' },
+      { name: 'Blind-Vs-Blind Explorer', href: '/tools/blind-vs-blind-calculator', text: 'Move To 25BB, 50BB And 100BB Small Blind Versus Big Blind Pot Odds And Charts.' },
       { name: '13x13 GTO Preflop Ranges', href: '/tools/preflop-ranges', text: 'Browse Full 100BB 6-Max Opening And 3-Betting Matrices.' },
     ],
   },
   'tools-blind-vs-blind-calculator': {
-    heading: 'About The Blind-Vs-Blind (SB Vs BB) GTO Range And Limp-Raise Matrix Calculator',
+    heading: 'About The Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF And Hand Chart Explorer',
     lead:
-      'The Blind-Vs-Blind GTO Range And Limp-Raise Matrix Calculator Explores Small Blind Versus Big Blind Spots When The Action Folds To The Small Blind, At 25BB, 50BB And 100BB Effective Stacks: Small Blind Raise-Or-Fold And Mixed Limp And Raise Strategies, 3.0x And 3.5x Open-Raises, Big Blind Isolation Raises Against A Limp, And 3-Bet Defense, Each On A 13x13 Hand Matrix. Free BvB Explorer.',
+      'The Blind-Vs-Blind Explorer Covers Small Blind Versus Big Blind Spots When The Action Folds To The Small Blind. It Computes The Exact Big Blind Pot Odds And Minimum Defence Frequency For Any Open Size, And Shows An Approximate Rule-Of-Thumb 13x13 Hand Chart At 25BB, 50BB And 100BB For Small Blind Raise-Or-Fold, Mixed Limp And Raise, Big Blind Isolation Raises And 3-Bet Defense. The Chart Is Not A Solver Output. Free BvB Explorer.',
     metrics: [
       { label: 'Stack Depths', value: '25BB, 50BB And 100BB Effective' },
       { label: 'Small Blind Strategies', value: 'Raise-Or-Fold Or Mixed Limp And Raise' },
@@ -1392,7 +1392,7 @@ export const HUB_PAGE_SUMMARIES = {
     ],
     links: [
       { name: 'Small Blind 100BB GTO Chart', href: '/tools/preflop-ranges/sb', text: 'Inspect The Complete 13x13 Small Blind Opening Matrix.' },
-      { name: 'Heads-Up Nash Push/Fold Solver', href: '/tools/heads-up-push-fold-calculator', text: 'Switch To 1BB-25BB Short-Stack SB Vs BB Nash Charts.' },
+      { name: 'Heads-Up Nash Push/Fold Chart', href: '/tools/heads-up-push-fold-calculator', text: 'Switch To 1BB-20BB Short-Stack SB Vs BB Nash Charts.' },
       { name: '9-Seat Position Strategy Hub', href: '/learn/positions', text: 'Compare Small Blind And Big Blind Winrate Benchmarks.' },
     ],
   },

@@ -1,0 +1,307 @@
+{
+ "generatedBy": "scripts/tools/generate-heads-up-nash.mjs",
+ "game": "Heads-Up Push Or Fold: Small Blind Pushes All In Or Folds, Big Blind Calls Or Folds, Chip EV",
+ "method": "Fictitious Play, 6000 Rounds, Average Strategy Rounded To A Pure Range And Repaired One Hand At A Time",
+ "equitySource": "Exact Enumeration: Every Hand Against Every Hand Over All 1,712,304 Possible Boards, No Sampling",
+ "equityChecks": {
+  "AA v KK": 0.8195,
+  "AKs v QQ": 0.4605,
+  "AKo v 22": 0.4735,
+  "JTs v AKo": 0.4051,
+  "72o v AA": 0.118,
+  "AA v Random": 0.852,
+  "72o v Random": 0.3458
+ },
+ "stackConvention": "Effective Stack In Big Blinds Including The Blind Posted, Measured After Any Ante Is Paid",
+ "antes": {
+  "none": "No Ante",
+  "bba": "Big Blind Ante: 1 BB Of Dead Money In The Pot"
+ },
+ "handOrder": "Row-Major 13 x 13 Grid, Ranks A To 2; Row Above Column Is Suited, Below Is Offsuit; Hex, Most Significant Bit First",
+ "spots": {
+  "none": {
+   "1": {
+    "pushPct": 100,
+    "callPct": 100,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffffffffffffffffffffffffff8",
+    "call": "ffffffffffffffffffffffffffffffffffffffffff8"
+   },
+   "2": {
+    "pushPct": 89.4,
+    "callPct": 100,
+    "epsilonBb": 0,
+    "push": "fffffffffffffffffffffffffffffffffffdf82fc08",
+    "call": "ffffffffffffffffffffffffffffffffffffffffff8"
+   },
+   "3": {
+    "pushPct": 77.7,
+    "callPct": 92.8,
+    "epsilonBb": 0.0024,
+    "push": "ffffffffffffffffffffff9ffcffe7f33e09f02f008",
+    "call": "fffffffffffffffffffffffffffffffffffff9ffc08"
+   },
+   "4": {
+    "pushPct": 73.8,
+    "callPct": 74.1,
+    "epsilonBb": 0,
+    "push": "fffffffffffffffffffbff9ffcffe7c33c09e02f008",
+    "call": "fffffffffffffffffffbff9ffcffe7c3bc09e02f008"
+   },
+   "5": {
+    "pushPct": 71.3,
+    "callPct": 62.3,
+    "epsilonBb": 0.0038,
+    "push": "fffffffffffffffffff3ff9ffcfbe783bc0de02e008",
+    "call": "fffffffffffffffe7fe3fe1fb0f087823809c02e008"
+   },
+   "6": {
+    "pushPct": 68.3,
+    "callPct": 54.4,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffe3ff9ffcf3e783b80dc02e008",
+    "call": "ffffffffffffcff87f83fc1e20e087023809802c008"
+   },
+   "7": {
+    "pushPct": 66.5,
+    "callPct": 48.7,
+    "epsilonBb": 0.0034,
+    "push": "ffffffffffffffff7fe3ff9ffce3f703b80dc02e008",
+    "call": "ffffffffffff0ff07f83c81c20e086023009802c008"
+   },
+   "8": {
+    "pushPct": 61.7,
+    "callPct": 45.4,
+    "epsilonBb": 0.0098,
+    "push": "fffffffffffffffe7fe3ff1ffce1e703b009802c008",
+    "call": "fffffffff9fe0fe07f03881c20c086023009802c008"
+   },
+   "9": {
+    "pushPct": 59.9,
+    "callPct": 40.6,
+    "epsilonBb": 0,
+    "push": "ffffffffffffeffe7fe3ff1dfce1e603b00d802c008",
+    "call": "ffffffffe1fc0fe07a03881820c0860230090028008"
+   },
+   "10": {
+    "pushPct": 58.1,
+    "callPct": 37.3,
+    "epsilonBb": 0.0047,
+    "push": "ffffffffffffeffe7fe3ff9cfcc1e603b009802c008",
+    "call": "ffffffffc1fc0fc07203081820c0860220090028008"
+   },
+   "11": {
+    "pushPct": 54.4,
+    "callPct": 35.4,
+    "epsilonBb": 0.0039,
+    "push": "ffffffffffffcffc7fe3ff187cc0e603b009802c008",
+    "call": "ffffffbf81f80fc07203081820c0840220090028008"
+   },
+   "12": {
+    "pushPct": 53.2,
+    "callPct": 33,
+    "epsilonBb": 0,
+    "push": "ffffffffffffcff87fe3ff187cc0e603b0098028008",
+    "call": "ffffff3f81f80f80620308182080840220090028008"
+   },
+   "13": {
+    "pushPct": 51.7,
+    "callPct": 30.9,
+    "epsilonBb": 0.0181,
+    "push": "fffffffffdffcff87fe3ff187cc0e60330090028008",
+    "call": "fffffe3f81f80e80620308102080840220090028008"
+   },
+   "14": {
+    "pushPct": 48.1,
+    "callPct": 29.1,
+    "epsilonBb": 0.011,
+    "push": "fffffffff9ff8ff87fe33f1878c0e60320090028008",
+    "call": "fffffc3f01f00e80620208102080840220090028008"
+   },
+   "15": {
+    "pushPct": 45.7,
+    "callPct": 28.8,
+    "epsilonBb": 0.0135,
+    "push": "fffffffff9ff0ff87fc33f1838c0e40320090028008",
+    "call": "fffff83f01f00e80620208102080840220090028008"
+   },
+   "16": {
+    "pushPct": 44.8,
+    "callPct": 26.2,
+    "epsilonBb": 0.0033,
+    "push": "fffffffff9ff0ff87fc33f183880e40320090028008",
+    "call": "fffff03f01f00c80620208102080840220090020000"
+   },
+   "17": {
+    "pushPct": 43.3,
+    "callPct": 25,
+    "epsilonBb": 0.0112,
+    "push": "fffffffff1ff0ff87fc33f103880c40320090028008",
+    "call": "fffff03e01f00c80620208102080840220080020000"
+   },
+   "18": {
+    "pushPct": 42.4,
+    "callPct": 23.8,
+    "epsilonBb": 0.004,
+    "push": "fffffffff1ff0ff87fc31f103880c40320090028008",
+    "call": "ffffe03e01f00c80420208102080840220080020000"
+   },
+   "19": {
+    "pushPct": 40.9,
+    "callPct": 22.6,
+    "epsilonBb": 0,
+    "push": "fffffffff1fe0ff87fc21e103880c40320090028008",
+    "call": "ffffe03e01e00c80420208102080840200080020000"
+   },
+   "20": {
+    "pushPct": 40,
+    "callPct": 21.7,
+    "epsilonBb": 0.0004,
+    "push": "ffffff3fe1fe0ff87fc21e103880c40320090028008",
+    "call": "ffffe03e01a00c80420208102080840200080020000"
+   }
+  },
+  "bba": {
+   "1": {
+    "pushPct": 100,
+    "callPct": 100,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffffffffffffffffffffffffff8",
+    "call": "ffffffffffffffffffffffffffffffffffffffffff8"
+   },
+   "2": {
+    "pushPct": 100,
+    "callPct": 100,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffffffffffffffffffffffffff8",
+    "call": "ffffffffffffffffffffffffffffffffffffffffff8"
+   },
+   "3": {
+    "pushPct": 94.6,
+    "callPct": 100,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffffffffffffffffffffffbfe08",
+    "call": "ffffffffffffffffffffffffffffffffffffffffff8"
+   },
+   "4": {
+    "pushPct": 85.8,
+    "callPct": 95.5,
+    "epsilonBb": 0,
+    "push": "fffffffffffffffffffffffffefff7ffbf8df82fc08",
+    "call": "ffffffffffffffffffffffffffffffffffffffffe08"
+   },
+   "5": {
+    "pushPct": 82.2,
+    "callPct": 82.2,
+    "epsilonBb": 0,
+    "push": "fffffffffffffffffffffffffefff7ffbe0df02f808",
+    "call": "fffffffffffffffffffffffffefff7ffbe0df02f808"
+   },
+   "6": {
+    "pushPct": 81,
+    "callPct": 75,
+    "epsilonBb": 0,
+    "push": "ffffffffffffffffffffffdffefff7ffbe0df02f008",
+    "call": "ffffffffffffffffffffff9ffcffe7c33e09e02f008"
+   },
+   "7": {
+    "pushPct": 77.4,
+    "callPct": 67.1,
+    "epsilonBb": 0.0052,
+    "push": "ffffffffffffffffffffff9ffefff7cffc0de02f008",
+    "call": "ffffffffffffffff7fe3ff1ff8f8c7823c09e02e008"
+   },
+   "8": {
+    "pushPct": 75.6,
+    "callPct": 61.1,
+    "epsilonBb": 0.0144,
+    "push": "ffffffffffffffffffffff9ffefff787fc0de02f008",
+    "call": "fffffffffffffffe7fc3fe1f30f087823809c02e008"
+   },
+   "9": {
+    "pushPct": 73.8,
+    "callPct": 56.9,
+    "epsilonBb": 0.0128,
+    "push": "ffffffffffffffffffffff9ffefff787fc0dc02e008",
+    "call": "ffffffffffffeff87fc3fc1e20e087023809c02e008"
+   },
+   "10": {
+    "pushPct": 71,
+    "callPct": 53.2,
+    "epsilonBb": 0,
+    "push": "fffffffffffffffffffbff9ffcf7f787b80dc02e008",
+    "call": "ffffffffffff8ff87f83ec1e20e087023809802c008"
+   },
+   "11": {
+    "pushPct": 69.2,
+    "callPct": 49.6,
+    "epsilonBb": 0.0068,
+    "push": "fffffffffffffffffffbff9ffcf3f707b80dc02e008",
+    "call": "ffffffffffff0ff07f83c81c20e087023009802c008"
+   },
+   "12": {
+    "pushPct": 66.8,
+    "callPct": 46.9,
+    "epsilonBb": 0.0085,
+    "push": "ffffffffffffffff7ff3ff9ffce3f707b80dc02c008",
+    "call": "fffffffffdfe0ff07f03c81c20c086023009802c008"
+   },
+   "13": {
+    "pushPct": 64.7,
+    "callPct": 45.4,
+    "epsilonBb": 0.0047,
+    "push": "ffffffffffffffff7fe3ff9ffce3f703b80d802c008",
+    "call": "fffffffff9fe0fe07f03881c20c086023009802c008"
+   },
+   "14": {
+    "pushPct": 63.8,
+    "callPct": 42.1,
+    "epsilonBb": 0.0131,
+    "push": "ffffffffffffffff7fe3ff9ffce3f703b00d802c008",
+    "call": "fffffffff1fe0fe07a03881820c0860230098028008"
+   },
+   "15": {
+    "pushPct": 61.7,
+    "callPct": 40.6,
+    "epsilonBb": 0.0049,
+    "push": "fffffffffffffffe7fe3ff9dfce1f703b00d802c008",
+    "call": "ffffffffe1fc0fe07a03881820c0860230090028008"
+   },
+   "16": {
+    "pushPct": 60.5,
+    "callPct": 38.2,
+    "epsilonBb": 0.0001,
+    "push": "ffffffffffffeffe7fe3ff9dfce1f603b00d802c008",
+    "call": "ffffffffc1fc0fc07203881820c0860220090028008"
+   },
+   "17": {
+    "pushPct": 59.3,
+    "callPct": 36.3,
+    "epsilonBb": 0.0017,
+    "push": "ffffffffffffeffe7fe3ff9dfcc1e603b00d802c008",
+    "call": "ffffffffc1fc0fc07203081820c0840220090028008"
+   },
+   "18": {
+    "pushPct": 56.9,
+    "callPct": 35.4,
+    "epsilonBb": 0,
+    "push": "ffffffffffffeffe7fe3ff18fcc1e603b009802c008",
+    "call": "ffffffbf81f80fc07203081820c0840220090028008"
+   },
+   "19": {
+    "pushPct": 56.3,
+    "callPct": 34.2,
+    "epsilonBb": 0.0296,
+    "push": "ffffffffffffcffc7fe3ff18fcc1e603b009802c008",
+    "call": "ffffff3f81f80fc0720308182080840220090028008"
+   },
+   "20": {
+    "pushPct": 53.5,
+    "callPct": 32.7,
+    "epsilonBb": 0,
+    "push": "ffffffffffffcffc7fe3ff187cc0e603b0098028008",
+    "call": "fffffe3f81f80f80620308182080840220090028008"
+   }
+  }
+ }
+}

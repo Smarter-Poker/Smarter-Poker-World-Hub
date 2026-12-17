@@ -190,6 +190,10 @@ import { bluffCatchBenchmarkRows, BLUFF_CATCH_DEFAULTS, BLUFF_CATCH_METHOD_LINE 
 import { multiwayMarkdownReference } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
 import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
 
+// calculator-audit B1
+import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, headsUpReferenceRows, solveHeadsUpPushFold } from '../../src/lib/poker/tools/heads-up-push-fold-calculator.mjs';
+import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, bvbPotOddsRows, bvbReferenceRows, normalizeBvbAction, solveBlindVsBlind } from '../../src/lib/poker/tools/blind-vs-blind-calculator.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -429,8 +433,9 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
       normalizedQuery.bi = query.bi ?? query.buyins ?? 30;
     } else if (slug === 'push-fold-calculator' && (query.stack !== undefined || query.bb !== undefined || query.pos !== undefined || query.position !== undefined)) {
-      normalizedQuery.stack = query.stack ?? query.bb ?? 12;
+      normalizedQuery.stack = query.stack ?? query.stackBb ?? query.bb ?? 10;
       normalizedQuery.pos = query.pos ?? query.position ?? 'BTN';
+      normalizedQuery.ante = query.ante ?? query.antePct;
     } else if (slug === 'bounty-calculator' && (query.startStack !== undefined || query.startBounty !== undefined || query.targetBounty !== undefined || query.pot !== undefined || query.call !== undefined)) {
       normalizedQuery.startStack = query.startStack ?? 20000;
       normalizedQuery.startBounty = query.startBounty ?? 50;
@@ -577,14 +582,14 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.rFold = query.rFold ?? 48;
     } else if (slug === 'heads-up-push-fold-calculator' && (query.bb !== undefined || query.stack !== undefined || query.role !== undefined || query.ante !== undefined)) {
       normalizedQuery.bb = query.bb ?? query.stack ?? 10;
-      const rawRole = String(query.role || 'sb_push').toLowerCase();
-      normalizedQuery.role = rawRole === 'sb' ? 'sb_push' : rawRole === 'bb' ? 'bb_call' : rawRole === 'limp' ? 'sb_limp' : rawRole;
-      normalizedQuery.ante = query.ante === 'bba' ? 12.5 : (Number(query.ante) || 0);
+      // The module accepts every spelling of the role and the ante (0 is no ante, 'bba' or any positive number is the big blind ante).
+      normalizedQuery.role = query.role;
+      normalizedQuery.ante = query.ante;
     } else if (slug === 'blind-vs-blind-calculator' && (query.bb !== undefined || query.stack !== undefined || query.action !== undefined || query.sizing !== undefined || query.rake !== undefined)) {
       normalizedQuery.bb = query.bb ?? query.stack ?? 100;
-      const rawAct = String(query.action || 'sb_first_in').toLowerCase();
-      normalizedQuery.action = rawAct === 'limp' ? 'bb_vs_limp' : rawAct === 'raise' ? 'bb_vs_raise' : rawAct === '3bet' ? 'sb_vs_3bet' : 'sb_first_in';
-      normalizedQuery.sizing = query.sizing ?? (rawAct === 'limp' ? 'limp_mix' : '3.0bb');
+      // Same action vocabulary as the page: SB_RFI, SB_MIXED_LIMP, BB_DEFEND, BB_ISO_VS_LIMP (older route spellings are mapped).
+      normalizedQuery.action = normalizeBvbAction(query.action, query.sizing);
+      normalizedQuery.sizing = query.sizing;
     } else if (slug === 'shot-taking-calculator' && (query.bankroll !== undefined || query.br !== undefined || query.shotBb !== undefined || query.shot !== undefined || query.baseBb !== undefined || query.cur !== undefined || query.stopLossBi !== undefined || query.bullets !== undefined)) {
       const rawShot = Number(query.shotBb ?? query.shot ?? 10);
       const rawBase = Number(query.baseBb ?? query.cur ?? 5);
@@ -1339,7 +1344,12 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderBankrollCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/push-fold-calculator') {
-    return withLiveScenario(renderPushFoldCalculatorMarkdown(query));
+    // The page writes stack, pos and ante; the renderer destructures stackBb, position and ante.
+    return withLiveScenario(renderPushFoldCalculatorMarkdown({
+      stackBb: query.stack ?? query.stackBb ?? query.bb,
+      position: query.pos ?? query.position,
+      ante: query.ante ?? query.antePct,
+    }));
   }
   if (cleanPath === '/tools/bounty-calculator') {
     // The page's URL keys, mapped to the names the renderer reads.
@@ -1775,21 +1785,30 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   }
   if (cleanPath === '/tools/heads-up-push-fold-calculator') {
     const url = `${SITE}/tools/heads-up-push-fold-calculator`;
+    // Every figure is read from src/lib/poker/tools/heads-up-push-fold-calculator.mjs (the generated Nash table).
+    const hu = solveHeadsUpPushFold({ stackBb: query.bb ?? query.stack, role: query.role, ante: query.ante });
+    const huRows = headsUpReferenceRows([3, 5, 8, 10, 12, 15, 20], hu.ante);
     return withLiveScenario([
-      '# Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver (1BB-25BB) | Smarter.Poker',
+      '# Heads-Up Push Or Fold Nash Equilibrium Chart (1BB-20BB) | Smarter.Poker',
       '',
       `> Source: [Heads-Up Nash Push/Fold Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes Unexploitable 1BB-To-25BB Heads-Up (Small Blind / Button Vs Big Blind) And 3-Max Nash Equilibrium Open-Shove, Limp-Trap, And Big-Blind Calling Frequencies Across Zero-Ante Spin-And-Go And Big-Blind-Ante MTT Structures.',
+      'Nash Equilibrium Of Heads-Up Push Or Fold For Effective Stacks Of 1 To 20 Big Blinds, With And Without A Big Blind Ante: The Small Blind May Only Push All In Or Fold And The Big Blind May Only Call Or Fold. Limps And Small Raises Are Not Part Of This Game.',
       '',
-      '## Heads-Up Nash Equilibrium SB Push & BB Call Benchmarks (1BB To 20BB)',
-      '| Effective Stack Depth | SB Open-Push % | SB Limp / Min-Raise % | BB Call Vs SB All-In % | Core Equilibrium Dynamic |',
+      `## Selected Spot: ${hu.stackBb} BB, ${hu.anteLabel}`,
+      `- **Small Blind Nash Push**: ${hu.pushPct.toFixed(1)}% (${hu.pushCombos} Of 1,326 Combos): ${hu.pushRange}`,
+      `- **Big Blind Nash Call**: ${hu.callPct.toFixed(1)}% (${hu.callCombos} Combos): ${hu.callRange}`,
+      `- **Dead Money Before The Push**: ${hu.deadPotBb.toFixed(1)} BB`,
+      '',
+      `## Heads-Up Nash Push And Call Frequencies By Stack (${hu.anteLabel})`,
+      '| Effective Stack | Small Blind Push % | Big Blind Call % | Small Blind Push Range | Big Blind Call Range |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **5 BB Heads-Up** | 78.5% Push | 0.0% Limp | 54.2% Call (22+, A2+, K2s+, K5o+, Q7s+) | Pure Push/Fold; Pot Odds Force Wide BB Calls |',
-      '| **8 BB Heads-Up** | 68.4% Push | 6.5% Limp Trap | 42.8% Call (22+, A2+, K6s+, K9o+, Q8s+) | Shove Any Ace, Any Pair, Most Kings & Suited Queens |',
-      '| **12 BB Heads-Up** | 56.2% Push | 18.4% Limp/Raise | 33.5% Call (22+, A2s+, A5o+, K9s+, KJo+) | Limp AA/KK And Trash; Open-Jam Mid-Strength Hands |',
-      '| **18 BB Heads-Up** | 34.0% Push | 44.0% Limp/Min-Raise | 24.8% Call Vs Direct Shove | Transition To Limp/Iso/3-Bet Jam Postflop Tree |',
+      ...huRows.map((row) => `| **${row.stackBb} BB** | ${row.pushPct.toFixed(1)}% | ${row.callPct.toFixed(1)}% | ${row.pushRange} | ${row.callRange} |`),
+      '',
+      '## Method',
+      `- ${HEADS_UP_METHOD_LINE}`,
+      `- ${HEADS_UP_NOT_MODELLED_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1798,21 +1817,32 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   }
   if (cleanPath === '/tools/blind-vs-blind-calculator') {
     const url = `${SITE}/tools/blind-vs-blind-calculator`;
+    // Every figure is read from src/lib/poker/tools/blind-vs-blind-calculator.mjs.
+    const bvb = solveBlindVsBlind({ stackBb: query.bb ?? query.stack, action: query.action, sizing: query.sizing });
     return withLiveScenario([
-      '# Blind-Vs-Blind (SB Vs BB) GTO Range, Limp-Raise & Postflop Strategy Calculator | Smarter.Poker',
+      '# Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Hand Chart Explorer | Smarter.Poker',
       '',
-      `> Source: [Blind-Vs-Blind (SB Vs BB) GTO Calculator on Smarter.Poker](${url})`,
+      `> Source: [Blind-Vs-Blind (SB Vs BB) Explorer on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Solves Small Blind Versus Big Blind (BvB) Equilibrium Strategy When Folded To The Small Blind Across 20BB To 100BB Stack Depths And Three Rake Regimes (High Live Rake, Standard 6-Max Cap, And Zero-Rake MTT With Antes): SB Complete/Limp Frequency, SB 3x Open-Raise Frequency, BB Iso-Raise Vs Limp, And SB Limp-3-Bet Trap Frequency.',
+      'Exact Big Blind Pot Odds And Minimum Defence Frequency Against A Small Blind Open, Plus An Approximate Rule-Of-Thumb Hand Chart For 100BB, 50BB And 25BB. The Chart Is Not A Solver Output.',
       '',
-      '## Blind-Vs-Blind (SB Vs BB) Equilibrium Frequencies By Stack Depth & Rake Regime',
-      '| Stack Depth & Rake Model | SB Total VPIP % | SB Limp / Complete % | SB 3.0x Open-Raise % | BB Iso-Raise Vs SB Limp % |',
+      '## Big Blind Pot Odds & Minimum Defence Frequency By Open Size (Exact, No Ante)',
+      '| Small Blind Open | Big Blind Pot Odds | Equity Needed To Call | Minimum Defence Frequency |',
+      '| :--- | :--- | :--- | :--- |',
+      ...bvbPotOddsRows([2.0, 2.5, 3.0, 3.5, 4.0]).map((row) => `| **${row.sizing.toFixed(1)} BB** | ${row.bbPotOddsRatio.toFixed(2)} : 1 | ${row.bbRequiredEquityPct.toFixed(1)}% | ${row.bbMdfPct.toFixed(1)}% |`),
+      '',
+      `## ${BVB_CHART_LABEL}`,
+      `Selected Node: ${bvb.stackBb} BB ${bvb.actionLabel} At ${bvb.sizing.toFixed(1)} BB: ${bvb.raiseWord} ${bvb.raisePct.toFixed(1)}%${bvb.hasPassive ? `, ${bvb.passiveWord} ${bvb.passivePct.toFixed(1)}%` : ''}, Fold ${bvb.foldPct.toFixed(1)}%.`,
+      '',
+      '| Node | Size | Raise Share | Limp / Call / Check Share | Fold Share |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **100BB High Rake (Live / Low Stakes)** | 42.5% VPIP | 12.0% Limp | 30.5% Raise (3.0x) | 38.0% Iso-Raise (3.5x-4.0x) |',
-      '| **100BB Low Rake (Mid/High Stakes)** | 54.0% VPIP | 26.5% Limp | 27.5% Raise (3.0x) | 34.5% Iso-Raise |',
-      '| **40BB MTT (12.5% Big Blind Ante)** | 78.5% VPIP | 52.0% Limp | 26.5% Raise / Jam | 29.0% Iso-Raise / Jam |',
-      '| **20BB MTT Short-Stack BvB** | 81.0% VPIP | 39.0% Limp | 42.0% Open-Shove / Raise | 33.0% Iso-Jam Over Limp |',
+      ...bvbReferenceRows().map((row) => `| **${row.stackBb} BB ${row.actionLabel}** | ${row.sizing.toFixed(1)} BB | ${row.raiseWord} ${row.raisePct.toFixed(1)}% | ${row.hasPassive ? `${row.passiveWord} ${row.passivePct.toFixed(1)}%` : 'None'} | ${row.foldPct.toFixed(1)}% |`),
+      '',
+      '## Method',
+      `- ${BVB_METHOD_LINE}`,
+      `- ${BVB_CHART_RULE}`,
+      `- ${BVB_NOT_MODELLED_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -2184,17 +2214,18 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       spot.description,
       '',
-      '## Nash Equilibrium Range Breakdown',
+      `## Range Breakdown (${spot.modelLabel})`,
       '',
-      '| Parameter | Verified Nash Reference |',
+      `| Parameter | ${spot.modelLabel} |`,
       '| :--- | :--- |',
       `| **Effective Stack** | ${spot.stackBb}BB |`,
       `| **Table Seat / Position** | ${spot.position} |`,
       `| **Ante Structure** | ${spot.anteModel} |`,
-      `| **Nash Shove Frequency** | ${spot.shovePct} |`,
-      `| **Nash Shove Range** | ${spot.shoveRange} |`,
-      `| **BB Calling Threshold** | ${spot.bbCallPct} |`,
-      `| **BB Calling Range** | ${spot.bbCallRange} |`,
+      `| **${spot.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}** | ${spot.shovePct} |`,
+      `| **${spot.isNash ? 'Nash Push Range' : 'Approximate Push Range'}** | ${spot.shoveRange} |`,
+      `| **${spot.isNash ? 'Big Blind Nash Call Frequency' : 'Approximate Big Blind Call Frequency'}** | ${spot.bbCallPct} |`,
+      `| **${spot.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'}** | ${spot.bbCallRange} |`,
+      `| **Method** | ${spot.methodLine} ${spot.notModelledLine} |`,
       `| **ICM Pay-Jump Adjustment** | ${spot.icmAdjustment} |`,
       `| **PKO Bounty Adjustment** | ${spot.pkoAdjustment} |`,
     ];
@@ -2214,7 +2245,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Related Smarter.Poker Tournament Tools',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
-      `- **Interactive Push/Fold Nash Calculator**: ${SITE}/tools/push-fold-calculator`,
+      `- **Interactive Push/Fold Calculator**: ${SITE}/tools/push-fold-calculator`,
       `- **Malmuth-Harville ICM & PKO Calculator**: ${SITE}/hub/training/icm-calculator`,
       `- **Best Free Poker ICM Calculators**: ${SITE}/compare/best-free-poker-icm-calculators`,
       '',

@@ -355,7 +355,8 @@ test('Phase 50+: Static HUB_PAGE_SUMMARIES export and 100% World Hub surface Mar
   assert.ok(brMd.includes('Risk Of Ruin (RoR)'), 'bankroll Markdown computes Risk of Ruin');
 
   const pfMd = renderPushFoldCalculatorMarkdown({ stackBb: 10, position: 'BTN' });
-  assert.ok(pfMd.includes('Poker Push/Fold Short-Stack Nash Equilibrium Chart & Calculator'), 'push/fold Markdown renders');
+  // calculator-audit B1: the title no longer says Nash Equilibrium, because seats other than the small blind are an approximate chart.
+  assert.ok(pfMd.includes('Poker Push/Fold Short-Stack Chart & Calculator'), 'push/fold Markdown renders');
 
   const btyMd = renderBountyCalculatorMarkdown({ bountyDollars: 50, startingBuyInPool: 50, startingStack: 10000 });
   assert.ok(btyMd.includes('PKO & Mystery Bounty Chip Conversion & Calling Equity Calculator'), 'bounty Markdown renders');
