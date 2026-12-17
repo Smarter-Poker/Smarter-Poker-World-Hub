@@ -58,6 +58,9 @@ import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextu
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
 
+// calculator-audit A1
+import { solveLateRegSpot, LATE_REG_MODEL_LINE } from '../poker/tools/late-reg-calculator.mjs';
+
 export const getHandMatchupBySlug = getMatchupBySlug;
 
 export function parseCardToken(str) {
@@ -1607,7 +1610,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_late_reg_icm_ev',
-    description: 'Computes tournament late-registration ICM chip appreciation, instant dollar equity of late entry at 15BB-30BB vs Level 1, and break-even post-entry ROI threshold.',
+    description: 'Prices one tournament late-registration starting stack with exact Malmuth-Harville ICM, assuming every opponent still in holds an equal stack, against a stated payout ladder; returns its dollar value vs Level 1 and the edge needed to break even.',
     annotations: {
       title: 'Calculate Tournament Late-Registration ICM Equity Boost',
       readOnlyHint: true,
@@ -1647,6 +1650,20 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Percentage of tournament field paid in the money (default: 15).',
           default: 15,
+        },
+        total_entries: {
+          type: 'number',
+          description: 'Total entries when registration closes, the late entrant included (default: 400).',
+          default: 400,
+        },
+        payout_structure: {
+          type: 'string',
+          description: 'Payout curve from the payout calculator: "top-15" (default), "top-10-heavy", "top-20-flat" or "wta-hu". Ignored when payouts is given.',
+        },
+        payouts: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional explicit prizes in dollars, first place first. When given, they replace the payout curve and their sum is the prize pool.',
         },
       },
     },
@@ -6895,21 +6912,40 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_late_reg_icm_ev': {
-      const buyInDollars = Math.max(10, Number(args?.buy_in_dollars ?? args?.buyin) || 1000);
-      const rakePercent = Math.max(0, Math.min(30, Number(args?.rake_percent ?? 10)));
-      const startingStackBb = Math.max(20, Number(args?.starting_stack_bb ?? 200));
-      const lateEntryStackBb = Math.max(5, Math.min(startingStackBb, Number(args?.late_entry_stack_bb ?? args?.entry_bb) || 20));
-      const fieldEliminatedPct = Math.max(5, Math.min(85, Number(args?.field_eliminated_percent ?? 42)));
-      const paidSpotsPct = Math.max(10, Math.min(25, Number(args?.paid_spots_percent ?? 15)));
-
-      const netPoolPerEntry = Number((buyInDollars * (1 - rakePercent / 100)).toFixed(2));
-      const remainingFieldRatio = 1 - fieldEliminatedPct / 100;
-      const icmAppreciationMultiplier = Number((1 / Math.pow(remainingFieldRatio, 0.24)).toFixed(4));
+      // Exact Malmuth-Harville ICM against equal opponent stacks, from the
+      // same module as /tools/late-reg-calculator. Zero is a value: only a
+      // missing or non-numeric argument falls back to its default.
+      const lateRegNum = (value, fallback) => {
+        if (value === undefined || value === null || String(value).trim() === '') return fallback;
+        const n = Number(value);
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const startingStackBb = Math.max(1, lateRegNum(args?.starting_stack_bb, 200));
+      const fieldEliminatedPct = Math.max(0, Math.min(100, lateRegNum(args?.field_eliminated_percent, 42)));
+      const explicitPayouts = Array.isArray(args?.payouts) ? args.payouts : undefined;
+      // paid_spots_percent overrides the preset only when the caller sent it.
+      const usesPaidSpots = !explicitPayouts && !args?.payout_structure && lateRegNum(args?.paid_spots_percent, null) !== null;
+      const paidSpotsPct = Math.max(0.1, Math.min(100, lateRegNum(args?.paid_spots_percent, 15)));
+      const lateRegSpot = solveLateRegSpot({
+        buyIn: lateRegNum(args?.buy_in_dollars ?? args?.buyin, 1000),
+        rakePct: lateRegNum(args?.rake_percent, 10),
+        entries: lateRegNum(args?.total_entries ?? args?.entries, 400),
+        remPct: 100 - fieldEliminatedPct,
+        bb: lateRegNum(args?.late_entry_stack_bb ?? args?.entry_bb, 20),
+        payout: args?.payout_structure,
+        paidPct: usesPaidSpots ? paidSpotsPct : undefined,
+        payouts: explicitPayouts,
+      });
+      const buyInDollars = lateRegSpot.buyIn;
+      const rakePercent = lateRegSpot.rakePct;
+      const lateEntryStackBb = lateRegSpot.bb;
+      const netPoolPerEntry = Number(lateRegSpot.level1StackValue.toFixed(2));
+      const icmAppreciationMultiplier = Number(lateRegSpot.icmMultiplier.toFixed(4));
       const level1StartingEquityDollars = netPoolPerEntry;
-      const lateEntryInstantIcmDollars = Number((netPoolPerEntry * icmAppreciationMultiplier).toFixed(2));
+      const lateEntryInstantIcmDollars = Number(lateRegSpot.icmEntryValue.toFixed(2));
       const netDollarGainVsBuyin = Number((lateEntryInstantIcmDollars - buyInDollars).toFixed(2));
       const instantRoiBoostPercent = Number((((lateEntryInstantIcmDollars - buyInDollars) / buyInDollars) * 100).toFixed(2));
-      const breakevenSkillRoiRequiredPct = Number((Math.max(0, -instantRoiBoostPercent)).toFixed(2));
+      const breakevenSkillRoiRequiredPct = Number((lateRegSpot.breakEvenEdgeLateRegPct ?? 0).toFixed(2));
 
       return {
         content: [
@@ -6923,7 +6959,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 level_1_starting_stack_bb: startingStackBb,
                 late_reg_entry_stack_bb: lateEntryStackBb,
                 field_eliminated_percent: fieldEliminatedPct,
-                paid_spots_percent: paidSpotsPct,
+                paid_spots_percent: Number(((lateRegSpot.placesPaid / lateRegSpot.entries) * 100).toFixed(2)),
+                total_entries: lateRegSpot.entries,
+                players_remaining: lateRegSpot.playersRemaining,
+                places_paid: lateRegSpot.placesPaid,
+                prize_pool_dollars: Number(lateRegSpot.prizePool.toFixed(2)),
+                payout_structure: lateRegSpot.payoutLabel,
+                opponent_stack_in_starting_stacks: Number(lateRegSpot.opponentStackStarts.toFixed(4)),
+                probability_of_cashing_percent: Number(lateRegSpot.cashProbabilityPct.toFixed(2)),
+                method: 'exact_malmuth_harville_icm_equal_opponent_stacks',
+                model_note: LATE_REG_MODEL_LINE,
                 icm_chip_appreciation_multiplier: icmAppreciationMultiplier,
                 level_1_entry_equity_dollars: level1StartingEquityDollars,
                 late_reg_instant_icm_equity_dollars: lateEntryInstantIcmDollars,

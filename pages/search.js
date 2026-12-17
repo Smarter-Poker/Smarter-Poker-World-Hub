@@ -133,8 +133,8 @@ const CALCULATOR_ITEMS = [
   {
     title: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
-    badge: 'TDA Prize Pool',
-    summary: 'Generates TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, And Top 20% Structures.',
+    badge: 'Prize Pool',
+    summary: 'Computes Tournament Prize Pools And Estimated Payout Distributions Across Top 10%, Top 15%, And Top 20% House Curves.',
   },
   {
     title: 'Live Cash Game Rake & Time-Charge Calculator',
@@ -278,7 +278,7 @@ const CALCULATOR_ITEMS = [
     title: 'Tournament Late-Registration & Re-Entry ICM EV Calculator',
     href: '/tools/late-reg-calculator',
     badge: 'Late-Reg ICM Boost',
-    summary: 'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Late-Registering At 15BB To 30BB.',
+    summary: 'Prices A Late-Registration Starting Stack With Exact ICM Against Equal Opponent Stacks, Compared With Its Level 1 Value.',
   },
   {
     title: 'Poker Winrate Confidence-Interval & Sample Size Calculator',

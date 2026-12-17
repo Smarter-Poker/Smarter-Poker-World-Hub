@@ -19,6 +19,10 @@
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
 
+// calculator-audit A1
+import { buildPayoutStructure, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
+import { solveLateRegSpot, lateRegSummarySentence, lateRegInputFromQuery } from '../poker/tools/late-reg-calculator.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -1238,17 +1242,23 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const entries = clampNum(q.entries, 2, 100000, null);
     const buyIn = clampNum(q.buyIn ?? q.buyin, 1, 1000000, null);
     if (entries !== null && buyIn !== null) {
-      const rebuys = Math.round(clampNum(q.rebuys, 0, 100000, 0));
-      const added = Math.round(clampNum(q.added, 0, 10000000, 0));
-      const pool = (Math.round(entries) + rebuys) * buyIn + added;
-      const paidSpots = Math.max(1, Math.round(entries * 0.15));
+      // One pool formula and one payout builder for every surface. A key the
+      // link leaves out takes the page default, so the card matches the page.
+      const st = buildPayoutStructure({
+        entries,
+        rebuys: q.rebuys,
+        buyIn,
+        fee: q.fee ?? q.houseFee,
+        added: q.added ?? q.addedMoney,
+        preset: q.preset,
+      });
       return {
         hasValidatedSpot: true,
         tool: 'payout-calculator',
-        statLabel: `SOLVED PRIZE POOL (${Math.round(entries)} ENTRIES @ $${buyIn})`,
-        statValue: `$${Math.round(pool).toLocaleString('en-US')} Pool • ${paidSpots} Places Paid`,
-        summaryText: `Tournament Prize Pool (${Math.round(entries)} Entries + ${rebuys} Rebuys At $${buyIn}): $${Math.round(pool).toLocaleString('en-US')} Total Pool Paying Top ${paidSpots} Places.`,
-        normalizedQuery: { entries: Math.round(entries), rebuys, buyIn, added },
+        statLabel: `PRIZE POOL (${st.entries} ENTRIES @ $${st.buyIn})`,
+        statValue: `${formatPayoutDollars(st.prizePool)} Pool • ${st.placesPaid} Places Paid`,
+        summaryText: `Tournament Prize Pool (${st.entries} Entries + ${st.rebuys} Rebuys At $${st.buyIn}, $${st.fee} Fee Per Entry, ${formatPayoutDollars(st.added)} Added): ${formatPayoutDollars(st.prizePool)} Total Pool Paying Top ${st.placesPaid} Places On The Smarter.Poker Default Payout Curve (An Estimate): 1st ${formatPayoutDollars(st.firstPrize)}, Min-Cash ${formatPayoutDollars(st.minCash)}.`,
+        normalizedQuery: { entries: st.entries, rebuys: st.rebuys, buyIn: st.buyIn, fee: st.fee, added: st.added, preset: st.presetId },
       };
     }
   }
@@ -1316,22 +1326,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   // 32. Tournament Late-Registration ICM Calculator
   if (key === 'late-reg-calculator' || key === 'late-reg') {
     const buyin = clampNum(q.buyin, 5, 1000000, null);
-    const rem = clampNum(q.rem, 15, 100, null);
+    const rem = clampNum(q.rem, 0, 100, null);
     if (buyin !== null && rem !== null) {
-      const rake = clampNum(q.rake, 0, 30, 10);
-      const entries = Math.round(clampNum(q.entries, 10, 50000, 400));
-      const bb = clampNum(q.bb, 5, 100, 15);
-      const roi = clampNum(q.roi, -20, 200, 18);
-      const netTicket = buyin * (1 - rake / 100);
-      const icmMult = +(1 + ((100 - rem) / 100) * 0.24).toFixed(3);
-      const startEq = +(netTicket * icmMult).toFixed(2);
+      // Exact Malmuth-Harville ICM against equal opponent stacks, from the
+      // same module as the page.
+      const spot = solveLateRegSpot({ ...lateRegInputFromQuery(q), buyIn: buyin, remPct: rem });
+      const startEq = spot.icmEntryValue.toFixed(2);
+      const icmMult = spot.icmMultiplier.toFixed(3);
       return {
         hasValidatedSpot: true,
         tool: 'late-reg-calculator',
-        statLabel: `SOLVED LATE-REG ICM ($${buyin} BUY-IN, ${rem}% FIELD LEFT)`,
-        statValue: `$${startEq} Instant Stack Equity (${icmMult}x ICM)`,
-        summaryText: `Late Registration At ${rem}% Field Remaining ($${buyin} Buy-In, ${rake}% Fee, ${bb} BB Stack): Starting Stack ICM Value $${startEq} (${icmMult}x Appreciation).`,
-        normalizedQuery: { buyin, rake, entries, rem, bb, roi },
+        statLabel: `LATE-REG ICM ($${spot.buyIn} BUY-IN, ${spot.playersRemaining} OF ${spot.entries} LEFT)`,
+        statValue: `$${startEq} Stack Value (${icmMult}x Level 1)`,
+        summaryText: lateRegSummarySentence(spot),
+        normalizedQuery: {
+          buyin: spot.buyIn,
+          rake: spot.rakePct,
+          entries: spot.entries,
+          rem: spot.remPct,
+          bb: spot.bb,
+          roi: spot.roiPct,
+          keep: spot.keepPct,
+          payout: spot.payoutPresetId,
+        },
       };
     }
   }

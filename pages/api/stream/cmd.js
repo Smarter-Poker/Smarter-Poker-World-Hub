@@ -24,6 +24,9 @@ import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
 
+// calculator-audit A1
+import { solveLateRegSpot } from '../../../src/lib/poker/tools/late-reg-calculator.mjs';
+
 export const STREAMER_BOT_COMMANDS = [
   {
     command: '!odds',
@@ -852,13 +855,17 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const buyin = nums && nums.length >= 1 ? Math.round(nums[0]) : 1000;
     const entryBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 20;
-    const netPool = buyin * 0.9;
-    const icmEq = (netPool * 1.139).toFixed(0);
-    const boostPct = (((parseFloat(icmEq) - buyin) / buyin) * 100).toFixed(1);
+    // Third number, when given, is the percent of the field already out.
+    const fieldOutPct = nums && nums.length >= 3 ? Math.min(100, nums[2]) : 42;
+    // Exact Malmuth-Harville ICM against equal opponent stacks, from the same
+    // module as the page; the rest of the table is the page default.
+    const spot = solveLateRegSpot({ buyIn: buyin, bb: entryBb, remPct: 100 - fieldOutPct });
+    const icmEq = Math.round(spot.icmEntryValue);
+    const boostPct = spot.freeIcmPct.toFixed(1);
 
     return {
       command: '!latereg',
-      text: `[Smarter.Poker Late-Reg] $${buyin.toLocaleString()} MTT Entry @ ${entryBb}BB (42% Field Out): Instant ICM Equity = $${Number(icmEq).toLocaleString()} (+${boostPct}% ICM Boost Over Buy-In) | Tool: https://smarter.poker/tools/late-reg-calculator`,
+      text: `[Smarter.Poker Late-Reg] $${buyin.toLocaleString()} MTT Entry @ ${entryBb}BB (${spot.playersRemaining} Of ${spot.entries} Entries Left, ${spot.rakePct}% Fee, ${spot.placesPaid} Paid): Starting Stack ICM Value = $${icmEq.toLocaleString()} (+${boostPct}% Over Its Level 1 Value Of $${Math.round(spot.level1StackValue).toLocaleString()}) | Exact ICM, Equal Opponent Stacks Assumed | Tool: https://smarter.poker/tools/late-reg-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/late-reg-calculator',
     };
   }
