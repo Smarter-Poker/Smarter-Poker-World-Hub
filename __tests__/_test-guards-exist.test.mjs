@@ -1121,6 +1121,7 @@ import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
+import './satellite-seat-math-is-exact-icm.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';
