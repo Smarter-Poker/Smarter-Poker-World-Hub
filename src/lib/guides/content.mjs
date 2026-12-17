@@ -92,13 +92,16 @@ export function loadGuide(file) {
   const crumbs = [{ name: 'Guides', href: GUIDES_BASE }];
   for (let k = 0; k < segments.length - 1; k += 1) {
     const href = `${GUIDES_BASE}/${segments.slice(0, k + 1).join('/')}`;
-    const indexFile = `${segments.slice(0, k + 1).join('/')}/README.md`;
+    // A section is either a folder with a README.md or a page with the same
+    // name as the folder (topics.md for topics/a.md).
+    const base = segments.slice(0, k + 1).join('/');
+    const indexFile = [`${base}/README.md`, `${base}.md`].find((f) => knownFiles.has(f)) || null;
     let name = SECTION_LABELS[segments[k]] || segments[k];
-    if (knownFiles.has(indexFile) && !SECTION_LABELS[segments[k]]) {
+    if (indexFile && !SECTION_LABELS[segments[k]]) {
       const head = readGuideText(indexFile).split('\n')[0].replace(/^#\s+/, '');
       name = head.replace(/: individual articles$/, '');
     }
-    crumbs.push({ name, href: knownFiles.has(indexFile) ? href : null });
+    crumbs.push({ name, href: indexFile ? href : null });
   }
 
   const lang = file.startsWith('es/') ? 'es' : 'en';

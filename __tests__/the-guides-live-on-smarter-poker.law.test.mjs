@@ -43,6 +43,15 @@ test('the guides cost Vercel three files, not one per guide', () => {
   assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'tool-guides.json']);
 });
 
+test('no guide ships page data past the Next.js threshold', () => {
+  // /guides/topics shipped 306 kB when the A-Z index was one page; it is now
+  // one page per letter. Keep every guide's props under the 128 kB Next.js threshold.
+  const big = listGuideFiles()
+    .map((file) => { const g = loadGuide(file); delete g.broken; return [file, JSON.stringify(g).length]; })
+    .filter(([, size]) => size > 128000);
+  assert.deepEqual(big, []);
+});
+
 test('every guide file has exactly one route and every route returns its file', () => {
   const files = listGuideFiles();
   assert.ok(files.length >= 800, `expected the full guide set, found ${files.length}`);
