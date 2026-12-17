@@ -139,6 +139,7 @@ export default function PnmSearchGapsAdmin() {
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Poker Near Me Search Gaps</h1>
           {state.status === 200 && <section>
             <button type="button" onClick={()=>report()}>Home Game Operations</button>
+            <p><a href="/hub/admin/home-game-operations">Open The Full Home Game Operations Page</a></p>
             <div role="status">{operations?.error ? 'Report Unavailable' : operations && Object.entries({
               created:'Groups Created In 30 Days',onboarded:'Active Groups With A Game And Another Member',tables:'Running Tables',
               cameras:'Live Camera Tracks',pausedOrStarting:'Muted Or Starting Cameras',unavailable:'Rooms Without A Reachable Camera',
