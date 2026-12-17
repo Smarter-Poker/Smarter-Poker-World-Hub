@@ -379,11 +379,40 @@ export function lintTriviaQuestionBatch(questions = [], existingPrompts = [], op
 
 export default lintTriviaQuestion;
 
+// Numbering changed between editions. Verify explicit topic references
+// against the cited edition, never infer a ruling from the selected option.
+// https://alinenkarl.net/poker-tda-2024 and https://www.pokertda.com/view-poker-tda-rules/
+function invalidTdaCitation(text) {
+    if (!/\bTDA\b/i.test(text) || !/\brule\s*#?\d/i.test(text)) return false;
+    const edition = /\b2024\b/.test(text) ? 2024 : 2026;
+    const topics = [
+        [/\bcards speak\b/i, 12, 13],
+        [/\bchip race\b/i, 24, 26],
+        [/\bdead button\b/i, 32, 34],
+        [/\bmethods of raising\b/i, 42, 44],
+        [/\braise amounts\b/i, 43, 45],
+        [/\bstring bets?\b/i, 56, 58],
+        [/\bverbal declarations? in turn are (?:strictly )?binding\b/i, 50, 52],
+    ];
+    // Multiple rules can be relevant to a hand. Check the named heading
+    // in that case, without applying a single citation to the entire hand.
+    const citations = [...text.matchAll(/\brule\s*#?(\d+)\b/gi)];
+    const singleRule = new Set(citations.map(m => m[1])).size === 1;
+    return citations.some(match => {
+        const number = Number(match[1]);
+        const context = singleRule ? text : text.slice(match.index + match[0].length).match(/^\s*[:(]\s*([^),.]+)/)?.[1] || '';
+        if (/show one,? show all/i.test(context) && (number === 68 || number === 70)) return true;
+        return topics.some(([topic, oldRule, currentRule]) =>
+            topic.test(context) && number !== (edition === 2024 ? oldRule : currentRule));
+    });
+}
+
 // Match a held card repeated in the dealt board, but allow a later reference
 // to a blocker or the same card in two alternative starting hands.
 export function answerClues(prompt, options, index, explanation = '') {
     if (!Number.isInteger(index) || !options[index] || options.length < 2) return [];
     const issues = choiceWarnings(options, index);
+    if (invalidTdaCitation(`${prompt} ${explanation}`)) issues.push('incorrect_tda_citation');
     const question = String(prompt ?? '');
     const correct = options[index].trim();
     if (/why is (calling|raising|folding) mandatory/i.test(question)

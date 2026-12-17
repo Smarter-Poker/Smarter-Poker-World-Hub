@@ -1,13 +1,5 @@
-/**
- * Phase 54 #6 - small "report this question" overlay used in all trivia modes.
- *
- * Drop into any question screen:
- *   <ReportQuestionButton questionId={q.id} userToken={accessToken} />
- *
- * Calls POST /api/trivia/report-question with the chosen reason. Three
- * unresolved reports auto-demote the question to quality_score=3, removing
- * it from gameplay until admin review.
- */
+/** Report the exact served question. Eligibility decisions belong to the intake RPC. */
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
 import { getAccessToken } from '../../lib/authUtils';
@@ -29,7 +21,9 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
     const [error, setError] = useState(null);
+    const [note, setNote] = useState('');
     const requestRef = useRef(null);
+    const receiptRef = useRef(null);
     const requestScope = `${accountId || ''}\u0000${sessionId || ''}\u0000${questionId || ''}`;
     const activeScopeRef = useRef(requestScope);
     // Fence the render-to-effect window as well as aborting in the effect.
@@ -41,16 +35,27 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
         setOpen(false);
         setSubmitting(false);
         setDone(false);
+        setNote('');
         setError(null);
         return () => requestRef.current?.abort();
     }, [accountId, questionId, sessionId]);
 
+    useEffect(() => {
+        if (done) receiptRef.current?.focus();
+    }, [done]);
+
     if (!questionId) return null;
 
+    function dismiss() {
+        if (requestRef.current) return;
+        setNote('');
+        setError(null);
+        setOpen(false);
+    }
+
     async function submit(reason) {
-        if (submitting || done) return;
+        if (requestRef.current || submitting || done) return;
         const controller = new AbortController();
-        requestRef.current?.abort();
         requestRef.current = controller;
         const submittedScope = requestScope;
         setSubmitting(true);
@@ -66,6 +71,7 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
                 body: JSON.stringify({
                     question_id: questionId,
                     reason,
+                    ...(note.trim() ? { note: note.trim() } : {}),
                     ...(typeof sessionId === 'string' && UUID_RE.test(sessionId)
                         ? { session_id: sessionId }
                         : {}),
@@ -73,11 +79,15 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
                 signal: controller.signal,
             });
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+            if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
             if (requestRef.current !== controller
                 || controller.signal.aborted
                 || activeScopeRef.current !== submittedScope) return;
-            setDone(true);
+            if (json?.ok !== true || (json.deduped !== true && !UUID_RE.test(json.report_id))) {
+                throw new Error('Report Not Confirmed. Try Again.');
+            }
+            setDone(json.deduped ? 'existing' : 'new');
+            setNote('');
             setOpen(false);
             if (typeof onDone === 'function') onDone(json);
         } catch (e) {
@@ -97,8 +107,8 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
 
     if (done) {
         return (
-            <div className="trivia-question-report-status" role="status">
-                Report Submitted. Thank You.
+            <div ref={receiptRef} tabIndex={-1} className="trivia-question-report-status" role="status">
+                {done === 'existing' ? 'Already Reported. Thank You.' : 'Report Submitted. Thank You.'}
             </div>
         );
     }
@@ -116,15 +126,26 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
             >
                 Report Question
             </button>
-            <TriviaConsoleDialog
+            {open && createPortal(<TriviaConsoleDialog
                 open={open}
-                onClose={() => setOpen(false)}
+                onClose={dismiss}
                 eyebrow="Question Quality"
                 title="Report Question"
-                subtitle="Tell Us What Needs Review"
+                subtitle="Choose A Reason To Send Your Report"
                 pill={submitting ? 'Sending' : 'Review'}
-                secondaryAction={{ label: 'Cancel', onClick: () => setOpen(false), disabled: submitting }}
+                secondaryAction={{ label: 'Cancel', onClick: dismiss, disabled: submitting }}
             >
+                <label className="trivia-question-report-note">
+                    <span>Review Notes (Optional) <span>{note.length}/500</span></span>
+                    <textarea
+                        value={note}
+                        onChange={event => setNote(event.target.value)}
+                        maxLength={500}
+                        rows={2}
+                        disabled={submitting}
+                        placeholder="What should we check?"
+                    />
+                </label>
                 <div className="trivia-question-report-reasons">
                     {REASONS.map(reason => (
                         <button
@@ -139,7 +160,7 @@ export default function ReportQuestionButton({ questionId, sessionId, accountId,
                     ))}
                 </div>
                 {error ? <p className="trivia-question-report-error" role="alert">{error}</p> : null}
-            </TriviaConsoleDialog>
+            </TriviaConsoleDialog>, document.body)}
         </>
     );
 }

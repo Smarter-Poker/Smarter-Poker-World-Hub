@@ -5,11 +5,17 @@ import styles from './TriviaConsoleDialog.module.css';
 const FOCUSABLE = [
     'button:not([disabled])',
     '[href]',
+    'summary',
     'input:not([disabled])',
     'select:not([disabled])',
     'textarea:not([disabled])',
     '[tabindex]:not([tabindex="-1"])',
 ].join(',');
+
+// Reports can open above a review. Only the top dialog owns Escape and Tab.
+// Keep one page lock even when both dialogs unmount in the same render.
+const openDialogs = new Set();
+let originalOverflow;
 
 /** Accessible modal rendered on the approved variable-height console master. */
 export default function TriviaConsoleDialog({
@@ -38,16 +44,19 @@ export default function TriviaConsoleDialog({
     useEffect(() => {
         if (!open) return undefined;
         returnFocusRef.current = document.activeElement;
-        const previousOverflow = document.body.style.overflow;
+        if (openDialogs.size === 0) originalOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
         const backdrop = backdropRef.current;
         const dialog = dialogRef.current;
+        openDialogs.add(dialog);
+        const isTopDialog = () => Array.from(openDialogs).at(-1) === dialog;
         if (backdrop) backdrop.scrollTop = 0;
         if (dialog) dialog.scrollTop = 0;
 
         const focusables = () => Array.from(dialog?.querySelectorAll(FOCUSABLE) || []);
         const rafId = window.requestAnimationFrame(() => {
+            if (!isTopDialog()) return;
             if (backdrop) backdrop.scrollTop = 0;
             if (dialog) dialog.scrollTop = 0;
             // Keyboard contract: the last control (the primary action, such as
@@ -60,6 +69,7 @@ export default function TriviaConsoleDialog({
         });
 
         const onKeyDown = event => {
+            if (!isTopDialog() || event.defaultPrevented) return;
             if (event.key === 'Escape') {
                 event.preventDefault();
                 onCloseRef.current?.();
@@ -86,8 +96,10 @@ export default function TriviaConsoleDialog({
         return () => {
             window.cancelAnimationFrame(rafId);
             document.removeEventListener('keydown', onKeyDown);
-            document.body.style.overflow = previousOverflow;
-            returnFocusRef.current?.focus?.();
+            const restoreFocus = isTopDialog();
+            openDialogs.delete(dialog);
+            if (!openDialogs.size) document.body.style.overflow = originalOverflow;
+            if (restoreFocus) returnFocusRef.current?.focus?.();
         };
     }, [open]);
 

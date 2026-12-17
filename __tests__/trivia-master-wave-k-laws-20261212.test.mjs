@@ -569,3 +569,34 @@ test('WAVE K browser journeys are selected and enforced by the required producti
     'offline persistence must be exercised through the app, not a synthetic fallback');
   assert.match(e2eSpec, /Offline Quiz Complete: 5 Of 5 Correct/);
 });
+
+test('settled river review separates winning and split rivers, refusing malformed or contradictory scenarios', async () => {
+  const { reviewRiverSpot } = await import('../src/lib/trivia/verifiedMathSolver.mjs');
+  const stem = 'The turn board is 5d 5s Qc Tc. You hold 3h 7s and your opponent shows Jc 6d. How many river cards give you the outright winning hand?';
+  const result = reviewRiverSpot(stem);
+  assert.deepEqual(result.wins, ['3s', '3d', '3c', '7h', '7d', '7c']);
+  assert.deepEqual(result.splits, ['Ts', 'Th', 'Td']);
+  assert.equal(result.answer, '6');
+  assert.equal(new Set(Object.values(result).filter(Array.isArray).flat()).size, 52);
+  assert.equal(reviewRiverSpot(stem.replace('6d', 'Qc')), null);
+  assert.equal(reviewRiverSpot(stem.replace('6d', '0d')), null);
+  assert.equal(reviewRiverSpot(stem + ' One player folded 3s.'), null);
+  const equity = 'The turn board is Qd Qh Jh 6d. You hold 9s 7s against 9c Ah, and there are no ties possible. What is your exact chance to win on the river, to the nearest percent?';
+  assert.equal(reviewRiverSpot(equity).answer, '7%');
+  assert.equal(reviewRiverSpot(equity.replace('Qd Qh Jh 6d. You hold 9s 7s against 9c Ah', '5d 5s Qc Tc. You hold 3h 7s against Jc 6d')), null);
+  const drawer = read('src/components/trivia/PostSettlementReviewDrawer.jsx');
+  assert.match(drawer, /expanded \? reviewRiverSpot\(question\) : null/);
+  assert.match(drawer, /spot\.answer !== answer/);
+  assert.match(drawer, /resolveArenaCardUrl\(SUITS\[suit\]/);
+});
+
+test('coaching distinguishes signed quantities from cards, rules and actions without guessing EV', () => {
+  const note = (options, category) => buildDistractorCoachingNotes({
+    options, correctIndex: 0, category, explanation: 'Review this decision in context.',
+  })[0];
+  assert.equal(note(['-2 BB', '-5 BB']).contrastType, 'numeric_low');
+  assert.equal(note(['25% equity', '33% equity']).contrastType, 'numeric_high');
+  assert.equal(note(['7d 3c', '9h 3c'], 'famous_hands').contrastType, 'factual_contrast');
+  assert.equal(note(['Call', 'Raise'], 'rule_knowledge').contrastType, 'rule_contrast');
+  assert.doesNotMatch(note(['Call', 'Fold'], 'gto_theory').reason, /passive|fold equity|stronger holdings/);
+});
