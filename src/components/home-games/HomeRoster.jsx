@@ -1,3 +1,4 @@
+import {homeGameUrl} from '../../lib/home-games/urls.js';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { importNames, readRosterFile, rosterCall } from './rosterImport.mjs';
@@ -65,7 +66,10 @@ function PlayerDetails({person,people,run}) {
     setLink(''); setCopied('');
     const result=await run('invite',{id});
     if (!result) return;
-    setLink('https://smarter.poker/home-game/'+encodeURIComponent(result.code)+'#claim='+result.key);
+    if (!result.code || !result.key) return;
+    const invitation=new URL(homeGameUrl({club_code:result.code}),'https://smarter.poker');
+    invitation.hash=new URLSearchParams({claim:result.key}).toString();
+    setLink(invitation.href);
   }
   return <article className={styles.panel}>
     <strong>{person.name} · {person.guest?'Guest':'Member'} · {id.slice(-6)}</strong>

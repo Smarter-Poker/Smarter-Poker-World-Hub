@@ -217,3 +217,15 @@ test('home operations are admin scoped and invitations require an explicit actio
   assert.match(join, /sessionStorage\.removeItem\('hg-entry-key'\)/);
   for(const file of ['src/components/home-games/HomeCommunity.jsx','pages/hub/commander/home-games/[id]/manage.js']) assert.ok(read(file).includes('<HomePlanner'));
 });
+
+test('venue weekend shortcuts follow the room date across midnight, DST and year boundaries', async () => {
+  const {getLocalDateKey,nextGameDate}=await import('../src/lib/home-games/playerSchedule.mjs');
+  const now=new Date('2026-12-18T03:00:00Z');
+  assert.equal(nextGameDate(getLocalDateKey('Pacific/Honolulu',now),5),'2026-12-18');
+  assert.equal(nextGameDate(getLocalDateKey('Asia/Tokyo',now),5),'2026-12-25');
+  assert.equal(nextGameDate('2026-03-07',0),'2026-03-08');
+  assert.equal(nextGameDate('2026-12-31',6),'2027-01-02');
+  const roster=read('src/components/home-games/HomeRoster.jsx');
+  assert.match(roster,/homeGameUrl\(\{club_code:result.code\}\)/);
+  assert.match(roster,/invitation.hash=new URLSearchParams\(\{claim:result.key\}/);
+});

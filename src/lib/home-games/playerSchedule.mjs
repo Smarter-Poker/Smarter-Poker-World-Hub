@@ -70,3 +70,22 @@ export function calendarLinks({start,end,title}) {
   return {google:'https://calendar.google.com/calendar/render?'+google,
     outlook:'https://outlook.live.com/calendar/0/deeplink/compose?'+outlook};
 }
+
+export function getLocalDateKey(zone, now = new Date()) {
+  if (zone) {
+    try {
+      return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+    } catch { /* Legacy group without a valid zone. */ }
+  }
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// Use the venue's calendar label. Local noon keeps day arithmetic away from DST gaps.
+export function nextGameDate(today,weekday) {
+  const date=new Date(today+'T12:00:00');
+  date.setDate(date.getDate()+((weekday-date.getDay()+7)%7||7));
+  return getLocalDateKey(null,date);
+}

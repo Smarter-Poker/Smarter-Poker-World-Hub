@@ -37,18 +37,7 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
-function getLocalDateKey(zone) {
-  const now = new Date();
-  if (zone) {
-    try {
-      return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-    } catch { /* Legacy group without a valid zone. */ }
-  }
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
 
 function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   const [eventData, setEventData] = useState({
@@ -206,9 +195,10 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
             <button type="button" className="cmd-btn" disabled={!templateName.trim()||saving} onClick={()=>saveTemplate()}>{Object.hasOwn(templates,templateName.trim())?'Update Template':'Save As Template'}</button>
             {Object.hasOwn(templates,templateName.trim())&&<button type="button" className="cmd-btn" disabled={saving} onClick={()=>saveTemplate(true)}>Remove Template</button>}
             <div className="flex flex-wrap gap-2">{['Friday','Saturday','Sunday'].map((day,i)=><button key={day} type="button" disabled={!minDate} className="cmd-btn" onClick={()=>{
-              const date=new Date(minDate+'T12:00:00Z');
-              date.setUTCDate(date.getUTCDate()+((5+i-date.getUTCDay()+7)%7||7));
-              setEventData(prev=>({...prev,scheduled_date:date.toISOString().slice(0,10)}));
+              // Compute from today's venue date at click time, including after an overnight pause.
+              const today=getLocalDateKey(group?.timezone);
+              setMinDate(today);
+              setEventData(prev=>({...prev,scheduled_date:nextGameDate(today,(5+i)%7)}));
             }}>Next {day}</button>)}</div>
           </details>
           {!!events.length && <label className="block">Copy Game Settings
