@@ -34,17 +34,35 @@ export default function JoinHomeGame() {
   const router = useRouter();
   const [pass,setPass]=useState('');
   const [joinedGroup,setJoinedGroup]=useState('');
+  // The router can restore its original fragment during hydration. Capture
+  // the invitation before the auth redirect, then clean the hydrated route too.
   useEffect(()=>{
-    if(!location.search.includes('pass=1'))return;
+    if(new URLSearchParams(location.search).get('pass')!=='1') return;
     const invitation=new URLSearchParams(location.hash.slice(1)).get('pass');
-    try {
-      if (invitation && /^[a-f0-9-]{36}$/i.test(invitation)) {
-        sessionStorage.setItem('hg-entry-key',invitation);
-        history.replaceState(history.state,'',location.pathname+location.search);
-      }
-      setPass(sessionStorage.getItem('hg-entry-key')||'');
-    } catch { setPass(invitation||''); }
-  },[]);
+    const valid=invitation && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(invitation);
+    if(invitation!==null){
+      setPass(valid?invitation:'');
+      try {
+        if(valid) sessionStorage.setItem('hg-entry-key',invitation);
+        else sessionStorage.removeItem('hg-entry-key');
+      } catch { /* Keep the in-memory invitation for signed-in browsers. */ }
+    } else {
+      try { const stored=sessionStorage.getItem('hg-entry-key'); if(stored) setPass(stored); }
+      catch { /* Storage is optional. */ }
+    }
+    if(invitation===null && !router.asPath.includes('#pass=')) return;
+    const clean=location.pathname+location.search;
+    const scrub=()=>{
+      const current=history.state;
+      history.replaceState(current ? {...current,as:clean,url:clean} : current,'',clean);
+    };
+    scrub();
+    if(router.isReady && router.asPath.includes('#pass=')){
+      router.replace(clean,undefined,{shallow:true,scroll:false}).catch(()=>{
+        if(location.pathname+location.search===clean) scrub();
+      });
+    }
+  },[router.isReady,router.asPath]);
   // Preserve the full query so the user returns here after signing in.
   const { checking: authChecking } = useRequireAuth(
     typeof window !== 'undefined'

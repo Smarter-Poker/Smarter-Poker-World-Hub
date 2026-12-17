@@ -180,7 +180,7 @@ export default function HomePlanner({groupId,initialGame}) {
           <nav>{[['Apple Maps','https://maps.apple.com/?daddr='],['Google Maps','https://www.google.com/maps/dir/?api=1&destination='],['Waze','https://www.waze.com/ul?q=']].map(([name,url])=><a key={name} href={url+encodeURIComponent(row.arrival.address)} rel="noreferrer" target="_blank">{name}</a>)}</nav>
         </details>}
       </article>}
-      {row.staff && row.active && <Arrival key={game} row={row} save={save}/>}
+      {row.staff && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
       {row.staff && <HostPlanning row={row} save={save} invite={invite}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));
@@ -189,7 +189,7 @@ export default function HomePlanner({groupId,initialGame}) {
         {[['organized','Was The Game Organized?'],['accurate','Was The Listing Accurate?'],['again','Would You Play Again?']].map(([k,label])=><label key={k}>{label}<select required name={k} defaultValue=""><option value="" disabled>Choose</option><option value="true">Yes</option><option value="false">No</option></select></label>)}
         <button>Send Feedback</button>
       </form>)}
-      <GameNotes key={game} row={row} game={game} save={save}/>
+      <GameNotes key={'discussion:'+game} row={row} game={game} save={save}/>
     </fieldset>}
   </section>;
 }
