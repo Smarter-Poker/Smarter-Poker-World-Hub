@@ -22,6 +22,13 @@ import { SITE_ORIGIN } from '../seo/indexingService.mjs';
 import { freeBuyAgentSchedule, FREE_BUY_SUMMARY } from '../freerolls/freeBuySchedule.mjs';
 import { calculateEquity, makeCard } from '../poker/pokerOddsEngine.js';
 import { calculateICM } from '../../engines/ICMCalculator.js';
+import {
+  SATELLITE_ICM_MAX_EXPLICIT_STACKS,
+  formatBubbleFactor as formatSatelliteBubbleFactor,
+  parseStackList as parseSatelliteStackList,
+  premiumRuling as satellitePremiumRuling,
+  solveSatelliteSpot,
+} from '../poker/satelliteIcm.mjs';
 import { RFI } from '../../config/solverRanges.js';
 import { GLOSSARY_TERMS } from '../../content/glossary/terms.js';
 import { LESSONS, LEARN_CATEGORIES, trainingCta } from '../../content/learn/lessons.js';
@@ -1398,7 +1405,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_satellite_bubble_factor',
-    description: 'Computes tournament satellite target seat stack, current seat-lock probability, Satellite Bubble Factor, and the exact calling equity threshold near a "Win-A-Seat" milestone or survival bubble.',
+    description: 'Computes exact Malmuth-Harville ICM for an equal-prize satellite: target seat stack, hero seat probability, Satellite Bubble Factor, and the equity needed to call an all-in. Pass all_stacks for an exact table; with only hero_stack, every opponent is assumed to hold an equal share of the other chips. Blinds, position and skill are not modelled.',
     annotations: {
       title: 'Calculate Satellite Bubble Factor & Seat-Lock Threshold',
       readOnlyHint: true,
@@ -1428,6 +1435,15 @@ export const MCP_TOOLS = [
         seat_package_value_dollars: {
           type: 'number',
           description: 'Dollar value of each prize seat or package (default 10000)',
+        },
+        all_stacks: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional. Every remaining stack, hero first (2 to 18 stacks). When given, players_remaining and total_chips_in_play are taken from this list and the result is exact for the table.',
+        },
+        villain_stack: {
+          type: 'number',
+          description: 'Optional, with all_stacks. The stack of the player moving all in (must be one of the other listed stacks). Defaults to the largest other stack.',
         },
       },
       required: ['players_remaining', 'seats_awarded'],
@@ -6431,23 +6447,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'calculate_satellite_bubble_factor': {
       const seatsAwarded = Math.max(1, Math.round(Number(args?.seats_awarded) || 10));
-      const playersRemaining = Math.max(seatsAwarded + 1, Math.round(Number(args?.players_remaining) || 12));
-      const totalChips = Math.max(1000, Number(args?.total_chips_in_play) || playersRemaining * 35000);
-      const avgStack = Math.round(totalChips / playersRemaining);
-      const heroStack = Math.max(100, Number(args?.hero_stack) || avgStack);
       const seatValueDollars = Math.max(100, Number(args?.seat_package_value_dollars) || 10000);
+      const listed = parseSatelliteStackList(Array.isArray(args?.all_stacks) ? args.all_stacks : []).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS);
 
-      // Target stack per seat = totalChips / seatsAwarded, adjusted by survival cushion
-      const parSeatStack = Math.round(totalChips / seatsAwarded);
-      const safeSeatLockStack = Math.round(parSeatStack * 0.92);
-      const seatLockRatio = Math.min(1, heroStack / safeSeatLockStack);
-      const estimatedSeatWinProbPct = Number((Math.min(99.5, (seatLockRatio / (seatLockRatio + (playersRemaining - seatsAwarded) / seatsAwarded * 0.35)) * 100)).toFixed(1));
-      const satelliteSatelliteDollarEv = Math.round((estimatedSeatWinProbPct / 100) * seatValueDollars);
-
-      const bubbleProximity = seatsAwarded / playersRemaining;
-      const bubbleFactor = Number((1 + (seatLockRatio * 2.4 * bubbleProximity)).toFixed(2));
-      const requiredAllInCallEquityPct = Number(((bubbleFactor / (bubbleFactor + 1)) * 100).toFixed(1));
-      const foldEvenPocketAces = requiredAllInCallEquityPct >= 82.5 || heroStack >= safeSeatLockStack;
+      let spot;
+      if (listed.length >= 2) {
+        const villainStack = Number(args?.villain_stack);
+        const villainIndex = Number.isFinite(villainStack) ? listed.findIndex((s, i) => i > 0 && s === Math.round(villainStack)) : -1;
+        spot = solveSatelliteSpot({ seats: seatsAwarded, stacks: listed, heroIndex: 0, villainIndex, seatValue: seatValueDollars });
+      } else {
+        const playersRemaining = Math.max(seatsAwarded + 1, Math.round(Number(args?.players_remaining) || 12));
+        const totalChips = Math.max(1000, Number(args?.total_chips_in_play) || playersRemaining * 35000);
+        const heroStack = Math.max(100, Number(args?.hero_stack) || Math.round(totalChips / playersRemaining));
+        spot = solveSatelliteSpot({ seats: seatsAwarded, playersRemaining, totalChips, heroStack, seatValue: seatValueDollars });
+      }
+      const bubbleFactorText = formatSatelliteBubbleFactor(spot.bubbleFactor);
+      const foldEvenPocketAces = !spot.premiumsThatClearVsRandomHand.includes('AA');
 
       return {
         content: [
@@ -6455,22 +6470,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                players_remaining: playersRemaining,
+                model: 'Malmuth-Harville ICM, enumerated exactly (no sampling)',
+                stack_basis: spot.basis === 'every-stack'
+                  ? 'every remaining stack supplied; exact for this table'
+                  : 'only the hero stack supplied; every opponent assumed to hold an equal share of the other chips',
+                not_modelled: 'blinds and antes, position, future hands, skill',
+                players_remaining: spot.playersRemaining,
                 seats_awarded: seatsAwarded,
-                spots_from_seats: playersRemaining - seatsAwarded,
-                total_chips_in_play: totalChips,
-                average_stack: avgStack,
-                hero_stack: heroStack,
-                par_seat_stack: parSeatStack,
-                safe_seat_lock_stack: safeSeatLockStack,
-                estimated_seat_win_probability_percent: estimatedSeatWinProbPct,
-                estimated_satellite_equity_dollars: satelliteSatelliteDollarEv,
-                satellite_bubble_factor: bubbleFactor,
-                required_all_in_calling_equity_percent: requiredAllInCallEquityPct,
+                spots_from_seats: spot.spotsFromSeats,
+                total_chips_in_play: Math.round(spot.totalChips),
+                average_stack: Math.round(spot.totalChips / spot.playersRemaining),
+                hero_stack: Math.round(spot.heroStack),
+                par_seat_stack: Math.round(spot.targetSeatStack),
+                seat_win_probability_percent: spot.seatProbabilityPct,
+                satellite_equity_dollars: spot.seatEquityDollars,
+                all_in_villain_stack: Math.round(spot.villainStack),
+                seat_probability_if_call_wins_percent: Math.round(spot.seatProbabilityIfCallWins * 1000) / 10,
+                seat_probability_if_call_loses_percent: Math.round(spot.seatProbabilityIfCallLoses * 1000) / 10,
+                satellite_bubble_factor: bubbleFactorText === null ? null : Number(bubbleFactorText),
+                required_all_in_calling_equity_percent: spot.requiredEquityPct,
+                premiums_that_clear_vs_random_hand: spot.premiumsThatClearVsRandomHand,
                 fold_even_pocket_aces_recommended: foldEvenPocketAces,
-                strategy_verdict: foldEvenPocketAces
-                  ? 'SEAT LOCKED: Fold 100% of hands facing an all-in, including Pocket Aces (AA), because doubling up adds near-zero extra seats while losing costs a full seat.'
-                  : 'SURVIVAL / ACCUMULATION: Prioritize uncontested shoves into medium stacks who cannot call without risking their satellite seat equity.',
+                strategy_verdict: satellitePremiumRuling(spot),
                 canonical_url: `${base}/tools/satellite-calculator`,
                 citation_url: `${base}/tools/satellite-calculator`,
                 interactive_calculator_url: `${base}/tools/satellite-calculator`,

@@ -1,4 +1,11 @@
 import { publicSources } from './authorityLinkGraph.mjs';
+import {
+  SATELLITE_ICM_MAX_EXPLICIT_STACKS,
+  formatBubbleFactor as formatSatelliteBubbleFactor,
+  parseStackList as parseSatelliteStackList,
+  satelliteReferenceLadder,
+  solveSatelliteSpot,
+} from '../poker/satelliteIcm.mjs';
 import { PREFLOP_MATCHUPS, DRAW_ODDS } from '../poker/oddsReference.mjs';
 /**
  * Clean Raw Markdown Document Generators for AI Search Engines & LLM Agents
@@ -3647,17 +3654,28 @@ export function renderSatelliteCalculatorMarkdown({
   playersRemaining = 12,
   heroStack = 92000,
   bb = 4000,
+  stacks = '',
 } = {}) {
   const url = 'https://smarter.poker/tools/satellite-calculator';
   const safeTotal = Math.max(2, Number(totalPlayers) || 100);
   const safeStart = Math.max(100, Number(startingStack) || 10000);
-  const safeSeats = Math.max(1, Number(seatsAwarded) || 10);
+  const safeSeats = Math.max(1, Math.min(safeTotal - 1, Number(seatsAwarded) || 10));
   const safeRem = Math.max(safeSeats + 1, Number(playersRemaining) || 12);
   const safeHero = Math.max(100, Number(heroStack) || 92000);
   const safeBb = Math.max(10, Number(bb) || 4000);
-  const totalChips = safeTotal * safeStart;
-  const targetSeatStack = Math.round(totalChips / safeSeats);
-  const lockPct = Math.min(99.5, Math.max(1, (safeHero / (targetSeatStack * 1.15)) * 100)).toFixed(1);
+
+  // Same exact module as the interactive page: no number below is typed in.
+  const otherStacks = parseSatelliteStackList(String(stacks || '').replace(/-/g, ' ')).slice(0, SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1);
+  const spot = otherStacks.length >= 1
+    ? solveSatelliteSpot({ seats: safeSeats, stacks: [safeHero, ...otherStacks], heroIndex: 0 })
+    : solveSatelliteSpot({ seats: safeSeats, playersRemaining: safeRem, totalChips: safeTotal * safeStart, heroStack: safeHero });
+  const totalChips = Math.round(spot.totalChips);
+  const targetSeatStack = Math.round(spot.targetSeatStack);
+  const bf = formatSatelliteBubbleFactor(spot.bubbleFactor);
+  const ladder = satelliteReferenceLadder({ seats: safeSeats, playersRemaining: spot.playersRemaining, totalChips: spot.totalChips });
+  const basisLine = spot.basis === 'every-stack'
+    ? `Every Remaining Stack Was Entered (${[safeHero, ...otherStacks].map((n) => n.toLocaleString('en-US')).join(', ')}), So These Figures Are Exact For This Table.`
+    : `Only The Hero Stack Was Entered, So Each Of The Other ${spot.playersRemaining - 1} Players Is Assumed To Hold An Equal ${Math.round(spot.villainStack).toLocaleString('en-US')} Chips.`;
 
   return [
     '# Tournament Satellite Seat-Bubble & Milestone Survival Calculator',
@@ -3665,16 +3683,21 @@ export function renderSatelliteCalculatorMarkdown({
     `> Source: [Tournament Satellite Seat-Bubble Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Equal-Prize Satellite Tournaments Awarding ${safeSeats} Identical Seats From ${safeTotal} Entries (${totalChips.toLocaleString('en-US')} Total Chips In Play), Every Chip Above The Target Seat Threshold (${targetSeatStack.toLocaleString('en-US')} Chips) Has Near-Zero Marginal Dollar Value. With ${safeRem} Players Remaining And Hero Holding ${safeHero.toLocaleString('en-US')} Chips (${(safeHero / safeBb).toFixed(1)} BB), Hero Seat Lock Probability Is ${lockPct}%, Creating Extreme Bubble Factors Where Even Pocket Kings Or Pocket Aces Must Fold Against A Covering Stack.`,
+    `In An Equal-Prize Satellite Awarding ${safeSeats} Identical Seats With ${spot.playersRemaining} Players Remaining And ${totalChips.toLocaleString('en-US')} Chips In Play, The Target Seat Stack Is ${targetSeatStack.toLocaleString('en-US')} Chips. A Hero Holding ${safeHero.toLocaleString('en-US')} Chips (${(safeHero / safeBb).toFixed(1)} BB) Wins A Seat ${spot.seatProbabilityPct.toFixed(1)}% Of The Time Under The Malmuth-Harville Independent Chip Model. Calling A ${Math.round(spot.villainStack).toLocaleString('en-US')}-Chip All-In Needs ${spot.requiredEquityPct.toFixed(1)}% Equity (${bf === null ? 'No Call Can Be Profitable' : `Bubble Factor ${bf}x`}).`,
     '',
-    '## Satellite Seat-Bubble All-In Calling Equity Thresholds (10 Seats Awarded, 11-12 Left)',
-    '| Hero Stack (% Of Target Seat) | Seat Lock Probability | Satellite Bubble Factor | Required All-In Calling Equity Vs Covering Stack | Recommended Action With QQ / KK / AA |',
+    '## How These Numbers Are Computed',
+    `- **Model**: Malmuth-Harville ICM, Enumerated Exactly (No Sampling, No Fitted Curve). A Seat Is Won By Finishing Inside The Top ${safeSeats}.`,
+    `- **Stacks**: ${basisLine}`,
+    '- **All-In**: One Call For The Shorter Of The Two Stacks With No Blinds Or Antes In The Pot. Required Equity = (Fold - Lose) / (Win - Lose); Bubble Factor = (Fold - Lose) / (Win - Fold), Using The Hero Seat Probability After Each Outcome.',
+    '- **Not Modelled**: Blinds And Antes, Position, Future Hands, Skill.',
+    '',
+    `## Seat Probability And Calling Equity By Stack Size (${spot.playersRemaining} Left For ${safeSeats} Seats, Equal Opponents)`,
+    '| Hero Stack (% Of Target Seat) | Hero Chips | Seat Probability | Satellite Bubble Factor | Required All-In Calling Equity |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| **120%+ Of Target Seat Stack** | 99.0%+ Locked | 7.5x - 10.0x | 88.0% - 91.0% Equity Required | **Fold Everything Including AA** (Seat Already Won) |',
-    '| **95% - 110% Of Target Seat Stack** | 92.0% - 97.5% Locked | 4.5x - 6.5x | 81.8% - 86.7% Equity Required | **Fold AKs, QQ, KK**; Call AA Only If Forced |',
-    '| **70% - 85% Of Target Seat Stack** | 72.0% - 86.0% Locked | 2.8x - 3.8x | 73.7% - 79.2% Equity Required | **Fold AKo/JJ**; Shove First-In Over Short Stacks |',
-    '| **40% - 60% Of Target Seat Stack** | 45.0% - 65.0% Locked | 1.9x - 2.4x | 65.5% - 70.6% Equity Required | Attack Medium Stacks Relentlessly Using Fold Equity |',
-    '| **< 25% Of Target (Short Stack)** | < 25.0% Locked | 1.25x - 1.45x | 55.6% - 59.2% Equity Required | Standard Chip-EV Push/Fold To Double Toward Seat Average |',
+    ...ladder.map((row) => {
+      const rowBf = formatSatelliteBubbleFactor(row.bubbleFactor);
+      return `| **${row.fractionPct}% Of Target Seat Stack** | ${Math.round(row.heroStack).toLocaleString('en-US')} | ${row.seatProbabilityPct.toFixed(1)}% | ${rowBf === null ? 'No Profitable Call' : `${rowBf}x`} | ${row.requiredEquityPct.toFixed(1)}% |`;
+    }),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

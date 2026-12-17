@@ -281,7 +281,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/satellite-calculator.md',
     badge: 'Satellite Bubble',
     summary:
-      'Computes Target Average Seat Stack, Hero Seat Lock Percentage, Satellite Bubble Factor (1.5x-8.0x), And Required All-In Calling Equity Showing When To Fold AA/KK.',
+      'Computes Target Average Seat Stack, Exact ICM Seat Probability, Satellite Bubble Factor, And Required All-In Calling Equity Showing When To Fold AA/KK.',
     formula: 'Target Seat Stack = Total_Chips / Seats_Awarded | Req Eq = BF / (BF + 1)',
   },
   {
