@@ -1703,6 +1703,13 @@ export default function CreateHomeGamePage() {
                 )}
               </div>
 
+              <section className="cmd-panel p-4" aria-label="Review Your Listing">
+                <h3 className="text-lg font-semibold text-white">Player Preview</h3>
+                <p>{formData.name} · {formData.city} {formData.state}</p>
+                <p>{formData.game_type.toUpperCase()} · {formData.stakes==='Custom'?formData.custom_stakes:formData.stakes} · {formData.max_players} Players</p>
+                <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':'Open Membership'}</p>
+                <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
+              </section>
               <div className="flex gap-3">
                 <button
                   onClick={() => setStep(2)}
@@ -1768,6 +1775,11 @@ export default function CreateHomeGamePage() {
                   <Check className="w-8 h-8 text-[#10B981]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Group Created</h2>
+                <div className="flex flex-wrap gap-2 my-3">
+                  <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=members'}>Import Players</a>
+                  <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=planner'}>Rules And Invitations</a>
+                  <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=settings'}>Listing And Amenities</a>
+                </div>
                 <p className="text-[#9FB3C8] mt-1">
                   {createdGroup.name} Is Created. {createdGroup.is_private ? 'Private Membership Is Required.' : 'Review Your Published Schedule Below.'}
                   {createdSocialPage ? ' Your Linked Social Page Is Ready.' : ' Linked Social Page Confirmation Is Unavailable. Check Manage Before Sharing.'}

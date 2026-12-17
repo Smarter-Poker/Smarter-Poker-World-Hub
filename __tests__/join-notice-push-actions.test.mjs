@@ -80,3 +80,35 @@ test('targeted Home Game messages keep the request key through a timeout and nev
     assert.equal(calls[2][1].p_table,null);
     assert.notEqual(calls[2][1].p_request,calls[0][1].p_request);
 });
+
+test('roster imports retain only reviewed names and handle Excel, quotes and duplicates', async () => {
+    const { importNames, readRosterFile } = await import('../src/components/home-games/rosterImport.mjs');
+    const csv = 'Email,Full Name,Phone\r\nprivate@example.invalid,"Doe,  Ava",5555555555\nignored,"Doe, Ava",1\nignored,,2';
+    assert.deepEqual(importNames(csv),{names:[{name:'Doe, Ava'}],duplicates:1,rejected:1,overlaps:0});
+    assert.deepEqual(importNames('First Name\tLast Name\nDan\tB\nAlex\tHost',[{name:'Dan B',guest:true},{name:'Alex Host'}]),
+        {names:[{name:'Alex Host'}],duplicates:1,rejected:0,overlaps:1});
+    assert.equal(importNames('=HYPERLINK(A)\n5555555\ntest@example.invalid').names.length,0);
+    assert.throws(()=>importNames('"broken'),/Quotation/);
+    await assert.rejects(readRosterFile({size:512001}),/Small/);
+    await assert.rejects(readRosterFile({name:'file.xlsx',size:3,arrayBuffer:async()=>new ArrayBuffer(3)}),/Small/);
+});
+
+test('tag and standby audiences keep an exact request identity and cannot broaden to members', async () => {
+    const { sendAnnouncement } = await import('../src/components/home-games/sendAnnouncement.mjs');
+    const calls=[];
+    const draft={client:{rpc:async(name,args)=>{
+        assert.equal(name,'hg_roster');
+        calls.push(args);
+        return {data:{success:true,total:1,members_notified:1,followers_notified:0}};
+    }},token:'test',groupId:CLUB,gameId:PLAYER,push:false,audience:'tag',message:'A game'};
+    const attempt={};
+    await assert.rejects(sendAnnouncement(draft,attempt),/audience/);
+    for (const tag of ['Riders','Riders','Dealers']) await sendAnnouncement({...draft,tag},attempt);
+    await sendAnnouncement({...draft,tag:'Private',audience:'standby'},attempt);
+    assert.deepEqual(calls[0],calls[1]);
+    assert.notEqual(calls[1].p_data.request,calls[2].p_data.request);
+    assert.equal(calls[3].p_data.tag,null);
+    assert.equal(calls[3].p_data.audience,'standby');
+    assert.equal(calls[3].p_data.push,false);
+    assert.equal(calls[3].p_action,'send');
+});

@@ -397,7 +397,7 @@ export default async function handler(req, res) {
     const groupIdStrs = groupIds.map(String);
     const { data: pages, error: pagesError } = await supabase
       .from('social_pages')
-      .select('id, slug, linked_entity_id, avatar_url, cover_url, follower_count, post_count, view_count, is_public, is_verified')
+      .select('id, slug, linked_entity_id, avatar_url, cover_url, follower_count, post_count, view_count, is_public, is_verified, home_listing:metadata->home_listing')
       .eq('linked_entity_type', 'home_group')
       .in('linked_entity_id', groupIdStrs);
     if (pagesError) throw pagesError;
@@ -406,7 +406,7 @@ export default async function handler(req, res) {
     const unlistedGroups = new Set();
     (pages || []).forEach((p) => {
       pageByGroupId[p.linked_entity_id] = p;
-      if (p.is_public !== true) unlistedGroups.add(String(p.linked_entity_id));
+      if (p.is_public !== true || p.home_listing?.paused === true) unlistedGroups.add(String(p.linked_entity_id));
     });
     // Keep raw offsets/has_more: removing unlisted rows must not skip the next
     // database page, including when an entire page is hidden. Consumers already
@@ -450,6 +450,11 @@ export default async function handler(req, res) {
     let out = groupList.map((g) => {
       const page = pageByGroupId[String(g.id)] || null;
       const next = nextByGroupId[g.id] || null;
+      const listing = page?.home_listing;
+      const age = Date.now() - Date.parse(listing?.confirmed_at);
+      const current = age >= 0 && age < 7 * 86400000;
+      const amenities = ['parking', 'food', 'drinks', 'accessible', 'smoke_free', 'dealer', 'beginners']
+        .filter(name => Array.isArray(listing?.amenities) && listing.amenities.includes(name));
       // ── Distance calc
       // F33 (privacy): prior code computed distance from REAL lat/lng and
       // exposed the result rounded to 0.1 mile. Combined with the
@@ -513,6 +518,9 @@ export default async function handler(req, res) {
         typical_day: g.typical_day || null,
         typical_time: g.typical_time || null,
         page_verified: page?.is_verified === true,
+        amenities,
+        host_confirmed: current,
+        new_players_welcome: current && listing?.accepting === true,
         requires_approval: g.requires_approval !== false,
         member_count: g.member_count || 0,
         games_hosted: g.games_hosted || 0,

@@ -43,7 +43,7 @@ const HOME_GAMES_SCHEMA = hubProductSchema({
 });
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
-import { listingFields, useNightDirectory, NightBadges } from '../../src/components/home-games/NightDirectory';
+import { listingFields, useNightDirectory, NightBadges, SavedHomeSearch } from '../../src/components/home-games/NightDirectory';
 import { useAvatar } from '../../src/contexts/AvatarContext';
 import { getAccessToken } from '../../src/lib/authUtils';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -984,6 +984,16 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            {userId && <SavedHomeSearch key={userId} userId={userId}
+                                value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
+                                rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}
+                                restore={saved => {
+                                    setFilters(saved.filters);
+                                    setSearchQuery(saved.search);
+                                    setSortBy(saved.sortBy);
+                                    night.setPrefs(saved.prefs);
+                                    setLoadRevision(v => v + 1);
+                                }} />}
                             {!loading && !loadError && night.controls}
                             {loading ? (
                                 <PokerNearMePanelShell

@@ -133,15 +133,27 @@ export function venueSummary(data, venueId) {
   };
 }
 
-export async function readFloor({ group, venue }, userId) {
+export async function readFloor({ group, venue }, userId, tv = false) {
   if (group) {
     const { supabase } = await import('./supabase');
     const [board, calendar] = await Promise.all([
       supabase.rpc('hg_board', { p_group_id: group }),
-      supabase.rpc('get_user_home_games_calendar', { p_caller_user_id: userId }),
+      tv ? supabase.rpc('hg_listing', { p_group_id: group }) :
+        supabase.rpc('get_user_home_games_calendar', { p_caller_user_id: userId }),
     ]);
     if (board.error) throw board.error;
-    return homeSummary(board.data, calendar.data, group);
+    const summary = homeSummary(board.data, tv ? [] : calendar.data, group);
+    if (tv) {
+      const listing = calendar.data;
+      const join = !calendar.error && listing?.listed === true && !listing.private && listing.slug
+        ? '/hub/home-games/' + encodeURIComponent(listing.slug) : null;
+      if (!summary) return { tables: 0, open: 0, seated: 0, waiting: 0, games: [], join };
+      summary.join = join;
+      summary.schedule = board.data.events.slice(0, 6).map(event => [
+        event.date, event.time?.slice(0, 5), event.tables[0]?.gameType, event.tables[0]?.stakes,
+      ].filter(Boolean).join(' · '));
+    }
+    return summary;
   }
   const response = await fetch('/api/public/venue/' + encodeURIComponent(venue), { cache: 'no-store' });
   if (!response.ok) throw new Error('Floor unavailable.');

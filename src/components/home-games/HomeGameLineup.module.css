@@ -60,3 +60,27 @@
 .tv { margin:auto; inset:0; width:100vw; height:100dvh; max-height:100dvh; max-width:100vw; background:#081628; color:white; overflow:auto; padding:clamp(12px,3vw,42px) }
 .tv .tables { grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)) }
 .tv li,.tv p,.tv h3 { font-size:clamp(16px,1.6vw,32px) }
+.ticket,.command {
+  color:#fff;
+  margin:12px 0;
+  padding:16px;
+  background:radial-gradient(ellipse at bottom left,#113d69,#0b203c 66%,#061225);
+  border:3px solid #7294b9;
+  border-image:url('/images/smarterdesign/chrome-readout.webp') 21 / 8px stretch;
+}
+.ticket header,.command header { flex-wrap:wrap; color:#b7e7ff; font-size:14px }
+.ticket header strong,.command header strong { color:#fff; font-size:17px }
+.ticket h3 { font-weight:600; margin-bottom:4px }
+.place { font-size:clamp(18px,3.4vw,28px); letter-spacing:-.02em }
+.ticket summary { min-height:44px; padding:12px 0; border-top:1px solid #4b6889; cursor:pointer; font-weight:600 }
+.ticket button,.command button,.companion {
+  border:3px solid #809ebf; border-image:url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  min-height:44px; background:#0d3258; font-weight:600; color:white; cursor:pointer; max-width:100%;
+}
+.ticket button:enabled:hover,.command button:enabled:hover,.companion:hover {
+  background:#1257ac; border-image-source:url('/images/smarterdesign/chrome-active-v2.webp');
+}
+.companion { display:grid; place-items:center; text-decoration:none; padding:8px }
+.attention { padding:12px 0; border-block-start:1px solid #597b9d }
+.command select,.ticket select { max-width:100%; min-width:0 }
+.ticket + .row button { font-size:14px }

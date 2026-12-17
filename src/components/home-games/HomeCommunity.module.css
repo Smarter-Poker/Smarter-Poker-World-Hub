@@ -13,3 +13,8 @@
 .night button[aria-pressed=true],.night form button{background:#1554bd}
 .night button:disabled{opacity:.65}
 .night img{max-width:100%;max-height:350px;object-fit:contain;border-radius:12px}
+.night summary {padding:12px 0;cursor:pointer;font-weight:650;color:#b9e5ff;min-height:44px}
+.night details {min-width:0;border-top:1px solid #456582}
+.night select {max-width:100%;min-width:0;padding:10px;border-radius:8px;border:1px solid #62829e;background:#0b2037;color:white;min-height:44px}
+.night label:has(input[type=checkbox]) {display:flex;align-items:center;gap:10px}
+.night input[type=checkbox] {width:20px;min-height:22px}

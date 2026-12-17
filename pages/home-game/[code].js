@@ -408,6 +408,13 @@ export default function HomeGamePage() {
         const data = await res.json();
         if (!data.success || !data.data?.group) throw new Error(data.error || 'Home game not found');
         if (cancelled) return;
+        const claim=new URLSearchParams(window.location.hash.slice(1)).get('claim');
+        if (data.data.group?.id && /^[a-f0-9-]{36}$/i.test(claim||'')) {
+          try {
+            sessionStorage.setItem('hg-claim:'+data.data.group.id,claim);
+            window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);
+          } catch { /* Players can paste their original invitation after approval. */ }
+        }
         setGroup(data.data.group);
         setUpcomingGames(data.data.upcoming_games || []);
         setStats(data.data.stats);
@@ -468,10 +475,10 @@ export default function HomeGamePage() {
 
   function handleJoinRequest() {
     if (!user) {
-      router.push('/auth/login?redirect=' + encodeURIComponent(router.asPath));
+      router.push('/auth/login?redirect=' + encodeURIComponent(router.asPath.split('#')[0]));
       return;
     }
-    router.push(`/hub/commander/home-games/join?code=${code}`);
+    router.push(`/hub/commander/home-games/join?code=${encodeURIComponent(code)}&fromBoard=1`);
   }
 
   function getPublicUrl() {

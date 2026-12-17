@@ -171,6 +171,33 @@ test('pending public membership preserves authoritative owner integrity on Postg
     assert.equal(night(owner,'transfer',handoff).success,true);
     assert.equal(night(pending).owner,true);
     assert.equal(night(owner).owner,false);
+    query(`ALTER TABLE social_pages ADD owner_id uuid, ADD metadata jsonb, ADD updated_at timestamptz, ADD slug text, ADD is_verified boolean;
+      INSERT INTO social_pages(id,linked_entity_type,linked_entity_id,is_public,owner_id,metadata)
+      VALUES(gen_random_uuid(),'home_group','${group}',false,'${pending}','{"other":true}');`);
+    const installListing=()=>execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261217001501_home_game_listing.sql')],{stdio:'pipe'});
+    const listing=(who,changes=null)=>JSON.parse(caller(who,`SELECT hg_listing('${group}',${changes ? "'"+JSON.stringify(changes)+"'" : 'NULL'})`));
+    assert.throws(()=>listing(pending),/does not exist/);
+    installListing();
+    assert.throws(installListing,/precondition/);
+    assert.throws(()=>listing(owner),/OWNER_REQUIRED/);
+    assert.throws(()=>query(`SET ROLE anon; SELECT hg_listing('${group}')`),/permission denied/);
+    assert.equal(listing(pending).private,true);
+    const request={revision:'initial',listed:true,accepting:true,amenities:['food','dealer','food']};
+    assert.throws(()=>listing(pending,request),/PRIVATE_GROUP/);
+    query("UPDATE commander_home_groups SET is_private=false");
+    assert.throws(()=>listing(pending,{...request,amenities:['secret']}),/INVALID_AMENITY/);
+    const published=listing(pending,request);
+    assert.deepEqual(published.amenities,['dealer','food']);
+    assert.equal(published.listed,true);
+    assert.equal(published.accepting,true);
+    assert.equal(query("SELECT metadata->>'other' FROM social_pages"),'true');
+    assert.throws(()=>listing(pending,request),/LISTING_CHANGED/);
+    const paused=listing(pending,{...request,listed:false,revision:published.revision});
+    query("UPDATE social_pages SET is_public=true");
+    assert.equal(listing(pending).listed,false,'unrelated group sync cannot publish a paused listing');
+    assert.deepEqual(directory(stranger),{});
+    assert.equal(listing(pending,{...request,revision:paused.revision}).listed,true);
+
     assert.equal(query('SELECT count(*) FROM home_host_text_permissions'),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

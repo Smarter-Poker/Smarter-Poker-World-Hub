@@ -497,6 +497,9 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
   assert.deepEqual(pages,[100,1]);
   const prefs = {variant:'plo', stakes:'5/10', format:'cash', entry:'instant', start:'17:00', day:'0',
     soon:true, now:true, friends:true, verified:true, recurring:true, open:true};
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'food'},100).length,0);
+  rows[100].amenities=['food']; rows[100].confirmed=true; rows[100].welcoming=true;
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'food',confirmed:true,welcoming:true},100).length,1);
   const games = browseGames(rows, details, prefs, 100);
   assert.equal(games.length,1);
   assert.equal(games[0].member,true);

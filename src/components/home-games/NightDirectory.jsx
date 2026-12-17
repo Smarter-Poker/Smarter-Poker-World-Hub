@@ -1,4 +1,5 @@
 import { idBatches } from '../../lib/inBatches.mjs';
+import { listingAmenities } from './HomeListing';
 import React, { useEffect, useState } from 'react';
 import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
@@ -6,6 +7,9 @@ import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/l
 export function listingFields(g) {
   return {
     page_verified: g.page_verified,
+    amenities: g.amenities || [],
+    confirmed: g.host_confirmed,
+    welcoming: g.new_players_welcome,
     requires_approval: g.requires_approval,
     frequency: g.frequency,
     variant: g.next_game_type || g.default_game_type,
@@ -54,6 +58,8 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.format && prefs.format !== row.format)
       || (prefs.variant && row.variant !== prefs.variant)
       || (prefs.stakes && row.stakes !== prefs.stakes)
+      || (prefs.amenity && !row.amenities?.includes(prefs.amenity))
+      || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
       || (prefs.entry === 'instant' && row.requires_approval !== false)
       || (prefs.entry === 'approval' && !row.requires_approval)
       || (prefs.open && !(row.next_game_seats_left > 0))
@@ -121,10 +127,11 @@ export function useNightDirectory(podHomeGames, userId, sort) {
                 {!sort && choose('format', 'Format', [['', 'Any Format'], ['cash', 'Cash'], ['tournament', 'Tournament'], ['sitngo', 'Sit And Go'], ['mixed', 'Mixed']])}
                 {!sort && choose('variant', 'Game Type', [['', 'All Games'], ...labels('variant').map(v => [v, v.toUpperCase()])])}
                 {choose('stakes', 'Stakes', [['', 'All Stakes'], ...labels('stakes').map(v => [v, v])])}
+                {choose('amenity', 'Amenities', [['', 'Any Amenity'], ...Object.entries(listingAmenities)])}
                 {choose('entry', 'New Players', [['', 'Any Entry'], ['instant', 'No Approval Required'], ['approval', 'Host Approval']])}
               </div>
               <div className="pnm-lobby-pod__actions">
-                {[['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
+                {[['welcoming', 'New Players Welcome'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
                   ...(userId ? [['friends', 'Friends Attending'], ['now', 'Playing Now']] : [])].map(([key, label]) => (
                     <LobbyPodAction key={key} variant={prefs[key] ? 'primary' : 'secondary'}
                       aria-pressed={!!prefs[key]} onClick={() => change(key, !prefs[key])}>{label}</LobbyPodAction>
@@ -137,7 +144,7 @@ export function useNightDirectory(podHomeGames, userId, sort) {
           {current?.error && <p role="status">Friends, Active Games And Member Cameras Are Unavailable. Search Again To Retry.</p>}
     {loading && <p role="status">Checking Friends And Active Games</p>}
   </>;
-  return { matches, controls, loading, failed: !!current?.error, reset: () => setPrefs({}) };
+  return { matches, controls, prefs, setPrefs, loading, failed: !!current?.error, reset: () => setPrefs({}) };
 }
 
 export function NightBadges({ game, onCamera, compact = false }) {
@@ -146,6 +153,9 @@ export function NightBadges({ game, onCamera, compact = false }) {
   return (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-sky-100">
                   {v.page_verified && <strong>Verified Page</strong>}
+                  {v.confirmed && <span>Host Confirmed This Week</span>}
+                  {v.welcoming && <strong>New Players Welcome</strong>}
+                  {v.amenities?.length > 0 && <span>{v.amenities.map(k => listingAmenities[k]).filter(Boolean).join(' · ')}</span>}
                   {live && <strong>Playing Now</strong>}
                   {soon && <span>Starting Soon</span>}
                   {friends > 0 && <span>{friends} {friends === 1 ? 'Friend' : 'Friends'} Attending</span>}
@@ -160,4 +170,61 @@ export function NightBadges({ game, onCamera, compact = false }) {
                   }}>Room Camera</LobbyPodAction>}
                 </div>
   );
+}
+
+// Searches stay on the signed-in player's device. Store filter choices and
+// public event fingerprints only, never location fixes or friend identities.
+export function SavedHomeSearch({ userId, value, rows, loading, restore }) {
+  const key = 'pnm.home.saved.v1.' + userId;
+  const [saved, setSaved] = useState([]);
+  const [note, setNote] = useState('');
+  const [name, setName] = useState('');
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || '[]');
+      if (!Array.isArray(stored)) throw new Error('Invalid searches');
+      const entries = stored.filter(({ name, value, events } = {}) => typeof name === 'string'
+        && typeof value?.search === 'string' && typeof value.sortBy === 'string'
+        && ['gameType', 'selectedState', 'format'].every(k => typeof value.filters?.[k] === 'string')
+        && ['string', 'number'].includes(typeof value.filters.radius)
+        && value.prefs && typeof value.prefs === 'object' && !Array.isArray(value.prefs)
+        && Object.values(value.prefs).every(v => ['string', 'boolean'].includes(typeof v))
+        && Array.isArray(events) && events.every(v => typeof v === 'string'));
+      setSaved(entries.slice(0, 8));
+    } catch { setNote('Saved Searches Are Unavailable On This Device.'); }
+  }, [key]);
+  function write(list) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      setSaved(list);
+      setNote('Saved Searches Updated On This Device.');
+      setName('');
+    } catch { setNote('Could Not Update Device Storage.'); }
+  }
+  const events = rows.map(row => [row.id, row.next_game_date, row.next_game_time, row.next_game_seats_left > 0].join(':'));
+  const current = saved.find(s => JSON.stringify(s.value) === JSON.stringify(value));
+  const known = new Set(current?.events);
+  const changes = current && !loading ? events.filter(e => !known.has(e)).length : 0;
+  return <LobbyPodPanel as="div">
+    <details>
+      <summary className="cursor-pointer py-3 font-semibold">Saved Searches ({saved.length})</summary>
+      <p>Open A Search To Check For New Games, Changed Starts And Seat Availability. Searches Stay On This Device.</p>
+      {saved.map(s => <div className="pnm-lobby-pod__actions py-1" key={s.name}>
+        <LobbyPodAction onClick={() => { restore(s.value); setName(s.name); setNote(''); }}>{s.name}</LobbyPodAction>
+        <LobbyPodAction variant="secondary" aria-label={'Remove ' + s.name} onClick={() => write(saved.filter(a => a !== s))}>Remove</LobbyPodAction>
+      </div>)}
+      <LobbyPodField label="Search Name" icon="search">
+        <input maxLength={40} value={name} onChange={e => setName(e.target.value)} />
+      </LobbyPodField>
+      <LobbyPodAction disabled={loading || !name.trim()} onClick={() => {
+        const others = saved.filter(s => s.name !== name.trim());
+        if (others.length >= 8) { setNote('Remove A Search Before Saving Another.'); return; }
+        write([{ name: name.trim(), value, events }, ...others]);
+      }}>{saved.some(s => s.name === name.trim()) ? 'Update Search' : 'Save Search'}</LobbyPodAction>
+      {note && <p role="status">{note}</p>}
+    </details>
+    {changes > 0 && <div role="status">{changes} New Or Updated Matches
+      <LobbyPodAction onClick={() => write(saved.map(s => s === current ? { ...s, events } : s))}>Mark Seen</LobbyPodAction>
+    </div>}
+  </LobbyPodPanel>;
 }

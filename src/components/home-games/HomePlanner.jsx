@@ -1,0 +1,195 @@
+import {useState,useRef,useEffect,useCallback} from 'react';
+import {supabase} from '../../lib/supabase';
+import styles from './HomeCommunity.module.css';
+
+export async function planner(group,game=null,action='read',payload={}) {
+  const {data,error}=await supabase.rpc('hg_planner',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
+  if (error || !data || (action!=='read' && !data.success)) throw new Error('Planning Access Unavailable');
+  return data;
+}
+
+function Arrival({row,save}) {
+  const {setup,venues,helpers}=row;
+  const [place,update]=useState({name:setup?.location_name||'',address:setup?.address||'',directions:setup?.directions||''});
+  const [audience,choose]=useState(setup?.audience||'confirmed');
+  return <details>
+    <summary>Location And Backup Host</summary>
+    <form onSubmit={e=>{
+      e.preventDefault();
+      const values=new FormData(e.currentTarget);
+      save('plan',{...place,helper:values.get('helper'),allowed:values.getAll('allowed'),audience,hours:Number(values.get('hours'))});
+    }}>
+      <p>These Additional Arrival Details Expire When Play Ends. The Event’s Existing Address Rule Still Applies To Its Original Address. Keep Private Details Out Of Public Notes.</p>
+      {venues && !!Object.keys(venues).length && <label>Saved Locations<select value="" onChange={e=>update(venues[e.target.value]||place)}>
+        <option value="">Choose Location</option>{Object.keys(venues).map(k=><option key={k}>{k}</option>)}
+      </select></label>}
+      <label>Location Label<input maxLength={60} value={place.name} onChange={e=>update({...place,name:e.target.value})}/></label>
+      <label>Street Address<input maxLength={300} autoComplete="off" value={place.address} onChange={e=>update({...place,address:e.target.value})}/></label>
+      <label>Parking, Entrance And Accessibility<textarea rows={3} maxLength={1000} value={place.directions} onChange={e=>update({...place,directions:e.target.value})}/></label>
+      {venues && <nav>
+        <button type="button" disabled={!place.name.trim()} onClick={()=>save('venue',place)}>Save To Private Library</button>
+        {Object.hasOwn(venues,place.name) && <button type="button" onClick={()=>save('forget_venue',{name:place.name})}>Forget Saved Location</button>}
+      </nav>}
+      <label>Reveal To<select value={audience} onChange={e=>choose(e.target.value)}>
+        <option value="confirmed">Confirmed Players</option><option value="members">All Approved Members</option><option value="individual">Selected Members Only</option>
+      </select></label>
+      {audience==='individual' && helpers.map(p=><label key={p.id}><input type="checkbox" name="allowed" value={p.id} defaultChecked={setup?.allowed?.includes(p.id)}/>{p.name}</label>)}
+      <label>Reveal Hours Before Start (0 Means Now)<input type="number" name="hours" required min="0" max="168" defaultValue={setup?.hours??2}/></label>
+      <label>Event Backup<select name="helper" defaultValue={setup?.helper||''}>
+        <option value="">No Backup</option>{helpers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+      <p>Hosts And The Event Backup Can See These Details Immediately. The Backup Can Post Event Updates Until Play Ends. Full Admin Permissions Are Separate.</p>
+      <button>Save Arrival Plan</button>
+    </form>
+  </details>;
+}
+
+function GameNotes({row,save,game}) {
+  const [channel,select]=useState('game');
+  const [filter,search]=useState('');
+  const options={game:'Game Chat',updates:'Announcements',...(row.staff?{hosts:'Hosts',audit:'Activity Log'}:{})};
+  const visible=row.messages.filter(m=>m.channel===channel && m.body.toLowerCase().includes(filter.toLowerCase()));
+  const writable=(channel==='hosts'&&row.staff)||(game&&row.active&&(channel==='game'||(channel==='updates'&&(row.staff||row.helper))));
+  return <>
+    <nav>{Object.entries(options).map(([k,label])=><button key={k} type="button" aria-pressed={k===channel} onClick={()=>{select(k);search('');}}>{label}</button>)}</nav>
+    {writable && <form key={channel} onSubmit={e=>{
+      e.preventDefault();const form=e.currentTarget;
+      save('say',{channel,body:form.elements.message.value.trim()},form);
+    }}>
+      <label>{channel==='hosts'?'Only Hosts Can Read This':'Visible To All Approved Group Members'}<textarea required name="message" maxLength={1000} rows={2}/></label>
+      <button>Post To {options[channel]}</button>
+    </form>}
+    {!game && channel==='game' && <p>Choose A Game For Its Discussion.</p>}
+    {game && !row.active && channel==='game' && <p>Archived Discussion</p>}
+    <label>Search Recent Messages<input type="search" value={filter} onChange={e=>search(e.target.value)}/></label>
+    {!visible.length && <p>No Matching Messages</p>}
+    {visible.map(m=><article key={m.id}>
+      <b>{m.pinned?'Pinned · ':''}{m.author||'Player'} · {new Date(m.created_at).toLocaleString()}</b>
+      <p>{m.body}</p>
+      {channel!=='audit'&& <nav>
+        {row.staff && <button type="button" onClick={()=>save('pin',{id:m.id,on:!m.pinned})}>{m.pinned?'Unpin':'Pin'}</button>}
+        {(m.mine||row.staff) && <button type="button" onClick={()=>save('delete',{id:m.id})}>Remove Message</button>}
+      </nav>}
+    </article>)}
+  </>;
+}
+
+function HostPlanning({row,save,invite}) {
+  const stats=row.summary;
+  return <>
+    <details>
+      <summary>House Rules And Welcome</summary>
+      <form onSubmit={e=>{e.preventDefault();save('rules',Object.fromEntries(new FormData(e.currentTarget)));}}>
+        <label>Welcome Message<textarea name="welcome" maxLength={500} defaultValue={row.welcome||''}/></label>
+        <label>House Rules<textarea name="rules" maxLength={2500} rows={5} placeholder="Straddles, Dealer Rotation, Breaks, Cancellations And Guest Policy" defaultValue={row.rules||''}/></label>
+        <button>Save House Rules</button>
+      </form>
+    </details>
+    {row.owner && <details>
+      <summary>One-Time Invitations</summary>
+      <p>Each Invitation Works Once. Membership Approval Still Applies. Revoking A Link Does Not Remove A Member Or Disable Your Permanent Share Code.</p>
+      <form onSubmit={e=>{e.preventDefault();save('invite',{hours:Number(e.currentTarget.elements.hours.value)});}}>
+        <label>Expires After<select name="hours"><option value="24">One Day</option><option value="1">One Hour</option><option value="168">One Week</option></select></label>
+        <button>Create One-Time Link</button>
+      </form>
+      {invite && <label>Copy This Link Now<input aria-label="Private Invitation" readOnly value={invite} onFocus={e=>e.target.select()}/></label>}
+      {row.links.map(l=><article key={l.id}>
+        <p>Created {new Date(l.created_at).toLocaleString()} · {l.redeemed?'Used':l.revoked?'Revoked':new Date(l.expires_at)<=new Date()?'Expired':'Expires '+new Date(l.expires_at).toLocaleString()}</p>
+        {!l.redeemed&&!l.revoked&&new Date(l.expires_at)>new Date()&&<button type="button" onClick={()=>save('revoke',{id:l.id})}>Revoke Link</button>}
+      </article>)}
+    </details>}
+    {stats && <details>
+      <summary>Jarvis · Game Checklist</summary>
+      <p>Based On Your Saved Settings. Nothing Is Sent Automatically.</p>
+      <ul>
+        {!row.games.some(g=>['scheduled','confirmed','in_progress'].includes(g.status)) && <li>Schedule Your Next Game In Events Before Inviting Players.</li>}
+        {!row.rules && <li>Add House Rules So New Players Know What To Expect.</li>}
+        {row.active && !row.setup?.address && <li>Set Private Arrival Details And Check Who Can See Them.</li>}
+        {row.active && !row.setup?.helper && <li>Choose A Backup Host To Post Updates During Play.</li>}
+        {stats.cancelled>0 && <li>Review Confirmations Before Opening A Second Table.</li>}
+        <li>Check The Guest List And Waitlist Before Sending A Seat Alert.</li>
+      </ul>
+    </details>}
+    {stats && <details>
+      <summary>Attendance And Feedback</summary>
+      <p>Games From The Last 90 Days And Upcoming · {stats.games} Scheduled Or Played · {stats.completed} Completed · {stats.cancelled} Cancelled</p>
+      <p>{stats.confirmed} Confirmations · {stats.checked} Check-Ins · {stats.repeat} Returning Players</p>
+      {row.feedback?<p>Selected Game · {row.feedback.responses} Responses · {row.feedback.organized} Organized · {row.feedback.accurate} Accurate Listing · {row.feedback.returning} Would Play Again</p>:<p>Feedback Totals Appear After Five Checked-In Players Respond To The Selected Game.</p>}
+    </details>}
+  </>;
+}
+
+export default function HomePlanner({groupId,initialGame}) {
+  const [game,choose]=useState(initialGame||'');
+  const [row,set]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [invite,show]=useState('');
+  const [notice,tell]=useState('');
+  const generation=useRef(0);
+  const locked=useRef(false);
+  const read=useCallback(async()=>{
+    const id=++generation.current;
+    if (document.hidden || !navigator.onLine) {set(null);show('');tell('Reconnect To See The Latest Details.');return;}
+    try {
+      const result=await planner(groupId,game);
+      if (generation.current!==id) return;
+      if (!game && result.games.length) { choose(result.games[0].id);return; }
+      set(result);
+    } catch {
+      if (generation.current===id) {set(null);tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
+    }
+  },[groupId,game]);
+  useEffect(()=>{
+    set(null);show('');tell('');
+    const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
+    update();
+    document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
+    const timer=setInterval(()=>{if(!document.hidden && navigator.onLine && !locked.current) read();},30000);
+    return ()=>{generation.current++;clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+  },[read]);
+  async function save(action,data,form) {
+    if (locked.current || !row) return;
+    if (['delete','revoke','forget_venue'].includes(action)&&!window.confirm('Confirm This Removal?')) return;
+    locked.current=true;setBusy(true);tell('');generation.current++;
+    try {
+      const result=await planner(groupId,game,action,data);
+      if (action==='invite'&&!document.hidden) show(location.origin+'/hub/commander/home-games/join?pass=1#pass='+result.ticket);
+      if (action==='revoke') show('');
+      form?.reset();
+      tell('Saved');
+    } catch {tell('Change Unconfirmed. Review The Latest Details Before Retrying.');}
+    finally {locked.current=false;setBusy(false);await read();}
+  }
+  return <section className={styles.night} aria-label="Game Planner">
+    <header><h2>Game Planner</h2><button type="button" disabled={busy} onClick={()=>{tell('');read();}}>Refresh Planner</button></header>
+    {notice&&<p role="status">{notice}</p>}
+    {row && <fieldset disabled={busy}>
+      {row.welcome && <p>{row.welcome}</p>}
+      {row.rules && <details><summary>House Rules</summary><p>{row.rules}</p></details>}
+      <p>Your Check-Ins · {row.visits}{row.visits>=100?' · Century Club':row.visits>=50?' · 50 Games':row.visits>=10?' · Regular':row.visits?' · First Game':''}</p>
+      {row.games.length>0 && <label>Choose Game<select value={game} onChange={e=>{set(null);choose(e.target.value);}}>
+        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
+      </select></label>}
+      {row.helper && <p>You Are The Backup For This Game. Use Announcements To Update Players.</p>}
+      {row.arrival && <article>
+        <h3>{row.arrival.name||'Arrival Details'}</h3>
+        <p>{row.arrival.address}</p><p>{row.arrival.directions}</p>
+        {row.arrival.address && <details>
+          <summary>Directions</summary>
+          <p>Opening A Map Shares This Address With The Selected Provider.</p>
+          <nav>{[['Apple Maps','https://maps.apple.com/?daddr='],['Google Maps','https://www.google.com/maps/dir/?api=1&destination='],['Waze','https://www.waze.com/ul?q=']].map(([name,url])=><a key={name} href={url+encodeURIComponent(row.arrival.address)} rel="noreferrer" target="_blank">{name}</a>)}</nav>
+        </details>}
+      </article>}
+      {row.staff && row.active && <Arrival key={game} row={row} save={save}/>}
+      {row.staff && <HostPlanning row={row} save={save} invite={invite}/>}
+      {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
+        e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));
+      }}>
+        <h3>Private Game Feedback</h3><p>Hosts See Totals Only After Five Responses.</p>
+        {[['organized','Was The Game Organized?'],['accurate','Was The Listing Accurate?'],['again','Would You Play Again?']].map(([k,label])=><label key={k}>{label}<select required name={k} defaultValue=""><option value="" disabled>Choose</option><option value="true">Yes</option><option value="false">No</option></select></label>)}
+        <button>Send Feedback</button>
+      </form>)}
+      <GameNotes key={game} row={row} game={game} save={save}/>
+    </fieldset>}
+  </section>;
+}
