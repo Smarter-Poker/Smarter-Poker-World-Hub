@@ -319,14 +319,23 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE hg_seat_queue SET offered_until=now()-interval '1 second' WHERE state='offered'");
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(c).myQueue.state,'expired');
-    query(`UPDATE commander_home_games SET scheduled_date=current_date-1 WHERE id='${seat}';`);
+    // A UTC runner can already be on the next day while Honolulu is
+    // still before dinner. Anchor both sides to the actual venue clock.
+    const setLocalStart = minutes => query(`UPDATE commander_home_games
+      SET scheduled_date=fixture.local_time::date,start_time=fixture.local_time::time
+      FROM (SELECT (now()+make_interval(mins=>${minutes})) AT TIME ZONE 'Pacific/Honolulu' AS local_time) fixture
+      WHERE id='${seat}'`);
     query("UPDATE commander_home_seat_reservations SET claimed_at=now()-interval '1 hour' WHERE status='reserved'");
+    setLocalStart(30);
+    assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
+    assert.equal(game(players[50]).response,'yes');
+    setLocalStart(-30);
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(players[50]).response,'no');
     assert.equal(game(players[50]).tables[0].seats.length,0);
     // New ticket actions operate through the same authenticated API, under
     // genuine table, uniqueness, alert and RSVP triggers.
-    query(`UPDATE commander_home_games SET scheduled_date=current_date+1,allow_guests=true,guest_limit=1 WHERE id='${seat}';
+    query(`UPDATE commander_home_games SET scheduled_date=current_date+1,start_time='19:00',allow_guests=true,guest_limit=1 WHERE id='${seat}';
       UPDATE commander_home_groups SET is_private=false;
       UPDATE commander_home_members SET status='pending' WHERE user_id='${pending}';`);
     const [m1,m2,m3,m4,m5]=players.filter(id=>![pending,winner,a,b,c,players[50]].includes(id)).slice(0,5);
