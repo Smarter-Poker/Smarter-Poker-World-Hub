@@ -42,3 +42,13 @@ test('selection pairs by strength, never by fixed tier weights', () => {
     assert.match(select, /horse_repeat_window_seconds/);
     assert.match(select, /trivia_pvp_active_seats/);
 });
+
+test('the PvP Elo leaderboard names a player by the same screen name as the match', () => {
+    const board = readFileSync('supabase/migrations/20261217170407_trivia_pvp_leaderboard_shows_the_screen_name.sql', 'utf8');
+    const rivalries = readFileSync('supabase/migrations/20261216235200_trivia_pvp_settled_rivalries.sql', 'utf8');
+    const screenName = "COALESCE(NULLIF(btrim(p.display_name), ''), NULLIF(btrim(p.username), ''), 'Player')";
+    assert.ok(board.includes(screenName + ' AS display_name'));
+    assert.ok(!board.includes("COALESCE(NULLIF(btrim(p.username), ''), NULLIF(btrim(p.display_name), '')"));
+    assert.ok(rivalries.includes(screenName));
+    assert.match(board, /p_include_horses boolean DEFAULT true/);
+});
