@@ -23,6 +23,11 @@ import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matc
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit B2
+import { bountyStreamLine } from '../../../src/lib/poker/tools/bounty-calculator.mjs';
+import { mysteryStreamLine } from '../../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
+import { threeBetStreamLine } from '../../../src/lib/poker/tools/3bet-calculator.mjs';
+import { isoStreamLine } from '../../../src/lib/poker/tools/iso-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -55,7 +60,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!bounty',
-    description: 'PKO & Mystery Bounty Starting-Stack Chip Conversion Formula',
+    description: 'PKO & Mystery Bounty Chip Conversion (!bounty 100 = $100 Bounty, 20,000 Stack, $50 Regular Pool Per Entry)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bounty&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bounty&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/bounty-calculator',
@@ -139,7 +144,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!iso',
-    description: 'Pre-Flop Limper Isolation Raise Sizing (3BB + 1BB/Limper + 1BB OOP) & Flop SPR',
+    description: 'Pre-Flop Limper Isolation Raise Sizing, Standard Sizing Rule (!iso 2 oop live) & Flop SPR',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=iso&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=iso&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/iso-calculator',
@@ -402,9 +407,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'bounty') {
+    // !bounty [target bounty $] [starting stack] [regular pool $ per entry]; 50% paid now.
+    const nums = queryText
+      .match(/\d+(?:\.\d+)?/g)
+      ?.map((n) => parseFloat(n))
+      .filter((n) => Number.isFinite(n) && n > 0);
     return {
       command: '!bounty',
-      text: `[Smarter.Poker Bounty Math] 1 Starting Knock-Out Bounty In Standard 50% PKO = 33% Of Starting Stack In Chips (Drops ~8-11% Required All-In Equity) | PKO & Mystery Calculator: https://smarter.poker/tools/bounty-calculator`,
+      text: bountyStreamLine({
+        targetBounty: nums?.[0] ?? 100,
+        startStack: nums?.[1] ?? 20000,
+        regularPerEntry: nums?.[2] ?? 50,
+        startBounty: nums?.[2] ?? 50,
+      }),
       canonicalUrl: 'https://smarter.poker/tools/bounty-calculator',
     };
   }
@@ -434,9 +449,10 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === '3bet') {
+    const openMatch = queryText.match(/\d+(?:\.\d+)?/);
     return {
       command: '!3bet',
-      text: `[Smarter.Poker 3-Bet Math] 100BB Optimal Sizing: IP 3-Bet = 3.0x Open (~7.5BB, 65% Break-Even Fold Eq) | OOP 3-Bet = 4.0x-4.4x (~10.5BB) | +1x Per Caller | Solver Tool: https://smarter.poker/tools/3bet-calculator`,
+      text: threeBetStreamLine({ open: openMatch ? parseFloat(openMatch[0]) : undefined }),
       canonicalUrl: 'https://smarter.poker/tools/3bet-calculator',
     };
   }
@@ -593,12 +609,13 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const limpers = nums && nums.length >= 1 ? Math.min(6, Math.max(1, Math.round(nums[0]))) : 2;
     const isOop = /\boop|sb|bb\b/i.test(queryText);
-    const isoBb = 3 + limpers + (isOop ? 1 : 0);
-    const flopPotBb = Number((isoBb * 2 + (limpers - 1) + 1.5).toFixed(1));
-    const spr = Number(((100 - isoBb) / flopPotBb).toFixed(1));
     return {
       command: '!iso',
-      text: `[Smarter.Poker Iso] ${limpers} Limper(s) (${isOop ? 'OOP' : 'IP'}): Optimal Raise = ${isoBb}BB (3BB + 1BB/Limper${isOop ? ' + 1BB OOP' : ''}) | HU Flop Pot = ${flopPotBb}BB (SPR ${spr} @ 100BB) | Tool: https://smarter.poker/tools/iso-calculator`,
+      text: isoStreamLine({
+        limpers,
+        pos: isOop ? 'OOP' : 'IP',
+        env: /\blive\b/i.test(queryText) ? 'live' : 'online',
+      }),
       canonicalUrl: 'https://smarter.poker/tools/iso-calculator',
     };
   }
@@ -1007,12 +1024,10 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const pool = nums && nums.length >= 1 ? Math.round(nums[0]) : 120000;
     const env = nums && nums.length >= 2 ? Math.max(1, Math.round(nums[1])) : 40;
-    const avgEv = Math.round(pool / env);
-    const topProb = ((1 / env) * 100).toFixed(1);
 
     return {
       command: '!mystery',
-      text: `[Smarter.Poker Mystery Bounty] $${pool.toLocaleString()} Remaining Across ${env} Envelopes: Avg Knockout EV = $${avgEv.toLocaleString()} (${topProb}% Top Envelope Pull Chance) | Tracker: https://smarter.poker/tools/mystery-bounty-tracker`,
+      text: mysteryStreamLine({ pool, envelopes: env }),
       canonicalUrl: 'https://smarter.poker/tools/mystery-bounty-tracker',
     };
   }

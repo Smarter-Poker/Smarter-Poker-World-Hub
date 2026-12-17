@@ -24,55 +24,35 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderIsoCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  ISO_DEFAULTS,
+  ISO_MODEL_LINE,
+  isoBenchmarkRows,
+  isoSizing,
+  normalizeIsoEnvironment,
+  normalizeIsoPosition,
+  toNumber,
+} from '../../src/lib/poker/tools/iso-calculator.mjs';
 
-const ISO_BENCHMARK_TABLE = [
-  {
-    scenario: '1 Limper, Hero In Position (Online 3BB Base)',
-    isoFormula: '3.0 BB Base + 1.0 BB Limper = 4.0 BB',
-    headsUpFlopPot: '9.5 BB',
-    flopSprAt100Bb: '10.11 SPR',
-    recommendedRange: 'Top 18% Merged Linear (77+, A8s+, KTs+, QTs+, J9s+, ATo+, KJo+)',
-  },
-  {
-    scenario: '1 Limper, Hero Out Of Position In SB/BB (Online)',
-    isoFormula: '3.0 BB Base + 1.0 BB Limper + 1.0 BB OOP = 5.0 BB',
-    headsUpFlopPot: '10.5 BB',
-    flopSprAt100Bb: '9.05 SPR',
-    recommendedRange: 'Top 12% Value Heavy (88+, A9s+, KJs+, QJs, AJo+, KQo)',
-  },
-  {
-    scenario: '2 Limpers, Hero In Position (Live Low-Stakes 4BB Base)',
-    isoFormula: '4.0 BB Base + 2.0 BB Limpers = 6.0 BB',
-    headsUpFlopPot: '14.5 BB',
-    flopSprAt100Bb: '6.48 SPR',
-    recommendedRange: 'Top 15% Linear Value + Suited Broadways',
-  },
-  {
-    scenario: '3 Limpers, Hero Out Of Position In Blinds (Live Cash)',
-    isoFormula: '4.0 BB Base + 3.0 BB Limpers + 1.5 BB OOP = 8.5 BB',
-    headsUpFlopPot: '20.5 BB',
-    flopSprAt100Bb: '4.46 SPR (Low-SPR Top-Pair Commitment Zone)',
-    recommendedRange: 'Top 12% Value Heavy (99+, ATs+, KQs, AQo+)',
-  },
-  {
-    scenario: '4+ Family Pot Limpers (Deep Live $1/$3 Or $2/$5)',
-    isoFormula: '4.0 BB Base + 4.0 BB Limpers + 0.5 BB Deep = 8.5 - 10.0 BB',
-    headsUpFlopPot: '22.5 - 25.5 BB',
-    flopSprAt100Bb: '3.50 - 4.00 SPR',
-    recommendedRange: 'Strict High-Equity Linear Value (TT+, AJs+, KQs, AKo)',
-  },
-];
+// Generated from the shared sizing function. Only the scenario inputs are written down.
+const ISO_BENCHMARK_TABLE = isoBenchmarkRows().map((row) => ({
+  scenario: row.scenario,
+  isoFormula: row.formulaText,
+  headsUpFlopPot: `${row.flopPotBb.toFixed(1)} BB`,
+  flopSpr: `${row.spr.toFixed(2)} SPR (${Math.round(row.stackBb)} BB)`,
+  recommendedRange: row.rangeGuideline,
+}));
 
 const ISO_CALCULATOR_FAQS = [
   {
     question: 'What Is The Standard Pre-Flop Isolation Raise Sizing Formula Against Limpers?',
     answer:
-      'The Classic Solver-Approved Isolation Formula Is Base Open (3 BB Online Or 4 BB In Live Low-Stakes Cash) Plus 1 BB For Every Limper, Plus An Additional 1.0 BB To 1.5 BB When Isolating Out Of Position From The Small Blind Or Big Blind.',
+      'The Standard Sizing Rule (A Convention, Not Solver Output) Is Base Open (3 BB Online Or 4 BB In Live Low-Stakes Cash) Plus 1 BB For Every Limper, Plus An Additional 1.0 BB (Online) Or 1.5 BB (Live) When Isolating Out Of Position From The Blinds, Plus 0.5 BB At 150 BB Or Deeper.',
   },
   {
     question: 'Why Do You Size Larger When Isolating Limpers From The Blinds?',
     answer:
-      'When You Raise Over Limpers From The Small Blind Or Big Blind, You Will Act First On All Three Postflop Streets (Out Of Position). Sizing Up By An Extra 1.0 BB To 1.5 BB Maximizes Pre-Flop Fold Equity Against Weak Limping Ranges And Lowers The Postflop Stack-To-Pot Ratio (SPR), Which Reduces Positional Disadvantage.',
+      'When You Raise Over Limpers From The Small Blind Or Big Blind, You Will Act First On All Three Postflop Streets (Out Of Position). Sizing Up By An Extra 1.0 BB To 1.5 BB Adds Pre-Flop Fold Equity Against Weak Limping Ranges And Lowers The Postflop Stack-To-Pot Ratio (SPR), Which Reduces Positional Disadvantage.',
   },
   {
     question: 'Should Your Isolation Range Be Polarized Or Merged Linear?',
@@ -99,11 +79,11 @@ export default function IsoCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.bb !== undefined) setBigBlind(Math.max(0.1, Number(q.bb) || 5));
-    if (q.limpers !== undefined) setLimpers(Math.max(1, Math.min(6, Math.round(Number(q.limpers) || 2))));
-    if (q.pos !== undefined) setPosition(String(q.pos).toUpperCase() === 'OOP' ? 'OOP' : 'IP');
-    if (q.stack !== undefined) setStackBb(Math.max(20, Math.min(500, Number(q.stack) || 100)));
-    if (q.env !== undefined) setEnvironment(String(q.env).toLowerCase() === 'online' ? 'online' : 'live');
+    if (q.bb !== undefined) setBigBlind(Math.max(0.01, toNumber(q.bb, ISO_DEFAULTS.bb)));
+    if (q.limpers !== undefined) setLimpers(Math.max(1, Math.min(6, Math.round(toNumber(q.limpers, ISO_DEFAULTS.limpers)))));
+    if (q.pos !== undefined) setPosition(normalizeIsoPosition(q.pos));
+    if (q.stack !== undefined) setStackBb(Math.max(20, Math.min(500, toNumber(q.stack, ISO_DEFAULTS.stackBb))));
+    if (q.env !== undefined) setEnvironment(normalizeIsoEnvironment(q.env));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync(
@@ -112,52 +92,29 @@ export default function IsoCalculatorPage({
   );
 
   const metrics = useMemo(() => {
-    const safeBb = Math.max(0.1, Number(bigBlind) || 5);
-    const safeLimpers = Math.max(1, Math.min(6, Math.round(Number(limpers) || 2)));
-    const isIp = position === 'IP';
-    const safeStackBb = Math.max(20, Math.min(500, Number(stackBb) || 100));
-    const isLive = environment !== 'online';
-
-    const baseBb = isLive ? 4.0 : 3.0;
-    const oopPenaltyBb = isIp ? 0 : isLive ? 1.5 : 1.0;
-    const deepBonusBb = safeStackBb >= 150 ? 0.5 : 0;
-
-    const rawIsoBb = baseBb + safeLimpers * 1.0 + oopPenaltyBb + deepBonusBb;
-    const optimalIsoBb = Math.min(safeStackBb, Math.round(rawIsoBb * 2) / 2);
-    const optimalIsoDollars = optimalIsoBb * safeBb;
-
-    // Dead money before ISO: 1.5 BB blinds + safeLimpers * 1.0 BB
-    const deadMoneyBb = 1.5 + safeLimpers * 1.0;
-    const deadMoneyDollars = deadMoneyBb * safeBb;
-
-    // Resulting Heads-Up Flop Pot Size (assuming 1 limper calls and others fold, plus blinds dead money)
-    // Wait: if Hero is in BB/SB, one of the blinds is Hero, but standard approximation: 2 * optimalIsoBb + (safeLimpers - 1) * 1.0 + (isIp ? 1.5 : 0.5)
-    const deadUncontestedBb = isIp ? 1.5 + (safeLimpers - 1) * 1.0 : 0.5 + (safeLimpers - 1) * 1.0;
-    const headsUpFlopPotBb = optimalIsoBb * 2 + deadUncontestedBb;
-    const headsUpFlopPotDollars = headsUpFlopPotBb * safeBb;
-
-    const remainingEffectiveStackBb = Math.max(0, safeStackBb - optimalIsoBb);
-    const flopSpr = headsUpFlopPotBb > 0 ? remainingEffectiveStackBb / headsUpFlopPotBb : 0;
-
-    const rangeTier =
-      !isIp || safeLimpers >= 3
-        ? 'Top 12% Value Heavy (88+, ATs+, KJs+, QJs, AJo+, KQo)'
-        : 'Top 18% Merged Linear (66+, A7s+, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+)';
+    const spot = isoSizing({
+      bb: bigBlind,
+      limpers: Math.min(6, Math.max(1, Math.round(toNumber(limpers, ISO_DEFAULTS.limpers)))),
+      pos: position,
+      stackBb: Math.max(20, toNumber(stackBb, ISO_DEFAULTS.stackBb)),
+      env: environment,
+    });
 
     return {
-      safeBb,
-      safeLimpers,
-      isIp,
-      safeStackBb,
-      isLive,
-      optimalIsoBb: optimalIsoBb.toFixed(1),
-      optimalIsoDollars: Math.round(optimalIsoDollars),
-      deadMoneyBb: deadMoneyBb.toFixed(1),
-      deadMoneyDollars: Math.round(deadMoneyDollars),
-      headsUpFlopPotBb: headsUpFlopPotBb.toFixed(1),
-      headsUpFlopPotDollars: Math.round(headsUpFlopPotDollars),
-      flopSpr: flopSpr.toFixed(2),
-      rangeTier,
+      safeBb: spot.bb,
+      safeLimpers: spot.limpers,
+      isIp: spot.isIp,
+      safeStackBb: spot.stackBb,
+      isLive: spot.isLive,
+      optimalIsoBb: spot.isoBb.toFixed(1),
+      optimalIsoDollars: Math.round(spot.isoDollars),
+      isoFormula: spot.formulaText,
+      deadMoneyBb: spot.deadMoneyBb.toFixed(1),
+      deadMoneyDollars: Math.round(spot.deadMoneyDollars),
+      headsUpFlopPotBb: spot.flopPotBb.toFixed(1),
+      headsUpFlopPotDollars: Math.round(spot.flopPotDollars),
+      flopSpr: spot.spr.toFixed(2),
+      rangeTier: spot.rangeGuideline,
     };
   }, [bigBlind, limpers, position, stackBb, environment]);
 
@@ -172,7 +129,7 @@ export default function IsoCalculatorPage({
   const canonicalPath = '/tools/iso-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageDesc =
-    'Calculate Optimal Pre-Flop Isolation Raise Sizing Against Live And Online Limpers Based On Position, Effective Stack Depth, And Rake Structure.';
+    'Calculate Standard Pre-Flop Isolation Raise Sizing Against Live And Online Limpers Based On Position, Number Of Limpers, And Effective Stack Depth.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -180,7 +137,7 @@ export default function IsoCalculatorPage({
       name: 'Smarter.Poker Pre-Flop Isolation Raise Sizing Calculator',
       description: pageDesc,
       applicationCategory: 'GameApplication',
-      applicationSubCategory: 'Poker Pre-Flop Isolation Raise Sizing Solver',
+      applicationSubCategory: 'Poker Pre-Flop Isolation Raise Sizing Calculator',
       trail: [
         ['Hub', '/hub'],
         ['Poker Tools', '/tools'],
@@ -200,7 +157,7 @@ export default function IsoCalculatorPage({
             text: 'Specify How Many Players Limped Ahead Of You And Whether You Are In Position (BTN/CO) Or Out Of Position (SB/BB).',
           },
           {
-            name: 'Apply Optimal ISO Sizing, Flop SPR, And Recommended Range Tier',
+            name: 'Apply The Standard Rule ISO Size, Flop SPR, And Range Guideline',
             text: 'Use The Computed Big Blind And Dollar Raise Size Along With The Recommended Merged Linear Hand Range.',
           },
         ],
@@ -214,7 +171,7 @@ export default function IsoCalculatorPage({
     <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="Pre-Flop Isolation Raise Sizing Calculator"
-        description="Calculate Optimal Pre-Flop Isolation Raise Sizing Against Live And Online Limpers Based On Position, Effective Stack Depth, And Rake Structure."
+        description="Calculate Standard Pre-Flop Isolation Raise Sizing Against Live And Online Limpers Based On Position, Number Of Limpers, And Effective Stack Depth."
         canonical="/tools/iso-calculator"
         jsonLd={schema}
       />
@@ -242,7 +199,7 @@ export default function IsoCalculatorPage({
             <CalculatorShareAndPresets
               toolTitle="Pre-Flop Isolation Raise Sizing Calculator"
               toolPath={canonicalPath}
-              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, $${metrics.safeBb} BB): Optimal ISO = ${metrics.optimalIsoBb} BB ($${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
+              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, $${metrics.safeBb} BB): Standard Rule ISO = ${metrics.optimalIsoBb} BB ($${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
               presets={[
                 { id: 'live_2limp_ip', label: 'Live $2/$5: 2 Limpers In Position (6.0 BB / $30)', bb: 5, limpers: 2, pos: 'IP', stack: 100, env: 'live' },
                 { id: 'live_3limp_oop', label: 'Live $1/$3: 3 Limpers From SB/BB (8.5 BB / $26)', bb: 3, limpers: 3, pos: 'OOP', stack: 100, env: 'live' },
@@ -272,7 +229,7 @@ export default function IsoCalculatorPage({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
             <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive ISO Raise Sizing &amp; Flop SPR Solver
+              Interactive ISO Raise Sizing &amp; Flop SPR Calculator
             </h2>
             <button
               type="button"
@@ -423,13 +380,13 @@ export default function IsoCalculatorPage({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Optimal ISO Raise Size
+                Standard Sizing Rule ISO Raise
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
                 {metrics.optimalIsoBb} BB (${metrics.optimalIsoDollars})
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.isIp ? 'In-Position Isolation' : 'Out-Of-Position Blind Isolation'}
+                {metrics.isoFormula}
               </div>
             </div>
 
@@ -459,13 +416,16 @@ export default function IsoCalculatorPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Recommended ISO Range Tier
+                ISO Range Guideline
               </div>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#f8fafc', marginTop: 6, lineHeight: 1.45 }}>
                 {metrics.rangeTier}
               </div>
             </div>
           </div>
+          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#94a3b8' }}>
+            {ISO_MODEL_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -477,7 +437,7 @@ export default function IsoCalculatorPage({
               title="Save This Isolation Raise Sizing Spot Free"
               description="Sync Limper Adjustments, In-Position ISO Sizings & Resulting Flop SPR Plans Across Devices."
               ctaLabel="Save ISO Spot Free"
-              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, ${metrics.safeBb} BB): Optimal ISO = ${metrics.optimalIsoBb} BB (${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
+              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, ${metrics.safeBb} BB): Standard Rule ISO = ${metrics.optimalIsoBb} BB (${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -501,10 +461,10 @@ export default function IsoCalculatorPage({
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Limper Scenario</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ISO Sizing Formula</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Sizing Rule</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Heads-Up Flop Pot</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Flop SPR (100BB)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Recommended ISO Range Tier</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Flop SPR (Stack)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>ISO Range Guideline</th>
                 </tr>
               </thead>
               <tbody>
@@ -513,7 +473,7 @@ export default function IsoCalculatorPage({
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.isoFormula}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.headsUpFlopPot}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSprAt100Bb}</td>
+                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSpr}</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.recommendedRange}</td>
                   </tr>
                 ))}
@@ -565,7 +525,7 @@ export default function IsoCalculatorPage({
               title="Pre-Flop Isolation Raise Sizing Calculator"
               canonicalUrl={canonicalUrl}
               badgeType="gto"
-              badgeLabel="Pre-Flop ISO Sizing Solver"
+              badgeLabel="Pre-Flop ISO Sizing Calculator"
               badgeValue="Limper Isolation & Flop SPR"
               summary="Interactive Pre-Flop Isolation Raise Sizing Calculator Against Live And Online Limpers With Resulting Flop SPR And Range Tiers."
               slug="iso-calculator"
@@ -591,8 +551,13 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
-    const renderToolDocumentationMarkdown = () => renderIsoCalculatorMarkdown();
-    const md = renderToolDocumentationMarkdown('iso-calculator');
+    const md = renderIsoCalculatorMarkdown({
+      limpers: query?.limpers,
+      pos: query?.pos,
+      stack: query?.stack,
+      env: query?.env,
+      bb: query?.bb,
+    });
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');

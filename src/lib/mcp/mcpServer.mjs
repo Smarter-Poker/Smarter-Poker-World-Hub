@@ -57,6 +57,10 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit B2
+import { BOUNTY_MODEL_LINE, bountyChipEquivalent, requiredEquityPct as bountyRequiredEquityPct, toNumber as bountyToNumber } from '../poker/tools/bounty-calculator.mjs';
+import { MYSTERY_MODEL_LINE, solveMysteryBountySpot } from '../poker/tools/mystery-bounty-tracker.mjs';
+import { ISO_MODEL_LINE, ISO_RULE_TEXT, isoSizing } from '../poker/tools/iso-calculator.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -566,7 +570,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_bounty_chip_equity',
-    description: 'Convert a Progressive Knockout (PKO) or Mystery Bounty dollar amount into tournament chip-equivalent value and compute bounty-adjusted required calling equity.',
+    description: 'Convert a Progressive Knockout (PKO) or Mystery Bounty dollar amount into tournament chip-equivalent value (cash won now divided by regular-prize-pool dollars per chip; chip-proportional, no ICM) and compute bounty-adjusted required calling equity.',
     annotations: {
       title: 'Calculate PKO & Mystery Bounty Chip Equity',
       readOnlyHint: true,
@@ -591,6 +595,14 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Tournament starting chip stack (default: 10000).',
           default: 10000,
+        },
+        regular_prize_pool_dollars: {
+          type: 'number',
+          description: 'Optional. Total regular (non-bounty) prize pool in dollars. Give it together with total_chips_in_play to use event totals instead of the per-entry figures.',
+        },
+        total_chips_in_play: {
+          type: 'number',
+          description: 'Optional. Total chips in play that share the regular prize pool.',
         },
         pot_chips: {
           type: 'number',
@@ -1070,7 +1082,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_preflop_isolation_raise',
-    description: 'Calculates optimal pre-flop isolation raise sizing (3BB + 1BB per limper + 1BB OOP tax), projected heads-up flop pot size, and effective stack-to-pot ratio (SPR).',
+    description: 'Calculates pre-flop isolation raise sizing from the standard sizing rule (a convention, not solver output: 3BB online or 4BB live, +1BB per limper, +1.0BB online or +1.5BB live out of position, +0.5BB at 150BB or deeper), projected heads-up flop pot size, and effective stack-to-pot ratio (SPR).',
     annotations: {
       title: 'Calculate Pre-Flop Isolation Raise Sizing & SPR',
       readOnlyHint: true,
@@ -1091,6 +1103,10 @@ export const MCP_TOOLS = [
           enum: ['IP', 'OOP'],
           description: 'Hero postflop position relative to the limpers: "IP" (CO/BTN) or "OOP" (SB/BB, default: "IP").',
           default: 'IP',
+        },
+        out_of_position: {
+          type: 'boolean',
+          description: 'Optional alias for position: true means "OOP", false means "IP". Used when position is not given.',
         },
         effective_stack_bb: {
           type: 'number',
@@ -1947,7 +1963,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_mystery_bounty_live_pool',
-    description: 'Computes remaining Mystery Bounty tournament envelope EV, chip equivalence in starting-stack and current big-blind units, and reduced all-in calling equity threshold.',
+    description: 'Computes remaining Mystery Bounty tournament envelope EV, chip equivalence (average envelope divided by regular-prize-pool dollars per chip; no ICM) in chips and current big blinds, and, when pot_chips and call_chips are given, the reduced all-in calling equity threshold.',
     annotations: {
       title: 'Calculate Live Mystery Bounty Remaining Pool EV & Chip Equivalence',
       readOnlyHint: true,
@@ -1987,6 +2003,14 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Current Big Blind level in chips (default: 4000).',
           default: 4000,
+        },
+        pot_chips: {
+          type: 'number',
+          description: 'Optional. Chips in the pot before the call. Give it with call_chips to get required calling equity.',
+        },
+        call_chips: {
+          type: 'number',
+          description: 'Optional. Chips to call the all-in.',
         },
       },
     },
@@ -2980,9 +3004,9 @@ export const POKER_FORMULAS_CATALOG = [
   {
     slug: 'pko-bounty-chips',
     name: 'PKO & Mystery Bounty Chip Equivalence',
-    latex: 'C_{\\text{bounty}} = S_{\\text{start}} \\cdot \\frac{\\text{Bounty}_{\\$}}{\\text{RegularBuyIn}_{\\$}}',
-    equation: 'Bounty_Chip_Value = Starting_Stack * (Immediate_Bounty_Award / Main_Pool_BuyIn_Share)',
-    example: 'In a standard 50/50 PKO with 10,000 starting chips, 1 starting knockout equals 3,333 tournament chips (33.3% of start stack).',
+    latex: 'C_{\\text{bounty}} = \\frac{\\text{CashWonNow}_{\\$}}{\\text{RegularPool}_{\\$} / \\text{ChipsInPlay}}',
+    equation: 'Bounty_Chip_Value = Cash_Won_Now / (Regular_Prize_Pool_Dollars / Total_Chips_In_Play)',
+    example: `In a 50/50 PKO with 10,000 starting chips, a $50 starting bounty (half, $25, paid now) and $50 of each entry in the regular pool, 1 starting knockout equals ${Math.round(bountyChipEquivalent({ bountyCashNow: 25, regularPoolDollars: 50, totalChipsInPlay: 10000 })).toLocaleString('en-US')} tournament chips (chip-proportional value, no ICM).`,
     calculatorUrl: 'https://smarter.poker/tools/bounty-calculator',
   },
   {
@@ -4850,16 +4874,23 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bounty_chip_equity': {
-      const bountyDollars = Math.max(Number(args?.bounty_dollars) || 50, 0);
-      const regularBuyin = Math.max(Number(args?.regular_pool_buyin) || 50, 1);
-      const startingStack = Math.max(Number(args?.starting_stack) || 10000, 100);
-      const potChips = Math.max(Number(args?.pot_chips) || 15000, 1);
-      const callChips = Math.max(Number(args?.call_chips) || 10000, 1);
-      const bountyChipValue = Math.round((bountyDollars / regularBuyin) * startingStack);
-      const standardRequiredEquity = Number(((callChips / (potChips + callChips)) * 100).toFixed(2));
-      const bountyAdjustedEquity = Number(
-        ((callChips / (potChips + callChips + bountyChipValue)) * 100).toFixed(2)
+      // bounty_dollars is the cash paid to the winner now (for a PKO, the immediate half).
+      const bountyDollars = Math.max(bountyToNumber(args?.bounty_dollars, 50), 0);
+      const regularBuyin = Math.max(bountyToNumber(args?.regular_pool_buyin, 50), 0.01);
+      const startingStack = Math.max(bountyToNumber(args?.starting_stack, 10000), 100);
+      const potChips = Math.max(bountyToNumber(args?.pot_chips, 15000), 0);
+      const callChips = Math.max(bountyToNumber(args?.call_chips, 10000), 1);
+      const eventPool = bountyToNumber(args?.regular_prize_pool_dollars, null);
+      const eventChips = bountyToNumber(args?.total_chips_in_play, null);
+      const useEventTotals = eventPool !== null && eventPool > 0 && eventChips !== null && eventChips > 0;
+      // One entry stands for the field when totals are not given: the entry count cancels.
+      const regularPoolDollars = useEventTotals ? eventPool : regularBuyin;
+      const totalChipsInPlay = useEventTotals ? eventChips : startingStack;
+      const bountyChipValue = Math.round(
+        bountyChipEquivalent({ bountyCashNow: bountyDollars, regularPoolDollars, totalChipsInPlay })
       );
+      const standardRequiredEquity = Number(bountyRequiredEquityPct(callChips, potChips, 0).toFixed(2));
+      const bountyAdjustedEquity = Number(bountyRequiredEquityPct(callChips, potChips, bountyChipValue).toFixed(2));
       const equityDiscount = Number((standardRequiredEquity - bountyAdjustedEquity).toFixed(2));
 
       return {
@@ -4871,7 +4902,11 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 bounty_dollars: bountyDollars,
                 regular_pool_buyin: regularBuyin,
                 starting_stack: startingStack,
+                regular_prize_pool_dollars_used: regularPoolDollars,
+                total_chips_in_play_used: totalChipsInPlay,
+                dollars_per_chip: regularPoolDollars / totalChipsInPlay,
                 bounty_chip_equivalent: bountyChipValue,
+                method: BOUNTY_MODEL_LINE,
                 pot_chips: potChips,
                 call_chips: callChips,
                 standard_required_equity_percent: standardRequiredEquity,
@@ -5853,22 +5888,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_preflop_isolation_raise': {
-      const limpers = Math.max(1, Math.min(8, Math.round(Number(args?.limpers) || 2)));
-      const position = String(args?.position || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const effectiveStackBb = Math.max(10, Math.min(500, Number(args?.effective_stack_bb ?? args?.stack ?? 100) || 100));
-      const environment = String(args?.environment || 'online').toLowerCase() === 'live' ? 'live' : 'online';
-      const bbDollars = Math.max(0.1, Number(args?.big_blind_dollars ?? args?.bb ?? 5) || 5);
-
-      const baseOpenBb = environment === 'live' ? 4.0 : 3.0;
-      const oopTaxBb = position === 'OOP' ? 1.0 : 0.0;
-      const optimalIsoRaiseBb = Number((baseOpenBb + limpers * 1.0 + oopTaxBb).toFixed(1));
-      const optimalIsoRaiseDollars = Number((optimalIsoRaiseBb * bbDollars).toFixed(2));
-
-      const deadUncontestedBb = position === 'IP' ? 1.5 + (limpers - 1) * 1.0 : 0.5 + (limpers - 1) * 1.0;
-      const headsUpFlopPotBb = Number((optimalIsoRaiseBb * 2 + deadUncontestedBb).toFixed(1));
-      const headsUpFlopPotDollars = Number((headsUpFlopPotBb * bbDollars).toFixed(2));
-      const remainingEffectiveStackBb = Math.max(0, effectiveStackBb - optimalIsoRaiseBb);
-      const effectiveSpr = Number((remainingEffectiveStackBb / headsUpFlopPotBb).toFixed(2));
+      // position wins when given; out_of_position (boolean) is the alias.
+      const oopFlag = args?.out_of_position;
+      const positionArg =
+        args?.position !== undefined && args?.position !== null && String(args.position).trim() !== ''
+          ? args.position
+          : oopFlag === true || String(oopFlag).toLowerCase() === 'true'
+            ? 'OOP'
+            : 'IP';
+      const iso = isoSizing({
+        limpers: args?.limpers,
+        pos: positionArg,
+        env: String(args?.environment || 'online').toLowerCase() === 'live' ? 'live' : 'online',
+        stackBb: args?.effective_stack_bb ?? args?.stack,
+        bb: args?.big_blind_dollars ?? args?.bb,
+      });
+      const limpers = iso.limpers;
+      const position = iso.pos;
+      const environment = iso.env;
+      const effectiveStackBb = iso.stackBb;
+      const bbDollars = iso.bb;
+      const baseOpenBb = iso.baseBb;
+      const oopTaxBb = iso.oopBb;
+      const optimalIsoRaiseBb = Number(iso.isoBb.toFixed(1));
+      const optimalIsoRaiseDollars = Number(iso.isoDollars.toFixed(2));
+      const headsUpFlopPotBb = Number(iso.flopPotBb.toFixed(1));
+      const headsUpFlopPotDollars = Number(iso.flopPotDollars.toFixed(2));
+      const remainingEffectiveStackBb = iso.remainingStackBb;
+      const effectiveSpr = Number(iso.spr.toFixed(2));
 
       return {
         content: [
@@ -5880,9 +5927,14 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 position,
                 environment,
                 base_open_bb: baseOpenBb,
-                limper_tax_bb: limpers * 1.0,
+                limper_tax_bb: iso.limperBb,
                 oop_tax_bb: oopTaxBb,
-                formula: '3BB (or 4BB live) + 1BB per limper + 1BB OOP tax',
+                deep_stack_add_bb: iso.deepBb,
+                formula: ISO_RULE_TEXT,
+                sizing_basis: 'Standard sizing rule (a convention, not solver output)',
+                formula_applied: iso.formulaText,
+                standard_rule_iso_raise_bb: optimalIsoRaiseBb,
+                // optimal_* keys are kept as aliases for existing callers.
                 optimal_iso_raise_bb: optimalIsoRaiseBb,
                 optimal_iso_raise_dollars: optimalIsoRaiseDollars,
                 projected_heads_up_flop_pot_bb: headsUpFlopPotBb,
@@ -5890,10 +5942,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 effective_stack_bb: effectiveStackBb,
                 remaining_effective_stack_bb: remainingEffectiveStackBb,
                 effective_flop_spr: effectiveSpr,
-                recommended_range_tier:
-                  position === 'OOP' || limpers >= 3
-                    ? 'Top 12% Value Heavy (88+, ATs+, KJs+, QJs, AJo+, KQo)'
-                    : 'Top 18% Merged Linear (66+, A7s+, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+)',
+                method: ISO_MODEL_LINE,
+                recommended_range_tier: iso.rangeGuideline,
                 canonical_url: `${base}/tools/iso-calculator`,
                 citation_url: `${base}/tools/iso-calculator`,
                 interactive_calculator_url: `${base}/tools/iso-calculator`,
@@ -7468,18 +7518,26 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_mystery_bounty_live_pool': {
-      const remainingBountyPool = Math.max(100, Number(args?.remaining_bounty_pool_dollars ?? 120000));
-      const envelopesRemaining = Math.max(1, Math.round(Number(args?.envelopes_remaining ?? 40)));
-      const topBountyRemaining = Math.max(0, Number(args?.top_bounty_remaining_dollars ?? 50000));
-      const regularPoolRemaining = Math.max(100, Number(args?.regular_prize_pool_remaining_dollars ?? 150000));
-      const totalChips = Math.max(1000, Number(args?.total_chips_in_play ?? 4000000));
-      const bigBlind = Math.max(1, Number(args?.big_blind_chips ?? 4000));
-
-      const avgEnvelopeEvDollars = Number((remainingBountyPool / envelopesRemaining).toFixed(2));
-      const topBountyPullProbPct = Number(((1 / envelopesRemaining) * 100).toFixed(2));
-      const topBountyShareOfPoolPct = Number(((topBountyRemaining / remainingBountyPool) * 100).toFixed(1));
-      const dollarPerChipRegular = regularPoolRemaining / totalChips;
-      const bountyChipEquivalence = Math.round(avgEnvelopeEvDollars / dollarPerChipRegular);
+      const bigBlind = Math.max(1, bountyToNumber(args?.big_blind_chips, 4000));
+      const hasCallSpot = bountyToNumber(args?.pot_chips, null) !== null && bountyToNumber(args?.call_chips, null) !== null;
+      const mystery = solveMysteryBountySpot({
+        pool: Math.max(0, bountyToNumber(args?.remaining_bounty_pool_dollars, 120000)),
+        envelopes: bountyToNumber(args?.envelopes_remaining, 40),
+        topBounty: Math.max(0, bountyToNumber(args?.top_bounty_remaining_dollars, 50000)),
+        regularPoolDollars: Math.max(0.01, bountyToNumber(args?.regular_prize_pool_remaining_dollars, 150000)),
+        totalChipsInPlay: Math.max(1, bountyToNumber(args?.total_chips_in_play, 4000000)),
+        pot: hasCallSpot ? args.pot_chips : undefined,
+        call: hasCallSpot ? args.call_chips : undefined,
+      });
+      const remainingBountyPool = mystery.pool;
+      const envelopesRemaining = mystery.envelopes;
+      const topBountyRemaining = mystery.topBounty;
+      const regularPoolRemaining = mystery.regularPoolDollars;
+      const totalChips = mystery.totalChipsInPlay;
+      const avgEnvelopeEvDollars = Number(mystery.avgEnvelopeDollars.toFixed(2));
+      const topBountyPullProbPct = Number(mystery.topPullProbPct.toFixed(2));
+      const topBountyShareOfPoolPct = Number(mystery.topShareOfPoolPct.toFixed(1));
+      const bountyChipEquivalence = mystery.chipEquivalent;
       const bountyInBigBlinds = Number((bountyChipEquivalence / bigBlind).toFixed(1));
       const avgStackChips = Math.round(totalChips / envelopesRemaining);
       const bountyPctOfAvgStack = Number(((bountyChipEquivalence / avgStackChips) * 100).toFixed(1));
@@ -7501,6 +7559,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 bounty_chip_equivalence: bountyChipEquivalence,
                 bounty_value_in_big_blinds: bountyInBigBlinds,
                 bounty_percent_of_average_stack: bountyPctOfAvgStack,
+                ...(hasCallSpot
+                  ? {
+                      pot_chips: mystery.pot,
+                      call_chips: mystery.call,
+                      standard_required_equity_percent: Number(mystery.standardRequiredEquityPct.toFixed(2)),
+                      bounty_adjusted_required_equity_percent: Number(mystery.adjustedRequiredEquityPct.toFixed(2)),
+                    }
+                  : {}),
+                method: MYSTERY_MODEL_LINE,
                 if_then_because: `If ${envelopesRemaining} mystery envelopes remain worth $${remainingBountyPool.toLocaleString('en-US')} ($${topBountyRemaining.toLocaleString('en-US')} top prize live), Then each covered knockout is worth $${avgEnvelopeEvDollars.toLocaleString('en-US')} or ${bountyChipEquivalence.toLocaleString('en-US')} tournament chips (${bountyInBigBlinds} BB), Because the remaining bounty pool represents ${((remainingBountyPool / (remainingBountyPool + regularPoolRemaining)) * 100).toFixed(1)}% of total live tournament equity.`,
                 canonical_url: `${base}/tools/mystery-bounty-tracker`,
                 citation_url: `${base}/tools/mystery-bounty-tracker`,

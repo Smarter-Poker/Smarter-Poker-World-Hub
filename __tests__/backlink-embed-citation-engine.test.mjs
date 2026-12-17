@@ -662,6 +662,9 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   });
   const isoParsed = JSON.parse(isoRes.content[0].text);
   assert.equal(isoParsed.canonical_url, 'https://smarter.poker/tools/iso-calculator');
+  // out_of_position is now read (it was ignored): 4 base + 2 limpers + 1.5 live out of position = 7.5 BB.
+  assert.equal(isoParsed.position, 'OOP');
+  assert.equal(isoParsed.optimal_iso_raise_bb, 7.5);
 
   const homeChipRes = await executeMcpTool('calculate_home_game_chip_set', {
     players: 8,

@@ -150,6 +150,8 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
+// calculator-audit B2
+import { mysteryMarkdownTableLines } from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -338,11 +340,13 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.stack = query.stack ?? query.bb ?? 12;
       normalizedQuery.pos = query.pos ?? query.position ?? 'BTN';
     } else if (slug === 'bounty-calculator' && (query.startStack !== undefined || query.startBounty !== undefined || query.targetBounty !== undefined || query.pot !== undefined || query.call !== undefined)) {
-      normalizedQuery.startStack = query.startStack ?? 10000;
+      normalizedQuery.startStack = query.startStack ?? 20000;
       normalizedQuery.startBounty = query.startBounty ?? 50;
       normalizedQuery.targetBounty = query.targetBounty ?? 100;
-      normalizedQuery.pot = query.pot ?? 12000;
-      normalizedQuery.call = query.call ?? 8000;
+      normalizedQuery.regular = query.regular;
+      normalizedQuery.nowPct = query.nowPct;
+      normalizedQuery.pot = query.pot ?? 15000;
+      normalizedQuery.call = query.call ?? 10000;
     } else if (slug === 'poker-winrate-calculator' && (query.profit !== undefined || query.bb !== undefined || query.hours !== undefined || query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)) {
       const bbVal = Number(query.bb) || 5;
       const handsVal = Number(query.hands) || 2800;
@@ -386,11 +390,12 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.package = query.package ?? 10000;
       normalizedQuery.markup = query.markup ?? 1.2;
       normalizedQuery.sold = query.sold ?? 50;
-    } else if (slug === 'iso-calculator' && (query.bb !== undefined || query.limpers !== undefined || query.pos !== undefined || query.stack !== undefined)) {
+    } else if (slug === 'iso-calculator' && (query.bb !== undefined || query.limpers !== undefined || query.pos !== undefined || query.stack !== undefined || query.env !== undefined)) {
       normalizedQuery.bb = query.bb ?? 5;
       normalizedQuery.limpers = query.limpers ?? 2;
       normalizedQuery.stack = query.stack ?? 100;
       normalizedQuery.pos = query.pos ?? 'IP';
+      normalizedQuery.env = query.env ?? 'live';
     } else if (slug === 'session-planner' && (query.stake !== undefined || query.wr !== undefined || query.hrs !== undefined)) {
       normalizedQuery.stake = query.stake ?? '2/5';
       normalizedQuery.wr = query.wr ?? 8;
@@ -432,6 +437,11 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pool = query.pool ?? 200000;
       normalizedQuery.envelopes = query.envelopes ?? query.env ?? 40;
       normalizedQuery.topBounty = query.topBounty ?? query.top ?? 50000;
+      normalizedQuery.players = query.players;
+      normalizedQuery.startChips = query.startChips;
+      normalizedQuery.fee = query.fee;
+      normalizedQuery.pot = query.pot;
+      normalizedQuery.call = query.call;
     } else if (slug === 'bubble-factor-calculator' && (query.s1 !== undefined || query.s2 !== undefined || query.hero !== undefined || query.villain !== undefined || query.bf !== undefined || query.stacks !== undefined)) {
       const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
       normalizedQuery.s1 = query.s1 ?? query.hero ?? stackParts[0] ?? 40;
@@ -1206,7 +1216,18 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderPushFoldCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/bounty-calculator') {
-    return withLiveScenario(renderBountyCalculatorMarkdown(query));
+    // The page's URL keys, mapped to the names the renderer reads.
+    return withLiveScenario(renderBountyCalculatorMarkdown({
+      startStack: query.startStack ?? query.startingStack,
+      startBounty: query.startBounty,
+      targetBounty: query.targetBounty,
+      regular: query.regular,
+      nowPct: query.nowPct,
+      pot: query.pot ?? query.potChips,
+      call: query.call ?? query.callChips,
+      bountyDollars: query.bountyDollars,
+      startingBuyInPool: query.startingBuyInPool,
+    }));
   }
   if (cleanPath === '/tools/poker-winrate-calculator') {
     return withLiveScenario(renderPokerWinrateCalculatorMarkdown(query));
@@ -1237,7 +1258,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderRakeCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/3bet-calculator') {
-    return withLiveScenario(renderThreeBetCalculatorMarkdown(query));
+    // The page's URL keys (open, callers, pos, stack); openSize and threeBetSize stay as aliases.
+    return withLiveScenario(renderThreeBetCalculatorMarkdown({
+      open: query.open ?? query.openSize,
+      callers: query.callers,
+      pos: query.pos ?? query.position,
+      stack: query.stack,
+      threeBetSize: query.threeBetSize,
+    }));
   }
   if (cleanPath === '/tools/chop-calculator') {
     return withLiveScenario(renderChopCalculatorMarkdown(query));
@@ -1255,7 +1283,13 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderStakingCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/iso-calculator') {
-    return withLiveScenario(renderIsoCalculatorMarkdown(query));
+    return withLiveScenario(renderIsoCalculatorMarkdown({
+      limpers: query.limpers,
+      pos: query.pos,
+      stack: query.stack,
+      env: query.env,
+      bb: query.bb,
+    }));
   }
   if (cleanPath === '/tools/home-game-kit') {
     return withLiveScenario(renderHomeGameKitMarkdown(query));
@@ -1484,15 +1518,9 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Live Mystery Bounty Pool Tracker on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time during Day 2 / In-The-Money Play, Computing Average Dollar EV Per Knockout (`RemainingBountyPool / EnvelopesRemaining`), Chip-Equivalent Value (`(AvgEnvelopeEV / RegularBuyInPool) * StartingStack`), Top-Chest Draw Probability (`TopPrizesLeft / EnvelopesLeft`), And Adjusted All-In Calling Equity.',
+      'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time During Day 2 / In-The-Money Play, Computing Average Dollar EV Per Knockout (`RemainingBountyPool / EnvelopesRemaining`), Chip-Equivalent Value (`AvgEnvelopeEV / (RegularPrizePoolDollars / ChipsInPlay)`), Top-Prize Draw Probability (`1 / EnvelopesLeft`), And Adjusted All-In Calling Equity (`Call / (Pot + Call + BountyChips)`).',
       '',
-      '## Mystery Bounty Envelope Pool State & Calling Discount Benchmarks (10,000 Start Stack, $500 Regular Pool)',
-      '| Remaining Pool State | Envelopes Left | Remaining Bounty Pool | Avg Envelope EV ($) | Chip-Equivalent Value | Required Equity Vs 15BB Jam |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **All Top Chests Live ($100k Grand Prize In)** | 20 Envelopes | $180,000 | $9,000 / KO | +180,000 Chips (18x Start Stack) | **11.8% Required Equity** (Call Any Two) |',
-      '| **Balanced Mid-Day 2 Pool** | 25 Envelopes | $125,000 | $5,000 / KO | +100,000 Chips (10x Start Stack) | **18.4% Required Equity** (Wide Bounty Call) |',
-      '| **Top Chests Pulled (Min-Bounties Left)** | 15 Envelopes | $15,000 | $1,000 / KO | +20,000 Chips (2x Start Stack) | **34.8% Required Equity** (Revert To ICM) |',
-      '',
+      ...mysteryMarkdownTableLines(),
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
