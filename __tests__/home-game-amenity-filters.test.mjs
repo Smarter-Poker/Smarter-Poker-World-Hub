@@ -58,8 +58,9 @@ test('the directory filters with the predicate and offers pressed chips with a c
     assert.match(src, /amenity: '', style: ''[\s\S]{0,80}Clear All Amenities And Styles/);
     assert.doesNotMatch(src, /\p{Extended_Pictographic}/u);
     // Every listing key must survive the comma-separated form.
-    const listing = fs.readFileSync(new URL('../src/components/home-games/HomeListing.jsx', import.meta.url), 'utf8');
-    const block = listing.slice(listing.indexOf('export const listingAmenities'), listing.indexOf('export default'));
+    // The keys moved to the canonical listingOptions.mjs on 2026-12-17.
+    const listing = fs.readFileSync(new URL('../src/lib/home-games/listingOptions.mjs', import.meta.url), 'utf8');
+    const block = listing.slice(listing.indexOf('export const LISTING_AMENITIES'), listing.indexOf('export const LISTING_LABELS'));
     const keys = [...block.matchAll(/\b([a-z_]+): '/g)].map(m => m[1]);
     assert.ok(keys.length >= 19, 'listing keys were read');
     for (const key of keys) assert.match(key, /^[a-z_]+$/);
