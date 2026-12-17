@@ -57,6 +57,10 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit E2
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_MODEL_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
+import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -977,7 +981,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_taxes_w2g',
-    description: 'Calculates US federal/state poker tax liability, net taxable gambling income under Schedule A (itemized session loss deduction capped at winnings) vs Schedule C (professional player business expenses + self-employment tax), and IRS $5,000 Form W-2G reporting thresholds.',
+    description: 'Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction capped at winnings) vs Schedule C (professional player business expenses + self-employment tax), and the Form W-2G tournament threshold check. Thresholds and rates are illustrative, carry no verified tax year, and must be checked against current IRS publications. Not tax advice.',
     annotations: {
       title: 'Calculate US Poker Taxes & Form W-2G Thresholds',
       readOnlyHint: true,
@@ -1016,7 +1020,7 @@ export const MCP_TOOLS = [
         },
         single_tournament_net_profit_dollars: {
           type: 'number',
-          description: 'Net profit (payout minus buy-in) from a single poker tournament to test the $5,000 IRS Form W-2G threshold (default: 6500).',
+          description: 'Net profit (payout minus buy-in) from a single poker tournament to test against the Form W-2G threshold the calculator uses (default: 6500).',
           default: 6500,
         },
       },
@@ -1451,7 +1455,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_bad_beat_jackpot_ev',
-    description: 'Computes live poker Bad Beat Jackpot (BBJ) qualifier hit probability per hand, player/table/room share dollar EV, high-hand promotion EV, and exact breakeven jackpot pool threshold.',
+    description: 'Computes live poker Bad Beat Jackpot (BBJ) qualifier frequency per dealt hand (exactly enumerated showdown ceiling: assumes every hand reaches showdown and both hole cards play, so real tables hit less often), per-seat dollar EV from the payout shares, high-hand promotion EV, and the breakeven jackpot pool from the same formula as the calculator page.',
     annotations: {
       title: 'Calculate Bad Beat Jackpot & High-Hand Promo EV',
       readOnlyHint: true,
@@ -1468,8 +1472,24 @@ export const MCP_TOOLS = [
         },
         qualifier: {
           type: 'string',
-          enum: ['quads-8s', 'quads-tens', 'quads-jacks', 'aces-full-of-tens', 'aces-full-of-kings'],
+          enum: ['quads-2s', 'quads-8s', 'quads-tens', 'quads-jacks', 'aces-full-of-tens', 'aces-full-of-kings'],
           description: 'Minimum losing hand qualifier (default "aces-full-of-tens")',
+        },
+        room_share_percent: {
+          type: 'number',
+          description: 'Percentage of jackpot shared among players at other tables in the room (default 0). The four shares are scaled down if they total more than 100.',
+        },
+        drop_frequency_percent: {
+          type: 'number',
+          description: 'Share of dealt hands that pay the promotional drop (default 85)',
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands dealt per hour at the table (default 30)',
+        },
+        observed_one_in_hands: {
+          type: 'number',
+          description: 'Optional: the room\'s own observed jackpot frequency as "1 in N dealt hands". Replaces the enumerated showdown ceiling when given.',
         },
         promo_drop_dollars: {
           type: 'number',
@@ -2177,7 +2197,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_bankroll_shot_taking_plan',
-    description: 'Computes a two-tier bankroll shot-taking plan, exact move-up trigger bankroll, mandatory move-down stop-loss threshold, and shot Risk of Ruin %.',
+    description: 'Computes a two-tier bankroll shot-taking plan: the move-down floor (bankroll minus the stop-loss budget), the probability of gaining the stick target before hitting the floor for a Brownian bankroll with the given winrate and standard deviation, base-stake rebuild hours, and Risk of Ruin %.',
     annotations: {
       title: 'Calculate Two-Tier Bankroll Shot-Taking & Stop-Loss Plan',
       readOnlyHint: true,
@@ -2210,8 +2230,27 @@ export const MCP_TOOLS = [
         },
         expected_winrate_bb100: {
           type: 'number',
-          description: 'Projected winrate at target stake in BB/100 (default: 5).',
+          description: 'Projected winrate at target stake in BB/100 (default: 5). Zero and negative values are accepted.',
           default: 5,
+        },
+        base_stake_winrate_bb100: {
+          type: 'number',
+          description: 'Winrate at the current base stake in BB/100, used for rebuild hours and base risk of ruin (default: same as expected_winrate_bb100).',
+        },
+        std_dev_bb100: {
+          type: 'number',
+          description: 'Standard deviation in BB/100 used for every probability (default: 85).',
+          default: 85,
+        },
+        stick_target_buyins: {
+          type: 'number',
+          description: 'Higher-stake buy-ins gained that count as the shot sticking (default: 5).',
+          default: 5,
+        },
+        hands_per_hour: {
+          type: 'number',
+          description: 'Hands per hour at the base stake, used for rebuild hours (default: 30).',
+          default: 30,
         },
       },
     },
@@ -5673,58 +5712,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_poker_taxes_w2g': {
-      const grossWinningSessions = Math.max(
-        0,
-        Number(args?.winning_sessions_dollars ?? args?.winningSessionsDollars ?? args?.wins ?? 48000) || 48000
-      );
-      const grossLosingSessions = Math.max(
-        0,
-        Number(args?.losing_sessions_dollars ?? args?.losingSessionsDollars ?? args?.losses ?? 22000) || 22000
-      );
-      const filingStatus =
-        String(args?.filing_status ?? args?.filingStatus ?? args?.status ?? 'recreational').toLowerCase() === 'pro'
-          ? 'pro'
-          : 'recreational';
-      const businessExpenses =
-        filingStatus === 'pro'
-          ? Math.max(0, Number(args?.business_expenses_dollars ?? args?.businessExpensesDollars ?? args?.expenses ?? 3500) || 0)
-          : 0;
-      const otherTaxableIncome = Math.max(
-        0,
-        Number(args?.other_taxable_income_dollars ?? args?.otherTaxableIncomeDollars ?? args?.income ?? 85000) || 85000
-      );
-      const singleTourneyNet = Math.max(
-        0,
-        Number(args?.single_tournament_net_profit_dollars ?? args?.singleTournamentNetProfitDollars ?? args?.tourney ?? 6500) || 6500
-      );
-
-      // Schedule A vs Schedule C comparison
-      const recDeductibleLosses = Math.min(grossWinningSessions, grossLosingSessions);
-      const recNetTaxableGamblingIncome = Math.max(0, grossWinningSessions - recDeductibleLosses);
-
-      const proDeductibleTotal = Math.min(grossWinningSessions, grossLosingSessions + businessExpenses);
-      const proNetProfit = Math.max(0, grossWinningSessions - proDeductibleTotal);
-      const proSelfEmploymentTax = Math.round(proNetProfit * 0.9235 * 0.153);
-
-      const activeNetGamblingIncome =
-        filingStatus === 'pro' ? proNetProfit : recNetTaxableGamblingIncome;
-      const combinedTaxableIncome = otherTaxableIncome + activeNetGamblingIncome;
-
-      let marginalRate = 0.24;
-      if (combinedTaxableIncome <= 11600) marginalRate = 0.10;
-      else if (combinedTaxableIncome <= 47150) marginalRate = 0.12;
-      else if (combinedTaxableIncome <= 100525) marginalRate = 0.22;
-      else if (combinedTaxableIncome <= 191950) marginalRate = 0.24;
-      else if (combinedTaxableIncome <= 243725) marginalRate = 0.32;
-      else if (combinedTaxableIncome <= 609350) marginalRate = 0.35;
-      else marginalRate = 0.37;
-
-      const estimatedFederalIncomeTax = Math.round(activeNetGamblingIncome * marginalRate);
-      const activeSeTax = filingStatus === 'pro' ? proSelfEmploymentTax : 0;
-      const totalEstimatedFederalTax = estimatedFederalIncomeTax + activeSeTax;
-
-      const w2gTriggered = singleTourneyNet > 5000;
-      const w2gBackupWithholdingDollars = w2gTriggered ? Math.round(singleTourneyNet * 0.24) : 0;
+      // All arithmetic and every (illustrative, unverified) statutory figure
+      // come from src/lib/poker/tools/poker-tax-calculator.mjs. An explicit 0
+      // is a value: estimatePokerTax only falls back when an input is absent.
+      const taxArgs = {
+        wins: args?.winning_sessions_dollars ?? args?.winningSessionsDollars ?? args?.gross_winnings ?? args?.wins,
+        losses: args?.losing_sessions_dollars ?? args?.losingSessionsDollars ?? args?.gross_losses ?? args?.losses,
+        expenses: args?.business_expenses_dollars ?? args?.businessExpensesDollars ?? args?.expenses,
+        otherIncome: args?.other_taxable_income_dollars ?? args?.otherTaxableIncomeDollars ?? args?.income,
+        tourneyNet: args?.single_tournament_net_profit_dollars ?? args?.singleTournamentNetProfitDollars ?? args?.tourney,
+      };
+      const filingStatus = normalizeTaxStatus(args?.filing_status ?? args?.filingStatus ?? args?.status);
+      const active = estimatePokerTax({ ...taxArgs, status: filingStatus });
+      const rec = estimatePokerTax({ ...taxArgs, status: 'recreational' });
+      const pro = estimatePokerTax({ ...taxArgs, status: 'pro' });
 
       return {
         content: [
@@ -5732,31 +5733,38 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
+                figures_are_illustrative: POKER_TAX_ILLUSTRATIVE_LINE,
+                figures_need_source_verification: POKER_TAX_ILLUSTRATIVE_FIGURES.needsSourceVerification,
+                tax_year: POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear,
+                method: POKER_TAX_MODEL_LINE,
                 filing_status: filingStatus,
-                gross_winning_sessions_dollars: grossWinningSessions,
-                gross_losing_sessions_dollars: grossLosingSessions,
-                business_expenses_dollars: businessExpenses,
-                other_taxable_income_dollars: otherTaxableIncome,
+                gross_winning_sessions_dollars: active.wins,
+                gross_losing_sessions_dollars: active.losses,
+                business_expenses_dollars: active.expenses,
+                other_taxable_income_dollars: active.otherIncome,
                 schedule_a_recreational: {
-                  reportable_other_income_dollars: grossWinningSessions,
-                  itemized_loss_deduction_cap_dollars: recDeductibleLosses,
-                  net_taxable_gambling_income_dollars: recNetTaxableGamblingIncome,
+                  reportable_other_income_dollars: rec.wins,
+                  itemized_loss_deduction_cap_dollars: rec.deductibleLossCap,
+                  net_taxable_gambling_income_dollars: rec.netGamblingProfit,
                   self_employment_tax_dollars: 0,
                 },
                 schedule_c_professional: {
-                  gross_receipts_dollars: grossWinningSessions,
-                  deductible_losses_and_expenses_cap_dollars: proDeductibleTotal,
-                  net_schedule_c_profit_dollars: proNetProfit,
-                  self_employment_tax_15_3_pct_dollars: proSelfEmploymentTax,
+                  gross_receipts_dollars: pro.wins,
+                  deductible_losses_and_expenses_cap_dollars: pro.deductibleLossCap,
+                  net_schedule_c_profit_dollars: pro.netGamblingProfit,
+                  self_employment_tax_15_3_pct_dollars: pro.seTaxEstimate,
+                  self_employment_tax_rate_percent_used: pro.selfEmploymentTaxRatePct,
                 },
-                estimated_marginal_federal_bracket_percent: Number((marginalRate * 100).toFixed(0)),
-                estimated_federal_income_tax_dollars: estimatedFederalIncomeTax,
-                estimated_total_federal_poker_tax_dollars: totalEstimatedFederalTax,
+                estimated_marginal_federal_bracket_percent: active.topBracketRatePct,
+                effective_federal_rate_on_poker_profit_percent: Number(active.effectiveRateOnPokerPct.toFixed(2)),
+                estimated_federal_income_tax_dollars: active.federalIncomeTaxOnPoker,
+                estimated_total_federal_poker_tax_dollars: active.totalEstimatedFederalTax,
                 form_w2g_check: {
-                  single_tournament_net_profit_dollars: singleTourneyNet,
-                  irs_w2g_threshold_dollars: 5000,
-                  triggers_form_w2g: w2gTriggered,
-                  backup_withholding_24pct_if_no_tin_dollars: w2gBackupWithholdingDollars,
+                  single_tournament_net_profit_dollars: active.tourneyNet,
+                  irs_w2g_threshold_dollars: active.w2gThresholdDollars,
+                  triggers_form_w2g: active.triggersW2G,
+                  backup_withholding_24pct_if_no_tin_dollars: active.backupWithholdingIfNoTin,
+                  backup_withholding_rate_percent_used: active.backupWithholdingRatePct,
                 },
                 canonical_url: `${base}/tools/poker-tax-calculator`,
                 citation_url: `${base}/tools/poker-tax-calculator`,
@@ -6506,40 +6514,25 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bad_beat_jackpot_ev': {
-      const jackpotPool = Math.max(1000, Number(args?.jackpot_pool_dollars ?? args?.pool) || 250000);
+      // One formula and one qualifier table for every surface:
+      // src/lib/poker/tools/promo-ev-calculator.mjs.
       const qualifierKey = String(args?.qualifier || 'aces-full-of-tens').toLowerCase();
-      const promoDrop = Math.max(0, Number(args?.promo_drop_dollars ?? 1.0));
-      const tableSharePct = Math.max(5, Math.min(80, Number(args?.table_share_percent ?? 25)));
-      const loserSharePct = Math.max(10, Math.min(80, Number(args?.loser_share_percent ?? 40)));
-      const winnerSharePct = Math.max(5, Math.min(60, Number(args?.winner_share_percent ?? 20)));
-      const playersAtTable = Math.max(4, Math.min(10, Math.round(Number(args?.players_at_table) || 9)));
-      const highHandPrize = Math.max(0, Number(args?.high_hand_prize_dollars ?? 500));
-      const activeTables = Math.max(1, Math.round(Number(args?.active_tables_in_room) || 15));
-
-      const qualifierOddsMap = {
-        'aces-full-of-tens': { label: 'Aces Full of Tens (AAA TT) or Better Beaten', hands_per_hit: 32000 },
-        'aces-full-of-kings': { label: 'Aces Full of Kings (AAA KK) or Better Beaten', hands_per_hit: 54000 },
-        'quads-8s': { label: 'Quad Eights (8888) or Better Beaten', hands_per_hit: 98000 },
-        'quads-tens': { label: 'Quad Tens (TTTT) or Better Beaten', hands_per_hit: 135000 },
-        'quads-jacks': { label: 'Quad Jacks (JJJJ) or Better Beaten', hands_per_hit: 168000 },
-      };
-      const qSpec = qualifierOddsMap[qualifierKey] || qualifierOddsMap['aces-full-of-tens'];
-      const hitProbPerHand = 1 / qSpec.hands_per_hit;
-
-      // Active share earned by a single seated player when BBJ hits at their table:
-      // (loserShare/players + winnerShare/players + tableShare/(players-2) * ((players-2)/players)) = (loserShare + winnerShare + tableShare) / players
-      const totalTableAllocatedPct = loserSharePct + winnerSharePct + tableSharePct;
-      const expectedPlayerShareWhenTableHitsDollars = Number(((jackpotPool * (totalTableAllocatedPct / 100)) / playersAtTable).toFixed(2));
-      const grossBbjEvPerHandDollars = Number((expectedPlayerShareWhenTableHitsDollars * hitProbPerHand).toFixed(4));
-      const playerDropCostPerHandDollars = Number((promoDrop / playersAtTable).toFixed(4));
-      const netBbjEvPerHandDollars = Number((grossBbjEvPerHandDollars - playerDropCostPerHandDollars).toFixed(4));
-      const netBbjEvPerHourDollars = Number((netBbjEvPerHandDollars * 28).toFixed(2));
-
-      const breakevenJackpotPoolDollars = Math.round(
-        (playerDropCostPerHandDollars / hitProbPerHand) * playersAtTable / (totalTableAllocatedPct / 100)
-      );
-
-      const highHandHourlyEvDollars = Number((highHandPrize / (activeTables * playersAtTable)).toFixed(2));
+      const r = solvePromoEv({
+        pool: args?.jackpot_pool_dollars ?? args?.jackpot_pool ?? args?.pool,
+        tier: resolveBbjTierId(qualifierKey) || 'ACES_FULL_TENS',
+        drop: args?.promo_drop_dollars ?? args?.promo_drop ?? 1,
+        tablePct: args?.table_share_percent ?? 25,
+        loserPct: args?.loser_share_percent ?? 40,
+        winnerPct: args?.winner_share_percent ?? 20,
+        roomPct: args?.room_share_percent ?? 0,
+        players: args?.players_at_table,
+        highHand: args?.high_hand_prize_dollars,
+        tables: args?.active_tables_in_room ?? 15,
+        handsPerHour: args?.hands_per_hour,
+        dropFrequencyPct: args?.drop_frequency_percent,
+        oneInHands: args?.observed_one_in_hands,
+      });
+      const netBbjOnlyPerHand = r.bbjEvPerHand - r.dropCostPerHand;
 
       return {
         content: [
@@ -6547,20 +6540,29 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                jackpot_pool_dollars: jackpotPool,
+                jackpot_pool_dollars: r.pool,
                 qualifier: qualifierKey,
-                qualifier_description: qSpec.label,
-                estimated_hands_per_jackpot_hit: qSpec.hands_per_hit,
-                loser_payout_dollars: Math.round(jackpotPool * (loserSharePct / 100)),
-                winner_payout_dollars: Math.round(jackpotPool * (winnerSharePct / 100)),
-                table_share_per_other_player_dollars: Math.round((jackpotPool * (tableSharePct / 100)) / Math.max(1, playersAtTable - 2)),
-                gross_bbj_ev_per_hand_dollars: grossBbjEvPerHandDollars,
-                player_promo_drop_cost_per_hand_dollars: playerDropCostPerHandDollars,
-                net_bbj_ev_per_hand_dollars: netBbjEvPerHandDollars,
-                net_bbj_ev_per_hour_28_hands_dollars: netBbjEvPerHourDollars,
-                breakeven_jackpot_pool_dollars: breakevenJackpotPoolDollars,
-                is_plus_ev_jackpot: jackpotPool >= breakevenJackpotPoolDollars,
-                high_hand_hourly_ev_per_seat_dollars: highHandHourlyEvDollars,
+                qualifier_tier_id: r.tierId,
+                qualifier_description: r.tierLabel,
+                estimated_hands_per_jackpot_hit: Math.round(r.oneInHands),
+                qualifier_odds_basis: r.usesRoomRate ? 'Room Rate Supplied By The Caller' : PROMO_EV_ODDS_LABEL,
+                method: PROMO_EV_MODEL_LINE,
+                payout_shares_scaled_to_100_percent: r.sharesScaled,
+                seat_share_of_pool_percent: Number(r.seatSharePct.toFixed(2)),
+                loser_payout_dollars: Math.round(r.loserPayout),
+                winner_payout_dollars: Math.round(r.winnerPayout),
+                table_share_per_other_player_dollars: Math.round(r.tableSeatPayout),
+                gross_bbj_ev_per_hand_dollars: Number(r.bbjEvPerHand.toFixed(4)),
+                player_promo_drop_cost_per_hand_dollars: Number(r.dropCostPerHand.toFixed(4)),
+                net_bbj_ev_per_hand_dollars: Number(netBbjOnlyPerHand.toFixed(4)),
+                net_bbj_ev_per_hour_28_hands_dollars: Number((netBbjOnlyPerHand * 28).toFixed(2)),
+                high_hand_ev_per_hand_dollars: Number(r.highHandEvPerHand.toFixed(4)),
+                net_promo_ev_per_hand_dollars: Number(r.netEvPerHand.toFixed(4)),
+                hands_per_hour: r.handsPerHour,
+                net_promo_ev_per_hour_dollars: Number(r.netEvPerHour.toFixed(2)),
+                breakeven_jackpot_pool_dollars: r.breakevenPool === null ? null : Math.round(r.breakevenPool),
+                is_plus_ev_jackpot: r.isPlusEv,
+                high_hand_hourly_ev_per_seat_dollars: Number(r.highHandEvPerHour.toFixed(2)),
                 canonical_url: `${base}/tools/promo-ev-calculator`,
                 citation_url: `${base}/tools/promo-ev-calculator`,
                 interactive_calculator_url: `${base}/tools/promo-ev-calculator`,
@@ -7778,17 +7780,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bankroll_shot_taking_plan': {
-      const currentBr = Math.max(500, Number(args?.current_bankroll_dollars ?? 12000));
-      const baseBuyin = Math.max(20, Number(args?.current_stake_buyin_dollars ?? 300));
-      const targetBuyin = Math.max(baseBuyin + 10, Number(args?.target_stake_buyin_dollars ?? 500));
-      const shotBullets = Math.max(1, Math.min(10, Math.round(Number(args?.shot_buyins_allocated ?? 3))));
-      const wrBb100 = Math.max(0.5, Number(args?.expected_winrate_bb100 ?? 5));
-
-      const shotBudgetDollars = shotBullets * targetBuyin;
-      const stopLossBankrollDollars = Math.max(baseBuyin * 20, currentBr - shotBudgetDollars);
-      const remainingBaseBuyinsAtStopLoss = Number((stopLossBankrollDollars / baseBuyin).toFixed(1));
-      const currentTargetBuyins = Number((currentBr / targetBuyin).toFixed(1));
-      const rorOnFullRollPct = Number((Math.exp((-2 * wrBb100 * (currentTargetBuyins * 100)) / (85 * 85)) * 100).toFixed(2));
+      // One floor, one stick formula, one rebuild formula for every surface:
+      // src/lib/poker/tools/shot-taking-calculator.mjs. Buy-ins are 100 BB.
+      const currentBr = Math.max(0, shotFiniteOr(args?.current_bankroll_dollars, 12000));
+      const baseBuyin = Math.max(1, shotFiniteOr(args?.current_stake_buyin_dollars, 300));
+      const targetBuyin = Math.max(1, shotFiniteOr(args?.target_stake_buyin_dollars, 500));
+      const shotWr = shotFiniteOr(args?.expected_winrate_bb100, 5);
+      const plan = solveShotPlan({
+        bankroll: currentBr,
+        baseBb: baseBuyin / 100,
+        shotBb: targetBuyin / 100,
+        stopLossBi: shotFiniteOr(args?.shot_buyins_allocated, 3),
+        targetBi: args?.stick_target_buyins,
+        wrShot: shotWr,
+        wrBase: shotFiniteOr(args?.base_stake_winrate_bb100, shotWr),
+        sdBb100: args?.std_dev_bb100,
+        handsPerHour: args?.hands_per_hour,
+      });
+      const shotBullets = plan.stopLossBi;
+      const shotBudgetDollars = plan.stopLossDollars;
+      const stopLossBankrollDollars = plan.moveDownFloorDollars;
+      const remainingBaseBuyinsAtStopLoss = Number(plan.baseBuyInsAtFloor.toFixed(1));
 
       return {
         content: [
@@ -7796,17 +7808,33 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
+                method: SHOT_TAKING_MODEL_LINE,
                 current_bankroll_dollars: currentBr,
                 current_stake_buyin_dollars: baseBuyin,
                 target_stake_buyin_dollars: targetBuyin,
                 shot_buyins_allocated: shotBullets,
                 shot_risk_capital_dollars: shotBudgetDollars,
+                shot_is_affordable: plan.affordable,
                 mandatory_move_down_bankroll_dollars: stopLossBankrollDollars,
                 base_stake_buyins_preserved_on_fail: remainingBaseBuyinsAtStopLoss,
-                target_stake_buyins_currently: currentTargetBuyins,
-                full_roll_risk_of_ruin_at_target_percent: rorOnFullRollPct,
-                shot_readiness: remainingBaseBuyinsAtStopLoss >= 25 ? 'APPROVED (25+ Base Buy-Ins Preserved After Shot)' : 'CAUTIOUS (<25 Base Buy-Ins Left If Shot Fails)',
-                if_then_because: `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then your hard move-down stop-loss is $${stopLossBankrollDollars.toLocaleString('en-US')}, Because dropping back down after losing $${shotBudgetDollars.toLocaleString('en-US')} preserves ${remainingBaseBuyinsAtStopLoss} full buy-ins at your proven $${baseBuyin} base stake.`,
+                target_stake_buyins_currently: Number(plan.shotBuyInsNow.toFixed(1)),
+                std_dev_bb100: plan.sdBb100,
+                shot_stake_winrate_bb100: plan.wrShot,
+                base_stake_winrate_bb100: plan.wrBase,
+                stick_target_buyins: plan.targetBi,
+                stick_probability_percent: Number((plan.stickProbability * 100).toFixed(2)),
+                ruin_through_failed_shot_percent_lower_bound: Number((plan.ruinThroughFailedShot * 100).toFixed(4)),
+                hands_per_hour: plan.handsPerHour,
+                base_stake_rebuild_hours: plan.rebuildHours === null ? null : Number(plan.rebuildHours.toFixed(1)),
+                full_roll_risk_of_ruin_at_target_percent: Number((plan.fullRollRiskOfRuinAtShot * 100).toFixed(2)),
+                shot_readiness: !plan.affordable
+                  ? 'NOT AFFORDABLE (Stop-Loss Is The Whole Bankroll Or More)'
+                  : remainingBaseBuyinsAtStopLoss >= 25
+                    ? 'APPROVED BY RULE OF THUMB (25+ Base Buy-Ins Preserved After Shot)'
+                    : 'CAUTIOUS BY RULE OF THUMB (<25 Base Buy-Ins Left If Shot Fails)',
+                if_then_because: plan.affordable
+                  ? `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then your hard move-down stop-loss is $${stopLossBankrollDollars.toLocaleString('en-US')}, Because dropping back down after losing $${shotBudgetDollars.toLocaleString('en-US')} preserves ${remainingBaseBuyinsAtStopLoss} full buy-ins at your $${baseBuyin} base stake.`
+                  : `If taking a ${shotBullets}-buy-in shot at $${targetBuyin} buy-in with a $${currentBr.toLocaleString('en-US')} bankroll, Then there is no move-down floor, Because the $${shotBudgetDollars.toLocaleString('en-US')} stop-loss is the whole bankroll or more.`,
                 canonical_url: `${base}/tools/shot-taking-calculator`,
                 citation_url: `${base}/tools/shot-taking-calculator`,
                 interactive_calculator_url: `${base}/tools/shot-taking-calculator`,

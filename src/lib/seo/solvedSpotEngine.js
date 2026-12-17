@@ -18,6 +18,10 @@
 
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit E2
+import { estimatePokerTax } from '../poker/tools/poker-tax-calculator.mjs';
+import { formatOneIn, formatPromoMoney, formatSignedDollars, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+import { formatProbabilityPct, formatRebuildHours, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -152,7 +156,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'poker-tax-calculator',
     badge: 'IRS FORM W-2G & TAX',
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'IRC Section 165(d) Loss Deductions, $5,000 W-2G Withholding & Schedule C Math',
+    subtitle: 'IRC Section 165(d) Loss Deductions, Form W-2G Threshold & Schedule C Math (Illustrative Figures)',
     statLabel: 'TAX ESTIMATOR',
     statValue: 'IRC SEC 165(D)',
   },
@@ -160,7 +164,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'poker-tax-calculator',
     badge: 'IRS FORM W-2G & TAX',
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'IRC Section 165(d) Loss Deductions, $5,000 W-2G Withholding & Schedule C Math',
+    subtitle: 'IRC Section 165(d) Loss Deductions, Form W-2G Threshold & Schedule C Math (Illustrative Figures)',
     statLabel: 'TAX ESTIMATOR',
     statValue: 'IRC SEC 165(D)',
   },
@@ -288,7 +292,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'promo-ev-calculator',
     badge: 'BAD BEAT JACKPOT EV',
     title: 'Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator',
-    subtitle: 'Exact Breakeven Jackpot Pool Thresholds & Hourly Promo Drop Rebate Value',
+    subtitle: 'Breakeven Jackpot Pools From Enumerated Qualifier Odds & Hourly Promo Drop Value',
     statLabel: 'PROMO ECONOMICS',
     statValue: 'BBJ BREAKEVEN POOL',
   },
@@ -544,9 +548,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'shot-taking-calculator',
     badge: 'SHOT-TAKING PLANNER',
     title: '2-Tier Bankroll Shot-Taking & Move-Down Stop-Loss Planner',
-    subtitle: 'Mandatory Move-Down Trigger Floors, Blended Risk Of Ruin & Base-Stake Rebuild Hours',
+    subtitle: 'Mandatory Move-Down Floors, Stick Probability & Base-Stake Rebuild Hours',
     statLabel: 'SHOT PLANNER',
-    statValue: 'STOP-LOSS & ROR',
+    statValue: 'STOP-LOSS & STICK ODDS',
   },
   'warmup-cooldown-routine': {
     tool: 'warmup-cooldown-routine',
@@ -794,19 +798,35 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const wins = clampNum(q.wins, 0, 100000000, null);
     const losses = clampNum(q.losses, 0, 100000000, null);
     if (wins !== null && losses !== null) {
-      const status = String(q.status || 'recreational').toLowerCase() === 'pro' ? 'pro' : 'recreational';
-      const expenses = status === 'pro' ? clampNum(q.expenses, 0, 10000000, 0) : 0;
-      const tourney = clampNum(q.tourney, 0, 100000000, 0);
-      const deductible = Math.min(wins, losses + expenses);
-      const netProfit = Math.max(0, wins - deductible);
-      const w2g = tourney > 5000;
+      // All arithmetic and every (illustrative, unverified) statutory figure
+      // come from src/lib/poker/tools/poker-tax-calculator.mjs.
+      const income = clampNum(q.income, 0, 100000000, null);
+      const r = estimatePokerTax({
+        wins,
+        losses,
+        status: q.status,
+        expenses: clampNum(q.expenses, 0, 10000000, 0),
+        otherIncome: income ?? 0,
+        tourneyNet: clampNum(q.tourney, 0, 100000000, 0),
+      });
+      const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+      const w2gText = r.triggersW2G
+        ? `Form W-2G Flagged Above ${usd(r.w2gThresholdDollars)} Tournament Net`
+        : `At Or Below ${usd(r.w2gThresholdDollars)} Form W-2G Threshold`;
       return {
         hasValidatedSpot: true,
         tool: 'poker-tax-calculator',
-        statLabel: `SOLVED POKER TAX (${status.toUpperCase()} FILING)`,
-        statValue: `$${Math.round(netProfit).toLocaleString('en-US')} Net (${w2g ? 'W-2G Required' : 'No W-2G'})`,
-        summaryText: `IRC Sec 165(d) Tax Summary ($${Math.round(wins).toLocaleString('en-US')} Gross Wins, $${Math.round(losses).toLocaleString('en-US')} Losses): $${Math.round(netProfit).toLocaleString('en-US')} Net Taxable Gambling Income (${w2g ? 'Form W-2G Triggered On >$5,000 Tournament Net' : 'Below $5,000 Form W-2G Threshold'}).`,
-        normalizedQuery: { wins: Math.round(wins), losses: Math.round(losses), status, tourney: Math.round(tourney) },
+        statLabel: `POKER TAX ESTIMATE (${r.status.toUpperCase()} FILING)`,
+        statValue: `${usd(r.netGamblingProfit)} Net (${r.triggersW2G ? 'W-2G Flagged' : 'No W-2G'})`,
+        summaryText: `IRC Sec 165(d) Tax Summary (${usd(r.wins)} Gross Wins, ${usd(r.losses)} Losses): ${usd(r.netGamblingProfit)} Net Taxable Gambling Income, About ${usd(r.totalEstimatedFederalTax)} Federal Tax Added On Top Of ${usd(r.otherIncome)} Other Income (${w2gText}). Illustrative Figures, Verify Against Current IRS Publications, Not Tax Advice.`,
+        normalizedQuery: {
+          wins: Math.round(r.wins),
+          losses: Math.round(r.losses),
+          status: r.status,
+          expenses: Math.round(r.expenses),
+          income: Math.round(r.otherIncome),
+          tourney: Math.round(r.tourneyNet),
+        },
       };
     }
   }
@@ -1102,18 +1122,41 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'promo-ev-calculator' || key === 'promo-ev') {
     const pool = clampNum(q.pool, 5000, 10000000, null);
     if (pool !== null) {
-      const qual = String(q.qual || 'quad_8s').toLowerCase();
-      const drop = clampNum(q.drop, 0, 10, 2);
-      const oddsHands = qual === 'quad_deuces' ? 32000 : qual === 'quad_10s' ? 68000 : qual === 'aces_full_kings' ? 18500 : 48000;
-      const breakevenPool = Math.round(oddsHands * drop * 1.45);
-      const evPerHand = +((pool * 0.7) / oddsHands - drop * 0.11).toFixed(2);
+      // One formula and one qualifier table for every surface:
+      // src/lib/poker/tools/promo-ev-calculator.mjs. The page writes `tier`;
+      // `qual` is the older key and still accepted.
+      const r = solvePromoEv({
+        pool,
+        tier: resolveBbjTierId(q.tier ?? q.qual) || 'QUAD_8S',
+        drop: clampNum(q.drop, 0, 10, 2),
+        highHand: clampNum(q.hh, 0, 1000000, 0),
+        tables: clampNum(q.tables, 1, 500, 12),
+        players: clampNum(q.players, 2, 10, 9),
+        loserPct: clampNum(q.loser, 0, 100, 45),
+        winnerPct: clampNum(q.winner, 0, 100, 25),
+        tablePct: clampNum(q.table, 0, 100, 15),
+        roomPct: clampNum(q.room, 0, 100, 15),
+      });
+      const be = r.breakevenPool === null ? 'None' : formatPromoMoney(r.breakevenPool);
       return {
         hasValidatedSpot: true,
         tool: 'promo-ev-calculator',
-        statLabel: `SOLVED BBJ PROMO EV ($${Math.round(pool).toLocaleString('en-US')} POOL, $${drop} DROP)`,
-        statValue: `${evPerHand >= 0 ? '+EV' : '-EV'} ($${evPerHand}/Hand • BE $${breakevenPool.toLocaleString('en-US')})`,
-        summaryText: `Bad Beat Jackpot Pool $${Math.round(pool).toLocaleString('en-US')} (${qual}, $${drop}/Hand Drop): Breakeven Pool $${breakevenPool.toLocaleString('en-US')}, Net Jackpot EV ${evPerHand >= 0 ? '+' : ''}$${evPerHand}/Hand.`,
-        normalizedQuery: { pool: Math.round(pool), qual, drop },
+        statLabel: `BBJ PROMO EV (${formatPromoMoney(r.pool).toUpperCase()} POOL, $${r.drop} DROP)`,
+        statValue: `${r.isPlusEv ? '+EV' : '-EV'} (${formatSignedDollars(r.netEvPerHand, 3)}/Hand • BE ${be})`,
+        summaryText: `Bad Beat Jackpot Pool ${formatPromoMoney(r.pool)} (${r.tierLabel}, ${r.players}-Handed, $${r.drop} Drop On ${r.dropFrequencyPct}% Of Hands, $${Math.round(r.highHand)}/Hr High Hand): Breakeven Pool ${be}, Net Promo EV ${formatSignedDollars(r.netEvPerHand, 3)}/Hand. Qualifier ${formatOneIn(r.oneInHands)} Hands Is An Enumerated Showdown Ceiling; Real Tables Hit Less Often Because Hands Fold.`,
+        normalizedQuery: {
+          pool: Math.round(r.pool),
+          tier: r.tierId,
+          qual: r.tierId,
+          drop: r.drop,
+          hh: Math.round(r.highHand),
+          tables: r.tables,
+          players: r.players,
+          loser: +r.loserPct.toFixed(2),
+          winner: +r.winnerPct.toFixed(2),
+          table: +r.tablePct.toFixed(2),
+          room: +r.roomPct.toFixed(2),
+        },
       };
     }
   }
@@ -1685,21 +1728,40 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const bankroll = clampNum(q.bankroll, 200, 10000000, null);
     const shotBb = clampNum(q.shotBb, 0.5, 10000, null);
     if (bankroll !== null && shotBb !== null) {
-      const baseBb = clampNum(q.baseBb, 0.25, shotBb, Math.max(1, Math.round(shotBb / 2)));
-      const stopLossBi = Math.round(clampNum(q.stopLossBi, 1, 20, 3));
-      const wrBase = clampNum(q.wrBase, 0.5, 40, 8);
-      const wrShot = clampNum(q.wrShot, 0.5, 40, 5);
-      const shotBuyIn = shotBb * 100;
-      const stopLossDollars = stopLossBi * shotBuyIn;
-      const moveDownFloor = Math.max(0, bankroll - stopLossDollars);
-      const rebuildHours = Math.ceil(stopLossDollars / Math.max(1, (wrBase / 100) * 30 * baseBb));
+      // One floor, one stick formula, one rebuild formula for every surface:
+      // src/lib/poker/tools/shot-taking-calculator.mjs.
+      const plan = solveShotPlan({
+        bankroll,
+        shotBb,
+        baseBb: clampNum(q.baseBb, 0.01, shotBb, shotBb / 2),
+        stopLossBi: clampNum(q.stopLossBi, 0.5, 50, 3),
+        targetBi: clampNum(q.targetBi, 0.5, 200, null),
+        wrBase: clampNum(q.wrBase, -50, 100, 8),
+        wrShot: clampNum(q.wrShot, -50, 100, 5),
+        sdBb100: clampNum(q.sd, 10, 500, null),
+        handsPerHour: clampNum(q.hph, 1, 2000, null),
+      });
+      const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+      const floorText = plan.affordable ? `${usd(plan.moveDownFloorDollars)} Floor` : 'Not Affordable';
       return {
         hasValidatedSpot: true,
         tool: 'shot-taking-calculator',
-        statLabel: `SOLVED SHOT PLAN ($${Math.round(bankroll).toLocaleString('en-US')} BR -> $${shotBb} BB SHOT)`,
-        statValue: `Stop-Loss ${stopLossBi} BI ($${Math.round(moveDownFloor).toLocaleString('en-US')} Floor)`,
-        summaryText: `2-Tier Shot-Taking Plan ($${Math.round(bankroll).toLocaleString('en-US')} Bankroll, Base $${baseBb} BB -> Shot $${shotBb} BB, ${stopLossBi} Buy-In Stop-Loss): Move-Down Trigger At $${Math.round(moveDownFloor).toLocaleString('en-US')} (${rebuildHours} Base-Stake Rebuild Hours).`,
-        normalizedQuery: { bankroll: Math.round(bankroll), baseBb, shotBb, stopLossBi, wrBase, wrShot },
+        statLabel: `SHOT PLAN (${usd(plan.bankroll)} BR -> $${plan.shotBb} BB SHOT)`,
+        statValue: `Stop-Loss ${plan.stopLossBi} BI (${floorText})`,
+        summaryText: plan.affordable
+          ? `2-Tier Shot-Taking Plan (${usd(plan.bankroll)} Bankroll, Base $${plan.baseBb} BB -> Shot $${plan.shotBb} BB, ${plan.stopLossBi} Buy-In Stop-Loss): Move Down At ${usd(plan.moveDownFloorDollars)}; ${formatProbabilityPct(plan.stickProbability)}% To Gain ${plan.targetBi} Shot Buy-Ins Before The Floor At ${plan.wrShot} BB/100 And ${plan.sdBb100} SD; Rebuild ${formatRebuildHours(plan.rebuildHours)} At ${plan.wrBase} BB/100 And ${plan.handsPerHour} Hands/Hr.`
+          : `2-Tier Shot-Taking Plan (${usd(plan.bankroll)} Bankroll, Shot $${plan.shotBb} BB, ${plan.stopLossBi} Buy-In Stop-Loss): The ${usd(plan.stopLossDollars)} Stop-Loss Is The Whole Bankroll Or More, So No Move-Down Floor Remains.`,
+        normalizedQuery: {
+          bankroll: Math.round(plan.bankroll),
+          baseBb: plan.baseBb,
+          shotBb: plan.shotBb,
+          stopLossBi: plan.stopLossBi,
+          wrBase: plan.wrBase,
+          wrShot: plan.wrShot,
+          sd: plan.sdBb100,
+          hph: plan.handsPerHour,
+          targetBi: plan.targetBi,
+        },
       };
     }
   }

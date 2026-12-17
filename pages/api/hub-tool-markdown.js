@@ -150,6 +150,8 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
+// calculator-audit E2
+import { SHOT_TAKING_MODEL_LINE, formatProbabilityPct as formatShotProbabilityPct, formatRebuildHours as formatShotRebuildHours, shotReferenceRows } from '../../src/lib/poker/tools/shot-taking-calculator.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -382,6 +384,10 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.wins = query.wins ?? 85000;
       normalizedQuery.losses = query.losses ?? 40000;
       normalizedQuery.status = query.status ?? 'recreational';
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.expenses = query.expenses;
+      normalizedQuery.income = query.income;
+      normalizedQuery.tourney = query.tourney;
     } else if (slug === 'staking-calculator' && (query.package !== undefined || query.markup !== undefined || query.sold !== undefined)) {
       normalizedQuery.package = query.package ?? 10000;
       normalizedQuery.markup = query.markup ?? 1.2;
@@ -407,6 +413,15 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'promo-ev-calculator' && (query.pool !== undefined || query.drop !== undefined)) {
       normalizedQuery.pool = query.pool ?? 150000;
       normalizedQuery.drop = query.drop ?? 2;
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.tier = query.tier ?? query.qual;
+      normalizedQuery.hh = query.hh;
+      normalizedQuery.tables = query.tables;
+      normalizedQuery.players = query.players;
+      normalizedQuery.loser = query.loser;
+      normalizedQuery.winner = query.winner;
+      normalizedQuery.table = query.table;
+      normalizedQuery.room = query.room;
     } else if (slug === 'poker-trip-planner' && (query.days !== undefined || query.flight !== undefined || query.hotel !== undefined || query.food !== undefined || query.buyins !== undefined)) {
       normalizedQuery.days = query.days ?? 7;
       normalizedQuery.buyins = query.buyins ?? 10000;
@@ -469,6 +484,12 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.shotBb = rawShot >= 50 ? rawShot / 100 : rawShot;
       normalizedQuery.baseBb = rawBase >= 50 ? rawBase / 100 : rawBase;
       normalizedQuery.stopLossBi = query.stopLossBi ?? query.bullets ?? 3;
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.wrBase = query.wrBase;
+      normalizedQuery.wrShot = query.wrShot;
+      normalizedQuery.sd = query.sd;
+      normalizedQuery.hph = query.hph;
+      normalizedQuery.targetBi = query.targetBi;
     } else if (slug === 'warmup-cooldown-routine' && (query.focusScore !== undefined || query.focus !== undefined || query.tiltScore !== undefined || query.tilt !== undefined || query.sleep !== undefined || query.duration !== undefined)) {
       normalizedQuery.focusScore = query.focusScore ?? query.focus ?? query.sleep ?? 9;
       normalizedQuery.tiltScore = query.tiltScore ?? query.tilt ?? 2;
@@ -1249,7 +1270,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderOutsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/poker-tax-calculator') {
-    return withLiveScenario(renderPokerTaxCalculatorMarkdown(query));
+    // Map the page's URL keys to the names the renderer destructures.
+    return withLiveScenario(renderPokerTaxCalculatorMarkdown({
+      wins: query.wins,
+      losses: query.losses,
+      status: query.status,
+      expenses: query.expenses,
+      otherIncome: query.income,
+      tourneyNet: query.tourney,
+    }));
   }
   if (cleanPath === '/tools/staking-calculator') {
     return withLiveScenario(renderStakingCalculatorMarkdown(query));
@@ -1290,7 +1319,19 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     }));
   }
   if (cleanPath === '/tools/promo-ev-calculator') {
-    return withLiveScenario(renderPromoEvCalculatorMarkdown(query));
+    // Map the page's URL keys to the names the renderer destructures.
+    return withLiveScenario(renderPromoEvCalculatorMarkdown({
+      jackpotPool: query.pool,
+      qualifier: query.tier ?? query.qual,
+      loserPct: query.loser,
+      winnerPct: query.winner,
+      tablePct: query.table,
+      roomPct: query.room,
+      playersAtTable: query.players,
+      promoDrop: query.drop,
+      highHandPrize: query.hh,
+      activeTables: query.tables,
+    }));
   }
   if (
     cleanPath === '/tools/who-wins-calculator' ||
@@ -1622,15 +1663,18 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Bankroll Shot-Taking & Move-Up Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Builds A Disciplined Two-Tier Bankroll Shot-Taking Ladder For Players Moving Up In Cash Game Or Tournament Stakes, Computing Exact Shot Budget In Higher-Stake Buy-Ins, Hard Drop-Down Stop-Loss Bankroll Floor, Remaining Base-Stake Buy-Ins After A Failed Shot, And Combined Brownian Risk Of Ruin.',
+      'Builds A Disciplined Two-Tier Bankroll Shot-Taking Plan For Players Moving Up In Cash Game Stakes: The Shot Budget In Higher-Stake Buy-Ins, The Move-Down Bankroll Floor (Bankroll Minus The Stop-Loss), Base-Stake Buy-Ins Left After A Failed Shot, The Probability Of Gaining The Stick Target Before Hitting The Floor, And Base-Stake Rebuild Hours.',
       '',
-      '## Standard Live & Online Cash Game Shot-Taking Ladder Blueprints',
-      '| Stake Move-Up Transition | Starting Total Bankroll | Shot Allocation (Buy-Ins) | Hard Drop-Down Floor | Remaining Base Cushion If Shot Fails |',
-      '| :--- | :--- | :--- | :--- | :--- |',
-      '| **$1/$2 ($200) -> $1/$3 ($300)** | $7,500 | 3 Shot Buy-Ins ($900) | $6,600 Floor | 33.0 Buy-Ins At $1/$2 (<1% Combined RoR) |',
-      '| **$1/$3 ($300) -> $2/$5 ($500)** | $12,000 | 3 Shot Buy-Ins ($1,500) | $10,500 Floor | 35.0 Buy-Ins At $1/$3 (<1% Combined RoR) |',
-      '| **$2/$5 ($500) -> $5/$10 ($1,000)** | $25,000 | 4 Shot Buy-Ins ($4,000) | $21,000 Floor | 42.0 Buy-Ins At $2/$5 (<1% Combined RoR) |',
-      '| **NL100 ($100) -> NL200 ($200 Online)** | $6,000 | 5 Shot Buy-Ins ($1,000) | $5,000 Floor | 50.0 Buy-Ins At NL100 (<1% Combined RoR) |',
+      `- ${SHOT_TAKING_MODEL_LINE}`,
+      '',
+      '## Example Shot Plans Solved By The Calculator',
+      '| Stake Move-Up | Bankroll | Shot Allocation | Move-Down Floor | Base Cushion If Shot Fails | Stick Probability (+5 Shot Buy-Ins, 85 SD) | Rebuild Time If Shot Fails |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+      // Generated: every cell is solved by the shared shot-taking module.
+      ...shotReferenceRows().map(({ scenario, plan }) => {
+        const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+        return `| **${scenario.label}** | ${usd(plan.bankroll)} | ${plan.stopLossBi} Shot Buy-Ins (${usd(plan.stopLossDollars)}) | ${usd(plan.moveDownFloorDollars)} | ${plan.baseBuyInsAtFloor.toFixed(1)} Base Buy-Ins | ${formatShotProbabilityPct(plan.stickProbability)}% At ${plan.wrShot} BB/100 | ${formatShotRebuildHours(plan.rebuildHours)} At ${plan.wrBase} BB/100, ${plan.handsPerHour} Hands/Hr |`;
+      }),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

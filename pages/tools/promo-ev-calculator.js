@@ -2,10 +2,13 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  BAD BEAT JACKPOT (BBJ) & HIGH-HAND PROMOTION EV CALCULATOR (/tools/promo-ev-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Computes Exact Probability Per Hand of Hitting Qualifier, Expected Value ($EV)
- * Per Hand From BBJ + High-Hand Promo, Net Promo EV Per Hand & Per Hour After
- * $1/$2 Promo Drop, and Breakeven Jackpot Pool Threshold Where Sitting at the
- * Table Turns +EV.
+ * Qualifier Frequency (Enumerated Showdown Ceiling), Expected Value Per Hand
+ * From BBJ + High-Hand Promo, Net Promo EV Per Hand & Per Hour After The
+ * Promo Drop, and The Breakeven Jackpot Pool.
+ *
+ * Every number on this page comes from src/lib/poker/tools/promo-ev-calculator.mjs
+ * (qualifier counts from the generated bbjQualifierOdds.data.mjs). Do not add
+ * a formula or a typed-in odds figure here.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -27,60 +30,67 @@ import { renderPromoEvCalculatorMarkdown } from '../../src/lib/seo/markdownInges
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import {
+  BBJ_QUALIFIER_TIERS,
+  PROMO_EV_DEFAULTS,
+  PROMO_EV_MODEL_LINE,
+  PROMO_EV_ODDS_LABEL,
+  PROMO_EV_PAGE_TIER_IDS,
+  describePromoEv,
+  finiteOr,
+  formatOneIn,
+  formatPromoMoney,
+  promoEvBenchmarkRows,
+  resolveBbjTierId,
+  solvePromoEv,
+} from '../../src/lib/poker/tools/promo-ev-calculator.mjs';
 
-const QUALIFIER_TIERS = [
-  { id: 'ACES_FULL_TENS', label: 'Aces Full Of Tens+ Beaten', oneInHands: 11500 },
-  { id: 'QUAD_2S', label: 'Quad 2s+ Beaten', oneInHands: 32000 },
-  { id: 'QUAD_8S', label: 'Quad 8s+ Beaten', oneInHands: 68000 },
-  { id: 'QUAD_TENS', label: 'Quad Tens+ Beaten', oneInHands: 125000 },
-];
+// The four tiers this page offers, read from the one shared qualifier table.
+const QUALIFIER_TIERS = PROMO_EV_PAGE_TIER_IDS.map((id) => BBJ_QUALIFIER_TIERS.find((t) => t.id === id));
 
-const PROMO_BENCHMARK_TABLE = [
-  {
-    qualifier: 'Aces Full Of Tens+ Beaten',
-    hitOdds: '1 In 11,500 Hands (~380 Table Hrs)',
-    breakevenPool1Drop: '$41,400 Pool',
-    breakevenPool2Drop: '$82,800 Pool',
-    strategicNote: 'See Cheap Flops With Pocket Pairs And Broadway Aces; Never Overfold Quads Draws',
-  },
-  {
-    qualifier: 'Quad 2s+ Beaten',
-    hitOdds: '1 In 32,000 Hands (~1,060 Table Hrs)',
-    breakevenPool1Drop: '$115,200 Pool',
-    breakevenPool2Drop: '$230,400 Pool',
-    strategicNote: 'Set-Mine All 13 Pocket Pairs In Multiway Pots When Pool Exceeds $150,000',
-  },
-  {
-    qualifier: 'Quad 8s+ Beaten',
-    hitOdds: '1 In 68,000 Hands (~2,260 Table Hrs)',
-    breakevenPool1Drop: '$244,800 Pool',
-    breakevenPool2Drop: '$489,600 Pool',
-    strategicNote: 'Prioritize 88+ And Suited Straight-Flush Connectors; Table Share Drives Steady EV',
-  },
-  {
-    qualifier: 'Quad Tens+ Beaten',
-    hitOdds: '1 In 125,000 Hands (~4,160 Table Hrs)',
-    breakevenPool1Drop: '$450,000 Pool',
-    breakevenPool2Drop: '$900,000 Pool',
-    strategicNote: 'Strict High-Threshold Jackpot; Only Chase When Mega Pool Tops $500,000+',
-  },
-];
+// Strategy wording only: no odds or dollar figures live here.
+const TIER_STRATEGY_NOTES = {
+  ACES_FULL_TENS: 'Pocket Pairs And Ace-High Broadway Hands Are The Hands That Can Qualify; Both Hole Cards Must Play',
+  QUAD_2S: 'Only Pocket Pairs And Suited Straight-Flush Hands Can Qualify; Any Pocket Pair Counts',
+  QUAD_8S: 'Only 88+ And Suited Straight-Flush Hands Can Lose The Jackpot Hand',
+  QUAD_TENS: 'Only TT+ And Suited Straight-Flush Hands Can Lose The Jackpot Hand; The Rarest Tier',
+};
+
+// Generated: every odds and breakeven cell is solved by the shared module
+// (9-handed, default payout shares, no high-hand prize).
+const PROMO_BENCHMARK_TABLE = promoEvBenchmarkRows({ players: 9 }).map((row) => ({
+  tierId: row.tierId,
+  qualifier: row.label,
+  hitOdds: `${formatOneIn(row.oneInHands)} Hands (About ${Math.round(row.tableHoursPerHit).toLocaleString('en-US')} Table Hrs)`,
+  breakevenPool1Drop: `${formatPromoMoney(row.breakevenPool1Drop)} Pool`,
+  breakevenPool2Drop: `${formatPromoMoney(row.breakevenPool2Drop)} Pool`,
+  strategicNote: TIER_STRATEGY_NOTES[row.tierId],
+}));
+const benchmarkFor = (tierId) => PROMO_BENCHMARK_TABLE.find((r) => r.tierId === tierId);
+const QUAD_8S_NINE_HANDED = solvePromoEv({ tier: 'QUAD_8S', players: 9 });
+const DROP_COST_1 = solvePromoEv({ drop: 1, players: 9 });
+const DROP_COST_2 = solvePromoEv({ drop: 2, players: 9 });
 
 const PROMO_EV_FAQS = [
   {
     question: 'How Do You Calculate Expected Value ($EV) From A Casino Bad Beat Jackpot?',
     answer:
-      'In A 9-Handed Game Where Your Table Triggers The Bad Beat Jackpot, You Have A 1/9 Chance Of Being The Qualifying Loser, A 1/9 Chance Of Being The Winner, And A 7/9 Chance Of Earning A Table Share. Multiply The Total Table Payout By (1/9) And Divide By The Qualifier Odds (Such As 1 In 68,000 Hands For Quad 8s) Plus Any Room-Wide Share From Other Tables.',
+      `In A 9-Handed Game Where Your Table Triggers The Bad Beat Jackpot, You Have A 1/9 Chance Of Being The Qualifying Loser, A 1/9 Chance Of Being The Winner, And A 7/9 Chance Of Earning A Table Share. Multiply The Jackpot Pool By The Total Payout Shares, Divide By 9 Players, And Multiply By The Qualifier Frequency (At Most ${formatOneIn(QUAD_8S_NINE_HANDED.oneInHands)} Dealt Hands For Quad 8s Beaten 9-Handed, If Every Hand Reached Showdown). The Room Share Is Counted Because Other Tables Hit At The Same Rate.`,
   },
   {
     question: 'Does The $1 Or $2 Promotional Drop Apply To Every Hand You Sit At The Table?',
     answer:
-      'No. You Only Pay The Promotional Drop When You Actually Win A Qualifying Pot. At A 9-Handed Table Where 85% Of Hands Reach A Flop Drop, An Average Player Wins Roughly 11.1% Of Dealt Hands, Meaning Your Personal Cost Is About $0.10 To $0.22 Per Dealt Hand ($3.00 To $6.50 Per Hour).',
+      `No. You Only Pay The Promotional Drop When You Actually Win A Qualifying Pot. This Calculator Assumes ${PROMO_EV_DEFAULTS.dropFrequencyPct}% Of Dealt Hands Pay The Drop And That Each Of 9 Players Wins An Equal Share Of Them, So Your Personal Cost Is About $${DROP_COST_1.dropCostPerHand.toFixed(2)} To $${DROP_COST_2.dropCostPerHand.toFixed(2)} Per Dealt Hand ($${(DROP_COST_1.dropCostPerHand * PROMO_EV_DEFAULTS.handsPerHour).toFixed(2)} To $${(DROP_COST_2.dropCostPerHand * PROMO_EV_DEFAULTS.handsPerHour).toFixed(2)} Per Hour At ${PROMO_EV_DEFAULTS.handsPerHour} Hands Per Hour).`,
   },
   {
     question: 'What Are The Mandatory Rules To Qualify For A Casino Bad Beat Jackpot?',
     answer:
-      'Nearly Every US Card Room Requires Both The Winning And Losing Hands To Use Both Hole Cards (Pocket Pair Required For Quads), A Minimum Pot Size ($15 To $30), At Least 4 Or 5 Players Dealt In, And Zero Verbal Discussion Of The Jackpot During The Hand.',
+      'Rules Vary By Card Room. Most Require Both The Winning And Losing Hands To Use Both Hole Cards (Pocket Pair Required For Quads), A Minimum Pot Size, A Minimum Number Of Players Dealt In, And No Discussion Of The Jackpot During The Hand. Check The Posted Rules Of Your Room.',
+  },
+  {
+    question: 'Where Do The Qualifier Odds On This Page Come From?',
+    answer:
+      'They Are Counted, Not Estimated: Every One Of The 2,598,960 Possible Boards Is Walked And Every Pair Of Hands That Forms A Qualifying Bad Beat With Both Hole Cards Playing Is Counted. The Result Assumes Every Dealt Hand Reaches Showdown, So It Is A Ceiling. Real Tables Hit Less Often Because Players Fold.',
   },
 ];
 
@@ -125,90 +135,64 @@ function PromoEvCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.pool !== undefined) setJackpotPool(Math.max(10000, Number(q.pool) || 250000));
-    if (q.tier && QUALIFIER_TIERS.some((t) => t.id === q.tier)) setQualifier(String(q.tier));
-    if (q.loser !== undefined) setLoserPct(Math.max(20, Math.min(70, Number(q.loser) || 45)));
-    if (q.winner !== undefined) setWinnerPct(Math.max(10, Math.min(40, Number(q.winner) || 25)));
-    if (q.table !== undefined) setTablePct(Math.max(5, Math.min(40, Number(q.table) || 15)));
-    if (q.room !== undefined) setRoomPct(Math.max(0, Math.min(40, Number(q.room) || 15)));
+    // Zero is a value: a $0 high hand or a 0% room share must survive a shared link.
+    if (q.pool !== undefined) setJackpotPool(Math.max(0, finiteOr(q.pool, PROMO_EV_DEFAULTS.pool)));
+    const tierFromUrl = resolveBbjTierId(q.tier ?? q.qual);
+    if (tierFromUrl && PROMO_EV_PAGE_TIER_IDS.includes(tierFromUrl)) setQualifier(tierFromUrl);
+    if (q.loser !== undefined) setLoserPct(Math.max(0, Math.min(100, finiteOr(q.loser, PROMO_EV_DEFAULTS.loserPct))));
+    if (q.winner !== undefined) setWinnerPct(Math.max(0, Math.min(100, finiteOr(q.winner, PROMO_EV_DEFAULTS.winnerPct))));
+    if (q.table !== undefined) setTablePct(Math.max(0, Math.min(100, finiteOr(q.table, PROMO_EV_DEFAULTS.tablePct))));
+    if (q.room !== undefined) setRoomPct(Math.max(0, Math.min(100, finiteOr(q.room, PROMO_EV_DEFAULTS.roomPct))));
     if (q.players !== undefined) setPlayersAtTable(Number(q.players) === 8 ? 8 : 9);
-    if (q.drop !== undefined) setPromoDrop(Math.max(0, Math.min(5, Number(q.drop) || 2)));
-    if (q.hh !== undefined) setHighHandPrize(Math.max(0, Number(q.hh) || 500));
-    if (q.tables !== undefined) setActiveTables(Math.max(1, Math.min(100, Number(q.tables) || 12)));
+    if (q.drop !== undefined) setPromoDrop(Math.max(0, finiteOr(q.drop, PROMO_EV_DEFAULTS.drop)));
+    if (q.hh !== undefined) setHighHandPrize(Math.max(0, finiteOr(q.hh, PROMO_EV_DEFAULTS.highHand)));
+    if (q.tables !== undefined) setActiveTables(Math.max(1, Math.min(500, finiteOr(q.tables, PROMO_EV_DEFAULTS.tables))));
   }, [router.isReady, router.query]);
 
+  // Every input restored above is written back under the same key.
   useSolvedSpotUrlSync({
     pool: jackpotPool,
-    qual: qualifier,
+    tier: qualifier,
     loser: loserPct,
     winner: winnerPct,
     table: tablePct,
+    room: roomPct,
+    players: playersAtTable,
     drop: promoDrop,
     hh: highHandPrize,
+    tables: activeTables,
   });
 
   const metrics = useMemo(() => {
-    const safePool = Math.max(10000, Number(jackpotPool) || 250000);
-    const tierObj = QUALIFIER_TIERS.find((t) => t.id === qualifier) || QUALIFIER_TIERS[2];
-    const safeLoser = Math.max(10, Number(loserPct) || 45);
-    const safeWinner = Math.max(5, Number(winnerPct) || 25);
-    const safeTable = Math.max(0, Number(tablePct) || 15);
-    const safeRoom = Math.max(0, Number(roomPct) || 15);
-    const safePlayers = Number(playersAtTable) === 8 ? 8 : 9;
-    const safeDrop = Math.max(0, Number(promoDrop) || 2);
-    const safeHh = Math.max(0, Number(highHandPrize) || 500);
-    const safeTables = Math.max(1, Number(activeTables) || 12);
-
-    const probPerHand = 1 / tierObj.oneInHands;
-    const totalTableCapturePct = (safeLoser + safeWinner + safeTable + safeRoom) / 100;
-
-    // EV per hand played at your table (including room-wide share from other tables hitting)
-    const evPerPlayerWhenTableHits = (safePool * totalTableCapturePct) / safePlayers;
-    const bbjEvPerHand = evPerPlayerWhenTableHits * probPerHand;
-
-    // High-Hand EV per hand (assuming 30 hands/hr across safeTables * safePlayers active seats)
-    const handsPerHour = 30;
-    const totalPlayersInRoom = safeTables * safePlayers;
-    const hhEvPerHour = totalPlayersInRoom > 0 ? safeHh / totalPlayersInRoom : 0;
-    const hhEvPerHand = hhEvPerHour / handsPerHour;
-
-    // Personal promo drop cost per hand (assuming 85% of hands drop promo and Hero wins 1/safePlayers of pots)
-    const dropCostPerHand = (safeDrop * 0.85) / safePlayers;
-    const grossPromoEvHand = bbjEvPerHand + hhEvPerHand;
-    const netPromoEvHand = grossPromoEvHand - dropCostPerHand;
-    const netPromoEvHour = netPromoEvHand * handsPerHour;
-
-    // Breakeven Jackpot Pool Threshold (where BBJ + High Hand = Drop Cost)
-    const remainingCostAfterHh = Math.max(0, dropCostPerHand - hhEvPerHand);
-    const breakevenPool =
-      probPerHand * totalTableCapturePct > 0
-        ? Math.round((remainingCostAfterHh * safePlayers) / (probPerHand * totalTableCapturePct))
-        : 0;
-
+    // An empty box is zero here, not the default scenario.
+    const r = solvePromoEv({
+      pool: finiteOr(jackpotPool, 0),
+      tier: qualifier,
+      loserPct: finiteOr(loserPct, 0),
+      winnerPct: finiteOr(winnerPct, 0),
+      tablePct: finiteOr(tablePct, 0),
+      roomPct: finiteOr(roomPct, 0),
+      players: playersAtTable,
+      drop: finiteOr(promoDrop, 0),
+      highHand: finiteOr(highHandPrize, 0),
+      tables: finiteOr(activeTables, 1),
+    });
     return {
-      safePool,
-      tierObj,
-      safeLoser,
-      safeWinner,
-      safeTable,
-      safeRoom,
-      safePlayers,
-      safeDrop,
-      safeHh,
-      safeTables,
-      probPct: (probPerHand * 100).toFixed(5),
-      bbjEvPerHand: bbjEvPerHand.toFixed(2),
-      hhEvPerHand: hhEvPerHand.toFixed(2),
-      grossPromoEvHand: grossPromoEvHand.toFixed(2),
-      dropCostPerHand: dropCostPerHand.toFixed(2),
-      netPromoEvHand: netPromoEvHand.toFixed(2),
-      netPromoEvHour: netPromoEvHour.toFixed(2),
-      breakevenPool,
-      loserPayout: Math.round((safePool * safeLoser) / 100),
-      winnerPayout: Math.round((safePool * safeWinner) / 100),
-      tableSeatPayout: Math.round((safePool * (safeTable / 100)) / Math.max(1, safePlayers - 2)),
+      ...r,
+      safePool: r.pool,
+      tierObj: { id: r.tierId, label: r.tierLabel },
+      safeLoser: +r.loserPct.toFixed(2),
+      safeWinner: +r.winnerPct.toFixed(2),
+      safeTable: +r.tablePct.toFixed(2),
+      safeRoom: +r.roomPct.toFixed(2),
+      safePlayers: r.players,
+      safeDrop: r.drop,
+      safeHh: r.highHand,
+      safeTables: r.tables,
     };
   }, [jackpotPool, qualifier, loserPct, winnerPct, tablePct, roomPct, playersAtTable, promoDrop, highHandPrize, activeTables]);
+
+  const promoSummaryText = describePromoEv(metrics);
 
   const handleCopyScenarioLink = () => {
     if (typeof window === 'undefined' || !navigator?.clipboard) return;
@@ -222,7 +206,7 @@ function PromoEvCalculatorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator';
   const pageDesc =
-    'Calculate Exact Qualifier Hit Odds, Per-Hand And Hourly Expected Value ($EV) From Bad Beat Jackpots And High-Hand Promotions, And The Breakeven Jackpot Pool Threshold.';
+    'Calculate Enumerated Qualifier Hit Odds (Showdown Ceiling), Per-Hand And Hourly Expected Value ($EV) From Bad Beat Jackpots And High-Hand Promotions, And The Breakeven Jackpot Pool.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -304,12 +288,12 @@ function PromoEvCalculatorPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier (Approximately <strong>$42,000 For Aces Full Of Tens</strong>, <strong>$115,000 For Quad 2s</strong>, And <strong>$245,000 For Quad 8s</strong> Under A Standard Promo Drop).
+              <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier. With A $1 Drop, 9 Players, No High Hand And Every Hand Reaching Showdown, That Is At Least <strong>{benchmarkFor('ACES_FULL_TENS').breakevenPool1Drop} For Aces Full Of Tens</strong>, <strong>{benchmarkFor('QUAD_2S').breakevenPool1Drop} For Quad 2s</strong>, And <strong>{benchmarkFor('QUAD_8S').breakevenPool1Drop} For Quad 8s</strong>. Real Rooms Need More, Because Hands Fold.
             </p>
             <CalculatorShareAndPresets
               toolTitle="Bad Beat Jackpot And High-Hand EV Calculator"
               toolPath={canonicalPath}
-              summaryText={`BBJ Pool $${metrics.safePool.toLocaleString('en-US')} (${metrics.tierObj.label}): Net Promo EV = $${metrics.netPromoEvHour}/Hr | Breakeven Pool = $${metrics.breakevenPool.toLocaleString('en-US')}`}
+              summaryText={promoSummaryText}
               presets={[
                 { id: 'quad_2s_180k', label: '$180,000 BBJ (Quad 2s+ Beaten) + $500/Hr High Hand', pool: 180000, tier: 'QUAD_2S', hh: 500 },
                 { id: 'aces_full_65k', label: '$65,000 BBJ (Aces Full Of Tens+) + $300/Hr High Hand', pool: 65000, tier: 'ACES_FULL_TENS', hh: 300 },
@@ -474,10 +458,10 @@ function PromoEvCalculatorPage({
                 Qualifier Hit Probability
               </div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                1 In {metrics.tierObj.oneInHands.toLocaleString('en-US')}
+                {formatOneIn(metrics.oneInHands)}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.probPct}% Per Dealt Hand
+                Showdown Ceiling, {metrics.players}-Handed: Every Hand Sees The River, Both Hole Cards Play
               </div>
             </div>
 
@@ -486,22 +470,22 @@ function PromoEvCalculatorPage({
                 Gross Promo EV Per Hand
               </div>
               <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                +${metrics.grossPromoEvHand} / Hand
+                +${metrics.grossEvPerHand.toFixed(3)} / Hand
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                BBJ +${metrics.bbjEvPerHand} | High-Hand +${metrics.hhEvPerHand}
+                BBJ +${metrics.bbjEvPerHand.toFixed(3)} | High-Hand +${metrics.highHandEvPerHand.toFixed(3)}
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: Number(metrics.netPromoEvHour) >= 0 ? '1px solid #34d399' : '1px solid #f87171' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: metrics.netEvPerHour >= 0 ? '1px solid #34d399' : '1px solid #f87171' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Net Promo EV (After Drop)
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: Number(metrics.netPromoEvHour) >= 0 ? '#34d399' : '#f87171', marginTop: 4 }}>
-                {Number(metrics.netPromoEvHour) >= 0 ? '+' : ''}${metrics.netPromoEvHour} / Hr
+              <div style={{ fontSize: 24, fontWeight: 800, color: metrics.netEvPerHour >= 0 ? '#34d399' : '#f87171', marginTop: 4 }}>
+                {metrics.netEvPerHour >= 0 ? '+' : '-'}${Math.abs(metrics.netEvPerHour).toFixed(2)} / Hr
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {Number(metrics.netPromoEvHand) >= 0 ? '+' : ''}${metrics.netPromoEvHand}/Hand (Drop Cost -${metrics.dropCostPerHand})
+                {metrics.netEvPerHand >= 0 ? '+' : '-'}${Math.abs(metrics.netEvPerHand).toFixed(3)}/Hand (Drop Cost -${metrics.dropCostPerHand.toFixed(3)}, {metrics.handsPerHour} Hands/Hr)
               </div>
             </div>
 
@@ -510,13 +494,22 @@ function PromoEvCalculatorPage({
                 Breakeven Jackpot Pool Threshold
               </div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                ${metrics.breakevenPool.toLocaleString('en-US')}
+                {metrics.breakevenPool === null ? 'None' : formatPromoMoney(metrics.breakevenPool)}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Loser: ${metrics.loserPayout.toLocaleString('en-US')} | Table Seat: ${metrics.tableSeatPayout.toLocaleString('en-US')}
+                Loser: {formatPromoMoney(metrics.loserPayout)} | Table Seat: {formatPromoMoney(metrics.tableSeatPayout)}
               </div>
             </div>
           </div>
+
+          {metrics.sharesScaled && (
+            <p style={{ fontSize: 12, lineHeight: 1.6, color: '#f87171', margin: '14px 0 0 0' }}>
+              Payout Shares Totalled {metrics.enteredSharePct.toFixed(0)}%. A Jackpot Cannot Pay Out More Than 100% Of The Pool, So The Shares Were Scaled Down To 100%.
+            </p>
+          )}
+          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '14px 0 0 0' }}>
+            {PROMO_EV_MODEL_LINE} Qualifier Odds: {PROMO_EV_ODDS_LABEL}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -528,7 +521,7 @@ function PromoEvCalculatorPage({
               title="Save This Jackpot & High-Hand Promo EV Spot Free"
               description="Store Jackpot Drop Break-Even Thresholds & Hourly Promotional EV Estimates In Your Free Account."
               ctaLabel="Save Promo EV Free"
-              summaryText={`BBJ Pool ${metrics.safePool.toLocaleString('en-US')} (${metrics.tierObj.label}): Net Promo EV = ${metrics.netPromoEvHour}/Hr | Breakeven Pool = ${metrics.breakevenPool.toLocaleString('en-US')}`}
+              summaryText={promoSummaryText}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -547,15 +540,15 @@ function PromoEvCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exact Qualifier Hit Frequencies And Breakeven Jackpot Pool Thresholds Across Common US Card Room Rules
+                Enumerated Qualifier Frequencies And Breakeven Jackpot Pools (9 Players, Default Payout Shares, No High Hand). {PROMO_EV_ODDS_LABEL}
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Qualifier Tier</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>9-Handed Hit Odds</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>9-Handed Hit Odds (Showdown Ceiling)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Breakeven ($1 Drop)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Breakeven ($2 Drop)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Strategic Adjustment</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Which Hands Can Qualify</th>
                 </tr>
               </thead>
               <tbody>
@@ -642,9 +635,15 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
+    // Map every URL key the page writes to the name the renderer destructures.
     const md = renderPromoEvCalculatorMarkdown({
       jackpotPool: query?.pool,
-      qualifier: query?.tier,
+      qualifier: query?.tier ?? query?.qual,
+      loserPct: query?.loser,
+      winnerPct: query?.winner,
+      tablePct: query?.table,
+      roomPct: query?.room,
+      playersAtTable: query?.players,
       promoDrop: query?.drop,
       highHandPrize: query?.hh,
       activeTables: query?.tables,

@@ -2,10 +2,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  US POKER TAX & FORM W-2G CALCULATOR (/tools/poker-tax-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Interactive US Federal and State Poker Tax Estimator covering IRS Form W-2G
- * $5,000 net tournament triggers, 24% federal backup withholding, Recreational
+ * Interactive US Federal Poker Tax Estimator (no state calculation) covering
+ * the Form W-2G net tournament threshold, backup withholding, Recreational
  * (Schedule A Itemized) vs Professional Gambler (Schedule C) deductions, and
  * IRS Revenue Procedure 77-29 session log compliance.
+ *
+ * All arithmetic and every statutory figure live in
+ * src/lib/poker/tools/poker-tax-calculator.mjs. The figures there are flagged
+ * needsSourceVerification: never type a threshold or rate into this page.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -25,6 +29,21 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerTaxCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  POKER_TAX_DEFAULTS,
+  POKER_TAX_ILLUSTRATIVE_FIGURES,
+  POKER_TAX_ILLUSTRATIVE_LINE,
+  POKER_TAX_MODEL_LINE,
+  estimatePokerTax,
+  finiteOr,
+  normalizeTaxStatus,
+  taxYearLabel,
+} from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
+
+const W2G_THRESHOLD_TEXT = `$${POKER_TAX_ILLUSTRATIVE_FIGURES.w2gTournamentNetThresholdDollars.toLocaleString('en-US')}`;
+const BACKUP_WITHHOLDING_TEXT = `${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.backupWithholdingRate * 100)}%`;
+const SE_RATE_TEXT = `${+(POKER_TAX_ILLUSTRATIVE_FIGURES.selfEmploymentTaxRate * 100).toFixed(1)}%`;
+const nonNegative = (value, fallback) => Math.max(0, finiteOr(value, fallback));
 
 const SESSION_LOG_CHECKLIST = [
   {
@@ -58,29 +77,19 @@ const POKER_TAX_FAQS = [
   {
     question: 'When Does A Casino Issue IRS Form W-2G For A Poker Tournament?',
     answer:
-      'Under Internal Revenue Service Rules For Poker Tournaments, A Casino Or Card Room Must Issue Form W-2G Whenever Your Net Tournament Winnings (Gross Payout Minus The Exact Tournament Buy-In And Entry Fee) Exceed $5,000. Cash Games And Table Games Without A 300-To-1 Odds Payout Ratio Generally Do Not Trigger Automatic W-2G Forms, Though All Winnings Remain Taxable.',
+      `This Calculator Uses A Net Tournament Winnings Threshold (Gross Payout Minus The Tournament Buy-In And Entry Fee) Of ${W2G_THRESHOLD_TEXT} For Form W-2G. Cash Games Generally Do Not Trigger Automatic W-2G Forms, Though All Winnings Remain Taxable. ${POKER_TAX_ILLUSTRATIVE_LINE}`,
   },
   {
     question: 'What Is The Difference Between Filing Taxes As A Recreational Vs Professional Poker Player?',
     answer:
-      'Recreational Players Must Report 100% Of Gross Winning Sessions On Schedule 1 (Form 1040) And Can Only Deduct Gross Losing Sessions If They Itemize Deductions On Schedule A (Forfeiting The Standard Deduction). Professional Gamblers Filing On Schedule C May Net Winning And Losing Sessions Directly And Deduct Ordinary Business Expenses (Travel, Coaching, Solvers), But Must Pay 15.3% Self-Employment Tax On Net Profit.',
+      `Recreational Players Report Gross Winning Sessions On Schedule 1 (Form 1040) And Can Only Deduct Gross Losing Sessions If They Itemize Deductions On Schedule A (Forfeiting The Standard Deduction, Which This Calculator Does Not Model). Professional Gamblers Filing On Schedule C May Net Winning And Losing Sessions Directly And Deduct Ordinary Business Expenses (Travel, Coaching, Solvers), But Pay Self-Employment Tax On Net Profit (This Calculator Uses ${SE_RATE_TEXT}). ${POKER_TAX_ILLUSTRATIVE_LINE}`,
   },
   {
     question: 'Can Gambling Losses Exceed Gambling Winnings On A US Tax Return?',
     answer:
-      'No. Under IRC Section 165(d), Deductible Gambling Losses (Plus Deductible Business Expenses For Schedule C Professional Gamblers Following The Tax Cuts And Jobs Act Amendments) Are Strictly Capped At The Total Amount Of Gross Gambling Winnings Reported For That Tax Year.',
+      `No. This Calculator Caps Deductible Gambling Losses (Plus Business Expenses For Schedule C Professional Gamblers) At ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductionCapShareOfWinnings * 100)}% Of Gross Gambling Winnings For The Year, Following IRC Section 165(d) As The Page Was Written. ${POKER_TAX_ILLUSTRATIVE_LINE}`,
   },
 ];
-
-function estimateFederalBracketRate(taxableIncome) {
-  if (taxableIncome <= 11600) return 0.10;
-  if (taxableIncome <= 47150) return 0.12;
-  if (taxableIncome <= 100525) return 0.22;
-  if (taxableIncome <= 191950) return 0.24;
-  if (taxableIncome <= 243725) return 0.32;
-  if (taxableIncome <= 609350) return 0.35;
-  return 0.37;
-}
 
 export default function PokerTaxCalculatorPage({
   initialWinSessions = 48000,
@@ -102,14 +111,12 @@ export default function PokerTaxCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.wins !== undefined) setWinSessions(Math.max(0, Number(q.wins) || 0));
-    if (q.losses !== undefined) setLossSessions(Math.max(0, Number(q.losses) || 0));
-    if (q.status !== undefined) {
-      setFilingStatus(String(q.status).toLowerCase() === 'pro' ? 'pro' : 'recreational');
-    }
-    if (q.expenses !== undefined) setBusinessExpenses(Math.max(0, Number(q.expenses) || 0));
-    if (q.income !== undefined) setOtherIncome(Math.max(0, Number(q.income) || 0));
-    if (q.tourney !== undefined) setSingleTournamentNet(Math.max(0, Number(q.tourney) || 0));
+    if (q.wins !== undefined) setWinSessions(nonNegative(q.wins, POKER_TAX_DEFAULTS.wins));
+    if (q.losses !== undefined) setLossSessions(nonNegative(q.losses, POKER_TAX_DEFAULTS.losses));
+    if (q.status !== undefined) setFilingStatus(normalizeTaxStatus(q.status));
+    if (q.expenses !== undefined) setBusinessExpenses(nonNegative(q.expenses, POKER_TAX_DEFAULTS.expenses));
+    if (q.income !== undefined) setOtherIncome(nonNegative(q.income, POKER_TAX_DEFAULTS.otherIncome));
+    if (q.tourney !== undefined) setSingleTournamentNet(nonNegative(q.tourney, POKER_TAX_DEFAULTS.tourneyNet));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync(
@@ -125,48 +132,26 @@ export default function PokerTaxCalculatorPage({
   );
 
   const taxMetrics = useMemo(() => {
-    const safeWins = Math.max(0, Number(winSessions) || 0);
-    const safeLosses = Math.max(0, Number(lossSessions) || 0);
-    const isPro = filingStatus === 'pro';
-    const safeExpenses = isPro ? Math.max(0, Number(businessExpenses) || 0) : 0;
-    const safeOtherIncome = Math.max(0, Number(otherIncome) || 0);
-    const safeTourneyNet = Math.max(0, Number(singleTournamentNet) || 0);
-
-    // IRC Sec 165(d): Losses + Expenses cannot exceed Gross Winnings
-    const deductibleLossCap = Math.min(safeWins, safeLosses + safeExpenses);
-    const netGamblingProfit = Math.max(0, safeWins - deductibleLossCap);
-    const unallowedExcessLoss = Math.max(0, safeLosses + safeExpenses - safeWins);
-
-    const combinedTaxableIncome = safeOtherIncome + netGamblingProfit;
-    const marginalRate = estimateFederalBracketRate(combinedTaxableIncome);
-
-    // Pro gamblers pay ~15.3% SE tax (on 92.35% of net profit up to Social Security cap)
-    const seTaxEstimate = isPro ? Math.round(netGamblingProfit * 0.9235 * 0.153) : 0;
-    const federalIncomeTaxOnPoker = Math.round(netGamblingProfit * marginalRate);
-    const totalEstimatedFederalTax = federalIncomeTaxOnPoker + seTaxEstimate;
-
-    // Form W-2G trigger check: net poker tournament profit > $5,000
-    const triggersW2G = safeTourneyNet > 5000;
-    const backupWithholdingIfNoTin = triggersW2G ? Math.round(safeTourneyNet * 0.24) : 0;
-
+    // An empty box is zero dollars here, not the default scenario.
+    const r = estimatePokerTax({
+      wins: nonNegative(winSessions, 0),
+      losses: nonNegative(lossSessions, 0),
+      status: filingStatus,
+      expenses: nonNegative(businessExpenses, 0),
+      otherIncome: nonNegative(otherIncome, 0),
+      tourneyNet: nonNegative(singleTournamentNet, 0),
+    });
     return {
-      safeWins,
-      safeLosses,
-      isPro,
-      safeExpenses,
-      safeOtherIncome,
-      safeTourneyNet,
-      deductibleLossCap,
-      netGamblingProfit,
-      unallowedExcessLoss,
-      marginalRatePct: (marginalRate * 100).toFixed(0),
-      federalIncomeTaxOnPoker,
-      seTaxEstimate,
-      totalEstimatedFederalTax,
-      triggersW2G,
-      backupWithholdingIfNoTin,
+      ...r,
+      safeWins: r.wins,
+      safeLosses: r.losses,
+      safeExpenses: r.expenses,
+      safeOtherIncome: r.otherIncome,
+      safeTourneyNet: r.tourneyNet,
     };
   }, [winSessions, lossSessions, filingStatus, businessExpenses, otherIncome, singleTournamentNet]);
+
+  const taxSummaryText = `Net Taxable Poker Profit: $${taxMetrics.netGamblingProfit.toLocaleString('en-US')} | Estimated Federal Tax Added By Poker: $${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')} (Top Bracket Reached ${taxMetrics.topBracketRatePct}%, Illustrative Figures, ${taxYearLabel()}) | W-2G Threshold Crossed: ${taxMetrics.triggersW2G ? 'Yes' : 'No'}`;
 
   const handleCopyScenarioLink = () => {
     if (typeof window === 'undefined' || !navigator?.clipboard) return;
@@ -179,7 +164,7 @@ export default function PokerTaxCalculatorPage({
   const canonicalPath = '/tools/poker-tax-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageDesc =
-    'Estimate US Federal And State Poker Taxes, IRS Form W-2G Reporting Thresholds, And Recreational Vs Professional Net Session Tax Deductions.';
+    'Estimate US Federal Poker Taxes, IRS Form W-2G Reporting Thresholds, And Recreational Vs Professional Net Session Tax Deductions. Illustrative Figures, No State Tax.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -208,7 +193,7 @@ export default function PokerTaxCalculatorPage({
           },
           {
             name: 'Check Single Tournament Net Score For Form W-2G Reporting',
-            text: 'Verify Whether Any Tournament Score Exceeds The $5,000 Net Threshold And Review Your Estimated Marginal Tax.',
+            text: `Check Whether Any Tournament Score Exceeds The ${W2G_THRESHOLD_TEXT} Net Threshold This Calculator Uses And Review The Estimated Federal Tax Your Poker Profit Adds.`,
           },
         ],
       },
@@ -221,7 +206,7 @@ export default function PokerTaxCalculatorPage({
     <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SEOHead
         title="US Poker Tax & Form W-2G Calculator"
-        description="Estimate US Federal And State Poker Taxes, IRS Form W-2G Reporting Thresholds, And Recreational Vs Professional Net Session Tax Deductions."
+        description={pageDesc}
         canonical="/tools/poker-tax-calculator"
         jsonLd={schema}
       />
@@ -244,12 +229,12 @@ export default function PokerTaxCalculatorPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 18px 0' }}>
-              <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165D, Poker Players Must Report <strong>100% Of Gross Winning Sessions Separately From Gross Losing Sessions</strong>, And Deductible Losses Cannot Exceed Gross Gambling Winnings. Casinos Issue <strong>IRS Form W-2G</strong> Whenever A Single Poker Tournament Payout Exceeds <strong>$5,000 Net Of Buy-In</strong>.
+              <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165D, Poker Players Must Report <strong>100% Of Gross Winning Sessions Separately From Gross Losing Sessions</strong>, And Deductible Losses Cannot Exceed Gross Gambling Winnings. This Calculator Flags <strong>IRS Form W-2G</strong> When A Single Poker Tournament Payout Exceeds <strong>{W2G_THRESHOLD_TEXT} Net Of Buy-In</strong>. {POKER_TAX_ILLUSTRATIVE_LINE}
             </p>
             <CalculatorShareAndPresets
               toolTitle="US Poker Tax And Form W-2G Calculator"
               toolPath={canonicalPath}
-              summaryText={`Net Taxable Poker Profit: $${taxMetrics.netGamblingProfit.toLocaleString('en-US')} | Estimated Federal Tax: $${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')} (${taxMetrics.marginalRatePct}% Bracket) | W-2G Trigger: ${taxMetrics.triggersW2G ? 'Yes' : 'No'}`}
+              summaryText={taxSummaryText}
               presets={[
                 { id: 'rec_side_hustle', label: 'Recreational Side Grinder ($48K Wins / $22K Losses)', wins: 48000, losses: 22000, status: 'recreational', expenses: 0, income: 85000, tourney: 6500 },
                 { id: 'pro_schedule_c', label: 'Schedule C Full-Time Pro ($120K Wins / $55K Losses)', wins: 120000, losses: 55000, status: 'pro', expenses: 12000, income: 0, tourney: 18500 },
@@ -279,7 +264,7 @@ export default function PokerTaxCalculatorPage({
             marginBottom: 28,
           }}
         >
-          <strong>Educational Tax Disclaimer:</strong> This Calculator Provides Mathematical Estimates Based On Public IRS Form W-2G And IRC Section 165D Guidelines For Educational Planning Only. It Does Not Constitute Legal Or Certified Public Accountant (CPA) Tax Advice. Always Consult A Qualified Gaming Tax Professional Before Filing.
+          <strong>Educational Tax Disclaimer:</strong> {POKER_TAX_ILLUSTRATIVE_LINE} The Brackets, Thresholds And Rates Used Here Carry No Verified Tax Year ({taxYearLabel()}) Or Filing Status. This Calculator Provides Mathematical Estimates For Educational Planning Only. It Does Not Constitute Legal Or Certified Public Accountant (CPA) Tax Advice. Always Consult A Qualified Gaming Tax Professional Before Filing.
         </div>
 
         {/* Interactive Tax Estimator */}
@@ -478,14 +463,15 @@ export default function PokerTaxCalculatorPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Estimated Federal Marginal Tax
+                Estimated Federal Tax Added By Poker
               </div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                ${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')} ({taxMetrics.marginalRatePct}% Bracket)
+                ${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+                Income Tax ${taxMetrics.federalIncomeTaxOnPoker.toLocaleString('en-US')} ({taxMetrics.effectiveRateOnPokerPct.toFixed(1)}% Of Poker Profit, Top Bracket Reached {taxMetrics.topBracketRatePct}%).{' '}
                 {taxMetrics.isPro
-                  ? `Includes $${taxMetrics.seTaxEstimate.toLocaleString('en-US')} Schedule C SE Tax`
+                  ? `Plus $${taxMetrics.seTaxEstimate.toLocaleString('en-US')} Schedule C SE Tax (No Wage Base Cap Applied)`
                   : 'Requires Itemizing Losses On Schedule A'}
               </div>
             </div>
@@ -502,10 +488,10 @@ export default function PokerTaxCalculatorPage({
                   marginTop: 4,
                 }}
               >
-                {taxMetrics.triggersW2G ? 'W-2G Triggered (> $5,000)' : 'Below $5,000 W-2G Threshold'}
+                {taxMetrics.triggersW2G ? `Above ${W2G_THRESHOLD_TEXT} W-2G Threshold` : `At Or Below ${W2G_THRESHOLD_TEXT} W-2G Threshold`}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                24% Backup Withholding Risk: ${taxMetrics.backupWithholdingIfNoTin.toLocaleString('en-US')}
+                {BACKUP_WITHHOLDING_TEXT} Backup Withholding Risk: ${taxMetrics.backupWithholdingIfNoTin.toLocaleString('en-US')}
               </div>
             </div>
 
@@ -521,6 +507,10 @@ export default function PokerTaxCalculatorPage({
               </div>
             </div>
           </div>
+
+          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '14px 0 0 0' }}>
+            {POKER_TAX_MODEL_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -532,7 +522,7 @@ export default function PokerTaxCalculatorPage({
               title="Save This Poker Tax & W-2G Estimate Free"
               description="Keep Net Gambling Profit Estimates, Federal Bracket Projections & Session Logs Synced Free."
               ctaLabel="Save Tax Estimate Free"
-              summaryText={`Net Taxable Poker Profit: ${taxMetrics.netGamblingProfit.toLocaleString('en-US')} | Estimated Federal Tax: ${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')} (${taxMetrics.marginalRatePct}% Bracket) | W-2G Trigger: ${taxMetrics.triggersW2G ? 'Yes' : 'No'}`}
+              summaryText={taxSummaryText}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -618,7 +608,7 @@ export default function PokerTaxCalculatorPage({
               badgeType="award-cpa"
               badgeLabel="IRS Form W-2G & Sec. 165(d) Engine"
               badgeValue="US Poker Tax & Session Ledger"
-              summary="Interactive US Poker Tax Estimator Covering IRS Form W-2G $5,000 Tournament Triggers, Schedule A Vs Schedule C Filing, And Session Log Compliance."
+              summary="Interactive US Federal Poker Tax Estimator Covering The IRS Form W-2G Tournament Threshold, Schedule A Vs Schedule C Filing, And Session Log Compliance. Illustrative Figures."
               slug="poker-tax-calculator"
             />
 
@@ -642,8 +632,15 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
-    const renderToolDocumentationMarkdown = () => renderPokerTaxCalculatorMarkdown();
-    const md = renderToolDocumentationMarkdown('poker-tax-calculator');
+    // Map the page's URL keys to the names the renderer destructures.
+    const md = renderPokerTaxCalculatorMarkdown({
+      wins: query?.wins,
+      losses: query?.losses,
+      status: query?.status,
+      expenses: query?.expenses,
+      otherIncome: query?.income,
+      tourneyNet: query?.tourney,
+    });
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
       res.setHeader('Vary', 'Accept');

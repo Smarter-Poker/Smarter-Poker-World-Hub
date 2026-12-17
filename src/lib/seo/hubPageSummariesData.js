@@ -1353,11 +1353,11 @@ export const HUB_PAGE_SUMMARIES = {
   'tools-shot-taking-calculator': {
     heading: 'About The Bankroll Shot-Taking, Stake Move-Up And Stop-Loss Ladder Calculator',
     lead:
-      'The Bankroll Shot-Taking And Stake Move-Up Ladder Calculator Designs A Mathematically Protected Two-Tier Move-Up Plan For Cash Game And Tournament Grinders, Specifying Exact Higher-Stake Shot Buy-In Budgets, Hard Drop-Down Bankroll Floors, Remaining Base-Stake Buy-In Cushions After A Failed Shot, And Combined Brownian Risk Of Ruin. Free Bankroll Tool.',
+      'The Bankroll Shot-Taking And Stake Move-Up Ladder Calculator Designs A Mathematically Protected Two-Tier Move-Up Plan For Cash Game And Tournament Grinders, Specifying Exact Higher-Stake Shot Buy-In Budgets, Hard Drop-Down Bankroll Floors, Remaining Base-Stake Buy-In Cushions After A Failed Shot, And The Brownian Probability Of Reaching Your Target Before The Floor. Free Bankroll Tool.',
     metrics: [
       { label: 'Recommended Shot Budget', value: '3 To 5 Higher-Stake Buy-Ins' },
       { label: 'Base Cushion Preserved', value: '30+ Base Buy-Ins On Drop-Down' },
-      { label: 'Target Combined RoR', value: '< 1.0% Brownian Risk Of Ruin' },
+      { label: 'Stick Probability', value: 'Brownian Target-Before-Floor Formula' },
     ],
     links: [
       { name: 'Bankroll Risk Of Ruin Calculator', href: '/tools/bankroll-calculator', text: 'Compute Single-Stake Brownian Risk Of Ruin And Variance.' },

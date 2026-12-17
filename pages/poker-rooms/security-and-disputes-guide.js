@@ -401,7 +401,7 @@ export default function PokerSecurityAndDisputesGuidePage() {
             {
               question: 'How Do IRS Form W-2G ($5,000 Net Tournament Threshold) And State Tax Withholding Affect Live Cashes?',
               answer:
-                'Calculate Exact Federal And State Poker Tax Obligations Using The US Poker Tax & W-2G Estimator At /tools/poker-tax-calculator.',
+                'Estimate Federal Poker Tax (Illustrative Figures, No State Tax, Not Tax Advice) Using The US Poker Tax & W-2G Estimator At /tools/poker-tax-calculator.',
               calculatorHref: '/tools/poker-tax-calculator',
               calculatorLabel: 'Open US Poker Tax Calculator',
               markdownHref: '/tools/poker-tax-calculator.md',

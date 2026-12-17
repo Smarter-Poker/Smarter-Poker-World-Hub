@@ -242,7 +242,7 @@ const CALCULATOR_ITEMS = [
     title: 'Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator',
     href: '/tools/promo-ev-calculator',
     badge: 'BBJ & High-Hand EV',
-    summary: 'Calculates Exact Qualifier Hit Probabilities, Player/Table/Room Share $EV, And Breakeven Jackpot Pool Thresholds.',
+    summary: 'Calculates Enumerated Qualifier Hit Frequencies (Showdown Ceiling), Player/Table/Room Share $EV, And Breakeven Jackpot Pools.',
   },
   {
     title: 'What Beats What? Interactive Texas Hold\'em Showdown & Kicker Resolver',
@@ -362,7 +362,7 @@ const CALCULATOR_ITEMS = [
     title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
     href: '/tools/shot-taking-calculator',
     badge: '2-Tier Move-Up Plan',
-    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Stick Probability.',
   },
   {
     title: 'Pre-Session Mental Game Warm-Up & Post-Session Cooldown Builder',

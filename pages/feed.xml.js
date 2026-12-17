@@ -460,7 +460,7 @@ const TOOL_ITEMS = [
     {
         title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
         link: `${SITE_URL}/tools/shot-taking-calculator`,
-        description: 'Build A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+        description: 'Build A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Stick Probability.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
