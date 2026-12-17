@@ -45,6 +45,11 @@ import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT } from '../poker/tools/
 import { mttGrindPlan, signedDollars } from '../poker/tools/mtt-grind-planner.mjs';
 import { tripBudget } from '../poker/tools/poker-trip-planner.mjs';
 
+// calculator-audit F2
+import { computeHomeGameDirector, formatDirectorDollars } from '../poker/tools/home-game-director.mjs';
+import { CHIP_SET_SIZES, HOME_GAME_KIT_DEFAULTS, chipTubeFormula, computeHomeGameKit, homeGameKitSummary } from '../poker/tools/home-game-kit.mjs';
+import { normalizePrimarySeconds, normalizeTimeBankSeconds } from '../poker/tools/shot-clock.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -1302,17 +1307,16 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'home-game-kit') {
     const players = clampNum(q.players, 2, 30, null);
     if (players !== null) {
-      const safePlayers = Math.round(players);
-      const format = String(q.format || 'cash').toLowerCase() === 'tournament' ? 'tournament' : 'cash';
-      const setSize = [300, 500, 1000].includes(Number(q.set)) ? Number(q.set) : 500;
-      const preset = String(q.preset || (format === 'tournament' ? 't10000' : 'cash-1-2'));
+      // Chip counts come from the same solved tubes as the page.
+      const kit = computeHomeGameKit({ players, format: q.format, preset: q.preset, set: CHIP_SET_SIZES.includes(Number(q.set)) ? Number(q.set) : HOME_GAME_KIT_DEFAULTS.set });
+      const format = kit.preset.format;
       return {
         hasValidatedSpot: true,
         tool: 'home-game-kit',
-        statLabel: `SOLVED HOME GAME KIT (${safePlayers} PLAYERS • ${setSize}-CHIP SET)`,
-        statValue: `${format.toUpperCase()} (${preset.toUpperCase()})`,
-        summaryText: `Home Game Chip Distribution For ${safePlayers} Players (${format.toUpperCase()}, ${setSize}-Chip Set, Preset ${preset}).`,
-        normalizedQuery: { format, players: safePlayers, set: setSize, preset },
+        statLabel: `SOLVED HOME GAME KIT (${kit.players} PLAYERS • ${kit.setSize}-CHIP SET)`,
+        statValue: `${kit.chipsPerPlayer} Chips/Player • ${kit.fits ? `${kit.reserveChips} Reserve` : `${kit.shortfallChips} Short`}`,
+        summaryText: `Home Game Chip Distribution: ${homeGameKitSummary(kit)}. Starting Tube: ${chipTubeFormula(kit.preset)}.`,
+        normalizedQuery: { format, players: kit.players, set: kit.setSize, preset: kit.preset.id },
       };
     }
   }
@@ -1456,8 +1460,8 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'shot-clock') {
     const primary = clampNum(q.primary, 5, 180, null);
     if (primary !== null) {
-      const safePrimary = Math.round(primary);
-      const bank = Math.round(clampNum(q.bank, 10, 300, 30));
+      const safePrimary = normalizePrimarySeconds(primary);
+      const bank = normalizeTimeBankSeconds(q.bank);
       return {
         hasValidatedSpot: true,
         tool: 'shot-clock',
@@ -1786,20 +1790,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const players = clampNum(q.players, 2, 200, null);
     const buyin = clampNum(q.buyin, 1, 100000, null);
     if (players !== null && buyin !== null) {
-      const safePlayers = Math.round(players);
-      const rebuys = Math.round(clampNum(q.rebuys, 0, 500, 3));
-      const addons = Math.round(clampNum(q.addons, 0, 500, 6));
-      const stack = Math.round(clampNum(q.stack, 1000, 1000000, 15000));
-      const levelMins = Math.round(clampNum(q.levelMins, 5, 90, 20));
-      const pool = (safePlayers + rebuys + addons) * buyin;
-      const totalChips = (safePlayers + rebuys + addons) * stack;
+      // Same module, defaults and payout ladder as the page.
+      const d = computeHomeGameDirector(q);
+      const { players: safePlayers, buyin: safeBuyin, rebuys, addons, stack, levelMins } = d.inputs;
+      const pool = formatDirectorDollars(d.prizePool);
+      const ladder = d.payouts.map((p) => `${p.place} ${formatDirectorDollars(p.amount)}`).join(', ');
       return {
         hasValidatedSpot: true,
         tool: 'home-game-director',
-        statLabel: `HOME GAME TD CONSOLE (${safePlayers} PLAYERS @ $${buyin})`,
-        statValue: `$${Math.round(pool).toLocaleString('en-US')} Pool • ${levelMins}m Levels`,
-        summaryText: `Home Game Tournament Director (${safePlayers} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${buyin}, ${levelMins}-Min Levels): $${Math.round(pool).toLocaleString('en-US')} Total Prize Pool, ${totalChips.toLocaleString('en-US')} Chips In Play.`,
-        normalizedQuery: { players: safePlayers, buyin, rebuys, addons, stack, levelMins },
+        statLabel: `HOME GAME TD CONSOLE (${safePlayers} PLAYERS @ $${safeBuyin})`,
+        statValue: `${pool} Pool • ${levelMins}m Levels`,
+        summaryText: `Home Game Tournament Director (${safePlayers} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${safeBuyin}, ${levelMins}-Min Levels): ${pool} Total Prize Pool, ${d.totalChipsInPlay.toLocaleString('en-US')} Chips In Play. Payouts: ${ladder}.`,
+        normalizedQuery: { players: safePlayers, buyin: safeBuyin, rebuys, addons, stack, levelMins },
       };
     }
   }

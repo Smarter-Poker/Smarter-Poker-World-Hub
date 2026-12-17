@@ -24,70 +24,35 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderHomeGameKitMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  CHIP_KIT_PRESETS,
+  CHIP_SET_SIZES,
+  HOME_GAME_KIT_DEFAULTS,
+  HOME_GAME_KIT_MODEL_LINE,
+  computeHomeGameKit,
+  handClassOdds,
+  homeGameKitSummary,
+  normalizeKitInputs,
+} from '../../src/lib/poker/tools/home-game-kit.mjs';
 
-const STAKE_PRESETS = {
-  'cash-25-50': {
-    id: 'cash-25-50',
-    format: 'cash',
-    label: '$0.25/$0.50 Cash ($50 Buy-In)',
-    stackValue: '$50.00 (100 BB)',
-    denoms: [
-      { color: 'White ($0.25)', unit: 0.25, tubeQty: 12, colorUp: 'Remains In Play All Night (Fractional Blind)' },
-      { color: 'Red ($1.00)', unit: 1.0, tubeQty: 17, colorUp: 'Primary Workhorse Betting Chip' },
-      { color: 'Green ($5.00)', unit: 5.0, tubeQty: 4, colorUp: 'Value & Rebuy Chip ($20 Stack)' },
-      { color: 'Black ($25.00)', unit: 25.0, tubeQty: 0, colorUp: 'Bank Reserve For Late-Night Rebuys' },
-    ],
-  },
-  'cash-1-2': {
-    id: 'cash-1-2',
-    format: 'cash',
-    label: '$1/$2 Cash ($200 Buy-In)',
-    stackValue: '$200.00 (100 BB)',
-    denoms: [
-      { color: 'White ($1.00)', unit: 1, tubeQty: 15, colorUp: 'Remains In Play All Night (Blind & Antes)' },
-      { color: 'Red ($5.00)', unit: 5, tubeQty: 17, colorUp: 'Primary Workhorse Postflop Chip ($85)' },
-      { color: 'Green ($25.00)', unit: 25, tubeQty: 4, colorUp: 'Big Bet & Rebuy Stack ($100)' },
-      { color: 'Black ($100.00)', unit: 100, tubeQty: 0, colorUp: 'Cage Reserve For Deepstack Rebuys' },
-    ],
-  },
-  't10000': {
-    id: 't10000',
-    format: 'tournament',
-    label: 'T10,000 Tournament (100 BB)',
-    stackValue: '10,000 Points',
-    denoms: [
-      { color: 'Green (T25)', unit: 25, tubeQty: 12, colorUp: 'Color Up At End Of Level 4 (Before 100/200)' },
-      { color: 'Black (T100)', unit: 100, tubeQty: 12, colorUp: 'Color Up At End Of Level 8 (Before 500/1,000)' },
-      { color: 'Purple (T500)', unit: 500, tubeQty: 5, colorUp: 'Color Up At End Of Level 12 (Before 2,000/4,000)' },
-      { color: 'Yellow (T1,000)', unit: 1000, tubeQty: 6, colorUp: 'Remains In Play Until Final Hand (+ Reserve)' },
-    ],
-  },
-  't25000': {
-    id: 't25000',
-    format: 'tournament',
-    label: 'T25,000 Deepstack (250 BB)',
-    stackValue: '25,000 Points',
-    denoms: [
-      { color: 'Black (T100)', unit: 100, tubeQty: 10, colorUp: 'Color Up At End Of Level 6 (Before 500/1,000)' },
-      { color: 'Purple (T500)', unit: 500, tubeQty: 8, colorUp: 'Color Up At End Of Level 10 (Before 1,500/3,000)' },
-      { color: 'Yellow (T1,000)', unit: 1000, tubeQty: 10, colorUp: 'Color Up At End Of Level 14 (Before 5,000/10,000)' },
-      { color: 'Orange (T5,000)', unit: 5000, tubeQty: 2, colorUp: 'Remains In Play Through Championship Heads-Up' },
-    ],
-  },
-};
+// Solved tubes, labels and stack values come from the shared module.
+const STAKE_PRESETS = CHIP_KIT_PRESETS;
+const PAGE_SEATS = { minPlayers: 4, maxPlayers: 10 };
 
+// Names and examples are definitions; the odds are counted from the deck by
+// handClassOdds for both a 5-card deal and the best 5 of 7 cards.
 const PRINTABLE_HAND_RANKINGS = [
-  { rank: '1. Royal Flush', example: 'A-K-Q-J-10 All Same Suit', odds: '1 In 649,740 (7-Card)' },
-  { rank: '2. Straight Flush', example: '9-8-7-6-5 All Same Suit', odds: '1 In 3,590' },
-  { rank: '3. Four Of A Kind (Quads)', example: 'Q-Q-Q-Q-4', odds: '1 In 595' },
-  { rank: '4. Full House (Boat)', example: 'J-J-J-8-8', odds: '1 In 38.5' },
-  { rank: '5. Flush', example: 'Any Five Cards Same Suit', odds: '1 In 33.0' },
-  { rank: '6. Straight', example: '10-9-8-7-6 Mixed Suits', odds: '1 In 21.7' },
-  { rank: '7. Three Of A Kind (Trips/Set)', example: '7-7-7-K-2', odds: '1 In 20.7' },
-  { rank: '8. Two Pair', example: 'A-A-9-9-K', odds: '1 In 4.26' },
-  { rank: '9. One Pair', example: '10-10-A-Q-5', odds: '1 In 2.28' },
-  { rank: '10. High Card', example: 'A-K-J-8-4 Unpaired Rainbow', odds: '1 In 5.74' },
-];
+  { key: 'royalFlush', rank: '1. Royal Flush', example: 'A-K-Q-J-10 All Same Suit' },
+  { key: 'straightFlush', rank: '2. Straight Flush', example: '9-8-7-6-5 All Same Suit' },
+  { key: 'fourOfAKind', rank: '3. Four Of A Kind (Quads)', example: 'Q-Q-Q-Q-4' },
+  { key: 'fullHouse', rank: '4. Full House (Boat)', example: 'J-J-J-8-8' },
+  { key: 'flush', rank: '5. Flush', example: 'Any Five Cards Same Suit' },
+  { key: 'straight', rank: '6. Straight', example: '10-9-8-7-6 Mixed Suits' },
+  { key: 'threeOfAKind', rank: '7. Three Of A Kind (Trips/Set)', example: '7-7-7-K-2' },
+  { key: 'twoPair', rank: '8. Two Pair', example: 'A-A-9-9-K' },
+  { key: 'onePair', rank: '9. One Pair', example: '10-10-A-Q-5' },
+  { key: 'highCard', rank: '10. High Card', example: 'A-K-J-8-4 Unpaired Rainbow' },
+].map((h) => ({ ...h, odds5: handClassOdds(h.key, 5), odds7: handClassOdds(h.key, 7) }));
 
 const HOME_GAME_KIT_FAQS = [
   {
@@ -108,10 +73,10 @@ const HOME_GAME_KIT_FAQS = [
 ];
 
 export default function HomeGameKitPage({
-  initialFormat = 'cash',
-  initialPlayers = 8,
-  initialChipSetSize = 500,
-  initialPreset = 'cash-1-2',
+  initialFormat = HOME_GAME_KIT_DEFAULTS.format,
+  initialPlayers = HOME_GAME_KIT_DEFAULTS.players,
+  initialChipSetSize = HOME_GAME_KIT_DEFAULTS.set,
+  initialPreset = HOME_GAME_KIT_DEFAULTS.preset,
 }) {
   const router = useRouter();
   const [gameFormat, setGameFormat] = useState(initialFormat);
@@ -127,10 +92,10 @@ export default function HomeGameKitPage({
       const f = String(q.format).toLowerCase() === 'tournament' ? 'tournament' : 'cash';
       setGameFormat(f);
     }
-    if (q.players !== undefined) setPlayers(Math.max(4, Math.min(10, Math.round(Number(q.players) || 8))));
+    if (q.players !== undefined) setPlayers(normalizeKitInputs({ players: q.players }, PAGE_SEATS).players);
     if (q.set !== undefined) {
       const s = Number(q.set);
-      if ([300, 500, 1000].includes(s)) setChipSetSize(s);
+      if (CHIP_SET_SIZES.includes(s)) setChipSetSize(s);
     }
     if (q.preset !== undefined && STAKE_PRESETS[String(q.preset)]) {
       setPresetKey(String(q.preset));
@@ -155,37 +120,34 @@ export default function HomeGameKitPage({
   };
 
   const kitMetrics = useMemo(() => {
-    const safePlayers = Math.max(4, Math.min(10, Math.round(Number(players) || 8)));
-    const safeSetSize = [300, 500, 1000].includes(Number(chipSetSize)) ? Number(chipSetSize) : 500;
-    const activePreset = STAKE_PRESETS[presetKey] || STAKE_PRESETS['cash-1-2'];
-
-    const chipsPerPlayer = activePreset.denoms.reduce((acc, d) => acc + d.tubeQty, 0);
-    const totalStartingChipsIssued = chipsPerPlayer * safePlayers;
-    const remainingBankReserveChips = Math.max(0, safeSetSize - totalStartingChipsIssued);
-
-    // Recommended total set purchase breakdown across 4 colors (40% / 30% / 20% / 10% scaled to safeSetSize)
-    const setAllocationPercentages = [0.35, 0.35, 0.20, 0.10];
-    const rows = activePreset.denoms.map((d, idx) => {
-      const issuedTotal = d.tubeQty * safePlayers;
-      const recommendedSetCount = Math.max(issuedTotal, Math.round((safeSetSize * setAllocationPercentages[idx]) / 25) * 25);
-      const reserveCount = Math.max(0, recommendedSetCount - issuedTotal);
-      const playerSubValue = d.tubeQty * d.unit;
-      return {
-        ...d,
-        issuedTotal,
-        recommendedSetCount,
-        reserveCount,
-        playerSubValue: activePreset.format === 'cash' ? `$${playerSubValue.toFixed(2)}` : `T${playerSubValue.toLocaleString('en-US')}`,
-      };
-    });
+    // All arithmetic lives in src/lib/poker/tools/home-game-kit.mjs.
+    const kit = computeHomeGameKit(
+      {
+        players,
+        set: CHIP_SET_SIZES.includes(Number(chipSetSize)) ? Number(chipSetSize) : HOME_GAME_KIT_DEFAULTS.set,
+        preset: presetKey,
+      },
+      PAGE_SEATS
+    );
+    const activePreset = kit.preset;
+    const rows = kit.rows.map((r) => ({
+      ...r,
+      recommendedSetCount: r.setCount,
+      playerSubValue:
+        activePreset.format === 'cash' ? `$${r.subValue.toFixed(2)}` : `T${r.subValue.toLocaleString('en-US')}`,
+    }));
 
     return {
-      safePlayers,
-      safeSetSize,
+      safePlayers: kit.players,
+      safeSetSize: kit.setSize,
       activePreset,
-      chipsPerPlayer,
-      totalStartingChipsIssued,
-      remainingBankReserveChips,
+      chipsPerPlayer: kit.chipsPerPlayer,
+      totalStartingChipsIssued: kit.totalIssued,
+      remainingBankReserveChips: kit.reserveChips,
+      fits: kit.fits,
+      shortfallChips: kit.shortfallChips,
+      maxPlayersSupported: kit.maxPlayersSupported,
+      summary: homeGameKitSummary(kit),
       rows,
     };
   }, [players, chipSetSize, presetKey]);
@@ -266,12 +228,12 @@ export default function HomeGameKitPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> For An 8-To-10 Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.
+              <strong>Direct Answer:</strong> For An 8-Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.
             </p>
             <CalculatorShareAndPresets
               toolTitle="Home Game Chip Set And Setup Calculator"
               toolPath={canonicalPath}
-              summaryText={`${kitMetrics.activePreset.label} (${kitMetrics.safePlayers} Players, ${kitMetrics.safeSetSize} Chip Set): ${kitMetrics.chipsPerPlayer} Chips/Player (${kitMetrics.totalStartingChipsIssued} Issued, ${kitMetrics.remainingBankReserveChips} Reserve)`}
+              summaryText={kitMetrics.summary}
               presets={[
                 { id: 'p_cash_25_50', label: '$0.25/$0.50 Micro Cash (8 Players / 500 Set)', format: 'cash', players: 8, set: 500, preset: 'cash-25-50' },
                 { id: 'p_cash_1_2', label: '$1/$2 Standard Cash (9 Players / 500 Set)', format: 'cash', players: 9, set: 500, preset: 'cash-1-2' },
@@ -504,15 +466,19 @@ export default function HomeGameKitPage({
               </div>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
+            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: kitMetrics.fits ? '1px solid #1e293b' : '1px solid #f87171' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Bank Reserve For Rebuys &amp; Color-Up
+                {kitMetrics.fits ? 'Bank Reserve For Rebuys & Color-Up' : 'Chip Set Shortfall'}
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {kitMetrics.remainingBankReserveChips} Reserve Chips
+              <div style={{ fontSize: 24, fontWeight: 800, color: kitMetrics.fits ? '#34d399' : '#f87171', marginTop: 4 }}>
+                {kitMetrics.fits
+                  ? `${kitMetrics.remainingBankReserveChips} Reserve Chips`
+                  : `${kitMetrics.shortfallChips} Chips Short`}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Supports Reloads &amp; Late Entrants
+                {kitMetrics.fits
+                  ? 'Supports Reloads & Late Entrants'
+                  : `This Set Seats ${kitMetrics.maxPlayersSupported} Players At Most. Use A Larger Set.`}
               </div>
             </div>
           </div>
@@ -529,7 +495,7 @@ export default function HomeGameKitPage({
                   <th scope="col" style={{ padding: '10px 14px' }}>Chips Per Player Tube</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Stack Sub-Value</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Total Issued ({kitMetrics.safePlayers} Players)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Recommended Set Count</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Recommended Set Count (Of {kitMetrics.safeSetSize.toLocaleString('en-US')})</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Color-Up &amp; Bank Usage</th>
                 </tr>
               </thead>
@@ -547,6 +513,9 @@ export default function HomeGameKitPage({
               </tbody>
             </table>
           </div>
+          <p style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.6, margin: '14px 0 0 0' }}>
+            {HOME_GAME_KIT_MODEL_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -558,7 +527,7 @@ export default function HomeGameKitPage({
               title="Save This Home Game Chip Breakdown Free"
               description="Keep Starting Stack Denominations, Bank Reserves & Rebuy Chip Counts Synced In Your Free Account."
               ctaLabel="Save Chip Kit Free"
-              summaryText={`${kitMetrics.activePreset.label} (${kitMetrics.safePlayers} Players, ${kitMetrics.safeSetSize} Chip Set): ${kitMetrics.chipsPerPlayer} Chips/Player (${kitMetrics.totalStartingChipsIssued} Issued, ${kitMetrics.remainingBankReserveChips} Reserve)`}
+              summaryText={kitMetrics.summary}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -598,7 +567,8 @@ export default function HomeGameKitPage({
                     <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                       <th scope="col" style={{ padding: '6px 8px' }}>Hand Rank</th>
                       <th scope="col" style={{ padding: '6px 8px' }}>5-Card Example</th>
-                      <th scope="col" style={{ padding: '6px 8px' }}>7-Card Odds</th>
+                      <th scope="col" style={{ padding: '6px 8px' }}>5-Card Odds (Dealt)</th>
+                      <th scope="col" style={{ padding: '6px 8px' }}>7-Card Odds (Best 5 Of 7)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -606,7 +576,8 @@ export default function HomeGameKitPage({
                       <tr key={h.rank} style={{ borderBottom: '1px solid #1e293b' }}>
                         <td style={{ padding: '6px 8px', fontWeight: 700, color: '#f8fafc' }}>{h.rank}</td>
                         <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>{h.example}</td>
-                        <td style={{ padding: '6px 8px', color: '#34d399', fontWeight: 600 }}>{h.odds}</td>
+                        <td style={{ padding: '6px 8px', color: '#38bdf8', fontWeight: 600 }}>{h.odds5}</td>
+                        <td style={{ padding: '6px 8px', color: '#34d399', fontWeight: 600 }}>{h.odds7}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -685,7 +656,8 @@ export async function getServerSideProps({ req, res, query }) {
     accept.includes('text/markdown') ||
     req?.url?.includes('format=md')
   ) {
-    const renderToolDocumentationMarkdown = () => renderHomeGameKitMarkdown();
+    // Same keys the page writes to the URL: players, set, preset (and format when it is not the md switch).
+    const renderToolDocumentationMarkdown = () => renderHomeGameKitMarkdown(query || {});
     const md = renderToolDocumentationMarkdown('home-game-kit');
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');

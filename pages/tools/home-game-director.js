@@ -24,21 +24,18 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  HOME_GAME_DIRECTOR_BLIND_LEVELS,
+  HOME_GAME_DIRECTOR_DEFAULTS,
+  HOME_GAME_DIRECTOR_MODEL_LINE,
+  HOME_GAME_PAYOUT_RULES,
+  computeHomeGameDirector,
+  formatDirectorDollars,
+  normalizeDirectorInputs,
+} from '../../src/lib/poker/tools/home-game-director.mjs';
 
-const BLIND_LEVELS = [
-  { level: 1, sb: 100, bb: 200, ante: 200 },
-  { level: 2, sb: 200, bb: 400, ante: 400 },
-  { level: 3, sb: 300, bb: 600, ante: 600 },
-  { level: 4, sb: 400, bb: 800, ante: 800 },
-  { level: 5, sb: 500, bb: 1000, ante: 1000 },
-  { level: 6, sb: 600, bb: 1200, ante: 1200 },
-  { level: 7, sb: 800, bb: 1600, ante: 1600 },
-  { level: 8, sb: 1000, bb: 2000, ante: 2000 },
-  { level: 9, sb: 1500, bb: 3000, ante: 3000 },
-  { level: 10, sb: 2000, bb: 4000, ante: 4000 },
-  { level: 11, sb: 3000, bb: 6000, ante: 6000 },
-  { level: 12, sb: 5000, bb: 10000, ante: 10000 },
-];
+const BLIND_LEVELS = HOME_GAME_DIRECTOR_BLIND_LEVELS;
+const DEFAULTS = HOME_GAME_DIRECTOR_DEFAULTS;
 
 const DIRECTOR_PRESETS = [
   {
@@ -92,7 +89,7 @@ const DIRECTOR_FAQS = [
   {
     question: 'How Should A Home Game Split The Prize Pool For 8 To 12 Players?',
     answer:
-      'For A Single-Table 8 To 10 Player Home Game, The Standard TDA Payout Split Pays The Top 3 Finishers At 50% For 1st Place, 30% For 2nd Place, And 20% For 3rd Place. For 15 To 20 Players Across Two Tables, Pay The Top 4 Finishers At 45% / 27% / 16% / 12%.',
+      'For A Single-Table 8 To 10 Player Home Game, A Common House Convention (Not A TDA Rule) Pays The Top 3 Finishers At 50% For 1st Place, 30% For 2nd Place, And 20% For 3rd Place. For 15 Or More Players Across Two Tables, Pay The Top 4 Finishers At 45% / 27% / 16% / 12%. With 3 Players This Console Pays 2 Places At 65% / 35%, And Heads-Up The Winner Takes All, So A Place Is Never Paid To A Seat That Does Not Exist.',
   },
   {
     question: 'Why Should Home Game Directors Use Big Blind Antes (BBA) Instead Of Individual Antes?',
@@ -102,12 +99,12 @@ const DIRECTOR_FAQS = [
 ];
 
 export default function HomeGameDirectorPage({
-  initialPlayers = 9,
-  initialBuyin = 50,
-  initialRebuys = 3,
-  initialAddons = 4,
-  initialStack = 20000,
-  initialLevelMins = 20,
+  initialPlayers = DEFAULTS.players,
+  initialBuyin = DEFAULTS.buyin,
+  initialRebuys = DEFAULTS.rebuys,
+  initialAddons = DEFAULTS.addons,
+  initialStack = DEFAULTS.stack,
+  initialLevelMins = DEFAULTS.levelMins,
 }) {
   const router = useRouter();
   const [players, setPlayers] = useState(initialPlayers);
@@ -125,12 +122,13 @@ export default function HomeGameDirectorPage({
   useSolvedSpotUrlSync(
     { players, buyin, rebuys, addons, stack, levelMins },
     {
-      players: (v) => setPlayers(Math.max(2, Math.min(200, Math.round(Number(v) || 9)))),
-      buyin: (v) => setBuyin(Math.max(5, Number(v) || 50)),
-      rebuys: (v) => setRebuys(Math.max(0, Math.round(Number(v) || 3))),
-      addons: (v) => setAddons(Math.max(0, Math.round(Number(v) || 4))),
-      stack: (v) => setStack(Math.max(1000, Math.round(Number(v) || 20000))),
-      levelMins: (v) => setLevelMins(Math.max(5, Math.min(90, Math.round(Number(v) || 20)))),
+      // Shared defaults and limits; a shared 0 (a freezeout) is kept as 0.
+      players: (v) => setPlayers(normalizeDirectorInputs({ players: v }).players),
+      buyin: (v) => setBuyin(normalizeDirectorInputs({ buyin: v }).buyin),
+      rebuys: (v) => setRebuys(normalizeDirectorInputs({ rebuys: v }).rebuys),
+      addons: (v) => setAddons(normalizeDirectorInputs({ addons: v }).addons),
+      stack: (v) => setStack(normalizeDirectorInputs({ stack: v }).stack),
+      levelMins: (v) => setLevelMins(normalizeDirectorInputs({ levelMins: v }).levelMins),
     }
   );
 
@@ -140,7 +138,7 @@ export default function HomeGameDirectorPage({
       setClockSecLeft((prev) => {
         if (prev <= 1) {
           setCurrentLevelIdx((idx) => Math.min(BLIND_LEVELS.length - 1, idx + 1));
-          return Math.max(5, Number(levelMins) || 20) * 60;
+          return normalizeDirectorInputs({ levelMins }).levelMins * 60;
         }
         return prev - 1;
       });
@@ -162,38 +160,30 @@ export default function HomeGameDirectorPage({
   };
 
   const metrics = useMemo(() => {
-    const safePlayers = Math.max(2, Math.min(200, Math.round(Number(players) || 9)));
-    const safeBuyin = Math.max(5, Number(buyin) || 50);
-    const safeRebuys = Math.max(0, Math.round(Number(rebuys) ?? 3));
-    const safeAddons = Math.max(0, Math.round(Number(addons) ?? 4));
-    const safeStack = Math.max(1000, Math.round(Number(stack) || 20000));
-    const safeLevelMins = Math.max(5, Math.min(90, Math.round(Number(levelMins) || 20)));
-    const safeRem = Math.max(1, Math.min(safePlayers, Math.round(Number(playersRemaining) || safePlayers)));
-
-    const totalEntriesUnits = safePlayers + safeRebuys + safeAddons;
-    const totalPrizePool = totalEntriesUnits * safeBuyin;
-    const totalChipsInPlay = totalEntriesUnits * safeStack;
-    const avgStackChips = Math.round(totalChipsInPlay / safeRem);
-
-    const activeBlind = BLIND_LEVELS[currentLevelIdx] || BLIND_LEVELS[2];
-    const nextBlind = BLIND_LEVELS[Math.min(BLIND_LEVELS.length - 1, currentLevelIdx + 1)];
-    const avgStackBb = (avgStackChips / activeBlind.bb).toFixed(1);
-    const orbitCost = activeBlind.sb + activeBlind.bb + activeBlind.ante;
-    const avgMRatio = (avgStackChips / orbitCost).toFixed(1);
-
-    const payouts =
-      safePlayers >= 15
-        ? [
-            { place: '1st Place (45%)', amount: Math.round(totalPrizePool * 0.45) },
-            { place: '2nd Place (27%)', amount: Math.round(totalPrizePool * 0.27) },
-            { place: '3rd Place (16%)', amount: Math.round(totalPrizePool * 0.16) },
-            { place: '4th Place (12%)', amount: Math.round(totalPrizePool * 0.12) },
-          ]
-        : [
-            { place: '1st Place (50%)', amount: Math.round(totalPrizePool * 0.5) },
-            { place: '2nd Place (30%)', amount: Math.round(totalPrizePool * 0.3) },
-            { place: '3rd Place (20%)', amount: Math.round(totalPrizePool * 0.2) },
-          ];
+    // All arithmetic lives in src/lib/poker/tools/home-game-director.mjs.
+    const d = computeHomeGameDirector({
+      players,
+      buyin,
+      rebuys,
+      addons,
+      stack,
+      levelMins,
+      playersRemaining,
+      levelIdx: currentLevelIdx,
+    });
+    const {
+      players: safePlayers,
+      buyin: safeBuyin,
+      rebuys: safeRebuys,
+      addons: safeAddons,
+      stack: safeStack,
+      levelMins: safeLevelMins,
+    } = d.inputs;
+    const safeRem = d.playersRemaining;
+    const totalPrizePool = d.prizePool;
+    const { totalChipsInPlay, avgStackChips, activeBlind, nextBlind, payouts } = d;
+    const avgStackBb = d.avgStackBb.toFixed(1);
+    const avgMRatio = d.avgMRatio.toFixed(1);
 
     const mm = String(Math.floor(clockSecLeft / 60)).padStart(2, '0');
     const ss = String(clockSecLeft % 60).padStart(2, '0');
@@ -206,7 +196,9 @@ export default function HomeGameDirectorPage({
       safeStack,
       safeLevelMins,
       safeRem,
-      totalPrizePool: Math.round(totalPrizePool),
+      totalPrizePool,
+      payoutRule: d.payoutRule,
+      placesPaid: d.placesPaid,
       totalChipsInPlay,
       avgStackChips,
       avgStackBb,
@@ -251,14 +243,14 @@ export default function HomeGameDirectorPage({
           },
           {
             name: 'Display Live Average Stack In Big Blinds, M-Ratio, And Payout Splits',
-            text: 'Broadcast Current And Next Blinds Along With 1st-Through-4th Place Prize Pool Payouts.',
+            text: 'Broadcast Current And Next Blinds Along With Prize Pool Payouts Sized To The Field.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const summaryText = `Home Game Tournament Director (${metrics.safePlayers} Players + ${metrics.safeRebuys} Rebuys + ${metrics.safeAddons} Add-Ons @ $${metrics.safeBuyin}): Prize Pool = $${metrics.totalPrizePool.toLocaleString('en-US')} | Level ${metrics.activeBlind.level} (${metrics.activeBlind.sb}/${metrics.activeBlind.bb}/${metrics.activeBlind.ante}) | Avg Stack = ${metrics.avgStackChips.toLocaleString('en-US')} (${metrics.avgStackBb} BB / M=${metrics.avgMRatio})`;
+  const summaryText = `Home Game Tournament Director (${metrics.safePlayers} Players + ${metrics.safeRebuys} Rebuys + ${metrics.safeAddons} Add-Ons @ $${metrics.safeBuyin}): Prize Pool = ${formatDirectorDollars(metrics.totalPrizePool)} | Level ${metrics.activeBlind.level} (${metrics.activeBlind.sb}/${metrics.activeBlind.bb}/${metrics.activeBlind.ante}) | Avg Stack = ${metrics.avgStackChips.toLocaleString('en-US')} (${metrics.avgStackBb} BB / M=${metrics.avgMRatio})`;
   const isEmbed = router.query?.embed === 'true';
 
   return (
@@ -288,7 +280,7 @@ export default function HomeGameDirectorPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Cast This <strong>Home Game Tournament Director Console</strong> To Any TV Or Tablet To Run A TDA-Compliant <strong>Big Blind Ante Level Clock</strong> While Tracking Live <strong>Rebuys, Add-Ons, Average M-Ratio, And Automatic Top-3 / Top-4 Payout Splits</strong>.
+              <strong>Direct Answer:</strong> Cast This <strong>Home Game Tournament Director Console</strong> To Any TV Or Tablet To Run A TDA-Compliant <strong>Big Blind Ante Level Clock</strong> While Tracking Live <strong>Rebuys, Add-Ons, Average M-Ratio, And Automatic Payout Splits That Always Add Up To The Prize Pool</strong>.
             </p>
 
             <CalculatorShareAndPresets
@@ -450,7 +442,7 @@ export default function HomeGameDirectorPage({
                 Live Total Prize Pool
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                ${metrics.totalPrizePool.toLocaleString('en-US')}
+                {formatDirectorDollars(metrics.totalPrizePool)}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
                 {metrics.safePlayers} Entries + {metrics.safeRebuys} Rebuys + {metrics.safeAddons} Add-Ons
@@ -476,12 +468,18 @@ export default function HomeGameDirectorPage({
               <div style={{ fontSize: 14, fontWeight: 700, color: '#38bdf8', marginTop: 6, lineHeight: 1.55 }}>
                 {metrics.payouts.map((p) => (
                   <div key={p.place}>
-                    {p.place}: <strong>${p.amount.toLocaleString('en-US')}</strong>
+                    {p.place}: <strong>{formatDirectorDollars(p.amount)}</strong>
                   </div>
                 ))}
               </div>
+              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 6 }}>
+                {metrics.payoutRule}
+              </div>
             </div>
           </div>
+          <p style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.6, margin: '14px 0 0 0' }}>
+            {HOME_GAME_DIRECTOR_MODEL_LINE} Split Rule By Field Size: {HOME_GAME_PAYOUT_RULES.map((r) => r.rule).join('; ')}.
+          </p>
         </section>
 
         {!isEmbed && (
@@ -582,14 +580,15 @@ export async function getServerSideProps({ req, res, query }) {
     }
   }
   setPublicSeoHtmlCache(res);
+  const initial = normalizeDirectorInputs(query || {});
   return {
     props: {
-      initialPlayers: Number(query?.players) || 9,
-      initialBuyin: Number(query?.buyin) || 50,
-      initialRebuys: query?.rebuys !== undefined ? Number(query.rebuys) : 3,
-      initialAddons: query?.addons !== undefined ? Number(query.addons) : 4,
-      initialStack: Number(query?.stack) || 20000,
-      initialLevelMins: Number(query?.levelMins) || 20,
+      initialPlayers: initial.players,
+      initialBuyin: initial.buyin,
+      initialRebuys: initial.rebuys,
+      initialAddons: initial.addons,
+      initialStack: initial.stack,
+      initialLevelMins: initial.levelMins,
     },
   };
 }

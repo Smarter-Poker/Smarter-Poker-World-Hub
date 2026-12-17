@@ -23,6 +23,15 @@ import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculator
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import {
+  SHOT_CLOCK_DEFAULTS,
+  SHOT_CLOCK_MODEL_LINE,
+  burnTimeBankCard,
+  normalizePrimarySeconds,
+  normalizeTimeBankSeconds,
+  shotClockProgressPct,
+  timeBankCardsFor,
+} from '../../src/lib/poker/tools/shot-clock.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
 const SHOT_CLOCK_PRESETS = [
@@ -76,7 +85,7 @@ const SHOT_CLOCK_FAQS = [
   {
     question: 'How Many Extra Hands Per Hour Does A 30-Second Shot Clock Add To A Live Game?',
     answer:
-      'Empirical Live Tournament Tracking Shows That Enforcing A 30-Second Action Clock Increases Dealing Speed From 24 Hands Per Hour Up To 31 To 34 Hands Per Hour (+30% More Hands Dealt Per Blind Level).',
+      'Empirical Live Tournament Tracking Shows That Enforcing A 30-Second Action Clock Increases Dealing Speed From 24 Hands Per Hour Up To 31 To 34 Hands Per Hour (Roughly 30% To 40% More Hands Dealt Per Blind Level).',
   },
 ];
 
@@ -105,9 +114,9 @@ function playBeep(freq = 880, durationMs = 120) {
 
 export default function ShotClockPage() {
   const router = useRouter();
-  const [primarySec, setPrimarySec] = useState(30);
-  const [timeBankSec, setTimeBankSec] = useState(30);
-  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [primarySec, setPrimarySec] = useState(SHOT_CLOCK_DEFAULTS.primary);
+  const [timeBankSec, setTimeBankSec] = useState(SHOT_CLOCK_DEFAULTS.bank);
+  const [secondsLeft, setSecondsLeft] = useState(SHOT_CLOCK_DEFAULTS.primary);
   const [isRunning, setIsRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [activeSeat, setActiveSeat] = useState(1);
@@ -120,11 +129,11 @@ export default function ShotClockPage() {
     if (!router.isReady) return;
     const q = router.query;
     if (q.primary !== undefined) {
-      const p = Number(q.primary) || 30;
+      const p = normalizePrimarySeconds(q.primary);
       setPrimarySec(p);
       setSecondsLeft(p);
     }
-    if (q.bank !== undefined) setTimeBankSec(Number(q.bank) || 30);
+    if (q.bank !== undefined) setTimeBankSec(normalizeTimeBankSeconds(q.bank));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -157,10 +166,11 @@ export default function ShotClockPage() {
   };
 
   const handleUseTimeBankCard = (seatNum) => {
-    setSeats((prev) =>
-      prev.map((s) => (s.seat === seatNum && s.cards > 0 ? { ...s, cards: s.cards - 1 } : s))
-    );
-    setSecondsLeft((prev) => prev + timeBankSec);
+    // No card, no time: the rule lives in src/lib/poker/tools/shot-clock.mjs.
+    const next = burnTimeBankCard({ seats, seatNum, secondsLeft, timeBankSec });
+    if (!next.burned) return;
+    setSeats(next.seats);
+    setSecondsLeft(next.secondsLeft);
     setIsRunning(true);
   };
 
@@ -220,7 +230,8 @@ export default function ShotClockPage() {
     });
   }, [pageDesc]);
 
-  const progressPct = Math.min(100, Math.round((secondsLeft / Math.max(1, primarySec)) * 100));
+  const progressPct = shotClockProgressPct(secondsLeft, primarySec);
+  const activeSeatCards = timeBankCardsFor(seats, activeSeat);
   const timerColor = secondsLeft <= 5 ? '#ef4444' : secondsLeft <= 10 ? '#38bdf8' : '#34d399';
   const summaryText = `Smarter.Poker Action Clock: ${primarySec}s Primary Decision Timer | +${timeBankSec}s Time-Bank Extension Cards | Active Seat ${activeSeat}`;
 
@@ -420,21 +431,28 @@ export default function ShotClockPage() {
               <button
                 type="button"
                 onClick={() => handleUseTimeBankCard(activeSeat)}
+                disabled={activeSeatCards <= 0}
                 style={{
                   padding: '14px 22px',
                   background: '#101a20',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
+                  color: activeSeatCards > 0 ? '#38bdf8' : '#64748b',
+                  border: activeSeatCards > 0 ? '1px solid #38bdf8' : '1px solid #334155',
                   borderRadius: '2px',
                   fontSize: 15,
                   fontWeight: 800,
-                  cursor: 'pointer',
+                  cursor: activeSeatCards > 0 ? 'pointer' : 'not-allowed',
                 }}
               >
-                Burn Seat {activeSeat} Time-Bank (+{timeBankSec}s)
+                {activeSeatCards > 0
+                  ? `Burn Seat ${activeSeat} Time-Bank (+${timeBankSec}s)`
+                  : `Seat ${activeSeat} Has No Time-Bank Cards`}
               </button>
             </div>
           </div>
+
+          <p style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.6, margin: '0 0 18px 0' }}>
+            {SHOT_CLOCK_MODEL_LINE}
+          </p>
 
           {/* 9-Seat Time-Bank Card Counter */}
           <h3 style={{ fontSize: 16, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>

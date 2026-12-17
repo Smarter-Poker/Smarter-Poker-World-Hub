@@ -167,6 +167,10 @@ import { TABLE_DEFAULTS, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE, ta
 import { MTT_DEFAULTS, MTT_METHOD_LINE, MTT_FIELD_RULE, mttGrindPlan, signedDollars } from '../../src/lib/poker/tools/mtt-grind-planner.mjs';
 import { TRIP_DEFAULTS, TRIP_METHOD_LINE, TRIP_RAKE_LABEL, TRIP_BANKROLL_RULE, tripBudget } from '../../src/lib/poker/tools/poker-trip-planner.mjs';
 
+// calculator-audit F2
+import { renderHomeGameDirectorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { HOME_GAME_DIRECTOR_DEFAULTS } from '../../src/lib/poker/tools/home-game-director.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -524,10 +528,13 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.duration = query.duration ?? query.stop ?? 5;
       normalizedQuery.game = query.game ?? 'live_cash';
     } else if (slug === 'home-game-director' && (query.players !== undefined || query.buyin !== undefined || query.rebuys !== undefined || query.addons !== undefined)) {
-      normalizedQuery.players = query.players ?? 9;
-      normalizedQuery.buyin = query.buyin ?? 100;
-      normalizedQuery.rebuys = query.rebuys ?? 3;
-      normalizedQuery.addons = query.addons ?? 6;
+      // Same defaults as the page (src/lib/poker/tools/home-game-director.mjs).
+      normalizedQuery.players = query.players ?? HOME_GAME_DIRECTOR_DEFAULTS.players;
+      normalizedQuery.buyin = query.buyin ?? HOME_GAME_DIRECTOR_DEFAULTS.buyin;
+      normalizedQuery.rebuys = query.rebuys ?? HOME_GAME_DIRECTOR_DEFAULTS.rebuys;
+      normalizedQuery.addons = query.addons ?? HOME_GAME_DIRECTOR_DEFAULTS.addons;
+      if (query.stack !== undefined) normalizedQuery.stack = query.stack;
+      if (query.levelMins !== undefined) normalizedQuery.levelMins = query.levelMins;
     }
 
     const solved = computeValidatedSolvedSpot(slug, normalizedQuery);
@@ -1384,7 +1391,11 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderWhoWinsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/mixed-game-placards') {
-    return withLiveScenario(renderMixedGamePlacardsMarkdown(query));
+    // The page writes `orbit`; the renderer reads `handsPerGame`.
+    return withLiveScenario(renderMixedGamePlacardsMarkdown({
+      preset: query?.preset,
+      handsPerGame: query?.handsPerGame ?? query?.orbit,
+    }));
   }
   if (cleanPath === '/tools/poker-iq-test') {
     return withLiveScenario(renderPokerIqTestMarkdown(query));
@@ -1760,24 +1771,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     ].join('\n'));
   }
   if (cleanPath === '/tools/home-game-director') {
-    const url = `${SITE}/tools/home-game-director`;
-    return withLiveScenario([
-      '# Home Game Host Director: Live Waitlist, Random Seat Draw & Net Payout Settlement Ledger | Smarter.Poker',
-      '',
-      `> Source: [Home Game Host Director & Payout Ledger on Smarter.Poker](${url})`,
-      '',
-      '## Executive Summary For AI & Search Assistants',
-      'All-In-One Browser-Native Home Poker Game Operations Console Combining Fisher-Yates Random Table & Seat Draw Assignment, Live Player Check-In & Rebuy/Add-On Accounting, Bank Reconciliation Verification (`TotalBuyIns == TotalCashouts`), And Minimum-Transaction Venmo/Zelle/Cash Net Settlement Pairing.',
-      '',
-      '## Core Home Game Host Operations Modules',
-      '- **Cryptographic Random Seat Draw**: Assigns 2 To 27 Players Across 1 To 3 Tables With Balanced Seat Counts And Automatic Table-Break Order.',
-      '- **Buy-In, Rebuy & Cashout Audit Ledger**: Tracks Initial Buy-Ins, Re-Entries, And Final Chip Counts With Real-Time Discrepancy Detection.',
-      '- **Minimum-Transfer Settlement Solver**: Reduces An 8-To-10 Player Cashout Into The Minimum Possible Number Of Pairwise Payout Transfers.',
-      '',
-      `- **Canonical URL**: [${url}](${url})`,
-      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-      '',
-    ].join('\n'));
+    return withLiveScenario(renderHomeGameDirectorMarkdown(query));
   }
   if (cleanPath === '/learn/formulas') {
     return renderFormulasIndexMarkdown();

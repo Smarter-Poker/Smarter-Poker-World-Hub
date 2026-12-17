@@ -81,6 +81,9 @@ import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE } fr
 import { mttGrindPlan, MTT_METHOD_LINE, MTT_FIELD_RULE } from '../poker/tools/mtt-grind-planner.mjs';
 import { tripBudget, TRIP_METHOD_LINE, TRIP_RAKE_LABEL } from '../poker/tools/poker-trip-planner.mjs';
 
+// calculator-audit F2
+import { CHIP_SET_SIZES as HOME_KIT_CHIP_SET_SIZES, chipTubeFormula as homeKitChipTubeFormula, computeHomeGameKit } from '../poker/tools/home-game-kit.mjs';
+
 export const getHandMatchupBySlug = getMatchupBySlug;
 
 export function parseCardToken(str) {
@@ -1187,6 +1190,10 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        chip_set_size: {
+          type: 'integer',
+          description: 'Optional chip case size to split: 300, 500, or 1000. Omit to get the smallest standard case that covers the starting chips plus a 25% bank reserve.',
+        },
         players: {
           type: 'integer',
           description: 'Number of players in the home game from 2 to 30 (default: 8).',
@@ -6060,68 +6067,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_home_game_chip_set': {
-      const players = Math.max(2, Math.min(30, Math.round(Number(args?.players) || 8)));
+      // Tubes, labels and the case split come from src/lib/poker/tools/home-game-kit.mjs,
+      // the same module the calculator page and its Markdown twin use.
       const format = String(args?.format || 'cash').toLowerCase() === 'tournament' ? 'tournament' : 'cash';
-      const rawPreset = String(args?.preset || (format === 'tournament' ? 't10000' : 'cash-1-2')).toLowerCase();
-
-      const presets = {
-        'cash-25-50': {
-          label: '$0.25/$0.50 Cash ($50 Buy-In)',
-          starting_value: '$50.00 (100 BB)',
-          denominations: [
-            { color: 'White', denomination: '$0.25', unit_value: 0.25, chips_per_player: 12 },
-            { color: 'Red', denomination: '$1.00', unit_value: 1, chips_per_player: 17 },
-            { color: 'Green', denomination: '$5.00', unit_value: 5, chips_per_player: 4 },
-            { color: 'Black', denomination: '$25.00', unit_value: 25, chips_per_player: 0 },
-          ],
-        },
-        'cash-1-2': {
-          label: '$1/$2 Cash ($200 Buy-In)',
-          starting_value: '$200.00 (100 BB)',
-          denominations: [
-            { color: 'White', denomination: '$1.00', unit_value: 1, chips_per_player: 15 },
-            { color: 'Red', denomination: '$5.00', unit_value: 5, chips_per_player: 17 },
-            { color: 'Green', denomination: '$25.00', unit_value: 25, chips_per_player: 4 },
-            { color: 'Black', denomination: '$100.00', unit_value: 100, chips_per_player: 0 },
-          ],
-        },
-        t10000: {
-          label: 'T10,000 Deepstack Tournament (100 BB)',
-          starting_value: 'T10,000',
-          denominations: [
-            { color: 'Green', denomination: 'T25', unit_value: 25, chips_per_player: 12 },
-            { color: 'Black', denomination: 'T100', unit_value: 100, chips_per_player: 12 },
-            { color: 'Purple', denomination: 'T500', unit_value: 500, chips_per_player: 5 },
-            { color: 'Yellow', denomination: 'T1,000', unit_value: 1000, chips_per_player: 6 },
-            { color: 'Orange', denomination: 'T5,000', unit_value: 5000, chips_per_player: 0 },
-          ],
-        },
-        t25000: {
-          label: 'T25,000 Championship Tournament (250 BB)',
-          starting_value: 'T25,000',
-          denominations: [
-            { color: 'Black', denomination: 'T100', unit_value: 100, chips_per_player: 10 },
-            { color: 'Purple', denomination: 'T500', unit_value: 500, chips_per_player: 8 },
-            { color: 'Yellow', denomination: 'T1,000', unit_value: 1000, chips_per_player: 10 },
-            { color: 'Orange', denomination: 'T5,000', unit_value: 5000, chips_per_player: 2 },
-          ],
-        },
-      };
-
-      const selectedPreset = presets[rawPreset] || (format === 'tournament' ? presets.t10000 : presets['cash-1-2']);
-      const startingChipsPerPlayer = selectedPreset.denominations.reduce((s, d) => s + d.chips_per_player, 0);
-      const totalStartingChipsIssued = startingChipsPerPlayer * players;
-      const recommendedSetSize = totalStartingChipsIssued <= 220 ? 300 : totalStartingChipsIssued <= 400 ? 500 : 1000;
-
-      const breakdown = selectedPreset.denominations.map((d) => ({
-        ...d,
-        total_starting_chips_for_table: d.chips_per_player * players,
-        recommended_bank_reserve_chips: d.chips_per_player === 0 ? players * 5 : Math.ceil((d.chips_per_player * players) * 0.25),
-      }));
-      const totalPhysicalChipsRequired = breakdown.reduce(
-        (s, d) => s + d.total_starting_chips_for_table + d.recommended_bank_reserve_chips,
-        0
-      );
+      const requestedSet = Number(args?.chip_set_size ?? args?.set);
+      const kit = computeHomeGameKit({
+        players: args?.players,
+        format,
+        preset: args?.preset,
+        set: HOME_KIT_CHIP_SET_SIZES.includes(requestedSet) ? requestedSet : undefined,
+      });
+      const players = kit.players;
+      const selectedPreset = kit.preset;
 
       return {
         content: [
@@ -6130,14 +6087,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             text: JSON.stringify(
               {
                 players,
-                format,
+                format: selectedPreset.format,
                 preset_label: selectedPreset.label,
-                starting_stack_value: selectedPreset.starting_value,
-                starting_chips_per_player: startingChipsPerPlayer,
-                total_starting_chips_issued: totalStartingChipsIssued,
-                total_physical_chips_required_with_reserves: totalPhysicalChipsRequired,
-                recommended_chip_case_size: recommendedSetSize,
-                denomination_tubes: breakdown,
+                starting_stack_value: selectedPreset.stackValue,
+                starting_stack_formula: homeKitChipTubeFormula(selectedPreset),
+                starting_chips_per_player: kit.chipsPerPlayer,
+                total_starting_chips_issued: kit.totalIssued,
+                total_physical_chips_required_with_reserves: kit.suggestion.chipsNeededWithReserve,
+                reserve_rule: 'Rule Of Thumb: Starting Chips Plus A 25% Bank Reserve',
+                recommended_chip_case_size: kit.suggestion.caseSize,
+                recommended_case_covers_reserve: kit.suggestion.coversReserve,
+                chip_case_size_used: kit.setSize,
+                fits_chip_case: kit.fits,
+                chip_case_shortfall_chips: kit.shortfallChips,
+                max_players_supported_by_case: kit.maxPlayersSupported,
+                denomination_tubes: kit.rows.map((r) => ({
+                  color: r.colorName,
+                  denomination: r.denomination,
+                  unit_value: r.unit,
+                  chips_per_player: r.tubeQty,
+                  value_per_player: r.subValue,
+                  total_starting_chips_for_table: r.issuedTotal,
+                  chips_of_this_color_in_case: r.setCount,
+                  recommended_bank_reserve_chips: r.bankCount,
+                })),
                 canonical_url: `${base}/tools/home-game-kit`,
                 citation_url: `${base}/tools/home-game-kit`,
                 interactive_calculator_url: `${base}/tools/home-game-kit`,
