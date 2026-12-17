@@ -699,3 +699,85 @@
         forced-color-adjust: auto;
     }
 }
+
+/* The match itself replaces the lobby illustration once both seats are bound. */
+.pvp-board, .pvp-panel {
+    min-width: 0;
+    color: #f2f7ff;
+    border: 1px solid #9ab0c7;
+    border-radius: 12px;
+    background: #0a1829;
+    padding: 12px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.pvp-board {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(52px,16%) minmax(0,1fr);
+    align-items: center;
+    text-align: center;
+    animation: pvp-arrive .28s ease-out;
+}
+.pvp-seat, .pvp-center {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    justify-items: center;
+    align-items: center;
+    color: #fff;
+}
+.pvp-center strong { font-size: 1.35rem; color: #86daff; }
+.pvp-board small { font-size: .78rem; color: #bdd0e2; line-height: 1.25; }
+.pvp-seat b { font-size: clamp(28px,5vw,48px); line-height: 1.05; }
+.pvp-seat progress { width: 88%; max-width: 18rem; height: 10px; accent-color: #45adff; }
+.pvp-portrait {
+    display:inline-grid;
+    vertical-align:middle;
+    place-items:center;
+    width:36px;
+    height:36px;
+    border:1px solid #bdd0e2;
+    border-radius:50%;
+    overflow:hidden;
+    background:#0c4ea9;
+    color:#fff;
+    font-weight:800;
+}
+.pvp-portrait img {width:100%;height:100%;object-fit:cover}
+.pvp-board .pvp-portrait {width:48px;height:48px}
+.pvp-panel, .pvp-progress { width:min(100%,1120px); margin:10px auto; }
+.pvp-panel summary { cursor:pointer; min-height:44px; padding:10px 0; color:white; font-weight:700; }
+.pvp-panel ol { padding:0; list-style:none; }
+.pvp-panel li { display:flex; gap:10px; justify-content:space-between; padding:8px 0; border-top:1px solid #445e77; }
+.pvp-panel li strong { flex-shrink:0; }
+.pvp-panel a { color:#9ee3ff; text-decoration:underline; }
+.pvp-search {display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-bottom:8px}
+.pvp-control,.pvp-search input {
+    padding:8px 10px;
+    border:1px solid #9ab0c7;
+    border-radius:7px;
+    background:#040d18;
+    color:#fff;
+    font:inherit;
+    min-height:44px;
+    cursor:pointer;
+    max-width:100%;
+    margin:2px;
+}
+.pvp-search input {flex:1 1 150px; min-width:0; font-size:16px; cursor:text; text-transform:none}
+.pvp-control[aria-pressed=true],.pvp-control:active:not(:disabled) {background:#0c4ea9;border-color:#86daff}
+.pvp-control:focus-visible,.pvp-search input:focus-visible,.pvp-panel summary:focus-visible {outline:2px solid #9ee3ff;outline-offset:2px}
+[data-pvp-practice] .pvp-control {display:block;width:100%;text-align:left}
+@keyframes pvp-arrive {from {transform:translateY(4px);opacity:.6} to {transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce) { .pvp-board { animation:none; } }
+@media (min-width:900px) {
+    .trivia-pvp-layout > .pvp-board + .trivia-pvp-main {grid-column:span 9}
+}
+@media (max-width:899px) {
+    .pvp-board[data-pvp-board=playing] {padding:5px; font-size:13px}
+    [data-pvp-board=playing] .pvp-portrait {display:none}
+    [data-pvp-board=playing] .pvp-seat b {font-size:16px}
+    [data-pvp-board=playing] .pvp-center strong {display:none}
+    .trivia-pvp-layout--play:has(.pvp-board) {gap:6px}
+}

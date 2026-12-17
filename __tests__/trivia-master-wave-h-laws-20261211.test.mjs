@@ -132,7 +132,7 @@ test('WAVE H LAW 4: Spaced Repetition, Adaptive Difficulty, Group Mini-Quiz, Com
     assert.match(read('src/components/trivia/TriviaGame.jsx'), /community-split/, 'TriviaGame must display live community splits');
     assert.match(read('src/components/trivia/PostSettlementReviewDrawer.jsx'), /Save 9:16 Spot Card/, 'PostSettlementReviewDrawer must offer 9:16 Spot Card export');
     assert.match(read('src/components/trivia/tournaments/TournamentLiveDeck.jsx'), /TriviaCardText/, 'TournamentLiveDeck must render inline vector cards');
-    assert.match(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), /Instant Rematch/, 'PvP must offer one-tap Instant Rematch');
+    assert.match(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), /Join New Match/, 'PvP must offer one-tap queue entry without promising the same opponent');
     assert.match(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), /Copy Challenge Link/, 'PvP must offer direct friend challenge link');
     assert.match(read('src/components/trivia/ClubTriviaNightsPanel.jsx'), /Season Standings/, 'ClubTriviaNightsPanel must expose Season Standings');
     assert.match(read('src/lib/trivia/triviaAudio.js'), /playChipRiffle/, 'triviaAudio must export Poker Table Audio cues');

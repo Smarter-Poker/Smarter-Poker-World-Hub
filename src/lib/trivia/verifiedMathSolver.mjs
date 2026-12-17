@@ -81,17 +81,40 @@ export function handNameOf(s) {
 
 function deck() { const d = []; for (const r of R) for (const s of S) d.push(r + s); return d; }
 
-export function riverTally(hero, vill, board) {
+function enumerateRivers(hero, vill, board) {
     const used = new Set([...hero, ...vill, ...board]);
-    let win = 0; let tie = 0; let n = 0;
+    const wins = [];
+    const splits = [];
+    const losses = [];
     for (const t of deck()) {
         if (used.has(t)) continue;
-        n += 1;
         const b = [...board, t].map(card);
         const h = best7([...hero.map(card), ...b]).v; const v = best7([...vill.map(card), ...b]).v;
-        if (h > v) win += 1; else if (h === v) tie += 1;
+        (h > v ? wins : h === v ? splits : losses).push(t);
     }
-    return { win, tie, n };
+    return { wins, splits, losses };
+}
+
+export function riverTally(hero, vill, board) {
+    const { wins, splits, losses } = enumerateRivers(hero, vill, board);
+    return { win: wins.length, tie: splits.length, n: wins.length + splits.length + losses.length };
+}
+
+// Only recognize the two exact heads-up templates. Free text can describe
+// Omaha, hidden cards, additional dead cards or multiple opponents.
+export function reviewRiverSpot(question) {
+    if (typeof question !== 'string') return null;
+    const match = /^The turn board is (.{11})\. You hold (.{5}) (?:and your opponent shows (.{5})\. How many river cards give you the outright winning hand\?|against (.{5}), and there are no ties possible\. What is your exact chance to win on the river, to the nearest percent\?)$/.exec(question);
+    if (!match) return null;
+    const board = match[1].split(' ');
+    const hero = match[2].split(' ');
+    const opponent = (match[3] || match[4]).split(' ');
+    const known = [...board, ...hero, ...opponent];
+    if (new Set(known).size !== 8 || !known.every(code => /^[2-9TJQKA][shdc]$/.test(code))) return null;
+    const rivers = enumerateRivers(hero, opponent, board);
+    if (match[4] && rivers.splits.length) return null;
+    const answer = match[4] ? pctTxt((100 * rivers.wins.length) / 44) : String(rivers.wins.length);
+    return { board, hero, opponent, ...rivers, answer };
 }
 
 export function countCombos({ r1, r2, suited, dead }) {

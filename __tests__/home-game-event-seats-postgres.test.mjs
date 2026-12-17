@@ -329,7 +329,8 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     setLocalStart(30);
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(players[50]).response,'yes');
-    setLocalStart(-30);
+    setLocalStart(-120);
+    assert.ok(localStart('Pacific/Honolulu') + 5 * 60_000 < Date.now(), 'Arrival deadline must already have elapsed');
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(players[50]).response,'no');
     assert.equal(game(players[50]).tables[0].seats.length,0);

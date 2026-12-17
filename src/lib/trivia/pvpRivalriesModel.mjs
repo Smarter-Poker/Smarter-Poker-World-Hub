@@ -6,6 +6,9 @@
  * components into backend handlers.
  */
 
+import { opponentDisplayName } from './opponentLabel.mjs';
+import { isPvpOpponentKey, pvpAvatarUrl } from './pvpMatchmakingPolicy.mjs';
+
 export function isPvpHorseOpponent(opponentOrRow) {
     if (!opponentOrRow || typeof opponentOrRow !== 'object') return false;
     const opponent = opponentOrRow.opponent && typeof opponentOrRow.opponent === 'object'
@@ -29,10 +32,11 @@ export function isPvpHorseOpponent(opponentOrRow) {
 
 export function resolvePvpOpponentKey(opponentOrRow) {
     if (!opponentOrRow || typeof opponentOrRow !== 'object') return null;
-    if (isPvpHorseOpponent(opponentOrRow)) return null;
     const opponent = opponentOrRow.opponent && typeof opponentOrRow.opponent === 'object'
         ? opponentOrRow.opponent
         : opponentOrRow;
+    const key = opponent.opponentKey ?? opponent.opponent_key ?? opponentOrRow.opponentKey;
+    if (isPvpOpponentKey(key)) return key;
     const idCandidates = [
         opponent?.id,
         opponent?.userId,
@@ -54,11 +58,7 @@ export function resolvePvpOpponentKey(opponentOrRow) {
     return name;
 }
 
-/**
- * Aggregates human-only head-to-head rivalry summaries from authoritative
- * /api/trivia/pvp/history rows, strictly excluding House Players and
- * anonymous/missing opponent identities.
- */
+// Compatibility with historical rows. Every current response has a viewer-scoped key.
 export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
     if (!Array.isArray(historyRows) || historyRows.length === 0) return [];
     const safeLimit = Number.isInteger(maxCards) && maxCards > 0 ? maxCards : 4;
@@ -66,26 +66,16 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
     const byKey = new Map();
     for (const row of historyRows) {
         if (!row || typeof row !== 'object') continue;
-        if (isPvpHorseOpponent(row)) continue;
 
         const key = resolvePvpOpponentKey(row);
         if (!key) continue;
         const normKey = key.toLowerCase();
 
         const opponent = row.opponent && typeof row.opponent === 'object' ? row.opponent : null;
-        const rawId = [opponent?.id, opponent?.userId, opponent?.user_id, row.opponentId, row.opponent_id]
-            .find((val) => typeof val === 'string' && val.trim().length > 0);
-        const rawName = String(
-            opponent?.displayName
-            ?? opponent?.display_name
-            ?? row.opponentName
-            ?? row.opponent_name
-            ?? key,
-        ).trim();
-        if (!rawName || rawName.toLowerCase() === 'player' || rawName.toLowerCase() === 'smarter horse') {
-            continue;
-        }
-
+        const rawName = opponentDisplayName({
+            displayName: opponent?.displayName ?? opponent?.display_name ?? row.opponentName ?? row.opponent_name,
+        });
+        if (!isPvpOpponentKey(key) && rawName === 'Player') continue;
         const outcome = String(row.outcome || '').trim().toLowerCase();
         const rawNet = row.net ?? row.netDiamonds ?? row.net_diamonds;
         const netValue = rawNet !== null && rawNet !== undefined && rawNet !== '' && Number.isFinite(Number(rawNet))
@@ -103,7 +93,8 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
         if (!existing) {
             byKey.set(normKey, {
                 opponentKey: key,
-                opponentId: rawId ? rawId.trim() : null,
+                isHorse: isPvpHorseOpponent(row),
+                avatarUrl: pvpAvatarUrl(opponent?.avatarUrl ?? opponent?.avatar_url),
                 opponentName: rawName,
                 played: 1,
                 wins: outcome === 'win' ? 1 : 0,
@@ -125,11 +116,12 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
         else if (outcome === 'loss') existing.losses += 1;
         else if (outcome === 'tie') existing.ties += 1;
         existing.netDiamonds += netValue;
-        if (!existing.opponentId && rawId) existing.opponentId = rawId.trim();
 
         const candidateMs = Number.isFinite(settledMs) ? settledMs : 0;
         if (candidateMs > existing._lastPlayedMs) {
             existing._lastPlayedMs = candidateMs;
+            existing.opponentName = rawName;
+            existing.avatarUrl = pvpAvatarUrl(opponent?.avatarUrl ?? opponent?.avatar_url);
             existing.lastPlayedAt = settledAt;
             if (stakeValue) {
                 existing.lastStake = stakeValue;

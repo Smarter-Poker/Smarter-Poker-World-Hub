@@ -65,15 +65,13 @@ function clipText(text, maxChars = 210) {
 
 function extractLeadingNumber(text) {
     const clean = sanitizeText(text);
-    const match = clean.match(/(?:\$)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|bb|outs|million|m\b|k\b|chips|bracelets|cards|street)?/i);
+    // Compare only complete quantities. A rank, year embedded in a name,
+    // fraction or range is not a scalar and a leading minus must survive.
+    const match = clean.match(/^(\$?)([+-]?\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|bb|outs|million|m|k|chips|bracelets|cards|street)?(?: equity)?$/i);
     if (!match) return null;
-    const rawNum = Number.parseFloat(match[1].replace(/,/g, ''));
-    if (!Number.isFinite(rawNum)) return null;
-    const unit = (match[2] || '').toLowerCase();
-    let scaled = rawNum;
-    if (unit === 'million' || unit === 'm') scaled = rawNum * 1_000_000;
-    else if (unit === 'k') scaled = rawNum * 1_000;
-    return { value: scaled, raw: match[1], unit };
+    const value = Number(match[2].replace(/,/g, ''));
+    if (!Number.isFinite(value)) return null;
+    return { value, unit: match[1] + (match[3] || '').toLowerCase() };
 }
 
 function extractLeadingAction(text) {
@@ -160,29 +158,8 @@ function buildSingleCoachingNote({
         };
     }
 
-    const optAction = extractLeadingAction(optionText);
-    const corrAction = extractLeadingAction(correctText);
-    if (optAction && corrAction) {
-        let lead = '';
-        if (optAction === 'fold' && corrAction !== 'fold') {
-            lead = `Too passive here - folding surrenders value or equity where ${correctText} is supported.`;
-        } else if (PASSIVE_ACTIONS.has(optAction) && AGGRESSIVE_ACTIONS.has(corrAction)) {
-            lead = `Too passive here - this line misses value or fold equity compared to ${correctText}.`;
-        } else if (AGGRESSIVE_ACTIONS.has(optAction) && corrAction === 'fold') {
-            lead = `Too aggressive here - committing chips runs into stronger holdings where ${correctText} is correct.`;
-        } else if (AGGRESSIVE_ACTIONS.has(optAction) && PASSIVE_ACTIONS.has(corrAction)) {
-            lead = `Overplays the spot - pressing chips narrows the opposing range where ${correctText} performs better.`;
-        } else {
-            lead = `Uses a weaker line or sizing than ${correctText}.`;
-        }
-        return {
-            reason: clipText(grounding ? `${lead} ${grounding}` : lead),
-            contrastType: 'action_contrast',
-        };
-    }
-
     if (category === 'rule_knowledge') {
-        const lead = `Conflicts with the official ruling (${correctText}).`;
+        const lead = `The ruling given here is ${correctText}.`;
         return {
             reason: clipText(grounding ? `${lead} ${grounding}` : lead),
             contrastType: 'rule_contrast',
@@ -190,17 +167,21 @@ function buildSingleCoachingNote({
     }
 
     if (FACTUAL_CATEGORIES.has(category)) {
-        const lead = `Does not match the verified record (${correctText}).`;
+        const lead = `The recorded answer is ${correctText}.`;
         return {
             reason: clipText(grounding ? `${lead} ${grounding}` : lead),
             contrastType: 'factual_contrast',
         };
     }
 
-    const lead = `Falls short of the supported poker play (${correctText}).`;
+    // Action names alone do not establish fold equity, ranges or EV.
+    const isAction = extractLeadingAction(optionText) && extractLeadingAction(correctText);
+    const lead = isAction
+        ? `The action in the answer key is ${correctText}.`
+        : `The answer key gives ${correctText}.`;
     return {
         reason: clipText(grounding ? `${lead} ${grounding}` : lead),
-        contrastType: 'strategy_contrast',
+        contrastType: isAction ? 'action_contrast' : 'strategy_contrast',
     };
 }
 

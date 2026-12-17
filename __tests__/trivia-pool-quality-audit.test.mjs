@@ -680,3 +680,28 @@ test('Review isolated notation and missing assumptions before approval', async (
     assert.ok(flags('What hands should you typically open raise?').includes('unspecified_opening_model'));
     assert.ok(flags('What happens?', ['Call', 'Award double chips for folding']).includes('implausible_fold_reward'));
 });
+
+test('TDA citation checks respect the named edition, including explanations and historic versus current rule numbers', async () => {
+    const { answerClues } = await import('../src/lib/trivia/questionQualityLinter.mjs');
+    const flagged = (stem, note = '') => answerClues(stem, ['Call', 'Fold', 'Check', 'Raise'], 0, note)
+        .includes('incorrect_tda_citation');
+    for (const [wrong, right, topic] of [
+        [14, 12, 'Cards Speak'], [27, 24, 'Chip Race'], [37, 32, 'Dead Button'],
+        [48, 56, 'String Bets'], [42, 50, 'Verbal declarations in turn are binding'],
+    ]) {
+        assert.equal(flagged('Under 2024 TDA rules?', 'Rule ' + wrong + ': ' + topic), true);
+        assert.equal(flagged('Under 2024 TDA rules?', 'Rule ' + right + ': ' + topic), false);
+    }
+    assert.equal(flagged('Under 2024 TDA rules (Rule 68)?', 'Show one, show all.'), true);
+    assert.equal(flagged('Under 2024 TDA rules (Rule 68)?', 'Exposure during play.'), false);
+    assert.equal(flagged('Poker TDA Rule 45: Methods of Raising'), true);
+    assert.equal(flagged('Poker TDA Rule 44: Methods of Raising'), false);
+    assert.equal(flagged('Poker TDA Rule 43: Raise Amounts'), true);
+    assert.equal(flagged('2024 Poker TDA Rule 43: Raise Amounts'), false);
+    assert.equal(flagged('Poker TDA Rule 45: Raise Amounts'), false);
+    assert.equal(flagged('House Rule 45: Methods of Raising'), false);
+    const migration = readFileSync('supabase/migrations/20261217000500_trivia_rule_citation_review.sql', 'utf8');
+    assert.equal(new Set(migration.match(/[a-f0-9]{64}/g)).size, 8);
+    assert.match(migration, /JOIN flagged f ON f.digest = r\.content_hash/);
+    assert.doesNotMatch(migration, /\b(update|delete|truncate)\b/i);
+});

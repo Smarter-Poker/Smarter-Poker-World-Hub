@@ -251,6 +251,39 @@
     text-shadow: none;
 }
 
+.trivia-question-report-note {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 10px;
+    color: var(--tc-ink-silver);
+    font-size: 14px;
+}
+
+.trivia-question-report-note > span {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.trivia-question-report-note textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    resize: vertical;
+    font-family: inherit;
+    padding: 8px 10px;
+    font-size: 16px;
+    background: #040d18;
+    border: var(--tc-rule);
+    border-radius: 8px;
+    color: var(--tc-ink-white);
+}
+
+.trivia-question-report-note textarea:focus-visible {
+    outline: 2px solid var(--tc-ink-blue);
+}
+
 .trivia-question-report-reasons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -337,7 +337,7 @@ test('stake choices expose one roving radio and keyboard selection', () => {
 });
 
 test('PvP history is bounded, viewer-scoped through the API, identity-masked and receipt-linked', () => {
-    assert.match(pvpExperience, /requestPvp\('history',[\s\S]*?params: \{ offset, limit: 5 \}/);
+    assert.match(pvpExperience, /requestPvp\('history',[\s\S]*?params: \{ offset, limit: 5, q:search \}/);
     assert.match(pvpExperience, /function PvpHistory\(/);
     assert.match(pvpExperience, /<h2 id="pvp-history-title"[\s\S]*?>Match History<\/h2>/);
     assert.match(pvpExperience, /const opponentLabel = opponentDisplayName\(item.opponent\)/);
@@ -357,4 +357,112 @@ test('immutable PvP transaction references remain byte-exact under the world cop
     assert.match(pvpExperience, /label="Stake Reference"[\s\S]{0,120}preserveCase/);
     assert.match(pvpExperience, /label="Settlement Reference"[\s\S]{0,120}preserveCase/);
     assert.match(pvpExperience, /label="Rules Version"[\s\S]{0,80}preserveCase/);
+});
+
+test('receipt cannot fabricate option zero from a missing or coerced answer', () => {
+    const questions = [{ id: 'a', position: 1, state: 'unanswered', options: ['A', 'B'] }];
+    for (const storedDisplayIndex of [null, '', false, '0', [], undefined]) {
+        const receipt = { questionId: 'a', success: true, recorded: true, fresh: true, storedDisplayIndex };
+        assert.equal(applyPvpAnswerReceipt(questions, 'a', receipt).ok, false);
+    }
+});
+
+// Exercise the actual session callbacks independently of animation and auth transport.
+function sessionCallbacks(dto, start) {
+    const errors = [];
+    const loads = [];
+    const requests = [];
+    const latestDtoRef = { current: dto };
+    const loadedMatchRef = { current: null };
+    const loadingMatchRef = { current: null };
+    const context = {
+        ACTIVE_SESSION_STATES: new Set(['playing', 'dealing']),
+        latestDtoRef, loadingMatchRef, loadedMatchRef,
+        finishingMatchRef: { current: null }, answerTransitionRef: { current: null },
+        dtoAuthorityRef: { current: createPvpDtoAuthority() },
+        serverRun: { start, submit: async () => { requests.push('submit'); throw new Error('lost'); } },
+        readLatestStatus: async () => { requests.push('status'); return latestDtoRef.current; },
+        setDto: next => { latestDtoRef.current = next; },
+        setSessionError: error => { if (error) errors.push(error); },
+        setQuestions: rows => { if (rows.length) loads.push(rows); },
+        setQuestionIndex: () => {}, setSelectedAnswer: () => {}, setFinishing: () => {},
+        setAnswerState: () => {}, setAnswerError: () => {},
+        journeyTrackerRef: { current: { track() {} } },
+        pvpErrorCopy: error => error.message,
+        useCallback: fn => fn, derivePvpSessionProgress,
+    };
+    const callbacks = pvpExperience.slice(pvpExperience.indexOf('const markSessionFinishedLocally ='),
+        pvpExperience.indexOf('useEffect(() => {', pvpExperience.indexOf('const loadMatchSession =')));
+    const handlers = new Function(...Object.keys(context),
+        callbacks + '\nreturn { completeSession, loadMatchSession };')(...Object.values(context));
+    return { ...handlers, errors, loads, requests, latestDtoRef, loadingMatchRef, loadedMatchRef };
+}
+
+test('lost submit recovery cannot demote a durable result or settling state to waiting', async () => {
+    for (const state of ['settling', 'result']) {
+        const original = { state: 'playing', match: { id: 'm', me: { finished: false } } };
+        const run = sessionCallbacks(original);
+        const submitting = run.completeSession('m');
+        const durable = { state, match: { id: 'm', me: { finished: true } } };
+        run.latestDtoRef.current = durable;
+        await submitting;
+        assert.equal(run.latestDtoRef.current, durable);
+        assert.deepEqual(run.errors, []);
+    }
+});
+
+test('late session errors cannot clear a replacement request or cover its questions', async () => {
+    const active = id => ({ state: 'playing', match: { id, me: { answered: 0 } } });
+    const requests = [];
+    const run = sessionCallbacks(active('a'), () => new Promise((resolve, reject) => {
+        requests.push({ resolve, reject });
+    }));
+    const first = run.loadMatchSession(run.latestDtoRef.current.match);
+    run.latestDtoRef.current = active('b');
+    const second = run.loadMatchSession(run.latestDtoRef.current.match);
+    const currentRequest = run.loadingMatchRef.current;
+    requests[0].reject(new Error('old failure'));
+    await first;
+    assert.deepEqual(run.errors, []);
+    assert.equal(run.loadingMatchRef.current, currentRequest);
+    requests[1].resolve({ sessionId: 's', questions: [
+        { id: 'q', position: 1, state: 'unanswered', options: ['A', 'B'] },
+    ] });
+    await second;
+    assert.equal(run.loads.length, 1);
+    assert.equal(run.loadingMatchRef.current, null);
+});
+
+test('a newer same-seat status invalidates the roster only after local work settles', () => {
+    const begin = pvpExperience.indexOf('useEffect(() => {', pvpExperience.indexOf('const loadMatchSession ='));
+    const effect = pvpExperience.slice(begin, pvpExperience.indexOf('useEffect(() => {', begin + 1));
+    const sync = new Function('useEffect', 'ACTIVE_SESSION_STATES', 'dto', 'loadedMatchRef',
+        'loadMatchSession', 'answerState', 'finishing', 'showLobby', effect);
+    const loaded = { current: { id: 'm', completedCount: 1 } };
+    const restore = (answered, answerState, finishing = false, id = 'm') => {
+        const match = { id, me: { answered } };
+        const calls = [];
+        sync(fn => fn(), new Set(['playing']), { state: 'playing', match }, loaded,
+            requested => calls.push(requested.id), answerState, finishing, false);
+        return calls;
+    };
+    assert.deepEqual(restore(0, 'idle'), []);
+    assert.deepEqual(restore(1, 'idle'), []);
+    assert.deepEqual(restore(2, 'sending'), []);
+    assert.deepEqual(restore(2, 'recorded'), []);
+    assert.deepEqual(restore(2, 'idle', true), []);
+    assert.deepEqual(restore(2, 'error'), ['m']);
+    assert.deepEqual(restore(2, 'idle'), ['m']);
+    assert.deepEqual(restore(0, 'recorded', false, 'rematch'), ['rematch']);
+});
+
+test('a second device restoring a consumed roster requests status without submitting again', async () => {
+    const active = { state: 'playing', match: { id: 'm', me: { answered: 1 } } };
+    const run = sessionCallbacks(active, async () => ({
+        sessionId: 's',
+        questions: [{ id: 'q', position: 1, state: 'answered', options: ['A', 'B'] }],
+    }));
+    await run.loadMatchSession(active.match);
+    assert.deepEqual(run.requests, ['status']);
+    assert.deepEqual(run.loads, []);
 });

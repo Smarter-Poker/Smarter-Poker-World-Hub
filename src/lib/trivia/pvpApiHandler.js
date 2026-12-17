@@ -90,8 +90,11 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             } else if (action === 'history') {
                 const parsed = parsePvpHistoryQuery(input);
                 if (!parsed.ok) return res.status(400).json({ success: false, error: parsed.error });
-                rpc = 'trivia_pvp_history_v1';
-                args = { p_user_id: user.id, p_limit: parsed.limit, p_offset: parsed.offset };
+                rpc = 'trivia_pvp_history_v2';
+                args = {
+                    p_user_id: user.id, p_limit: parsed.limit, p_offset: parsed.offset,
+                    p_search: parsed.q ?? null, p_opponent_key: parsed.opponentKey ?? null,
+                };
             } else if (action === 'cancel') {
                 const ticketId = parseTicketId(input.ticketId);
                 if (ticketId === undefined) return res.status(400).json({ success: false, error: 'invalid_ticket_id' });
