@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 function latestListingWhitelist() {
   const files = readdirSync(new URL('supabase/migrations/', root)).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort();
+  assert.ok(files.length >= 1000, `only ${files.length} migrations were found`);
   let found = null;
   for (const f of files) {
     const sql = read('supabase/migrations/' + f).split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
