@@ -344,12 +344,17 @@ export default function UsDailyTournamentsDirectory({
             Explore All U.S. Poker Tours, Series &amp; Live Schedules
           </h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>
+            <li><Link href="/daily-tournaments/tonight" style={{ color: '#38bdf8' }}>Live Poker Tournaments Tonight Across The U.S.</Link></li>
             <li><Link href="/daily-tournaments/under-100" style={{ color: '#38bdf8' }}>Live U.S. Daily Poker Tournaments Under $100</Link></li>
+            <li><Link href="/daily-tournaments/plo" style={{ color: '#38bdf8' }}>Daily Pot-Limit Omaha (PLO) Poker Tournaments</Link></li>
+            <li><Link href="/daily-tournaments/guaranteed" style={{ color: '#38bdf8' }}>Guaranteed Prize Pool Daily Poker Tournaments</Link></li>
+            <li><Link href="/daily-tournaments/seniors" style={{ color: '#38bdf8' }}>Senior Poker Tournaments (50+ Events)</Link></li>
             <li><Link href="/hub/daily-tournaments" style={{ color: '#38bdf8' }}>Interactive Daily Tournament Finder (Filter By Buy-In, Day &amp; Guarantee)</Link></li>
             <li><Link href="/hub/poker-tours" style={{ color: '#38bdf8' }}>All U.S. Traveling Poker Tours (WSOP, WPT, WSOPC, MSPT, RGPS, PGT &amp; More)</Link></li>
             <li><Link href="/hub/poker-series" style={{ color: '#38bdf8' }}>Complete U.S. Poker Tournament Series Calendar</Link></li>
             <li><Link href="/poker-series/2027" style={{ color: '#38bdf8' }}>2027 Major Poker Tournament Series Schedule Hubs</Link></li>
             <li><Link href="/hub/tournaments/this-weekend" style={{ color: '#38bdf8' }}>Live Poker Tournaments This Weekend</Link></li>
+            <li><Link href="/club-commander" style={{ color: '#34d399' }}>Poker Room Operator? Publish Live Waitlists &amp; Tournaments Free With Club Commander</Link></li>
           </ul>
         </section>
 

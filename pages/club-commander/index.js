@@ -3,6 +3,7 @@ import Link from 'next/link';
 import SEOHead from '../../src/components/seo/SEOHead';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import CommanderRoiCalculator from '../../src/components/commander/CommanderRoiCalculator';
 import {
   COMMANDER_HUB,
   COMMANDER_HUB_CARDS,
@@ -254,6 +255,8 @@ export default function ClubCommanderSeoHubPage() {
             ))}
           </div>
         </section>
+
+        <CommanderRoiCalculator />
 
         <SmarterScheduleEmbedBox
           label="Embed Live Club Commander Waitlists & Tournaments On Your Room Website"

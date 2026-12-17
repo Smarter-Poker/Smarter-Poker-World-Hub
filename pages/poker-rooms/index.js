@@ -455,6 +455,41 @@ export default function PokerRoomsMasterHubPage({ venueCountLabel = VENUE_COUNT_
           />
         </div>
 
+        <section
+          aria-labelledby="commander-operator-callout"
+          style={{
+            background: '#0a1a2b',
+            border: '1px solid rgba(52, 211, 153, 0.35)',
+            borderRadius: 0,
+            padding: 20,
+            marginBottom: 24,
+          }}
+        >
+          <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 6 }}>
+            For Poker Room Managers &amp; Cardroom Operators
+          </div>
+          <h2 id="commander-operator-callout" style={{ fontSize: 20, color: '#f8fafc', margin: '0 0 8px' }}>
+            Run Live Waitlists, TV Displays &amp; Tournament Clocks With Club Commander
+          </h2>
+          <p style={{ fontSize: 14, lineHeight: 1.6, color: '#cbd5e1', margin: '0 0 14px' }}>
+            Zero Proprietary Server Hardware. Publish Live Cash Tables, Mobile Waitlists, And Daily Tournament Schedules Directly To Smarter.Poker And Your Own Room Website Free.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <Link href="/club-commander" style={styles.cardCtaBtn}>
+              Explore Club Commander Software
+            </Link>
+            <Link href="/club-commander/pricing" style={styles.cloudChipEmerald}>
+              Pricing &amp; Hardware ROI
+            </Link>
+            <Link href="/club-commander/vs-bravo-poker-live" style={styles.cloudChipCyan}>
+              Vs. Bravo Poker Live
+            </Link>
+            <Link href="/club-commander/embeds" style={styles.cloudChipOutline}>
+              Free Room Website Embeds
+            </Link>
+          </div>
+        </section>
+
         <CitationBacklinkBox
           title="Live Poker Room Guides, Border Travel Corridors & Game-Format Directories"
           canonicalUrl={canonicalUrl}
