@@ -1723,6 +1723,12 @@
       "sha256": "2bb4ec24e13f4dbbbe676ab8c767b6c50eef44fa7a25646235424fa4546e78e8",
       "installedVersion": "20261217040525",
       "installedName": "home_game_alert_categories"
+    },
+    {
+      "path": "supabase/migrations/20261217161152_trivia_pvp_horse_knowledge_levels_and_strength_matching.sql",
+      "sha256": "d882719b8a645d61cf57e38b8c6b667b4b378e4a6b887d29920dbf99c8cf272a",
+      "installedVersion": "20261217161152",
+      "installedName": "trivia_pvp_horse_knowledge_levels_and_strength_matching"
     }
   ]
 }

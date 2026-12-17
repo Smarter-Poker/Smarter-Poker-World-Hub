@@ -34,12 +34,32 @@
 --   Newcomer 32.3%, Regular 39.3%, Grinder 56.5%, Shark 70.8%. A new player
 --   (1200) is paired with a Regular horse (1170); the 1086 test account with
 --   a Newcomer (1100).
+--   PINS: installed with md5(prosrc) pins on each predecessor. The record also
+--   carries the equivalent md5(pg_get_functiondef(...)) of the same bodies
+--   (rebuilt from the identical header and source, formula checked against
+--   live functions) so a replay proves the full definition, per
+--   __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs.
 -- ═══════════════════════════════════════════════════════════════════════
 
 BEGIN;
 
 DO $pre$
 BEGIN
+    IF to_regprocedure('public.trivia_pvp__horse_strength_estimate(uuid, text)') IS NOT NULL THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp__horse_strength_estimate already exists';
+    END IF;
+    IF md5(pg_get_functiondef('public.trivia_pvp__horse_tier_model(text)'::regprocedure)) IS DISTINCT FROM '280a268e81a29b6d0ee52f79dac35ffb' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp__horse_tier_model definition changed since this migration was written';
+    END IF;
+    IF md5(pg_get_functiondef('public.trivia_pvp__build_horse_plan(uuid, uuid, smallint, text, jsonb, jsonb, integer, timestamp with time zone, timestamp with time zone, text)'::regprocedure)) IS DISTINCT FROM 'fbc1443496ca657a8f32da8495f2c521' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp__build_horse_plan definition changed since this migration was written';
+    END IF;
+    IF md5(pg_get_functiondef('public.trivia_pvp__select_horse(uuid, uuid, timestamp with time zone)'::regprocedure)) IS DISTINCT FROM 'a57307aaf73b2c88a30f859aafe4423d' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp__select_horse definition changed since this migration was written';
+    END IF;
+    IF md5(pg_get_functiondef('public.trivia_pvp_horse_plan_calibrate_v1()'::regprocedure)) IS DISTINCT FROM '25e3a8bd89b511ca4bacd0a81e51480a' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp_horse_plan_calibrate_v1 definition changed since this migration was written';
+    END IF;
     IF md5((SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname = 'public' AND p.proname = 'trivia_pvp__horse_tier_model')) IS DISTINCT FROM 'f76580dcfce30580f89a248abaa185cb' THEN
         RAISE EXCEPTION 'pre-flight failed: trivia_pvp__horse_tier_model changed since this migration was written';
