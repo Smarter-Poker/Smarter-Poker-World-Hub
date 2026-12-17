@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Disposable PostgreSQL 17 instance. Always use a new local socket, never an
+# inherited DSN. Reuse the cutover gate's existing Mac mmap bootstrap.
+set -Eeuo pipefail
+cd "$(dirname "$0")/../../.."
+suite=scripts/trivia/pvp-runback-replica
+migration=supabase/migrations/20261217015000_trivia_pvp_runbacks.sql
+parent="${PVP_RUNBACK_TMP_PARENT:-${RUNNER_TEMP:-}}"
+[[ -d "$parent" && "$parent" = /* ]] || { echo 'Set PVP_RUNBACK_TMP_PARENT to a scratch directory' >&2; exit 2; }
+if [[ "$(uname -s)" == Darwin && "$parent" != /Volumes/SmarterWork/agent-work/* ]]; then
+    echo 'Use external scratch for PG17' >&2; exit 2
+fi
+bin="${PVP_RUNBACK_POSTGRES_BIN:-}"
+for candidate in /usr/lib/postgresql/17/bin /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@17/bin; do
+    if [[ -z "$bin" && -x "$candidate/postgres" ]]; then bin="$candidate"; fi
+done
+[[ -n "$bin" && "$("$bin/postgres" --version)" == *" 17."* ]] || { echo 'PostgreSQL 17 required' >&2; exit 2; }
+work="$(mktemp -d "$parent/rv.XXXXXX")"
+started=0
+cleanup() {
+    rc=$?
+    trap - EXIT
+    if ((started)); then "$bin/pg_ctl" -D "$work/data" -m immediate -w stop >/dev/null; fi
+    if [[ "$(uname -s)" == Darwin ]]; then
+        python3 "$HOME/Library/Application Support/SmarterPoker/guarded-delete.py" "$work"
+    elif [[ "$work" == "$parent"/rv.?????? ]]; then
+        rm -rf -- "$work"
+    fi
+    exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+unset PGHOSTADDR PGSERVICE
+export P12_REAL_POSTGRES="$bin/postgres"
+cp "$bin/initdb" "$work/initdb"
+cp scripts/trivia/p12-cutover-replica-tests/postgres-mmap-wrapper.sh "$work/postgres"
+chmod 700 "$work"/{initdb,postgres}
+"$work/initdb" -L "$("$bin/pg_config" --sharedir)" --no-sync -D "$work/data" -U postgres --auth=trust \
+    -c shared_memory_type=mmap -c dynamic_shared_memory_type=mmap >/dev/null
+"$bin/pg_ctl" -D "$work/data" -o "-F -k $work -p 54896 -c listen_addresses=''" -l "$work/log" -w start >/dev/null || { cat "$work/log" >&2; exit 1; }
+started=1
+"$bin/createdb" -U postgres -h "$work" -p 54896 pvp_series
+db=("$bin/psql" -XqAt -U postgres -d pvp_series -h "$work" -p 54896 -v ON_ERROR_STOP=1)
+node "$suite/extract.mjs" >"$work/predecessors.sql"
+"${db[@]}" -f "$suite/fixture.sql" -f "$work/predecessors.sql" -f "$migration" \
+    -f supabase/migrations/20261217021000_trivia_pvp_blind_solver.sql \
+    -f supabase/migrations/20261217021200_trivia_pvp_blind_planner.sql -f "$suite/assertions.sql"
+# Two real connections accept the same invite at once. Both receive the
+# same bound match, exactly two distinct holds and zero open public tickets.
+clients=()
+for i in 1 2; do
+    "${db[@]}" -c "SET request.jwt.claim.role='service_role'; SELECT run(2,key_for(16),'confirm')#>>'{runback,matchId}'" >"$work/id$i" &
+    clients+=("$!")
+done
+for pid in "${clients[@]}"; do wait "$pid"; done
+cmp "$work/id1" "$work/id2"
+"${db[@]}" -c "SELECT assert_ok((SELECT count(*)=2 AND count(DISTINCT uid)=2 FROM holds
+    WHERE mid=(SELECT match_id FROM trivia_pvp_runbacks WHERE source_match_id=key_for(16)))
+    AND NOT EXISTS (SELECT 1 FROM trivia_pvp_queue WHERE status='waiting'),'concurrent confirmation');"
+# Exercise the documented reversal on the local replica, retaining receipts.
+"${db[@]}" -c "SELECT settle(r.match_id,0) FROM trivia_pvp_runbacks r WHERE r.match_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM trivia_pvp_settlement_decisions d WHERE d.match_id=r.match_id);"
+sed -n '/^-- BEGIN;$/,/^-- COMMIT;$/s/^-- //p' "$migration" >"$work/rollback.sql"
+"${db[@]}" -f "$work/rollback.sql" -c "SELECT assert_ok(
+    to_regclass('public.trivia_pvp_runbacks_retained') IS NOT NULL
+    AND md5(pg_get_functiondef('public.trivia_session_submit_v3(uuid,uuid,uuid)'::regprocedure))='8273efb5f22b1c91c8ab035d868f07fd'
+    AND md5(pg_get_functiondef('public.trivia_pvp__dto(uuid,timestamptz,boolean)'::regprocedure))='6c466a0f8db583d0fbb802af2adb13e7',
+    'rollback retained evidence and restored base routines');"
+echo 'PG17 PvP runback and blind planner qualification passed'
