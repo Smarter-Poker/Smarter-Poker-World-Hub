@@ -1248,6 +1248,8 @@ import './trivia-nightly-entered-alert-prompt.test.mjs';
 import './trivia-email-reminder-and-digest.test.mjs';
 import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
+// 2026-12-17: the live PvP proof plays only as its isolated password-less fixture.
+import './trivia-pvp-proof-uses-an-isolated-player.law.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-daily-seat-ticket.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
@@ -1662,7 +1664,7 @@ import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './agents-merge-their-own-work.law.test.mjs';
-// Trivia PvP adoption (ledger row 170): entry points, First Match Free and the Nightly invitation.
+// Trivia PvP adoption (ledger row 171): entry points, First Match Free and the Nightly invitation.
 import './trivia-pvp-entry-points-first-match-free.law.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
 // Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.

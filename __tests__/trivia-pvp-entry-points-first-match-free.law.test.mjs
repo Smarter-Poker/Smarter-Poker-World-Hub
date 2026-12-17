@@ -1,5 +1,5 @@
 /**
- * Trivia PvP adoption law (2026-12-17, ledger row 170).
+ * Trivia PvP adoption law (2026-12-17, ledger row 171).
  *
  * PvP shipped behind a page reachable only from deep in the trivia lobby,
  * every match required a diamond stake and nothing invited a player in. In

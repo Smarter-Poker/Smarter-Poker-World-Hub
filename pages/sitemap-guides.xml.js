@@ -2,24 +2,25 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  FIELD GUIDES SITEMAP -- /sitemap-guides.xml
  * ═══════════════════════════════════════════════════════════════════════════════
- * Every page under /guides: the tool articles, the feature articles for every
- * World Hub and Poker Arena screen, the manual, the practical questions and
- * the research pages. Built from the same file list that generates the pages
- * (src/lib/guides/content.mjs), so the sitemap and the site cannot disagree.
+ * Every page under /guides. This page renders on each request, so it imports
+ * its route list (routes.json, written by scripts/sync-guides-content.mjs
+ * from the same bundle that generates the pages) instead of reading files by
+ * path: a serverless function contains only what the bundler sees imported.
+ * Reading bundle.json by path here returned 500 in production on 2026-12-17.
  * Serves at https://smarter.poker/sitemap-guides.xml
  */
 
 import { generateSitemapXml, sendSitemapXmlResponse } from '../src/lib/seo/sitemapBuilders.mjs';
+import GUIDE_ROUTES from '../src/content/field-guides/routes.json';
+import GUIDE_SOURCE from '../src/content/field-guides/SOURCE.json';
 
 export async function getServerSideProps({ req, res }) {
-  const { listGuideRoutes, guideSource } = await import('../src/lib/guides/content.mjs');
-  const source = guideSource();
-  const lastmod = source && source.synced_at ? source.synced_at : undefined;
-  const urls = listGuideRoutes().map(({ file, route }) => ({
+  const lastmod = GUIDE_SOURCE && GUIDE_SOURCE.synced_at ? GUIDE_SOURCE.synced_at : undefined;
+  const urls = GUIDE_ROUTES.map(({ route, index }) => ({
     path: route,
     lastmod,
     changefreq: 'monthly',
-    priority: /(^|\/)README\.md$/.test(file) || file === 'topics.md' ? '0.6' : '0.5',
+    priority: index ? '0.6' : '0.5',
   }));
   res.setHeader('Content-Type', 'text/xml');
   sendSitemapXmlResponse(req, res, generateSitemapXml(urls));
