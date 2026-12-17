@@ -21,15 +21,20 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  BANKROLL_LIMITS,
+  BANKROLL_MODEL_NOTE,
+  bankrollBenchmarkRows,
+  solveBankroll,
+} from '../../src/lib/poker/tools/bankroll-calculator.mjs';
 
-const VARIANCE_BENCHMARKS = [
-  { format: '6-Max Online No-Limit Hold\'em (100BB)', stdDev: '85 BB/100', winrate: '4.0 BB/100', conservativeBr: '45 Buy-Ins', aggressiveBr: '25 Buy-Ins' },
-  { format: 'Full-Ring Live $1/$3 & $2/$5 NLH (100BB)', stdDev: '70 BB/100', winrate: '8.0 BB/100', conservativeBr: '25 Buy-Ins', aggressiveBr: '15 Buy-Ins' },
-  { format: '6-Max Pot-Limit Omaha (PLO4 100BB)', stdDev: '135 BB/100', winrate: '4.5 BB/100', conservativeBr: '90 Buy-Ins', aggressiveBr: '50 Buy-Ins' },
-  { format: '5-Card Pot-Limit Omaha (PLO5 Deep)', stdDev: '165 BB/100', winrate: '5.0 BB/100', conservativeBr: '120 Buy-Ins', aggressiveBr: '70 Buy-Ins' },
-  { format: 'Large-Field Multi-Table Tournaments (MTT)', stdDev: '180% ROI SD', winrate: '20% ROI', conservativeBr: '150 Buy-Ins', aggressiveBr: '100 Buy-Ins' },
-  { format: 'Small-Field Daily Live Tournaments (<150 Entries)', stdDev: '110% ROI SD', winrate: '30% ROI', conservativeBr: '75 Buy-Ins', aggressiveBr: '50 Buy-Ins' },
-];
+// Reference rows are computed by the bankroll module from the winrate and
+// standard deviation each row states. Nothing in this table is typed in.
+const VARIANCE_BENCHMARKS = bankrollBenchmarkRows();
+const benchmarkById = (id) => VARIANCE_BENCHMARKS.find((row) => row.id === id);
+const NLH_6MAX_ROW = benchmarkById('nlh-6max-online');
+const PLO4_ROW = benchmarkById('plo4-6max');
+const PLO5_ROW = benchmarkById('plo5-deep');
 
 const BANKROLL_CALCULATOR_FAQS = [
   {
@@ -40,12 +45,12 @@ const BANKROLL_CALCULATOR_FAQS = [
   {
     question: 'How Many Buy-Ins Do You Need For Cash Games Vs. PLO?',
     answer:
-      'A Winning 6-Max No-Limit Hold\'em Player Typically Requires 25 To 45 Buy-Ins To Keep Risk Of Ruin Below 1%, Whereas Pot-Limit Omaha (PLO4 And PLO5) Players Require 60 To 120 Buy-Ins Due To Significantly Higher All-In Equity Variance.',
+      `It Depends On Winrate And Standard Deviation. By The Risk Of Ruin Formula, A 6-Max No-Limit Hold'em Player Winning ${NLH_6MAX_ROW.winrate.toFixed(1)} BB/100 With An ${NLH_6MAX_ROW.stdDev} BB/100 Standard Deviation Needs ${NLH_6MAX_ROW.buyInsForOnePct} Buy-Ins For A 1% Risk Of Ruin And ${NLH_6MAX_ROW.buyInsForFivePct} For 5%. A PLO4 Player At ${PLO4_ROW.winrate.toFixed(1)} BB/100 And ${PLO4_ROW.stdDev} Standard Deviation Needs ${PLO4_ROW.buyInsForOnePct}, And A PLO5 Player At ${PLO5_ROW.winrate.toFixed(1)} BB/100 And ${PLO5_ROW.stdDev} Needs ${PLO5_ROW.buyInsForOnePct}, Because Required Bankroll Grows With The Square Of Standard Deviation.`,
   },
   {
     question: 'Why Do Multi-Table Tournaments Require Larger Bankrolls Than Cash Games?',
     answer:
-      'Top-Heavy Tournament Payout Structures Concentrate Most Of The Prize Pool In The Top 3 Finishes, Requiring 100 To 150 Buy-Ins To Weather Standard Downswings Even With A 20% Return On Investment (ROI).',
+      'Top-Heavy Tournament Payout Structures Concentrate Most Of The Prize Pool In The Top Few Finishes, So Results Swing Far More Per Buy-In Than Cash Games. A Common Rule Of Thumb Is 100 To 150 Buy-Ins For Large-Field Tournaments. That Is A Rule Of Thumb, Not An Output Of This Calculator, Which Models Cash Game Winrates Only.',
   },
 ];
 
@@ -63,43 +68,32 @@ export default function BankrollCalculatorPage({
   useSolvedSpotUrlSync(
     { wr: winrate, sd: stdDev, bi: buyIns, dollars: buyInDollars },
     {
-      wr: (v) => setWinrate(Math.max(0.5, Number(v) || 5)),
-      sd: (v) => setStdDev(Math.max(20, Number(v) || 85)),
-      bi: (v) => setBuyIns(Math.max(5, Number(v) || 30)),
-      dollars: (v) => setBuyInDollars(Math.max(10, Number(v) || 300)),
+      wr: (v) => setWinrate(solveBankroll({ wr: v }).winrate),
+      sd: (v) => setStdDev(solveBankroll({ sd: v }).stdDev),
+      bi: (v) => setBuyIns(solveBankroll({ bi: v }).buyIns),
+      dollars: (v) => setBuyInDollars(solveBankroll({ dollars: v }).buyInDollars),
     }
   );
 
   const stats = useMemo(() => {
-    const wr = Math.max(0.5, Number(winrate) || 5);
-    const sd = Math.max(20, Number(stdDev) || 85);
-    const bi = Math.max(5, Number(buyIns) || 30);
-    const dollars = Math.max(10, Number(buyInDollars) || 300);
-
-    const bankrollBb = bi * 100;
-    const totalBankrollDollars = bi * dollars;
-
-    // Classical Brownian motion Risk of Ruin: RoR = exp(-2 * mu * B / sigma^2)
-    // where mu and sigma are per 100 hands and B is expressed in 100-hand units (or mu, sigma, B all in BB per 100 hands: B_units = bankrollBb)
-    // Specifically, per 100 hands: drift = wr (BB), variance = sd^2 (BB^2). So exponent = -2 * wr * bankrollBb / (sd * sd)
-    const exponent = (-2 * wr * bankrollBb) / (sd * sd);
-    const rorPct = Math.min(100, Math.max(0.01, Math.exp(exponent) * 100));
-
-    // Required buy-ins for 1% Risk of Ruin: exp(-2 * wr * B / sd^2) = 0.01 => B = -ln(0.01) * sd^2 / (2 * wr)
-    const buyInsForOnePctRor = Math.ceil((4.60517 * sd * sd) / (2 * wr * 100));
-    const buyInsForFivePctRor = Math.ceil((2.99573 * sd * sd) / (2 * wr * 100));
+    // All math lives in src/lib/poker/tools/bankroll-calculator.mjs.
+    const solved = solveBankroll({ wr: winrate, sd: stdDev, bi: buyIns, dollars: buyInDollars });
+    const dollarsText = (n) => (n === null ? 'N/A' : n.toLocaleString('en-US'));
+    const buyInsText = (n) => (n === null ? 'No Finite Bankroll (Winrate Is Not Positive)' : `${n} Buy-Ins`);
 
     return {
-      wr: wr.toFixed(1),
-      sd: sd.toFixed(0),
-      bi,
-      dollars,
-      totalBankrollDollars: totalBankrollDollars.toLocaleString('en-US'),
-      rorPct: rorPct < 0.05 ? '< 0.05' : rorPct.toFixed(2),
-      buyInsForOnePctRor,
-      buyInsForFivePctRor,
-      onePctDollars: (buyInsForOnePctRor * dollars).toLocaleString('en-US'),
-      fivePctDollars: (buyInsForFivePctRor * dollars).toLocaleString('en-US'),
+      wr: solved.winrate.toFixed(1),
+      sd: solved.stdDev.toFixed(0),
+      bi: solved.buyIns,
+      dollars: solved.buyInDollars,
+      totalBankrollDollars: solved.bankrollDollars.toLocaleString('en-US'),
+      rorPct: solved.riskOfRuinDisplay,
+      buyInsForOnePctRor: solved.buyInsForOnePct === null ? 'N/A' : solved.buyInsForOnePct,
+      buyInsForFivePctRor: solved.buyInsForFivePct === null ? 'N/A' : solved.buyInsForFivePct,
+      onePctText: buyInsText(solved.buyInsForOnePct),
+      fivePctText: buyInsText(solved.buyInsForFivePct),
+      onePctDollars: dollarsText(solved.onePctDollars),
+      fivePctDollars: dollarsText(solved.fivePctDollars),
     };
   }, [winrate, stdDev, buyIns, buyInDollars]);
 
@@ -207,7 +201,7 @@ export default function BankrollCalculatorPage({
                 id="wr-input"
                 type="number"
                 step="0.5"
-                min="0.5"
+                min={BANKROLL_LIMITS.winrate.min}
                 value={winrate}
                 onChange={(e) => setWinrate(Number(e.target.value))}
                 style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
@@ -221,8 +215,8 @@ export default function BankrollCalculatorPage({
               <input
                 id="sd-input"
                 type="number"
-                min="30"
-                max="250"
+                min={BANKROLL_LIMITS.stdDev.min}
+                max={BANKROLL_LIMITS.stdDev.max}
                 value={stdDev}
                 onChange={(e) => setStdDev(Number(e.target.value))}
                 style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
@@ -236,7 +230,7 @@ export default function BankrollCalculatorPage({
               <input
                 id="bi-input"
                 type="number"
-                min="5"
+                min={BANKROLL_LIMITS.buyIns.min}
                 max="500"
                 value={buyIns}
                 onChange={(e) => setBuyIns(Number(e.target.value))}
@@ -266,10 +260,13 @@ export default function BankrollCalculatorPage({
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
               <li><strong>Total Bankroll Capital:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>${stats.totalBankrollDollars}</span> ({stats.bi} Buy-Ins)</li>
               <li><strong>Risk Of Ruin (RoR) At Fixed Stakes:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{stats.rorPct}%</span></li>
-              <li><strong>5% Risk Of Ruin Threshold:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{stats.buyInsForFivePctRor} Buy-Ins</span> (${stats.fivePctDollars})</li>
-              <li><strong>1% Professional Bankroll Threshold:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{stats.buyInsForOnePctRor} Buy-Ins</span> (${stats.onePctDollars})</li>
+              <li><strong>5% Risk Of Ruin Threshold:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{stats.fivePctText}</span> (${stats.fivePctDollars})</li>
+              <li><strong>1% Professional Bankroll Threshold:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{stats.onePctText}</span> (${stats.onePctDollars})</li>
               <li><strong>Assumed Winrate &amp; Volatility:</strong> {stats.wr} BB/100 Winrate At {stats.sd} BB/100 Standard Deviation</li>
             </ul>
+            <p style={{ margin: '14px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+              {BANKROLL_MODEL_NOTE}
+            </p>
           </div>
         </section>
 
@@ -299,25 +296,25 @@ export default function BankrollCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Empirical Variance Benchmarks And Recommended Bankroll Depths Across Major Poker Formats
+                Buy-Ins Computed By The Risk Of Ruin Formula From The Winrate And Standard Deviation Shown In Each Row. Cash Games Only; Tournaments Are Not Modelled.
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Poker Format &amp; Structure</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Typical Standard Deviation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Benchmark Winrate / ROI</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Conservative (&lt;1% RoR)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Shot-Taking (5% RoR)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Assumed Standard Deviation</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Assumed Winrate</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-Ins For 1% Risk Of Ruin</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-Ins For 5% Risk Of Ruin</th>
                 </tr>
               </thead>
               <tbody>
                 {VARIANCE_BENCHMARKS.map((row) => (
                   <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.stdDev}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.winrate}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.conservativeBr}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.aggressiveBr}</td>
+                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.stdDev} BB/100</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.winrate.toFixed(1)} BB/100</td>
+                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.buyInsForOnePct} Buy-Ins</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.buyInsForFivePct} Buy-Ins</td>
                   </tr>
                 ))}
               </tbody>
@@ -367,8 +364,8 @@ export default function BankrollCalculatorPage({
           canonicalUrl={canonicalUrl}
           badgeType="gto"
           badgeLabel="Variance & RoR Engine"
-          badgeValue="Bankroll & Kelly Solver"
-          summary="Interactive Poker Bankroll Risk Of Ruin, Standard Deviation Variance, And Kelly Criterion Calculator."
+          badgeValue="Brownian Risk Of Ruin Formula"
+          summary="Interactive Poker Bankroll Risk Of Ruin And Required Buy-In Calculator From Winrate And Standard Deviation."
           slug="bankroll-calculator"
         />
 
@@ -391,11 +388,9 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderBankrollCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderBankrollCalculatorMarkdown({
-      winrate: query?.winrate || 5,
-      stdDev: query?.stdDev || 85,
-      buyIns: query?.buyIns || 30,
-    });
+    // The page writes wr / sd / bi / dollars to the URL; the module also
+    // accepts the older winrate / stdDev / buyIns names.
+    const mdContent = renderBankrollCalculatorMarkdown(query || {});
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -404,12 +399,13 @@ export async function getServerSideProps({ req, res, query }) {
   }
 
   setPublicSeoHtmlCache(res);
+  const initial = solveBankroll(query || {});
   return {
     props: {
-      initialWinrate: Number(query?.winrate) || 5,
-      initialStdDev: Number(query?.stdDev) || 85,
-      initialBuyIns: Number(query?.buyIns) || 30,
-      initialBuyInDollars: Number(query?.buyInDollars) || 300,
+      initialWinrate: initial.winrate,
+      initialStdDev: initial.stdDev,
+      initialBuyIns: initial.buyIns,
+      initialBuyInDollars: initial.buyInDollars,
     },
   };
 }
