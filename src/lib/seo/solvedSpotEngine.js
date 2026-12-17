@@ -39,6 +39,12 @@ import { solveWinrateConfidence } from '../poker/tools/winrate-confidence-calcul
 import { solvePokerWinrate } from '../poker/tools/poker-winrate-calculator.mjs';
 import { solveStaking } from '../poker/tools/staking-calculator.mjs';
 
+// calculator-audit F1
+import { sessionPlan } from '../poker/tools/session-planner.mjs';
+import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT } from '../poker/tools/table-selection-calculator.mjs';
+import { mttGrindPlan, signedDollars } from '../poker/tools/mtt-grind-planner.mjs';
+import { tripBudget } from '../poker/tools/poker-trip-planner.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -292,9 +298,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'session-planner',
     badge: 'CASH SESSION PLANNER',
     title: 'Live Cash Game Session, Stop-Loss & Annual Income Planner',
-    subtitle: 'Net Hourly Earn With Comps/Expenses, Stop-Loss Rules & 5% RoR Bankroll Targets',
+    subtitle: 'Net Hourly Earn With Comps/Expenses, Stop-Loss And Bankroll Rules Of Thumb',
     statLabel: 'SESSION ECONOMICS',
-    statValue: 'NET $/HR & ROR',
+    statValue: 'NET $/HR & STOP-LOSS',
   },
   'straddle-calculator': {
     tool: 'straddle-calculator',
@@ -459,10 +465,10 @@ export const TOOL_OG_PRESETS = Object.freeze({
   'mtt-grind-planner': {
     tool: 'mtt-grind-planner',
     badge: 'MTT GRIND & ABI PLANNER',
-    title: 'MTT Session ABI, Bullet Budget & Bankroll RoR Planner',
+    title: 'MTT Session ABI, Bullet Budget & Bankroll Planner',
     subtitle: 'Session Capital Requirement, Re-Entry Bullet Allowance, Expected EV & Downswing Cushion',
     statLabel: 'MTT BANKROLL',
-    statValue: 'ABI & ROR PLAN',
+    statValue: 'ABI & ZERO-CASH RISK',
   },
   'plo-outs-calculator': {
     tool: 'plo-outs-calculator',
@@ -492,9 +498,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'table-selection-calculator',
     badge: 'LIVE TABLE SCORER',
     title: 'Live Cash Game Table Selection & Hourly Winrate Scorer',
-    subtitle: 'Grade Table Profitability (A+ To F) From Recreational Seats, Stack Depth, Straddles & Rake',
+    subtitle: 'Rule-Of-Thumb Table Tier (S To F) From Recreational Seats, Stack Depth, Straddles & Rake',
     statLabel: 'GAME SELECTION',
-    statValue: 'TABLE EV GRADE',
+    statValue: 'RULE-OF-THUMB TIER',
   },
   'winrate-confidence-calculator': {
     tool: 'winrate-confidence-calculator',
@@ -1093,24 +1099,20 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 19. Cash Game Session Planner
   if (key === 'session-planner' || key === 'session') {
-    const wr = clampNum(q.wr, -20, 50, null);
+    const wr = clampNum(q.wr, -50, 100, null);
     const hrs = clampNum(q.hrs, 1, 24, null);
     if (wr !== null && hrs !== null) {
-      const stake = String(q.stake || '2/5').trim();
-      const bbParts = stake.split('/');
-      const bbVal = clampNum(bbParts[1], 1, 1000, 5);
-      const comp = clampNum(q.comp, 0, 50, 2);
-      const exp = clampNum(q.exp, 0, 1000, 25);
-      const grossHr = wr * bbVal;
-      const netSession = (grossHr + comp) * hrs - exp;
-      const netHr = netSession / hrs;
+      // Same module and same defaults as the page (src/lib/poker/tools/session-planner.mjs).
+      const plan = sessionPlan({ stake: q.stake, buyInBb: q.buyin, wrBbHr: wr, hrs, sess: q.sess, weeks: q.weeks, comp: q.comp, exp: q.exp });
+      const netSession = Math.round(plan.netPerSession);
+      const sessionText = `${netSession < 0 ? '-' : '+'}$${Math.abs(netSession)}`;
       return {
         hasValidatedSpot: true,
         tool: 'session-planner',
-        statLabel: `SOLVED SESSION PLAN ($${stake} @ ${wr.toFixed(1)} BB/HR, ${hrs} HRS)`,
-        statValue: `Net $${netHr.toFixed(2)}/Hr • +$${Math.round(netSession)}/Session`,
-        summaryText: `$${stake} Live Cash Session Plan (${wr.toFixed(1)} BB/Hr Over ${hrs} Hrs, +$${comp}/Hr Comps, -$${exp} Expenses): Net Earn $${netHr.toFixed(2)}/Hr ($${Math.round(netSession)} Per Session).`,
-        normalizedQuery: { stake, wr, hrs: Math.round(hrs), comp, exp: Math.round(exp) },
+        statLabel: `SESSION PLAN ($${plan.stake} @ ${plan.wrBbHr.toFixed(1)} BB/HR, ${plan.hrs} HRS)`,
+        statValue: `Net $${plan.netHourly.toFixed(2)}/Hr \u2022 ${sessionText}/Session`,
+        summaryText: `$${plan.stake} Live Cash Session Plan (${plan.wrBbHr.toFixed(1)} BB/Hr Over ${plan.hrs} Hrs, +$${plan.comp}/Hr Comps, -$${plan.exp} Expenses): Net Earn $${plan.netHourly.toFixed(2)}/Hr (${sessionText} Per Session), $${Math.round(plan.annualNet).toLocaleString('en-US')} Per Year Over ${plan.annualHours.toLocaleString('en-US')} Hours.`,
+        normalizedQuery: { stake: plan.stake, buyin: plan.buyInBb, wr: plan.wrBbHr, hrs: plan.hrs, sess: plan.sess, weeks: plan.weeks, comp: plan.comp, exp: plan.exp },
       };
     }
   }
@@ -1391,19 +1393,17 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const mtts = clampNum(q.mtts, 1, 100, null);
     const abi = clampNum(q.abi, 1, 100000, null);
     if (mtts !== null && abi !== null) {
-      const safeMtts = Math.round(mtts);
-      const bullets = clampNum(q.bullets, 0, 200, 30);
-      const roi = clampNum(q.roi, -20, 200, 22);
-      const br = clampNum(q.br, 100, 10000000, 12000);
-      const totalRisk = Math.round(safeMtts * abi * (1 + bullets / 100));
-      const evProfit = Math.round(totalRisk * (roi / 100));
+      // Same module as the page (src/lib/poker/tools/mtt-grind-planner.mjs). ITM is an input, never guessed from ROI.
+      const plan = mttGrindPlan({ mtts, abi, bullets: q.bullets, field: q.field, roi: q.roi, br: q.br, itm: q.itm });
+      const totalRisk = Math.round(plan.totalExposure);
+      const evText = signedDollars(Math.round(plan.expectedProfit));
       return {
         hasValidatedSpot: true,
         tool: 'mtt-grind-planner',
-        statLabel: `SOLVED MTT SLATE (${safeMtts} MTTS @ $${abi} ABI + ${bullets}% BULLETS)`,
-        statValue: `$${totalRisk.toLocaleString('en-US')} Slate Risk • +$${evProfit} EV`,
-        summaryText: `${safeMtts}-Tournament Session At $${abi} ABI (+${bullets}% Re-Entry Budget): Total Slate Capital $${totalRisk.toLocaleString('en-US')}, Expected Profit +$${evProfit} At ${roi}% ROI.`,
-        normalizedQuery: { mtts: safeMtts, abi, bullets, roi, br: Math.round(br) },
+        statLabel: `MTT SLATE (${plan.mtts} MTTS @ $${plan.abi} ABI + ${plan.bullets}% BULLETS)`,
+        statValue: `$${totalRisk.toLocaleString('en-US')} Slate Risk \u2022 ${evText} Expected`,
+        summaryText: `${plan.mtts}-Tournament Session At $${plan.abi} ABI (+${plan.bullets}% Re-Entry Budget): Total Slate Capital $${totalRisk.toLocaleString('en-US')}, Expected Profit ${evText} At ${plan.roi}% ROI, ${plan.zeroCashPct.toFixed(1)}% Chance Of Zero Cashes At A ${plan.itm}% ITM Rate ((1 - ITM) ^ ${plan.mtts}).`,
+        normalizedQuery: { mtts: plan.mtts, abi: plan.abi, bullets: plan.bullets, field: plan.field, roi: plan.roi, br: Math.round(plan.br), itm: plan.itm },
       };
     }
   }
@@ -1432,23 +1432,22 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 35. Live Poker Trip Budget Planner
   if (key === 'poker-trip-planner' || key === 'trip-planner') {
-    const days = clampNum(q.days, 1, 90, null);
-    const buyins = clampNum(q.buyins, 100, 10000000, null);
+    const days = clampNum(q.days, 1, 365, null);
+    const buyins = clampNum(q.buyins, 0, 100000000, null);
     if (days !== null && buyins !== null) {
-      const safeDays = Math.round(days);
-      const flight = clampNum(q.flight, 0, 50000, 480);
-      const hotel = clampNum(q.hotel, 0, 5000, 165);
-      const food = clampNum(q.food, 0, 2000, 85);
-      const roi = clampNum(q.roi, -20, 200, 22);
-      const travelCost = Math.round(flight + safeDays * (hotel + food));
-      const overheadPct = +((travelCost / buyins) * 100).toFixed(1);
+      // Same module as the page (src/lib/poker/tools/poker-trip-planner.mjs):
+      // expense rake = overhead / total action INCLUDING re-entry bullets.
+      const trip = tripBudget({ days, flight: q.flight, hotel: q.hotel, food: q.food, buyins, bullets: q.bullets, roi: q.roi, chrs: q.chrs, crate: q.crate });
+      const travelCost = Math.round(trip.overhead);
+      const action = Math.round(trip.totalAction);
+      const rakeText = trip.expenseRakePct === null ? 'No Action Planned' : `${trip.expenseRakePct.toFixed(1)}% Of Total Action`;
       return {
         hasValidatedSpot: true,
         tool: 'poker-trip-planner',
-        statLabel: `SOLVED POKER TRIP (${safeDays} DAYS, $${Math.round(buyins).toLocaleString('en-US')} ACTION)`,
-        statValue: `$${travelCost.toLocaleString('en-US')} Travel (${overheadPct}% Overhead)`,
-        summaryText: `${safeDays}-Day Poker Trip ($${Math.round(buyins).toLocaleString('en-US')} Planned Action, $${travelCost.toLocaleString('en-US')} Travel Expenses): ${overheadPct}% Travel Overhead Drag.`,
-        normalizedQuery: { days: safeDays, flight: Math.round(flight), hotel: Math.round(hotel), food: Math.round(food), buyins: Math.round(buyins), roi },
+        statLabel: `POKER TRIP (${trip.days} DAYS, $${action.toLocaleString('en-US')} TOTAL ACTION)`,
+        statValue: `$${travelCost.toLocaleString('en-US')} Travel (${rakeText})`,
+        summaryText: `${trip.days}-Day Poker Trip ($${Math.round(trip.buyins).toLocaleString('en-US')} Base Buy-Ins x ${trip.bullets} Bullets = $${action.toLocaleString('en-US')} Total Action, $${travelCost.toLocaleString('en-US')} Travel Overhead): Expense Rake ${rakeText} (Re-Entry Bullets Included), Break-Even Gross Winnings $${Math.round(trip.breakEven).toLocaleString('en-US')}.`,
+        normalizedQuery: { days: trip.days, flight: Math.round(trip.flight), hotel: Math.round(trip.hotel), food: Math.round(trip.food), buyins: Math.round(trip.buyins), bullets: trip.bullets, roi: trip.roi, chrs: trip.chrs, crate: trip.crate },
       };
     }
   }
@@ -1475,20 +1474,16 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const recs = clampNum(q.recs, 0, 8, null);
     const depth = clampNum(q.depth, 20, 1000, null);
     if (recs !== null && depth !== null) {
-      const safeRecs = Math.round(recs);
-      const stake = String(q.stake || '2_5');
-      const straddle = Math.round(clampNum(q.straddle, 0, 100, 65));
-      const bomb = Math.round(clampNum(q.bomb, 0, 3, 1));
-      const rake = clampNum(q.rake, 0, 30, 6);
-      const score = Math.min(100, Math.max(10, Math.round(safeRecs * 12 + Math.min(25, depth / 10) + straddle * 0.12 + bomb * 5 - rake * 1.2)));
-      const grade = score >= 85 ? 'A+ Must-Sit' : score >= 72 ? 'A Strong' : score >= 58 ? 'B Playable' : 'C/D Table-Change';
+      // ONE rule-of-thumb estimate for every surface
+      // (src/lib/poker/tools/table-selection-calculator.mjs). Never "solved".
+      const est = tableEstimate({ stake: q.stake, recs, depth, straddle: q.straddle, bomb: q.bomb, rake: q.rake });
       return {
         hasValidatedSpot: true,
         tool: 'table-selection-calculator',
-        statLabel: `SOLVED TABLE SCORE (${safeRecs} RECS, ${Math.round(depth)} BB DEEP)`,
-        statValue: `Score ${score}/100 (${grade})`,
-        summaryText: `Live Cash Table Selection (${safeRecs} Recreational Seats, ${Math.round(depth)} BB Avg Stack, ${straddle}% Straddles, $${rake} Rake Cap): Table Profitability Score ${score}/100 (${grade}).`,
-        normalizedQuery: { stake, recs: safeRecs, depth: Math.round(depth), straddle, bomb, rake },
+        statLabel: `RULE-OF-THUMB TABLE ESTIMATE (${est.recs} RECS, ${Math.round(est.depth)} BB DEEP)`,
+        statValue: `${est.tierLabel} (About ${est.netBbHr.toFixed(1)} BB/Hr)`,
+        summaryText: `Live Cash Table Selection (${est.recs} Recreational Seats, ${Math.round(est.depth)} BB Avg Stack, ${est.straddle}% Straddles, ${est.bomb} Bomb Pots Per Orbit, $${est.rake} Rake Cap): Rule-Of-Thumb Estimate ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel}. ${TABLE_RULE_TEXT} ${TABLE_TIER_TEXT}`,
+        normalizedQuery: { stake: est.stake, recs: est.recs, depth: Math.round(est.depth), straddle: est.straddle, bomb: est.bomb, rake: est.rake },
       };
     }
   }

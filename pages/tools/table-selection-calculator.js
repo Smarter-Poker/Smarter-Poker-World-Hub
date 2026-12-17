@@ -2,9 +2,11 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  LIVE CASH GAME TABLE-SELECTION & PROFITABILITY SCORECARD (/tools/table-selection-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Computes Composite Table Profitability Grade (S-Tier Whale Table, A+ Must Stay,
- * B Solid Grind, C Marginal Rake Trap, F Immediate Table Change), Projected
- * Hourly Winrate Multiplier (bb/hr and $/hr), and Rake Burden % of Winrate.
+ * Shows ONE rule-of-thumb estimate in BB per hour and the tier letter read off
+ * it (S-Tier Whale Table, A+ Must Stay, B Solid Grind, C Marginal Rake Trap,
+ * F Immediate Table Change). The rule lives in
+ * src/lib/poker/tools/table-selection-calculator.mjs and is printed beside the
+ * number. It is an estimate, never a measured, exact or solved win rate.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -25,13 +27,19 @@ import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import {
+  TABLE_STAKES,
+  TABLE_DEFAULTS,
+  TABLE_RULE_TEXT,
+  TABLE_TIER_TEXT,
+  TABLE_METHOD_LINE,
+  tableNum,
+  tableEstimate,
+} from '../../src/lib/poker/tools/table-selection-calculator.mjs';
 
-const STAKES_OPTIONS = [
-  { id: '1_2', label: '$1/$2 No-Limit Holdem', bb: 2 },
-  { id: '1_3', label: '$1/$3 No-Limit Holdem', bb: 3 },
-  { id: '2_5', label: '$2/$5 No-Limit Holdem', bb: 5 },
-  { id: '5_10', label: '$5/$10 No-Limit Holdem', bb: 10 },
-];
+const STAKES_OPTIONS = TABLE_STAKES;
+
+const TIER_COLORS = { S: '#34d399', A: '#34d399', B: '#25c8ff', C: '#38bdf8', F: '#ef4444' };
 
 const TABLE_PRESETS = [
   {
@@ -76,21 +84,25 @@ const TABLE_PRESETS = [
   },
 ];
 
+// The two worked tables in the first answer are computed by the module, not typed in.
+const FAQ_SOFT_TABLE = tableEstimate({ stake: '2_5', recs: 4, depth: 180, straddle: 0, bomb: 0, rake: 6 });
+const FAQ_TIGHT_TABLE = tableEstimate({ stake: '1_2', recs: 0, depth: 60, straddle: 0, bomb: 0, rake: 9 });
+
 const TABLE_SELECTION_FAQS = [
   {
-    question: 'Why Is Table Selection More Important Than Minor Postflop GTO Adjustments In Live Cash Games?',
+    question: 'Why Is Table Selection More Important Than Small Postflop Adjustments In Live Cash Games?',
     answer:
-      'In Live No-Limit Holdem, A Table With Four 45%+ VPIP Recreational Players And 180BB Effective Stacks Can Yield 12 To 18 BB/Hr, Whereas A Table Full Of 60BB Tight Regs Paying A $7+2 Drop Often Has A Negative Maximum Achievable Winrate For Every Seat At The Table.',
+      `Who You Sit With Moves Your Results Far More Than Fine Strategy Tweaks. By This Page's Rule Of Thumb, A $2/$5 Table With Four Loose Recreational Players And 180BB Stacks Under A $6 Rake Cap Estimates ${FAQ_SOFT_TABLE.netBbHr.toFixed(1)} BB/Hr After Rake (${FAQ_SOFT_TABLE.tierLabel}), While A $1/$2 Table With No Recreational Players, 60BB Stacks And A $9 Drop Estimates ${FAQ_TIGHT_TABLE.netBbHr.toFixed(1)} BB/Hr (${FAQ_TIGHT_TABLE.tierLabel}). These Are Estimates From A Stated Rule, Not Measured Win Rates.`,
   },
   {
-    question: 'When Should You Request An Immediate Table Change In A Live Card Room?',
+    question: 'When Should You Request A Table Change In A Live Card Room?',
     answer:
-      'Request A Table Change Whenever There Are Fewer Than 2 Recreational Players With VPIP Above 35%, When Average Stack Depth Falls Below 75 Big Blinds, Or When Hourly Casino Rake Exceeds 45% Of Your Expected Pre-Rake Winrate.',
+      'As A Guideline, Consider A Table Change When There Are Fewer Than 2 Loose Recreational Players, When Average Stack Depth Falls Below About 75 Big Blinds, Or When This Page Grades The Table C Or F. Your Own Read Of The Players Matters More Than Any Head Count.',
   },
   {
-    question: 'How Do Straddles And Once-Per-Orbit Bomb Pots Boost Table Profitability?',
+    question: 'How Do Straddles And Bomb Pots Change A Table?',
     answer:
-      'Active Button Or UTG Straddles Double The Effective Stakes While Compressing SPR, And Once-Per-Orbit Double-Board Bomb Pots Inject 25BB To 45BB Of Dead Pre-Flop Money Per Orbit Where Discipline Around Nut-Lock Equity Creates Massive Hourly Winrate Boosts.',
+      'A Straddle Doubles The Effective Stakes And Lowers The Stack-To-Pot Ratio, And A Bomb Pot Puts Dead Money From Every Seat Into The Pot Before The Flop. This Page Adds A Fixed Amount To The Estimate For Each (2.8 BB/Hr For A Table That Straddles Every Hand, 2.4 BB/Hr Per Bomb Pot Per Orbit); That Is Part Of The Rule Of Thumb, Not A Measurement.',
   },
 ];
 
@@ -121,11 +133,12 @@ function TableSelectionCalculatorPage() {
     if (!router.isReady) return;
     const q = router.query;
     if (q.stake && STAKES_OPTIONS.some((s) => s.id === q.stake)) setStakeId(q.stake);
-    if (q.recs !== undefined) setRecPlayers(Math.max(0, Math.min(8, Number(q.recs) || 5)));
-    if (q.depth !== undefined) setAvgStackBb(Math.max(30, Number(q.depth) || 220));
-    if (q.straddle !== undefined) setStraddleFreqPct(Math.max(0, Math.min(100, Number(q.straddle) || 65)));
-    if (q.bomb !== undefined) setBombPotsPerOrbit(Math.max(0, Math.min(3, Number(q.bomb) || 1)));
-    if (q.rake !== undefined) setRakeCapDollars(Math.max(1, Number(q.rake) || 6));
+    // tableNum keeps a legitimate 0 (no recreational players, no straddles, no bomb pots).
+    if (q.recs !== undefined) setRecPlayers(tableNum(q.recs, TABLE_DEFAULTS.recs, 0, 8));
+    if (q.depth !== undefined) setAvgStackBb(tableNum(q.depth, TABLE_DEFAULTS.depth, 30, 500));
+    if (q.straddle !== undefined) setStraddleFreqPct(tableNum(q.straddle, TABLE_DEFAULTS.straddle, 0, 100));
+    if (q.bomb !== undefined) setBombPotsPerOrbit(tableNum(q.bomb, TABLE_DEFAULTS.bomb, 0, 3));
+    if (q.rake !== undefined) setRakeCapDollars(tableNum(q.rake, TABLE_DEFAULTS.rake, 0, 50));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -166,58 +179,34 @@ function TableSelectionCalculatorPage() {
 
   const metrics = useMemo(() => {
     const stakeObj = STAKES_OPTIONS.find((s) => s.id === stakeId) || STAKES_OPTIONS[2];
-    const bb = stakeObj.bb;
-    const safeRecs = Math.max(0, Math.min(8, Math.round(Number(recPlayers) ?? 5)));
-    const safeDepth = Math.max(30, Math.min(500, Number(avgStackBb) || 150));
-    const safeStraddle = Math.max(0, Math.min(100, Number(straddleFreqPct) || 0));
-    const safeBomb = Math.max(0, Math.min(3, Number(bombPotsPerOrbit) || 0));
-    const safeRakeCap = Math.max(1, Number(rakeCapDollars) || 6);
-
-    // Gross bb/hr model: base + rec bonus * depth multiplier + straddle + bomb pot
-    const depthMult = Math.min(1.55, Math.max(0.55, Math.pow(safeDepth / 100, 0.42)));
-    const grossBbPerHr =
-      (1.8 + safeRecs * 2.15) * depthMult + (safeStraddle / 100) * 2.8 + safeBomb * 2.4;
-
-    // Personal hourly rake cost in BB/hr (assuming ~3.3 raked pots won per hour)
-    const hourlyRakeDollars = 3.3 * safeRakeCap;
-    const hourlyRakeBb = hourlyRakeDollars / bb;
-    const netBbPerHr = grossBbPerHr - hourlyRakeBb;
-    const netDollarsPerHr = netBbPerHr * bb;
-    const rakeBurdenPct = grossBbPerHr > 0 ? Math.min(100, (hourlyRakeBb / grossBbPerHr) * 100) : 100;
-
-    let grade = 'B Solid Grind';
-    let gradeColor = '#25c8ff';
-    if (netBbPerHr >= 13) {
-      grade = 'S-Tier Whale Table';
-      gradeColor = '#34d399';
-    } else if (netBbPerHr >= 9) {
-      grade = 'A+ Must Stay';
-      gradeColor = '#34d399';
-    } else if (netBbPerHr >= 5.5) {
-      grade = 'B Solid Grind';
-      gradeColor = '#25c8ff';
-    } else if (netBbPerHr >= 2.5) {
-      grade = 'C Marginal Rake Trap';
-      gradeColor = '#38bdf8';
-    } else {
-      grade = 'F Immediate Table Change';
-      gradeColor = '#ef4444';
-    }
+    // One rule-of-thumb estimate for every surface:
+    // src/lib/poker/tools/table-selection-calculator.mjs.
+    const est = tableEstimate({
+      stake: stakeObj.id,
+      bb: stakeObj.bb,
+      recs: recPlayers,
+      depth: avgStackBb,
+      straddle: straddleFreqPct,
+      bomb: bombPotsPerOrbit,
+      rake: rakeCapDollars,
+    });
+    const dollars = Math.round(est.netDollarsHr);
 
     return {
       stakeObj,
-      safeRecs,
-      safeDepth,
-      safeStraddle,
-      safeBomb,
-      safeRakeCap,
-      grossBbPerHr: grossBbPerHr.toFixed(1),
-      netBbPerHr: netBbPerHr.toFixed(1),
-      netDollarsPerHr: netDollarsPerHr.toFixed(0),
-      hourlyRakeDollars: hourlyRakeDollars.toFixed(0),
-      rakeBurdenPct: rakeBurdenPct.toFixed(1),
-      grade,
-      gradeColor,
+      safeRecs: est.recs,
+      safeDepth: est.depth,
+      safeStraddle: est.straddle,
+      safeBomb: est.bomb,
+      safeRakeCap: est.rake,
+      grossBbPerHr: est.grossBbHr.toFixed(1),
+      netBbPerHr: est.netBbHr.toFixed(1),
+      netDollarsText: `${dollars < 0 ? '-' : ''}$${Math.abs(dollars)}`,
+      rakeBbPerHr: est.rakeBbHr.toFixed(1),
+      hourlyRakeDollars: est.rakeDollarsHr.toFixed(0),
+      rakeBurdenPct: est.rakeSharePct.toFixed(1),
+      grade: est.tierLabel,
+      gradeColor: TIER_COLORS[est.tierLetter],
     };
   }, [stakeId, recPlayers, avgStackBb, straddleFreqPct, bombPotsPerOrbit, rakeCapDollars]);
 
@@ -232,7 +221,7 @@ function TableSelectionCalculatorPage() {
       name: 'Live Poker Table Selection Calculator',
       description: pageDesc,
       applicationCategory: 'GameApplication',
-      applicationSubCategory: 'Live Cash Game Table Selection & Hourly Winrate Scorecard',
+      applicationSubCategory: 'Live Cash Game Table Selection Rule-Of-Thumb Scorecard',
       trail: [
         ['Hub', '/hub'],
         ['Poker Tools', '/tools'],
@@ -240,7 +229,7 @@ function TableSelectionCalculatorPage() {
       ],
       faqs: TABLE_SELECTION_FAQS,
       howTo: {
-        name: 'How To Grade A Live Cash Game Poker Table And Project Hourly Winrate',
+        name: 'How To Grade A Live Cash Game Poker Table With A Rule-Of-Thumb Estimate',
         description: pageDesc,
         steps: [
           {
@@ -249,18 +238,18 @@ function TableSelectionCalculatorPage() {
           },
           {
             name: 'Input Average Table Stack Depth, Straddle Frequency, And Bomb Pots',
-            text: 'Set Average Effective Stack In Big Blinds, Orbit Straddle Percentage, And Bomb Pots Per Hour.',
+            text: 'Set Average Effective Stack In Big Blinds, Straddle Percentage, And Bomb Pots Per Orbit.',
           },
           {
-            name: 'Read Your Table Tier Grade (S To F) And Net Hourly Winrate After Rake',
-            text: 'Inspect Your Projected BB/Hr, Net Dollars Per Hour After Rake Cap, And Table-Change Recommendation.',
+            name: 'Read Your Table Tier (S To F) And The Rule-Of-Thumb Estimate After Rake',
+            text: 'Inspect The Rule-Of-Thumb Estimate In BB Per Hour After Rake, The Tier Letter Read Off It, And The Rule Printed Beside The Number.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const summaryText = `${metrics.stakeObj.label} (${metrics.safeRecs} VPIP>40% Players, ${metrics.safeDepth}BB Avg Stack, ${metrics.safeStraddle}% Straddle): Grade = ${metrics.grade} | Projected Winrate = ${metrics.netBbPerHr} BB/Hr ($${metrics.netDollarsPerHr}/Hr) | Rake Burden = ${metrics.rakeBurdenPct}%`;
+  const summaryText = `${metrics.stakeObj.label} (${metrics.safeRecs} VPIP>40% Players, ${metrics.safeDepth}BB Avg Stack, ${metrics.safeStraddle}% Straddle): Grade = ${metrics.grade} | Rule-Of-Thumb Estimate = ${metrics.netBbPerHr} BB/Hr (${metrics.netDollarsText}/Hr) After Rake | Estimated Rake Share = ${metrics.rakeBurdenPct}%`;
 
   return (
     <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -459,8 +448,8 @@ function TableSelectionCalculatorPage() {
                 Max Pot Rake + Promo Drop ($/Hand)
                 <input
                   type="number"
-                  min="1"
-                  max="25"
+                  min="0"
+                  max="50"
                   step="1"
                   value={rakeCapDollars}
                   onChange={(e) => setRakeCapDollars(e.target.value)}
@@ -483,7 +472,7 @@ function TableSelectionCalculatorPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: 14 }}>
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `1px solid ${metrics.gradeColor}` }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Composite Table Profitability Grade
+                Table Tier (From The Estimate)
               </div>
               <div style={{ fontSize: 22, fontWeight: 800, color: metrics.gradeColor, marginTop: 4 }}>
                 {metrics.grade}
@@ -495,38 +484,41 @@ function TableSelectionCalculatorPage() {
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Projected Net Hourly Winrate
+                Rule-Of-Thumb Estimate (After Rake)
               </div>
               <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                ${metrics.netDollarsPerHr}/Hr ({metrics.netBbPerHr} BB/Hr)
+                {metrics.netBbPerHr} BB/Hr ({metrics.netDollarsText}/Hr)
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Pre-Rake Gross Winrate: {metrics.grossBbPerHr} BB/Hr
+                Estimate Before Rake: {metrics.grossBbPerHr} BB/Hr
               </div>
             </div>
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Rake Burden % Of Gross Winrate
+                Estimated Rake Share Of The Pre-Rake Estimate
               </div>
               <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
                 {metrics.rakeBurdenPct}% Rake Drag
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Est Personal Rake Paid: ${metrics.hourlyRakeDollars}/Hr
+                Assumes 3.3 Capped Pots Won Per Hour: ${metrics.hourlyRakeDollars}/Hr ({metrics.rakeBbPerHr} BB/Hr)
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+            {TABLE_RULE_TEXT} {TABLE_TIER_TEXT} {TABLE_METHOD_LINE}
+          </p>
         </section>
 
         <div style={{ marginBottom: 32 }}>
           <SmarterCalculatorSaveBar
             toolSlug="table-selection-calculator"
             toolName="Live Poker Table Selection Calculator"
-            eyebrow="Free Table EV Cloud Sync"
-            title="Save This Table Selection EV Breakdown Free"
-            description="Sync Seat Position Value, VPIP Edge Estimates & Expected Hourly Table EV Across Devices."
-            ctaLabel="Save Table EV Free"
+            eyebrow="Free Table Estimate Cloud Sync"
+            title="Save This Table Selection Estimate Free"
+            description="Sync Your Table Inputs And Rule-Of-Thumb Table Estimates Across Devices."
+            ctaLabel="Save Table Estimate Free"
             summaryText={summaryText}
             redirectPath={canonicalPath}
           />
@@ -553,9 +545,9 @@ function TableSelectionCalculatorPage() {
         <CitationBacklinkBox
           title="Live Poker Table Selection Calculator"
           canonicalUrl={canonicalUrl}
-          badgeType="gto"
+          badgeType="research"
           badgeLabel="Table Selection Engine"
-          badgeValue="Live Cash Profitability Grader"
+          badgeValue="Rule-Of-Thumb Table Tier"
           summary="Evaluates Live Cash Game Poker Tables Across Recreational Density, Stack Depth, Straddles, And Rake Drag."
           slug="table-selection-calculator"
         />

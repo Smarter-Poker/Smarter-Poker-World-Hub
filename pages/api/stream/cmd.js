@@ -42,6 +42,10 @@ import { solveVariance } from '../../../src/lib/poker/tools/variance-calculator.
 import { solveWinrateConfidence } from '../../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
 import { solveStaking } from '../../../src/lib/poker/tools/staking-calculator.mjs';
 
+// calculator-audit F1
+import { tableEstimate, TABLE_RULE_SHORT } from '../../../src/lib/poker/tools/table-selection-calculator.mjs';
+import { tripBudget } from '../../../src/lib/poker/tools/poker-trip-planner.mjs';
+
 export const STREAMER_BOT_COMMANDS = [
   {
     command: '!odds',
@@ -248,7 +252,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!trip',
-    description: 'Poker Festival Travel Overhead %, Expense Rake & Breakeven Target (!trip 5 1500 5000)',
+    description: 'Poker Festival Travel Overhead, Expense Rake % Of Total Action & Breakeven Target (!trip 5 1500 5000, Optional 4th Number = Bullets Multiplier)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=trip&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=trip&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/poker-trip-planner',
@@ -262,7 +266,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!table',
-    description: 'Live Cash Table Selection Profitability Grade & Winrate Multiplier (!table 3 150 5)',
+    description: 'Live Cash Table Selection Rule-Of-Thumb Estimate & Tier (!table 3 150 5 = Recreational Players, Avg Stack BB, Rake Cap $; Optional 4th Number = Big Blind $)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=table&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=table&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/table-selection-calculator',
@@ -951,19 +955,24 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'trip' || normalizedCmd === 'tripbudget') {
+    // !trip <nights> <total travel expenses> <base buy-ins> [bullets multiplier]
+    // Zero is a value (a free trip is 0 expenses), so only negatives are dropped.
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const nights = nums && nums.length >= 1 ? Math.round(nums[0]) : 5;
+      .filter((n) => Number.isFinite(n) && n >= 0);
+    const nights = nums && nums.length >= 1 ? Math.max(1, Math.round(nums[0])) : 5;
     const expenses = nums && nums.length >= 2 ? Math.round(nums[1]) : 1500;
     const buyins = nums && nums.length >= 3 ? Math.round(nums[2]) : 5000;
-    const overheadPct = ((expenses / buyins) * 100).toFixed(1);
-    const breakevenTotal = buyins + expenses;
+    const bullets = nums && nums.length >= 4 ? nums[3] : 1;
+    // Same module as the page: expense rake = overhead / total action
+    // (base buy-ins x bullets). The chat command takes travel as one total.
+    const trip = tripBudget({ days: nights, flight: expenses, hotel: 0, food: 0, transport: 0, buyins, bullets, roi: 0, chrs: 0, crate: 0 });
+    const rakeText = trip.expenseRakePct === null ? 'No Action Planned' : `${trip.expenseRakePct.toFixed(1)}% Of Total Action`;
 
     return {
       command: '!trip',
-      text: `[Smarter.Poker Trip Planner] ${nights} Nights ($${expenses.toLocaleString()} Travel On $${buyins.toLocaleString()} Buy-Ins): Expense Overhead = ${overheadPct}% | Breakeven Target = $${breakevenTotal.toLocaleString()} | Tool: https://smarter.poker/tools/poker-trip-planner`,
+      text: `[Smarter.Poker Trip Planner] ${nights} Nights ($${Math.round(trip.overhead).toLocaleString()} Travel On $${Math.round(trip.totalAction).toLocaleString()} Total Action = $${trip.buyins.toLocaleString()} Buy-Ins x ${trip.bullets} Bullets): Expense Rake = ${rakeText} | Breakeven Target = $${Math.round(trip.breakEven).toLocaleString()} | Tool: https://smarter.poker/tools/poker-trip-planner`,
       canonicalUrl: 'https://smarter.poker/tools/poker-trip-planner',
     };
   }
@@ -987,20 +996,26 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'table' || normalizedCmd === 'tableselect') {
+    // !table <recreational players> <avg stack BB> <rake cap $> [big blind $]
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n >= 0);
-    const whales = nums && nums.length >= 1 ? Math.min(8, Math.round(nums[0])) : 3;
-    const stackBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 150;
-    const rakeCap = nums && nums.length >= 3 ? nums[2] : 5;
-    const score = Math.min(100, Math.max(10, Math.round(whales * 22 + Math.min(30, (stackBb / 200) * 25) + 14 - rakeCap * 1.6)));
-    const grade = score >= 85 ? 'S-Tier' : score >= 70 ? 'A-Tier' : score >= 55 ? 'B-Tier' : 'C-Tier';
-    const mult = (0.45 + (score / 100) * 1.35).toFixed(2);
+    // ONE rule-of-thumb estimate for every surface
+    // (src/lib/poker/tools/table-selection-calculator.mjs). The chat command
+    // has no straddle or bomb pot arguments, so both are 0 and the text says so.
+    const est = tableEstimate({
+      recs: nums && nums.length >= 1 ? nums[0] : 3,
+      depth: nums && nums.length >= 2 ? nums[1] : 150,
+      rake: nums && nums.length >= 3 ? nums[2] : 5,
+      bb: nums && nums.length >= 4 && nums[3] > 0 ? nums[3] : 5,
+      straddle: 0,
+      bomb: 0,
+    });
 
     return {
       command: '!table',
-      text: `[Smarter.Poker Table Score] ${whales} Whales, ${stackBb}BB Avg Stack, $${rakeCap} Rake Cap: Grade = ${grade} (${score}/100 | ${mult}x Winrate Multiplier) | Tool: https://smarter.poker/tools/table-selection-calculator`,
+      text: `[Smarter.Poker Table Estimate] ${est.recs} Recreational Players, ${est.depth}BB Avg Stack, $${est.rake} Rake Cap, $${est.bb} BB, No Straddles Or Bomb Pots: Rule-Of-Thumb Estimate = ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel} (${TABLE_RULE_SHORT}) | Tool: https://smarter.poker/tools/table-selection-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/table-selection-calculator',
     };
   }

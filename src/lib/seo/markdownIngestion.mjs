@@ -102,6 +102,9 @@ import { VARIANCE_DROP_NOTE, VARIANCE_MODEL_NOTE, solveVariance, varianceBenchma
 import { ANNUAL_PACE_HOURS, POKER_WINRATE_MODEL_NOTE, solvePokerWinrate, stakesBenchmarkMarkdownTable } from '../poker/tools/poker-winrate-calculator.mjs';
 import { MARKDOWN_TABLE_PACKAGE, STAKING_MODEL_NOTE, breakevenRoiPct, stakingMarkdownTable } from '../poker/tools/staking-calculator.mjs';
 
+// calculator-audit F1
+import { SESSION_DEFAULTS, SESSION_STOP_LOSS_RULE, SESSION_BANKROLL_RULE, SESSION_METHOD_LINE, sessionPlan, sessionBenchmarkRows, bigBlindFromStake } from '../poker/tools/session-planner.mjs';
+
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
 }
@@ -3626,25 +3629,30 @@ export function renderMRatioCalculatorMarkdown({
   ].join('\n');
 }
 
-export function renderSessionPlannerMarkdown({
-  stake = '2/5',
-  winRateHr = 45,
-  hoursPerSession = 6,
-  sessionsPerWeek = 4,
-  weeksPerYear = 48,
-  compRate = 2,
-  expenses = 15,
-} = {}) {
+export function renderSessionPlannerMarkdown(params = {}) {
+  // Parameter names are the page's own URL keys (stake, buyin, wr, hrs, sess,
+  // weeks, comp, exp). `wr` is BIG BLINDS PER HOUR, as on the page. The older
+  // long names stay as aliases; `winRateHr` was dollars per hour and is
+  // converted with the stake's big blind. All arithmetic is sessionPlan().
   const url = 'https://smarter.poker/tools/session-planner';
-  const safeWr = Number(winRateHr) || 45;
-  const safeHrs = Math.max(1, Number(hoursPerSession) || 6);
-  const safeSess = Math.max(1, Number(sessionsPerWeek) || 4);
-  const safeWeeks = Math.max(1, Number(weeksPerYear) || 48);
-  const safeComp = Math.max(0, Number(compRate) || 2);
-  const safeExp = Math.max(0, Number(expenses) || 15);
-  const netHourly = safeWr + safeComp - safeExp / safeHrs;
-  const annualHours = safeHrs * safeSess * safeWeeks;
-  const annualNet = Math.round(netHourly * annualHours);
+  const pick = (...values) => values.find((v) => v !== undefined && v !== null && String(v).trim() !== '');
+  const stake = clean(pick(params.stake, SESSION_DEFAULTS.stake));
+  const bb = bigBlindFromStake(stake);
+  const legacyDollarsHr = Number(pick(params.winRateHr));
+  const wrBbHr = pick(params.wr, params.wrBbHr, Number.isFinite(legacyDollarsHr) ? legacyDollarsHr / bb : undefined);
+  const plan = sessionPlan({
+    stake,
+    bb,
+    buyInBb: pick(params.buyin, params.buyInBb),
+    wrBbHr,
+    hrs: pick(params.hrs, params.hoursPerSession),
+    sess: pick(params.sess, params.sessionsPerWeek),
+    weeks: pick(params.weeks, params.weeksPerYear),
+    comp: pick(params.comp, params.compRate),
+    exp: pick(params.exp, params.expenses),
+  });
+  const usd = (n, digits = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const benchmarkHours = SESSION_DEFAULTS.hrs * SESSION_DEFAULTS.sess * SESSION_DEFAULTS.weeks;
 
   return [
     '# Live Cash Game Session, Stop-Loss & Annual Hourly Planner',
@@ -3652,16 +3660,21 @@ export function renderSessionPlannerMarkdown({
     `> Source: [Live Cash Game Session & Stop-Loss Planner on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Professional Live Cash Game Session Planning Combines Table Hourly Winrate ($/Hr), Casino Comp Value ($/Hr), Per-Session Expenses/Tips, And A-Game Stop-Loss Discipline. At $${clean(stake)} Generating $${safeWr}/Hr Gross Plus $${safeComp}/Hr In Comps Minus $${safeExp}/Session Expenses Across ${safeHrs}-Hour Sessions (${safeSess}x/Week, ${safeWeeks} Weeks/Year = ${annualHours} Hours), Net Hourly Winrate Is $${netHourly.toFixed(2)}/Hr And Projected Annual Net Income Is $${annualNet.toLocaleString('en-US')}.`,
+    `Live Cash Game Session Planning Combines Table Win Rate (BB/Hr), Casino Comp Value ($/Hr), Per-Session Expenses And Tips, And Stop-Loss Discipline. At $${plan.stake} Winning ${plan.wrBbHr} BB/Hr ($${usd(plan.grossHourly, 2)}/Hr Gross) Plus $${usd(plan.comp, 2)}/Hr In Comps Minus $${usd(plan.exp)}/Session Expenses Across ${plan.hrs}-Hour Sessions (${plan.sess}x/Week, ${plan.weeks} Weeks/Year = ${usd(plan.annualHours)} Hours), Net Hourly Winrate Is $${usd(plan.netHourly, 2)}/Hr And Projected Annual Net Income Is $${usd(Math.round(plan.annualNet))}.`,
     '',
-    '## Live Cash Game Stake & Annual Income Benchmark Matrix (1,150 Hours/Year)',
-    '| Game Stake | 100BB Buy-In | Target Crusher Winrate | Recommended Stop-Loss | Required Bankroll (25-35 Buy-Ins) | Projected Annual Net EV |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **$1/$2 Live NLH** | $200 | 10 BB/Hr ($20/Hr) | 2.5 Buy-Ins ($500) | $5,000 - $7,000 | $21,500 / Year |',
-    '| **$1/$3 Live NLH** | $300 | 9.5 BB/Hr ($28.50/Hr) | 2.5 Buy-Ins ($750) | $7,500 - $10,500 | $31,200 / Year |',
-    '| **$2/$5 Live NLH** | $500 | 9.0 BB/Hr ($45/Hr) | 3.0 Buy-Ins ($1,500) | $12,500 - $17,500 | $50,600 / Year |',
-    '| **$5/$10 Live NLH** | $1,000 | 7.5 BB/Hr ($75/Hr) | 3.0 Buy-Ins ($3,000) | $25,000 - $35,000 | $85,100 / Year |',
-    '| **$10/$25 Live NLH** | $2,500 | 6.0 BB/Hr ($150/Hr) | 3.0 Buy-Ins ($7,500) | $62,500 - $87,500 | $171,000 / Year |',
+    `- **Stop-Loss (Rule Of Thumb)**: ${plan.stopLossBuyIns.toFixed(1)} Buy-Ins = $${usd(plan.stopLossDollars)} At A ${plan.buyInBb} BB ($${usd(plan.buyInDollars)}) Buy-In. ${SESSION_STOP_LOSS_RULE.text}.`,
+    `- **Bankroll Range (Rule Of Thumb)**: $${usd(plan.minBankroll)} To $${usd(plan.proBankroll)}. ${SESSION_BANKROLL_RULE.text}.`,
+    `- **${SESSION_METHOD_LINE}**`,
+    '',
+    `## Live Cash Game Stake & Annual Income Benchmark Matrix (${usd(benchmarkHours)} Hours/Year)`,
+    `Benchmark Win Rates Are Inputs. Every Other Column Is Computed By The Planner At ${SESSION_DEFAULTS.hrs} Hours x ${SESSION_DEFAULTS.sess} Sessions x ${SESSION_DEFAULTS.weeks} Weeks, $${SESSION_DEFAULTS.comp}/Hr Comps, $${SESSION_DEFAULTS.exp}/Session Expenses And A ${SESSION_DEFAULTS.buyInBb} BB Buy-In.`,
+    '',
+    `| Game Stake | ${SESSION_DEFAULTS.buyInBb}BB Buy-In | Benchmark Win Rate (Input) | Stop-Loss (Rule Of Thumb) | Bankroll Range (${SESSION_BANKROLL_RULE.minBuyIns}-${SESSION_BANKROLL_RULE.proBuyIns} Buy-Ins, Rule Of Thumb) | Net $/Hr | Annual Net |`,
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...sessionBenchmarkRows().map(
+      ({ label, benchmarkWrBbHr, plan: row }) =>
+        `| **${label}** | $${usd(row.buyInDollars)} | ${benchmarkWrBbHr.toFixed(1)} BB/Hr ($${usd(row.grossHourly, 2)}/Hr Gross) | ${row.stopLossBuyIns.toFixed(1)} Buy-Ins ($${usd(row.stopLossDollars)}) | $${usd(row.minBankroll)} - $${usd(row.proBankroll)} | $${usd(row.netHourly, 2)}/Hr | $${usd(Math.round(row.annualNet))} / Year |`
+    ),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
