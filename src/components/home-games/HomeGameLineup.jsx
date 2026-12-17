@@ -497,8 +497,9 @@ function HostTools({game, groupId, targets, act, confirm, showTV}) {
         <summary>Table {t.number} · Seat {seat.seat} · {name}</summary>
         {!!destinations.length && <form className={styles.row} onSubmit={e => {
           e.preventDefault();
-          const [table,seat] = String(new FormData(e.currentTarget).get('target')).split('/');
-          if (seat) act('move',{reservation,table,seat:Number(seat)});
+          const [table,target] = String(new FormData(e.currentTarget).get('target')).split('/');
+          // from: the seat this screen shows, so a second host device cannot overwrite a newer move.
+          if (target) act('move',{reservation,table,seat:Number(target),from:{table:t.id,seat:seat.seat}});
         }}>
           <select aria-label="Move To" name="target" defaultValue="" required>
             <option value="" disabled>Choose A Seat</option>

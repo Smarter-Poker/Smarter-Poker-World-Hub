@@ -930,7 +930,8 @@ test('the host dashboard checks membership status as well as role', () => {
 
 test('mutating home-game calls still carry an idempotency key', () => {
   const src = read('src/components/home-games/HomeGamesSeatReservation.jsx');
-  assert.ok(src.includes("'X-Idempotency-Key': makeIdemKey()"), 'a retried claim must not double-seat');
+  // A retry of one action reuses that action's key (src/lib/home-games/seatClaim.mjs).
+  assert.ok(src.includes("'X-Idempotency-Key': idempotencyKey || makeIdemKey()"), 'a retried claim must not double-seat');
 });
 
 test('the geography directory degrades to 503, never to a 500 or a lie', () => {
