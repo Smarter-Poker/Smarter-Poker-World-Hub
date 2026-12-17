@@ -41,7 +41,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
   const caller = (id, sql) => query(`SET ROLE authenticated; SET request.jwt.claim.sub='${id}'; ${sql}`);
   try {
     execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
-    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
+    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c max_connections=125 -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
     const event = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const seat = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     query(`CREATE ROLE authenticated NOLOGIN; CREATE ROLE anon NOLOGIN;
@@ -225,7 +225,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
         FOR EACH ROW EXECUTE FUNCTION fn_hg_enforce_rsvp_capacity();
       CREATE TRIGGER trg_enforce_seat_reservation_deadline BEFORE INSERT OR UPDATE ON commander_home_seat_reservations
         FOR EACH ROW EXECUTE FUNCTION fn_enforce_seat_reservation_deadline();
-      INSERT INTO profiles(id) SELECT gen_random_uuid() FROM generate_series(1,55);
+      INSERT INTO profiles(id) SELECT gen_random_uuid() FROM generate_series(1,105);
       INSERT INTO commander_home_members(group_id,user_id,status) SELECT '${group}',id,'approved' FROM profiles WHERE id<>'${pending}';
       INSERT INTO profiles(id) VALUES('${owner}'),('${stranger}');
       UPDATE commander_home_games SET scheduled_date=current_date+2,start_time='19:00',max_players=2 WHERE id='${seat}';
@@ -248,6 +248,11 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
         FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_event_alert();`);
     apply(join(root,'supabase/migrations/20261217000600_home_game_command_mode.sql'));
     apply(join(root,'supabase/migrations/20261217000601_home_game_ticket_board.sql'));
+    query(`CREATE TABLE friendships(user_id uuid,friend_id uuid,status text);
+      ALTER TABLE commander_home_groups ADD COLUMN name text, ADD COLUMN club_code text;
+      ALTER TABLE commander_home_games ADD COLUMN end_time time;`);
+    apply(join(root,'supabase/migrations/20261217021100_home_game_physical_layout.sql'));
+    apply(join(root,'supabase/migrations/20261217021101_home_game_my_nights.sql'));
     const players=query("SELECT DISTINCT user_id FROM commander_home_members WHERE status='approved' AND user_id IS NOT NULL ORDER BY user_id").split('\n');
     const table=query("SELECT id FROM commander_home_game_tables WHERE is_default");
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
@@ -264,16 +269,55 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.throws(()=>action(players[0],'rules'),/HOST_ONLY/);
     assert.throws(()=>caller(players[0],"SELECT hg_due_offers()"),/permission denied/);
     assert.throws(()=>caller(players[0],"SELECT * FROM hg_seat_queue"),/permission denied/);
-    const race = await Promise.all(players.slice(0,50).map(player=>new Promise(resolve=>{
-      execFile(tool('psql'),[...args,'-c',`SET ROLE authenticated; SET request.jwt.claim.sub='${player}'; ${lock(1)}`],
+    // Hold the starting gate until pg_locks independently confirms all
+    // 100 sessions have reached it. A slow process launch cannot serialize this race.
+    const gate=execFile(tool('psql'),args);
+    await new Promise((resolve,reject)=>{
+      gate.once('error',reject);
+      gate.stdout.once('data',resolve);
+      gate.stdin.write("SELECT pg_advisory_lock(6181); SELECT 'ready';\n");
+    });
+    const contenders = Promise.all(players.slice(0,100).map(player=>new Promise(resolve=>{
+      execFile(tool('psql'),[...args,'-c',`SET ROLE authenticated; SET request.jwt.claim.sub='${player}'; SELECT pg_advisory_xact_lock_shared(6181); ${lock(1)}`],
         (error,stdout,stderr)=>resolve({error,stdout,stderr,player}));
     })));
+    try {
+      query(`DO $$ DECLARE deadline timestamptz:=clock_timestamp()+interval '20 seconds'; BEGIN
+        WHILE (SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=6181 AND NOT granted)<100 LOOP
+          IF clock_timestamp()>deadline THEN RAISE EXCEPTION '100 clients did not reach the starting gate'; END IF;
+          PERFORM pg_sleep(0.02);
+        END LOOP;
+      END $$`);
+    } finally {gate.stdin.end();}
+    const race=await contenders;
     const winners = race.filter(r=>!r.error);
     assert.equal(winners.length,1,race.find(r=>r.error)?.stderr);
-    assert.equal(race.filter(r=>r.error && r.stderr.includes('SEAT_TAKEN')).length,49);
+    assert.equal(race.filter(r=>r.error && r.stderr.includes('SEAT_TAKEN')).length,99);
     const winner=winners[0].player;
-    caller(players[50],lock(2));
-    const [a,b,c]=players.slice(51);
+    caller(players[100],lock(2));
+    const [a,b,c]=players.slice(101);
+    const layout={table,shape:'round',dealer:1,accessible:[2]};
+    assert.throws(()=>action(a,'layout',layout),/HOST_ONLY/);
+    assert.throws(()=>action(owner,'layout',{...layout,accessible:[3]}),/INVALID_LAYOUT/);
+    action(owner,'layout',layout);
+    assert.deepEqual(game(a).tables[0].layout,{shape:'round',dealer:1,accessible:[2]});
+    action(a,'placement',{friends:true,accessible:true});
+    assert.deepEqual(JSON.parse(read(a)).placement,{friends:true,accessible:true});
+    assert.equal(JSON.parse(read(b)).placement,null);
+    const dashboard=(uid,compact=false)=>JSON.parse(caller(uid,`SELECT hg_my_nights(${compact})`));
+    const nights=(uid,compact)=>dashboard(uid,compact).events;
+    query(`INSERT INTO commander_home_members(group_id,user_id,status,id) VALUES('${group}','${stranger}','pending',gen_random_uuid())`);
+    assert.equal(dashboard(stranger).rooms[0].pending,true);
+    assert.equal(dashboard(stranger,true).rooms,null);
+    assert.equal(dashboard(winner).rooms[0].pending,false);
+    assert.deepEqual(nights(stranger),[]);
+    assert.throws(()=>query('SET ROLE anon; SELECT hg_my_nights()'),/permission denied/);
+    assert.deepEqual(nights(a,true),[]);
+    assert.equal(nights(winner,true)[0].spot.seat,1);
+    query(`INSERT INTO friendships VALUES('${players[100]}','${winner}','accepted')`);
+    assert.equal(nights(winner)[0].friends,1);
+    assert.equal(game(winner).tables[0].seats[1].friend,true);
+    assert.equal(nights(winner)[0].open,0);
     action(a,'preferred',{seat:1});
     action(a,'wait');action(b,'wait');action(b,'wait');
     action(b,'interest',{enabled:true});action(b,'interest',{enabled:true});
@@ -314,7 +358,22 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     action(owner,'rules',{minutes:3,arrival:5,paused:true});
     action(c,'wait');
     assert.equal(game(c).myQueue.state,'waiting');
+    // Seat two at the first table is occupied. A friend who wants
+    // seat four should instead receive adjacent seat one when eligible.
+    query(`INSERT INTO friendships VALUES('${c}','${players[100]}','accepted')`);
+    action(c,'preferred',{seat:4});
+    action(c,'placement',{friends:true});
     action(owner,'promote');
+    assert.equal(game(c).myQueue.table,1);
+    assert.equal(game(c).myQueue.seat,1);
+    action(c,'decline',{offer:game(c).myQueue.offer});
+    action(owner,'rules',{minutes:3,arrival:5,paused:true});
+    action(c,'wait');
+    action(owner,'layout',{...layout,table:second.id,shape:'rectangle',accessible:[3]});
+    action(c,'placement',{accessible:true});
+    action(owner,'promote');
+    assert.equal(game(c).myQueue.seat,3);
+    assert.equal(nights(c,true)[0].queue,'offered');
     assert.equal(game(c).myQueue.state,'offered');
     query("UPDATE hg_seat_queue SET offered_until=now()-interval '1 second' WHERE state='offered'");
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
@@ -328,18 +387,18 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE commander_home_seat_reservations SET claimed_at=now()-interval '1 hour' WHERE status='reserved'");
     setLocalStart(30);
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
-    assert.equal(game(players[50]).response,'yes');
+    assert.equal(game(players[100]).response,'yes');
     setLocalStart(-120);
     assert.ok(localStart('Pacific/Honolulu') + 5 * 60_000 < Date.now(), 'Arrival deadline must already have elapsed');
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
-    assert.equal(game(players[50]).response,'no');
-    assert.equal(game(players[50]).tables[0].seats.length,0);
+    assert.equal(game(players[100]).response,'no');
+    assert.equal(game(players[100]).tables[0].seats.length,0);
     // New ticket actions operate through the same authenticated API, under
     // genuine table, uniqueness, alert and RSVP triggers.
     query(`UPDATE commander_home_games SET scheduled_date=current_date+1,start_time='19:00',allow_guests=true,guest_limit=1 WHERE id='${seat}';
       UPDATE commander_home_groups SET is_private=false;
       UPDATE commander_home_members SET status='pending' WHERE user_id='${pending}';`);
-    const [m1,m2,m3,m4,m5]=players.filter(id=>![pending,winner,a,b,c,players[50]].includes(id)).slice(0,5);
+    const [m1,m2,m3,m4,m5]=players.filter(id=>![pending,winner,a,b,c,players[100]].includes(id)).slice(0,5);
     const mineOf = who => game(who).tables.flatMap(t=>t.seats).find(s=>s.mine);
     const policy=(allocation,paused,rolling=false,transfers=true)=>action(owner,'cmd_policy',{allocation,paused,rolling,transfers});
     assert.throws(()=>action(m1,'cmd_policy',{allocation:'approval'}),/HOST_ONLY/);
@@ -450,8 +509,38 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.throws(()=>action(m4,'cmd_admit',{offer:held.offer}),/HOST_ONLY/);
     action(owner,'cmd_admit',{offer:held.offer});
     assert.equal(mineOf(m4).status,'seated');
+    assert.equal(nights(m4)[0].playing,2);
+    action(m4,'cmd_break',{reservation:mineOf(m4).mine});
+    assert.equal(nights(m4)[0].playing,1);
+    action(m4,'cmd_return',{reservation:mineOf(m4).mine});
+    assert.equal(nights(m4)[0].playing,2);
     assert.equal(query(`SELECT count(*) FROM commander_home_seats WHERE user_id='${m4}' AND status='seated'`),'1');
     assert.throws(()=>action(owner,'cmd_admit',{offer:held.offer}),/OFFER_UNAVAILABLE/);
+    // Fifty independent groups, each with twenty distinct physical seats.
+    // Each client writes through both authenticated claim and projection.
+    query(`INSERT INTO commander_home_groups(id,owner_id,is_private,is_active,name)
+       SELECT md5('room'||n)::uuid,'${owner}',true,true,'Pilot '||n FROM generate_series(1,50) n;
+       INSERT INTO commander_home_members(group_id,user_id,status,id)
+       SELECT g.id,m.user_id,'approved',gen_random_uuid() FROM commander_home_groups g CROSS JOIN
+        (SELECT user_id FROM commander_home_members WHERE group_id='${group}' AND user_id IS NOT NULL AND status='approved' ORDER BY user_id LIMIT 20) m
+         WHERE g.name LIKE 'Pilot %';
+       INSERT INTO commander_home_games(id,group_id,status,scheduled_date,start_time,max_players,host_id,format)
+       SELECT id,id,'scheduled',current_date+1,'20:00',20,owner_id,'cash' FROM commander_home_groups WHERE name LIKE 'Pilot %';
+       INSERT INTO commander_home_game_tables(game_id,table_number,max_seats,status,format)
+       SELECT id,n,10,'open_for_rsvp','cash' FROM commander_home_groups CROSS JOIN generate_series(1,2) n WHERE name LIKE 'Pilot %';`);
+    const ids=query("SELECT DISTINCT user_id FROM commander_home_members WHERE group_id=md5('room1')::uuid ORDER BY user_id").split('\n');
+    const rooms=query("SELECT game_id,id FROM commander_home_game_tables WHERE max_seats=10 AND game_id IN (SELECT id FROM commander_home_groups WHERE name LIKE 'Pilot %') ORDER BY game_id,table_number").split('\n');
+    assert.equal(rooms.length,100);
+    assert.equal(ids.length,20);
+    await Promise.all(Array.from({length:50},(_,i)=>new Promise((resolve,reject)=>{
+      const [gid]=rooms[i*2].split('|');
+      const calls=ids.map((uid,k)=>`SET request.jwt.claim.sub='${uid}'; SELECT rpc_hg_claim_seat('${rooms[i*2+Math.floor(k/10)].split('|')[1]}',${1+k%10},false);`).join('');
+      execFile(tool('psql'),[...args,'-c',`SET ROLE authenticated;${calls} SELECT hg_board('${gid}');`],(err,out)=>{
+        if(err) return reject(err);
+        resolve(JSON.parse(out.trim().split('\n').at(-1)).events[0].tables.reduce((count,t)=>count+t.seats.length,0));
+      });
+    }))).then(counts=>assert.ok(counts.every(n=>n===20)));
+    assert.equal(query("SELECT count(*) FROM commander_home_rsvps WHERE response='yes' AND game_id IN (SELECT id FROM commander_home_groups WHERE name LIKE 'Pilot %')"),'1000');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
 

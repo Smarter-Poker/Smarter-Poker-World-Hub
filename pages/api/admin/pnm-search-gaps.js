@@ -16,7 +16,7 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
 async function authorize(req, res, url, anonKey, srKey) {
   // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
-  if (authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return true;
+  if (req.method === 'GET' && authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return true;
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) {
     res.status(401).json({ success: false, error: 'Auth token required' });
@@ -36,28 +36,37 @@ async function authorize(req, res, url, anonKey, srKey) {
     res.status(403).json({ success: false, error: 'Forbidden - admin only' });
     return false;
   }
-  return true;
+  return userData.user.id;
 }
 
 async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', 'GET');
+  const closing = req.method === 'POST' && req.query.home === '1';
+  if (req.method !== 'GET' && !closing) {
+    res.setHeader('Allow', 'GET, POST');
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!applyRateLimit(req, res, LIMITS.read)) return;
+  if (!applyRateLimit(req, res, closing ? LIMITS.write : LIMITS.read)) return;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const srKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !anonKey || !srKey) return res.status(503).json({ success: false, error: 'Report unavailable' });
   try {
-    if (!(await authorize(req, res, url, anonKey, srKey))) return;
+    const actor = await authorize(req, res, url, anonKey, srKey);
+    if (!actor) return;
     const days = Math.min(Math.max(parseInt(String(req.query.days || '30'), 10) || 30, 1), 365);
     const limit = Math.min(Math.max(parseInt(String(req.query.limit || '100'), 10) || 100, 1), 500);
     const since = new Date(Date.now() - days * 86400000).toISOString();
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
     if (req.query.home === '1') {
-      const result = await adm.rpc('hg_plan_ops');
+      if (closing) {
+        const id=req.body?.resolve;
+        if (typeof actor!=='string' || typeof id!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return res.status(400).json({success:false});
+        const result=await adm.rpc('hg_close_help',{p_id:id,p_admin:actor});
+        if (result.error) throw result.error;
+        if (!result.data) return res.status(409).json({success:false});
+      }
+      const result = await adm.rpc('hg_desk_ops');
       if (result.error) throw result.error;
       return res.status(200).json({ success: true, home: result.data });
     }

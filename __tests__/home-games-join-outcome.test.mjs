@@ -256,3 +256,43 @@ test('native report action uses painted accessible dialog and truthful persisted
   assert.doesNotMatch(identityEffect, /if \(!router\.isReady\) return/,
     'a once-only identity effect must not permanently bail before router hydration');
 });
+
+test('setup resumes only the original owner, step and operation without private location, photos or notes',async()=>{
+  const {draftKey,writeSetup,readSetup}=await import('../src/lib/home-games/createDraft.mjs');
+  const store=new Map();
+  const local={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  const entry={step:3,operation:crypto.randomUUID(),pending:false,fields:{
+    name:'Friday Game',city:'Chicago',state:'IL',approximate_lat:44.3,approximate_lng:-89.2,
+    description:'Private Directions',zip_code:'12345',address:'Private Road',profile_photo_url:'https://example.invalid/logo',
+    cover_photo_url:'https://example.invalid/cover',tables_count:2,tables:[{game_type:'plo',stakes:'1/2'},{game_type:'nlhe',stakes:'2/5'}],
+    recurring:true,schedule_days:['friday'],tournaments:[{name:'Friday',address:'Private Location',buy_in:50,recurring:true,recurring_days:['friday']}],
+  }};
+  const a=writeSetup(local,'a',null,entry);
+  assert.doesNotMatch(a,/approximate|Private|description|zip_code|photo_url|address/);
+  assert.equal(readSetup('b',a),null);
+  assert.equal(local.getItem(draftKey('b')),null);
+  assert.equal(readSetup('a','{'),null);
+  assert.equal(readSetup('a',a).step,3);
+  assert.deepEqual(readSetup('a',a).fields.tables,entry.fields.tables);
+  assert.deepEqual(readSetup('a',a).fields.tournaments[0].recurring_days,['friday']);
+  const pending=writeSetup(local,'a',a,{...entry,pending:true});
+  assert.equal(readSetup('a',pending).operation,entry.operation);
+  assert.equal(readSetup('a',pending).pending,true);
+  assert.throws(()=>writeSetup(local,'a',a,null),/Draft Changed/);
+  writeSetup(local,'a',pending,null);
+  assert.equal(local.getItem(draftKey('a')),null);
+});
+
+test('real creator uses an allowed account-owned upload path and records unknown creates before the POST',async()=>{
+  const source=await readFile(new URL('../pages/hub/commander/home-games/create.js',import.meta.url),'utf8');
+  const upload=await readFile(new URL('../pages/api/social/upload-url.js',import.meta.url),'utf8');
+  const folder=source.match(/fd\.append\('folder', '([^']+)'\)/)?.[1];
+  assert.equal(folder,'social-pages');
+  assert.ok(upload.split('UPLOAD_FOLDERS = Object.freeze([')[1].split(']')[0].includes("'"+folder+"'"));
+  assert.ok(source.includes("handleLogoSelected(e,'cover_photo_url')"));
+  assert.ok(source.includes('cover_photo_url: formData.cover_photo_url || undefined'));
+  assert.match(source,/submissionTokenRef\.current=saved\.operation/);
+  assert.ok(source.indexOf("storeSetup('pending')")>0 && source.indexOf("storeSetup('pending')")<source.indexOf("fetch('/api/commander/home-games/groups'"));
+  assert.ok(source.includes("saved.pending?'Creation Not Confirmed."));
+  assert.ok(source.includes('/manage?tab=night'));
+});

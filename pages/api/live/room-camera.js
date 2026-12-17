@@ -134,7 +134,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid camera audience.' });
     // Private is encoded by the issuer in the signed session, never taken
     // from a watch request or mutable client-side state.
-    const privateVenue = scope.kind === 'venue' && req.body.membersOnly === true;
+    const privateVenue = scope.kind === 'venue' && req.body.membersOnly !== false;
     const name = publish ? cameraPrefix(scope) + (privateVenue ? 'members.' : '') + randomUUID() : active;
     const token = new AccessToken(key, secret, {
       identity: publish ? 'camera' : restricted(scope, name) ? viewerIdentity(secret, name, user.id) : randomUUID(),

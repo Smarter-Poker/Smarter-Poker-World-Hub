@@ -33,6 +33,7 @@ import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../sr
 export default function JoinHomeGame() {
   const router = useRouter();
   const [pass,setPass]=useState('');
+  const [requestCode,setRequestCode]=useState('');
   const [joinedGroup,setJoinedGroup]=useState('');
   // The router can restore its original fragment during hydration. Capture
   // the invitation before the auth redirect, then clean the hydrated route too.
@@ -147,6 +148,7 @@ export default function JoinHomeGame() {
       const outcome = homeGameJoinOutcome(data);
       setState(outcome.state);
       setMessage(outcome.message);
+      if(outcome.state==='pending' && data?.group?.id) setJoinedGroup(data.group.id);
       if (data?.group?.slug) setSlug(data.group.slug);
       return outcome;
       });
@@ -167,6 +169,17 @@ export default function JoinHomeGame() {
     }
     doJoin();
   }, [router.isReady, authChecking, rawCode, rawSlug, doJoin,router.query.pass]);
+
+  useEffect(()=>{
+    let current=true;
+    setRequestCode('');
+    if(state==='pending'&&joinedGroup){
+      supabase.rpc('hg_game_desk',{p_group:joinedGroup,p_action:'referral_code'}).then(({data,error})=>{
+        if(current&&!error&&data?.code)setRequestCode(data.code);
+      },()=>{if(current)setRequestCode('');});
+    }
+    return ()=>{current=false;};
+  },[state,joinedGroup]);
 
   const goToGroup = () =>
     router.push(joinedGroup ? (state==='joined'?'/hub/commander/home-games/'+encodeURIComponent(joinedGroup):'/hub/commander/home-games') :
@@ -193,6 +206,10 @@ export default function JoinHomeGame() {
           {state === 'pending' && (
             <>
               <h1 className="text-xl font-semibold text-white mb-2">Request Sent</h1>
+              {requestCode&&<details><summary>Ask A Member For A Referral</summary>
+                <p>Share This Code Privately With A Member You Know. They Can Recommend You Under Game Night Tools. Host Approval Still Applies.</p>
+                <input className="cmd-input w-full" readOnly aria-label="Request Code" value={requestCode} onFocus={e=>e.currentTarget.select()}/>
+              </details>}
               <p className="text-sm text-[#9FB3C8] mb-6">{message}</p>
               <button type="button" onClick={goToGroup} className="cmd-btn cmd-btn-primary px-4 h-11">
                 View The Game

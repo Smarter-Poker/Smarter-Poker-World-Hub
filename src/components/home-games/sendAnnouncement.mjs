@@ -1,9 +1,11 @@
 // Keep the same operation identity after a timeout or unreadable response.
-export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, client }, attempt) {
+export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit, revision, client }, attempt) {
   if (!token) throw new Error('Sign in again to send this announcement.');
   const roster = ['standby','maybe','last','regulars','tag'].includes(audience);
-  const targeted = roster || ['confirmed','unanswered','waiting','seated','table'].includes(audience);
+  const smart=audience==='smart';
+  const targeted = smart || roster || ['confirmed','unanswered','waiting','seated','table'].includes(audience);
   if ((!targeted && !['members','followers','both'].includes(audience)) || !message.trim() || !groupId
+    || (smart && (!revision || !Number.isInteger(limit) || limit<1 || limit>50))
     || (audience==='tag' && !tag?.trim()) || (targeted && (!client || !gameId || (audience==='table' && !tableId)))) {
     throw new Error('Choose an audience and enter an announcement.');
   }
@@ -16,7 +18,8 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     p_message:message.trim(), p_push:push,
   };
   const segment = {game:gameId,audience,message:message.trim(),push,tag:audience==='tag'?tag?.trim():null};
-  const input = roster ? JSON.stringify([groupId,segment]) : targeted ? JSON.stringify(parameters) : groupId + body;
+  const matches={game:gameId,message:message.trim(),push,limit,revision};
+  const input = smart ? JSON.stringify([groupId,matches]) : roster ? JSON.stringify([groupId,segment]) : targeted ? JSON.stringify(parameters) : groupId + body;
   if (attempt.input !== input) {
     attempt.key = crypto.randomUUID();
     attempt.input = input;
@@ -25,10 +28,15 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
   if (targeted) {
     let response;
     try {
-      response = roster ? await client.rpc('hg_roster',{
+      response = smart ? await client.rpc('hg_smart_fill',{
+        p_group:groupId,p_action:'send',p_input:{...matches,request:attempt.key},
+      }) : roster ? await client.rpc('hg_roster',{
         p_group_id:groupId,p_action:'send',p_data:{...segment,request:attempt.key},
       }) : await client.rpc('hg_target_announcement', {...parameters,p_request:attempt.key});
     } catch { throw unknown; }
+    if (response.error?.message==='Preview changed') {
+      throw Object.assign(new Error('The Game Or Audience Changed. Preview Again Before Sending.'),{code:'STALE_PREVIEW'});
+    }
     if (response.error?.code==='42501') throw new Error('Only group staff can send this announcement.');
     if (response.error?.message==='Announcement limit reached') throw new Error('Announcement limit reached. Try again later.');
     if (response.error?.message==='Game or table unavailable') throw new Error('This game or table is no longer available.');

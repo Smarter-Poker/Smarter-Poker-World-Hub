@@ -1,0 +1,288 @@
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {supabase} from '../../lib/supabase';
+import {getAccessToken} from '../../lib/authUtils';
+import HomeGameLineup from './HomeGameLineup';
+import HomeAnnouncement from './HomeAnnouncement';
+import HomePlanner from './HomePlanner';
+import styles from './HomeCommunity.module.css';
+
+async function desk(group,game,action='read',payload={}) {
+  const {data,error}=await supabase.rpc('hg_game_desk',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
+  if (error || !data?.ok) throw new Error('Not Confirmed');
+  return data;
+}
+
+const minutes=(n)=>Math.max(0,Math.floor(n/60000));
+const fields=form=>Object.fromEntries(new FormData(form));
+const format=(value,zone)=>new Date(value).toLocaleString(undefined,{timeZone:zone,dateStyle:'medium',timeStyle:'short'});
+function ScreenOptions() {
+  const [requested,request]=useState(false);
+  const [held,hold]=useState(false);
+  const [failed,fail]=useState(false);
+  useEffect(()=>{
+    if(!requested) return;
+    let active=true, lock, waiting=false;
+    async function acquire(){
+      if(!active||document.hidden||waiting||lock&&!lock.released)return;
+      waiting=true;
+      try{
+        const ticket=await navigator.wakeLock.request('screen');
+        if(!active||document.hidden){await ticket.release();return;}
+        lock=ticket;hold(true);fail(false);
+        ticket.addEventListener('release',()=>{if(active&&lock===ticket)hold(false);});
+      }catch{if(active){hold(false);fail(true);}}
+      finally{waiting=false;}
+    }
+    acquire();document.addEventListener('visibilitychange',acquire);
+    return ()=>{active=false;document.removeEventListener('visibilitychange',acquire);lock?.release().catch(()=>{});};
+  },[requested]);
+  return <><label><input type="checkbox" checked={requested} onChange={e=>{request(e.target.checked);hold(false);fail(false);}}/>Keep Screen Awake</label>
+    {requested&&<small role="status">{held?'Screen Lock Active':failed?'Unavailable On This Device':'Screen Lock Paused'}</small>}</>;
+}
+
+function Supplies({row,act}) {
+  const choices=['Food','Drinks','Lost And Found',...(row.staff?['Supplies','Dealer']:[])];
+  const dealers=row.items.filter(i=>i.category==='Dealer'&&i.claimed&&!i.done);
+  return <details><summary>Food, Supplies And Dealer Rotation · {row.items.filter(i=>!i.done).length} Open</summary>
+    <p>Visible To Approved Members. Leave Addresses And Contact Information Out.</p>
+    {dealers.length>0&&<p>Next Dealer · {dealers[0].person} · {dealers[0].item}</p>}
+    <form onSubmit={e=>{e.preventDefault();const f=e.currentTarget;act('add',{...fields(f),mine:!!f.elements.mine?.checked},f);}}>
+      <label>List<select name="category">{choices.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label>Item Or Shift<input name="item" required maxLength={80} placeholder="Snacks, Cards Or First Shift"/></label>
+      {row.staff&&<label><input name="mine" type="checkbox"/>Assign To Me</label>}
+      <button>Add Item</button>
+    </form>
+    {row.items.map(t=><article key={t.id}>
+      <strong>{t.category} · {t.item}</strong>
+      <p>{t.done?'Done':t.claimed?'Assigned':'Available'} {t.claimed&&'· '+(t.mine?'You':t.person||'Player')}</p>
+      <nav>{!t.claimed&&!t.done&&<button type="button" onClick={()=>act('claim',{id:t.id})}>Sign Me Up</button>}
+        {(t.mine||row.staff)&&<>
+          <button type="button" onClick={()=>act('done',{id:t.id,done:!t.done})}>{t.done?'Reopen':'Mark Done'}</button>
+          {t.claimed&&<button type="button" onClick={()=>act('release',{id:t.id})}>Release Assignment</button>}
+        </>}
+        {row.staff&&<button type="button" onClick={()=>act('remove',{id:t.id})}>Remove Item</button>}
+      </nav>
+    </article>)}
+  </details>;
+}
+
+function Members({row,act}){
+  const season=row.season;
+  return <>
+    <details><summary>Introductions, Birthdays And Standings</summary>
+      <p>Optional. Only Approved Members Can See What You Share Here. Clear The Fields And Save To Withdraw.</p>
+      <form onSubmit={e=>{e.preventDefault();const f=e.currentTarget;act('profile',{...fields(f),listed:f.elements.listed.checked});}}>
+        <label>Introduction<textarea name="intro" maxLength={200} defaultValue={row.profile?.intro}/></label>
+        <label>Birthday · Month And Day Only<input name="birthday" placeholder="MM-DD" maxLength={5} pattern="[0-9]{2}-[0-9]{2}" defaultValue={row.profile?.birthday}/></label>
+        <label><input name="listed" type="checkbox" defaultChecked={row.profile?.listed}/>Show My Name And Points In Standings</label>
+        <button>Save Sharing Preferences</button>
+      </form>
+      {season&&<article><h3>{season.name}</h3>
+        <p>{season.first_day} · {season.last_day} · {season.points} Points Per Completed Check-In Plus Host Awards · Qualify At {season.qualify}</p></article>}
+      {row.people.map((person,i)=><article key={i}>
+        <strong>{person.person||'Player'} {person.score!=null&&'· '+person.score+' Points'+(person.score>=season.qualify?' · Qualified':'')}</strong>
+        {person.introduction&&<p>{person.introduction}</p>}
+        {person.birthday&&<p>Birthday · {person.birthday}</p>}
+      </article>)}
+      {row.staff&&<form onSubmit={e=>{e.preventDefault();act('season',fields(e.currentTarget));}}>
+        <h3>Set Active Season</h3>
+        <p>Changing The Dates Recalculates The Standings. Attendance And Awards Stay With Each Event. Points Have No Cash Value.</p>
+        <label>Name<input name="item" required maxLength={60} defaultValue={season?.name}/></label>
+        <label>Start<input type="date" required name="first" defaultValue={season?.first_day}/></label>
+        <label>End<input type="date" required name="last" defaultValue={season?.last_day}/></label>
+        <label>Attendance Points<input type="number" name="points" min={1} max={100} defaultValue={season?.points||1} required/></label>
+        <label>Championship Threshold<input type="number" name="qualify" min={1} max={10000} defaultValue={season?.qualify||10} required/></label>
+        <button>Save Season</button>
+      </form>}
+    </details>
+    <details><summary>Referrals And Support</summary>
+      <p>Ask A Pending Applicant For Their Request Code. Only The Host Can Approve Membership.</p>
+      <form onSubmit={e=>{e.preventDefault();act('refer',fields(e.currentTarget),e.currentTarget);}}>
+        <label>Request Code<input name="id" maxLength={36} required autoComplete="off"/></label>
+        <button>Recommend Applicant</button>
+      </form>
+      {row.pending?.map(m=><p key={m.id}>{m.person} · {m.referrer?'Recommended By '+m.referrer:'No Referral'}</p>)}
+      <h3>Report An Issue</h3>
+      <p>Records Your Membership, Time And Topic For Support. Other Members And Hosts Cannot Read Your Report.</p>
+      <form onSubmit={e=>{e.preventDefault();act('help',fields(e.currentTarget));}}>
+        <label>Topic<select name="category">{['Joining','Invitations','Seat Reservation','Push Alerts','Streaming','Membership Dispute','Listing Accuracy','Host Conduct'].map(c=><option key={c}>{c}</option>)}</select></label>
+        <button>Send To Support</button>
+      </form>
+      {row.help.map(t=><p key={t}>Reported · {t}</p>)}
+    </details>
+  </>;
+}
+
+function Insights({row}){
+  const m=row.metrics, r=row.recent;
+  if(!m||!r)return null;
+  return <details><summary>Game Health · Last 90 Days</summary>
+    <p>{m.completed} Completed · {m.cancelled} Cancelled · {m.average??'N/A'} Average Check-Ins</p>
+    <p>{m.attendanceByCapacity==null?'Capacity Not Recorded':m.attendanceByCapacity+'% Check-Ins Versus Capacity'} · {m.promoted} Of {m.queue} Waitlist Entries Claimed</p>
+    <p>{r.members} Members · {r.returning} Repeat Players · {r.new} Joined In 30 Days</p>
+    <p>Inactive For At Least 30 / 60 / 90 Days · {r.inactive30} / {r.inactive60} / {r.inactive90}</p>
+    {[['Game Formats',m.formats],['Start Times',m.times]].map(([title,rows])=>rows?.length>0&&<article key={title}>
+      <h3>{title}</h3>{rows.map((t,i)=><p key={i}>{t.game_type||t.start_time||'Unspecified'} · {t.games} Games · {t.players} Average Check-Ins</p>)}
+      {rows.filter(t=>t.games>=3).length>=2&&<p>Best Average Attendance Across At Least Three Games · {rows.filter(t=>t.games>=3).sort((a,b)=>b.players-a.players).filter((t,i,a)=>t.players===a[0].players).map(t=>t.game_type||t.start_time||'Unspecified').join(', ')}</p>}
+    </article>)}
+  </details>;
+}
+
+function Clock({row,game}){
+  const [now,tick]=useState(Date.now);
+  const [until,setUntil]=useState(null);
+  useEffect(()=>{const t=setInterval(()=>tick(Date.now()),1000);return ()=>clearInterval(t);},[]);
+  const running=game.status==='in_progress';
+  const start=Date.parse(row.start);
+  const first=Date.parse(row.counts.started);
+  const remaining=Math.ceil((until-now)/1000);
+  return <>
+    <strong>{new Date(now).toLocaleTimeString(undefined,{timeZone:row.zone,hour:'numeric',minute:'2-digit'})} · {row.zone}</strong>
+    {running?<p>{Number.isFinite(first)?minutes(now-first)+' Minutes Since First Table Opened':'Game In Progress'}</p>:
+      <p>{start>now?Math.ceil((start-now)/60000)+' Minutes Until Start':'Scheduled Start Reached'} · {format(row.start,row.zone)}</p>}
+    {!running&&!row.confirmed&&<p>{Date.parse(row.decision)<=now?'Decision Due':'Decide By'} · {format(row.decision,row.zone)}</p>}
+    {running&&<nav>{until&&<b>{remaining<=0?'Break Over':Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0')}</b>}
+      {[5,10,15].map(n=><button type="button" key={n} onClick={()=>setUntil(Date.now()+n*60000)}>{n} Min Break</button>)}
+      {until&&<button type="button" onClick={()=>setUntil(null)}>Clear Break</button>}</nav>}
+  </>;
+}
+
+function Command({row,game,act,draft,groupId}){
+  const c=row.counts;
+  const running=game.status==='in_progress';
+  const need=Math.max(0,c.minimum-c.yes);
+  const open=c.max==null?null:Math.max(0,c.max-c.yes);
+  return <>
+    <Clock row={row} game={game}/>
+    <p>{game.game_type?.toUpperCase()} · {game.stakes}</p>
+    <div className={styles.scoreboard}>
+      {[[c.yes,'Confirmed'],[c.minimum,'Minimum'],[open,'Unconfirmed Seats'],[c.waiting,'Waiting'],[c.checked,'Checked In'],[c.late,'Running Late'],[c.unanswered,'No Reply'],[c.tables,'Live Tables'],[c.playing,'Playing']].map(([n,text])=><div key={text}><b>{n??'N/A'}</b>{text}</div>)}
+    </div>
+    {!running&&<>
+      <strong>{row.confirmed?'Game Is On · ':''}{need?need+' More Needed':open===0?'Full Game':'Minimum Reached'}</strong>
+      {c.waiting>=4&&open===0&&<p>Consider Opening Another Table In Seating.</p>}
+      <details><summary>Decision Deadline</summary>
+        <form onSubmit={e=>{e.preventDefault();act('deadline',fields(e.currentTarget));}}>
+          <label>Minutes Before Start<input name="minutes" required type="number" min={0} max={10080} defaultValue={row.minutes}/></label>
+          <p>The Host Decides Whether To Play. This Reminder Does Not Cancel Your Game.</p>
+          <button>Save Deadline</button>
+        </form>
+      </details>
+    </>}
+    <nav>
+      {!running&&!row.confirmed&&<button type="button" disabled={need>0} onClick={()=>act('commit')}>Confirm Game And Review Alert</button>}
+      {!running&&row.confirmed&&<button type="button" onClick={()=>draft('confirmed','Game Is On · '+game.title)}>Review Game Is On Alert</button>}
+      {!running&&<button type="button" onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>}
+      <button type="button" onClick={()=>draft('members','')}>Message Everyone</button>
+      <button type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>
+      {row.owner&&<a href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>}
+      <button type="button" onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>
+      {!running&&<button type="button" onClick={()=>act('cancel')}>Cancel Game</button>}
+    </nav>
+    <ScreenOptions/>
+  </>;
+}
+
+export default function GameDesk({groupId,userId,initialGame,manage=false,board}){
+  const [gameId,pick]=useState(typeof initialGame==='string'?initialGame:'');
+  const [row,setRow]=useState(null);
+  const [notice,tell]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [dark,dim]=useState(false);
+  const [draft,setDraft]=useState(null);
+  const [planning,plan]=useState(false);
+  const locked=useRef(false);
+  const seq=useRef(0);
+  const read=useCallback(async()=>{
+    const token=++seq.current;
+    if(document.hidden||!navigator.onLine){setRow(null);return;}
+    try{
+      const next=await desk(groupId,gameId);
+      if(token!==seq.current) return;
+      if(!gameId&&next.games.length){pick(next.games[0].id);return;}
+      setRow(next);
+    } catch {
+      if(token===seq.current){setRow(null);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
+    }
+  },[groupId,gameId]);
+  useEffect(()=>{
+    setRow(null);plan(false);setDraft(null);tell('');
+    const update=()=>{if(!locked.current||document.hidden||!navigator.onLine)read();};
+    update();
+    const timer=setInterval(()=>{if(!document.hidden&&navigator.onLine&&!locked.current)read();},30000);
+    document.addEventListener('visibilitychange',update);
+    window.addEventListener('offline',update);window.addEventListener('online',update);
+    return ()=>{seq.current++;clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('offline',update);window.removeEventListener('online',update);};
+  },[read]);
+  const game=row?.games.find(e=>e.id===gameId);
+  const canManage=manage&&row?.staff;
+  const announce=(audience,message)=>setDraft({audience,message});
+  async function act(action,payload={},form=null){
+    if(!row||locked.current||document.hidden||!navigator.onLine)return;
+    if(['remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&
+        !window.confirm(({commit:'Confirm This Game? You Can Review The Announcement Before Sending.',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?'))return;
+    locked.current=true;seq.current++;setBusy(true);tell('');
+    try{
+      if(action==='start'||action==='complete'){
+        const token=await getAccessToken();
+        if(!token)throw new Error();
+        const response=await fetch('/api/commander/home-games/events/'+encodeURIComponent(gameId),{
+          method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action})});
+        if(!response.ok||(await response.json()).event?.status!==(action==='start'?'in_progress':'completed'))throw new Error();
+      }else if(action==='cancel'){
+        const {data,error}=await supabase.rpc('cancel_home_game',{p_game_id:gameId,p_caller_user_id:userId,p_reason:'Cancelled By Host'});
+        if(error||!data?.success)throw new Error();
+        setRow(null);pick('');return;
+      }else{
+        await desk(groupId,gameId,action,payload);
+        if(action==='commit')announce('confirmed','Game Is On · '+game.title);
+      }
+      form?.reset();
+      tell(action==='publish'?'Published To Members':action==='help'?'Report Recorded':'Saved');
+    }catch{tell('Change Unconfirmed. Check The Latest Details, Required Fields And Your Permissions Before Retrying.');}
+    finally{locked.current=false;setBusy(false);if(action!=='cancel'||gameId)await read();}
+  }
+  return <section aria-label="Game Night Mode" className={styles.night+' '+(dark?styles.dim:'')}>
+    <header><h2>{manage?'Game Night Mode':'Game Night Tools'}</h2>
+      <button type="button" disabled={busy} onClick={read}>Refresh Details</button>
+      {manage&&<button type="button" aria-pressed={dark} onClick={()=>dim(!dark)}>Low Light</button>}</header>
+    {notice&&<p role="status">{notice}</p>}
+    {!row&&<p>Waiting For Verified Game Details</p>}
+    {row&&<fieldset disabled={busy}>
+      {row.games.length?<label>Game<select value={gameId} onChange={e=>{setRow(null);pick(e.target.value);}}>
+        {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
+      </select></label>:<p>No Games Scheduled</p>}
+      {canManage&&<nav>
+        <a href="?tab=events&action=schedule">Schedule A Game</a>
+        <a href="?tab=members">Review Members</a>
+        <a href="?tab=planner">Invite Players</a>
+        {board&&<a href={board}>View As Player</a>}
+      </nav>}
+      {game&&game.status!=='completed'&&<>
+        {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId}/>}
+        {row.confirmed&&!canManage&&<b>Game Is On</b>}
+        {canManage&&<HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/>}
+        <Supplies row={row} act={act}/>
+      </>}
+      {game?.status==='completed'&&<article>
+        <h3>Game Recap</h3><p>{row.recap||'Awaiting The Host Recap'}</p>
+        {canManage&&<>
+          {row.published?<p>Published To Members</p>:<button type="button" onClick={()=>act('publish')}>Publish Recap To Members</button>}
+          <button type="button" onClick={()=>announce('members','Thanks For Playing. Review The Recap And Leave Feedback In Plan And Chat.')}>Review Feedback Request</button>
+          <a href="?tab=events&action=schedule">Schedule Next Game</a>
+          {!!row.awards?.length&&<details><summary>Season Awards</summary>
+            {row.awards.map(a=><form key={a.id} onSubmit={e=>{e.preventDefault();act('award',{id:a.id,...fields(e.currentTarget)});}}>
+              <label>{a.name} · Bonus Points<input name="bonus" type="number" min={0} max={1000} defaultValue={a.bonus} required/></label>
+              <button>Save Points</button>
+            </form>)}
+          </details>}
+        </>}
+      </article>}
+      {game&&<button type="button" aria-expanded={planning} onClick={()=>plan(!planning)}>{planning?'Hide Planner':'Arrival, Feedback And Game Chat'}</button>}
+      {planning&&<HomePlanner key={'planner:'+gameId} groupId={groupId} initialGame={gameId}/>}
+      <Members row={row} act={act}/>
+      {canManage&&<Insights row={row}/>}
+    </fieldset>}
+    {draft&&canManage&&<HomeAnnouncement groupId={groupId} initialGameId={gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/>}
+  </section>;
+}

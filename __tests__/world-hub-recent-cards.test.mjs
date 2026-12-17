@@ -59,3 +59,17 @@ test('the main carousel reserves the fixed recent row and keeps full artwork pro
     assert.match(hub, /<RecentWorldCards cards=\{recentCards\} onOrbSelect=\{handleOrbSelect\}/);
     assert.doesNotMatch(hub, /recordCardVisit\(orbId\)/);
 });
+
+test('a committed night has a reserved home rail slot without replacing the four worlds', () => {
+    const cards=[1,2,3,4].map(id=>({id,label:'World '+id,imageUrl:'/cards/'+id+'.webp'}));
+    const slot=upcoming=>React.createElement(RecentWorldCards,{cards,upcoming});
+    const renderer=TestRenderer.create(slot(null));
+    assert.equal(renderer.root.findAllByType('a').length,0);
+    renderer.update(slot({scheduled_date:'2027-01-02',start_time:'21:00:00',spot:{seat:5}}));
+    assert.equal(renderer.root.findByType('a').props.href,'/hub/my-poker-nights');
+    assert.match(renderer.root.findByType('span').children.join(''),/Seat 5/);
+    assert.equal(renderer.root.findAllByType('button').length,4);
+    renderer.update(slot({queue:'offered'}));
+    assert.equal(renderer.root.findByType('strong').children.join(''),'Seat Offer');
+    renderer.unmount();
+});

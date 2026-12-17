@@ -424,3 +424,9 @@ _legacy_sql/
 /supabase/migrations/20261217001501_home_game_listing.sql
 /supabase/migrations/20261217002000_home_game_planner.sql
 /supabase/migrations/20261217002001_home_game_feedback_receipt.sql
+/supabase/migrations/20261217020520_home_game_atmosphere.sql
+/supabase/migrations/20261217021000_home_game_smart_fill.sql
+/supabase/migrations/20261217021100_home_game_physical_layout.sql
+/supabase/migrations/20261217021101_home_game_my_nights.sql
+/supabase/migrations/20261217021200_home_game_desk.sql
+/supabase/migrations/20261217021201_home_game_desk_api.sql

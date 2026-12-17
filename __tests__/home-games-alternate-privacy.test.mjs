@@ -722,7 +722,7 @@ test('camera preview is local until consent and Stop Now releases the camera and
     'next/head': { default: () => null },
     'next/router': { useRouter: () => ({ isReady: true, query: { group: 'test' }, asPath: '/room-live?group=test' }) },
     '../src/lib/authUtils': { getFreshAccessToken: () => 'fixture', getAuthUserId: () => 'owner' },
-    '../src/components/home-games/RoomCompanion': { RoomCompanion: () => null, CameraHealth: () => null },
+    '../src/components/home-games/RoomCompanion': { RoomCompanion: () => null, CameraHealth: () => null, ViewerAlerts: () => null },
     '../src/lib/roomCameraMedia.mjs': { ...await import('../src/lib/roomCameraMedia.mjs'), readFloor: async () => null },
     'livekit-client': { RoomEvent: {}, Track: { Source: { Camera: 'camera' } }, Room: class {
       remoteParticipants = new Map(); on() {} removeAllListeners() {} async connect() {}
@@ -773,6 +773,12 @@ test('camera preview is local until consent and Stop Now releases the camera and
   assert.deepEqual(actions[3], { action: 'publish', consent: true });
   assert.ok(sent);
   assert.ok(button('Withdraw Consent'));
+  await act(async () => button('Privacy Pause').props.onClick());
+  assert.equal(track.enabled, false);
+  assert.equal(button('Resume Camera').props.disabled, true);
+  await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
+  await act(async () => button('Resume Camera').props.onClick());
+  assert.equal(track.enabled, true);
   assert.equal(actions[4].action, 'announce');
   audience = [];
   await act(async () => tick());
@@ -846,6 +852,52 @@ test('room broadcast delay never uses a newer frame and data saver reduces captu
   assert.equal(low.video.facingMode.ideal, 'user');
   assert.ok(low.video.frameRate.max <= 15);
   assert.ok(low.video.width.ideal < cameraConstraints({}).video.width.ideal);
+  const portrait = cameraConstraints({ portrait: true, saver: true, delay: 15 });
+  assert.equal(portrait.video.width.ideal, low.video.height.ideal);
+  assert.equal(portrait.video.height.ideal, low.video.width.ideal);
+  assert.equal(portrait.audio, false);
+});
+
+test('camera privacy hold replaces the last frame with black and flushes queued and in-flight video before reconsent', async () => {
+  const source = fs.readFileSync(new URL('../src/lib/roomCameraMedia.mjs', import.meta.url), 'utf8');
+  const segment = source.slice(source.indexOf('export function takeDueFrame'), source.indexOf('const uniqueLabels'));
+  let tick, time = 0, shown, current, release;
+  let canvas = 0;
+  const track = { stop() {} };
+  const document = { createElement() {
+    const output = ++canvas === 2;
+    return {
+      getContext: () => ({
+        drawImage(frame) { if (output) shown = frame.color; },
+        fillRect() { if (output) shown = 'black'; },
+      }),
+      captureStream: () => ({ getVideoTracks: () => [track] }),
+      toBlob(fn) { fn({color:current,size:20}); },
+    };
+  } };
+  const delayed = new Function('document','setInterval','clearInterval','performance','createImageBitmap',
+    segment.replaceAll('export function', 'function') + '\nreturn bufferedCamera;')(
+    document, fn => { tick = fn; }, () => {}, { now: () => time }, frame =>
+      frame.color === 'inflight' ? new Promise(resolve => { release = () => resolve({ ...frame, close() {} }); })
+        : Promise.resolve({ ...frame, close() {} }));
+  const buffer = delayed({ videoWidth: 640, videoHeight: 360, readyState: 2 }, 5, assert.fail);
+  current = 'live'; await tick();
+  time = 5000; current = 'inflight'; await tick();
+  assert.equal(await buffer.firstFrame, track);
+  assert.equal(shown, 'live');
+  time = 10000; current = 'queued'; const decoding = tick();
+  buffer.hold(true);
+  assert.equal(shown, 'black');
+  release(); await decoding;
+  time = 16000; await tick();
+  assert.equal(shown, 'black');
+  buffer.hold(false);
+  current = 'fresh'; await tick();
+  time = 20999; await tick();
+  assert.equal(shown, 'black');
+  time = 21000; await tick();
+  assert.equal(shown, 'fresh');
+  buffer.dispose();
 });
 
 test('room floor limits private details, counts held seats once and checks destinations', async () => {

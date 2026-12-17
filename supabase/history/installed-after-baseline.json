@@ -1597,6 +1597,42 @@
       "sha256": "61aea5ed5597f41c9686ebf1c1d017c8c725cfcea7d404cd65acfaaab06288c3",
       "installedVersion": "20261217000539",
       "installedName": "home_game_feedback_receipt"
+    },
+    {
+      "path": "supabase/migrations/20261217021000_home_game_smart_fill.sql",
+      "sha256": "120806c5ef8e85f3f21c99950f7376f3c0aa260f07029ed19e58019d6a002e0a",
+      "installedVersion": "20261217020405",
+      "installedName": "home_game_smart_fill"
+    },
+    {
+      "path": "supabase/migrations/20261217021100_home_game_physical_layout.sql",
+      "sha256": "333009b73fe1a63687d5e0cef63f90243bf6164aa5c910b1b6e20bdf2aec04e2",
+      "installedVersion": "20261217020409",
+      "installedName": "home_game_physical_layout"
+    },
+    {
+      "path": "supabase/migrations/20261217020520_home_game_atmosphere.sql",
+      "sha256": "64e9c503171d0e2aa4e0308515cb7517465070f5bf8ca49d2e058c7f216fa33a",
+      "installedVersion": "20261217020410",
+      "installedName": "home_game_atmosphere"
+    },
+    {
+      "path": "supabase/migrations/20261217021101_home_game_my_nights.sql",
+      "sha256": "65d3ee747265640896f6c6b996b0b68da3797c60299223f48652ef12aa23dd1e",
+      "installedVersion": "20261217020414",
+      "installedName": "home_game_my_nights"
+    },
+    {
+      "path": "supabase/migrations/20261217021200_home_game_desk.sql",
+      "sha256": "0747171d95f05999468c29c46fc665d27ee1b4a86f916e45cd6f48a35c37de67",
+      "installedVersion": "20261217020420",
+      "installedName": "home_game_desk"
+    },
+    {
+      "path": "supabase/migrations/20261217021201_home_game_desk_api.sql",
+      "sha256": "90306ccfb45d1d495870c26454d8e5458857558c0b61d6c6b06880f92736e4a5",
+      "installedVersion": "20261217020425",
+      "installedName": "home_game_desk_api"
     }
   ]
 }
