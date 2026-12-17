@@ -177,7 +177,7 @@ function observePlayerLabels() {
     };
 }
 
-async function checkMatchHistory(page) {
+async function checkMatchHistory(page, prior = null, taps = 20) {
     const names = await page.evaluate(() => window.playedScreenNames());
     const screenName = (await page.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
     const board = page.locator('[data-pvp-board="result"]');
@@ -215,7 +215,7 @@ async function checkMatchHistory(page) {
     await row.getByText(reference.trim(), { exact: true }).first().waitFor({ state: 'visible' });
     await row.getByText('Opponent Score', { exact: true }).waitFor();
     await row.scrollIntoViewIfNeeded();
-    await shot(page, 'pvp-history-390');
+    await shot(page, 'pvp-history-390-'+report.games.length);
     report.historyRows = await history.locator('.trivia-pvp-history-list > li').count();
     await history.getByRole('searchbox').fill(screenName);
     await history.getByRole('button', { name:'Search', exact:true }).click();
@@ -238,16 +238,19 @@ async function checkMatchHistory(page) {
         assert(audit.samples > 0);
         assert.deepEqual(audit.findings, [], 'Unexpected player type in public copy');
     }
-    for (const state of ['idle', 'searching', 'playing', 'result']) {
+    for (const state of (prior ? ['playing', 'result'] : ['idle', 'searching', 'playing', 'result'])) {
         assert(report.matchLabels.states.includes(state), 'Missing state ' + state);
     }
-    assert.equal(report.matchLabels.questions, 20);
+    assert.equal(report.matchLabels.questions, taps);
+    if (prior) assert.equal(screenName, prior, 'Different opponent after confirmation');
     assert(screenName && !/^(player|opponent|unknown)$/i.test(screenName), 'Result lacks a screen name');
-    assert.equal(names.length, 20);
+    assert.equal(names.length, taps);
     assert(names.every(name => name === screenName), 'Screen name changed during gameplay');
     assert(versus.trim() === 'Vs ' + screenName, 'History name differs from the score label');
     pass('Same non-placeholder screen name on every question, score and reopened match');
     pass('Player labels checked throughout matchmaking, all questions, settlement and history');
+    return {screenName,reference:reference.trim()};
+
 }
 
 async function playPvp(page, crashes) {
@@ -279,32 +282,64 @@ async function playPvp(page, crashes) {
     assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
     assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
     report.joinLabel = await join.first().innerText();
+    const format = process.env.TRIVIA_RUNBACK || 'none';
+    const limits = { none:0, rematch:1, best_of_three:3, best_of_five:5, sudden_death:1 };
+    assert(Object.hasOwn(limits,format));
+    assert.match(report.joinLabel, /^Join For 10$/i);
     await join.first().click();
     pass('Joined a 1v1 through the real button');
-    const deadline = Date.now() + 8 * 60_000;
-    let answered = 0;
-    let state = '';
-    while (Date.now() < deadline) {
-        state = await root.first().getAttribute('data-pvp-state').catch(() => '');
-        if (state === 'result') break;
-        const option = page.locator('button.trivia-pvp-answer:not([disabled])').first();
-        if (state === 'playing' && await root.locator('[data-phase="race"] [role="timer"]').isVisible() && await option.count()) {
-            await option.click();
-            answered += 1;
-            await sleep(1500);
-            continue;
+    const receipts = new Set();
+    let prior = null;
+    report.games = [];
+    for (let game=0;game<=limits[format];game++) {
+        if (game) {
+            const panel = page.locator('[data-pvp-runback]:not([data-pvp-runback="loading"])');
+            await panel.waitFor();
+            if (game === 1) await panel.locator('[data-format="'+format+'"]').click();
+            else if (await panel.getByText(/Best Of [35] Complete/i).count()) break;
+            const confirm = panel.locator('[data-pvp-confirm-game]');
+            await confirm.waitFor();
+            assert.match(await confirm.innerText(), /For 10 Diamonds$/i);
+            await noOverflow(page);
+            await confirm.scrollIntoViewIfNeeded();
+            await shot(page,'pvp-confirm-'+game);
+            await confirm.click();
+            await page.locator('[data-pvp-state="playing"]').waitFor({timeout:60000});
         }
-        await sleep(2000);
+        const deadline = Date.now() + 8 * 60_000;
+        let answered = 0;
+        let state = '';
+        while (Date.now() < deadline) {
+            state = await root.first().getAttribute('data-pvp-state').catch(() => '');
+            if (state === 'result') break;
+            const option = page.locator('button.trivia-pvp-answer:not([disabled])').first();
+            if (state === 'playing' && await root.locator('[data-phase="race"] [role="timer"]').isVisible() && await option.count()) {
+                await option.click();
+                answered += 1;
+                await sleep(1500);
+                continue;
+            }
+            await sleep(2000);
+        }
+        await shot(page, 'pvp-result-390-'+game);
+        report.matchLabels = await page.evaluate(() => window.readPlayerLabelProof());
+        assert.equal(state, 'result', `1v1 ended in state ${state}`);
+        report.answersTapped = answered;
+        if (game && format==='sudden_death') assert(answered>0 && answered<=20);
+        else assert.equal(answered, 20, 'Expected a tap for every question');
+        const {screenName,reference}=await checkMatchHistory(page, prior, answered);
+        prior=screenName;
+        assert(!receipts.has(reference));
+        receipts.add(reference);
+        report.games.push({game,answered,format:game?format:'public',labels:report.matchLabels});
+        assert(await root.getByRole('button', { name: 'Play Again', exact: true }).isVisible());
+        assert.deepEqual(crashes, []);
+        pass('A full 1v1 was played by tapping and reached a settled result', { answered });
     }
-    await shot(page, 'pvp-result-390');
-    report.matchLabels = await page.evaluate(() => window.readPlayerLabelProof());
-    assert.equal(state, 'result', `1v1 ended in state ${state}`);
-    report.answersTapped = answered;
-    await checkMatchHistory(page);
-    assert.equal(answered, 20, 'Expected a tap for every question');
-    assert(await root.getByRole('button', { name: 'Play Again', exact: true }).isVisible());
-    assert.deepEqual(crashes, []);
-    pass('A full 1v1 was played by tapping and reached a settled result', { answered });
+    if (limits[format]) {
+        assert(report.games.length >= 1+Math.ceil(limits[format]/2));
+        await page.locator('[data-pvp-runback="complete"]').getByText(/Complete$/i).first().waitFor();
+    }
 }
 
 try {

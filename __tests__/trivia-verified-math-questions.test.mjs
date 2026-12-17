@@ -88,3 +88,17 @@ test('the shipped data file is exactly the bank the generator builds', () => {
     const strip = (q) => ({ category: q.category, subcategory: q.subcategory, difficulty: q.difficulty, question: q.question, options: q.options, correct_index: q.correct_index, explanation: q.explanation });
     assert.deepEqual(shipped.map(strip), bank.map(strip));
 });
+
+import {buildPotAfterAction} from '../src/lib/trivia/verifiedMathQuestions.mjs';
+import {inputsStated} from '../src/lib/trivia/verifiedMathSolver.mjs';
+test('the printed whole-dollar raise is the exact contribution used by every caller',()=>{
+    for(const [factor,open] of [[0.05,13],[0.45,18]]) {
+        const draws=[0.2,factor,0,0,0,0,0,0];
+        const q=buildPotAfterAction(()=>draws.shift() ?? 0.3,0);
+        assert.equal(q.verify.open, open);
+        assert.ok(q.question.includes('raises to '+open));
+        assert.equal(q.options[q.correct_index], '$'+(6*open));
+        assert.equal(inputsStated(q),true);
+        assert.equal(inputsStated({...q,verify:{...q.verify,open:open-0.5}}),false);
+    }
+});

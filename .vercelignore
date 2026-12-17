@@ -424,3 +424,11 @@ _legacy_sql/
 /supabase/migrations/20261217001501_home_game_listing.sql
 /supabase/migrations/20261217002000_home_game_planner.sql
 /supabase/migrations/20261217002001_home_game_feedback_receipt.sql
+
+# SQL and local-only database qualifications for confirmed PvP series.
+/supabase/migrations/20261217015000_trivia_pvp_runbacks.sql
+/supabase/migrations/20261217021000_trivia_pvp_blind_solver.sql
+/supabase/migrations/20261217021200_trivia_pvp_blind_planner.sql
+/scripts/trivia/pvp-runback-replica/
+/supabase/migrations/20261217021400_trivia_revision_evidence.sql
+/docs/trivia/revision-review-20261217.tsv

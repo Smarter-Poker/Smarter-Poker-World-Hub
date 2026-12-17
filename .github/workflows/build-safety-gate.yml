@@ -585,6 +585,11 @@ jobs:
               mkdir -p "$REELS_METRICS_POSTGRES_ROOT"
               node --test __tests__/reels-measured-delivery-postgres.test.mjs __tests__/native-upload-queue-authority.test.mjs __tests__/reels-native-captions-postgres.test.mjs __tests__/reel-reaction-intent-postgres.test.mjs __tests__/native-reels-worker-publication-postgres.test.mjs __tests__/private-native-reels-story-isolation-postgres.test.mjs __tests__/reels-source-post-reward-return-postgres.test.mjs
 
+          - name: Trivia Blind Decisions And Wagered Series PostgreSQL 17
+            env:
+              PVP_RUNBACK_POSTGRES_BIN: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: bash scripts/trivia/pvp-runback-replica/run.sh
+
           - name: "Trivia Phase 12 PostgreSQL 17 Cutover Authority"
             run: bash scripts/trivia/p12-cutover-replica-tests/run.sh
 
@@ -1936,6 +1941,9 @@ jobs:
           __tests__/trivia-phase-12-historical-reconciliation.test.mjs
           __tests__/trivia-phase-12-cutover-readiness.test.mjs
           __tests__/trivia-pvp-engine-v2.test.mjs
+          __tests__/trivia-pvp-blind-planner.test.mjs
+          __tests__/trivia-pvp-runback.test.mjs
+          __tests__/trivia-verified-math-questions.test.mjs
           __tests__/trivia-tournament-containment.test.mjs
           __tests__/trivia-phase-11-ci-hardening.test.mjs
           __tests__/trivia-pwa-rollback.test.mjs
