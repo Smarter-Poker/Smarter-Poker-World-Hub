@@ -30,12 +30,23 @@
 --   Asserted: 10 horse rows, 17 horse games, every horse game a horse win.
 --   One October 8 match predates rating and was never rated for either seat;
 --   it stays unrated for both, as it already is for the human.
+--   PINS: installed with md5(prosrc) pins on each predecessor. The record also
+--   carries the equivalent md5(pg_get_functiondef(...)) of the same bodies
+--   (rebuilt from the identical header and source, formula checked against
+--   live functions) so a replay proves the full definition, per
+--   __tests__/a-replaced-function-pins-its-installed-body.law.test.mjs.
 -- ═══════════════════════════════════════════════════════════════════════
 
 BEGIN;
 
 DO $pre$
 BEGIN
+    IF md5(pg_get_functiondef('public.trivia_pvp_update_rating_v1(uuid)'::regprocedure)) IS DISTINCT FROM 'a7e7718ee107e9ac55169572ed724305' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp_update_rating_v1 definition changed since this migration was written';
+    END IF;
+    IF md5(pg_get_functiondef('public.trivia_pvp_ratings_leaderboard_v1(boolean, integer, integer, uuid)'::regprocedure)) IS DISTINCT FROM '93a5ac4d9f906a03e4e9f01313593856' THEN
+        RAISE EXCEPTION 'pre-flight failed: trivia_pvp_ratings_leaderboard_v1 definition changed since this migration was written';
+    END IF;
     IF md5((SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
              WHERE n.nspname = 'public' AND p.proname = 'trivia_pvp_update_rating_v1')) IS DISTINCT FROM 'bf41a11d34f7e8dde5dd8e085d3e3b68' THEN
         RAISE EXCEPTION 'pre-flight failed: trivia_pvp_update_rating_v1 changed since this migration was written';
