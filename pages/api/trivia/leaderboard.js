@@ -4,9 +4,9 @@
  * Server-aggregated Trivia solo leaderboard replacing the client-side
  * 20,000-row browser scan in `pages/hub/trivia/leaderboard.js`.
  *
- * Uses the `idx_trivia_scores_mode_created_user` composite index, excludes
- * House Players (`profiles.is_horse === true`) and deleted accounts, never
- * selects `full_name`, and edge-caches anonymous requests.
+ * Uses the `idx_trivia_scores_mode_created_user` composite index, ranks every
+ * player alike, leaves out deleted accounts, names players by screen name,
+ * never selects `full_name`, and edge-caches anonymous requests.
  */
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -19,6 +19,7 @@ import { hasAuthCredentialHeader } from '../../../src/lib/trivia/authCookieHelpe
 import {
     fetchPublicProfilesBatched,
     isExcludedLeaderboardProfile,
+    sanitizeUsername,
 } from '../../../src/lib/trivia/dailyLeaderboardHelper.mjs';
 import {
     TRIVIA_PERIOD_FILTERS,
@@ -274,11 +275,7 @@ export default async function handler(req, res) {
         const sorted = Array.from(bestByUser.values())
             .map((row) => {
                 const profile = profileMap.get(row.user_id) || null;
-                const username = (typeof profile?.username === 'string' && profile.username.trim())
-                    ? profile.username.trim().slice(0, 48)
-                    : (typeof row.username === 'string' && row.username.trim()
-                        ? row.username.trim().slice(0, 48)
-                        : `Player ${String(row.user_id).slice(0, 6)}`);
+                const username = sanitizeUsername(profile, row.username, row.user_id);
                 return {
                     userId: row.user_id,
                     user_id: row.user_id,
