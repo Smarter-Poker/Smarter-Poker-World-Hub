@@ -337,7 +337,7 @@ test('stake choices expose one roving radio and keyboard selection', () => {
 });
 
 test('PvP history is bounded, viewer-scoped through the API, identity-masked and receipt-linked', () => {
-    assert.match(pvpExperience, /requestPvp\('history',[\s\S]*?params: \{ offset, limit: 5 \}/);
+    assert.match(pvpExperience, /requestPvp\('history',[\s\S]*?params: \{ offset, limit: 5, q:search \}/);
     assert.match(pvpExperience, /function PvpHistory\(/);
     assert.match(pvpExperience, /<h2 id="pvp-history-title"[\s\S]*?>Match History<\/h2>/);
     assert.match(pvpExperience, /const opponentLabel = opponentDisplayName\(item.opponent\)/);

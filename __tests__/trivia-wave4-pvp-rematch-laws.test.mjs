@@ -31,7 +31,7 @@ const VALID_TRAINING_HREFS = new Set([
     ...Object.values(TRAINING_SPOT_MAP).map((spot) => spot.href),
 ]);
 
-test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds and excludes horses/nulls', () => {
+test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds by stable ID across all seats', () => {
     const historyRows = [
         {
             outcome: 'win',
@@ -53,7 +53,7 @@ test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds
             net: 45,
             opponent: { id: 'opp-other', kind: 'human', isHorse: false, displayName: 'other_rival' },
         },
-        // Horse rows must NEVER be counted even if an ID matches
+        // Matching IDs count independently of opponent kind
         {
             outcome: 'win',
             net: 90,
@@ -69,21 +69,22 @@ test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds
 
     const seriesById = computeHeadToHeadSeries(historyRows, 'opp-human-1');
     assert.deepEqual(seriesById, {
-        played: 3,
-        wins: 1,
+        played: 4,
+        wins: 2,
         losses: 1,
         ties: 1,
-        netDiamonds: 8,
+        netDiamonds: 98,
         opponentName: 'trivia_canary_2',
     });
 
     // Allowlist DTO rows from /api/trivia/pvp/history omit opponent.id and carry opponent.displayName.
     const allowlistRows = [
-        { outcome: 'win', net: 9, opponent: { kind: 'human', isHorse: false, label: 'Player', displayName: 'trivia_canary_2' } },
-        { outcome: 'win', net: 9, opponent: { kind: 'human', isHorse: false, label: 'Player', displayName: 'trivia_canary_2' } },
+        { outcome: 'win', net: 9, opponent: { kind: 'human', isHorse: false, opponentKey: 'a'.repeat(64), displayName: 'trivia_canary_2' } },
+        { outcome: 'win', net: 9, opponent: { kind: 'human', isHorse: false, opponentKey: 'a'.repeat(64), displayName: 'trivia_canary_2' } },
         { outcome: 'loss', net: -10, opponent: { kind: 'horse', isHorse: true, label: 'Smarter Horse', displayName: 'Smarter Horse' } },
     ];
-    const seriesByName = computeHeadToHeadSeries(allowlistRows, 'trivia_canary_2');
+    assert.equal(computeHeadToHeadSeries(allowlistRows,'trivia_canary_2').played,0);
+    const seriesByName = computeHeadToHeadSeries(allowlistRows, 'a'.repeat(64));
     assert.deepEqual(seriesByName, {
         played: 2,
         wins: 2,
@@ -93,8 +94,8 @@ test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds
         opponentName: 'trivia_canary_2',
     });
 
-    // Horse and null/anonymous targets always return empty record.
-    for (const invalidTarget of [null, undefined, '', '   ', 'Smarter Horse', 'Player', 'opp-horse-2']) {
+    assert.equal(computeHeadToHeadSeries(historyRows,'opp-horse-2').losses,1);
+    for (const invalidTarget of [null, undefined, '', '   ', 'Smarter Horse', 'Player']) {
         const result = computeHeadToHeadSeries(historyRows, invalidTarget);
         assert.equal(result.played, 0, `Target ${String(invalidTarget)} must yield 0 played`);
         assert.equal(result.opponentName, null);
@@ -188,8 +189,10 @@ test('Wave 4 PvP Law 4: Smarter Horse opponents never trigger direct Friend Chal
     // Horse opponents are explicitly gated in both PvpCompetitiveExperience and pvp.js.
     assert.match(pvpExp, /isPvpHorseOpponent\(/);
     assert.match(pvpExp, /Play Another Match \(\$\{formatDiamonds\(/);
-    assert.match(pvpExp, /data-pvp-rematch-kind=\{isHorse \? 'horse' : 'human'\}/);
-    assert.match(pvpExp, /data-pvp-rematch-kind=\{settledIsHorse \? 'horse' : 'human'\}/);
+    assert.doesNotMatch(pvpExp,/data-pvp-rematch-kind/);
+    assert.match(pvpExp,/isHorse: card.isHorse/);
+    assert.match(pvpExp,/isHorse: settledIsHorse/);
+    assert.match(pvpExp,/if \(horse\)[\s\S]*?onRequestRematch.*isHorse: true/);
     assert.match(
         pvpPage,
         /if\s*\(request\.isHorse\)\s*\{\s*setRematchDraft\(null\);\s*return;\s*\}/,

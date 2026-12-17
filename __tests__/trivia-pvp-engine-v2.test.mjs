@@ -413,3 +413,58 @@ test('offline choice qualification cannot use answer keys, silently guess or cer
     }
     assert.throws(() => sampleBlindChoices([[1, 4]], [1]), /invalid_ballots/);
 });
+
+import { summarizeSeries, division, elapsed, avatarSource, scorePercent } from '../src/components/trivia/pvp/pvpProgress.mjs';
+
+test('Series lock at two or three wins, count ties without awarding them and deduplicate settlement replay', () => {
+    const rows = ['win','loss','tie','loss','win','win','loss'].map((outcome,i) => ({outcome,settlementReference:'m'+i}));
+    assert.deepEqual(summarizeSeries([rows[0], ...rows.slice(0,3)],3),
+        {wins:1,losses:1,ties:1,closed:false,decider:true});
+    assert.deepEqual(summarizeSeries(rows.slice(0,4),3), {wins:1,losses:2,ties:1,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries(rows.slice(0,6),3), {wins:2,losses:0,ties:0,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries(rows.slice(0,6),5), {wins:3,losses:2,ties:1,closed:true,decider:false});
+    assert.deepEqual(summarizeSeries([...rows,{outcome:'win'},{matchId:'other',outcome:'refund'}],5),
+        {wins:0,losses:1,ties:0,closed:false,decider:false});
+    assert.throws(()=>summarizeSeries(rows,4),RangeError);
+});
+
+test('Progress projections reject missing scores, invalid clocks and unsafe avatar URLs', () => {
+    assert.deepEqual([5,6,14,15,29,30].map(division),['Open','Silver','Silver','Platinum','Platinum','Diamond']);
+    assert.equal(elapsed(1251),'1.3s');
+    for (const value of [null, undefined, -1, NaN, Infinity]) {
+        assert.equal(elapsed(value),'No Recorded Time');
+        assert.equal(scorePercent(value,20),null);
+    }
+    assert.equal(scorePercent(0,20),0);
+    assert.equal(scorePercent(17,20),85);
+    assert.equal(scorePercent(21,20),null);
+    assert.equal(scorePercent(1,0),null);
+    assert.equal(avatarSource('/avatars/a.png'),'https://smarter.poker/avatars/a.png');
+    for (const value of ['//untrusted.invalid','javascript:alert(1)','https://x@smarter.poker','http://smarter.poker']) assert.equal(avatarSource(value),null);
+});
+
+test('Season route is viewer-bound and settled only. Practice and history cannot mutate the original match', () => {
+    const season = read('pages/api/trivia/pvp/season.js');
+    const sql = read('supabase/migrations/20261217000400_trivia_pvp_season.sql');
+    const ui = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
+    const center = read('src/components/trivia/pvp/PvpMatchCenter.jsx');
+    assert.match(season,/getServerUserWithFallback[\s\S]+p_user_id:\s*user.id/);
+    assert.doesNotMatch(season,/req\.(query|body)/);
+    assert.match(sql,/auth.role\(\) IS DISTINCT FROM 'service_role'/);
+    assert.match(sql,/d.decision_kind IN \('win','tie'\)/);
+    assert.match(sql,/a.server_voided_at IS NULL/);
+    assert.match(sql,/count\(\*\)>=5 THEN round\(avg\(score\)/);
+    assert.doesNotMatch(sql,/\b(INSERT|DELETE|UPDATE|TRUNCATE)\b/i);
+    assert.match(ui,/isSettledResult && effectiveReviewSessionId[\s\S]+<Practice/);
+    assert.match(ui,/onReview\(item.mySessionId\)/);
+    assert.doesNotMatch(center,/session-answer|session-submit|request\(['"]join/);
+    assert.doesNotMatch(ui,/data-pvp-rematch-kind|user\?\.email/);
+});
+
+test('The next match queue reuses the same durable join path after an ambiguous transport failure', () => {
+    const source = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
+    assert.equal(source.match(/requestPvp\('join'/g)?.length,1);
+    assert.equal(source.match(/joinNonceRef.current = createPvpClientNonce/g)?.length,1);
+    assert.match(source,/const handleInstantRematch[\s\S]+return handleJoin\(stake\)/);
+    assert.match(source,/if \(!joinNonceRef.current\) joinNonceRef.current = createPvpClientNonce/);
+});
