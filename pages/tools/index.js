@@ -231,7 +231,7 @@ const INTERACTIVE_TOOLS = [
     formula: '5-Axis Weighted Profile Match + Custom 7-Day Tool Curriculum',
   },
   {
-    name: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    name: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     mdHref: '/tools/board-texture-analyzer.md',
     badge: 'Flop C-Bet Solver',
@@ -438,12 +438,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Cumulative Fold % = 1 - (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold)',
   },
   {
-    name: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
+    name: 'Heads-Up Push/Fold Nash Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     mdHref: '/tools/heads-up-push-fold-calculator.md',
     badge: '1BB-25BB HU Nash',
     summary:
-      'Interactive 13x13 Heads-Up And 3-Max Spin/Hyper SNG 1BB-25BB Nash Equilibrium Small Blind Push, Big Blind Call, And Limp-Trap Hand Matrix Explorer.',
+      'Interactive 13x13 Heads-Up 1BB-20BB Nash Equilibrium Small Blind Push, Big Blind Call Hand Matrix Explorer.',
     formula: 'Unexploitable HU Nash Shove & Call Thresholds Across 169 Canonical Hands',
   },
   {

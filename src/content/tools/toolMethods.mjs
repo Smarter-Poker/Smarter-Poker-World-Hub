@@ -13,6 +13,7 @@
 import base from './methods/base.mjs';
 import batchA1 from './methods/A1.mjs';
 import batchA2 from './methods/A2.mjs';
+import batchB1 from './methods/B1.mjs';
 import batchB2 from './methods/B2.mjs';
 import batchC1 from './methods/C1.mjs';
 import batchD1 from './methods/D1.mjs';
@@ -22,7 +23,7 @@ import batchE2 from './methods/E2.mjs';
 import batchF1 from './methods/F1.mjs';
 import batchF2 from './methods/F2.mjs';
 
-const BATCHES = [base, batchA1, batchA2, batchB2, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2];
+const BATCHES = [base, batchA1, batchA2, batchB1, batchB2, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2];
 /* BATCHES:END */
 
 export const TOOL_METHODS = Object.freeze(Object.assign({}, ...BATCHES));

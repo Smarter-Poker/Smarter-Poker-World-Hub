@@ -444,9 +444,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+        title: 'Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
         link: `${SITE_URL}/tools/heads-up-push-fold-calculator`,
-        description: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+        description: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind Push And Big Blind Call Nash Equilibrium Charts.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },

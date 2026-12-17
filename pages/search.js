@@ -203,7 +203,7 @@ const CALCULATOR_ITEMS = [
     summary: 'Copy-And-Paste Responsive Calculator Iframe Embeds And 44 Nightbot/StreamElements/Discord Commands.',
   },
   {
-    title: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    title: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     badge: 'Flop C-Bet Solver',
     summary: 'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness, Range Advantage, And Optimal GTO C-Bet Sizing.',
@@ -347,10 +347,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Models Street-By-Street Pot Growth, Remaining SPR Compression, And Cumulative Triple-Barrel Bluff Breakeven Thresholds.',
   },
   {
-    title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    title: 'Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     badge: '1BB-25BB HU Nash',
-    summary: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+    summary: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind Push And Big Blind Call Nash Equilibrium Charts.',
   },
   {
     title: 'Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',

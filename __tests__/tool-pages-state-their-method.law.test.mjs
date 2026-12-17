@@ -92,7 +92,9 @@ test('every correction is complete, dated, points at real pages and names a guar
       // Any real page of the site may be named (a lesson index as well as a tool), but the link must resolve.
       assert.match(p, /^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/, `${c.id} affected path ${p}`);
       assert.ok(
-        existsSync(path.join(root, `pages${p}.js`)) || existsSync(path.join(root, `pages${p}/index.js`)),
+        existsSync(path.join(root, `pages${p}.js`)) ||
+          existsSync(path.join(root, `pages${p}/index.js`)) ||
+          existsSync(path.join(root, `pages${path.dirname(p)}/[slug].js`)),
         `${c.id} names a page that does not exist: ${p}`,
       );
     }

@@ -301,7 +301,7 @@ export const TOOL_OG_CATALOG = {
     stat: 'Solver-Verified 6-Max Preflop Charts',
   },
   'board-texture-analyzer': {
-    title: 'Flop Board Texture & GTO C-Bet Analyzer',
+    title: 'Flop Board Texture & C-Bet Guideline Analyzer',
     subtitle: 'Suit Texture, Connectedness, Range Advantage & Optimal C-Bet Sizing',
     stat: 'Interactive 3-Card Flop Solver Engine',
   },
@@ -416,8 +416,8 @@ export const TOOL_OG_CATALOG = {
     stat: '3-Street Barrel Geometry & Fold-Equity Engine',
   },
   'heads-up-push-fold-calculator': {
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    subtitle: '1BB-25BB Unexploitable Small Blind Shove, Big Blind Call & Limp-Trap Grids',
+    title: 'Heads-Up Push/Fold Nash Equilibrium Chart',
+    subtitle: '1BB-20BB Unexploitable Small Blind Shove, Big Blind Call Grids',
     stat: '169-Hand Heads-Up Nash Equilibrium Matrix',
   },
   'blind-vs-blind-calculator': {

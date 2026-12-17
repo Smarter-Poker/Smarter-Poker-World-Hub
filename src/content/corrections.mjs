@@ -13,6 +13,7 @@
 import base from './corrections/base.mjs';
 import batchA1 from './corrections/A1.mjs';
 import batchA2 from './corrections/A2.mjs';
+import batchB1 from './corrections/B1.mjs';
 import batchB2 from './corrections/B2.mjs';
 import batchC1 from './corrections/C1.mjs';
 import batchD1 from './corrections/D1.mjs';
@@ -22,7 +23,7 @@ import batchE2 from './corrections/E2.mjs';
 import batchF1 from './corrections/F1.mjs';
 import batchF2 from './corrections/F2.mjs';
 
-const BATCHES = [base, batchA1, batchA2, batchB2, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2];
+const BATCHES = [base, batchA1, batchA2, batchB1, batchB2, batchC1, batchD1, batchD2, batchE1, batchE2, batchF1, batchF2];
 /* BATCHES:END */
 
 export const CORRECTIONS = Object.freeze(

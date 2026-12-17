@@ -500,8 +500,8 @@ export const OEMBED_CALCULATORS = [
   },
   {
     id: 'heads-up-push-fold-calculator',
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    description: 'Interactive 13x13 Heads-Up and 3-Max Spin/Hyper SNG 1BB-25BB Nash equilibrium Small Blind push, Big Blind call, and limp-trap hand matrix explorer.',
+    title: 'Heads-Up Push/Fold Nash Equilibrium Chart',
+    description: 'Interactive 13x13 Heads-Up 1BB-20BB Nash equilibrium Small Blind push, Big Blind call hand matrix explorer.',
     embedUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
     height: 820,

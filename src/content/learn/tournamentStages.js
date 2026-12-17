@@ -316,7 +316,7 @@ export const TOURNAMENT_STAGES = [
     strategyPillars: [
       'Instant Switch Back To 1.00 Bubble Factor: Shed All Final-Table ICM Tightness Immediately. A 51% vs 49% All-In Coinflip Is Once Again Automatically +EV.',
       'Button / Small Blind 80%+ Engagement: On The Button (Which Posts The Small Blind And Acts First Preflop And Last Postflop), Open-Raise Or Limp-Mix 78% To 88% Of All Starting Hands depending On Stack Depth.',
-      'Shallow Heads-Up Nash Push/Fold And Limp-Trapping (<20BB): Below 20BB Effective Depth, Mix 2.0x Min-Raises, Limp-Shoves (With Small Pairs And Strong Aces), And Direct Open-Shoves.',
+      'Shallow Heads-Up Nash Push/Fold/Limping (<20BB): Below 20BB Effective Depth, Mix 2.0x Min-Raises, Limp-Shoves (With Small Pairs And Strong Aces), And Direct Open-Shoves.',
       'Aggressive River Bluff-Catching: Because Ranges Are Ultra-Wide (80% Vs 65%), One-Pair Hands Like Second Pair Or Ace-High Are Strong Showdown Bluff-Catchers Heads-Up.',
     ],
     ifThenBecause:
