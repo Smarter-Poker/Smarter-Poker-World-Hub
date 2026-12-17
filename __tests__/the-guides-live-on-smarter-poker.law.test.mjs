@@ -40,11 +40,11 @@ test('the guides copy matches SOURCE.json', () => {
   assert.match(out, /guides ok: \d+ files/);
 });
 
-test('the guides cost Vercel three files, not one per guide', () => {
+test('the guides cost Vercel four files, not one per guide', () => {
   // Vercel Build Parity failed at 14,843 tracked files against a 14,000
   // budget when the guides shipped as 862 Markdown files (2026-12-17).
   const names = fs.readdirSync(path.join(ROOT, 'src', 'content', 'field-guides')).sort();
-  assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'tool-guides.json']);
+  assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'routes.json', 'tool-guides.json']);
 });
 
 test('no guide ships page data past the Next.js threshold', () => {
@@ -97,12 +97,36 @@ test('every link inside every guide resolves, and every guide has a title and de
 
 test('the sitemap lists every guide and is announced', () => {
   const sitemap = read('pages/sitemap-guides.xml.js');
-  assert.match(sitemap, /listGuideRoutes\(\)/, 'sitemap must be built from the page route list');
+  // The sitemap renders per request: it must import its routes, never read
+  // guide files by path (500 in production, 2026-12-17).
+  assert.match(sitemap, /from '\.\.\/src\/content\/field-guides\/routes\.json'/);
+  assert.doesNotMatch(sitemap, /lib\/guides\/content\.mjs|readFileSync|bundle\.json'/);
+  const routes = JSON.parse(read('src/content/field-guides/routes.json')).map((r) => r.route);
+  assert.deepEqual(routes, listGuideRoutes().map((r) => r.route), 'routes.json must list exactly the generated pages');
   assert.match(sitemap, /res\.setHeader\('Content-Type', 'text\/xml'\)/);
   assert.match(read('pages/sitemap_index.xml.js'), /'\/sitemap-guides\.xml'/);
   assert.match(read('public/robots.txt'), /^Sitemap: https:\/\/smarter\.poker\/sitemap-guides\.xml$/m);
   assert.match(read('public/llms.txt'), /https:\/\/smarter\.poker\/guides\b/);
   assert.match(read('pages/api/cron/seo-indexnow.js'), /sitemap-guides\.xml/, 'the scheduled IndexNow run must read the guides sitemap');
+});
+
+test('request-time code never reads guide files by path', () => {
+  // Only getStaticPaths/getStaticProps (build time) may use content.mjs. Any
+  // page or API route that runs per request and imports it would 500 in
+  // production, as /sitemap-guides.xml did on 2026-12-17.
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.(js|jsx|mjs|ts|tsx)$/.test(entry.name)) {
+        const src = read(rel);
+        if (/lib\/guides\/content\.mjs/.test(src) && /getServerSideProps|export default (async )?function handler|export default async function/.test(src) && !/getStaticProps/.test(src)) offenders.push(rel);
+      }
+    }
+  };
+  walk('pages');
+  assert.deepEqual(offenders, []);
 });
 
 test('the guides page is static, complete in the HTML and never renders HTML strings', () => {
