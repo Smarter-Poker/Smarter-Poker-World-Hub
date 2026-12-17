@@ -27,7 +27,10 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-process.chdir(ROOT);
+// content.mjs reads from process.cwd(), as Next.js does at build; CI and the
+// aggregator run from the repository root. No chdir: this file is imported by
+// __tests__/_test-guards-exist.test.mjs and must not change shared state.
+assert.equal(fs.realpathSync(process.cwd()), fs.realpathSync(ROOT), 'run from the repository root');
 const { listGuideFiles, listGuideRoutes, loadGuide } = await import('../src/lib/guides/content.mjs');
 const { parseGuideMarkdown, guideFileToRoute, guideRouteToFile } = await import('../src/lib/guides/markdown.mjs');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
