@@ -69,6 +69,16 @@ import { estimatePokerTax } from '../poker/tools/poker-tax-calculator.mjs';
 import { formatOneIn, formatPromoMoney, formatSignedDollars, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 import { formatProbabilityPct, formatRebuildHours, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
+// calculator-audit C1
+import { solvePloOutsSpot } from '../poker/tools/plo-outs-calculator.mjs';
+import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
+import { exactMatchup, classMatchup } from '../poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
+import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
+import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
+import { solveThreeWayQuery } from '../poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine } from '../poker/tools/board-texture-analyzer.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -297,9 +307,9 @@ export const TOOL_OG_PRESETS = Object.freeze({
   'board-texture-analyzer': {
     tool: 'board-texture-analyzer',
     badge: 'FLOP TEXTURE & C-BET',
-    title: 'Flop Board Texture & GTO C-Bet Strategy Analyzer',
-    subtitle: 'Suit Texture, Connectedness, PFR Vs. BB Range Advantage & Optimal C-Bet Sizing',
-    statLabel: 'POSTFLOP SOLVER',
+    title: 'Flop Board Texture & C-Bet Guideline Analyzer',
+    subtitle: 'Suit Texture, Exact Draw Density & An Approximate C-Bet Guideline By Board Class',
+    statLabel: 'POSTFLOP TEXTURE',
     statValue: 'RANGE ADVANTAGE',
   },
   'm-ratio-calculator': {
@@ -664,19 +674,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const pot = clampNum(q.pot, 1, 10000000, null);
     const bet = clampNum(q.bet, 1, 10000000, null);
     if (pot !== null && bet !== null) {
-      const outs = clampNum(q.outs, 0, 25, 9);
-      const totalPotBeforeCall = pot + bet;
-      const finalPotAfterCall = pot + bet * 2;
-      const reqEquity = (bet / finalPotAfterCall) * 100;
-      const mdf = (pot / totalPotBeforeCall) * 100;
-      const potOddsRatio = totalPotBeforeCall / bet;
-      const flopToRiverExact = (1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100;
+      const potSpot = solvePotOdds({ pot, bet, outs: q.outs });
+      const outs = potSpot.outs;
+      const reqEquity = potSpot.requiredEquity * 100;
+      const mdf = potSpot.mdf * 100;
+      const potOddsRatio = potSpot.potOddsRatio;
+      const flopToRiverExact = potSpot.flopToRiver * 100;
       return {
         hasValidatedSpot: true,
         tool: 'pot-odds-calculator',
         statLabel: `SOLVED POT ODDS ($${Math.round(pot)} POT / $${Math.round(bet)} BET)`,
         statValue: `${reqEquity.toFixed(1)}% Eq • ${mdf.toFixed(1)}% MDF (${potOddsRatio.toFixed(2)}:1)`,
-        summaryText: `Pot $${Math.round(pot)} Facing $${Math.round(bet)} Bet: ${reqEquity.toFixed(1)}% Required Equity (${potOddsRatio.toFixed(2)}:1 Odds), ${mdf.toFixed(1)}% Minimum Defense Frequency, ${flopToRiverExact.toFixed(1)}% Flop-To-River Draw Equity (${Math.round(outs)} Outs).`,
+        summaryText: `Pot $${Math.round(pot)} Facing $${Math.round(bet)} Bet: ${reqEquity.toFixed(1)}% Required Equity (${potOddsRatio.toFixed(2)}:1 Odds), ${mdf.toFixed(1)}% Minimum Defense Frequency, ${flopToRiverExact.toFixed(1)}% Flop-To-River Hit Probability (${Math.round(outs)} Outs).`,
         normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), outs: Math.round(outs) },
       };
     }
@@ -686,16 +695,17 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   if (key === 'outs-calculator' || key === 'outs') {
     const outs = clampNum(q.outs, 1, 21, null);
     if (outs !== null) {
-      const safeOuts = Math.round(outs);
-      const street = String(q.street || 'flop').toLowerCase() === 'turn' ? 'turn' : 'flop';
-      const pot = clampNum(q.pot, 1, 10000000, 100);
-      const call = clampNum(q.call, 0, 10000000, 50);
-      const turnPct = (safeOuts / 47) * 100;
-      const riverPct = (safeOuts / 46) * 100;
-      const flopToRiverPct = (1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100;
-      const activePct = street === 'turn' ? riverPct : flopToRiverPct;
-      const rulePct = street === 'turn' ? safeOuts * 2 : safeOuts * 4;
-      const ruleErr = rulePct - activePct;
+      const outsSpot = solveOutsSpot({ outs, street: q.street, pot: q.pot, call: q.call });
+      const safeOuts = outsSpot.outs;
+      const street = outsSpot.street;
+      const pot = outsSpot.pot;
+      const call = outsSpot.call;
+      const turnPct = outsSpot.turnHit * 100;
+      const riverPct = outsSpot.riverHit * 100;
+      const flopToRiverPct = outsSpot.flopToRiver * 100;
+      const activePct = outsSpot.active * 100;
+      const rulePct = outsSpot.rulePct;
+      const ruleErr = outsSpot.ruleErrorPct;
       return {
         hasValidatedSpot: true,
         tool: 'outs-calculator',
@@ -1081,26 +1091,19 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 16. Flop Board Texture Analyzer
   if (key === 'board-texture-analyzer' || key === 'board-texture' || key === 'board') {
-    const rawFlop = String(q.flop || '').trim();
-    const tokens = rawFlop.match(/(?:10|[2-9TJQKA])[shdc]/gi);
-    if (tokens && tokens.length >= 3) {
-      const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
-      const rankMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const ranks = cards.map((c) => rankMap[c.slice(0, -1)] || 10).sort((a, b) => b - a);
-      const suits = cards.map((c) => c.slice(-1));
-      const uniqueSuits = new Set(suits).size;
-      const suitLabel = uniqueSuits === 1 ? 'Monotone' : uniqueSuits === 2 ? 'Two-Tone' : 'Rainbow';
-      const uniqueRanks = new Set(ranks).size;
-      const pairLabel = uniqueRanks === 1 ? 'Trips' : uniqueRanks === 2 ? 'Paired' : 'Unpaired';
-      const cbetSizing = uniqueSuits === 1 || uniqueRanks <= 2 ? '33% Pot (68% Freq)' : ranks[0] >= 13 && (ranks[0] - ranks[2] >= 5) ? '33% Pot (75% Freq)' : '66% Pot (45% Freq)';
-      const scenario = String(q.scenario || 'BTN_VS_BB_SRP').toUpperCase();
+    const rawFlop = String(q.flop || q.board || '').trim();
+    const texture = rawFlop ? analyzeFlop(rawFlop, String(q.scenario || 'BTN_VS_BB_SRP').toUpperCase()) : { valid: false };
+    // Duplicate or unreadable cards are not a valid flop and get no share card.
+    if (texture.valid) {
+      const pairLabel = texture.pairClass === 'trips' ? 'Trips' : texture.pairClass === 'paired' ? 'Paired' : 'Unpaired';
+      const suitLabel = texture.suitClass === 'monotone' ? 'Monotone' : texture.suitClass === 'two-tone' ? 'Two-Tone' : 'Rainbow';
       return {
         hasValidatedSpot: true,
         tool: 'board-texture-analyzer',
-        statLabel: `SOLVED FLOP TEXTURE (${cards.join(' ').toUpperCase()} • ${scenario})`,
-        statValue: `${suitLabel} ${pairLabel} • C-Bet ${cbetSizing}`,
-        summaryText: `Flop ${cards.join(' ')} (${scenario}): ${suitLabel} ${pairLabel} Texture, Recommended GTO C-Bet Strategy ${cbetSizing}.`,
-        normalizedQuery: { flop: cards.join(''), scenario },
+        statLabel: `FLOP TEXTURE (${texture.flopString.toUpperCase()} \u2022 ${texture.scenario})`,
+        statValue: `${suitLabel} ${pairLabel} \u2022 ${texture.drawDensity}% Strong Draws`,
+        summaryText: `Flop ${texture.flopString} (${texture.scenarioLabel}): ${suitLabel} ${pairLabel} Texture, ${texture.drawDensity}% Of Holdings Have A Strong Draw Or A Made Straight Or Flush. Approximate Guideline (Rule Of Thumb, Not Solver Output): ${guidelineLine(texture)}.`,
+        normalizedQuery: { flop: texture.flopString, scenario: texture.scenario },
       };
     }
   }
@@ -1255,14 +1258,21 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const board = String(q.board).trim().slice(0, 30);
       const p1 = String(q.p1).trim().slice(0, 15);
       const p2 = String(q.p2).trim().slice(0, 15);
-      return {
-        hasValidatedSpot: true,
-        tool: 'who-wins-calculator',
-        statLabel: `SOLVED 7-CARD SHOWDOWN (BOARD ${board.toUpperCase()})`,
-        statValue: `P1 [${p1.toUpperCase()}] Vs P2 [${p2.toUpperCase()}]`,
-        summaryText: `7-Card Hold'em Showdown Verification On Board [${board}]: Player 1 [${p1}] Vs. Player 2 [${p2}].`,
-        normalizedQuery: { board, p1, p2 },
-      };
+      const showdown = resolveHoldemShowdown({ board, hands: [p1, p2] });
+      // Unreadable or duplicated cards are not a solved spot.
+      if (showdown.valid) {
+        const verdict = showdown.isSplit
+          ? `Split Pot (${showdown.players[0].categoryName})`
+          : `Player ${showdown.winner + 1} Wins: ${showdown.players[showdown.winner].categoryName}`;
+        return {
+          hasValidatedSpot: true,
+          tool: 'who-wins-calculator',
+          statLabel: `7-CARD SHOWDOWN (BOARD ${board.toUpperCase()})`,
+          statValue: verdict,
+          summaryText: `Hold'em Showdown On Board [${board}], Player 1 [${p1}] Vs. Player 2 [${p2}]: ${verdict} (${showdown.players[0].best5Display} Vs ${showdown.players[1].best5Display}).`,
+          normalizedQuery: { board, p1, p2 },
+        };
+      }
     }
   }
 
@@ -1517,19 +1527,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const outs = clampNum(q.outs, 1, 30, null);
     if (outs !== null) {
       const safeOuts = Math.round(outs);
-      const nut = Math.min(safeOuts, Math.round(clampNum(q.nut, 0, 30, Math.max(0, safeOuts - 3))));
-      const wrap = String(q.wrap || 'wrap_20');
-      const pot = clampNum(q.pot, 1, 10000000, 120);
-      const bet = clampNum(q.bet, 0, 10000000, 120);
-      const flopToRiver = (1 - ((45 - safeOuts) / 45) * ((44 - safeOuts) / 44)) * 100;
-      const nutRatio = Math.round((nut / safeOuts) * 100);
+      const wrap = String(q.wrap || 'wrap20');
+      const ploSpot = solvePloOutsSpot({ outs: safeOuts, nutOuts: q.nut, pot: q.pot, bet: q.bet });
+      const nut = ploSpot.nutOuts;
+      const flopToRiver = ploSpot.flopToRiverHit * 100;
+      const nutOnly = ploSpot.nutFlopToRiverHit * 100;
       return {
         hasValidatedSpot: true,
         tool: 'plo-outs-calculator',
-        statLabel: `SOLVED PLO WRAP (${safeOuts} TOTAL OUTS / ${nut} NUT OUTS)`,
-        statValue: `${flopToRiver.toFixed(1)}% By River (${nutRatio}% Nut Share)`,
-        summaryText: `PLO Wrap Analysis (${safeOuts} Clean Outs, ${nut} Nut Outs On 45 Unseen Cards): ${flopToRiver.toFixed(1)}% Flop-To-River Completion (${nutRatio}% Nut-Out Purity).`,
-        normalizedQuery: { wrap, outs: safeOuts, nut, pot: Math.round(pot), bet: Math.round(bet) },
+        statLabel: `PLO WRAP HIT PROBABILITY (${safeOuts} TOTAL OUTS / ${nut} NUT OUTS)`,
+        statValue: `${flopToRiver.toFixed(1)}% By River (${nutOnly.toFixed(1)}% Nut Outs Only)`,
+        summaryText: `PLO Wrap Analysis (${safeOuts} Outs, ${nut} Nut Outs On 45 Unseen Cards): ${flopToRiver.toFixed(1)}% Flop-To-River Hit Probability, ${nutOnly.toFixed(1)}% Counting Nut Outs Only. Hit Probability Is Not Equity.`,
+        normalizedQuery: { wrap, outs: safeOuts, nut, pot: Math.round(ploSpot.pot), bet: Math.round(ploSpot.bet) },
       };
     }
   }
@@ -1630,12 +1639,33 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const hand1 = String(q.hand1 || (q.hands ? String(q.hands).split(',')[0] : 'AsAh')).trim().slice(0, 16);
       const hand2 = String(q.hand2 || (q.hands ? String(q.hands).split(',')[1] || 'KsKh' : 'KsKh')).trim().slice(0, 16);
       const board = String(q.board || '').trim().slice(0, 20);
+      // Hold'em only: explicit cards are enumerated here; hand classes read the
+      // generated exact counts. Anything else is shown as a link, with no figure.
+      const isHoldem = game === 'holdem' || game === 'nlhe';
+      const classSlug = `${hand1}-vs-${hand2}`.toLowerCase();
+      const oddsExact = !isHoldem
+        ? null
+        : /[shdc]/i.test(hand1.slice(1)) && hand1.length >= 4
+          ? exactMatchup(hand1, hand2, board)
+          : board
+            ? null
+            : classMatchup(classSlug);
+      if (oddsExact) {
+        return {
+          hasValidatedSpot: true,
+          tool: 'poker-odds-calculator',
+          statLabel: `EXACT ${game.toUpperCase()} EQUITY${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
+          statValue: `${hand1.toUpperCase()} ${oddsExact.equityA.toFixed(2)}% Vs ${hand2.toUpperCase()} ${oddsExact.equityB.toFixed(2)}%`,
+          summaryText: `${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ' Preflop'}: ${oddsExact.equityA.toFixed(2)}% To ${oddsExact.equityB.toFixed(2)}% (${oddsExact.winA.toFixed(2)}% Win, ${oddsExact.winB.toFixed(2)}% Lose, ${oddsExact.tie.toFixed(2)}% Tie), Exact Enumeration Of ${oddsExact.boards.toLocaleString('en-US')} Boards.`,
+          normalizedQuery: { game, hand1, hand2, ...(board ? { board } : {}) },
+        };
+      }
       return {
         hasValidatedSpot: true,
         tool: 'poker-odds-calculator',
-        statLabel: `SOLVED ${game.toUpperCase()} EQUITY MATCHUP${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
+        statLabel: `${game.toUpperCase()} EQUITY MATCHUP${board ? ` (BOARD ${board.toUpperCase()})` : ''}`,
         statValue: `${hand1.toUpperCase()} Vs ${hand2.toUpperCase()}`,
-        summaryText: `${game.toUpperCase()} Combinatorial Equity Simulation: ${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ' (52-Card Pre-Flop Enumeration)'}.`,
+        summaryText: `${game.toUpperCase()} Matchup: ${hand1} Vs. ${hand2}${board ? ` On Board [${board}]` : ''}. Open The Calculator To Run The Equity.`,
         normalizedQuery: { game, hand1, hand2, ...(board ? { board } : {}) },
       };
     }
@@ -1664,29 +1694,37 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const p2 = clampNum(q.p2, 1, 10000000, null);
     if (p1 !== null && p2 !== null) {
       const p3 = clampNum(q.p3, 1, 10000000, 30);
-      const eq1 = clampNum(q.eq1, 0, 100, 48);
-      const eq2 = clampNum(q.eq2, 0, 100, 32);
-      const eq3 = clampNum(q.eq3, 0, 100, 20);
-      const dead = clampNum(q.dead, 0, 1000000, 2.5);
-      const eqSum = Math.max(0.01, eq1 + eq2 + eq3);
-      const n1 = eq1 / eqSum;
-      const n2 = eq2 / eqSum;
-      const n3 = eq3 / eqSum;
-      const sorted = [p1, p2, p3].slice().sort((a, b) => a - b);
-      const mainPot = sorted[0] * 3 + dead;
-      const sidePot1 = Math.max(0, sorted[1] - sorted[0]) * 2;
-      const uncalled = Math.max(0, sorted[2] - sorted[1]);
-      const p1Risk = Math.min(p1, sorted[1]);
-      const p1SideShare = p1 > sorted[0] ? n1 / Math.max(0.01, (p1 > sorted[0] ? n1 : 0) + (p2 > sorted[0] ? n2 : 0) + (p3 > sorted[0] ? n3 : 0)) : 0;
-      const p1Ev = mainPot * n1 + sidePot1 * p1SideShare - p1Risk;
-      return {
-        hasValidatedSpot: true,
-        tool: 'multiway-all-in-calculator',
-        statLabel: `SOLVED 3-WAY ALL-IN (${Math.round(p1)} / ${Math.round(p2)} / ${Math.round(p3)} BB)`,
-        statValue: `Main ${mainPot.toFixed(1)} BB • P1 EV ${p1Ev >= 0 ? '+' : ''}${p1Ev.toFixed(2)} BB`,
-        summaryText: `3-Way All-In (${Math.round(p1)}/${Math.round(p2)}/${Math.round(p3)} BB Stacks, ${ (n1 * 100).toFixed(1) }%/${ (n2 * 100).toFixed(1) }%/${ (n3 * 100).toFixed(1) }% Equities): Main Pot ${mainPot.toFixed(1)} BB, Side Pot ${sidePot1.toFixed(1)} BB, Uncalled ${uncalled.toFixed(1)} BB, Hero Net EV ${p1Ev >= 0 ? '+' : ''}${p1Ev.toFixed(2)} BB.`,
-        normalizedQuery: { p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), eq1, eq2, eq3, dead },
-      };
+      // Hole cards (h1..h3) give exact per-pot equity. Typed equities are used
+      // per pot as typed; a side pot with no equity entered stays unknown.
+      const multiway = solveThreeWayQuery({ ...q, p1, p2, p3 });
+      if (multiway.valid) {
+        const mainPot = multiway.pots[0]?.amount || 0;
+        const sidePot1 = multiway.pots[1]?.amount || 0;
+        const uncalled = multiway.uncalled.reduce((a, c) => a + c, 0);
+        const hero = multiway.players[0];
+        const heroEv = hero.netEv === null ? 'Needs Side Pot Equity' : `${hero.netEv >= 0 ? '+' : ''}${hero.netEv.toFixed(2)} BB`;
+        const eqText = multiway.players.map((pl) => (pl.overallEquity === null ? 'n/a' : `${(pl.overallEquity * 100).toFixed(1)}%`)).join('/');
+        const hands = [q.h1, q.h2, q.h3].map((h) => String(h ?? '').trim().slice(0, 8));
+        return {
+          hasValidatedSpot: true,
+          tool: 'multiway-all-in-calculator',
+          statLabel: `${multiway.exact ? 'EXACT ' : ''}3-WAY ALL-IN (${Math.round(p1)} / ${Math.round(p2)} / ${Math.round(p3)} BB)`,
+          statValue: `Main ${mainPot.toFixed(1)} BB • P1 EV ${heroEv}`,
+          summaryText: `3-Way All-In (${Math.round(p1)}/${Math.round(p2)}/${Math.round(p3)} BB Stacks, ${eqText} Main Pot Equities${multiway.exact ? ', Exact Enumeration From Hole Cards' : ', Typed Equities'}): Main Pot ${mainPot.toFixed(1)} BB, Side Pot ${sidePot1.toFixed(1)} BB, Uncalled ${uncalled.toFixed(1)} BB, Player 1 Net EV ${heroEv}.`,
+          normalizedQuery: multiway.exact
+            ? { p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), h1: hands[0], h2: hands[1], h3: hands[2], dead: multiway.dead }
+            : {
+                p1: Math.round(p1),
+                p2: Math.round(p2),
+                p3: Math.round(p3),
+                eq1: clampNum(q.eq1, 0, 100, 0),
+                eq2: clampNum(q.eq2, 0, 100, 0),
+                eq3: clampNum(q.eq3, 0, 100, 0),
+                ...(q.side !== undefined && q.side !== '' ? { side: clampNum(q.side, 0, 100, 50) } : {}),
+                dead: multiway.dead,
+              },
+        };
+      }
     }
   }
 
@@ -1759,20 +1797,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const pot = clampNum(q.pot, 1, 10000000, null);
     const bet = clampNum(q.bet, 1, 10000000, null);
     if (pot !== null && bet !== null) {
-      const valueCombos = clampNum(q.valueCombos, 1, 500, 18);
-      const bluffCombos = clampNum(q.bluffCombos, 0, 500, 11);
-      const blockerPct = clampNum(q.blockerPct, 0, 95, 35);
-      const reqEq = (bet / (pot + 2 * bet)) * 100;
-      const mdf = (pot / (pot + bet)) * 100;
-      const effBluffs = bluffCombos * (1 - blockerPct / 100);
-      const actualBluffShare = (effBluffs / Math.max(0.01, valueCombos + effBluffs)) * 100;
-      const callEv = (actualBluffShare / 100) * (pot + bet) - (1 - actualBluffShare / 100) * bet;
+      // Same module, same defaults and same blocker meaning as the page:
+      // blockerPct removes VALUE combos (it used to remove bluffs here).
+      const bluffCatch = solveBluffCatch({
+        pot,
+        bet,
+        valueCombos: q.valueCombos,
+        bluffCombos: q.bluffCombos,
+        blockerPct: q.blockerPct,
+        bluffBlockerPct: q.bluffBlockerPct,
+      });
+      const valueCombos = bluffCatch.valueCombos;
+      const bluffCombos = bluffCatch.bluffCombos;
+      const blockerPct = bluffCatch.blockerPct;
+      const reqEq = bluffCatch.requiredBluffShare * 100;
+      const mdf = bluffCatch.mdf * 100;
+      const actualBluffShare = bluffCatch.bluffShare * 100;
+      const callEv = bluffCatch.callEv;
       return {
         hasValidatedSpot: true,
         tool: 'bluff-catching-calculator',
-        statLabel: `SOLVED RIVER BLUFF-CATCH ($${Math.round(bet)} INTO $${Math.round(pot)})`,
+        statLabel: `RIVER BLUFF-CATCH EV ($${Math.round(bet)} INTO $${Math.round(pot)})`,
         statValue: `${actualBluffShare.toFixed(1)}% Bluffs Vs ${reqEq.toFixed(1)}% Req (EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)})`,
-        summaryText: `River Bluff-Catching ($${Math.round(bet)} Bet Into $${Math.round(pot)} Pot, ${valueCombos} Value / ${bluffCombos} Bluff Combos, ${blockerPct}% Hero Blocker Removal): Effective Villain Bluff Share ${actualBluffShare.toFixed(1)}% Vs. ${reqEq.toFixed(1)}% Required (${mdf.toFixed(1)}% MDF), Call EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)}.`,
+        summaryText: `River Bluff-Catching ($${Math.round(bet)} Bet Into $${Math.round(pot)} Pot, ${valueCombos} Value / ${bluffCombos} Bluff Combos, ${blockerPct}% Of Value Combos Blocked By Hero): Effective Villain Bluff Share ${actualBluffShare.toFixed(1)}% Vs. ${reqEq.toFixed(1)}% Required (${mdf.toFixed(1)}% MDF), Call EV ${callEv >= 0 ? '+' : ''}$${callEv.toFixed(2)}.`,
         normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), valueCombos: Math.round(valueCombos), bluffCombos: Math.round(bluffCombos), blockerPct: Math.round(blockerPct) },
       };
     }

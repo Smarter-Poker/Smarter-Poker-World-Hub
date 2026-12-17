@@ -183,6 +183,13 @@ import { barrelBenchmarkRows, BARREL_METHOD_LINE } from '../../src/lib/poker/too
 // calculator-audit E2
 import { SHOT_TAKING_MODEL_LINE, formatProbabilityPct as formatShotProbabilityPct, formatRebuildHours as formatShotRebuildHours, shotReferenceRows } from '../../src/lib/poker/tools/shot-taking-calculator.mjs';
 
+// calculator-audit C1
+import { solvePloOutsSpot, ploOutsMarkdownTable, ploWrapById, PLO_OUTS_METHOD_LINE } from '../../src/lib/poker/tools/plo-outs-calculator.mjs';
+import { solvePotOdds } from '../../src/lib/poker/tools/pot-odds-calculator.mjs';
+import { bluffCatchBenchmarkRows, BLUFF_CATCH_DEFAULTS, BLUFF_CATCH_METHOD_LINE } from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
+import { multiwayMarkdownReference } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -283,28 +290,28 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
   }
 
   if (cleanPath === '/tools/board-texture-analyzer' && (query.board || query.flop)) {
-    const rawBoard = String(query.board || query.flop || 'AsKh7d').trim();
-    const tokens = rawBoard.match(/(?:10|[2-9TJQKA])[shdc]/gi) || ['As', 'Kh', '7d'];
-    const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
-    const suits = new Set(cards.map((c) => c.slice(-1))).size;
-    const suitType = suits === 1 ? 'Monotone' : suits === 2 ? 'Two-Tone' : 'Rainbow';
-    const cbetRec = suits === 1 ? '25%-33% Pot Small Sizing (44% Frequency)' : suits === 3 ? '33% Pot Range Bet (85% Frequency)' : '66%-75% Pot Polarized Or 33% Mixed';
+    const texture = analyzeFlop(String(query.flop || query.board || 'AsKh7d').trim(), String(query.scenario || 'BTN_VS_BB_SRP').toUpperCase());
+    if (!texture.valid) {
+      return ['', '## Live Computed Scenario Analysis', `- **Board Not Analyzed**: ${texture.error}`, ''].join('\n');
+    }
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Analyzed Flop Board**: \`[${cards.join(' ')}]\``,
-      `- **Suit Texture**: ${suitType}`,
-      `- **Recommended GTO C-Bet Strategy**: **${cbetRec}**`,
+      `- **Analyzed Flop Board**: \`[${texture.flopString.match(/../g).join(' ')}]\` (${texture.scenarioLabel})`,
+      `- **Suit Texture**: ${texture.suitTexture}; ${texture.pairTexture}`,
+      `- **Draw Density (Exact, 1,176 Holdings)**: ${texture.connectedness}% Straight Or Strong Straight Draw; ${texture.drawDensity}% Any Strong Draw Or Made Straight Or Flush`,
+      `- **C-Bet ${BOARD_TEXTURE_GUIDELINE_LABEL}**: **${guidelineLine(texture)}**`,
       '',
     ].join('\n');
   }
 
   if (cleanPath === '/tools/pot-odds-calculator' && (query.pot || query.bet || query.call)) {
-    const pot = Math.max(1, Number(query.pot) || 100);
-    const bet = Math.max(1, Number(query.bet || query.call) || 50);
-    const totalAfterCall = pot + bet * 2;
-    const reqEq = ((bet / totalAfterCall) * 100).toFixed(1);
-    const mdf = ((pot / (pot + bet)) * 100).toFixed(1);
+    const potSpot = solvePotOdds({ pot: query.pot, bet: query.bet ?? query.call, outs: query.outs });
+    const pot = potSpot.pot;
+    const bet = potSpot.bet;
+    const totalAfterCall = potSpot.finalPot;
+    const reqEq = (potSpot.requiredEquity * 100).toFixed(1);
+    const mdf = (potSpot.mdf * 100).toFixed(1);
     return [
       '',
       '## Live Computed Scenario Analysis',
@@ -318,15 +325,22 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
   }
 
   if (cleanPath === '/tools/plo-outs-calculator' && (query.outs || query.wrap)) {
-    const outs = Math.max(1, Math.min(25, Number(query.outs || query.wrap) || 17));
-    const turnPct = ((outs / 45) * 100).toFixed(1);
-    const flopToRiverPct = ((1 - ((45 - outs) / 45) * ((44 - outs) / 44)) * 100).toFixed(1);
+    const ploWrap = ploWrapById(String(query.wrap || ''));
+    const ploSpot = solvePloOutsSpot({
+      outs: query.outs ?? ploWrap?.totalOuts ?? 17,
+      nutOuts: query.nut ?? ploWrap?.nutOuts,
+      pot: query.pot,
+      bet: query.bet,
+    });
+    const ploPct = (p) => (p * 100).toFixed(1);
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Omaha Wrap / Total Clean Outs**: ${outs} Outs`,
-      `- **Turn Hit Probability**: ${turnPct}%`,
-      `- **Flop-To-River Completion Equity**: **${flopToRiverPct}%**`,
+      `- **Omaha Wrap / Total Outs**: ${ploSpot.totalOuts} Outs (${ploSpot.nutOuts} Nut Outs)`,
+      `- **Turn Hit Probability**: ${ploPct(ploSpot.turnHit)}%`,
+      `- **Flop-To-River Hit Probability**: **${ploPct(ploSpot.flopToRiverHit)}%** (${ploPct(ploSpot.nutFlopToRiverHit)}% Counting Nut Outs Only)`,
+      `- **All-In Call Of $${ploSpot.bet} Into $${ploSpot.pot} Needs**: ${ploPct(ploSpot.required)}%`,
+      `- ${PLO_OUTS_METHOD_LINE}`,
       '',
     ].join('\n');
   }
@@ -460,6 +474,8 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'outs-calculator' && (query.outs !== undefined || query.street !== undefined)) {
       normalizedQuery.outs = query.outs ?? 9;
       normalizedQuery.street = query.street ?? 'flop';
+      if (query.pot !== undefined) normalizedQuery.pot = query.pot;
+      if (query.call !== undefined) normalizedQuery.call = query.call;
     } else if (slug === 'poker-tax-calculator' && (query.wins !== undefined || query.losses !== undefined || query.status !== undefined)) {
       normalizedQuery.wins = query.wins ?? 85000;
       normalizedQuery.losses = query.losses ?? 40000;
@@ -513,15 +529,17 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       // Only the two keys the share card requires are filled; the MTT module supplies the page's defaults for the rest.
       normalizedQuery.mtts = query.mtts ?? MTT_DEFAULTS.mtts;
       normalizedQuery.abi = query.abi ?? MTT_DEFAULTS.abi;
-    } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined)) {
+    } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined || query.h1 !== undefined)) {
       const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
       const eqParts = query.eq ? String(query.eq).split(',').map(Number) : [];
       normalizedQuery.p1 = query.p1 ?? stackParts[0] ?? 40;
       normalizedQuery.p2 = query.p2 ?? stackParts[1] ?? 100;
       normalizedQuery.p3 = query.p3 ?? stackParts[2] ?? 100;
-      normalizedQuery.eq1 = query.eq1 ?? eqParts[0] ?? 36;
-      normalizedQuery.eq2 = query.eq2 ?? eqParts[1] ?? 34;
-      normalizedQuery.eq3 = query.eq3 ?? eqParts[2] ?? 30;
+      // Equities are passed through only when the link carries them; none are assumed.
+      // Hole cards (h1..h3) pass through untouched and give the exact answer.
+      if (query.eq1 !== undefined || eqParts[0] !== undefined) normalizedQuery.eq1 = query.eq1 ?? eqParts[0];
+      if (query.eq2 !== undefined || eqParts[1] !== undefined) normalizedQuery.eq2 = query.eq2 ?? eqParts[1];
+      if (query.eq3 !== undefined || eqParts[2] !== undefined) normalizedQuery.eq3 = query.eq3 ?? eqParts[2];
       normalizedQuery.dead = query.dead ?? query.dead_money ?? 2.5;
     } else if (slug === 'mystery-bounty-tracker' && (query.pool !== undefined || query.envelopes !== undefined || query.env !== undefined || query.topBounty !== undefined || query.top !== undefined)) {
       normalizedQuery.pool = query.pool ?? 200000;
@@ -547,8 +565,8 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pot = query.pot ?? query.pot_size ?? 100;
       normalizedQuery.bet = query.bet ?? query.bet_size ?? 75;
       normalizedQuery.valueCombos = query.valueCombos ?? query.value ?? query.villain_value_combos ?? 18;
-      normalizedQuery.bluffCombos = query.bluffCombos ?? query.bluffs ?? query.villain_bluff_combos ?? 11;
-      normalizedQuery.blockerPct = query.blockerPct ?? query.blocker ?? 35;
+      normalizedQuery.bluffCombos = query.bluffCombos ?? query.bluffs ?? query.villain_bluff_combos ?? BLUFF_CATCH_DEFAULTS.bluffCombos;
+      normalizedQuery.blockerPct = query.blockerPct ?? query.blocker ?? BLUFF_CATCH_DEFAULTS.blockerPct;
     } else if (slug === 'multi-street-ev-calculator' && (query.pot !== undefined || query.fBet !== undefined || query.f1 !== undefined || query.tBet !== undefined || query.f2 !== undefined || query.rBet !== undefined || query.f3 !== undefined)) {
       normalizedQuery.pot = query.pot ?? 10;
       normalizedQuery.fBet = query.fBet ?? query.f1 ?? 33;
@@ -1305,7 +1323,11 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return renderEmbedsMarkdown();
   }
   if (cleanPath === '/tools/poker-odds-calculator') {
-    return withLiveScenario(renderPokerOddsCalculatorMarkdown(query));
+    return withLiveScenario(renderPokerOddsCalculatorMarkdown({
+      ...query,
+      hand1: query.hand1 || query.h0 || (query.h2 ? query.h1 : '') || '',
+      hand2: query.hand2 || (query.h0 ? query.h1 : query.h2) || '',
+    }));
   }
   if (cleanPath === '/tools/icm-calculator') {
     return withLiveScenario(renderIcmCalculatorMarkdown(query));
@@ -1506,16 +1528,12 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [PLO Wrap & Redraw Outs Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'In 4-Card And 5-Card Pot-Limit Omaha (PLO4 / PLO5), Straight Draws Expand Into Multi-Card Wraps Generating 9, 13, 16, 17, Or 20 Outs. The Smarter.Poker PLO Wrap Calculator Separates Nut Straight Outs From Dominated Dirty Outs And Adds Single (+7 Outs) Or Double (+14 Outs) Flush Redraws across 45 Unseen Flop Cards (PLO4) Or 44 Unseen Flop Cards (PLO5).',
+      'In 4-Card Pot-Limit Omaha (PLO4), Straight Draws Expand Into Multi-Card Wraps With 13 To 20 Outs Across 45 Unseen Cards On The Flop (44 In PLO5). The Smarter.Poker PLO Wrap Calculator Counts The Outs Of Each Example Hand By Dealing Every Turn Card, Marks An Out As A Nut Out Only When No Other Two-Card Holding Beats It, And Reports Exact Flop Equity Against Top Set Over All 820 Runouts. Hit Probability Is Not Equity.',
       '',
-      '## Canonical PLO Straight Wrap Out Benchmarks (PLO4, 45 Unseen Cards On Flop)',
-      '| Wrap Structure | Total Straight Outs | Nut Outs / Dirty Outs | Turn Hit % | Flop-To-River Equity (No Flush Draw) | Flop-To-River With Flush Redraw |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **9-Out Inside Wrap (OESD + Gutshot)** | 9 Outs | 6 Nut / 3 Dirty | 20.0% | 36.4% | 55.6% (15 Clean Outs) |',
-      '| **13-Out Classic 3-Around-2 Wrap** | 13 Outs | 10 Nut / 3 Dirty | 28.9% | 50.1% | 66.7% (19 Clean Outs) |',
-      '| **16-Out Connected Inside Wrap** | 16 Outs | 12 Nut / 4 Dirty | 35.6% | 59.2% | 72.8% (21 Clean Outs) |',
-      '| **17-Out High-Nut Open Wrap** | 17 Outs | 14 Nut / 3 Dirty | 37.8% | 62.0% | 75.3% (22 Clean Outs) |',
-      '| **20-Out Monster 4-Around-2 Wrap** | 20 Outs | 14 Nut / 6 Dirty | 44.4% | 69.7% | 80.1% (24 Clean Outs) |',
+      '## PLO Straight Wrap Benchmarks (PLO4, 45 Unseen Cards On Flop)',
+      ...ploOutsMarkdownTable(),
+      '',
+      `- ${PLO_OUTS_METHOD_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1651,20 +1669,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   if (cleanPath === '/tools/multiway-all-in-calculator') {
     const url = `${SITE}/tools/multiway-all-in-calculator`;
     return withLiveScenario([
-      '# 3-Way & 4-Way Multiway All-In Main & Side-Pot EV Calculator | Smarter.Poker',
+      '# 3-Way Multiway All-In Main & Side-Pot EV Calculator | Smarter.Poker',
       '',
-      `> Source: [3-Way & 4-Way Multiway All-In EV Calculator on Smarter.Poker](${url})`,
+      `> Source: [3-Way Multiway All-In EV Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes Exact Main-Pot And Sequential Side-Pot Expected Value ($EV) Across 3-Way And 4-Way All-In Showdowns With Unequal Chip Stacks, Dead-Money Allocation, And Required Multiway Calling Equity Thresholds (`EV = P_main * MainPot + P_side * SidePot - HeroCommit`).',
+      'Computes Main-Pot And Side-Pot Expected Value Across 3-Way All-In Showdowns With Unequal Chip Stacks And Dead Money (`EV = P_main * MainPot + P_side * SidePot - Chips Risked`). With Hole Cards Entered, Every Remaining Board Is Dealt Once And Each Pot Goes To The Best Hand Among Only The Players Eligible For It. Side-Pot Equity Is Not The Main-Pot Equity Rescaled: With AA, KK And QQ All-In, KK Holds About 19% Of The Three-Way Pot But Beats QQ Alone About 81% Of The Time.',
       '',
-      '## Canonical 3-Way All-In Main & Side-Pot EV Benchmarks ($15 Dead Money)',
-      '| Scenario & Stack Commitments | Main Pot | Side Pot 1 | Hero Main Equity | Hero Side Equity | Hero Net EV Verdict |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **Short Stack Covered (40 / 100 / 100 BB)** | 135 BB | 120 BB | 36.0% (AA Vs KK Vs AKs) | 0% (Ineligible) | **+8.6 BB Net EV** (29.6% Breakeven) |',
-      '| **Mid Stack Covering Short (100 / 40 / 100 BB)** | 135 BB | 120 BB | 42.0% | 54.0% | **+21.5 BB Net EV** (Side-Pot Protection) |',
-      '| **Big Stack Sweeping 3-Way (120 / 40 / 80 BB)** | 135 BB | 80 BB (+40 BB Uncalled) | 48.0% | 62.0% | **+34.4 BB Net EV** (Uncalled 40 BB Returned) |',
-      '',
+      ...multiwayMarkdownReference(),
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1720,16 +1732,16 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [River Bluff-Catching & Blocker EV Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Evaluates River Bluff-Catching Expected Value ($EV) By Combining Pot-Odds Break-Even Bluff Frequency (`Alpha = Bet / (Pot + 2 * Bet)`), Minimum Defense Frequency (`MDF = Pot / (Pot + Bet)`), And Card-Removal Blocker Adjustments To Villain\'s Value And Bluff Combos.',
+      'Evaluates River Bluff-Catching Expected Value ($EV) By Combining The Break-Even Bluff Share (`Required Bluff Share = Bet / (Pot + 2 * Bet)`), Minimum Defense Frequency (`MDF = Pot / (Pot + Bet)`), And Card-Removal Blocker Adjustments To Villain\'s Value And Bluff Combos.',
       '',
       '## River Bet Sizing, Break-Even Bluff % & Blocker Impact Matrix ($100 River Pot)',
-      '| River Bet Size | Total Final Pot | Required Villain Bluff % (Alpha) | Hero MDF % | Blocker Priority Rule |',
+      '| River Bet Size | Total Final Pot | Required Villain Bluff % | Hero MDF % | Balanced Value Per Bluff |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **33% Pot ($33)** | $166 | 19.9% Bluffs Needed | 75.2% MDF | Call Wide; Population Over-Bluffs Small River Bets Rarely |',
-      '| **50% Pot ($50)** | $200 | 25.0% Bluffs Needed | 66.7% MDF | Unblock Missed Front-Door Flush Draws; Block Top Value |',
-      '| **75% Pot ($75)** | $250 | 30.0% Bluffs Needed | 57.1% MDF | Require Nut Flush / Straight Blocker To Hero-Call |',
-      '| **100% Pot ($100)** | $300 | 33.3% Bluffs Needed | 50.0% MDF | Pure Blocker Game: Hold Key Nut Blocker Or Fold |',
-      '| **150% Overbet ($150)** | $400 | 37.5% Bluffs Needed | 40.0% MDF | Call Only Nut-Blocker Bluff-Catchers Removing Sets/Flushes |',
+      ...bluffCatchBenchmarkRows().map(
+        (row) => `| **${row.label} ($${row.bet})** | $${row.finalPot} | ${row.requiredPct}% Bluffs Needed | ${row.mdfPct}% MDF | ${row.valuePerBluff} : 1 |`,
+      ),
+      '',
+      `- ${BLUFF_CATCH_METHOD_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

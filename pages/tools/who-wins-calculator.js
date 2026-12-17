@@ -27,40 +27,11 @@ import { renderWhoWinsCalculatorMarkdown } from '../../src/lib/seo/markdownInges
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
-
-const RANK_VALS = {
-  A: 14,
-  K: 13,
-  Q: 12,
-  J: 11,
-  T: 10,
-  '9': 9,
-  '8': 8,
-  '7': 7,
-  '6': 6,
-  '5': 5,
-  '4': 4,
-  '3': 3,
-  '2': 2,
-};
-
-const VAL_TO_NAME = {
-  14: 'Ace',
-  13: 'King',
-  12: 'Queen',
-  11: 'Jack',
-  10: 'Ten',
-  9: 'Nine',
-  8: 'Eight',
-  7: 'Seven',
-  6: 'Six',
-  5: 'Five',
-  4: 'Four',
-  3: 'Three',
-  2: 'Deuce',
-};
-
-const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+import {
+  resolveHoldemShowdown,
+  whoWinsReferenceRows,
+  WHO_WINS_METHOD_LINE,
+} from '../../src/lib/poker/tools/who-wins-calculator.mjs';
 
 const PRESET_SCENARIOS = [
   {
@@ -89,7 +60,7 @@ const PRESET_SCENARIOS = [
     label: 'Full House Over Full House',
     board: 'Qs Qh 8d 8c Ks',
     p1: 'Qd 2c',
-    p2: '8s 8h',
+    p2: 'Kh Kd',
   },
   {
     id: 'wheel_straight',
@@ -100,38 +71,8 @@ const PRESET_SCENARIOS = [
   },
 ];
 
-const SHOWDOWN_BENCHMARK_TABLE = [
-  {
-    scenario: 'Counterfeited Two Pair (Board: K♠ K♦ 9♥ 9♣ 2♠)',
-    p1Hand: 'A♠ 4♦ (Plays K-K-9-9-A)',
-    p2Hand: '7♥ 7♣ (Plays K-K-9-9-7)',
-    ruling: 'Player 1 Wins: Board Pairs Counterfeit Pocket Sevens; Ace Kicker Plays',
-  },
-  {
-    scenario: 'Board Broadway Straight (Board: A♠ K♦ Q♥ J♣ T♠)',
-    p1Hand: '9♠ 8♠ (Plays A-K-Q-J-T)',
-    p2Hand: 'A♥ 2♥ (Plays A-K-Q-J-T)',
-    ruling: 'Exact Split Pot Chop: Only 5 Cards Play; Extra Pair Of Aces Does Not Count',
-  },
-  {
-    scenario: 'Flush Tie-Breaker (Board: A♠ J♠ 9♠ 4♠ 2♦)',
-    p1Hand: 'K♠ 3♣ (Plays A-K-J-9-4♠)',
-    p2Hand: 'Q♠ T♠ (Plays A-Q-J-T-9♠)',
-    ruling: 'Player 1 Wins: Flushes Compare Highest Unique Card Down From 1st To 5th',
-  },
-  {
-    scenario: 'Full House Over Full House (Board: Q♠ Q♥ 8♦ 8♣ K♠)',
-    p1Hand: 'Q♦ 2♣ (Plays Q-Q-Q-8-8)',
-    p2Hand: 'K♥ K♦ (Plays K-K-K-Q-Q)',
-    ruling: 'Player 2 Wins: Full Houses Compare The Three-Of-A-Kind Rank First',
-  },
-  {
-    scenario: 'Wheel Straight Vs Aces (Board: A♣ 4♦ 3♥ 2♠ K♦)',
-    p1Hand: '5♠ 5♣ (Plays 5-4-3-2-A)',
-    p2Hand: 'A♠ Q♠ (Plays A-A-K-Q-4)',
-    ruling: 'Player 1 Wins: Ace Plays Low To Complete A 5-High Straight Over One Pair',
-  },
-];
+// Every "Plays" string and ruling is computed by the shared showdown module.
+const SHOWDOWN_BENCHMARK_TABLE = whoWinsReferenceRows();
 
 const WHO_WINS_FAQS = [
   {
@@ -150,143 +91,6 @@ const WHO_WINS_FAQS = [
       'No. Under Official TDA And Robert Rules Of Poker, All Four Suits (Spades, Hearts, Diamonds, And Clubs) Have Equal Value At Showdown. Two Identical Straights Or Board Flushes Always Split The Pot Equally.',
   },
 ];
-
-function parseCardList(str) {
-  const tokens = String(str || '')
-    .trim()
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  const out = [];
-  for (const tok of tokens) {
-    const cleanTok = tok.trim();
-    if (cleanTok.length < 2) continue;
-    const rankChar = cleanTok.slice(0, -1).toUpperCase() === '10' ? 'T' : cleanTok[0].toUpperCase();
-    const suitChar = cleanTok[cleanTok.length - 1].toLowerCase();
-    if (RANK_VALS[rankChar] && SUIT_SYMBOLS[suitChar]) {
-      out.push({
-        rank: rankChar,
-        val: RANK_VALS[rankChar],
-        suit: suitChar,
-        display: `${rankChar}${SUIT_SYMBOLS[suitChar]}`,
-      });
-    }
-  }
-  return out;
-}
-
-function evaluate5CardHand(fiveCards) {
-  const sorted = [...fiveCards].sort((a, b) => b.val - a.val);
-  const vals = sorted.map((c) => c.val);
-  const isFlush = sorted.every((c) => c.suit === sorted[0].suit);
-
-  // Check Straight (including 5-4-3-2-A Wheel)
-  const uniqueVals = [...new Set(vals)];
-  let isStraight = false;
-  let straightHigh = 0;
-  if (uniqueVals.length === 5) {
-    if (vals[0] - vals[4] === 4) {
-      isStraight = true;
-      straightHigh = vals[0];
-    } else if (vals[0] === 14 && vals[1] === 5 && vals[2] === 4 && vals[3] === 3 && vals[4] === 2) {
-      isStraight = true;
-      straightHigh = 5;
-    }
-  }
-
-  // Frequency counts
-  const counts = {};
-  for (const v of vals) counts[v] = (counts[v] || 0) + 1;
-  const groups = Object.entries(counts)
-    .map(([v, count]) => ({ val: Number(v), count }))
-    .sort((a, b) => b.count - a.count || b.val - a.val);
-
-  let category = 0;
-  let categoryName = 'High Card';
-  let tieBreakers = [];
-
-  if (isFlush && isStraight) {
-    category = 8;
-    categoryName = straightHigh === 14 ? 'Royal Flush' : `${VAL_TO_NAME[straightHigh]}-High Straight Flush`;
-    tieBreakers = [straightHigh];
-  } else if (groups[0].count === 4) {
-    category = 7;
-    categoryName = `Four Of A Kind, ${VAL_TO_NAME[groups[0].val]}s (${VAL_TO_NAME[groups[1].val]} Kicker)`;
-    tieBreakers = [groups[0].val, groups[1].val];
-  } else if (groups[0].count === 3 && groups[1].count === 2) {
-    category = 6;
-    categoryName = `Full House, ${VAL_TO_NAME[groups[0].val]}s Full Of ${VAL_TO_NAME[groups[1].val]}s`;
-    tieBreakers = [groups[0].val, groups[1].val];
-  } else if (isFlush) {
-    category = 5;
-    categoryName = `${VAL_TO_NAME[vals[0]]}-High Flush (${vals.map((v) => VAL_TO_NAME[v]).join('-')})`;
-    tieBreakers = vals;
-  } else if (isStraight) {
-    category = 4;
-    categoryName = `${VAL_TO_NAME[straightHigh]}-High Straight${straightHigh === 5 ? ' (Wheel)' : ''}`;
-    tieBreakers = [straightHigh];
-  } else if (groups[0].count === 3) {
-    category = 3;
-    categoryName = `Three Of A Kind, ${VAL_TO_NAME[groups[0].val]}s`;
-    tieBreakers = [groups[0].val, groups[1].val, groups[2].val];
-  } else if (groups[0].count === 2 && groups[1].count === 2) {
-    category = 2;
-    categoryName = `Two Pair, ${VAL_TO_NAME[groups[0].val]}s And ${VAL_TO_NAME[groups[1].val]}s (${VAL_TO_NAME[groups[2].val]} Kicker)`;
-    tieBreakers = [groups[0].val, groups[1].val, groups[2].val];
-  } else if (groups[0].count === 2) {
-    category = 1;
-    categoryName = `One Pair Of ${VAL_TO_NAME[groups[0].val]}s (${VAL_TO_NAME[groups[1].val]} Kicker)`;
-    tieBreakers = [groups[0].val, groups[1].val, groups[2].val, groups[3].val];
-  } else {
-    category = 0;
-    categoryName = `${VAL_TO_NAME[vals[0]]} High`;
-    tieBreakers = vals;
-  }
-
-  return {
-    cards: sorted,
-    category,
-    categoryName,
-    tieBreakers,
-  };
-}
-
-function compareEvaluated(a, b) {
-  if (a.category !== b.category) return a.category - b.category;
-  const len = Math.max(a.tieBreakers.length, b.tieBreakers.length);
-  for (let i = 0; i < len; i += 1) {
-    const va = a.tieBreakers[i] || 0;
-    const vb = b.tieBreakers[i] || 0;
-    if (va !== vb) return va - vb;
-  }
-  return 0;
-}
-
-function evaluateBest7CardHand(sevenCards) {
-  if (sevenCards.length < 5) return null;
-  let best = null;
-  const n = sevenCards.length;
-  for (let i = 0; i < n - 4; i += 1) {
-    for (let j = i + 1; j < n - 3; j += 1) {
-      for (let k = j + 1; k < n - 2; k += 1) {
-        for (let l = k + 1; l < n - 1; l += 1) {
-          for (let m = l + 1; m < n; m += 1) {
-            const candidate = evaluate5CardHand([
-              sevenCards[i],
-              sevenCards[j],
-              sevenCards[k],
-              sevenCards[l],
-              sevenCards[m],
-            ]);
-            if (!best || compareEvaluated(candidate, best) > 0) {
-              best = candidate;
-            }
-          }
-        }
-      }
-    }
-  }
-  return best;
-}
 
 function WhoWinsCalculatorPage() {
   // This page's room-count read (its venueStats prop, venueStatsContext).
@@ -323,36 +127,26 @@ function WhoWinsCalculatorPage() {
   });
 
   const showdown = useMemo(() => {
-    const boardCards = parseCardList(boardInput).slice(0, 5);
-    const p1Cards = parseCardList(p1Input).slice(0, 2);
-    const p2Cards = parseCardList(p2Input).slice(0, 2);
-
-    if (boardCards.length < 5 || p1Cards.length < 2 || p2Cards.length < 2) {
-      return {
-        valid: false,
-        winnerBanner: 'Enter 5 Valid Board Cards And 2 Hole Cards Per Player (E.G. Ks Kd 9h 9c 2s)',
-      };
+    const r = resolveHoldemShowdown({ board: boardInput, hands: [p1Input, p2Input] });
+    if (!r.valid) {
+      return { valid: false, winnerBanner: r.error };
     }
-
-    const best1 = evaluateBest7CardHand([...boardCards, ...p1Cards]);
-    const best2 = evaluateBest7CardHand([...boardCards, ...p2Cards]);
-    const cmp = compareEvaluated(best1, best2);
-
-    const p1HandStr = best1.cards.map((c) => c.display).join(' ');
-    const p2HandStr = best2.cards.map((c) => c.display).join(' ');
+    const [best1, best2] = r.players;
+    const p1HandStr = best1.best5Display;
+    const p2HandStr = best2.best5Display;
 
     let winnerBanner = 'Exact Split Pot Chop';
     let winnerColor = '#38bdf8';
     let rulingExplanation = `Both Players Play Identical 5-Card Ranks (${best1.categoryName}). Under Official TDA Rules, Only The Best 5 Cards Count And The Pot Is Split Equally.`;
 
-    if (cmp > 0) {
+    if (r.winner === 0) {
       winnerBanner = 'Player 1 Wins The Pot';
       winnerColor = '#34d399';
       rulingExplanation =
         best1.category !== best2.category
           ? `Player 1 Wins With ${best1.categoryName} (${p1HandStr}), Which Ranks Higher Than Player 2's ${best2.categoryName} (${p2HandStr}).`
           : `Both Players Hold The Same Hand Category, But Player 1 Wins On Higher Rank/Kicker Tie-Breaker: ${best1.categoryName} (${p1HandStr}) Defeats ${best2.categoryName} (${p2HandStr}).`;
-    } else if (cmp < 0) {
+    } else if (r.winner === 1) {
       winnerBanner = 'Player 2 Wins The Pot';
       winnerColor = '#25c8ff';
       rulingExplanation =
@@ -363,16 +157,16 @@ function WhoWinsCalculatorPage() {
 
     return {
       valid: true,
-      boardDisplay: boardCards.map((c) => c.display).join(' '),
-      p1Display: p1Cards.map((c) => c.display).join(' '),
-      p2Display: p2Cards.map((c) => c.display).join(' '),
+      boardDisplay: r.boardDisplay,
+      p1Display: best1.holeDisplay,
+      p2Display: best2.holeDisplay,
       p1Best5: p1HandStr,
       p2Best5: p2HandStr,
       p1RankName: best1.categoryName,
       p2RankName: best2.categoryName,
       winnerBanner,
       winnerColor,
-      rulingExplanation,
+      rulingExplanation: `${rulingExplanation} ${WHO_WINS_METHOD_LINE}`,
     };
   }, [boardInput, p1Input, p2Input]);
 

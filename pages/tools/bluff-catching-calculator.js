@@ -25,6 +25,15 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  solveBluffCatch,
+  bluffCatchBenchmarkRows,
+  BLUFF_CATCH_DEFAULTS,
+  BLOCKER_PCT_MIN,
+  BLOCKER_PCT_MAX,
+  BLUFF_CATCH_METHOD_LINE,
+} from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
+import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
 
 const BLUFF_CATCH_PRESETS = [
   {
@@ -65,36 +74,22 @@ const BLUFF_CATCH_PRESETS = [
   },
 ];
 
-const BLUFF_CATCH_BENCHMARK_TABLE = [
-  {
-    betSizing: '33% Pot River Block Bet',
-    reqBluffFreq: '20.0% Bluffs Required',
-    mdfPct: '75.0% MDF',
-    valueToBluffRatio: '4.0 Value : 1.0 Bluff',
-    blockerGuidance: 'Unblock Missed Low Draws; Call Wide Unless Villain Never Bluffs Thin Sizings',
-  },
-  {
-    betSizing: '75% Pot Standard River Barrel',
-    reqBluffFreq: '30.0% Bluffs Required',
-    mdfPct: '57.1% MDF',
-    valueToBluffRatio: '2.33 Value : 1.0 Bluff',
-    blockerGuidance: 'Prioritize Calling With Nut Flush Or Straight Blockers That Remove 25%+ Of Value Combos',
-  },
-  {
-    betSizing: '100% Full-Pot River Polarized Bet',
-    reqBluffFreq: '33.3% Bluffs Required',
-    mdfPct: '50.0% MDF',
-    valueToBluffRatio: '2.0 Value : 1.0 Bluff',
-    blockerGuidance: 'Never Call Holding Cards From Villain Primary Busted Flush Draw (Reverse Blockers)',
-  },
-  {
-    betSizing: '150% To 200% River Overbet Jam',
-    reqBluffFreq: '37.5% To 40.0% Bluffs Required',
-    mdfPct: '40.0% To 33.3% MDF',
-    valueToBluffRatio: '1.50 To 1.67 Value : 1.0 Bluff',
-    blockerGuidance: 'Mandatory Nut-Value Card Removal Required; Fold Pure Unblocking Bluff-Catchers Vs Under-Bluffers',
-  },
-];
+// Numbers are computed by the shared module; only the guidance wording is written here.
+const BLOCKER_GUIDANCE = {
+  '33% Pot River Block Bet': 'Unblock Missed Low Draws; Call Wide Unless Villain Never Bluffs Thin Sizings',
+  '50% Pot River Bet': 'Unblock Missed Front-Door Draws; Prefer Hands That Block Top Value',
+  '75% Pot Standard River Barrel': 'Prioritize Calling With Nut Flush Or Straight Blockers That Remove Value Combos',
+  '100% Full-Pot River Polarized Bet': 'Avoid Calling With Cards From Villain Primary Busted Flush Draw (They Block Bluffs)',
+  '150% River Overbet': 'Value Card Removal Matters Most; Fold Pure Unblocking Bluff-Catchers Vs Under-Bluffers',
+  '200% River Overbet Jam': 'Value Card Removal Matters Most; Fold Pure Unblocking Bluff-Catchers Vs Under-Bluffers',
+};
+const BLUFF_CATCH_BENCHMARK_TABLE = bluffCatchBenchmarkRows().map((row) => ({
+  betSizing: row.label,
+  reqBluffFreq: `${row.requiredPct}% Bluffs Required`,
+  mdfPct: `${row.mdfPct}% MDF`,
+  valueToBluffRatio: `${row.valuePerBluff} Value : 1.0 Bluff`,
+  blockerGuidance: BLOCKER_GUIDANCE[row.label],
+}));
 
 const BLUFF_CATCH_FAQS = [
   {
@@ -132,11 +127,11 @@ export default function BluffCatchingCalculatorPage({
   useSolvedSpotUrlSync(
     { pot, bet, valueCombos, bluffCombos, blockerPct },
     {
-      pot: (v) => setPot(Math.max(1, Number(v) || 100)),
-      bet: (v) => setBet(Math.max(1, Number(v) || 75)),
-      valueCombos: (v) => setValueCombos(Math.max(1, Number(v) || 18)),
-      bluffCombos: (v) => setBluffCombos(Math.max(0, Number(v) || 14)),
-      blockerPct: (v) => setBlockerPct(Math.max(-50, Math.min(75, Number(v) || 25))),
+      pot: (v) => setPot(Math.max(1, numberOr(v, BLUFF_CATCH_DEFAULTS.pot))),
+      bet: (v) => setBet(Math.max(1, numberOr(v, BLUFF_CATCH_DEFAULTS.bet))),
+      valueCombos: (v) => setValueCombos(Math.max(1, numberOr(v, BLUFF_CATCH_DEFAULTS.valueCombos))),
+      bluffCombos: (v) => setBluffCombos(Math.max(0, numberOr(v, BLUFF_CATCH_DEFAULTS.bluffCombos))),
+      blockerPct: (v) => setBlockerPct(Math.max(BLOCKER_PCT_MIN, Math.min(BLOCKER_PCT_MAX, numberOr(v, BLUFF_CATCH_DEFAULTS.blockerPct)))),
     }
   );
 
@@ -150,42 +145,23 @@ export default function BluffCatchingCalculatorPage({
   };
 
   const metrics = useMemo(() => {
-    const safePot = Math.max(1, Number(pot) || 100);
-    const safeBet = Math.max(1, Number(bet) || 75);
-    const safeVal = Math.max(1, Number(valueCombos) || 18);
-    const safeBluff = Math.max(0, Number(bluffCombos) ?? 14);
-    const safeBlocker = Math.max(-50, Math.min(75, Number(blockerPct) ?? 25));
-
-    const reqBluffFreqPct = (safeBet / (safePot + 2 * safeBet)) * 100;
-    const mdfPct = (safePot / (safePot + safeBet)) * 100;
-
-    // Effective value combos remaining after Hero's card removal blocker %
-    const effValueCombos = Math.max(0.5, safeVal * (1 - safeBlocker / 100));
-    const unblockedBluffSharePct = (safeBluff / (safeVal + safeBluff)) * 100;
-    const blockerAdjBluffSharePct = (safeBluff / (effValueCombos + safeBluff)) * 100;
-    const winProbDec = blockerAdjBluffSharePct / 100;
-
-    // EV of Calling = P(Villain Bluffs) * (Pot + Bet) - P(Villain Has Value) * Bet
-    const callEv = winProbDec * (safePot + safeBet) - (1 - winProbDec) * safeBet;
-    const unblockedWinDec = unblockedBluffSharePct / 100;
-    const unblockedCallEv = unblockedWinDec * (safePot + safeBet) - (1 - unblockedWinDec) * safeBet;
-    const blockerEvGain = callEv - unblockedCallEv;
-
+    const r = solveBluffCatch({ pot, bet, valueCombos, bluffCombos, blockerPct });
+    const pct = (p) => (p * 100).toFixed(1);
     return {
-      safePot,
-      safeBet,
-      safeVal,
-      safeBluff,
-      safeBlocker,
-      effValueCombos: effValueCombos.toFixed(1),
-      reqBluffFreqPct: reqBluffFreqPct.toFixed(1),
-      mdfPct: mdfPct.toFixed(1),
-      unblockedBluffSharePct: unblockedBluffSharePct.toFixed(1),
-      blockerAdjBluffSharePct: blockerAdjBluffSharePct.toFixed(1),
-      callEv: callEv.toFixed(2),
-      unblockedCallEv: unblockedCallEv.toFixed(2),
-      blockerEvGain: blockerEvGain.toFixed(2),
-      isProfitableCall: callEv >= 0,
+      safePot: r.pot,
+      safeBet: r.bet,
+      safeVal: r.valueCombos,
+      safeBluff: r.bluffCombos,
+      safeBlocker: r.blockerPct,
+      effValueCombos: r.effValueCombos.toFixed(1),
+      reqBluffFreqPct: pct(r.requiredBluffShare),
+      mdfPct: pct(r.mdf),
+      unblockedBluffSharePct: pct(r.unblockedBluffShare),
+      blockerAdjBluffSharePct: pct(r.bluffShare),
+      callEv: r.callEv.toFixed(2),
+      unblockedCallEv: r.unblockedCallEv.toFixed(2),
+      blockerEvGain: r.blockerEvGain.toFixed(2),
+      isProfitableCall: r.isProfitableCall,
     };
   }, [pot, bet, valueCombos, bluffCombos, blockerPct]);
 
@@ -367,7 +343,7 @@ export default function BluffCatchingCalculatorPage({
                 {metrics.isProfitableCall ? '+' : ''}{metrics.callEv} BB
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.isProfitableCall ? 'Solver Verdict: Profitable Hero Call' : 'Solver Verdict: Disciplined Fold'}
+                {metrics.isProfitableCall ? 'Verdict: Profitable Call At These Combo Counts' : 'Verdict: Fold At These Combo Counts'}
               </div>
             </div>
 
@@ -383,6 +359,9 @@ export default function BluffCatchingCalculatorPage({
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+            {BLUFF_CATCH_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (

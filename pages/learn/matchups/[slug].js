@@ -27,6 +27,7 @@ import {
   MATCHUPS_URL,
   getMatchupBySlug,
   matchupPath,
+  matchupSuitPairings,
 } from '../../../src/content/learn/matchups';
 
 export async function getStaticPaths() {
@@ -126,7 +127,7 @@ export default function PokerMatchupDetailPage({ matchup, peerMatchups = [] }) {
   ];
 
   const [copiedCardType, setCopiedCardType] = useState('');
-  const combinatorialAssumptions = `52-Card Deck Full Enumeration Across All ${matchup.combosA} x ${matchup.combosB} Suit Combinations (1,712,304 Five-Card Boards Per Suit Pairing; Zero Dead Cards; Suit-Averaged Combinatorial Mean)`;
+  const combinatorialAssumptions = `52-Card Deck Full Enumeration Across All ${matchupSuitPairings(matchup.slug)} Non-Overlapping Suit Pairings Of ${matchup.combosA} x ${matchup.combosB} Combos (1,712,304 Five-Card Boards Per Suit Pairing; Zero Dead Cards; Suit-Averaged Mean)`;
   const discordEquityCard = `[Smarter.Poker Preflop Equity: ${matchup.handA} vs ${matchup.handB}] ${matchup.handA}: ${matchup.handAEquity.toFixed(2)}% Equity (${matchup.handAWinPct.toFixed(2)}% Win, ${matchup.combosA} Combos) | ${matchup.handB}: ${matchup.handBEquity.toFixed(2)}% Equity (${matchup.handBWinPct.toFixed(2)}% Win, ${matchup.combosB} Combos) | Split Tie: ${matchup.tiePct.toFixed(2)}% | Assumptions: ${combinatorialAssumptions} | Source: ${canonicalUrl}`;
   const redditEquityTable = `| Hand | Total Equity | Outright Win % | Tie % | Combos |\n| :--- | :--- | :--- | :--- | :--- |\n| **${matchup.handA}** | **${matchup.handAEquity.toFixed(2)}%** | ${matchup.handAWinPct.toFixed(2)}% | ${matchup.tiePct.toFixed(2)}% | ${matchup.combosA} |\n| **${matchup.handB}** | **${matchup.handBEquity.toFixed(2)}%** | ${matchup.handBWinPct.toFixed(2)}% | ${matchup.tiePct.toFixed(2)}% | ${matchup.combosB} |\n\n*Combinatorial Assumptions: ${combinatorialAssumptions}.*\n*Source: [Smarter.Poker ${matchup.handA} Vs ${matchup.handB} Combinatorial Analysis](${canonicalUrl}) (DOI: https://doi.org/10.5281/zenodo.24115452)*`;
 
