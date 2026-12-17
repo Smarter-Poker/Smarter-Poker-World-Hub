@@ -99,7 +99,7 @@ import { solveSpr } from '../poker/tools/spr-calculator.mjs';
 import { solveBarrelLine } from '../poker/tools/multi-street-ev-calculator.mjs';
 
 // calculator-audit E2
-import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_MODEL_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
 import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
@@ -1077,7 +1077,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_taxes_w2g',
-    description: 'Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction capped at winnings) vs Schedule C (professional player business expenses + self-employment tax), and the Form W-2G tournament threshold check. Thresholds and rates are illustrative, carry no verified tax year, and must be checked against current IRS publications. Not tax advice.',
+    description: 'Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: 90% of losses from tax year 2026, never more than winnings) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year 2026 single filer brackets verified against IRS sources on 2026-12-17. The poker Form W-2G threshold (5,000 dollars is a working figure; a 2,000 dollar minimum reporting threshold took effect for 2026 payments) and the self-employment tax figures are unverified and must be confirmed in IRS Publication 1099 and the current Form W-2G instructions. Not tax advice.',
     annotations: {
       title: 'Calculate US Poker Taxes & Form W-2G Thresholds',
       readOnlyHint: true,
@@ -5944,8 +5944,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_poker_taxes_w2g': {
-      // All arithmetic and every (illustrative, unverified) statutory figure
-      // come from src/lib/poker/tools/poker-tax-calculator.mjs. An explicit 0
+      // All arithmetic and every statutory figure (tax year 2026, single
+      // filer; see the module's `unverified` list) come from src/lib/poker/tools/poker-tax-calculator.mjs. An explicit 0
       // is a value: estimatePokerTax only falls back when an input is absent.
       const taxArgs = {
         wins: args?.winning_sessions_dollars ?? args?.winningSessionsDollars ?? args?.gross_winnings ?? args?.wins,
@@ -5967,8 +5967,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               {
                 figures_are_illustrative: POKER_TAX_ILLUSTRATIVE_LINE,
                 figures_need_source_verification: POKER_TAX_ILLUSTRATIVE_FIGURES.needsSourceVerification,
+                unverified_figures: POKER_TAX_ILLUSTRATIVE_FIGURES.unverified,
                 tax_year: POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear,
+                bracket_filing_status: POKER_TAX_ILLUSTRATIVE_FIGURES.filingStatus,
+                figure_sources: POKER_TAX_ILLUSTRATIVE_FIGURES.source,
                 method: POKER_TAX_MODEL_LINE,
+                loss_deduction_rule: POKER_TAX_LOSS_RULE_LINE,
+                loss_deductible_share_percent: active.lossDeductibleSharePct,
                 filing_status: filingStatus,
                 gross_winning_sessions_dollars: active.wins,
                 gross_losing_sessions_dollars: active.losses,
@@ -5994,6 +5999,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 form_w2g_check: {
                   single_tournament_net_profit_dollars: active.tourneyNet,
                   irs_w2g_threshold_dollars: active.w2gThresholdDollars,
+                  threshold_is_unverified: active.w2gThresholdUnverified,
+                  threshold_note: POKER_TAX_W2G_CONFIRM_LINE,
                   triggers_form_w2g: active.triggersW2G,
                   backup_withholding_24pct_if_no_tin_dollars: active.backupWithholdingIfNoTin,
                   backup_withholding_rate_percent_used: active.backupWithholdingRatePct,

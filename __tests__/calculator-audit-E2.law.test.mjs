@@ -31,8 +31,12 @@ import {
 import {
   POKER_TAX_ILLUSTRATIVE_FIGURES,
   POKER_TAX_ILLUSTRATIVE_LINE,
+  POKER_TAX_LOSS_RULE_LINE,
+  POKER_TAX_MODEL_LINE,
+  POKER_TAX_W2G_CONFIRM_LINE,
   estimatePokerTax,
   progressiveTax,
+  taxYearLabel,
 } from '../src/lib/poker/tools/poker-tax-calculator.mjs';
 import {
   BBJ_QUALIFIER_TIERS,
@@ -221,24 +225,61 @@ function taxBySlabs(income) {
 }
 
 test('poker-tax: progressive tax matches a slab-by-slab integration', () => {
-  for (const income of [0, 5000, 11600, 11625, 47150, 66000, 100525, 111000, 210000, 243725, 609350, 750000]) {
+  for (const income of [0, 5000, 12400, 12425, 50400, 66000, 105700, 111000, 201775, 210000, 256225, 640600, 750000]) {
     close(progressiveTax(income), taxBySlabs(income), 1e-6);
   }
 });
 
 test('poker-tax: tax on poker is incremental, not profit times the top rate (audit table)', () => {
+  // Tax year 2026, single filer: 10% to 12,400; 12% to 50,400; 22% to 105,700;
+  // 24% to 201,775; 32% to 256,225; 35% to 640,600; 37% above.
   // 40,000 other + 26,000 poker. Old: 26,000 x 22% = 5,720.
-  // Incremental: (47,150 - 40,000) x 12% + (66,000 - 47,150) x 22% = 858 + 4,147 = 5,005.
-  assert.equal(estimatePokerTax({ wins: 26000, losses: 0, otherIncome: 40000 }).federalIncomeTaxOnPoker, 5005);
-  // 85,000 + 26,000. Old 6,240. (100,525 - 85,000) x 22% + (111,000 - 100,525) x 24% = 3,415.5 + 2,514 = 5,929.5 -> 5,930.
-  assert.equal(estimatePokerTax({ wins: 26000, losses: 0, otherIncome: 85000 }).federalIncomeTaxOnPoker, 5930);
-  // 90,000 + 120,000. Old 38,400. 10,525 x 22% + 91,425 x 24% + 18,050 x 32% = 2,315.5 + 21,942 + 5,776 = 30,033.5 -> 30,034.
-  assert.equal(estimatePokerTax({ wins: 120000, losses: 0, otherIncome: 90000 }).federalIncomeTaxOnPoker, 30034);
-  // 0 + 60,000. Old 13,200. 11,600 x 10% + 35,550 x 12% + 12,850 x 22% = 1,160 + 4,266 + 2,827 = 8,253.
-  assert.equal(estimatePokerTax({ wins: 60000, losses: 0, otherIncome: 0 }).federalIncomeTaxOnPoker, 8253);
+  // Incremental: (50,400 - 40,000) x 12% + (66,000 - 50,400) x 22% = 1,248 + 3,432 = 4,680.
+  assert.equal(estimatePokerTax({ wins: 26000, losses: 0, otherIncome: 40000 }).federalIncomeTaxOnPoker, 4680);
+  // 85,000 + 26,000. Old 6,240. (105,700 - 85,000) x 22% + (111,000 - 105,700) x 24% = 4,554 + 1,272 = 5,826.
+  assert.equal(estimatePokerTax({ wins: 26000, losses: 0, otherIncome: 85000 }).federalIncomeTaxOnPoker, 5826);
+  // 90,000 + 120,000. Old 38,400. (105,700 - 90,000) x 22% + (201,775 - 105,700) x 24% + (210,000 - 201,775) x 32%
+  // = 15,700 x 22% + 96,075 x 24% + 8,225 x 32% = 3,454 + 23,058 + 2,632 = 29,144.
+  assert.equal(estimatePokerTax({ wins: 120000, losses: 0, otherIncome: 90000 }).federalIncomeTaxOnPoker, 29144);
+  // 0 + 60,000. Old 13,200. 12,400 x 10% + 38,000 x 12% + 9,600 x 22% = 1,240 + 4,560 + 2,112 = 7,912.
+  assert.equal(estimatePokerTax({ wins: 60000, losses: 0, otherIncome: 0 }).federalIncomeTaxOnPoker, 7912);
   // Never more than profit times the top bracket reached.
   const r = estimatePokerTax({ wins: 120000, losses: 0, otherIncome: 90000 });
   assert.ok(r.federalIncomeTaxOnPoker <= r.netGamblingProfit * (r.topBracketRatePct / 100));
+});
+
+test('poker-tax: only 90% of losses are deductible from tax year 2026, never more than winnings', () => {
+  const fig = POKER_TAX_ILLUSTRATIVE_FIGURES;
+  assert.equal(fig.lossDeductibleShare, 0.9);
+  assert.equal(fig.lossDeductionCapShareOfWinnings, 1);
+  // Break-even: 90% x 10,000 = 9,000 deductible, 10,000 - 9,000 = 1,000 taxable.
+  const even = estimatePokerTax({ wins: 10000, losses: 10000, status: 'recreational', otherIncome: 0, tourneyNet: 0 });
+  assert.equal(even.deductibleLossCap, 9000);
+  assert.equal(even.netGamblingProfit, 1000);
+  assert.equal(even.unallowedExcessLoss, 1000);
+  // 1,000 alone sits in the 10% bracket: 100.
+  assert.equal(even.federalIncomeTaxOnPoker, 100);
+  // Winner: 90% x 10,000 = 9,000 deductible, 15,000 - 9,000 = 6,000 taxable.
+  const winner = estimatePokerTax({ wins: 15000, losses: 10000, status: 'recreational', otherIncome: 0, tourneyNet: 0 });
+  assert.equal(winner.deductibleLossCap, 9000);
+  assert.equal(winner.netGamblingProfit, 6000);
+  // Losing professional: losses 100,000 + expenses 30,000 = 130,000; 90% = 117,000,
+  // capped at winnings of 100,000, so net 0 and 30,000 is not deductible.
+  const pro = estimatePokerTax({ wins: 100000, losses: 100000, status: 'pro', expenses: 30000, otherIncome: 0, tourneyNet: 0 });
+  assert.equal(pro.deductibleLossCap, 100000);
+  assert.equal(pro.netGamblingProfit, 0);
+  assert.equal(pro.unallowedExcessLoss, 30000);
+  assert.equal(pro.totalEstimatedFederalTax, 0);
+  // Recreational expenses are ignored: 90% x 100,000 = 90,000, net 10,000.
+  assert.equal(estimatePokerTax({ wins: 100000, losses: 100000, status: 'recreational', expenses: 30000, otherIncome: 0 }).netGamblingProfit, 10000);
+  // A share that is not a whole dollar stays exact to the cent: 90% x 12,345 = 11,110.50.
+  assert.equal(estimatePokerTax({ wins: 50000, losses: 12345, otherIncome: 0 }).deductibleLossCap, 11110.5);
+  // Default scenario: 90% x 22,000 = 19,800; 48,000 - 19,800 = 28,200 on top of 85,000.
+  // (105,700 - 85,000) x 22% + (113,200 - 105,700) x 24% = 4,554 + 1,800 = 6,354.
+  const d = estimatePokerTax({});
+  assert.equal(d.deductibleLossCap, 19800);
+  assert.equal(d.netGamblingProfit, 28200);
+  assert.equal(d.federalIncomeTaxOnPoker, 6354);
 });
 
 test('poker-tax: zero is a value on every surface', async () => {
@@ -248,69 +289,153 @@ test('poker-tax: zero is a value on every surface', async () => {
   assert.equal(out.schedule_a_recreational.net_taxable_gambling_income_dollars, 30000);
   assert.equal(out.other_taxable_income_dollars, 0);
   assert.equal(out.form_w2g_check.single_tournament_net_profit_dollars, 0);
-  // 30,000 alone: 1,160 + 18,400 x 12% = 3,368.
-  assert.equal(out.estimated_federal_income_tax_dollars, 3368);
+  // 30,000 alone: 12,400 x 10% + (30,000 - 12,400) x 12% = 1,240 + 2,112 = 3,352.
+  assert.equal(out.estimated_federal_income_tax_dollars, 3352);
   assert.equal(out.estimated_federal_income_tax_dollars, estimatePokerTax({ wins: 30000, losses: 0, otherIncome: 0, tourneyNet: 0 }).federalIncomeTaxOnPoker);
   const zeroWins = await mcp('calculate_poker_taxes_w2g', { wins: 0, losses: 0 });
   assert.equal(zeroWins.gross_winning_sessions_dollars, 0);
   // The argument names an older test used are now read.
+  // 90% x 4,000 = 3,600 deductible; 10,000 - 3,600 = 6,400.
   const legacy = await mcp('calculate_poker_taxes_w2g', { gross_winnings: 10000, gross_losses: 4000, income: 0 });
-  assert.equal(legacy.schedule_a_recreational.net_taxable_gambling_income_dollars, 6000);
+  assert.equal(legacy.schedule_a_recreational.itemized_loss_deduction_cap_dollars, 3600);
+  assert.equal(legacy.schedule_a_recreational.net_taxable_gambling_income_dollars, 6400);
   // Engine and stream command agree with the module.
   const spot = computeValidatedSolvedSpot('poker-tax-calculator', { wins: '30000', losses: '0', income: '0' });
-  assert.ok(spot.summaryText.includes('$30,000 Net Taxable Gambling Income, About $3,368 Federal Tax'), spot.summaryText);
-  assert.ok(evaluateStreamCommand({ cmd: 'tax', q: '30000 0' }).text.includes('Net Taxable = $30,000 (~$3,368'));
+  assert.ok(spot.summaryText.includes('$30,000 Net Taxable Gambling Income, About $3,352 Federal Tax'), spot.summaryText);
+  assert.ok(evaluateStreamCommand({ cmd: 'tax', q: '30000 0' }).text.includes('Net Taxable = $30,000 (~$3,352'));
+  // Break-even on the stream command: 1,000 taxable, 10% = 100.
+  assert.ok(evaluateStreamCommand({ cmd: 'tax', q: '10000 10000' }).text.includes('Net Taxable = $1,000 (~$100'));
 });
 
-test('poker-tax: statutory figures are quarantined, flagged and unchanged', () => {
+test('poker-tax: statutory figures are dated, sourced and the unverified ones are named', () => {
   const fig = POKER_TAX_ILLUSTRATIVE_FIGURES;
-  assert.equal(fig.needsSourceVerification, true);
-  // The page named no tax year. Set a year only together with a verified source.
-  assert.equal(fig.taxYear, null);
-  // Values carried over exactly from the page as audited. Changing one means
-  // it was verified: record taxYear and source, then update this list.
-  assert.deepEqual(fig.incomeTaxBrackets.map((b) => [b.upTo, b.rate]), [
-    [11600, 0.10], [47150, 0.12], [100525, 0.22], [191950, 0.24], [243725, 0.32], [609350, 0.35], [Infinity, 0.37],
+  assert.equal(fig.taxYear, 2026);
+  assert.equal(fig.filingStatus, 'single');
+  assert.equal(fig.source.verifiedOn, '2026-12-17');
+  assert.match(fig.source.summary, /verified 2026-12-17/i);
+  assert.deepEqual([...fig.source.urls], [
+    'https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill',
+    'https://www.irs.gov/instructions/iw2g',
   ]);
-  assert.equal(fig.w2gTournamentNetThresholdDollars, 5000);
+  // Tax year 2026, single filers (IRS inflation adjustments release, Rev. Proc. 2025-32).
+  // Changing one means it was re-verified: record the year and source, then update this list.
+  assert.deepEqual(fig.incomeTaxBrackets.map((b) => [b.upTo, b.rate]), [
+    [12400, 0.10], [50400, 0.12], [105700, 0.22], [201775, 0.24], [256225, 0.32], [640600, 0.35], [Infinity, 0.37],
+  ]);
+  assert.equal(fig.standardDeductionSingleDollars, 16100);
   assert.equal(fig.backupWithholdingRate, 0.24);
+  assert.equal(fig.lossDeductibleShare, 0.9);
+  assert.equal(fig.lossDeductionCapShareOfWinnings, 1);
+  // Not settled by the sources checked: kept as working figures and named as unverified.
+  assert.equal(fig.w2gTournamentNetThresholdDollars, 5000);
+  assert.equal(fig.w2gGeneralMinimumThresholdDollars, 2000);
   assert.equal(fig.selfEmploymentNetEarningsFactor, 0.9235);
   assert.equal(fig.selfEmploymentTaxRate, 0.153);
-  assert.equal(fig.lossDeductionCapShareOfWinnings, 1);
+  assert.deepEqual([...fig.unverified], ['w2gTournamentNetThresholdDollars', 'selfEmploymentNetEarningsFactor', 'selfEmploymentTaxRate']);
+  assert.ok(fig.unverified.includes('w2gTournamentNetThresholdDollars'));
+  for (const verified of ['incomeTaxBrackets', 'backupWithholdingRate', 'lossDeductibleShare', 'lossDeductionCapShareOfWinnings']) {
+    assert.ok(!fig.unverified.includes(verified), `${verified} is verified`);
+  }
+  // Existing consumers read the top-level flag: true while anything is unverified.
+  assert.equal(fig.needsSourceVerification, true);
+  assert.equal(taxYearLabel(), 'Tax Year 2026, Single Filer');
+  const r = estimatePokerTax({});
+  assert.equal(r.taxYear, 2026);
+  assert.equal(r.w2gThresholdUnverified, true);
   // Self-employment tax is the plain product, with no cap (stated as not modelled).
-  // 53,000 x 0.9235 x 0.153 = 7,488.6 -> 7,489.
-  assert.equal(estimatePokerTax({ wins: 120000, losses: 55000, status: 'pro', expenses: 12000, otherIncome: 0 }).seTaxEstimate, 7489);
+  // Deductible = min(120,000, 90% x (55,000 + 12,000)) = 60,300; net 59,700.
+  // 59,700 x 0.9235 x 0.153 = 8,435.3 -> 8,435.
+  const pro = estimatePokerTax({ wins: 120000, losses: 55000, status: 'pro', expenses: 12000, otherIncome: 0 });
+  assert.equal(pro.netGamblingProfit, 59700);
+  assert.equal(pro.seTaxEstimate, 8435);
 });
 
-test('poker-tax: every surface imports the module and says the figures are illustrative', async () => {
+test('poker-tax: every surface imports the module, states Tax Year 2026 and the 90% rule, and flags the W-2G threshold', async () => {
   const page = read('pages/tools/poker-tax-calculator.js');
   assert.match(page, /from '\.\.\/\.\.\/src\/lib\/poker\/tools\/poker-tax-calculator\.mjs'/);
-  assert.match(page, /POKER_TAX_ILLUSTRATIVE_LINE/);
-  assert.match(page, /POKER_TAX_MODEL_LINE/);
-  for (const retired of ['netGamblingProfit * marginalRate', 'estimateFederalBracketRate', 'Federal And State', 'up to Social Security cap', '11600', '0.9235', '> 5000']) {
+  for (const used of ['POKER_TAX_ILLUSTRATIVE_LINE', 'POKER_TAX_MODEL_LINE', 'POKER_TAX_LOSS_RULE_LINE', 'POKER_TAX_W2G_CONFIRM_LINE', 'taxYearLabel()']) {
+    assert.ok(page.includes(used), `page must use: ${used}`);
+  }
+  assert.match(page, /Tax Year 2026/);
+  assert.match(page, /90% Loss Rule/);
+  for (const retired of [
+    'netGamblingProfit * marginalRate', 'estimateFederalBracketRate', 'Federal And State', 'up to Social Security cap',
+    '11600', '12400', '0.9235', '> 5000', 'Carry No Verified Tax Year', 'Illustrative Figures', 'As The Page Was Written',
+    '100% Of Gross Winning Sessions',
+  ]) {
     assert.ok(!page.includes(retired), `page still contains: ${retired}`);
   }
-  assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /Illustrative/);
+  assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /Tax Year 2026, Single Filer/);
+  assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /90% Loss Rule/);
+  assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /Form W-2G Poker Threshold And Self-Employment Tax Figures Are Still To Be Confirmed/);
   assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /Current IRS Publications/);
   assert.match(POKER_TAX_ILLUSTRATIVE_LINE, /Not Tax Advice/);
+  assert.match(POKER_TAX_MODEL_LINE, /Tax Year 2026 Single Filer Brackets/);
+  assert.match(POKER_TAX_MODEL_LINE, /Deductible Losses Are 90% Of Losses, Never More Than Winnings/);
+  assert.match(POKER_TAX_MODEL_LINE, /\$16,100 Single Filer Standard Deduction/);
+  assert.match(POKER_TAX_LOSS_RULE_LINE, /Only 90% Of Gambling Losses Are Deductible, And Never More Than Winnings/);
+  assert.match(POKER_TAX_W2G_CONFIRM_LINE, /IRS Publication 1099/);
+  assert.match(POKER_TAX_W2G_CONFIRM_LINE, /Current Form W-2G Instructions/);
+  assert.match(POKER_TAX_W2G_CONFIRM_LINE, /\$2,000 Minimum Reporting Threshold Took Effect For 2026 Payments/);
+  for (const line of [POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_W2G_CONFIRM_LINE]) {
+    assert.ok(!/[\u2013\u2014]/.test(line), 'no dashes in a user-facing line');
+  }
   for (const key of ['markdown', 'engine', 'mcp', 'cmd']) {
     assert.match(read(SURFACES[key]), /poker\/tools\/poker-tax-calculator\.mjs'/, `${key} must import the tax module`);
   }
   const mcpSrc = read(SURFACES.mcp);
-  for (const retired of ['activeNetGamblingIncome * marginalRate', '?? 22000) || 22000', 'federal/state poker tax']) {
+  for (const retired of ['activeNetGamblingIncome * marginalRate', '?? 22000) || 22000', 'federal/state poker tax', 'carry no verified tax year', 'loss deduction capped at winnings)']) {
     assert.ok(!mcpSrc.includes(retired), `mcp still contains: ${retired}`);
   }
   assert.ok(!read(SURFACES.cmd).includes('netTaxable * 0.24'));
+  assert.ok(!read(SURFACES.cmd).includes('Illustrative Brackets'));
   const md = renderPokerTaxCalculatorMarkdown({ wins: 26000, losses: 0, otherIncome: 40000, tourneyNet: 0 });
   assert.ok(md.includes(POKER_TAX_ILLUSTRATIVE_LINE));
-  assert.ok(md.includes('**Federal Income Tax Added By Poker**: $5,005'));
+  assert.ok(md.includes(POKER_TAX_LOSS_RULE_LINE));
+  assert.ok(md.includes(POKER_TAX_W2G_CONFIRM_LINE));
+  assert.ok(md.includes('Tax Year 2026, Single Filer'));
+  assert.ok(md.includes('| 22% | Over $50,400 Up To $105,700 |'));
+  assert.ok(md.includes('| 37% | Over $640,600 |'));
+  assert.ok(md.includes('**Federal Income Tax Added By Poker**: $4,680'));
+  for (const retired of ['Carry No Verified Tax Year', 'No Filing Status', 'Losing Sessions Up To Winnings', '$47,150']) {
+    assert.ok(!md.includes(retired), `markdown still contains: ${retired}`);
+  }
+  // The break-even example on the renderer: 9,000 deductible, 1,000 taxable.
+  const even = renderPokerTaxCalculatorMarkdown({ wins: 10000, losses: 10000, otherIncome: 0, tourneyNet: 0 });
+  assert.ok(even.includes('**Net Taxable Gambling Profit**: $1,000 (Deductible Losses $9,000, Which Is 90% Of Losses And Never More Than Winnings; $1,000 Disallowed)'), even);
   // Shared link: the route maps the page's own URL keys.
   const routed = renderHubToolMarkdown('/tools/poker-tax-calculator', { wins: '26000', losses: '0', income: '40000', tourney: '0' });
-  assert.ok(routed.includes('**Federal Income Tax Added By Poker**: $5,005'));
+  assert.ok(routed.includes('**Federal Income Tax Added By Poker**: $4,680'));
+  // The statute digest does not assert a settled poker W-2G figure either.
+  const digest = read(SURFACES.markdown);
+  assert.ok(!digest.includes('Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In Are Reported On Form W-2G'));
+  assert.match(digest, /W-2G \(Statute\)\*\*: [^\n]*Confirm The 2026 Poker Figure[^\n]*Only 90% Of Gambling Losses Are Deductible/);
   const out = await mcp('calculate_poker_taxes_w2g', {});
   assert.equal(out.figures_need_source_verification, true);
-  assert.equal(out.tax_year, null);
+  assert.deepEqual(out.unverified_figures, ['w2gTournamentNetThresholdDollars', 'selfEmploymentNetEarningsFactor', 'selfEmploymentTaxRate']);
+  assert.equal(out.tax_year, 2026);
+  assert.equal(out.bracket_filing_status, 'single');
   assert.equal(out.figures_are_illustrative, POKER_TAX_ILLUSTRATIVE_LINE);
+  assert.equal(out.loss_deduction_rule, POKER_TAX_LOSS_RULE_LINE);
+  assert.equal(out.loss_deductible_share_percent, 90);
+  assert.equal(out.form_w2g_check.threshold_is_unverified, true);
+  assert.equal(out.form_w2g_check.threshold_note, POKER_TAX_W2G_CONFIRM_LINE);
+  // Default scenario through the tool: 19,800 deductible, 28,200 net, 6,354 tax.
+  assert.equal(out.schedule_a_recreational.itemized_loss_deduction_cap_dollars, 19800);
+  assert.equal(out.schedule_a_recreational.net_taxable_gambling_income_dollars, 28200);
+  assert.equal(out.estimated_federal_income_tax_dollars, 6354);
+  // Engine and stream command name the year, the rule and the open threshold.
+  const spot = computeValidatedSolvedSpot('poker-tax-calculator', { wins: '10000', losses: '10000', income: '0' });
+  assert.ok(spot.summaryText.includes('$1,000 Net Taxable Gambling Income'), spot.summaryText);
+  assert.match(spot.summaryText, /Tax Year 2026 Single Filer Brackets, 90% Of Losses Deductible/);
+  assert.match(spot.summaryText, /Confirm The 2026 Poker Form W-2G Threshold/);
+  const cmdText = evaluateStreamCommand({ cmd: 'tax', q: '30000 0' }).text;
+  assert.match(cmdText, /Tax Year 2026 Single Filer, 90% Of Losses Deductible/);
+  assert.match(cmdText, /Confirm The 2026 Poker Threshold With The IRS/);
+  // Corrections log and methods entry carry the change.
+  const corrections = read('src/content/corrections/E2.mjs');
+  assert.ok(corrections.includes("id: '2026-12-17-poker-tax-2026-figures'"));
+  assert.match(read('src/content/tools/methods/E2.mjs'), /Tax Year 2026 Single Filer Brackets[^']*90% Of Losses, Never More Than Winnings/);
 });
 
 /* ────────────────────────────── PROMO EV ─────────────────────────────── */

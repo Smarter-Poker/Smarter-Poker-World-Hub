@@ -211,7 +211,7 @@ export const OEMBED_CALCULATORS = [
   {
     id: 'poker-tax-calculator',
     title: 'US Poker Tax & Form W-2G Calculator',
-    description: 'Estimates US federal poker taxes, IRS Form W-2G $5,000 net tournament triggers, and Schedule A vs Schedule C session deductions.',
+    description: 'Estimates tax year 2026 US federal poker taxes with the 90% loss deduction rule, Form W-2G net tournament reporting checks, and Schedule A vs Schedule C session deductions.',
     embedUrl: 'https://smarter.poker/tools/poker-tax-calculator?embed=true',
     landerUrl: 'https://smarter.poker/tools/poker-tax-calculator',
     height: 780,

@@ -121,7 +121,7 @@ import { potLimitRaise, parsePloQuery, ploProgressionRows, bombPotCall, PLO_PROG
 import { solveSpr, parseSprQuery, sprReferenceRows, SPR_METHOD_LINE } from '../poker/tools/spr-calculator.mjs';
 
 // calculator-audit E2
-import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_MODEL_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
 import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, describePromoEv, formatOneIn, formatPromoMoney, promoEvBenchmarkRows, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 
 // calculator-audit C1
@@ -3183,6 +3183,11 @@ export function renderPokerTaxCalculatorMarkdown({ wins, losses, status, expense
   const backup = `${Math.round(fig.backupWithholdingRate * 100)}%`;
   const seRate = `${+(fig.selfEmploymentTaxRate * 100).toFixed(1)}%`;
   const capPct = `${Math.round(fig.lossDeductionCapShareOfWinnings * 100)}%`;
+  const sharePct = `${Math.round(fig.lossDeductibleShare * 100)}%`;
+  const bracketRows = fig.incomeTaxBrackets.map((b, i, all) => {
+    const from = i === 0 ? 0 : all[i - 1].upTo;
+    return `| ${Math.round(b.rate * 100)}% | ${Number.isFinite(b.upTo) ? `Over ${usd(from)} Up To ${usd(b.upTo)}` : `Over ${usd(from)}`} |`;
+  });
   // Worked example: every number below is computed by the shared tax module.
   const r = estimatePokerTax({ wins, losses, status, expenses, otherIncome, tourneyNet });
   return [
@@ -3190,18 +3195,25 @@ export function renderPokerTaxCalculatorMarkdown({ wins, losses, status, expense
     '',
     `> Source: [US Poker Tax & Form W-2G Calculator on Smarter.Poker](${url})`,
     '',
-    `> ${POKER_TAX_ILLUSTRATIVE_LINE} (${taxYearLabel()}; No Filing Status; Federal Only, No State Tax.)`,
+    `> ${POKER_TAX_ILLUSTRATIVE_LINE} (${taxYearLabel()}; Federal Only, No State Tax.)`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `This Calculator Flags IRS Form W-2G When A Single Poker Tournament Pays Net Winnings Over ${w2g} (Payout Minus Buy-In). Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Up To Winnings Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C. The Thresholds And Rates Shown Are The Calculator's Working Figures And Carry No Verified Tax Year.`,
+    `This Calculator Uses ${taxYearLabel()} Federal Income Tax Brackets. Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C. ${POKER_TAX_LOSS_RULE_LINE} It Flags IRS Form W-2G When A Single Poker Tournament Pays Net Winnings Over ${w2g} (Payout Minus Buy-In), A Working Figure. ${POKER_TAX_W2G_CONFIRM_LINE}`,
+    '',
+    `## Federal Income Tax Brackets Used (${taxYearLabel()})`,
+    '| Rate | Taxable Income |',
+    '| :--- | :--- |',
+    ...bracketRows,
+    '',
+    `The ${usd(fig.standardDeductionSingleDollars)} Single Filer Standard Deduction For Tax Year ${fig.taxYear} Is Not Applied. Sources (Verified ${fig.source.verifiedOn}): ${fig.source.urls.map((u) => `[${u}](${u})`).join(' And ')}.`,
     '',
     '## Worked Example From The Calculator',
     `- **Inputs**: ${usd(r.wins)} Gross Winning Sessions, ${usd(r.losses)} Gross Losing Sessions, ${r.isPro ? `Professional (Schedule C) With ${usd(r.expenses)} Expenses` : 'Recreational (Schedule A)'}, ${usd(r.otherIncome)} Other Taxable Income, ${usd(r.tourneyNet)} Largest Single Tournament Net.`,
-    `- **Net Taxable Gambling Profit**: ${usd(r.netGamblingProfit)} (Deductible Losses Capped At ${usd(r.deductibleLossCap)}; ${usd(r.unallowedExcessLoss)} Disallowed).`,
+    `- **Net Taxable Gambling Profit**: ${usd(r.netGamblingProfit)} (Deductible Losses ${usd(r.deductibleLossCap)}, Which Is ${sharePct} Of Losses And Never More Than Winnings; ${usd(r.unallowedExcessLoss)} Disallowed).`,
     `- **Federal Income Tax Added By Poker**: ${usd(r.federalIncomeTaxOnPoker)} (Tax On ${usd(r.combinedIncome)} Minus Tax On ${usd(r.otherIncome)}; ${r.effectiveRateOnPokerPct.toFixed(1)}% Of The Poker Profit; Top Bracket Reached ${r.topBracketRatePct}%).`,
     `- **Self-Employment Tax**: ${usd(r.seTaxEstimate)}${r.isPro ? ' (No Social Security Wage Base Cap Applied)' : ' (Recreational Filers Do Not Pay It)'}.`,
     `- **Total Estimated Federal Tax On Poker**: ${usd(r.totalEstimatedFederalTax)}.`,
-    `- **Form W-2G**: ${r.triggersW2G ? `Above The ${w2g} Threshold; ${backup} Backup Withholding Without A Taxpayer ID Would Be ${usd(r.backupWithholdingIfNoTin)}` : `At Or Below The ${w2g} Threshold`}.`,
+    `- **Form W-2G**: ${r.triggersW2G ? `Above The ${w2g} Working Figure; ${backup} Backup Withholding Without A Taxpayer ID Would Be ${usd(r.backupWithholdingIfNoTin)}` : `At Or Below The ${w2g} Working Figure`}. ${POKER_TAX_W2G_CONFIRM_LINE}`,
     `- ${POKER_TAX_MODEL_LINE}`,
     '',
     '## Recreational Vs Professional US Poker Tax Filing Comparison',
@@ -3209,9 +3221,9 @@ export function renderPokerTaxCalculatorMarkdown({ wins, losses, status, expense
     '| :--- | :--- | :--- |',
     '| **Gross Winning Sessions** | Reported On Form 1040 Schedule 1 (Increases AGI) | Reported As Gross Receipts On Schedule C |',
     '| **Gross Losing Sessions** | Requires Itemizing On Schedule A (Forfeits Standard Deduction) | Netted Directly On Schedule C (Preserves Standard Deduction) |',
-    `| **Loss Deduction Cap** | Capped At ${capPct} Of Gambling Winnings In This Calculator (IRC Sec. 165(d)) | Capped At ${capPct} Of Gambling Income In This Calculator (IRC Sec. 165(d)) |`,
+    `| **Loss Deduction (Tax Year ${fig.taxYear})** | ${sharePct} Of Losses, Capped At ${capPct} Of Gambling Winnings (IRC Sec. 165(d)) | ${sharePct} Of Losses And Expenses, Capped At ${capPct} Of Gambling Income (IRC Sec. 165(d)) |`,
     `| **Self-Employment Tax (${seRate} In This Calculator)** | Not Applied | Applied To Net Profit |`,
-    `| **Form W-2G Tournament Threshold** | Flagged Above ${w2g} Net Profit (${backup} Backup Withholding If No TIN) | Flagged Above ${w2g} Net Profit |`,
+    `| **Form W-2G Tournament Threshold** | Flagged Above ${w2g} Net Profit, A Working Figure To Confirm With The IRS (${backup} Backup Withholding If No TIN) | Flagged Above ${w2g} Net Profit, A Working Figure To Confirm With The IRS |`,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -4811,7 +4823,7 @@ export function renderAnnualStateOfPoker2026Markdown() {
     `- **Tournament Directory (Directory Data)**: ${TOURNAMENT_WEEK_EVENTS} Live Events At ${TOURNAMENT_WEEK_VENUES} Venues For ${TOURNAMENT_SNAPSHOT_WEEK_START} To ${TOURNAMENT_SNAPSHOT_WEEK_END}, Median Buy-In ${TOURNAMENT_WEEK_MEDIAN_BUY_IN}.`,
     '- **Bubble Factor (Computed)**: Calling An Even-Stack All-In With Bubble Factor B Needs B / (B + 1) Equity; B = 2.0 Needs 66.7%.',
     '- **River Bluffing (Computed)**: A Balanced 125% Pot River Bet Contains 35.7% Bluffs.',
-    '- **W-2G (Statute)**: Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In Are Reported On Form W-2G; From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible.',
+    '- **W-2G (Statute)**: Poker Tournament Winnings Net Of The Buy-In Are Reported On Form W-2G Once They Meet The Applicable Reporting Threshold; Confirm The 2026 Poker Figure In The Current IRS Form W-2G Instructions, Because A 2,000 Dollar Minimum Threshold Took Effect For 2026 Payments And It Is Not Settled Whether Poker Tournaments Stay At 5,000 Dollars. From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible, And Never More Than Winnings.',
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
