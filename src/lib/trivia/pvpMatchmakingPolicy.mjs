@@ -120,6 +120,7 @@ function sanitizeTicket(t) {
         endedAt: str(t.ended_at),
         endReason: str(t.end_reason),
         matchKind: str(t.match_kind),
+        firstMatchFree: t.first_match_free === true,
     };
 }
 
@@ -151,6 +152,7 @@ function sanitizeMatch(m) {
         deadlineAt: str(m.deadline_at),
         mySide: int(m.my_side),
         mySessionId: uuid(m.my_session_id),
+        firstMatchFree: m.first_match_free === true,
         me: {
             answered: int(m.me?.answered) ?? 0,
             finished: bool(m.me?.finished),
@@ -180,6 +182,8 @@ function sanitizeResult(r) {
         rakeOnWin: int(r.rake_on_win),
         payout: int(r.payout),
         net: int(r.net),
+        firstMatchFree: r.first_match_free === true,
+        coveredStake: r.first_match_free === true ? int(r.covered_stake) : null,
         receipts: (Array.isArray(r.receipts) ? r.receipts : []).slice(0, 4).map((x) => ({
             reference: str(x?.reference),
             kind: str(x?.kind),
@@ -211,6 +215,7 @@ function sanitizeHistoryItem(value) {
         rake: int(value.rake),
         payout: int(value.payout),
         net: int(value.net),
+        firstMatchFree: value.first_match_free === true,
         receipts: (Array.isArray(value.receipts) ? value.receipts : []).slice(0, 4).map((receipt) => ({
             reference: str(receipt?.reference),
             kind: str(receipt?.kind),
@@ -293,6 +298,11 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
         horseLabel: 'House Player',
         cancellation: d.cancellation === 'search_only_before_match' ? d.cancellation : null,
         tie: d.tie === 'stake_refund' ? d.tie : null,
+        // First Match Free: the server decides eligibility; the client only displays it.
+        firstMatchFree: {
+            eligible: d.firstMatchFree?.eligible === true && PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)),
+            stake: PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)) ? int(d.firstMatchFree.stake) : null,
+        },
     };
 }
 

@@ -198,7 +198,7 @@ test('an old tournament mutation cannot paint its session after context changes'
 
 test('account transitions remount all private tournament state and signed-out receipts stay hidden', () => {
     assert.match(source, /const accountKey = authLoading \? 'auth-loading' : user\?\.id \? `account:\$\{user\.id\}` : 'signed-out';/);
-    assert.match(source, /<TournamentPageExperience key=\{accountKey\} user=\{user\} authLoading=\{authLoading\} \/>/,
+    assert.match(source, /<TournamentPageExperience key=\{accountKey\} user=\{user\} authLoading=\{authLoading\} pvpEnabled=\{pvpEnabled\} \/>/,
         'logout and A-to-B changes destroy the prior account-owned state and request effects');
 
     const receiptStart = sections.indexOf('export function TournamentReceipt');

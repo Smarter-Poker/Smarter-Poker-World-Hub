@@ -111,7 +111,8 @@ test('the 1v1 shortcut shows before 8 PM CT and while watching, not mid-run', ()
     for (const viewState of ['play', 'playing', 'advance', 'waiting', 'settling', 'eliminated']) {
         assert.equal(nightlyPvpShortcutVisible(viewState), false, viewState);
     }
-    assert.match(page, /!knockedOutSteps && nightlyPvpShortcutVisible\(viewState\) \? <NightlyPvpShortcut \/> : null/);
+    // 2026-12-17: the shortcut, like the result invitation, shows only while PvP is released.
+    assert.match(page, /!knockedOutSteps && pvpEnabled && nightlyPvpShortcutVisible\(viewState\) \? <NightlyPvpShortcut \/> : null/);
 });
 
 test('entry points show the pool and the players entered, horses counted as players', () => {
