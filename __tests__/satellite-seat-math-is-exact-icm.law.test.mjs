@@ -62,11 +62,16 @@ test('matches a brute-force walk of every finishing order', () => {
   }
 });
 
-test('the reported spot: five seats, six left, 30k short stack is near 51 to 57 percent, never 15 to 28', () => {
-  // The exact figure depends on the four middle stacks; with any reasonable
-  // ladder from 220k down to 30k the short stack is far above the old band.
-  const p = seatProbabilities([220000, 150000, 110000, 80000, 50000, 30000], 5)[5];
-  assert.ok(p > 0.45 && p < 0.65, String(p));
+test('the reported table: reproduces the independent exact-ICM figures that exposed the old numbers', () => {
+  // Five seats, six left. The site owner's own exact-ICM run gave the 100k
+  // stack 93.5% to win a seat, the 30k stack 56.9% (the old table said 15% to
+  // 28%), and 75.9% required equity for the 100k stack to call the 60k shove.
+  const stacks = [220000, 150000, 100000, 60000, 40000, 30000];
+  const p = seatProbabilities(stacks, 5);
+  assert.equal((p[2] * 100).toFixed(1), '93.5');
+  assert.equal((p[5] * 100).toFixed(1), '56.9');
+  const call = solveSatelliteSpot({ seats: 5, stacks, heroIndex: 2, villainIndex: 3 });
+  assert.equal(call.requiredEquityPct.toFixed(1), '75.9');
 });
 
 test('equal stacks split the seats equally and grouping changes nothing', () => {

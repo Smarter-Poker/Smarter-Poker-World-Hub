@@ -55,6 +55,8 @@ which protected the guess instead of the math.
 
 - checks the module against an independent brute-force walk of every finishing
   order, plus monotonicity, edge cases and the three-outcome identities;
+- reproduces the three figures from Roger's own exact-ICM run on stacks of
+  220k, 150k, 100k, 60k, 40k and 30k: 93.5%, 56.9% and 75.9% required equity;
 - fails if any of the five surfaces stops importing the module;
 - fails if any retired formula or typed-in range returns to those files;
 - renders the Markdown version and checks its numbers equal the module's.
