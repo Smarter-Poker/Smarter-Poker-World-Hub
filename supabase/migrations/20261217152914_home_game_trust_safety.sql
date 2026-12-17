@@ -399,7 +399,7 @@ CREATE TRIGGER a_hg_close_group BEFORE UPDATE OF is_active ON public.commander_h
  FOR EACH ROW WHEN (OLD.is_active IS TRUE AND NEW.is_active IS NOT TRUE)
  EXECUTE FUNCTION smarter_private.hg_close_group();
 
--- 6b (deleting or closing an account) is in 20261217161600_home_game_account_deletion.sql,
+-- 6b (deleting or closing an account) is in 20261217161825_home_game_account_deletion.sql,
 -- applied on its own because it changes foreign keys.
 
 -- ─────────────────────────── Grants ───────────────────────────
