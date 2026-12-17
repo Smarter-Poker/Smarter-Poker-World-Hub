@@ -84,7 +84,7 @@ test('PvP Elo tier thresholds map every boundary accurately', () => {
     assert.equal(eloTierInk('Bronze'), 'silver');
 });
 
-test('PvP Elo math uses K=32 for human vs human and K=16 for human vs horse without mutating horse Elo', () => {
+test('PvP Elo math rates every seat the same way, horse or human', () => {
     const equalWin = computeEloUpdate({ r1: 1200, r2: 1200, outcome: 'p1_win', isHorseMatch: false });
     assert.equal(equalWin.kFactor, 32);
     assert.equal(equalWin.p1Delta, 16);
@@ -98,30 +98,33 @@ test('PvP Elo math uses K=32 for human vs human and K=16 for human vs horse with
     assert.equal(equalTie.p1Delta, 0);
     assert.equal(equalTie.p2Delta, 0);
 
-    const upsetHorseWin = computeEloUpdate({
-        r1: DEFAULT_PVP_ELO,
-        r2: horseSkillBandForStake(100).horseElo,
-        outcome: 'p1_win',
-        isHorseMatch: true,
-        p2IsHorse: true,
-    });
-    assert.equal(upsetHorseWin.kFactor, 16);
-    assert.equal(upsetHorseWin.p1Delta, 15);
-    assert.equal(upsetHorseWin.p2Delta, 0);
-    assert.equal(upsetHorseWin.p1EloAfter, 1215);
-
-    const expectedHorseLoss = computeEloUpdate({
-        r1: 1200,
-        r2: 1600,
-        outcome: 'p2_win',
-        isHorseMatch: true,
-        p2IsHorse: true,
-    });
-    assert.equal(expectedHorseLoss.p1Delta, -1);
-    assert.equal(expectedHorseLoss.p2Delta, 0);
+    // A horse seat produces exactly the numbers a human seat would.
+    for (const outcome of ['p1_win', 'p2_win', 'tie']) {
+        const human = computeEloUpdate({ r1: 1180, r2: 1250, outcome });
+        const horse = computeEloUpdate({ r1: 1180, r2: 1250, outcome, isHorseMatch: true, p2IsHorse: true });
+        assert.deepEqual(horse, human);
+    }
+    const horseWin = computeEloUpdate({ r1: 1200, r2: 1200, outcome: 'p2_win', isHorseMatch: true, p2IsHorse: true });
+    assert.equal(horseWin.kFactor, 32);
+    assert.equal(horseWin.p2Delta, 16);
+    assert.equal(horseWin.p2EloAfter, 1216);
 
     const floorClamp = computeEloUpdate({ r1: 100, r2: 100, outcome: 'p2_win' });
     assert.equal(floorClamp.p1EloAfter, 100);
+});
+
+test('the live rating writer and leaderboard treat horses as rated players', () => {
+    const sql = read('supabase/migrations/20261217151958_trivia_pvp_horses_are_rated_players.sql');
+    const writer = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_update_rating_v1'),
+        sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_ratings_leaderboard_v1'));
+    assert.match(writer, /v_k := 32;/);
+    assert.doesNotMatch(writer, /THEN 16|v_horse_elo|IF NOT v_p[12]_horse|THEN 0 ELSE/);
+    assert.match(writer, /WHERE r\.user_id = v_match\.player1_id/);
+    assert.match(writer, /WHERE r\.user_id = v_match\.player2_id/);
+    assert.equal((writer.match(/INSERT INTO public\.trivia_pvp_ratings \(/g) || []).length, 2);
+    assert.match(sql, /trivia_pvp_ratings_leaderboard_v1\(p_include_horses boolean DEFAULT true/);
+    assert.match(sql, /IF v_rows <> 10 OR v_games <> 17/);
+    assert.match(ratingsRoute, /Only an explicit includeHorses=false/);
 });
 
 test('stake-tiered horse skill calibration maps 10/25/50/100 stakes cleanly', () => {
