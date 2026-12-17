@@ -1268,7 +1268,7 @@ export default function ManageHomeGamePage() {
           )}
 
           {/* Members Tab */}
-          {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId}
+          {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId} events={events} members={members}
             initialGame={router.query.lineupEvent} board={pageSlug||group.club_code?homeGameUrl({slug:pageSlug,club_code:group.club_code}):null}/>}
           {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (

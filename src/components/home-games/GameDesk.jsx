@@ -7,6 +7,7 @@ import HomeAnnouncement from './HomeAnnouncement';
 import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
+import HostHelp from './HostHelp';
 import styles from './HomeCommunity.module.css';
 
 async function continuity(game,action='read',payload={}) {
@@ -290,7 +291,7 @@ function Command({row,game,act,draft,groupId,seating}){
   </>;
 }
 
-export default function GameDesk({groupId,userId,initialGame,manage=false,board}){
+export default function GameDesk({groupId,userId,initialGame,manage=false,board,events,members}){
   const [gameId,pick]=useState(typeof initialGame==='string'?initialGame:'');
   const [row,setRow]=useState(null);
   const [notice,tell]=useState('');
@@ -418,6 +419,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
       {canManage&&<Insights row={row} groupId={groupId} gameId={gameId}/>}
+      {canManage&&<HostHelp groupId={groupId} row={row} gameId={gameId} events={events} members={members}/>}
     </fieldset>}
     {draft&&canManage&&<HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/>}
   </section>;
