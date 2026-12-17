@@ -101,7 +101,11 @@ export function MatchingPreferences({value,setValue}) {
 
 export function NightPlanning({groupId}) {
   const [criteria,setCriteria]=useState({time:'19:00',game:'',stakes:'',format:''});
+  const [otherTime,setOtherTime]=useState('');
+  const [selected,setSelected]=useState([]);
+  const [dates,setDates]=useState([]);
   const [result,setResult]=useState(null);
+  const compare=result?.dates.filter(d=>!selected.length||selected.includes(d.date)) || [];
   const [minutes,setMinutes]=useState('');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
@@ -118,8 +122,13 @@ export function NightPlanning({groupId}) {
         const out=await smartCall(groupId,'deadline',{minutes:minutes===''?null:Number(minutes)});
         setMinutes(out.minutes??'');setNotice('Cancellation Notice Saved.');
       } else {
-        const out=await smartCall(groupId,'best',criteria);
-        setResult(out);setMinutes(out.minutes??'');
+        const times=Array.from(new Set([criteria.time,otherTime].filter(Boolean)));
+        const forecasts=await Promise.all(times.map(time=>smartCall(groupId,'best',{...criteria,time})));
+        const rows=forecasts.flatMap((data,i)=>data.dates.map(row=>({...row,time:times[i]})))
+          .sort((a,b)=>b.available-a.available || b.votes-a.votes || (a.date+a.time).localeCompare(b.date+b.time));
+        const all=Array.from(new Set(rows.map(d=>d.date))).sort();
+        setDates(all);setSelected(prior=>prior.filter(d=>all.includes(d)));
+        setResult({...forecasts[0],dates:rows});setMinutes(forecasts[0].minutes??'');
       }
     } catch(err) {setError(err.message);}
     finally {lock.current=false;setBusy(false);}
@@ -128,16 +137,26 @@ export function NightPlanning({groupId}) {
     <summary>Best Night And Cancellation Notice</summary>
     <fieldset className={styles.panel} disabled={busy}>
       <label>Start Time<input type="time" value={criteria.time} onChange={e=>change('time',e.target.value)}/></label>
+      <label>Another Start Time (Optional)<input type="time" value={otherTime} onChange={e=>{setOtherTime(e.target.value);setResult(null);}}/></label>
       <Format value={criteria.format} onChange={val=>change('format',val)}/>
       <label>Game Type<input value={criteria.game} placeholder="Any" maxLength={40} onChange={e=>change('game',e.target.value)}/></label>
       <label>Stakes<input value={criteria.stakes} placeholder="Any" maxLength={40} onChange={e=>change('stakes',e.target.value)}/></label>
       <button type="button" onClick={()=>act(false)} disabled={!criteria.time}>Compare Nights</button>
       {result && <>
         <small>Next Two Weeks · {result.zone} · Planning Opt-Ins Only. Votes Are Included In Availability.</small>
-        {result.dates[0]?.available ? <>
-          <strong>Best Match · {localDate(result.dates[0].date)} At {criteria.time}</strong>
+        <details>
+          <summary>{selected.length?selected.length+' Dates Selected':'Compare Specific Dates'}</summary>
+          <div className={styles.panel}>
+            {dates.map(d=><button key={d} type="button" aria-pressed={selected.includes(d)}
+              onClick={()=>setSelected(old=>old.includes(d)?old.filter(t=>t!==d):[...old,d])}>
+              {localDate(d)}{selected.includes(d)?' ✓':''}</button>)}
+            <button type="button" onClick={()=>setSelected([])}>Show All Dates</button>
+          </div>
+        </details>
+        {compare[0]?.available ? <>
+          <strong>Best Match · {localDate(compare[0].date)} At {compare[0].time}</strong>
           <div className={styles.preview}>
-            {result.dates.map(row=><p key={row.date}>{localDate(row.date)} · {row.available} Available · {row.votes} Votes</p>)}
+            {compare.map(row=><p key={row.date+row.time}>{localDate(row.date)} · {row.time} · {row.available} Available · {row.votes} {row.votes===1?'Vote':'Votes'}</p>)}
           </div>
         </> : <p>No Matching Availability Yet.</p>}
         <label>Requested Cancellation Notice
@@ -173,12 +192,17 @@ export function MyAttendance({groupId,memberId}) {
     } catch(err) {setError(err.message);setResult(null);}
     finally {lock.current=false;setBusy(false);}
   }
+  const count=(...states)=>result?.history.filter(r=>states.includes(r.state)).length || 0;
   return <details className={memberId?undefined:styles.roster} onToggle={e=>{if(e.currentTarget.open) load();}}>
     <summary>{memberId?'Review Private Attendance':'My Attendance And Cancellation Notice'}</summary>
     <fieldset disabled={busy} className={styles.panel}>
       {result && <>
         <small>{result.minutes==null?'No Cancellation Notice Requested.':'Cancel At Least '+result.minutes+' Minutes Before Game Time.'} Only You And Group Staff Can Review This Record.</small>
         {memberId && <small>Correct Attendance Or Excuse An Absence. Reviews Prevent Future Automatic No-Shows For That Game. Prior Moderation And Strikes Stay Separate.</small>}
+        {!!result.history.length && <>
+          <strong>Last {result.history.length} Records</strong>
+          <p>{result.history.filter(row=>row.reserved).length} Reserved · {count('coming')} Coming · {count('attended','present')} Attended · {count('withdrawn','late')} Cancelled · {count('absent')} No Show · {count('excused')} Excused</p>
+        </>}
         {!result.history.length && <p>No Attendance Records Yet.</p>}
         {result.history.map(row=><article key={row.event} className={styles.panel}>
           <strong>{row.title || 'Home Game'} · {row.date}</strong>

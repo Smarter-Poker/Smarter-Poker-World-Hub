@@ -5,12 +5,13 @@ import { supabase } from '../../lib/supabase';
 import { enablePush, sendTestPush, thisDeviceServerEnrolled } from '../../lib/push-client';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { MyAttendance, MatchingPreferences, profileForm, profilePayload, smartCall } from './HomeSmartFill';
+import { MatchSubscriptions, Reachability } from './HomeMatchControls';
 import { rosterCall } from './rosterImport.mjs';
 import styles from './HomeAlertPreferences.module.css';
 
 export const audiences = {
   members:'Approved Members', followers:'Followers', both:'Members And Followers',
-  smart:'Smart Fill My Game', regulars:'Regulars', last:'Last Game Attendees', maybe:'Maybe', standby:'Available Standby Players', tag:'Host Tag',
+  smart:'Smart Fill My Game', return:'Invite Back · Last Game Matches', regulars:'Regulars', last:'Last Game Attendees', maybe:'Maybe', standby:'Available Standby Players', tag:'Host Tag',
   confirmed:'Coming', unanswered:'No Response', waiting:'Waitlist', seated:'Seated Now', table:'One Table',
 };
 const labels = {
@@ -50,6 +51,7 @@ function Coverage({ groupId }) {
     <p>{coverage.subscribed} Of {coverage.members} Other Members Have An Active Device</p>
     <p>{coverage.recent} With A Device Receipt In 30 Days · {coverage.standby} On Standby</p>
     <p>{coverage.muted} Limit Or Mute Announcement Push</p>
+    <Reachability groupId={groupId}/>
     <strong>Smart Invitations · Last 30 Days</strong>
     <p>{coverage.alerts} Created · {coverage.reads} Read · {coverage.responses} With Later RSVPs</p>
     <p>{coverage.accepted} Provider Accepted · {coverage.failed} Failed · {coverage.pending} Pending · {coverage.skipped} Skipped</p>
@@ -57,7 +59,7 @@ function Coverage({ groupId }) {
   </article>;
 }
 
-function DeviceTest() {
+export function DeviceTest({label='Test Push On My Account'}) {
   const [note,setNote]=useState('');
   const [running,setRunning]=useState(false);
   const sending=useRef(false);
@@ -80,18 +82,19 @@ function DeviceTest() {
     finally {sending.current=false;setRunning(false);}
   }
   return <>
-    <button type="button" disabled={running} onClick={test}>{running?'Sending Test...':'Test Push On My Account'}</button>
+    <button type="button" className="cmd-btn cmd-btn-secondary" disabled={running} onClick={test}>{running?'Sending Test...':label}</button>
     <small>Checks This Device. Other Devices On Your Account May Also Receive The Test.</small>
     {note && <p role="status">{note}</p>}
   </>;
 }
 
+const extras={confirmed:'Game Is On',deadline:'Decision Deadline',location:'Location Updated',friend:'Friend Playing',preferred:'Preferred Seat'};
 function DeliveryReport({ rows }) {
   if (!rows.length) return <p>No Alerts In The Last 30 Days.</p>;
   return <>
     <small>Last 30 Updates. Push Acceptance Means A Provider Accepted The Request. Read Counts Come From The In-App Inbox.</small>
     {rows.map(r => <article key={r.at+r.kind+r.audience}>
-      <strong>{labels[r.kind] || 'Update'} · {audiences[r.audience] || (r.audience === 'direct' ? 'Individual' : 'Game Update')}</strong>
+      <strong>{extras[r.audience] && r.kind!=='announcement' ? extras[r.audience] : (labels[r.kind] || 'Update') + ' · ' + (audiences[r.audience] || (r.audience === 'direct' ? 'Individual' : 'Game Update'))}</strong>
       <p>{new Date(r.at).toLocaleString()}</p>
       <p>In App {r.created} · Read {r.opened} · Push Accepted {r.accepted}</p>
       <p>Pending {r.pending} · Skipped {r.skipped} · Unconfirmed {r.unconfirmed}</p>
@@ -197,6 +200,7 @@ export default function HomeAlertPreferences({ groupId }) {
   const [open,setOpen] = useState(false);
   return <>
     <MyAvailability key={groupId} groupId={groupId}/>
+    <MatchSubscriptions key={'extras-'+groupId} groupId={groupId}/>
     <MyAttendance key={"attendance-"+groupId} groupId={groupId}/>
     <button type="button" className={styles.action} onClick={() => setOpen(true)}>My Game Alerts</button>
     {open && createPortal(<AlertDialog key={groupId} groupId={groupId} mode="player" onClose={() => setOpen(false)} />,document.body)}

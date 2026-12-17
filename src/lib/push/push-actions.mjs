@@ -44,17 +44,53 @@ export function joinRequestPushActions(row) {
 
 // Browsers typically show two actions. Opening either deep link leaves the
 // final RSVP to an authenticated player on the selected event.
-const HOME_LINEUP = new RegExp(`^(/hub/home-games/[a-z0-9_-]+\\?lineupEvent=${UUID})(?:&rsvpAction=seat)?#lineup$`, 'i');
+const HOME_LINEUP = new RegExp(`^(/hub/home-games/[a-z0-9_-]+\\?lineupEvent=${UUID})(?:&rsvpAction=(?:seat|ack))?#lineup$`, 'i');
+const STREAM = new RegExp(`^/room-live\\?group=${UUID}$`, 'i');
+const NIGHT = new RegExp(`^/hub/commander/home-games/${UUID}/manage\\?tab=night$`, 'i');
+const allowedHomeEvents = new Set(['home_game_new','home_game_new_followed','home_game_reminder',
+    'home_game_seat','home_game_waitlist_promoted','home_group_announcement',
+    'home_game_cancelled','home_game_table','home_game_live']);
+function direct(action, title, url) {
+    return {actions:[{action,title}],actionUrls:{[action]:url}};
+}
+
 export function homeGamePushActions(row) {
-    if (!['home_game_new','home_game_new_followed','home_game_reminder','home_game_seat',
-        'home_game_waitlist_promoted','home_group_announcement'].includes(row?.event)
-        || String(row.tag || '').startsWith('digest:')) return null;
-    const base = String(row.url || '').match(HOME_LINEUP)?.[1];
+    if (!allowedHomeEvents.has(row?.event) || String(row.tag || '').startsWith('digest:')) return null;
+    const url = String(row.url || '');
+    if (row.event === 'home_game_live') return STREAM.test(url) ? direct('watch','Watch Now',url) : null;
+    if (row.homeIntent === 'deadline') return NIGHT.test(url) ? direct('manage','Review Game',url) : null;
+    const base = url.match(HOME_LINEUP)?.[1];
     if (!base || base.length > 260) return null;
-    const seatOnly = row.event === 'home_game_seat' || row.event === 'home_game_waitlist_promoted';
-    const actions = seatOnly ? [{ action: 'seat', title: 'Review Seat' }] : [
-        { action: 'yes', title: 'I Am Coming' }, { action: 'seat', title: 'Pick A Seat' },
-    ];
-    return { actions, actionUrls: Object.fromEntries(actions.map(({action}) =>
-        [action, base + '&rsvpAction=' + action + '#lineup'])) };
+    let choices;
+    switch (row.homeIntent || row.event) {
+        case 'new': case 'home_game_new': case 'home_game_new_followed':
+            choices = [['yes',"I'm In"],['no',"Can't Make It"]]; break;
+        case 'available': case 'preferred':
+            choices = [['seat','Claim Seat'],['pass','Pass']]; break;
+        case '2h': case 'reconfirm':
+            choices = [['confirm','Confirm'],['late','Running Late']]; break;
+        case 'promoted': case 'home_game_waitlist_promoted':
+            choices = [['accept','Accept'],['decline','Decline']]; break;
+        case 'confirmed':
+            choices = [['view','View Game'],['calendar','Add To Calendar']]; break;
+        case 'changed': case 'location':
+            return direct('details','View Details',base+'#lineup');
+        case 'friend': case 'started':
+            return direct('view','View Lineup',base+'#lineup');
+        case 'table': case 'home_game_table':
+            choices = [['seat','Join Table']]; break;
+        case 'cancelled': case 'home_game_cancelled':
+            choices = [['ack','Acknowledge']]; break;
+        case 'reserved': case 'home_game_seat':
+            choices = [['seat','Review Seat']]; break;
+        case '24h': choices = [['confirm','Confirm'],['seat','Review Seat']]; break;
+        case 'announcement': case 'home_group_announcement':
+            choices = [['yes','I Am Coming'],['seat','Pick A Seat']]; break;
+        default: return null;
+    }
+    return {
+        actions:choices.map(([action,title])=>({action,title})),
+        actionUrls:Object.fromEntries(choices.map(([action])=>
+            [action,base+(action==='view'?'':'&rsvpAction='+action)+'#lineup'])),
+    };
 }

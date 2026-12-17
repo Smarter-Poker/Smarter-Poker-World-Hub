@@ -2,7 +2,7 @@
 export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit, revision, client }, attempt) {
   if (!token) throw new Error('Sign in again to send this announcement.');
   const roster = ['standby','maybe','last','regulars','tag'].includes(audience);
-  const smart=audience==='smart';
+  const smart=audience==='smart'||audience==='return';
   const targeted = smart || roster || ['confirmed','unanswered','waiting','seated','table'].includes(audience);
   if ((!targeted && !['members','followers','both'].includes(audience)) || !message.trim() || !groupId
     || (smart && (!revision || !Number.isInteger(limit) || limit<1 || limit>50))
@@ -18,7 +18,7 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     p_message:message.trim(), p_push:push,
   };
   const segment = {game:gameId,audience,message:message.trim(),push,tag:audience==='tag'?tag?.trim():null};
-  const matches={game:gameId,message:message.trim(),push,limit,revision};
+  const matches={audience,game:gameId,message:message.trim(),push,limit,revision};
   const input = smart ? JSON.stringify([groupId,matches]) : roster ? JSON.stringify([groupId,segment]) : targeted ? JSON.stringify(parameters) : groupId + body;
   if (attempt.input !== input) {
     attempt.key = crypto.randomUUID();

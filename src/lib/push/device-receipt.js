@@ -36,7 +36,14 @@ export const RECEIPT_EXACT_EVENTS = new Set([
     'waitlist_seat_open',
     'invoice_reminder',
 ]);
-export const isReceiptEvent = (event) => typeof event === 'string' && (event.startsWith('reliability_') || RECEIPT_EXACT_EVENTS.has(event));
+// Home Games owns a separate receipt store. Only logged home notices that
+// match the outbox recipient, event and subscription can mint a proof.
+const HOME_RECEIPT_EVENTS = new Set([
+    'home_game_new','home_game_new_followed','home_game_cancelled','home_game_rsvp','home_game_rsvp_confirmed',
+    'home_game_waitlist_promoted','home_group_announcement','home_group_announcement_followed','home_game_reminder',
+    'home_game_seat','home_game_live','home_game_table','home_game_late',
+]);
+export const isReceiptEvent = (event) => typeof event === 'string' && (event.startsWith('reliability_') || RECEIPT_EXACT_EVENTS.has(event) || HOME_RECEIPT_EVENTS.has(event));
 
 export const RECEIPT_TOKEN = /^[0-9a-f]{64}$/;
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +64,7 @@ export async function mintDeviceReceipt(supabase, row, sub, { random = randomByt
         // receipt handler; only a Web Push worker can acknowledge.
         if ((sub.transport || 'webpush') !== 'webpush') return null;
         const token = random(32).toString('hex');
-        const { data, error } = await supabase.rpc('fn_mint_push_receipt', {
+        const { data, error } = await supabase.rpc(HOME_RECEIPT_EVENTS.has(row.event) ? 'hg_mint_receipt' : 'fn_mint_push_receipt', {
             p_outbox_id: row.id,
             p_subscription_id: sub.id,
             p_token_sha256: hashReceiptToken(token),
@@ -72,5 +79,5 @@ export async function mintDeviceReceipt(supabase, row, sub, { random = randomByt
 /** The payload for one device: the shared payload plus that device's receipt. */
 export function withDeviceReceipt(payload, outboxId, token) {
     if (!token) return payload;
-    return { ...payload, data: { ...(payload.data || {}), receipt: { id: outboxId, token } } };
+    return { ...payload, data: { ...(payload.data || {}), receipt: { id: outboxId, token, ...(HOME_RECEIPT_EVENTS.has(payload.data?.event) ? { scope:'home' } : {}) } } };
 }

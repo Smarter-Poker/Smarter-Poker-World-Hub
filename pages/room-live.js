@@ -48,7 +48,11 @@ function Camera({ group, venue, mode }) {
   const dedicated = mode === 'camera';
   const remote = mode === 'remote';
   const base = '/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue));
-  const [portrait, setPortrait] = useState(false);
+  const [orientation, setOrientation] = useState('auto');
+  const [mask, setMask] = useState(false);
+  const [power, setPower] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
   const [paused, setPaused] = useState(false);
   const [backup, setBackup] = useState(false);
   const [minutes, setMinutes] = useState(120);
@@ -174,7 +178,8 @@ function Camera({ group, venue, mode }) {
     current.awaitingTrack = false;
     setAlertStatus('Sending');
     try {
-      const { total } = await request({ ...scope, ...current.binding }, 'announce');
+      const { total, binding } = await request({ ...scope, ...current.binding }, 'announce');
+      refreshPermission(current, { binding });
       if (current === session.current) setAlertStatus('Alerts Queued: ' + total);
     } catch (err) {
       if (current !== session.current) return;
@@ -211,6 +216,7 @@ function Camera({ group, venue, mode }) {
           : await request(scope, 'inspect');
         if (disposed || current !== session.current || authority !== current.authority) return;
         if (active) {
+          refreshPermission(current, next);
           if (mode && info?.host && !next.host) { setInfo(null); stop('Host access changed.'); return; }
           if (current.binding.publisher && current.restricted) permit(current, next.allowed);
           if (current.awaitingTrack) notify(current);
@@ -278,6 +284,24 @@ function Camera({ group, venue, mode }) {
     setConsent(false);
   }
 
+  function refreshPermission(current, next) {
+    if (current.binding.publisher && !current.binding.games && next.binding?.publisher &&
+        next.binding.session === current.binding.session && next.binding.games?.length) current.binding = next.binding;
+  }
+
+  async function withdraw() {
+    const withdrawal = session.current.withdrawal || info?.withdrawal;
+    if (withdrawing || !withdrawal || !window.confirm('I am in view and withdraw permission to film me. Stop this broadcast for everyone?')) return;
+    setWithdrawing(true);
+    try {
+      await request({ ...scope, withdrawal, inView: true }, 'withdraw');
+      stop();
+      setWithdrawn(true);
+    } catch (err) {
+      setError(err.message + ' Ask the host to stop filming now.');
+    } finally { setWithdrawing(false); }
+  }
+
   async function resumeCamera() {
     const current = session.current;
     if (!consent || !current.paused || current.resuming || current.recovering) return;
@@ -286,6 +310,7 @@ function Camera({ group, venue, mode }) {
     try {
       const next = await request({ ...scope, ...current.binding }, 'access');
       if (current !== session.current || current.recovering) return;
+      refreshPermission(current, next);
       if (!next.host) return stop('Host access changed.');
       if (current.restricted) permit(current, next.allowed);
       current.paused = false;
@@ -321,7 +346,8 @@ function Camera({ group, venue, mode }) {
     }, 300000);
     setState('Opening Camera');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints({ front, saver, delay, portrait }));
+      current.portrait = orientation === 'portrait' || orientation === 'auto' && Boolean(window.matchMedia?.('(orientation: portrait)').matches);
+      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints({ front, saver, delay, power, portrait: current.portrait }));
       const [track] = stream.getVideoTracks();
       if (current !== session.current) return track.stop();
       current.track = track;
@@ -355,7 +381,7 @@ function Camera({ group, venue, mode }) {
         setSecond(false);
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints({ device, front: !front, saver, delay, portrait }));
+      const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints({ device, front: !front, saver, delay, power, portrait: current.portrait }));
       [candidate] = stream.getVideoTracks();
       if (session.current !== current) return;
       candidate.onended = () => { if (session.current === current) stop('Camera disconnected.'); };
@@ -409,11 +435,12 @@ function Camera({ group, venue, mode }) {
     current.connecting = true;
     try {
       let inputs = [current.track, current.second].filter(Boolean);
+      if (publish && mask && !delay) return stop('A privacy mask requires delayed video.');
       if (publish && delay) {
         setState('Buffering');
         current.buffers = [];
         for (const source of inputs.map((_, i) => i ? secondary.current : video.current)) {
-          const buffer = bufferedCamera(source, delay, msg => { if (session.current === current) stop(msg); });
+          const buffer = bufferedCamera(source, delay, msg => { if (session.current === current) stop(msg); }, mask);
           current.buffers.push(buffer);
           buffer.firstFrame.catch(() => {}); // stop can discard a partial set
         }
@@ -428,6 +455,7 @@ function Camera({ group, venue, mode }) {
       const room = new Room({ adaptiveStream: saver ? { pixelDensity: 0.25 } : true, dynacast: true });
       current.room = room;
       current.binding = auth.binding;
+      current.withdrawal = auth.withdrawal;
       current.restricted = Boolean(group || (venue && membersOnly));
       if (!current.binding) throw new Error('Could not verify this camera session.');
       const update = () => setViewers(publish ? room.remoteParticipants.size
@@ -456,6 +484,7 @@ function Camera({ group, venue, mode }) {
         try {
           const next = await request({ ...scope, ...current.binding }, 'access');
           if (current !== session.current || current.recovering !== recovery) return;
+          refreshPermission(current, next);
           if (publish && current.restricted) {
             current.permissions = undefined;
             permit(current, next.allowed);
@@ -519,7 +548,7 @@ function Camera({ group, venue, mode }) {
         for (const [index, track] of inputs.entries()) {
           const publication = await room.localParticipant.publishTrack(track, {
             name: (index ? 'second' : 'room') + ':' + delay, source: Track.Source.Camera,
-            simulcast: !saver, ...(saver ? { videoEncoding: { maxBitrate: 350000, maxFramerate: 12 } } : {}),
+            simulcast: !saver && !power, ...(saver || power ? { videoEncoding: { maxBitrate: 350000, maxFramerate: 12 } } : {}),
           });
           if (current !== session.current) return;
           if (!index) current.publication = publication;
@@ -557,6 +586,7 @@ function Camera({ group, venue, mode }) {
   const key = 'sd-button max-w-full disabled:opacity-50';
   const button = key + ' text-sm';
   const chosen = session.current.track?.getSettings?.().deviceId;
+  const masked = mask && session.current.capturing ? 'inset(0 0 50% 0)' : undefined;
   const hostInput = state === 'Private Preview' || state === 'Broadcasting';
   const choosingAudience = !group && info?.host && !tv && !remote &&
     (state === 'Camera Off' || dedicated && state === 'Camera Live' || !idle && state !== 'Watching' && session.current.capturing);
@@ -584,9 +614,9 @@ function Camera({ group, venue, mode }) {
       {info && <p className="text-sky-100">{choosingAudience ? ownAudience : info.audience} · Video Only</p>}
       <div ref={stage} className={idle && (tv || remote) ? "hidden" : "relative overflow-hidden rounded-xl bg-black flex items-center justify-center"}>
         <video className="w-full object-contain" ref={video} autoPlay muted playsInline
-          style={{ maxHeight: '100dvh', minHeight: 'min(22dvh,150px)', height: visibleFeed ? 'min(66dvh,560px)' : 'min(44dvh,380px)' }}
+          style={{ clipPath: masked, maxHeight: '100dvh', minHeight: 'min(22dvh,150px)', height: visibleFeed ? 'min(66dvh,560px)' : 'min(44dvh,380px)' }}
           onResize={e => setSize(e.target.videoWidth ? e.target.videoWidth + ' × ' + e.target.videoHeight : '')} />
-        {cameras.length > 1 && <video ref={secondary} autoPlay muted playsInline hidden={!second}
+        {cameras.length > 1 && <video style={{ clipPath: masked }} ref={secondary} autoPlay muted playsInline hidden={!second}
           className="absolute right-2 top-2 w-1/3 max-h-40 rounded-lg border border-slate-400 bg-black object-contain" />}
         {visibleFeed && <>
           <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap items-start justify-between gap-2 p-2">
@@ -606,7 +636,7 @@ function Camera({ group, venue, mode }) {
       <p aria-live="polite">{state}{visibleFeed && ' · ' + viewers + ' Watching'}</p>
       {state === 'Broadcasting' && <CameraHealth ends={session.current.ends} session={session.current} paused={paused} />}
       {state === 'Reconnecting' && <p role="status">Reconnecting And Rechecking Room Access.</p>}
-      {state === 'Private Preview' && <p className="text-sm text-sky-100">{portrait ? 'Portrait Requested' : 'Landscape Requested'} · Confirm The Actual View Above. Preview Ends In Five Minutes.</p>}
+      {state === 'Private Preview' && <p className="text-sm text-sky-100">{session.current.portrait ? 'Portrait Requested' : 'Landscape Requested'} · Confirm The Actual View Above. Preview Ends In Five Minutes.</p>}
       {state === 'Broadcasting' && paused && <div className="space-y-2">
         <p role="status">Privacy Pause · Viewers See Black. Unsent Video Was Discarded.</p>
         <label className="flex gap-2 items-start"><input className="w-5 h-5" type="checkbox" checked={consent}
@@ -621,6 +651,14 @@ function Camera({ group, venue, mode }) {
       {observeIdle && <p className="text-sm text-sky-100">Camera Status Updates Automatically While This Page Is Open.</p>}
       {error && <p role="alert">{error}</p>}
       {error.startsWith('Sign in') && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
+      {group && info?.host && !tv && !remote && <a href={'/hub/commander/home-games/' + encodeURIComponent(group) + '/manage?tab=members'}
+        target="_blank" rel="noopener noreferrer" className={button}>Manage Viewer Approvals</a>}
+      {group && !info && error === 'You do not have access to this camera action.' &&
+        <a className={button} href="/hub/commander/home-games">Request To Join With A Code</a>}
+      {group && info && <p className="text-sm">Silent Video Only. No Recording By Smarter.Poker. Viewers Could Capture Screens. Keep Hole Cards, Names And Addresses Out Of View.</p>}
+      {withdrawn && <p role="status">You Withdrew Consent For The Previous Broadcast. Tell The Host Before Any New Broadcast.</p>}
+      {group && info && !info.host && (state === 'Camera Live' || active) && (session.current.withdrawal || info.withdrawal) &&
+        <button disabled={withdrawing} className={key + ' !bg-red-900'} onClick={withdraw}>Withdraw Filming Consent</button>}
       {group && info && !info.host && !tv && <ViewerAlerts group={group} />}
       {idle && info?.host && !tv && !remote && <details>
         <summary className="cursor-pointer py-3 text-sky-100">Mounting And Backup Tips</summary>
@@ -633,9 +671,16 @@ function Camera({ group, venue, mode }) {
             {saver ? 'Data Saver On' : 'Data Saver Off'}
           </button>}
         {(state === 'Camera Off' || dedicated && state === 'Camera Live') && info.host && !tv && !remote && <>
-          <select className={key} aria-label="Camera Orientation" value={portrait ? 'portrait' : 'landscape'} onChange={e => setPortrait(e.target.value === 'portrait')}>
-            <option value="landscape">Landscape</option><option value="portrait">Portrait</option>
+          <select className={key} aria-label="Camera Orientation" value={orientation} onChange={e => setOrientation(e.target.value)}>
+            <option value="auto">Match Screen At Preview</option><option value="landscape">Landscape</option><option value="portrait">Portrait</option>
           </select>
+          <button className={key} aria-pressed={power} onClick={() => setPower(!power)}>
+            {power ? 'Low Power On' : 'Low Power Off'}
+          </button>
+          <button className={key} aria-pressed={mask} onClick={() => { setMask(!mask); if (!mask && !delay) setDelay(5); }}>
+            {mask ? 'Lower Half Hidden' : 'Hide Lower Half'}
+          </button>
+          {mask && <p className="text-sm">Both Cameras Hide The Lower Half Before Transmission. Requires At Least Five Seconds Of Delay. Check For Cards And Private Details Above The Mask.</p>}
           <select aria-label="Stop Camera After" className={key} value={minutes} onChange={e => setMinutes(Number(e.target.value))}>
             {[15, 30, 60, 120, 240, 480].map(n => <option key={n} value={n}>Stop After {n} Minutes</option>)}
           </select>
@@ -644,7 +689,7 @@ function Camera({ group, venue, mode }) {
             <option value="signed">All Signed-In Viewers</option><option value="members">Active Members And Managers</option>
           </select>}
           <select aria-label="Video Delay" className={key} value={delay} onChange={e => setDelay(Number(e.target.value))}>
-            <option value="0">No Video Delay</option>{[5, 15, 30].map(n => <option key={n} value={n}>{n} Second Delay</option>)}
+            <option disabled={mask} value="0">No Video Delay</option>{[5, 15, 30].map(n => <option key={n} value={n}>{n} Second Delay</option>)}
           </select>
           <select aria-label="Preferred Camera" className={key} value={front ? 'front' : 'rear'} onChange={e => setFront(e.target.value === 'front')}>
             <option value="rear">Rear Camera</option><option value="front">Front Camera</option>
@@ -667,6 +712,7 @@ function Camera({ group, venue, mode }) {
               Add {device.label || 'Camera ' + (i + 1)}
             </option>)}
           </select>}
+          {group && <p className="text-sm">The Camera Stops At The Time Limit Or When The Games In Progress End. Game Status Is Checked Every 15 Seconds.</p>}
           {delay > 0 && <p className="text-sm text-sky-100">Video Is Delayed {delay} Seconds. Floor Counts Stay Current. Stop Now Discards Unsent Video.</p>}
           <label className="flex gap-3 items-start">
             <input type="checkbox" className="mt-1 w-5 h-5 shrink-0" checked={consent} onChange={e => setConsent(e.target.checked)} />
@@ -690,8 +736,8 @@ function Camera({ group, venue, mode }) {
         }}>Copy Viewer Link</button>}
       </div>
       {visibleFeed && floor && <nav aria-label="Room Actions" className="flex flex-wrap gap-2">
-        {floor.join && <a className={button} href={floor.join} target="_blank" rel="noopener noreferrer">{group ? 'Join Game' : 'Join Waitlist'}</a>}
-        {floor.reserve && <a className={button} href={floor.reserve} target="_blank" rel="noopener noreferrer">Reserve Seat</a>}
+        {floor.join && <a className={button} href={floor.join} target="_blank" rel="noopener noreferrer">{group && floor.open > 0 ? 'Join Game' : 'Join Waitlist'}</a>}
+        {floor.open > 0 && floor.reserve && <a className={button} href={floor.reserve} target="_blank" rel="noopener noreferrer">Reserve Seat</a>}
         {floor.directions && <a className={button} href={floor.directions} target="_blank" rel="noopener noreferrer">Get Directions</a>}
       </nav>}
       {state === 'Broadcasting' && <p role="status">{feedback}</p>}

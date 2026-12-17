@@ -6,8 +6,9 @@ import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedu
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
+const PrivateAlbum=dynamic(()=>import('./PrivateAlbum'),{ssr:false});
 const GameDesk=dynamic(()=>import('./GameDesk'),{ssr:false});
-const titles = {tools:'Game Night Tools',photos:'Photos',planner:'Plan And Chat',post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
+const titles = {schedule:'Upcoming Games',live:'Live Now',planner:'Game Chat',post:'Community',photos:'Photos',people:'Members',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
@@ -124,10 +125,25 @@ function Community({groupId,userId,manage}) {
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
       {tab==='tools' && <GameDesk groupId={groupId} userId={userId}/>}
+      {tab==='live' && <>
+        <a href={'/room-live?group='+encodeURIComponent(groupId)}>Watch The Room</a>
+        {!games.some(g=>g.status==='in_progress') && <p>No Games In Progress</p>}
+        {games.filter(g=>g.status==='in_progress').map(g=><article key={g.id}><h3>{g.title}</h3>
+          <a href={'?lineupEvent='+encodeURIComponent(g.id)+'#lineup'}>Live Seating And Standby</a>
+        </article>)}
+      </>}
+      {tab==='about' && <>
+        <p>{data.private?'Private Home Game':'Listed Home Game'} · Community Access Is For Approved Members.</p>
+        <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
+        <button type="button" onClick={()=>setTab('tools')}>Introductions And Standings</button>
+        <a href="/hub/my-poker-nights">My Poker Nights</a>
+      </>}
       {tab==='photos' && <>
-        {!data.posts.some(p=>p.photo)&&<p>No Photos In Recent Posts</p>}
+        <PrivateAlbum groupId={groupId}/>
+        {!data.private && <>
+        {data.posts.some(p=>p.photo)&&<h3>Public Photos From Posts</h3>}
         {data.posts.filter(p=>p.photo).map(p=><article key={p.id}><img loading="lazy" src={p.photo} alt={'Game Night · '+p.author}/><p>{p.author} · {p.content}</p></article>)}
-        {!data.private&&<button type="button" onClick={()=>setTab('post')}>Share A Photo</button>}
+        </>}
       </>}
       {tab==='planner' && <HomePlanner groupId={groupId} initialGame={focusGame}/>}
       {tab==='schedule' && <>
@@ -145,6 +161,7 @@ function Community({groupId,userId,manage}) {
         </article>)}
       </>}
       {tab==='people' && <>
+        {!manage && <PrivateAlbum groupId={groupId} people/>}
         <label>Find A Member<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
         {!people.length && <p>No Matching Members</p>}
         {people.map((p,i)=><article key={p.id || i}>
@@ -188,7 +205,7 @@ function Community({groupId,userId,manage}) {
         </form>
         {data.posts.map(p=><article key={p.id}>
           <h3>{p.is_pinned?'Pinned · ':''}{p.author}</h3>
-          <p>{p.content}</p>{p.photo && <img loading="lazy" src={p.photo} alt="Game Night"/>}
+          <p>{p.content}</p>{!data.private && p.photo && <img loading="lazy" src={p.photo} alt="Game Night"/>}
           <nav>
             <button type="button" aria-pressed={p.liked} onClick={()=>act('like',{id:p.id,on:!p.liked})}>{p.liked?'Liked':'Like'} · {p.likes_count}</button>
             {data.staff && <button type="button" onClick={()=>act('pin',{id:p.id,on:!p.is_pinned})}>{p.is_pinned?'Unpin':'Pin'}</button>}

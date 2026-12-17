@@ -250,3 +250,15 @@ test('night mode is reachable from the host and member views and reuses the auth
   for(const action of ['hg_game_desk','<HomeGameLineup','<HomeAnnouncement','<HomePlanner','cancel_home_game','/api/commander/home-games/events/','visibilitychange'])assert.ok(desk.includes(action));
   assert.ok(read('pages/hub/commander/home-games/join.js').includes("p_action:'referral_code'"));
 });
+
+test('Game Night uses current event and server acknowledgement before counting approvals and inviting players',()=>{
+  const desk=read('src/components/home-games/GameDesk.jsx');
+  for(const expected of ["r.game_id!==game.id","r.status==='pending'&&r.response==='yes'&&!r.is_confirmed",
+    "action:'approve'","r?.id!==person.id","!r.is_confirmed","hg_continuity","<HomeTrust","listenToLineup(groupId",
+    "audience:'return'","draft.gameId??gameId","row.floor?.matchingLayouts"]) assert.ok(desk.includes(expected),expected);
+  assert.ok(!desk.includes("if(action==='commit')announce("),'Game Is On uses the deduplicated opt-in trigger');
+  const planner=read('src/components/home-games/HomePlanner.jsx');
+  assert.ok(planner.includes('listenToLineup(groupId')&&planner.includes('detach()'));
+  const trust=read('src/components/home-games/HomeTrust.jsx');
+  assert.ok(trust.includes("supabase.rpc('hg_trust'")&&trust.includes("data.left"));
+});

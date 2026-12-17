@@ -369,6 +369,7 @@ async function handler(req, res) {
                 }
                 const allowed = permitted[row.related_entity_id];
                 if (!allowed) { suppress(row, 'home_alert_ineligible'); continue; }
+                row.homeIntent = allowed.intent;
                 if (allowed.expires) {
                     row.homeDeadline = Date.parse(allowed.expires);
                     if (!Number.isFinite(row.homeDeadline) || row.homeDeadline <= Date.now()) {

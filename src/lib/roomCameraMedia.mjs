@@ -1,14 +1,14 @@
 // No audio or local persistence. Delay is applied before the publisher
 // hands a track to LiveKit. Never fall back to raw video on a buffer error.
-export function cameraConstraints({ device, front, saver, delay, portrait = false }) {
+export function cameraConstraints({ device, front, saver, delay, portrait = false, power = false }) {
   const small = saver || delay > 0;
-  const [wide, short] = small ? [640, 360] : [1280, 720];
+  const [wide, short] = power ? [480, 270] : small ? [640, 360] : [1280, 720];
   return {
     audio: false,
     video: {
       ...(device ? { deviceId: { exact: device } } : { facingMode: { ideal: front ? 'user' : 'environment' } }),
       width: { ideal: portrait ? short : wide }, height: { ideal: portrait ? wide : short },
-      frameRate: { ideal: small ? 12 : 24, max: small ? 15 : 30 },
+      frameRate: power ? { ideal: 8, max: 10 } : { ideal: small ? 12 : 24, max: small ? 15 : 30 },
     },
   };
 }
@@ -19,7 +19,7 @@ export function takeDueFrame(queue, now, lag) {
   return last;
 }
 
-export function bufferedCamera(input, seconds, onFailure) {
+export function bufferedCamera(input, seconds, onFailure, mask = false) {
   if (![5, 15, 30].includes(seconds) || !input?.videoWidth || !input?.videoHeight)
     throw new Error('Camera preview is not ready.');
   const capture = document.createElement('canvas');
@@ -82,6 +82,11 @@ export function bufferedCamera(input, seconds, onFailure) {
       if (!encoding && input.readyState >= 2) {
         encoding = true;
         encoder.drawImage(input, 0, 0, capture.width, capture.height);
+        if (mask) {
+          // Remove table pixels before compression, buffering or transport.
+          encoder.fillStyle = '#000';
+          encoder.fillRect(0, Math.floor(capture.height / 2), capture.width, Math.ceil(capture.height / 2));
+        }
         capture.toBlob(blob => {
           if (stopped) return;
           encoding = false;

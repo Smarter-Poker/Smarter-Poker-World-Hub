@@ -501,6 +501,10 @@ test('home game night filters combine with privacy-scoped enrichment on every pa
   rows[100].amenities=['food','social','byob','invite'];
   assert.equal(browseGames(rows,details,{...prefs,amenity:'byob',style:'social',invite:true},100).length,1);
   assert.equal(browseGames(rows,details,{...prefs,amenity:'byob',style:'competitive'},100).length,0);
+  assert.equal(browseGames(rows,details,{...prefs,inviteOnly:true},100).length,0);
+  rows[100].amenities=['pets_present','multiple_tvs','invite_only','casual'];
+  assert.equal(browseGames(rows,details,{...prefs,style:'casual',inviteOnly:true,amenity:'pets_present'},100).length,1);
+  assert.equal(browseGames(rows,details,{...prefs,amenity:'pets'},100).length,0);
   rows[100].amenities=['food']; rows[100].confirmed=true; rows[100].welcoming=true;
   assert.equal(browseGames(rows,details,{...prefs,amenity:'food',confirmed:true,welcoming:true},100).length,1);
   const games = browseGames(rows, details, prefs, 100);

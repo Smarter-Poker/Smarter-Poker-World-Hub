@@ -14,6 +14,18 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
+import {cameraHealth} from '../../../src/lib/home-games/cameraHealth.mjs';
+
+async function streamMetrics(){
+  const clean=v=>(v||'').replace(/\\n|\\r|[\r\n]/g,'').trim();
+  const url=clean(process.env.NEXT_PUBLIC_LIVEKIT_URL);
+  const key=clean(process.env.LIVEKIT_API_KEY);
+  const secret=clean(process.env.LIVEKIT_API_SECRET);
+  if(!url.startsWith('wss://')||!key||!secret)throw new Error('Camera Service Unavailable');
+  const {RoomServiceClient}=await import('livekit-server-sdk');
+  return cameraHealth(new RoomServiceClient(url.replace(/^wss:/,'https:'),key,secret));
+}
+
 async function authorize(req, res, url, anonKey, srKey) {
   // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
   if (req.method === 'GET' && authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret')) return true;
@@ -68,7 +80,14 @@ async function handler(req, res) {
       }
       const result = await adm.rpc('hg_desk_ops');
       if (result.error) throw result.error;
-      return res.status(200).json({ success: true, home: result.data });
+      const quality=await adm.rpc('hg_read_quality');
+      let timer;
+      const streams=await Promise.race([
+        streamMetrics().catch(()=>null),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
+      ]).finally(()=>clearTimeout(timer));
+      res.setHeader('Cache-Control','private, no-store');
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...streams} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

@@ -6,8 +6,10 @@ export function RecentWorldCards({ cards, onOrbSelect, upcoming }) {
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
             {upcoming && <a className={styles.upcoming} href="/hub/my-poker-nights">
                 <strong>{upcoming.queue==='offered' ? 'Seat Offer' : 'My Poker Nights'}</strong>
+                <span title={upcoming.title}>{upcoming.title || upcoming.name}</span>
                 <span>{upcoming.status==='in_progress'?'Live':upcoming.scheduled_date?.slice(5)+' · '+upcoming.start_time?.slice(0,5)}
-                    {upcoming.spot && ' · Seat '+upcoming.spot.seat}</span>
+                    {upcoming.spot && ' · Table '+upcoming.spot.table+' · Seat '+upcoming.spot.seat}</span>
+                <span>{upcoming.game_type?.toUpperCase()} {upcoming.stakes} · {upcoming.coming} Coming · {upcoming.friends} Friends</span>
             </a>}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">Recently Visited</h2>
             <ol className={styles.recentCards}>

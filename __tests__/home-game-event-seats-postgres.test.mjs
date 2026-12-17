@@ -253,6 +253,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
       ALTER TABLE commander_home_games ADD COLUMN end_time time;`);
     apply(join(root,'supabase/migrations/20261217021100_home_game_physical_layout.sql'));
     apply(join(root,'supabase/migrations/20261217021101_home_game_my_nights.sql'));
+    apply(join(root,'supabase/migrations/20261217031100_home_game_floor.sql'));
     const players=query("SELECT DISTINCT user_id FROM commander_home_members WHERE status='approved' AND user_id IS NOT NULL ORDER BY user_id").split('\n');
     const table=query("SELECT id FROM commander_home_game_tables WHERE is_default");
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
@@ -299,8 +300,9 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     const layout={table,shape:'round',dealer:1,accessible:[2]};
     assert.throws(()=>action(a,'layout',layout),/HOST_ONLY/);
     assert.throws(()=>action(owner,'layout',{...layout,accessible:[3]}),/INVALID_LAYOUT/);
-    action(owner,'layout',layout);
-    assert.deepEqual(game(a).tables[0].layout,{shape:'round',dealer:1,accessible:[2]});
+    assert.throws(()=>action(owner,'layout',{...layout,rotation:45}),/INVALID_LAYOUT/);
+    action(owner,'layout',{...layout,rotation:90});
+    assert.deepEqual(game(a).tables[0].layout,{shape:'round',dealer:1,rotation:90,accessible:[2]});
     action(a,'placement',{friends:true,accessible:true});
     assert.deepEqual(JSON.parse(read(a)).placement,{friends:true,accessible:true});
     assert.equal(JSON.parse(read(b)).placement,null);
@@ -516,6 +518,73 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     assert.equal(nights(m4)[0].playing,2);
     assert.equal(query(`SELECT count(*) FROM commander_home_seats WHERE user_id='${m4}' AND status='seated'`),'1');
     assert.throws(()=>action(owner,'cmd_admit',{offer:held.offer}),/OFFER_UNAVAILABLE/);
+    const extra='dddddddd-aaaa-4111-8111-111111111111';
+    query(`INSERT INTO commander_home_games(id,group_id,status,scheduled_date,start_time,max_players,host_id,format)
+        VALUES('${extra}','${group}','scheduled',current_date+5,'20:00',5,'${owner}','cash')`);
+    const extraId=query(`SELECT id FROM commander_home_game_tables WHERE game_id='${extra}'`);
+    const floor=(id,op,args={})=>JSON.parse(caller(id,`SELECT hg_lineup_action('${extra}','${op}','${JSON.stringify(args)}')`));
+    const scene=id=>JSON.parse(read(id)).events.find(e=>e.id===extra);
+    floor(m1,'yes');floor(m2,'yes');
+    const members=scene(owner).unassigned.map(s=>s.member);
+    assert.equal(members.length,2);
+    assert.equal(scene(m1).unassigned,null);
+    assert.throws(()=>floor(m1,'draw_seats',{members}),/HOST_ONLY/);
+    assert.throws(()=>floor(owner,'draw_seats',{members:members.slice(1)}),/SEAT_CHANGED/);
+    assert.equal(scene(owner).tables[0].seats.length,0);
+    assert.equal(floor(owner,'draw_seats',{members}).assigned,2);
+    assert.equal(scene(owner).tables[0].seats.length,2);
+    assert.equal(scene(owner).unassigned.length,0);
+    assert.throws(()=>floor(owner,'draw_seats',{members}),/SEAT_CHANGED/);
+    const current=scene(m1).tables[0].seats.find(s=>s.mine);
+    floor(m1,'cmd_eta',{reservation:current.mine,minutes:15});
+    assert.equal(scene(m2).tables[0].seats.find(s=>s.seat===current.seat).onWay,true);
+    floor(m3,'yes');
+    const member=scene(owner).unassigned[0].member;
+    query(`UPDATE commander_home_game_tables SET status='running' WHERE id='${extraId}'`);
+    const free=[1,2,3,4,5].filter(n=>!scene(m3).tables[0].seats.some(s=>s.seat===n));
+    assert.throws(()=>floor(m1,'seat_player',{member,table:extraId,seat:free[0]}),/HOST_ONLY/);
+    floor(owner,'seat_player',{member,table:extraId,seat:free[0]});
+    const reserved=scene(m3).tables[0].seats.find(s=>s.mine);
+    assert.equal(reserved.status,'seated');
+    assert.ok(reserved.arrival);
+    assert.throws(()=>floor(owner,'seat_player',{member,table:extraId,seat:free[1]}),/SEAT_CHANGED/);
+    assert.throws(()=>floor(m1,'move',{reservation:reserved.mine,table:extraId,seat:free[1]}),/HOST_ONLY/);
+    floor(owner,'move',{reservation:reserved.mine,table:extraId,seat:free[1]});
+    assert.equal(scene(m3).tables[0].seats.find(s=>s.mine).seat,free[1]);
+    assert.equal(query(`SELECT seat_number FROM commander_home_seats WHERE reservation_id='${reserved.mine}'`),String(free[1]));
+    assert.equal(query(`SELECT seat_number FROM commander_home_rsvps WHERE game_id='${extra}' AND user_id='${m3}'`),String(free[1]));
+    assert.equal(nights(m3,true)[0].host_id,owner);
+    assert.equal(nights(m3).find(e=>e.id===extra).coming,3);
+    query("ALTER TABLE commander_home_members ADD COLUMN role text DEFAULT 'member',ADD COLUMN joined_at timestamptz DEFAULT now()");
+    apply(join(root,'supabase/migrations/20261217031110_home_game_private_album.sql'));
+    const album=(user,op='list',args={},gid=group)=>JSON.parse(query(
+      `SET ROLE service_role; SELECT hg_album('${gid}','${user}','${op}','${JSON.stringify(args)}')`));
+    assert.throws(()=>caller(m1,`SELECT hg_album('${group}','${owner}','list')`),/permission denied/);
+    assert.throws(()=>caller(m1,'SELECT * FROM hg_album_items'),/permission denied/);
+    assert.throws(()=>album(stranger),/MEMBERS_ONLY/);
+    const shot={album:'Night',caption:'Felt',consent:true,id:seat,jpeg:'/9j/2Q=='};
+    assert.throws(()=>album(m1,'upload',{...shot,consent:false}),/INVALID_UPLOAD/);
+    assert.throws(()=>album(m1,'upload',{...shot,jpeg:'PHN2Zz4='}),/check constraint/);
+    album(m1,'upload',shot);album(m1,'upload',shot);
+    assert.equal(album(m2).photos.length,1);
+    assert.equal(album(m2).photos[0].jpeg,undefined);
+    assert.equal(album(m2).photos[0].remove,false);
+    assert.equal(album(m2,'read',{id:seat}).jpeg,shot.jpeg);
+    assert.throws(()=>album(m2,'read',{id:seat},extra),/MEMBERS_ONLY/);
+    assert.throws(()=>album(m2,'remove',{id:seat}),/ITEM_UNAVAILABLE/);
+    assert.equal(album(m2).anniversaries.length,0);
+    album(m1,'anniversary',{enabled:true});
+    assert.match(album(m2).anniversaries[0].date,/^\d{2}-\d{2}$/);
+    query(`UPDATE commander_home_members SET status='banned' WHERE user_id='${m1}' AND group_id='${group}'`);
+    assert.throws(()=>album(m1,'read',{id:seat}),/MEMBERS_ONLY/);
+    assert.throws(()=>album(m2,'read',{id:seat}),/ITEM_UNAVAILABLE/);
+    query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${m1}' AND group_id='${group}'`);
+    assert.equal(album(m1).share,false);
+    query(`UPDATE commander_home_groups SET is_active=false WHERE id='${group}'`);
+    assert.throws(()=>album(m2,'read',{id:seat}),/MEMBERS_ONLY/);
+    query(`UPDATE commander_home_groups SET is_active=true WHERE id='${group}'`);
+    album(m1,'remove',{id:seat});
+    assert.equal(album(m2).photos.length,0);
     // Fifty independent groups, each with twenty distinct physical seats.
     // Each client writes through both authenticated claim and projection.
     query(`INSERT INTO commander_home_groups(id,owner_id,is_private,is_active,name)
@@ -570,4 +639,58 @@ test('seat commands remain connected to the authenticated ticket and host contro
     assert.ok(sql.includes("'"+mode+"'"));
   }
   assert.ok(controls.includes('&mode=tv'));
+});
+
+test('member album enforces session ownership and strips original photo metadata',async()=>{
+  const {createRequire}=await import('node:module');
+  const require=createRequire(join(root,'package.json'));
+  const ts=require('typescript');
+  const sharp=require('sharp');
+  const {serviceRoleKeyDoubleFor}=await import('./helpers/service-role-key-double.mjs');
+  const validation=await import('../src/lib/security/uploadValidation.mjs');
+  const code=ts.transpileModule(readFileSync(join(root,'pages/api/home-games/album.js'),'utf8'),{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}
+  }).outputText;
+  let allowed=true;
+  const calls=[];
+  const rpc=async(name,input)=>{
+    assert.equal(name,'hg_album');
+    calls.push(input);
+    return allowed ? {data:{ok:true}} : {error:{message:'MEMBERS_ONLY'}};
+  };
+  const mocks={
+    '../../../src/lib/serverAuth':{getServerUserWithFallback:async()=>({user:{id:pending}})},
+    '../../../src/lib/supabaseServerClient':{createClient:()=>({rpc})},
+    '../../../src/lib/server/serviceRoleKey':serviceRoleKeyDoubleFor(()=>({})),
+    '../../../src/lib/apiRateLimit':{applyRateLimit:()=>true,LIMITS:{}},
+    '../../../src/lib/security/uploadValidation.mjs':validation,sharp
+  };
+  const api={};
+  new Function('require','exports',code)(key=>mocks[key],api);
+  const request=async(body,headers={authorization:'Bearer fixture'})=>{
+    const res={setHeader(k,v){this[k]=v;},status(n){this.code=n;return this;},json(data){this.data=data;}};
+    await api.default({method:'POST',body:{group,actor:owner,...body},headers},res);
+    assert.equal(res['Cache-Control'],'private, no-store');
+    return res.code;
+  };
+  assert.equal(await request({action:'list'},{}),401);
+  const input=await sharp({create:{width:1400,height:700,channels:3,background:'#125092'}})
+    .withExif({IFD0:{ImageDescription:'Private Marker'}}).jpeg().toBuffer();
+  assert.ok((await sharp(input).metadata()).exif);
+  const upload={action:'upload',id:owner,album:'Test',caption:'Felt',consent:true,image:input.toString('base64')};
+  assert.equal(await request({...upload,consent:false}),400);
+  assert.equal(await request({...upload,image:'data:image/svg+xml;base64,PHN2Zz4='}),422);
+  assert.equal(await request(upload),200);
+  const saved=calls.at(-1);
+  assert.equal(saved.p_actor,pending);
+  assert.equal(saved.p_action,'upload');
+  assert.equal(saved.p_data.image,undefined);
+  const metadata=await sharp(Buffer.from(saved.p_data.jpeg,'base64')).metadata();
+  assert.equal(metadata.exif,undefined);
+  assert.equal(metadata.width,960);
+  assert.equal(metadata.format,'jpeg');
+  allowed=false;
+  assert.equal(await request(upload),403);
+  assert.equal(calls.at(-1).p_action,'inspect');
+  assert.equal(await request({action:'read',id:owner}),403);
 });

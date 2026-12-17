@@ -14,11 +14,13 @@ const filters={
   'Tonight':e=>e.status==='in_progress' || e.scheduled_date===getLocalDateKey(e.zone),
   'My Seats':e=>e.spot || e.my_rsvp==='yes',
   'Waiting Lists':e=>e.queue || e.my_rsvp==='waitlist',
+  'Friends Tonight':e=>e.friends>0 && (e.status==='in_progress' || e.scheduled_date===getLocalDateKey(e.zone)),
   'Friends Playing':e=>e.friends>0,
   'Past':e=>e.past,
 };
 
 function Schedule({userId}) {
+  const [focus,open]=useState(null);
   const [tab,choose]=useState('Upcoming');
   const [preferences,select]=useState('');
   const {events,rooms,error,refresh}=usePokerNights(userId);
@@ -30,21 +32,39 @@ function Schedule({userId}) {
   const tabs=Object.fromEntries(Object.entries(filters).map(([label,check])=>
     [label,(label==='Past'?events:upcoming).filter(check)]));
   const items=tabs[tab];
+  const next=upcoming.find(e=>e.my_rsvp==='yes' || e.spot)||upcoming.find(e=>e.queue==='offered');
   const offers=upcoming.filter(e=>e.queue==='offered');
   const groups=events.map(e=>({id:e.group_id,club_code:e.club_code}));
   return <>
+    {next && <article className={styles.featured}>
+      <strong>{next.queue==='offered'?'Your Seat Offer':next.status==='in_progress'?'Playing Now':next.scheduled_date===getLocalDateKey(next.zone)?'You’re Playing Tonight':'Your Next Game'}</strong>
+      <h2>{next.title}</h2>
+      <p>{next.name} · {next.scheduled_date} · {next.start_time?.slice(0,5)} {next.zone}</p>
+      <p>{next.game_type?.toUpperCase()} {next.stakes} · {next.coming} Coming · {next.friends} {next.friends===1?'Friend':'Friends'} At The Tables</p>
+      {next.spot && <p>Table {next.spot.table} · Seat {next.spot.seat}</p>}
+      <div className={styles.groups}>
+        <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'table'});}}>View Table</button>
+        <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'map'});}}>Get Directions</button>
+        {next.spot?.status==='reserved' && !next.arrived && <button onClick={()=>{choose('Upcoming');open({id:next.id,action:'eta'});}}>I’m On My Way</button>}
+        {next.host_id && next.host_id!==userId && <a href={'/hub/messenger?recipientId='+encodeURIComponent(next.host_id)+'&recipientName=Host'}>Message Host</a>}
+      </div>
+    </article>}
     {offers.length>0 && <button onClick={()=>choose('Waiting Lists')}>Review Seat Offers · {offers.length}</button>}
     <nav aria-label="My Games" className={styles.row}>
       {Object.keys(filters).map(label=><button key={label} aria-pressed={tab===label}
-        onClick={()=>choose(label)}>{label} · {tabs[label].length}</button>)}
+        onClick={()=>{open(null);choose(label);}}>{label} · {tabs[label].length}</button>)}
       <button onClick={refresh}>Refresh Schedule</button>
     </nav>
     {pending.length>0 && <section><h2>Pending Join Requests</h2>
       {pending.map(g=><p key={g.id}>{g.name} · Awaiting Host Approval</p>)}</section>}
     {!items.length ? <p role="status">No Games In This View.</p> :
       tab==='Past' ? items.map(e=><article key={e.id}><strong>{e.title} · {e.name}</strong><p>{e.scheduled_date} · {e.arrived?'Checked In':'RSVP Sent'}</p></article>) :
-      <PlayerSchedule key={tab} events={items} groups={groups} userId={userId} dashboard />}
+      <PlayerSchedule key={tab} events={items} focus={focus} groups={groups} userId={userId} dashboard />}
     {approved.length>0 && <section>
+      <h2>My Home Games</h2>
+      <div className={styles.groups}>
+        {approved.map(g=><a key={g.id} href={g.code?'/home-game/'+encodeURIComponent(g.code):'/hub/commander/home-games/'+encodeURIComponent(g.id)}>{g.name}</a>)}
+      </div>
       <h2>Availability And Game Alerts</h2>
       <select aria-label="Choose A Home Game" className={styles.roomSelect} value={preferences}
         onChange={e=>select(e.target.value)}>

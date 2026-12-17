@@ -1635,6 +1635,54 @@
       "installedName": "home_game_desk_api"
     },
     {
+      "path": "supabase/migrations/20261217031000_home_game_match_actions.sql",
+      "sha256": "d1959bd11261cb3a20f4d1e46549c8b3966c6b38726e30f6e52de696a9932315",
+      "installedVersion": "20261217023549",
+      "installedName": "home_game_match_actions"
+    },
+    {
+      "path": "supabase/migrations/20261217031100_home_game_floor.sql",
+      "sha256": "9202e950004c645b2a1a733cecbe54b7e3b47eedb6c884bd70ad1757b7d885e2",
+      "installedVersion": "20261217023555",
+      "installedName": "home_game_floor"
+    },
+    {
+      "path": "supabase/migrations/20261217031110_home_game_private_album.sql",
+      "sha256": "feca4597106a3ea83d030fd6fcf72dc6a1fde121fafb4c40672e627ef4d30d11",
+      "installedVersion": "20261217023559",
+      "installedName": "home_game_private_album"
+    },
+    {
+      "path": "supabase/migrations/20261217031201_home_game_expectations.sql",
+      "sha256": "7ea1d2c80b5e1820b88dbef0f68ef7d913c399bbfa10af73fb8be8b5fd079413",
+      "installedVersion": "20261217023603",
+      "installedName": "home_game_expectations"
+    },
+    {
+      "path": "supabase/migrations/20261217031300_home_game_admissions.sql",
+      "sha256": "802bcdfd7ae0e5ed4d12d1fc7d4b9cc58010d48ab5a67fff2c6901049df800bb",
+      "installedVersion": "20261217023607",
+      "installedName": "home_game_admissions"
+    },
+    {
+      "path": "supabase/migrations/20261217031301_home_game_trust.sql",
+      "sha256": "3c269a59ce9a6ed64c23283295d54eb8502bbe34d69ee8f4434b5a5c09851c9a",
+      "installedVersion": "20261217023636",
+      "installedName": "home_game_trust"
+    },
+    {
+      "path": "supabase/migrations/20261217031303_home_game_quality.sql",
+      "sha256": "2812b7e9ae2c5f1c544776f8978b242b1396793ec4f82b71f7c37eea24aa2f36",
+      "installedVersion": "20261217023649",
+      "installedName": "home_game_quality"
+    },
+    {
+      "path": "supabase/migrations/20261217031302_home_game_continuity.sql",
+      "sha256": "485ab7af645e50c1159c7f2ebc7ad4ccce10278cdf60f2c42c817b49dcd0a461",
+      "installedVersion": "20261217023711",
+      "installedName": "home_game_continuity"
+    },
+    {
       "path": "supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql",
       "sha256": "2cf81c31977d9c7cbbac329638fcd6e51350df0149b27f3d45e6977e0e22b49b",
       "installedVersion": "20261217020356",

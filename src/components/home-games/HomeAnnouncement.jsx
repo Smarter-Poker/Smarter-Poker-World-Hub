@@ -5,6 +5,7 @@ import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { supabase } from '../../lib/supabase';
 import { AlertDialog, AlertSwitch, alertControl, audiences } from './HomeAlertPreferences';
 import styles from './HomeAlertPreferences.module.css';
+import { Invitations } from './HomeMatchControls';
 import { smartCall } from './HomeSmartFill';
 import { composeText, personalText, sendAnnouncement } from './sendAnnouncement.mjs';
 
@@ -13,7 +14,7 @@ export default function HomeAnnouncement({ groupId, onClose, initialMessage='', 
   const [audience, setAudience] = useState(initialAudience);
   const [limit,setLimit]=useState('8');
   const [preview,setPreview]=useState(null);
-  const smart=audience==='smart';
+  const smart=audience==='smart'||audience==='return';
   const [tag,setTag]=useState('');
   const [message, setMessage] = useState(initialMessage);
   const [push, setPush] = useState(true);
@@ -25,7 +26,7 @@ export default function HomeAnnouncement({ groupId, onClose, initialMessage='', 
   const targeted = !['members','followers','both'].includes(audience);
   const game = events?.find(event => event.id===gameId);
   const tableRequired = audience==='table';
-  const draft={game:gameId,push,message:message.trim(),limit:Number(limit)};
+  const draft={audience,game:gameId,push,message:message.trim(),limit:Number(limit)};
   const draftId=JSON.stringify([groupId,draft]);
   const review=smart && preview?.draftId===draftId ? preview : null;
   const ready = (!smart || (Number.isInteger(draft.limit) && draft.limit>=1 && draft.limit<=50)) &&
@@ -102,6 +103,7 @@ export default function HomeAnnouncement({ groupId, onClose, initialMessage='', 
           setMessage(current=>current || 'Seats Are Available. Open The Lineup To RSVP And Choose A Seat.');
         }}>Fill The Table</button>
         {smart && <>
+          {audience==='return' && <small>Only Matched Players Who Checked In At The Last Completed Game.</small>}
           <small>Standby Players First, Then Opted-In Regulars. We Check Open Seats, The Waitlist, Availability And Game Preferences. Recent Seat Invitations Are Excluded For 12 Hours.</small>
           <label>Maximum Invitations
             <input type="number" min="1" max="50" value={limit} onChange={e=>setLimit(e.target.value)}/>
@@ -124,6 +126,7 @@ export default function HomeAnnouncement({ groupId, onClose, initialMessage='', 
             </select>
           </label>}
         </>)}
+        {smart && game && <Invitations key={gameId} groupId={groupId} game={gameId} review={review}/>}
         <label>Announcement
           <textarea className="w-full" value={message} onChange={e => setMessage(e.target.value)}
             maxLength={2000} placeholder="Share A Game Update..." />
@@ -135,7 +138,7 @@ export default function HomeAnnouncement({ groupId, onClose, initialMessage='', 
           <p>{review.game} · {review.format || 'Cash'} · {review.stakes || 'No Stakes Listed'}</p>
           {review.players.length ? <>
             <div className={styles.preview}>
-              {review.players.map((p,i)=><p key={i}>{p.name} · {p.suffix} · {p.standby?'Standby':'Regular'}</p>)}
+              {review.players.map((p,i)=><p key={i}>{p.name} · {p.suffix} · {p.standby?'Standby':'Regular'}{p.visits?' · '+p.visits+' Prior Check-Ins On This Weekday':''}</p>)}
             </div>
             <small>{review.devices} With Push Enabled And An Active Device. Account Limits Still Apply. Everyone Listed Gets An In-App Invitation.</small>
             <button type="button" onClick={()=>setPreview(null)}>Edit Or Refresh Preview</button>

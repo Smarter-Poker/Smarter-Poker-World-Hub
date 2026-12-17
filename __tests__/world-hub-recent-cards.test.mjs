@@ -65,9 +65,9 @@ test('a committed night has a reserved home rail slot without replacing the four
     const slot=upcoming=>React.createElement(RecentWorldCards,{cards,upcoming});
     const renderer=TestRenderer.create(slot(null));
     assert.equal(renderer.root.findAllByType('a').length,0);
-    renderer.update(slot({scheduled_date:'2027-01-02',start_time:'21:00:00',spot:{seat:5}}));
+    renderer.update(slot({scheduled_date:'2027-01-02',start_time:'21:00:00',spot:{seat:5,table:1}}));
     assert.equal(renderer.root.findByType('a').props.href,'/hub/my-poker-nights');
-    assert.match(renderer.root.findByType('span').children.join(''),/Seat 5/);
+    assert.match(renderer.root.findAllByType('span').map(s=>s.children.join('')).join(' '),/Table 1 · Seat 5/);
     assert.equal(renderer.root.findAllByType('button').length,4);
     renderer.update(slot({queue:'offered'}));
     assert.equal(renderer.root.findByType('strong').children.join(''),'Seat Offer');

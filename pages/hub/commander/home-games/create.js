@@ -36,6 +36,10 @@ import {
 // CreateGameForm is only rendered at Step 4 (after group creation succeeds),
 // so lazy loading is semantically correct with zero UX impact.
 import dynamic from 'next/dynamic';
+const HomeSetupInvite = dynamic(
+  () => import('../../../../src/components/home-games/HomeSetupInvite'),
+  { ssr: false }
+);
 const CreateGameForm = dynamic(
   () => import('../../../../src/components/commander/home-games/CreateGameForm'),
   { ssr: false }
@@ -231,6 +235,7 @@ function SetupWizard({owner}) {
     approximate_lat: null,
     approximate_lng: null,
     recurring: false,
+    first_date: '',
     schedule_days: [],
     start_time: '19:00',
     end_time: '',
@@ -315,7 +320,7 @@ function SetupWizard({owner}) {
       {formData.cover_photo_url && <img className="w-full h-32 rounded-lg object-cover" src={formData.cover_photo_url} alt="Group Cover"/>}
       {formData.profile_photo_url && <img className="w-16 h-16 rounded-full object-cover" src={formData.profile_photo_url} alt="Group Logo"/>}
       <p>{formData.name || 'Your Group Name'} · {formData.city} {formData.state}</p>
-      <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':'Open Membership'}</p>
+      <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':formData.visibility==='public'?'Open Membership':'Private Invitation Required'}</p>
       {formData.visibility==='public' ? <>
         <p>{previewTable?.game_type?.toUpperCase()} · {previewTable?.stakes==='Custom'?previewTable.custom_stakes:previewTable?.stakes} · {formData.max_players} Players</p>
         {formData.recurring && <p>{getScheduleSummary()}</p>}
@@ -678,6 +683,7 @@ function SetupWizard({owner}) {
       if (typeof data?.group?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.group.id)) {
         submissionTokenRef.current = makeToken();
         setCreatedGroup(data.group);
+        if (formData.first_date) setShowFirstGameForm(true);
         storeSetup('clear');
 
         // The commander-groups API auto-creates the linked social_pages
@@ -934,65 +940,28 @@ function SetupWizard({owner}) {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-white mb-2">Visibility</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => updateField('visibility', 'private')}
-                      className={`p-4 rounded-lg border text-left transition-colors ${
-                        formData.visibility === 'private'
-                          ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-                          : 'border-[#445E77] hover:bg-[#132240]'
-                      }`}
-                    >
-                      <Lock
-                        className={`w-5 h-5 mb-2 ${formData.visibility === 'private' ? 'text-[#22D3EE]' : 'text-[#9FB3C8]'}`}
-                      />
-                      <p className="font-medium text-white">Private</p>
-                      <p className="text-sm text-[#9FB3C8]">Invite Only</p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateField('visibility', 'public')}
-                      className={`p-4 rounded-lg border text-left transition-colors ${
-                        formData.visibility === 'public'
-                          ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-                          : 'border-[#445E77] hover:bg-[#132240]'
-                      }`}
-                    >
-                      <Globe
-                        className={`w-5 h-5 mb-2 ${formData.visibility === 'public' ? 'text-[#22D3EE]' : 'text-[#9FB3C8]'}`}
-                      />
-                      <p className="font-medium text-white">Public</p>
-                      <p className="text-sm text-[#9FB3C8]">Anyone Can Find</p>
-                    </button>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">Who Can Join?</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      ['private',true,'Completely Private','Unlisted. Review Every Request, Including Invitations.'],
+                      ['private',false,'Invitation Only','A Private Invitation Can Grant Access. Share Links Still Need Approval.'],
+                      ['public',true,'Public With Approval','Players Can Find Your Game And Request Access.'],
+                      ['public',false,'Public And Open','Players Can Find And Join Your Game.'],
+                    ].map(([visibility,approval,title,copy])=>{
+                      const selected=formData.visibility===visibility && formData.requires_approval===approval;
+                      const Icon=visibility==='private'?Lock:Globe;
+                      return <button type="button" key={title} aria-pressed={selected}
+                        onClick={()=>setFormData(old=>({...old,visibility,requires_approval:approval}))}
+                        className={'rounded-lg p-3 text-left border '+(selected?'border-[#9ACCF4] bg-[#163661]':'border-[#445E77] bg-[#0D192E]')}>
+                        <Icon className="mb-1 w-4 h-4"/>
+                        <strong>{selected?'✓ ':''}{title}</strong>
+                        <p className="mt-1 text-sm text-[#BDD0E2]">{copy}</p>
+                      </button>;
+                    })}
                   </div>
-                </div>
-
-                {formData.visibility === 'public' && (
-                  <div className="flex items-center justify-between p-4 bg-[#0D192E] rounded-lg">
-                    <div>
-                      <p className="font-medium text-white">Require Approval</p>
-                      <p className="text-sm text-[#9FB3C8]">
-                        Review Join Requests Before Accepting
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => updateField('requires_approval', !formData.requires_approval)}
-                      className={`w-12 h-6 rounded-full transition-colors ${
-                        formData.requires_approval ? 'bg-[#22D3EE]' : 'bg-[#445E77]'
-                      }`}
-                    >
-                      <div
-                        className={`w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                          formData.requires_approval ? 'translate-x-6' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                )}
+                  <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
+                </fieldset>
               </div>
 
               <button
@@ -1366,6 +1335,11 @@ function SetupWizard({owner}) {
                   </button>
                 </div>
 
+                <label className="block text-sm">First Game Date (Optional)
+                  <input type="date" value={formData.first_date} onChange={e=>updateField('first_date',e.target.value)}
+                    className="cmd-input w-full h-12 mt-1 px-4"/>
+                </label>
+                <p className="text-sm text-[#BDD0E2]">For Occasional Games, Leave Recurring Off. Review And Publish Your First Date After Creating The Group.</p>
                 {formData.recurring && (
                   <div className="space-y-4">
                     <div>
@@ -1900,6 +1874,7 @@ function SetupWizard({owner}) {
                 </p>
               </div>
 
+              <HomeSetupInvite group={createdGroup}/>
               {tournamentPublication && (
                 <div className="cmd-panel p-5 space-y-3" role="status" aria-live="polite">
                   <h3 className="font-semibold text-white">Tournament Publication</h3>
@@ -2055,6 +2030,7 @@ function SetupWizard({owner}) {
                   groupId={createdGroup.id}
                   isLoading={eventSubmitting}
                   initialData={{
+                    event_date:formData.first_date || '',
                     // Title: seed with group name so user just appends a label like "Night 1"
                     title: createdGroup?.name || formData.name || '',
                     // Game type: pass-through. 'tournament' isn't in CreateGameForm's

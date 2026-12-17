@@ -230,3 +230,13 @@ test('Home Game dispatch validates the original notification, consent and seat d
         } else assert.equal(f.row.status,'skipped');
     }
 });
+
+test('dispatch delivers specific Home Game action URLs from the authenticated gate',async()=>{
+    const f=dispatchFixture({quiet:false});
+    const base='/hub/home-games/group?lineupEvent='+USER;
+    Object.assign(f.row,{event:'home_game_reminder',related_entity_id:WEB,created_at:new Date().toISOString(),url:base+'#lineup'});
+    f.state.alerts={data:{[WEB]:{intent:'confirmed'}}};
+    assert.equal((await f.run()).code,200);
+    assert.equal(f.state.sends.length,1);
+    assert.deepEqual(f.state.sends[0].data.actionUrls,{view:base+'#lineup',calendar:base+'&rsvpAction=calendar#lineup'});
+});
