@@ -83,6 +83,10 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit B2
+import { BOUNTY_MODEL_LINE, bountyReferenceRows, solveBountySpot, toNumber as bountyToNumber } from '../poker/tools/bounty-calculator.mjs';
+import { THREE_BET_MODEL_LINE, THREE_BET_RULE_TEXT, solveThreeBetSpot, threeBetBenchmarkRows } from '../poker/tools/3bet-calculator.mjs';
+import { ISO_MODEL_LINE, ISO_RULE_TEXT, isoMarkdownTableLines, isoSizing } from '../poker/tools/iso-calculator.mjs';
 
 // calculator-audit A1
 import { PAYOUT_CURVE_NAME, PAYOUT_MODEL_LINE, buildPayoutStructure, formatPayoutBubbleFactor, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
@@ -2304,23 +2308,28 @@ export function renderPushFoldCalculatorMarkdown({ stackBb = 10, position = 'BTN
 /**
  * Format PKO & Mystery Bounty Chip Equity Calculator (/tools/bounty-calculator) as clean structured Markdown
  */
-export function renderBountyCalculatorMarkdown({
-  bountyDollars = 50,
-  startingBuyInPool = 50,
-  startingStack = 10000,
-  potChips = 15000,
-  callChips = 10000,
-} = {}) {
-  const safeBounty = Math.max(1, Number(bountyDollars) || 50);
-  const safePool = Math.max(1, Number(startingBuyInPool) || 50);
-  const safeStartStack = Math.max(100, Number(startingStack) || 10000);
-  const safePot = Math.max(100, Number(potChips) || 15000);
-  const safeCall = Math.max(100, Number(callChips) || 10000);
-
-  // In a standard 50/50 PKO, 1 starting knockout = 25% of starting buy-in prize pool = 33.3% of starting stack
-  const bountyChipValue = Math.round((safeBounty / safePool) * (safeStartStack / 3));
-  const stdReqEquity = ((safeCall / (safePot + safeCall)) * 100).toFixed(1);
-  const adjReqEquity = ((safeCall / (safePot + safeCall + bountyChipValue)) * 100).toFixed(1);
+export function renderBountyCalculatorMarkdown(params = {}) {
+  // Page URL keys (startStack, startBounty, targetBounty, regular, nowPct, pot,
+  // call) are the primary names. The older renderer names stay as aliases:
+  // bountyDollars meant cash paid now, so it is read as a bounty paid 100% now.
+  const legacyCash = bountyToNumber(params.bountyDollars, null);
+  const hasTarget = bountyToNumber(params.targetBounty, null) !== null;
+  const useLegacyCash = legacyCash !== null && !hasTarget;
+  const spot = solveBountySpot({
+    startStack: params.startStack ?? params.startingStack,
+    startBounty: params.startBounty ?? (useLegacyCash ? legacyCash : undefined),
+    targetBounty: useLegacyCash ? legacyCash : params.targetBounty,
+    regularPerEntry: params.regular ?? params.regularPerEntry ?? params.startingBuyInPool,
+    immediateSharePct: params.nowPct ?? params.immediateSharePct ?? (useLegacyCash ? 100 : undefined),
+    pot: params.pot ?? params.potChips,
+    call: params.call ?? params.callChips,
+  });
+  const int = (n) => Math.round(n).toLocaleString('en-US');
+  const usd = (n) => (Number.isInteger(n) ? int(n) : n.toFixed(2));
+  const stdReqEquity = spot.standardRequiredEquityPct.toFixed(1);
+  const adjReqEquity = spot.adjustedRequiredEquityPct.toFixed(1);
+  const example = { startStack: 20000, startBounty: 50, regularPerEntry: 50, immediateSharePct: 50, pot: 30000, call: 20000 };
+  const rows = bountyReferenceRows(example);
 
   return [
     '# PKO & Mystery Bounty Chip Conversion & Calling Equity Calculator',
@@ -2328,24 +2337,26 @@ export function renderBountyCalculatorMarkdown({
     '> Source: [PKO & Mystery Bounty Calculator on Smarter.Poker](https://smarter.poker/tools/bounty-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Using The Standard Bounty Power Factor Model, One Starting PKO Knockout Equals 33.3% Of A Starting Stack In Chip Equity. For A $${safeBounty} Bounty ($${safePool} Regular Pool, ${safeStartStack} Starting Stack), The Bounty Equals ${bountyChipValue} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
+    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Bounty Chips = Cash Won Now / (Regular Prize Pool Dollars / Chips In Play). For A $${usd(spot.targetBounty)} Bounty With ${spot.immediateSharePct}% Paid Now ($${usd(spot.bountyCashNow)}), $${usd(spot.regularPerEntry)} Of Regular Prize Pool Per ${int(spot.startStack)} Chip Starting Stack, The Bounty Equals ${int(spot.chipEquivalent)} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
     '',
     '## Live Bounty Conversion Output',
-    `- **Immediate Cash Bounty Prize**: $${safeBounty}`,
-    `- **Regular Prize Pool Contribution Per Buy-In**: $${safePool}`,
-    `- **Tournament Starting Stack**: ${safeStartStack} Chips`,
-    `- **Chip-Equivalent Bounty Value**: ${bountyChipValue} Chips`,
+    `- **Bounty On The Covered Player**: $${usd(spot.targetBounty)}`,
+    `- **Cash Won Now**: $${usd(spot.bountyCashNow)} (${spot.immediateSharePct}% Paid Immediately)`,
+    `- **Regular Prize Pool Contribution Per Entry**: $${usd(spot.regularPerEntry)}`,
+    `- **Tournament Starting Stack**: ${int(spot.startStack)} Chips`,
+    `- **Chip-Equivalent Bounty Value**: ${int(spot.chipEquivalent)} Chips`,
+    `- **Pot Before Call / Chips To Call**: ${int(spot.pot)} / ${int(spot.call)}`,
     `- **Standard Pot Odds Required Equity**: ${stdReqEquity}%`,
     `- **Bounty-Adjusted Required Equity**: ${adjReqEquity}%`,
+    `- ${BOUNTY_MODEL_LINE}`,
     '',
-    '## PKO Bounty Chip-Equivalence Reference Table (10,000 Starting Stack)',
-    '| Bounties On Villain Head | Immediate Cash Drop (% Of Buy-In) | Chip-Equivalent Value | Required Equity Vs 10BB Shove (Standard 44.4%) |',
+    `## PKO Bounty Chip-Equivalence Reference Table (${int(example.startStack)} Starting Stack, $${example.startBounty} Starting Bounty, $${example.regularPerEntry} Regular Pool Per Entry, ${example.immediateSharePct}% Paid Now)`,
+    `| Bounty On The Covered Player | Cash Won Now | Chip-Equivalent Value | Required Equity Calling ${int(example.call)} Into ${int(example.pot)} (Standard ${rows[0].standardRequiredEquityPct.toFixed(1)}%) |`,
     '| :--- | :--- | :--- | :--- |',
-    '| 1.0x Starting Bounty | 25.0% Of Total Buy-In | 3,333 Chips (33.3% Start Stack) | 38.7% Required Equity (-5.7% Discount) |',
-    '| 1.5x Starting Bounties | 37.5% Of Total Buy-In | 5,000 Chips (50.0% Start Stack) | 36.4% Required Equity (-8.0% Discount) |',
-    '| 2.0x Starting Bounties | 50.0% Of Total Buy-In | 6,667 Chips (66.7% Start Stack) | 34.3% Required Equity (-10.1% Discount) |',
-    '| 3.0x Starting Bounties | 75.0% Of Total Buy-In | 10,000 Chips (100.0% Start Stack) | 30.8% Required Equity (-13.6% Discount) |',
-    '| 4.0x Starting Bounties | 100.0% Of Total Buy-In | 13,333 Chips (133.3% Start Stack) | 27.9% Required Equity (-16.5% Discount) |',
+    ...rows.map(
+      (r) =>
+        `| $${usd(r.targetBounty)} (${r.multiplier.toFixed(1)}x Starting Bounty) | $${r.bountyCashNow.toFixed(2)} | ${int(r.chipEquivalent)} Chips (${r.chipEquivalentPctOfStartStack.toFixed(1)}% Of A Starting Stack) | ${r.adjustedRequiredEquityPct.toFixed(1)}% Required Equity (-${r.equityDiscountPct.toFixed(1)}% Discount) |`
+    ),
     '',
   ].join('\n');
 }
@@ -2845,16 +2856,20 @@ export function renderRakeCalculatorMarkdown({
 /**
  * Format 3-Bet, 4-Bet & Minimum Defense Frequency Calculator (/tools/3bet-calculator) as Markdown
  */
-export function renderThreeBetCalculatorMarkdown({
-  openSize = 2.5,
-  threeBetSize = 8.0,
-} = {}) {
-  const safeOpen = Math.max(2, Number(openSize) || 2.5);
-  const safe3Bet = Math.max(safeOpen * 2, Number(threeBetSize) || 8.0);
-  const potBefore3Bet = 1.5 + safeOpen;
-  const riskToSteal = safe3Bet;
-  const requiredFoldEquity = (riskToSteal / (riskToSteal + potBefore3Bet)) * 100;
-  const mdf = 100 - requiredFoldEquity;
+export function renderThreeBetCalculatorMarkdown(params = {}) {
+  // Page URL keys are open, callers, pos and stack. openSize and threeBetSize
+  // stay as aliases: an explicit threeBetSize replaces the rule size.
+  const s = solveThreeBetSpot({
+    open: params.open ?? params.openSize,
+    callers: params.callers,
+    pos: params.pos ?? params.position,
+    stack: params.stack,
+    threeBetSize: params.threeBetSize,
+  });
+  const safeOpen = Number(s.open.toFixed(2));
+  const rows = threeBetBenchmarkRows();
+  const spotWords = `${s.callers > 0 ? ` And ${s.callers} Cold-Caller${s.callers === 1 ? '' : 's'}` : ''}`;
+  const sizeWords = s.usesCustomSize ? 'A 3-Bet' : `A Standard Sizing Rule (${s.ruleMultiplier.toFixed(1)}x, ${s.pos}) 3-Bet`;
 
   return [
     '# Preflop 3-Bet, 4-Bet Sizing & Minimum Defense Frequency (MDF) Calculator',
@@ -2862,16 +2877,18 @@ export function renderThreeBetCalculatorMarkdown({
     '> Source: [3-Bet & 4-Bet Sizing Calculator on Smarter.Poker](https://smarter.poker/tools/3bet-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Against A ${safeOpen} BB Preflop Open (Creating A ${potBefore3Bet.toFixed(1)} BB Dead Pot Including Blinds), A 3-Bet To ${safe3Bet.toFixed(1)} BB Risks ${safe3Bet.toFixed(1)} BB To Win ${potBefore3Bet.toFixed(1)} BB, Requiring ${requiredFoldEquity.toFixed(1)}% Break-Even Bluff Fold Equity And Leaving The Original Raiser With A ${mdf.toFixed(1)}% Minimum Defense Frequency (MDF).`,
+    `Against A ${safeOpen} BB Preflop Open${spotWords} (Creating A ${s.potBeforeThreeBet.toFixed(1)} BB Dead Pot Including Blinds), ${sizeWords} To ${s.threeBetBb.toFixed(1)} BB Risks ${s.threeBetBb.toFixed(1)} BB To Win ${s.potBeforeThreeBet.toFixed(1)} BB, Requiring ${s.breakEvenFoldEquityPct.toFixed(1)}% Break-Even Bluff Fold Equity And Leaving The Original Raiser With A ${s.villainMdfPct.toFixed(1)}% Minimum Defense Frequency (MDF). The Opener Calls ${s.callNeededByOpener.toFixed(1)} BB Into A Final Pot Of ${s.potAfterOpenerCalls.toFixed(1)} BB (${s.potOddsOfferedPct.toFixed(1)}% Pot Odds).`,
     '',
-    '## Solver-Backed 100BB Preflop 3-Bet & 4-Bet Sizing Benchmarks',
-    '| Scenario | Open / 3-Bet Size | Optimal Re-Raise Multiplier | Target Bet Size (BB) | Break-Even Fold Equity | Optimal Value-To-Bluff Ratio |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| In Position (IP) 3-Bet Vs 2.5 BB Open | 2.5 BB Open | 3.0x Open Size | 7.5 BB | 65.2% | ~1.5 : 1 Linear / Polar Mix |',
-    '| Out Of Position (OOP) SB/BB 3-Bet Vs 2.5 BB Open | 2.5 BB Open | 4.0x - 4.4x Open Size | 10.0 - 11.0 BB | 69.0% - 71.0% | ~1.8 : 1 Polarized |',
-    '| Live Cash 3-Bet Vs 4 BB Open + 2 Callers | 4.0 BB + 8.0 BB Dead | 3.5x + 1x Per Caller | 22.0 BB | 62.0% | Value-Heavy Linear |',
-    '| In Position (IP) 4-Bet Vs 10 BB OOP 3-Bet | 10.0 BB 3-Bet | 2.2x - 2.3x 3-Bet Size | 22.0 - 23.0 BB | 62.7% | ~1.4 : 1 (AA/KK/AK Vs A5s/A4s) |',
-    '| Out Of Position (OOP) 4-Bet Vs 7.5 BB IP 3-Bet | 7.5 BB 3-Bet | 2.6x - 2.8x 3-Bet Size | 19.5 - 21.0 BB | 66.5% | ~1.5 : 1 Polarized |',
+    `- ${THREE_BET_RULE_TEXT}`,
+    `- ${THREE_BET_MODEL_LINE}`,
+    '',
+    '## Standard Sizing Rule 3-Bet And 4-Bet Benchmarks (100BB, Computed)',
+    '| Scenario | Rule Multiplier | 3-Bet Size (BB) | Break-Even Fold Equity | Opener Pot Odds | Opener MDF | Standard Rule 4-Bet | 4-Bet Break-Even Fold Equity |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...rows.map(
+      (r) =>
+        `| ${r.scenario} | ${r.ruleMultiplier.toFixed(1)}x Open Size | ${r.threeBetBb.toFixed(1)} BB | ${r.breakEvenFoldEquityPct.toFixed(1)}% | ${r.potOddsOfferedPct.toFixed(1)}% | ${r.villainMdfPct.toFixed(1)}% | ${r.isFourBetAllIn ? 'All-In' : `${r.fourBetBb.toFixed(1)} BB (${r.fourBetMultiplier}x)`} | ${r.fourBetBreakEvenFoldEquityPct.toFixed(1)}% |`
+    ),
     '',
   ].join('\n');
 }
@@ -3220,25 +3237,32 @@ export function renderStakingCalculatorMarkdown() {
   ].join('\n');
 }
 
-export function renderIsoCalculatorMarkdown() {
+export function renderIsoCalculatorMarkdown(params = {}) {
   const url = 'https://smarter.poker/tools/iso-calculator';
+  const hasSpot = ['limpers', 'pos', 'stack', 'env', 'bb'].some((k) => params?.[k] !== undefined && params?.[k] !== null && params?.[k] !== '');
+  const s = isoSizing({ limpers: params?.limpers, pos: params?.pos, env: params?.env, stackBb: params?.stack ?? params?.stackBb, bb: params?.bb });
   return [
     '# Pre-Flop Isolation Raise (ISO) & Live Limper Sizing Calculator',
     '',
     `> Source: [Pre-Flop Isolation Raise Sizing Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Optimal Pre-Flop Isolation Raise Sizing Punishes Open-Limpers And Denies Multiway Equity Using The Baseline Formula: ISO Raise = Base Open (3 BB Online / 4 BB Live) + (1 BB Per Limper) + (1 BB Out Of Position In Blinds).',
+    `Pre-Flop Isolation Raises Punish Open-Limpers And Deny Multiway Equity. ${ISO_RULE_TEXT}`,
     '',
-    '## Live & Online Pre-Flop Isolation Sizing Matrix (100BB Effective)',
-    '| Environment & Position | Number Of Limpers | Optimal ISO Raise (BB) | Heads-Up Flop Pot (BB) | Resulting Flop SPR |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Online 6-Max In Position (BTN/CO)** | 1 Limper | 4.0 BB | 9.5 BB | 9.5 SPR |',
-    '| **Online 6-Max Out Of Position (SB/BB)** | 1 Limper | 5.0 BB | 11.0 BB | 8.1 SPR |',
-    '| **Live $1/$3 In Position (BTN/CO)** | 2 Limpers | 6.0 BB ($18) | 14.5 BB ($43.50) | 6.5 SPR |',
-    '| **Live $1/$3 Out Of Position (SB/BB)** | 2 Limpers | 7.0 BB ($21) | 16.0 BB ($48.00) | 5.8 SPR |',
-    '| **Live $2/$5 Family Limp Pot (IP)** | 4 Limpers | 8.0 BB ($40) | 20.5 BB ($102.50) | 4.5 SPR |',
+    ...(hasSpot
+      ? [
+          '## This Spot',
+          `- **Inputs**: ${s.limpers} ${s.limpers === 1 ? 'Limper' : 'Limpers'}, ${s.pos}, ${s.isLive ? 'Live' : 'Online'}, ${Math.round(s.stackBb)} BB Effective`,
+          `- **Standard Sizing Rule ISO Raise**: ${s.formulaText}`,
+          `- **Heads-Up Flop Pot**: ${s.flopPotBb.toFixed(1)} BB`,
+          `- **Resulting Flop SPR**: ${s.spr.toFixed(2)}`,
+          '',
+        ]
+      : []),
+    '## Live & Online Pre-Flop Isolation Sizing Matrix (100BB Effective, Computed)',
+    ...isoMarkdownTableLines(),
     '',
+    `- ${ISO_MODEL_LINE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',

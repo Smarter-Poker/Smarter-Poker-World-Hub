@@ -196,6 +196,7 @@ test('Phase 44: MCP Server exposes 70 tools and 24 resource templates plus .well
 
   const bountyResult = await executeMcpTool('calculate_bounty_chip_equity', { bounty_dollars: 50, regular_pool_buyin: 50, starting_stack: 10000, pot_chips: 15000, call_chips: 10000 });
   const bountyJson = JSON.parse(bountyResult.content[0].text);
+  // Computed by the shared bounty module: $50 cash won now / ($50 regular pool / 10,000 chips) = 10,000 chips.
   assert.equal(bountyJson.bounty_chip_equivalent, 10000);
   assert.ok(bountyJson.bounty_adjusted_required_equity_percent < bountyJson.standard_required_equity_percent);
 

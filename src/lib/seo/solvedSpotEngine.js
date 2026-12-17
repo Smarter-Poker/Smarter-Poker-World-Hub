@@ -18,6 +18,11 @@
 
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit B2
+import { solveBountySpot } from '../poker/tools/bounty-calculator.mjs';
+import { solveMysteryBountySpot } from '../poker/tools/mystery-bounty-tracker.mjs';
+import { solveThreeBetSpot } from '../poker/tools/3bet-calculator.mjs';
+import { isoSizing } from '../poker/tools/iso-calculator.mjs';
 
 // calculator-audit A1
 import { buildPayoutStructure, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
@@ -188,7 +193,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'iso-calculator',
     badge: 'PREFLOP ISO SIZING',
     title: 'Preflop Isolation Raise Sizing & SPR Calculator',
-    subtitle: 'Optimal 3x/4x Base + 1x Per Limper + OOP Tax Sizing & Resulting Flop SPR',
+    subtitle: 'Standard Sizing Rule: 3 BB / 4 BB Base + 1 BB Per Limper + Out Of Position Add, With Resulting Flop SPR',
     statLabel: 'PREFLOP ENGINE',
     statValue: 'ISO RAISE & SPR',
   },
@@ -196,7 +201,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     tool: 'iso-calculator',
     badge: 'PREFLOP ISO SIZING',
     title: 'Preflop Isolation Raise Sizing & SPR Calculator',
-    subtitle: 'Optimal 3x/4x Base + 1x Per Limper + OOP Tax Sizing & Resulting Flop SPR',
+    subtitle: 'Standard Sizing Rule: 3 BB / 4 BB Base + 1 BB Per Limper + Out Of Position Add, With Resulting Flop SPR',
     statLabel: 'PREFLOP ENGINE',
     statValue: 'ISO RAISE & SPR',
   },
@@ -206,7 +211,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
     title: 'PKO & Mystery Bounty Chip Equity Calculator',
     subtitle: 'Convert Knockout Dollar Bounties Into Tournament Chips & Adjusted Pot Odds',
     statLabel: 'BOUNTY ENGINE',
-    statValue: '33.3% POWER FACTOR',
+    statValue: 'CASH / DOLLARS PER CHIP',
   },
   bounty: {
     tool: 'bounty-calculator',
@@ -214,13 +219,13 @@ export const TOOL_OG_PRESETS = Object.freeze({
     title: 'PKO & Mystery Bounty Chip Equity Calculator',
     subtitle: 'Convert Knockout Dollar Bounties Into Tournament Chips & Adjusted Pot Odds',
     statLabel: 'BOUNTY ENGINE',
-    statValue: '33.3% POWER FACTOR',
+    statValue: 'CASH / DOLLARS PER CHIP',
   },
   '3bet-calculator': {
     tool: '3bet-calculator',
-    badge: '3-BET & 4-BET SOLVER',
+    badge: '3-BET & 4-BET SIZING',
     title: 'Preflop 3-Bet & 4-Bet Sizing & MDF Calculator',
-    subtitle: 'IP 3x / OOP 4x Sizing Multipliers, Caller Adjustments & Minimum Defense Frequency',
+    subtitle: 'Standard Sizing Rule (IP 3x / OOP 4x, +1x Per Caller) With Computed Minimum Defense Frequency',
     statLabel: 'PREFLOP ENGINE',
     statValue: '3-BET & 4-BET MDF',
   },
@@ -842,51 +847,53 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const limpers = clampNum(q.limpers, 1, 8, null);
     const stack = clampNum(q.stack, 20, 500, null);
     if (limpers !== null && stack !== null) {
-      const safeLimpers = Math.round(limpers);
-      const pos = String(q.pos || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const env = String(q.env || 'live').toLowerCase() === 'online' ? 'online' : 'live';
-      const bb = clampNum(q.bb, 0.1, 1000, 5);
-      const baseBb = env === 'live' ? 4.0 : 3.0;
-      const oopBb = pos === 'IP' ? 0 : env === 'live' ? 1.5 : 1.0;
-      const deepBb = stack >= 150 ? 0.5 : 0;
-      const isoBb = Math.min(stack, Math.round((baseBb + safeLimpers + oopBb + deepBb) * 2) / 2);
-      const deadBb = (pos === 'IP' ? 1.5 : 0.5) + (safeLimpers - 1);
-      const flopPotBb = isoBb * 2 + deadBb;
-      const spr = flopPotBb > 0 ? Math.max(0, stack - isoBb) / flopPotBb : 0;
+      const s = isoSizing({
+        limpers,
+        pos: q.pos,
+        env: q.env,
+        stackBb: stack,
+        bb: clampNum(q.bb, 0.1, 1000, 5),
+      });
       return {
         hasValidatedSpot: true,
         tool: 'iso-calculator',
-        statLabel: `SOLVED ISO RAISE (${safeLimpers} LIMPERS, ${pos}, ${Math.round(stack)} BB)`,
-        statValue: `${isoBb.toFixed(1)} BB ($${Math.round(isoBb * bb)}) • ${spr.toFixed(2)} SPR`,
-        summaryText: `Preflop Isolation Over ${safeLimpers} Limper(s) (${pos}, ${env === 'live' ? 'Live' : 'Online'}, ${Math.round(stack)} BB Stack): Optimal Iso Size ${isoBb.toFixed(1)} BB ($${Math.round(isoBb * bb)}), Heads-Up Flop Pot ${flopPotBb.toFixed(1)} BB, Resulting Flop SPR ${spr.toFixed(2)}.`,
-        normalizedQuery: { bb, limpers: safeLimpers, pos, stack: Math.round(stack), env },
+        statLabel: `STANDARD RULE ISO RAISE (${s.limpers} LIMPERS, ${s.pos}, ${Math.round(s.stackBb)} BB)`,
+        statValue: `${s.isoBb.toFixed(1)} BB ($${Math.round(s.isoDollars)}) • ${s.spr.toFixed(2)} SPR`,
+        summaryText: `Preflop Isolation Over ${s.limpers} Limper(s) (${s.pos}, ${s.isLive ? 'Live' : 'Online'}, ${Math.round(s.stackBb)} BB Stack): Standard Sizing Rule Iso Size ${s.isoBb.toFixed(1)} BB ($${Math.round(s.isoDollars)}), Heads-Up Flop Pot ${s.flopPotBb.toFixed(1)} BB, Resulting Flop SPR ${s.spr.toFixed(2)}.`,
+        normalizedQuery: { bb: s.bb, limpers: s.limpers, pos: s.pos, stack: Math.round(s.stackBb), env: s.env },
       };
     }
   }
 
   // 11. PKO & Mystery Bounty Calculator
   if (key === 'bounty-calculator' || key === 'bounty') {
-    const startStack = clampNum(q.startStack, 1000, 10000000, null);
-    const startBounty = clampNum(q.startBounty, 1, 1000000, null);
-    const targetBounty = clampNum(q.targetBounty, 1, 1000000, null);
+    const startStack = clampNum(q.startStack, 100, 1000000000, null);
+    const startBounty = clampNum(q.startBounty, 0.01, 1000000, null);
+    const targetBounty = clampNum(q.targetBounty, 0, 1000000, null);
     if (startStack !== null && startBounty !== null && targetBounty !== null) {
-      const pot = clampNum(q.pot, 100, 100000000, 12000);
-      const call = clampNum(q.call, 100, 100000000, 8000);
-      const oneStartBountyChips = startStack / 3;
-      const chipEq = Math.round(oneStartBountyChips * (targetBounty / startBounty));
-      const adjReqEq = (call / (pot + call + chipEq)) * 100;
+      const s = solveBountySpot({
+        startStack,
+        startBounty,
+        targetBounty,
+        regularPerEntry: clampNum(q.regular, 0.01, 1000000, undefined),
+        immediateSharePct: clampNum(q.nowPct, 0, 100, undefined),
+        pot: clampNum(q.pot, 0, 100000000, 12000),
+        call: clampNum(q.call, 1, 100000000, 8000),
+      });
       return {
         hasValidatedSpot: true,
         tool: 'bounty-calculator',
-        statLabel: `SOLVED BOUNTY ($${targetBounty} TARGET / ${Math.round(startStack).toLocaleString('en-US')} START)`,
-        statValue: `+${chipEq.toLocaleString('en-US')} Chips • ${adjReqEq.toFixed(1)}% Req Eq`,
-        summaryText: `$${targetBounty} Knockout Bounty (Starting Stack ${Math.round(startStack).toLocaleString('en-US')}, Starting Bounty $${startBounty}): Worth +${chipEq.toLocaleString('en-US')} Tournament Chips (33.3% Power Factor), Reducing Required All-In Calling Equity To ${adjReqEq.toFixed(1)}%.`,
+        statLabel: `COMPUTED BOUNTY ($${s.targetBounty} TARGET / ${Math.round(s.startStack).toLocaleString('en-US')} START)`,
+        statValue: `+${s.chipEquivalent.toLocaleString('en-US')} Chips • ${s.adjustedRequiredEquityPct.toFixed(1)}% Req Eq`,
+        summaryText: `$${s.targetBounty} Knockout Bounty With ${s.immediateSharePct}% Paid Now (Starting Stack ${Math.round(s.startStack).toLocaleString('en-US')}, $${s.regularPerEntry} Regular Prize Pool Per Entry): Worth +${s.chipEquivalent.toLocaleString('en-US')} Tournament Chips (Cash Won Now / Dollars Per Chip, No ICM), Reducing Required All-In Calling Equity From ${s.standardRequiredEquityPct.toFixed(1)}% To ${s.adjustedRequiredEquityPct.toFixed(1)}%.`,
         normalizedQuery: {
-          startStack: Math.round(startStack),
-          startBounty,
-          targetBounty,
-          pot: Math.round(pot),
-          call: Math.round(call),
+          startStack: Math.round(s.startStack),
+          startBounty: s.startBounty,
+          targetBounty: s.targetBounty,
+          regular: s.regularPerEntry,
+          nowPct: s.immediateSharePct,
+          pot: Math.round(s.pot),
+          call: Math.round(s.call),
         },
       };
     }
@@ -897,20 +904,14 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const open = clampNum(q.open, 2.0, 15.0, null);
     const stack = clampNum(q.stack, 15, 500, null);
     if (open !== null && stack !== null) {
-      const callers = Math.round(clampNum(q.callers, 0, 7, 0));
-      const pos = String(q.pos || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP';
-      const deepBonus = stack >= 140 ? 0.5 : 0;
-      const baseMult = (pos === 'IP' ? 3.0 : 4.0) + callers * 1.0 + deepBonus;
-      const threeBetBb = Math.min(stack, Math.round(open * baseMult * 2) / 2);
-      const potBefore = 1.5 + open * (1 + callers);
-      const villainMdf = 100 - (threeBetBb / (threeBetBb + potBefore)) * 100;
+      const s = solveThreeBetSpot({ open, stack, callers: clampNum(q.callers, 0, 7, 0), pos: q.pos });
       return {
         hasValidatedSpot: true,
         tool: '3bet-calculator',
-        statLabel: `SOLVED 3-BET (${open.toFixed(1)} BB OPEN, ${callers} CALLERS, ${pos})`,
-        statValue: `${threeBetBb.toFixed(1)} BB 3-Bet • ${villainMdf.toFixed(1)}% Villain MDF`,
-        summaryText: `Facing ${open.toFixed(1)} BB Open With ${callers} Caller(s) (${pos}, ${Math.round(stack)} BB Deep): Optimal 3-Bet Size ${threeBetBb.toFixed(1)} BB, Villain Minimum Defense Frequency ${villainMdf.toFixed(1)}%.`,
-        normalizedQuery: { open, callers, stack: Math.round(stack), pos },
+        statLabel: `STANDARD RULE 3-BET (${s.open.toFixed(1)} BB OPEN, ${s.callers} CALLERS, ${s.pos})`,
+        statValue: `${s.threeBetBb.toFixed(1)} BB 3-Bet • ${s.villainMdfPct.toFixed(1)}% Villain MDF`,
+        summaryText: `Facing ${s.open.toFixed(1)} BB Open With ${s.callers} Caller(s) (${s.pos}, ${Math.round(s.stack)} BB Deep): Standard Sizing Rule 3-Bet ${s.threeBetBb.toFixed(1)} BB, Villain Minimum Defense Frequency ${s.villainMdfPct.toFixed(1)}%, Opener Pot Odds ${s.potOddsOfferedPct.toFixed(1)}%.`,
+        normalizedQuery: { open: s.open, callers: s.callers, stack: Math.round(s.stack), pos: s.pos },
       };
     }
   }
@@ -1551,25 +1552,28 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 42. Mystery Bounty Envelope Tracker
   if (key === 'mystery-bounty-tracker' || key === 'mystery-bounty') {
-    const pool = clampNum(q.pool, 100, 100000000, null);
+    const pool = clampNum(q.pool, 0, 100000000, null);
     const envelopes = clampNum(q.envelopes, 1, 10000, null);
     if (pool !== null && envelopes !== null) {
-      const safeEnv = Math.round(envelopes);
-      const topBounty = clampNum(q.topBounty, 10, pool, Math.round(pool * 0.25));
-      const players = Math.round(clampNum(q.players, safeEnv, 50000, 400));
-      const startChips = Math.round(clampNum(q.startChips, 1000, 10000000, 25000));
-      const fee = clampNum(q.fee, 10, 1000000, 500);
-      const avgBounty = pool / safeEnv;
-      const totalChips = players * startChips;
-      const chipPerDollar = totalChips / Math.max(1, players * fee);
-      const chipEq = Math.round(avgBounty * chipPerDollar * 0.35);
+      // Defaults for inputs the link leaves out are the page's own defaults.
+      const s = solveMysteryBountySpot({
+        pool,
+        envelopes,
+        topBounty: clampNum(q.topBounty, 0, pool, undefined),
+        players: clampNum(q.players, 1, 1000000, undefined),
+        startChips: clampNum(q.startChips, 1, 10000000, undefined),
+        fee: clampNum(q.fee, 0.01, 1000000, undefined),
+        pot: clampNum(q.pot, 0, 10000000000, undefined),
+        call: clampNum(q.call, 1, 10000000000, undefined),
+      });
+      const usd = (n) => Math.round(n).toLocaleString('en-US');
       return {
         hasValidatedSpot: true,
         tool: 'mystery-bounty-tracker',
-        statLabel: `SOLVED MYSTERY BOUNTY (${safeEnv} ENVELOPES / $${Math.round(pool).toLocaleString('en-US')} POOL)`,
-        statValue: `Avg $${Math.round(avgBounty).toLocaleString('en-US')} • +${chipEq.toLocaleString('en-US')} Chips`,
-        summaryText: `Day-2 Mystery Bounty Pool ($${Math.round(pool).toLocaleString('en-US')} Remaining Across ${safeEnv} Envelopes, Top Prize $${Math.round(topBounty).toLocaleString('en-US')}): Average Envelope Value $${Math.round(avgBounty).toLocaleString('en-US')} (+${chipEq.toLocaleString('en-US')} Chip Equivalent).`,
-        normalizedQuery: { pool: Math.round(pool), topBounty: Math.round(topBounty), envelopes: safeEnv, players, startChips, fee },
+        statLabel: `COMPUTED MYSTERY BOUNTY (${s.envelopes} ENVELOPES / $${usd(s.pool)} POOL)`,
+        statValue: `Avg $${usd(s.avgEnvelopeDollars)} • +${s.chipEquivalent.toLocaleString('en-US')} Chips`,
+        summaryText: `Day-2 Mystery Bounty Pool ($${usd(s.pool)} Remaining Across ${s.envelopes} Envelopes, Top Prize $${usd(s.topBounty)}): Average Envelope Value $${usd(s.avgEnvelopeDollars)} (+${s.chipEquivalent.toLocaleString('en-US')} Chip Equivalent At $${usd(s.regularPoolDollars)} Regular Prize Pool Over ${s.totalChipsInPlay.toLocaleString('en-US')} Chips, No ICM). Calling ${usd(s.call)} Into ${usd(s.pot)} Needs ${s.adjustedRequiredEquityPct.toFixed(1)}% Instead Of ${s.standardRequiredEquityPct.toFixed(1)}%.`,
+        normalizedQuery: { pool: Math.round(s.pool), topBounty: Math.round(s.topBounty), envelopes: s.envelopes, players: s.players, startChips: s.startChips, fee: s.fee, pot: Math.round(s.pot), call: Math.round(s.call) },
       };
     }
   }
