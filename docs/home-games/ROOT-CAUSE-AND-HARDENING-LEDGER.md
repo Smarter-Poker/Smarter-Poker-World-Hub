@@ -20,7 +20,7 @@ Method for every fix: reproduce it, fix the cause rather than the symptom, verif
 | Defect | Why It Broke | Fix | What Pins It |
 | --- | --- | --- | --- |
 | A redeemed invitation key returned to the address bar. | The router restored the old address after the page cleaned it. | #4235: clean history is synchronized with router state. | `pnm-discovery-search-alerts-planner.test.mjs` pins the join page's history handling. |
-| Two arrival forms appeared after a planner refresh. | Sibling components shared a key. | #4235: distinct keys. | Verified in a browser at release; no source pin yet. |
+| Two arrival forms appeared after a planner refresh. | Sibling components shared a key. | #4235: distinct keys. | `home-game-house-rules.test.mjs` requires one arrival editor and one discussion per game, with distinct keys. |
 | An early viewer saw Camera Off until a manual refresh; two cameras could start at once. | The page read availability once, and starts on different servers did not exclude each other. | #4221: the page observes availability and starts take a shared lock. | `home-games-alternate-privacy.test.mjs` (discovery, occupied camera, concurrent start). |
 | The desk showed "Unconfirmed Seats" for open seats and had no phase. | The label described the arithmetic rather than the meaning, and status was read from one flag. | #4244: one pure module, `gamePhase.mjs`, supplies phase, outlook and seat math. | `home-game-desk-phase.test.mjs`. |
 | Preferred seat offered Seat 9 at a six-handed table. | The list was hardcoded to ten. | #4244: `preferredSeat.mjs` follows the table. | `home-game-preferred-seat.test.mjs`. |

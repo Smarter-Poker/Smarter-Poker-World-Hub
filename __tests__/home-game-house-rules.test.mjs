@@ -52,3 +52,15 @@ test('the community page pins the rules from loaded data and adds no request', (
     assert.doesNotMatch(src, /\p{Extended_Pictographic}/u);
     assert.doesNotMatch(src, /\.single\(\)/);
 });
+
+// 2026-12-17 (#4235): the arrival editor and the discussion shared a key, so a
+// planner refresh mounted a second arrival form. Each sibling keeps its own
+// prefixed key per game.
+test('the planner keeps one arrival editor and one discussion per game', async () => {
+  const { readFileSync } = await import('node:fs');
+  const planner = readFileSync(new URL('../src/components/home-games/HomePlanner.jsx', import.meta.url), 'utf8');
+  assert.equal(planner.split("<Arrival key={'arrival:'+game}").length - 1, 1);
+  assert.equal(planner.split("<GameNotes key={'discussion:'+game}").length - 1, 1);
+  const keys = [...planner.matchAll(/key=\{'(\w+):'\+game\}/g)].map((m) => m[1]);
+  assert.equal(new Set(keys).size, keys.length, 'no two siblings share a key prefix');
+});
