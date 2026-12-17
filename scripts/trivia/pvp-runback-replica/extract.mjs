@@ -25,6 +25,8 @@ extract('20261001011044_trivia_p5_pvp_engine.sql', ['trivia_pvp__bucket_lock', '
 extract('20261001011044_trivia_p5_pvp_engine.sql', ['trivia_pvp__settle_core']);
 extract('20261125042800_trivia_forensic_fortress_hardening.sql', ['trivia_pvp__advance_match']);
 extract('20260930061357_trivia_p3_roster_session_engine.sql', ['trivia_expire_stale_sessions_v1']);
+extract('20260930061357_trivia_p3_roster_session_engine.sql', ['trivia_session_open_question_v3']);
+extract('20261001200000_trivia_p6_nightly_tournament_engine.sql', ['trivia_tournament_seat_sync', 'trivia_tournament_resolve_matchup', 'trivia_tournament_drive_horse_seat']);
 extract('20261124142400_trivia_integrity_elo_horse_tiers.sql', ['trivia_pvp_horse_plan_calibrate_v1']);
 extract('20261216235200_trivia_pvp_settled_rivalries.sql', ['trivia_pvp__settled_stats', 'trivia_pvp__dto']);
 console.log(`
