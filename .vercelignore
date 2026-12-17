@@ -164,12 +164,6 @@ _legacy_sql/
 /__tests__/seo-*.test.mjs
 /__tests__/commander-*.test.mjs
 /__tests__/news-*.test.mjs
-# 2026-12-17: the Home Games build added 34 test files in one release and
-# pushed the upload to 14,003. No home-game-*.test.mjs file is in
-# build:vercel (the four home-games-*.test.mjs files it runs stay uploaded);
-# GitHub runs them all. Excluding the family keeps future Home Games tests
-# from spending the file budget, which every release shares.
-/__tests__/home-game-*.test.mjs
 /__tests__/openclaw-*.test.mjs
 /__tests__/push-*.test.mjs
 # 2026-12-14: main sat at 13,999 of the 14,000-file ceiling, and the VIP
@@ -491,3 +485,13 @@ _legacy_sql/
 /production_screenshot.png
 /profile_verification.png
 /test_transparent.png
+
+# 2026-12-17: the upload sat within a few files of the 14,000 ceiling, so each
+# release that added files was refused whatever it changed (14,001, 14,004 and
+# 14,003 in two days). Migrations are applied to the database through
+# Supabase, never read by the Next.js build or at runtime, and
+# check-vercelignore-parity.mjs refuses an exclusion the build depends on.
+# Those from before July 2026 (543 files) leave the upload; recent ones stay
+# for the build-time contract tests that read them.
+/supabase/migrations/2025*
+/supabase/migrations/20260[1-6]*
