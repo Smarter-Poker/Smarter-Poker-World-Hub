@@ -164,6 +164,12 @@ _legacy_sql/
 /__tests__/seo-*.test.mjs
 /__tests__/commander-*.test.mjs
 /__tests__/news-*.test.mjs
+# 2026-12-17: the Home Games build added 34 test files in one release and
+# pushed the upload to 14,003. No home-game-*.test.mjs file is in
+# build:vercel (the four home-games-*.test.mjs files it runs stay uploaded);
+# GitHub runs them all. Excluding the family keeps future Home Games tests
+# from spending the file budget, which every release shares.
+/__tests__/home-game-*.test.mjs
 /__tests__/openclaw-*.test.mjs
 /__tests__/push-*.test.mjs
 # 2026-12-14: main sat at 13,999 of the 14,000-file ceiling, and the VIP
