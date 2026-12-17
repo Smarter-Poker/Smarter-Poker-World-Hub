@@ -321,6 +321,7 @@ jobs:
           __tests__/home-game-open-seats-nearby.test.mjs
           __tests__/home-game-house-rules.test.mjs
           __tests__/home-game-no-emoji.test.mjs
+          __tests__/home-game-star-into-a-list.law.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
