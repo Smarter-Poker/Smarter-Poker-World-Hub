@@ -45,6 +45,11 @@ node_modules/
 # file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
 !/scripts/ci/measure-build-memory.py
 /scripts/academy-voice/
+# Offline range solver sources (2026-12-17): run by hand to produce the checked-in
+# chart data. Main reached the 14,000-file ceiling and blocked every pull request;
+# nothing in the app or build:vercel reads these.
+/scripts/nash-pushfold/
+/scripts/preflop-deep/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs
 # One-off local Python audit scripts (never read by Vercel build/runtime or build:vercel tests).
