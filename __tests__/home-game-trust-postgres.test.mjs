@@ -18,7 +18,11 @@ const triggers = join(root, 'supabase/migrations/20261217183114_home_game_trust_
 // The two blocking triggers ship as a later migration, installed once the
 // screens that record acceptance are live; until then the same statements live
 // here so the rules are proven now.
-const deletion = join(root, '__tests__/fixtures/home-game-account-deletion.sql');
+// Account deletion ships through Club Arena in two files (functions at merge,
+// triggers and foreign keys in the daily window). These are the same bytes; they
+// stay fixtures here because the second names a live table beside trigger DDL.
+const deletion = ['20261217211527_home_game_account_deletion.sql',
+  '20261217211736_home_game_account_deletion_attaches_in_the_daily_window.sql'].map(f => join(root, '__tests__/fixtures', f));
 const enforcement = join(root, '__tests__/fixtures/home-game-terms-enforcement.sql');
 const guards = join(root, '__tests__/fixtures/home-game-trust-production-guards.sql');
 
@@ -174,7 +178,7 @@ test('Home Games trust, safety and leaving cleanly on PostgreSQL 17', async () =
     apply(schema);
     apply(migration);
     apply(triggers);
-    apply(deletion);
+    deletion.forEach(f => apply(f));
     // Installed in production only after the screens that record acceptance are live.
     apply(enforcement);
 
