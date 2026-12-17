@@ -13,7 +13,10 @@ import { listingTextProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
-const enforcement = join(root, 'supabase/migrations/20261217154224_home_game_terms_enforcement.sql');
+// The two blocking triggers ship as a later migration, installed once the
+// screens that record acceptance are live; until then the same statements live
+// here so the rules are proven now.
+const enforcement = join(root, '__tests__/fixtures/home-game-terms-enforcement.sql');
 const guards = join(root, '__tests__/fixtures/home-game-trust-production-guards.sql');
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

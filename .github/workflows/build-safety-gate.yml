@@ -322,6 +322,10 @@ jobs:
           __tests__/home-game-house-rules.test.mjs
           __tests__/home-game-no-emoji.test.mjs
           __tests__/home-game-star-into-a-list.law.test.mjs
+          __tests__/home-game-listing-text.test.mjs
+          __tests__/home-game-trust-terms.test.mjs
+          __tests__/home-game-trust-messages.test.mjs
+          __tests__/home-game-seat-claim.test.mjs
 
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
@@ -733,6 +737,8 @@ jobs:
               node --test __tests__/home-game-event-seats-postgres.test.mjs
               node --test __tests__/home-game-alerts-postgres.test.mjs
               node --test __tests__/home-game-planner-postgres.test.mjs
+              node --test __tests__/home-game-trust-postgres.test.mjs
+              node --test __tests__/home-game-reliability-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
             env:
