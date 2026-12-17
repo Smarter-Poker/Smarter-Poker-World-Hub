@@ -226,7 +226,9 @@ function Command({row,game,act,draft,groupId,seating}){
   const fill=!running&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
   const message=<button key="message" type="button" onClick={()=>draft('members','')}>Message Everyone</button>;
   const waitlist=<button key="waitlist" type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>;
-  const stream=row.owner&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
+  // Co-hosts stream too: the same staff flag hg_game_desk returns, the same
+  // definition /api/live/room-camera checks (groupCameraHost in roomLive.mjs).
+  const stream=row.staff&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
   const toggle=<button key="toggle" type="button" style={floorTime&&!view.atRisk?lead:undefined} onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>;
   const seats=<button key="seats" type="button" onClick={()=>seating(false)}>Manage Seating</button>;
   const table=secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;
