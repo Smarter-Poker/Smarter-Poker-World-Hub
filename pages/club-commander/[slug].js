@@ -46,7 +46,7 @@ export async function getServerSideProps({ params, req, res, query }) {
       '## Related Club Commander Links',
       `- [Club Commander Overview](${COMMANDER_SITE_URL})`,
       '- [Claim Your Poker Room Free](https://smarter.poker/hub/poker-near-me/claim-venue)',
-      '- [Open Live Club Commander Console](https://smarter.poker/commander)',
+      '- [Open Live Club Commander Console](https://smarter.poker/hub/commander)',
     ];
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');

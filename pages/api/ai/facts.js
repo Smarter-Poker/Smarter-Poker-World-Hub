@@ -80,7 +80,7 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
       category: 'Cloud B2B Poker Room Management Software',
       hubUrl: 'https://smarter.poker/club-commander',
       markdownUrl: 'https://smarter.poker/club-commander.md',
-      liveConsoleUrl: 'https://smarter.poker/commander',
+      liveConsoleUrl: 'https://smarter.poker/hub/commander',
       claimRoomUrl: 'https://smarter.poker/hub/poker-near-me/claim-venue',
       embedsUrl: 'https://smarter.poker/club-commander/embeds',
       comparisons: [

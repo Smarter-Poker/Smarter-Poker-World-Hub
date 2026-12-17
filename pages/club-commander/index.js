@@ -31,7 +31,7 @@ export async function getServerSideProps({ req, res, query }) {
       ...COMMANDER_HUB.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
       '## Get Started',
       '- Claim Your Poker Room Listing Free: https://smarter.poker/hub/poker-near-me/claim-venue',
-      '- Launch Live Club Commander Console: https://smarter.poker/commander',
+      '- Launch Live Club Commander Console: https://smarter.poker/hub/commander',
       '- Free Poker Room Website Embeds: https://smarter.poker/club-commander/embeds',
     ];
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');

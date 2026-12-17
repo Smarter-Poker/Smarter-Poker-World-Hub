@@ -12,7 +12,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'waitlist-software',
     category: 'Feature',
-    title: 'Poker Room Waitlist Software & Seat Alerts',
+    title: 'Poker Room Waitlist Software',
     heading: 'Live Poker Room Waitlist Software & Mobile Seat Alerts',
     description:
       'Manage Cash Game Waitlists, Remote Call-Ins, Table Transfers, And Automated Seat-Ready Alerts For Casinos And Cardrooms With Club Commander.',
@@ -38,7 +38,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'tournament-director-clock',
     category: 'Feature',
-    title: 'Poker Tournament Director & Clock Software',
+    title: 'Poker Tournament Clock Software',
     heading: 'Club Commander Poker Tournament Director & Clock Software',
     description:
       'Run Casino And Cardroom Poker Tournaments With Synced TV Clocks, Blind Structures, Player Registration, Rebuys, Table Balancing, And Automated Payouts.',
@@ -64,7 +64,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'poker-room-displays',
     category: 'Feature',
-    title: 'Poker Room TV Displays & Self-Service Kiosks',
+    title: 'Poker Room TV Displays & Kiosks',
     heading: 'Poker Room Floor TV Displays, Kiosks & High-Hand Boards',
     description:
       'Power Casino Poker Room Waitlist TVs, Tournament Clocks, High-Hand Promotion Boards, And Lobby Check-In Kiosks From Any Browser With Club Commander.',
@@ -90,7 +90,7 @@ export const COMMANDER_PAGES = [
   {
     slug: 'comps-and-promotions',
     category: 'Feature',
-    title: 'Poker Room Comps, High Hands & Jackpot Tracking',
+    title: 'Poker Room Comps & High Hands',
     heading: 'Poker Room Player Comps, High Hands & Promotions Management',
     description:
       'Automate Hourly Poker Comps, Verified High-Hand Promotions, Progressive Jackpots, And Player Loyalty Tracking Inside Club Commander.',

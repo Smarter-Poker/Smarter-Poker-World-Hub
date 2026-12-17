@@ -7,7 +7,7 @@
 export const COMMANDER_SITE_URL = 'https://smarter.poker/club-commander';
 
 export const COMMANDER_HUB = {
-  title: 'Club Commander: Poker Room Management Software',
+  title: 'Club Commander Poker Room Software',
   description:
     'Cloud Poker Room Management Software For Casinos, Cardrooms & Clubs. Live Mobile Waitlists, Tournament Clocks, Floor TV Displays, And Player Comps.',
   heading: 'Club Commander Poker Room Management Software',
