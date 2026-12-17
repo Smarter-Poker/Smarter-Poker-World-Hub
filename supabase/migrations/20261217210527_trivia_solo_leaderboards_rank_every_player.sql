@@ -17,6 +17,8 @@
 -- HOW:
 --   Same functions with the horse filter removed and the screen name first.
 --   Deleted, banned, suspended and disabled accounts stay off the boards.
+--   Installed 2026-12-17 as an in-place edit of the live bodies that asserted
+--   md5(pg_get_functiondef()) of both results equals the bodies below.
 -- ═══════════════════════════════════════════════════════════════════════
 
 BEGIN;

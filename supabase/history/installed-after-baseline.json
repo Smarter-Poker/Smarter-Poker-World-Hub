@@ -1759,6 +1759,12 @@
       "sha256": "d18c59ac4608e2dd38871e02182c61b586ab5028b87dfe401e6e27da4818e14f",
       "installedVersion": "20261217170407",
       "installedName": "trivia_pvp_leaderboard_shows_the_screen_name"
+    },
+    {
+      "path": "supabase/migrations/20261217210527_trivia_solo_leaderboards_rank_every_player.sql",
+      "sha256": "c5c57bdf6c96e7f90b3282db1d709fef306e25358041a53272ac96ecee3bce18",
+      "installedVersion": "20261217210527",
+      "installedName": "trivia_solo_leaderboards_rank_every_player"
     }
   ]
 }
