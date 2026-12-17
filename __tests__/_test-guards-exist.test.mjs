@@ -1250,6 +1250,7 @@ import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
 // 2026-12-17: the live PvP proof plays only as its isolated password-less fixture.
 import './trivia-pvp-proof-uses-an-isolated-player.law.test.mjs';
+import './trivia-pvp-horse-knowledge.law.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-daily-seat-ticket.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
