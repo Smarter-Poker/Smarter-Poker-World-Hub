@@ -229,3 +229,14 @@ test('venue weekend shortcuts follow the room date across midnight, DST and year
   assert.match(roster,/homeGameUrl\(\{club_code:result.code\}\)/);
   assert.match(roster,/invitation.hash=new URLSearchParams\(\{claim:result.key\}/);
 });
+
+test('hydrated invite history and repeated planner renders preserve privacy and unique controls',()=>{
+  const join=read('pages/hub/commander/home-games/join.js');
+  assert.match(join,/router\.isReady && router\.asPath\.includes\('#pass='\)/);
+  assert.match(join,/router\.replace\(clean,undefined,\{shallow:true,scroll:false\}/);
+  assert.match(join,/as:clean,url:clean/);
+  assert.match(join,/\[router\.isReady,router\.asPath\]/);
+  const planner=read('src/components/home-games/HomePlanner.jsx');
+  assert.ok(planner.includes("<Arrival key={'arrival:'+game}"));
+  assert.ok(planner.includes("<GameNotes key={'discussion:'+game}"));
+});
