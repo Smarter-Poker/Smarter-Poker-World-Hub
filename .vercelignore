@@ -566,13 +566,3 @@ _legacy_sql/
 /production_screenshot.png
 /profile_verification.png
 /test_transparent.png
-
-# 2026-12-17: the upload sat within a few files of the 14,000 ceiling, so each
-# release that added files was refused whatever it changed (14,001, 14,004 and
-# 14,003 in two days). Migrations are applied to the database through
-# Supabase, never read by the Next.js build or at runtime, and
-# check-vercelignore-parity.mjs refuses an exclusion the build depends on.
-# Those from before July 2026 (543 files) leave the upload; recent ones stay
-# for the build-time contract tests that read them.
-/supabase/migrations/2025*
-/supabase/migrations/20260[1-6]*
