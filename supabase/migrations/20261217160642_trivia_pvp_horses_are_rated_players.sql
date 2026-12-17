@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217151958_trivia_pvp_horses_are_rated_players.sql
+-- 20261217160642_trivia_pvp_horses_are_rated_players.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        3
 -- AUTHOR:      Claude (Trivia PvP lane)

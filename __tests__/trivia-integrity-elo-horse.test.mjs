@@ -114,7 +114,7 @@ test('PvP Elo math rates every seat the same way, horse or human', () => {
 });
 
 test('the live rating writer and leaderboard treat horses as rated players', () => {
-    const sql = read('supabase/migrations/20261217151958_trivia_pvp_horses_are_rated_players.sql');
+    const sql = read('supabase/migrations/20261217160642_trivia_pvp_horses_are_rated_players.sql');
     const writer = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_update_rating_v1'),
         sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_ratings_leaderboard_v1'));
     assert.match(writer, /v_k := 32;/);
