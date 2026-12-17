@@ -57,6 +57,10 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit B1
+import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, solveHeadsUpPushFold } from '../poker/tools/heads-up-push-fold-calculator.mjs';
+import { CHART_MODEL_LABEL, PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
+import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, solveBlindVsBlind } from '../poker/tools/blind-vs-blind-calculator.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -2118,9 +2122,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'solve_heads_up_push_fold_nash',
-    description: 'Returns Heads-Up (HU) and 3-Max short-stack (1BB to 25BB) Nash equilibrium push, fold, limp, and BB call frequencies and hand ranges.',
+    description: 'Returns the heads-up push or fold Nash equilibrium (small blind push and big blind call ranges and frequencies) for 1BB to 20BB, with or without a big blind ante. The 3-max button role returns an approximate single-caller chart, not Nash.',
     annotations: {
-      title: 'Solve Heads-Up & 3-Max 1BB-25BB Nash Push/Fold Equilibrium',
+      title: 'Heads-Up 1BB-20BB Push Or Fold Nash Equilibrium',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2131,18 +2135,18 @@ export const MCP_TOOLS = [
       properties: {
         stack_bb: {
           type: 'number',
-          description: 'Effective stack depth in Big Blinds (1 to 25, default: 12).',
+          description: 'Effective stack depth in whole Big Blinds (1 to 20, default: 12).',
           default: 12,
         },
         role: {
           type: 'string',
           enum: ['sb_push', 'bb_call', 'btn_3max_push'],
-          description: 'Action role: sb_push (HU SB/BTN jam), bb_call (HU BB call vs jam), or btn_3max_push (3-Max BTN jam).',
+          description: 'Action role: sb_push (HU small blind push), bb_call (HU big blind call vs push), or btn_3max_push (3-max button push: approximate chart, not Nash).',
           default: 'sb_push',
         },
         ante_pct_bb: {
           type: 'number',
-          description: 'Total orbit ante as % of 1 Big Blind (default: 25).',
+          description: 'Ante: 0 means no ante; any positive value means a big blind ante of 1BB dead money (default: 25).',
           default: 25,
         },
       },
@@ -2150,9 +2154,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'solve_blind_vs_blind_matrix',
-    description: 'Returns Small Blind vs Big Blind (BvB) GTO equilibrium limp, open-raise, 3-bet, and defense frequencies across 20BB to 100BB stack depths.',
+    description: 'Returns exact big blind pot odds and minimum defence frequency against a small blind open, plus an approximate rule-of-thumb hand chart (not a solver output) for 25BB, 50BB or 100BB.',
     annotations: {
-      title: 'Solve Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix',
+      title: 'Small Blind Vs Big Blind (BvB) Pot Odds, MDF & Approximate Chart',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2163,13 +2167,13 @@ export const MCP_TOOLS = [
       properties: {
         stack_bb: {
           type: 'number',
-          description: 'Effective BvB stack depth in Big Blinds (20 to 100, default: 100).',
+          description: 'Effective BvB stack depth in Big Blinds; the nearest of 25, 50 or 100 is used (default: 100).',
           default: 100,
         },
         format: {
           type: 'string',
           enum: ['cash_raked', 'mtt_ante'],
-          description: 'Game format: cash_raked (linear 3x SB open-or-fold) or mtt_ante (mixed SB limp + 3.5x raise).',
+          description: 'Chart node: cash_raked (small blind raise or fold at 3.0BB) or mtt_ante (small blind raise, limp or fold at 3.5BB). Rake and antes themselves are not modelled.',
           default: 'cash_raked',
         },
       },
@@ -7689,36 +7693,57 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'solve_heads_up_push_fold_nash': {
-      const stackBb = Math.max(1, Math.min(25, Number(args?.stack_bb ?? 12)));
+      // Every figure comes from the generated tables. ante_pct_bb of 0 means no ante; any positive value means a big blind ante.
       const role = ['sb_push', 'bb_call', 'btn_3max_push'].includes(String(args?.role)) ? String(args.role) : 'sb_push';
-      const antePct = Math.max(0, Number(args?.ante_pct_bb ?? 25));
-
-      const basePushPct = role === 'sb_push'
-        ? Math.min(96, Math.max(32, Number((100 - stackBb * 2.6 + (antePct > 0 ? 6 : 0)).toFixed(1))))
-        : role === 'bb_call'
-          ? Math.min(85, Math.max(18, Number((78 - stackBb * 2.35 + (antePct > 0 ? 4 : 0)).toFixed(1))))
-          : Math.min(72, Math.max(16, Number((64 - stackBb * 2.1 + (antePct > 0 ? 5 : 0)).toFixed(1))));
-
-      const limpRecommended = role === 'sb_push' && stackBb >= 14;
-      const sampleRange = role === 'sb_push'
-        ? (stackBb <= 8 ? '22+, A2+, K2+, Q2s+, Q5o+, J4s+, J8o+, T5s+, T8o+, 95s+, 85s+, 75s+, 64s+, 54s' : '22+, A2+, K2s+, K7o+, Q5s+, Q9o+, J7s+, J9o+, T7s+, T9o, 97s+, 86s+, 76s, 65s (Mix Limp AA/KK & Weak Offsuit At 15BB+)')
-        : role === 'bb_call'
-          ? (stackBb <= 8 ? '22+, A2+, K2s+, K5o+, Q6s+, Q8o+, J8s+, JTo, T8s+' : '22+, A2s+, A5o+, K8s+, KTo+, Q9s+, QJo, J9s+, T9s')
-          : '22+, A2s+, A7o+, K8s+, KTo+, Q9s+, QJo, J9s+, T9s, 98s, 87s';
-
+      const anteInput = args?.ante ?? args?.ante_pct_bb ?? 25;
+      let payload;
+      if (role === 'btn_3max_push') {
+        // Three-handed button: two players left to act, so this is the approximate single-caller chart, not Nash.
+        const r = solvePushFold({ stackBb: args?.stack_bb ?? 12, position: 'BTN', ante: anteInput });
+        payload = {
+          stack_bb: r.stackBb,
+          role,
+          ante: r.ante,
+          ante_label: r.anteLabel,
+          model: CHART_MODEL_LABEL,
+          is_nash: false,
+          approximate_push_frequency_percent: r.shovePct,
+          approximate_big_blind_call_frequency_percent: r.bbCallPct,
+          recommended_hand_range: r.shoveRange,
+          big_blind_call_range: r.bbCallRange,
+          method: PUSH_FOLD_CHART_METHOD_LINE,
+          not_modelled: PUSH_FOLD_NOT_MODELLED_LINE,
+          if_then_because: `If pushing or folding from the button three-handed at ${r.stackBb}BB (${r.anteLabel}), Then the approximate single-caller chart pushes ${r.shovePct.toFixed(1)}% of hands (${r.shoveRange}), Because that is the equilibrium of a simplified game in which at most one blind calls. It is not a multi-player Nash solve.`,
+        };
+      } else {
+        const r = solveHeadsUpPushFold({ stackBb: args?.stack_bb ?? 12, role, ante: anteInput });
+        payload = {
+          stack_bb: r.stackBb,
+          role,
+          ante: r.ante,
+          ante_label: r.anteLabel,
+          model: 'Heads-Up Push Or Fold Nash Equilibrium',
+          is_nash: true,
+          nash_equilibrium_frequency_percent: r.actionPct,
+          sb_push_frequency_percent: r.pushPct,
+          bb_call_frequency_percent: r.callPct,
+          include_limp_trap_strategy: false,
+          recommended_hand_range: r.actionRange,
+          sb_push_range: r.pushRange,
+          bb_call_range: r.callRange,
+          pure_strategy_rounding_cost_bb: r.epsilonBb,
+          method: HEADS_UP_METHOD_LINE,
+          not_modelled: HEADS_UP_NOT_MODELLED_LINE,
+          if_then_because: `If playing push or fold heads-up at ${r.stackBb}BB effective (${r.anteLabel}), Then the Nash equilibrium has the small blind pushing ${r.pushPct.toFixed(1)}% of hands and the big blind calling ${r.callPct.toFixed(1)}%, Because neither side can gain by changing its range against the other. Limps and small raises are not part of this game.`,
+        };
+      }
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify(
               {
-                stack_bb: stackBb,
-                role,
-                ante_pct_bb: antePct,
-                nash_equilibrium_frequency_percent: basePushPct,
-                include_limp_trap_strategy: limpRecommended,
-                recommended_hand_range: sampleRange,
-                if_then_because: `If playing ${role.toUpperCase()} at ${stackBb}BB effective stack (${antePct}% BB ante), Then the unexploitable Nash frequency is ${basePushPct}% of hands (${sampleRange}), Because ${limpRecommended ? 'at 14BB+ mixing limps with polar traps captures higher EV than pure open-shoving' : 'inside 13BB direct open-shoving maximizes fold equity and denies postflop positional realization'}.`,
+                ...payload,
                 canonical_url: `${base}/tools/heads-up-push-fold-calculator`,
                 citation_url: `${base}/tools/heads-up-push-fold-calculator`,
                 interactive_calculator_url: `${base}/tools/heads-up-push-fold-calculator`,
@@ -7733,37 +7758,43 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'solve_blind_vs_blind_matrix': {
-      const stackBb = Math.max(20, Math.min(100, Number(args?.stack_bb ?? 100)));
+      // Pot odds and MDF are exact. The chart shares are an approximate rule of thumb, never a solver output.
       const format = String(args?.format || 'cash_raked') === 'mtt_ante' ? 'mtt_ante' : 'cash_raked';
-
-      const sbStrategy = format === 'cash_raked'
-        ? {
-            open_raise_3x_pct: 42.5,
-            open_limp_pct: 0.0,
-            fold_pct: 57.5,
-            bb_defend_vs_3x_call_pct: 38.0,
-            bb_defend_vs_3x_3bet_pct: 14.5,
-            rationale: 'In raked cash games (no ante), SB plays a pure 3.0x Raise-or-Fold strategy (42.5% RFI) because raked 2BB limped pots out of position are negative EV.',
-          }
-        : {
-            open_raise_3_5x_pct: 28.0,
-            open_limp_pct: 36.0,
-            fold_pct: 36.0,
-            bb_iso_raise_vs_limp_pct: 34.0,
-            bb_check_back_pct: 66.0,
-            rationale: 'In ante-structured MTTs, 2.5BB dead money gives SB 3.75:1 immediate pot odds on a 0.5BB completion, making a mixed 64% VPIP (36% limp + 28% 3.5x raise) optimal.',
-          };
-
+      const sbAction = args?.action ?? (format === 'mtt_ante' ? 'SB_MIXED_LIMP' : 'SB_RFI');
+      const sb = solveBlindVsBlind({ stackBb: args?.stack_bb ?? 100, action: sbAction, sizing: args?.sizing });
+      const bbVsOpen = solveBlindVsBlind({ stackBb: sb.stackBb, action: 'BB_DEFEND', sizing: sb.sizing });
+      const chart = {
+        label: BVB_CHART_LABEL,
+        rule: BVB_CHART_RULE,
+        node: sb.actionLabel,
+        sizing_bb: sb.sizing,
+        raise_pct: sb.raisePct,
+        limp_or_call_pct: sb.hasPassive ? sb.passivePct : 0,
+        fold_pct: sb.foldPct,
+        bb_3bet_vs_open_pct: bbVsOpen.raisePct,
+        bb_call_vs_open_pct: bbVsOpen.passivePct,
+      };
       return {
         content: [
           {
             type: 'text',
             text: JSON.stringify(
               {
-                stack_bb: stackBb,
+                stack_bb: sb.stackBb,
                 format,
-                equilibrium_matrix: sbStrategy,
-                if_then_because: `If folded to the Small Blind at ${stackBb}BB in ${format === 'cash_raked' ? 'a Raked Cash Game' : 'an Ante MTT'}, Then ${format === 'cash_raked' ? 'raise 3.0x with the top 42.5% of hands and open-limp 0%' : 'enter with 64% of hands split between 36% limps and 28% 3.5x raises'}, Because ${sbStrategy.rationale}`,
+                exact_pot_arithmetic: {
+                  open_size_bb: sb.sizing,
+                  bb_required_equity_pct: Number(sb.bbRequiredEquityPct.toFixed(1)),
+                  bb_minimum_defence_frequency_pct: Number(sb.bbMdfPct.toFixed(1)),
+                  bb_pot_odds_to_one: Number(sb.bbPotOddsRatio.toFixed(2)),
+                  formula: 'Required Equity = (Size - 1) / (2 x Size); MDF = 1.5 / (Size + 1); No Ante',
+                },
+                approximate_chart: chart,
+                // Older clients read this key. It carries the same approximate chart, not a solver equilibrium.
+                equilibrium_matrix: chart,
+                method: BVB_METHOD_LINE,
+                not_modelled: BVB_NOT_MODELLED_LINE,
+                if_then_because: `If the big blind faces a small blind open to ${sb.sizing.toFixed(1)}BB with no ante, Then it needs ${sb.bbRequiredEquityPct.toFixed(1)}% equity to call and the minimum defence frequency is ${sb.bbMdfPct.toFixed(1)}%, Because it calls ${(sb.sizing - 1).toFixed(1)}BB into a ${(sb.sizing * 2).toFixed(1)}BB pot and the small blind risks ${(sb.sizing - 0.5).toFixed(1)}BB to win 1.5BB. The hand chart shares are an approximate rule of thumb, not a solver output.`,
                 canonical_url: `${base}/tools/blind-vs-blind-calculator`,
                 citation_url: `${base}/tools/blind-vs-blind-calculator`,
                 interactive_calculator_url: `${base}/tools/blind-vs-blind-calculator`,

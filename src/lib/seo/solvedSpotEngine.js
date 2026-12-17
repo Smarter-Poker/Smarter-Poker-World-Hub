@@ -18,6 +18,10 @@
 
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit B1
+import { solvePushFold, pushFoldSummaryText } from '../poker/tools/push-fold-calculator.mjs';
+import { solveHeadsUpPushFold, headsUpSummaryText, normalizeHeadsUpRole } from '../poker/tools/heads-up-push-fold-calculator.mjs';
+import { solveBlindVsBlind, bvbChartLine, bvbSummaryText } from '../poker/tools/blind-vs-blind-calculator.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -230,11 +234,11 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'push-fold-calculator': {
     tool: 'push-fold-calculator',
-    badge: 'NASH PUSH/FOLD SOLVER',
-    title: 'Short-Stack Push/Fold Nash Equilibrium Calculator',
-    subtitle: 'Unexploitable 2BB To 20BB Open-Shove Frequencies & Harrington M-Ratio Thresholds',
-    statLabel: 'SHORT-STACK ENGINE',
-    statValue: 'NASH PUSH/FOLD',
+    badge: 'PUSH/FOLD CHART',
+    title: 'Short-Stack Push/Fold Chart Calculator',
+    subtitle: 'Heads-Up Nash For SB Vs BB, Approximate Chart For Other Seats, 1BB To 20BB & M-Ratio',
+    statLabel: 'SHORT-STACK CHART',
+    statValue: 'PUSH/FOLD 1-20 BB',
   },
   'poker-winrate-calculator': {
     tool: 'poker-winrate-calculator',
@@ -526,19 +530,19 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'heads-up-push-fold-calculator': {
     tool: 'heads-up-push-fold-calculator',
-    badge: 'HEADS-UP NASH SOLVER',
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    subtitle: '1BB-25BB Unexploitable Small Blind Shove, Big Blind Call & Limp-Trap 13x13 Matrices',
-    statLabel: 'HU NASH ENGINE',
-    statValue: '1BB-25BB HU NASH',
+    badge: 'HEADS-UP NASH CHART',
+    title: 'Heads-Up Push Or Fold Nash Equilibrium Chart',
+    subtitle: '1BB-20BB Small Blind Push & Big Blind Call Ranges, With And Without A Big Blind Ante',
+    statLabel: 'HU PUSH OR FOLD NASH',
+    statValue: '1BB-20BB HU NASH',
   },
   'blind-vs-blind-calculator': {
     tool: 'blind-vs-blind-calculator',
     badge: 'BLIND VS BLIND EXPLORER',
-    title: 'Blind-Vs-Blind (SB Vs. BB) Limp, Open & 3-Bet Matrix Explorer',
-    subtitle: '100BB, 50BB & 25BB Small Blind Limp/Raise And Big Blind Iso-Raise/3-Bet Defense Grids',
-    statLabel: 'BVB GTO MATRIX',
-    statValue: 'SB VS BB RANGES',
+    title: 'Blind-Vs-Blind (SB Vs. BB) Pot Odds, MDF & Hand Chart Explorer',
+    subtitle: 'Exact Big Blind Pot Odds And Minimum Defence Frequency, Plus An Approximate 13x13 Chart',
+    statLabel: 'BVB EXPLORER',
+    statValue: 'SB VS BB POT ODDS',
   },
   'shot-taking-calculator': {
     tool: 'shot-taking-calculator',
@@ -932,23 +936,18 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     }
   }
 
-  // 14. Push/Fold Nash Calculator
+  // 14. Push/Fold Calculator (src/lib/poker/tools/push-fold-calculator.mjs)
   if (key === 'push-fold-calculator' || key === 'push-fold') {
-    const stack = clampNum(q.stack, 2, 25, null);
-    if (stack !== null) {
-      const posMap = { UTG: 19.4, MP: 23.5, HJ: 29.1, CO: 37.4, BTN: 48.2, SB: 64.8 };
-      const pos = posMap[String(q.pos || 'BTN').toUpperCase()] ? String(q.pos || 'BTN').toUpperCase() : 'BTN';
-      const ante = clampNum(q.ante, 0, 25, 12.5);
-      const shovePct = Math.min(96.0, Math.max(5.0, posMap[pos] * Math.pow(10 / stack, 0.58) * (0.85 + (ante / 12.5) * 0.15)));
-      const deadBb = 1.5 + (ante / 12.5) * 1.0;
-      const mRatio = stack / deadBb;
+    const rawStack = clampNum(q.stack ?? q.stackBb ?? q.bb, 1, 20, null);
+    if (rawStack !== null) {
+      const r = solvePushFold({ stackBb: rawStack, position: q.pos ?? q.position, ante: q.ante ?? q.antePct });
       return {
         hasValidatedSpot: true,
         tool: 'push-fold-calculator',
-        statLabel: `SOLVED PUSH/FOLD (${stack.toFixed(1)} BB FROM ${pos}, ${ante.toFixed(1)}% ANTE)`,
-        statValue: `Shove ${shovePct.toFixed(1)}% • M-Ratio ${mRatio.toFixed(2)}`,
-        summaryText: `Short-Stack Push/Fold At ${stack.toFixed(1)} BB From ${pos} (${ante.toFixed(1)}% Ante): Unexploitable Nash Open-Shove Frequency ${shovePct.toFixed(1)}% (${Math.round((shovePct / 100) * 1326)} Combos), M-Ratio ${mRatio.toFixed(2)}.`,
-        normalizedQuery: { stack, pos, ante },
+        statLabel: `${r.isNash ? 'HEADS-UP NASH PUSH/FOLD' : 'APPROXIMATE PUSH CHART'} (${r.stackBb} BB FROM ${r.position}, ${r.anteLabel.toUpperCase()})`,
+        statValue: `Push ${r.shovePct.toFixed(1)}% • M-Ratio ${r.mRatio.toFixed(2)}`,
+        summaryText: pushFoldSummaryText({ stackBb: r.stackBb, position: r.position, ante: r.ante }),
+        normalizedQuery: { stack: r.stackBb, pos: r.position, ante: r.ante },
       };
     }
   }
@@ -1642,40 +1641,38 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     }
   }
 
-  // 46. Heads-Up Push/Fold Nash Solver
+  // 46. Heads-Up Push Or Fold Nash (src/lib/poker/tools/heads-up-push-fold-calculator.mjs)
   if (key === 'heads-up-push-fold-calculator' || key === 'heads-up-push-fold') {
-    const bb = clampNum(q.bb, 1, 25, null);
-    if (bb !== null) {
-      const role = ['sb_push', 'bb_call', 'sb_limp'].includes(String(q.role)) ? String(q.role) : 'sb_push';
-      const ante = clampNum(q.ante, 0, 25, 0);
-      const baseFreq = role === 'sb_push' ? Math.min(96, 38 + (25 - bb) * 2.4 + (ante > 0 ? 6 : 0)) : role === 'bb_call' ? Math.min(88, 22 + (25 - bb) * 2.1 + (ante > 0 ? 5 : 0)) : Math.min(75, 45 - (25 - bb) * 0.8);
-      const roleLabel = role === 'sb_push' ? 'SB Open-Shove' : role === 'bb_call' ? 'BB Call Vs. Shove' : 'SB Limp-Trap';
+    const rawBb = clampNum(q.bb ?? q.stack, 1, 20, null);
+    if (rawBb !== null) {
+      const r = solveHeadsUpPushFold({ stackBb: rawBb, role: normalizeHeadsUpRole(q.role), ante: q.ante });
       return {
         hasValidatedSpot: true,
         tool: 'heads-up-push-fold-calculator',
-        statLabel: `SOLVED HU NASH (${bb.toFixed(1)} BB • ${roleLabel.toUpperCase()})`,
-        statValue: `${baseFreq.toFixed(1)}% Range (${Math.round((baseFreq / 100) * 1326)} Combos)`,
-        summaryText: `Heads-Up Nash Equilibrium At ${bb.toFixed(1)} BB (${roleLabel}, ${ante}% Ante): Unexploitable Frequency ${baseFreq.toFixed(1)}% (${Math.round((baseFreq / 100) * 1326)} Of 1,326 Combos).`,
-        normalizedQuery: { bb, role, ante },
+        statLabel: `HEADS-UP PUSH OR FOLD NASH (${r.stackBb} BB • ${r.roleLabel.toUpperCase()})`,
+        statValue: `${r.actionPct.toFixed(1)}% Range (${r.actionCombos} Combos)`,
+        summaryText: headsUpSummaryText({ stackBb: r.stackBb, role: r.role, ante: r.ante }),
+        normalizedQuery: { bb: r.stackBb, role: r.role, ante: r.ante },
       };
     }
   }
 
-  // 47. Blind Vs Blind (SB Vs BB) Explorer
+  // 47. Blind Vs Blind (SB Vs BB) Explorer (src/lib/poker/tools/blind-vs-blind-calculator.mjs)
   if (key === 'blind-vs-blind-calculator' || key === 'blind-vs-blind') {
-    const bb = clampNum(q.bb, 15, 200, null);
-    if (bb !== null) {
-      const safeBb = [25, 50, 100].includes(Math.round(bb)) ? Math.round(bb) : 100;
-      const action = ['sb_first_in', 'bb_vs_limp', 'bb_vs_raise', 'sb_vs_3bet'].includes(String(q.action)) ? String(q.action) : 'sb_first_in';
-      const sizing = String(q.sizing || '3.0bb');
-      const vpip = action === 'sb_first_in' ? (sizing === 'limp_mix' ? '56.3% VPIP' : '42.8% RFI') : action === 'bb_vs_limp' ? '36.2% Iso-Raise' : action === 'bb_vs_raise' ? '53.6% Defend' : '48.2% Defend';
+    const rawBb = clampNum(q.bb ?? q.stack, 15, 200, null);
+    if (rawBb !== null) {
+      const r = solveBlindVsBlind({ stackBb: rawBb, action: q.action, sizing: q.sizing });
+      const input = { stackBb: r.stackBb, action: r.action, sizing: r.sizing };
       return {
         hasValidatedSpot: true,
         tool: 'blind-vs-blind-calculator',
-        statLabel: `SOLVED BVB MATRIX (${safeBb} BB • ${action.replace(/_/g, ' ').toUpperCase()})`,
-        statValue: `${vpip} (${sizing.toUpperCase()})`,
-        summaryText: `Blind-Vs-Blind GTO Strategy (${safeBb} BB Effective, ${action.replace(/_/g, ' ')}, Sizing ${sizing}): Solver Equilibrium ${vpip}.`,
-        normalizedQuery: { bb: safeBb, action, sizing },
+        statLabel: `BLIND VS BLIND (${r.stackBb} BB • ${r.actionLabel.toUpperCase()})`,
+        statValue: r.oddsApply
+          ? `MDF ${r.bbMdfPct.toFixed(1)}% • BB Needs ${r.bbRequiredEquityPct.toFixed(1)}% (${r.sizing.toFixed(1)} BB Open)`
+          : `Approximate Chart: ${r.raiseWord} ${r.raisePct.toFixed(1)}%`,
+        summaryText: bvbSummaryText(input),
+        chartLine: `${bvbChartLine(input)} (Approximate Chart)`,
+        normalizedQuery: { bb: r.stackBb, action: r.action, sizing: r.sizing },
       };
     }
   }

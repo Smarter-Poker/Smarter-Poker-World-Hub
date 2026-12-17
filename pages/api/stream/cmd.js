@@ -23,6 +23,10 @@ import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matc
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit B1
+import { PUSH_FOLD_POSITION_KEYS, normalizePushFoldPosition, solvePushFold } from '../../../src/lib/poker/tools/push-fold-calculator.mjs';
+import { solveHeadsUpPushFold } from '../../../src/lib/poker/tools/heads-up-push-fold-calculator.mjs';
+import { solveBlindVsBlind } from '../../../src/lib/poker/tools/blind-vs-blind-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -41,7 +45,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!pushfold',
-    description: 'Short-Stack (5BB To 20BB) Nash Equilibrium Push/Fold Guidance By Position',
+    description: 'Short-Stack (1BB To 20BB) Push/Fold Chart By Seat: Heads-Up Nash For SB, Approximate For Other Seats (!pushfold 10 btn)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=pushfold&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=pushfold&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/push-fold-calculator',
@@ -300,14 +304,14 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!hu',
-    description: 'Heads-Up & 3-Max Short-Stack (1BB-25BB) Nash Push/Fold/Limp Equilibrium (!hu 12 sb)',
+    description: 'Heads-Up (1BB-20BB) Push Or Fold Nash Equilibrium (!hu 12 sb)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=hu&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=hu&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
   },
   {
     command: '!bvb',
-    description: 'Small Blind Vs Big Blind (BvB) GTO Limp/Raise/3-Bet Equilibrium (!bvb 100 cash)',
+    description: 'Small Blind Vs Big Blind (BvB) Pot Odds, MDF And Approximate Chart (!bvb 100 3)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bvb&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bvb&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/blind-vs-blind-calculator',
@@ -386,9 +390,26 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'pushfold') {
+    // !pushfold [stack] [seat] [noante]. Figures come from src/lib/poker/tools/push-fold-calculator.mjs.
+    const stackMatch = queryText.match(/\d+(?:\.\d+)?/);
+    const seatMatch = queryText.match(/\b(utg|mp|lj|lojack|hj|hijack|co|cutoff|btn|button|sb)\b/i);
+    const ante = /\bno\s*ante\b|\bnoante\b/i.test(queryText) ? 'none' : 'bba';
+    const stackBb = stackMatch ? stackMatch[0] : 10;
+    let text;
+    if (seatMatch) {
+      const r = solvePushFold({ stackBb, position: normalizePushFoldPosition(seatMatch[1]), ante });
+      text = `[Smarter.Poker Push/Fold] ${r.stackBb}BB ${r.position} (${r.anteLabel}): ${r.isNash ? 'Heads-Up Nash Push' : 'Approximate Push (Single-Caller Model, Not Nash)'} ${r.shovePct.toFixed(1)}% | BB Call ${r.bbCallPct.toFixed(1)}%`;
+    } else {
+      const parts = PUSH_FOLD_POSITION_KEYS.filter((k) => k !== 'MP').map((position) => {
+        const r = solvePushFold({ stackBb, position, ante });
+        return `${r.position} ${r.shovePct.toFixed(1)}%${r.isNash ? ' (Heads-Up Nash)' : ''}`;
+      });
+      const first = solvePushFold({ stackBb, position: 'BTN', ante });
+      text = `[Smarter.Poker Push/Fold] ${first.stackBb}BB Push Frequencies (${first.anteLabel}): ${parts.join(', ')}. Seats Other Than SB Are An Approximate Single-Caller Chart, Not Nash`;
+    }
     return {
       command: '!pushfold',
-      text: `[Smarter.Poker Push/Fold] 10BB Nash Equilibrium Open-Shove Frequencies (Ante): BTN ~44%, SB ~62%, CO ~29%, HJ ~21% | Interactive 5BB-20BB Charts: https://smarter.poker/tools/push-fold-calculator`,
+      text: `${text} | Charts: https://smarter.poker/tools/push-fold-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/push-fold-calculator',
     };
   }
@@ -1069,32 +1090,32 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'hu' || normalizedCmd === 'headsup') {
-    const nums = queryText
-      .match(/\d+(?:\.\d+)?/g)
-      ?.map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const stackBb = nums && nums.length >= 1 ? Math.min(25, Math.max(1, Math.round(nums[0]))) : 12;
-    const isBbCall = /\bbb|call\b/i.test(queryText);
-    const jamPct = isBbCall
-      ? Math.min(82, Math.max(22, Math.round(78 - stackBb * 2.35)))
-      : Math.min(95, Math.max(35, Math.round(100 - stackBb * 2.5)));
+    // !hu [stack] [sb|bb] [ante]. Figures come from src/lib/poker/tools/heads-up-push-fold-calculator.mjs.
+    const stackMatch = queryText.match(/\d+(?:\.\d+)?/);
+    const isBbCall = /\bbb\b|\bcall\b/i.test(queryText);
+    const ante = /\bante\b|\bbba\b/i.test(queryText) && !/\bno\s*ante\b/i.test(queryText) ? 'bba' : 'none';
+    const r = solveHeadsUpPushFold({ stackBb: stackMatch ? stackMatch[0] : 12, role: isBbCall ? 'BB_CALL' : 'SB_PUSH', ante });
 
     return {
       command: '!hu',
-      text: `[Smarter.Poker HU Nash] ${stackBb}BB Heads-Up (${isBbCall ? 'BB Call Vs Jam' : 'SB/BTN Open-Jam'}): Equilibrium Frequency = ${jamPct}% Of Hands | 1BB-25BB HU Charts: https://smarter.poker/tools/heads-up-push-fold-calculator`,
+      text: `[Smarter.Poker HU Nash] ${r.stackBb}BB Heads-Up Push Or Fold (${r.anteLabel}): Small Blind Pushes ${r.pushPct.toFixed(1)}%, Big Blind Calls ${r.callPct.toFixed(1)}% (Nash Equilibrium) | 1BB-20BB HU Charts: https://smarter.poker/tools/heads-up-push-fold-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/heads-up-push-fold-calculator',
     };
   }
 
   if (normalizedCmd === 'bvb' || normalizedCmd === 'blindvsblind') {
-    const isMtt = /\bmtt|ante|tourney\b/i.test(queryText);
-    const summary = isMtt
-      ? 'MTT Ante BvB (100BB): SB Enters 64% (36% Mixed Limp + 28% 3.5x Raise) | BB Iso-Raises 34% Vs Limp'
-      : 'Raked Cash BvB (100BB): SB Plays Pure 3.0x Raise-Or-Fold (42.5% RFI, 0% Open-Limp) | BB Defends 52.5% (38% Call / 14.5% 3-Bet)';
+    // !bvb [stack] [open size]. Pot odds and MDF are exact; the chart share is an approximate rule of thumb.
+    const nums = (queryText.match(/\d+(?:\.\d+)?/g) || []).map((n) => parseFloat(n));
+    const stackBb = nums.find((n) => n >= 15);
+    const sizing = nums.find((n) => n >= 2 && n <= 5);
+    const isMtt = /\bmtt\b|\bante\b|\btourney\b|\blimp\b/i.test(queryText);
+    const r = solveBlindVsBlind({ stackBb, action: isMtt ? 'SB_MIXED_LIMP' : 'SB_RFI', sizing });
+    const chart = r.hasPassive ? `SB ${r.raiseWord} ${r.raisePct.toFixed(1)}% / ${r.passiveWord} ${r.passivePct.toFixed(1)}%` : `SB ${r.raiseWord} ${r.raisePct.toFixed(1)}%`;
+    const summary = `Vs A ${r.sizing.toFixed(1)}BB SB Open (No Ante) The BB Needs ${r.bbRequiredEquityPct.toFixed(1)}% Equity To Call, MDF ${r.bbMdfPct.toFixed(1)}% | ${r.stackBb}BB Approximate Chart (Rule Of Thumb, Not A Solver Output): ${chart}`;
 
     return {
       command: '!bvb',
-      text: `[Smarter.Poker BvB Matrix] ${summary} | Interactive BvB Solver: https://smarter.poker/tools/blind-vs-blind-calculator`,
+      text: `[Smarter.Poker BvB] ${summary} | Interactive BvB Explorer: https://smarter.poker/tools/blind-vs-blind-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/blind-vs-blind-calculator',
     };
   }

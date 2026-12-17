@@ -83,6 +83,8 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit B1
+import { PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, PUSH_FOLD_SB_METHOD_LINE, pushFoldReferenceTable, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -2265,34 +2267,47 @@ export function renderBankrollCalculatorMarkdown({ winrate = 5, stdDev = 85, buy
 }
 
 /**
- * Format Tournament Short-Stack Push/Fold Equilibrium Calculator (/tools/push-fold-calculator) as clean structured Markdown
+ * Format Tournament Short-Stack Push/Fold Calculator (/tools/push-fold-calculator) as clean structured Markdown.
+ * Every figure is read from src/lib/poker/tools/push-fold-calculator.mjs: heads-up Nash for the small blind,
+ * an approximate single-caller chart for every other seat. `antePct` is the older name for `ante`.
  */
-export function renderPushFoldCalculatorMarkdown({ stackBb = 10, position = 'BTN' } = {}) {
-  const safeStack = Math.max(3, Math.min(25, Number(stackBb) || 10));
-  const pos = String(position || 'BTN').trim().toUpperCase();
+export function renderPushFoldCalculatorMarkdown({ stackBb, position, ante, antePct } = {}) {
+  const spot = solvePushFold({ stackBb, position, ante: ante ?? antePct });
+  const stacks = [8, 10, 12, 15, 20];
+  const table = pushFoldReferenceTable(stacks, spot.ante);
+  const pushWord = spot.isNash ? 'Nash Push' : 'Approximate Push';
+  const callWord = spot.isNash ? 'Big Blind Nash Call' : 'Approximate Big Blind Call';
 
   return [
-    '# Poker Push/Fold Short-Stack Nash Equilibrium Chart & Calculator',
+    '# Poker Push/Fold Short-Stack Chart & Calculator',
     '',
     '> Source: [Push/Fold Short-Stack Calculator on Smarter.Poker](https://smarter.poker/tools/push-fold-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Short-Stack Tournament Push/Fold Charts Define Unexploitable Nash Equilibrium All-In Shove And Call Ranges When Effective Stacks Fall Between 5BB And 20BB With Antes In Play. At ${safeStack}BB From ${pos}, Players Maximize Chip Expected Value (cEV) By Open-Shoving High-Card Blocker Aces, Pocket Pairs, And Suited Broadway/Connected Hands Without Allowing Postflop Positional Realization Disadvantages.`,
+    `Short-Stack Push/Fold Ranges For 1 To 20 Big Blinds. Small Blind Against Big Blind Is The Nash Equilibrium Of Heads-Up Push Or Fold. Every Other Seat Is An Approximate Chart From A Simplified Single-Caller Model And Is Not A Multi-Player Nash Solve. At ${spot.stackBb}BB From ${spot.position} (${spot.anteLabel}): ${pushWord} ${spot.shovePct.toFixed(1)}% Of Hands.`,
     '',
     '## Live Short-Stack Scenario Output',
-    `- **Effective Stack Depth**: ${safeStack} Big Blinds (${safeStack}BB)`,
-    `- **Table Position**: ${pos}`,
-    '- **Ante Structure**: 12.5% Big Blind Ante (1.5BB + 1BB Ante = 2.5BB Dead Money Per Orbit)',
+    `- **Effective Stack Depth**: ${spot.stackBb} Big Blinds (${spot.stackBb}BB)`,
+    `- **Table Position**: ${spot.position} (${spot.playersBehind} ${spot.playersBehind === 1 ? 'Player' : 'Players'} Left To Act)`,
+    `- **Ante Structure**: ${spot.anteLabel} (${spot.deadMoneyBb.toFixed(1)}BB Dead Money Before The Push)`,
+    `- **Model**: ${spot.modelLabel}`,
+    `- **${pushWord} Frequency**: ${spot.shovePct.toFixed(1)}% (${spot.shoveCombos} Of 1,326 Combos)`,
+    `- **${pushWord} Range**: ${spot.shoveRange}`,
+    `- **${callWord} Frequency**: ${spot.bbCallPct.toFixed(1)}% (${spot.bbCallCombos} Combos)`,
+    `- **${callWord} Range**: ${spot.bbCallRange}`,
+    `- **M-Ratio**: ${spot.mRatio.toFixed(2)}`,
+    `- **Zero-Equity Fold Threshold**: ${spot.zeroEquityFoldPct.toFixed(1)}%`,
     '- **Canonical Calculator URL**: https://smarter.poker/tools/push-fold-calculator',
     '',
-    '## 6-Max Nash Equilibrium Shove Frequencies By Stack Depth & Position (12.5% Ante)',
-    '| Position | 8BB Shove % | 10BB Shove % | 12BB Shove % | 15BB Shove % | 20BB Shove / Raise % |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| Under The Gun (UTG) | 21.4% (22+, A7s+, ATo+, KTs+, QJs) | 17.8% (22+, A8s+, AJo+, KJs+) | 14.9% | 13.2% | 14.8% (RFI + Jam) |',
-    '| Hijack (HJ) | 26.8% (22+, A3s+, A9o+, K9s+, QTs+, J9s+) | 22.4% (22+, A5s+, ATo+, KTs+, QTs+) | 18.9% | 16.5% | 18.4% (RFI + Jam) |',
-    '| Cutoff (CO) | 34.5% (22+, A2s+, A7o+, K6s+, KTo+, Q9s+, J9s+, T8s+) | 29.2% (22+, A2s+, A8o+, K8s+, KJo+, Q9s+) | 24.8% | 21.6% | 26.5% (RFI + Jam) |',
-    '| Button (BTN) | 46.2% (22+, A2s+, A2o+, K2s+, K8o+, Q6s+, QTo+, J8s+, T8s+, 97s+) | 39.8% (22+, A2s+, A4o+, K4s+, K9o+, Q7s+, J8s+, T8s+) | 34.1% | 29.5% | 42.0% (RFI + Jam) |',
-    '| Small Blind (SB Vs BB) | 64.5% (22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q7o+, J4s+, J8o+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s) | 56.8% | 49.4% | 43.2% | 46.0% (Limp/Jam/Raise) |',
+    `## Push Frequencies By Seat & Stack Depth (${spot.anteLabel})`,
+    `| Seat | Model | ${stacks.map((n) => `${n}BB Push %`).join(' | ')} |`,
+    `| :--- | :--- | ${stacks.map(() => ':---').join(' | ')} |`,
+    ...table.map((row) => `| ${row.positionLabel} | ${row.modelLabel} | ${row.cells.map((c) => `${c.shovePct.toFixed(1)}%`).join(' | ')} |`),
+    '',
+    '## Method',
+    `- ${PUSH_FOLD_SB_METHOD_LINE}`,
+    `- ${PUSH_FOLD_CHART_METHOD_LINE}`,
+    `- ${PUSH_FOLD_NOT_MODELLED_LINE}`,
     '',
   ].join('\n');
 }
