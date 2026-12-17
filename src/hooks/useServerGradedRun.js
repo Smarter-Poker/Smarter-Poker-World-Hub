@@ -536,6 +536,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             return {
                 sessionId: json.sessionId,
                 questions: json.questions || [],
+                suddenDeath: mode === 'pvp' && json.suddenDeath === true,
                 entryCost: Number(json.entryCost) || 0,
                 entryState: json.entryState || 'free',
                 newBalance: json.newBalance == null ? null : Number(json.newBalance),

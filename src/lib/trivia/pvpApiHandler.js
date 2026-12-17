@@ -31,6 +31,7 @@ import {
     toPvpHistoryDto,
     toPvpQuoteDto,
 } from './pvpMatchmakingPolicy.mjs';
+import { runbackArgs, runbackView } from './pvpRunback.mjs';
 import { emitTriviaRealtimeBroadcasts } from './realtimeBroadcast.mjs';
 
 export const PVP_ROUTE_ACTIONS = Object.freeze({
@@ -40,6 +41,7 @@ export const PVP_ROUTE_ACTIONS = Object.freeze({
     heartbeat: { methods: ['POST'], limit: { ...LIMITS.read, scope: 'trivia-pvp-status' } },
     resume: { methods: ['GET', 'POST'], limit: { ...LIMITS.read, scope: 'trivia-pvp-status' } },
     cancel: { methods: ['POST'], limit: { ...LIMITS.write, scope: 'trivia-pvp-cancel' } },
+    runback: { methods: ['GET','POST'], limit: { ...LIMITS.write, scope: 'trivia-pvp-runback' } },
     history: { methods: ['GET'], limit: { ...LIMITS.read, scope: 'trivia-pvp-history' } },
 });
 
@@ -60,7 +62,9 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             if (!isTriviaPvpReleased(env)) {
                 return rejectUnavailableTriviaPvp(res);
             }
-            if (!applyRateLimit(req, res, spec.limit)) return undefined;
+            const limit = action === 'runback' && req.method === 'GET'
+                ? { ...LIMITS.read, scope: 'trivia-pvp-runback-status' } : spec.limit;
+            if (!applyRateLimit(req, res, limit)) return undefined;
             res.setHeader('Cache-Control', 'private, no-store, max-age=0');
 
             const sb = serviceClient();
@@ -73,7 +77,12 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
 
             let rpc;
             let args;
-            if (action === 'quote') {
+            if (action === 'runback') {
+                const parsed = runbackArgs(req.method, input);
+                if (!parsed) return res.status(400).json({success:false,error:'invalid_request'});
+                rpc = 'trivia_pvp_runback_v1';
+                args = {...parsed, p_user_id:user.id, p_horses_allowed:horsesAllowed};
+            } else if (action === 'quote') {
                 rpc = 'trivia_pvp_quote_v3';
                 args = { p_user_id: user.id };
             } else if (action === 'join') {
@@ -119,6 +128,9 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             if (!data || data.success !== true) {
                 const code = typeof data?.error === 'string' ? data.error : 'pvp_unavailable';
                 return res.status(pvpErrorStatus(code)).json({ success: false, error: code });
+            }
+            if (action === 'runback') {
+                return res.status(200).json({ success:true, runback:runbackView(data.runback) });
             }
             let dto = action === 'quote'
                 ? toPvpQuoteDto(data, { horsesAllowed })

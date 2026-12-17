@@ -402,7 +402,9 @@ const STAKES = [[1, 2], [2, 5], [5, 10], [10, 20], [25, 50], [50, 100], [100, 20
 export function buildPotAfterAction(rng, slot) {
     const [sb, bb] = pick(rng, STAKES);
     const openX = pick(rng, [2.5, 3, 3.5, 4, 5]);
-    const open = openX * bb;
+    // Both the prompt and chips are whole dollars. Choose the wager once,
+    // before deriving contributions, explanations and distractors.
+    const open = Math.round(openX * bb);
     const seats = ['UTG', 'the hijack', 'the cutoff', 'the button'];
     const openerIdx = Math.floor(rng() * seats.length);
     const callers = seats.slice(openerIdx + 1).filter(() => rng() < 0.5);

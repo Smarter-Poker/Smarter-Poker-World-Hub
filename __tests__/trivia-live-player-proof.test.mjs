@@ -92,8 +92,12 @@ test('live PvP verifies the same settlement after reload and scans each rendered
     assert.match(proof, /page\.addInitScript\(observePlayerLabels\)/);
     assert.match(proof, /document\.body\.innerText/);
     assert.match(proof, /await page\.reload\([\s\S]+reference\.trim\(\), \{ exact: true \}/);
-    assert.match(proof, /await checkMatchHistory\(page\)/);
+    assert.match(proof, /await checkMatchHistory\(page, prior, answered\)/);
     assert.match(proof, /assert\.deepEqual\(audit\.findings, \[\]/);
-    assert.match(proof, /assert\.equal\(report\.matchLabels\.questions, 20\)/);
+    assert.match(proof, /assert\.equal\(report\.matchLabels\.questions, taps\)/);
+    assert.match(proof, /else assert\.equal\(answered, 20/);
+    assert.match(proof, /assert\.equal\(screenName, prior/);
+    assert.match(proof, /assert\(!receipts\.has\(reference\)\)/);
+    assert.match(proof, /For 10 Diamonds\$/);
     assert.equal(proof.match(/await join\.first\(\)\.click\(\)/g)?.length, 1);
 });

@@ -188,7 +188,9 @@ test('Wave 4 PvP Law 4: Smarter Horse opponents never trigger direct Friend Chal
 
     // Horse opponents are explicitly gated in both PvpCompetitiveExperience and pvp.js.
     assert.match(pvpExp, /isPvpHorseOpponent\(/);
-    assert.match(pvpExp, /Play Another Match \(\$\{formatDiamonds\(/);
+    assert.doesNotMatch(pvpExp, /Play Another Match/);
+    assert.match(pvpExp, /if \(!target.higherStake && isValidTriviaUuid\(target.matchId\)\) \{\s*setRematchTarget\(target.matchId\);\s*await loadQuote\(\);\s*return;/);
+    assert.match(pvpExp, /<PvpRunback/);
     assert.doesNotMatch(pvpExp,/data-pvp-rematch-kind/);
     assert.match(pvpExp,/isHorse: card.isHorse/);
     assert.match(pvpExp,/isHorse: settledIsHorse/);

@@ -34,6 +34,11 @@ on:
         type: choice
         default: none
         options: [none, pvp, nightly]
+      trivia_runback:
+        description: Optional Signed PvP Format After One Public Match (10 Diamonds Per Game)
+        type: choice
+        default: none
+        options: [none, rematch, best_of_three, best_of_five, sudden_death]
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
@@ -1095,6 +1100,7 @@ jobs:
           npx playwright install chromium
       - name: Play Trivia On Production As The Existing CI Test Identity
         env:
+          TRIVIA_RUNBACK: ${{ inputs.trivia_runback }}
           TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}
           TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-live-evidence
           TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
