@@ -154,7 +154,7 @@ export default function VipSignupMenuRow({ isOpen = true, onClose }) {
   const copy = VIP_SIGNUP_MENU_COPY[prompt.state] || VIP_SIGNUP_MENU_COPY.regular;
   return (
     <div role="group" aria-label="VIP Membership" data-menu-top="vip-signup">
-      <style>{PLATE_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: PLATE_CSS }} />
       <Link
         href={vipSignupMenuHref(audience)}
         className="sp-vip-signup-row"
