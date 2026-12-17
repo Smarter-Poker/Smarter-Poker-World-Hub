@@ -53,7 +53,8 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
-import { getAccessToken } from '../../../../src/lib/authUtils';
+import { draftKey, readSetup, writeSetup } from '../../../../src/lib/home-games/createDraft.mjs';
+import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../../../../src/lib/home-games/tournamentPublication.mjs';
 
@@ -77,6 +78,30 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function CreateHomeGamePage() {
+  // Key every stateful control and pending operation to the current account.
+  const [owner,setOwner]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    let subscription;
+    const sync=()=>setOwner(getAuthUserId());
+    sync();
+    window.addEventListener('storage',sync);
+    window.addEventListener('pageshow',sync);
+    import('../../../../src/lib/supabase').then(({supabase})=>{
+      if (!active) return;
+      subscription=supabase.auth.onAuthStateChange((_event,session)=>setOwner(session?.user?.id || null)).data.subscription;
+    }).catch(()=>{if (active) setOwner(null);});
+    return ()=>{
+      active=false;
+      subscription?.unsubscribe();
+      window.removeEventListener('storage',sync);
+      window.removeEventListener('pageshow',sync);
+    };
+  },[]);
+  return <SetupWizard key={owner || 'anonymous'} owner={owner}/>;
+}
+
+function SetupWizard({owner}) {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
@@ -178,6 +203,7 @@ export default function CreateHomeGamePage() {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState(null);
   const logoInputRef = useRef(null);
+  const coverInputRef = useRef(null);
 
   // Phase 41/audit-fix-B9: idempotency token kept stable across retries.
   // We rotate it after the server confirms a 2xx OR returns a parseable 4xx
@@ -209,6 +235,7 @@ export default function CreateHomeGamePage() {
     start_time: '19:00',
     end_time: '',
     profile_photo_url: '', // Phase 17: required, uploaded on step 3
+    cover_photo_url: '',
     // Phase 41: multi-table support. tables_count===1 keeps the legacy
     // single-game flow (top-level game_type/stakes apply). When >1, the
     // per-table `tables` array carries each table's { game_type, stakes,
@@ -222,6 +249,81 @@ export default function CreateHomeGamePage() {
     schedules_tournaments: false,
     tournaments: [],
   });
+
+  const blank=useRef(formData);
+  const previousDraft=useRef(null);
+  const [saved,setSaved]=useState(null);
+  const [ready,setReady]=useState(false);
+  const [draftNotice,setDraftNotice]=useState('');
+  const [storageError,setStorageError]=useState('');
+  const [previewOpen,setPreviewOpen]=useState(false);
+
+  useEffect(()=>{
+    if (!owner || owner!==getAuthUserId()) return;
+    try {
+      const raw=window.localStorage.getItem(draftKey(owner));
+      previousDraft.current=raw;
+      setSaved(readSetup(owner,raw));
+    } catch {
+      setStorageError('Draft Storage Is Unavailable On This Device.');
+    }
+    setReady(true);
+  },[owner]);
+
+  function storeSetup(mode) {
+    if (!owner || owner!==getAuthUserId() || !ready) return false;
+    try {
+      previousDraft.current=writeSetup(window.localStorage,owner,previousDraft.current,
+        mode==='clear'?null:{operation:submissionTokenRef.current,step,fields:formData,pending:mode==='pending'});
+      setStorageError('');
+      return true;
+    } catch(err) {
+      if (err?.message==='Draft Changed. Reload Before Continuing.') {
+        setStorageError(err.message);
+        return false;
+      }
+      setStorageError('Draft Storage Is Unavailable On This Device.');
+      return mode==='pending'; // Existing submission remains usable in private browsing.
+    }
+  }
+  useEffect(()=>{
+    if (!ready || saved || submitting || createdGroup || step>3 || formData===blank.current) return;
+    if (storeSetup('save')) setDraftNotice('Draft Saved On This Device.');
+  },[formData,step,ready,saved,submitting,createdGroup,owner]);
+
+  function resumeSetup() {
+    if (!saved || saved.pending || owner!==getAuthUserId()) return;
+    submissionTokenRef.current=saved.operation;
+    const data={...blank.current,...saved.fields};
+    data.tables=data.tables.map(t=>({...t,id:makeToken()}));
+    setFormData(data);
+    setStep(data.name.trim()?saved.step:1);
+    setSaved(null);
+  }
+  function discardSetup() {
+    if (submitting || !window.confirm('Discard This Local Setup Draft? This Does Not Delete Any Created Group.')) return;
+    if (!storeSetup('clear')) return;
+    setFormData(blank.current);
+    submissionTokenRef.current=makeToken();
+    setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);
+    setDraftNotice('Draft Discarded.');
+  }
+  const previewTable=formData.tables_count>1?formData.tables[0]:formData;
+  const playerPreview=(
+    <section id="player-preview" className="cmd-panel p-4 space-y-2 break-words" aria-label="Review Your Listing">
+      <h3 className="text-lg font-semibold text-white">Player Preview</h3>
+      {formData.cover_photo_url && <img className="w-full h-32 rounded-lg object-cover" src={formData.cover_photo_url} alt="Group Cover"/>}
+      {formData.profile_photo_url && <img className="w-16 h-16 rounded-full object-cover" src={formData.profile_photo_url} alt="Group Logo"/>}
+      <p>{formData.name || 'Your Group Name'} · {formData.city} {formData.state}</p>
+      <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':'Open Membership'}</p>
+      {formData.visibility==='public' ? <>
+        <p>{previewTable?.game_type?.toUpperCase()} · {previewTable?.stakes==='Custom'?previewTable.custom_stakes:previewTable?.stakes} · {formData.max_players} Players</p>
+        {formData.recurring && <p>{getScheduleSummary()}</p>}
+        {formData.description && <p>{formData.description}</p>}
+      </> : <p>Players See Limited Details Until They Join.</p>}
+      <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
+    </section>
+  );
 
   // Toggle a day in the schedule_days array
   function toggleDay(day) {
@@ -296,15 +398,20 @@ export default function CreateHomeGamePage() {
   // Server-side handles auth, file-type/size validation, and writes to
   // the social-media bucket via service role. We just forward the file
   // and store the returned publicUrl.
-  async function handleLogoSelected(e) {
+  async function handleLogoSelected(e,field='profile_photo_url') {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || uploadingLogo) return;
+    if (!['image/png','image/jpeg','image/gif','image/webp'].includes(file.type)) {
+      setLogoError('Choose A PNG, JPEG, GIF Or WebP Image.');
+      e.target.value='';
+      return;
+    }
 
     setUploadingLogo(true);
     setLogoError(null);
     try {
-      const token = getAccessToken();
-      if (!token) {
+      const token = await getAccessToken();
+      if (!token || !owner || owner!==getAuthUserId()) {
         setLogoError('Please Sign In Again Before Uploading');
         setUploadingLogo(false);
         return;
@@ -312,7 +419,7 @@ export default function CreateHomeGamePage() {
 
       const fd = new FormData();
       fd.append('file', file);
-      fd.append('folder', 'logos');
+      fd.append('folder', 'social-pages');
       fd.append('prefix', `home-group-pending-${Date.now()}`);
 
       // bug-hunt-zero/B-CREATE-LOGO-1: idempotency for the logo upload.
@@ -337,7 +444,9 @@ export default function CreateHomeGamePage() {
         throw new Error(json.error || 'Upload Failed');
       }
 
-      updateField('profile_photo_url', json.url);
+      if (owner!==getAuthUserId() || !json.mimeType?.startsWith('image/') ||
+        !json.path?.startsWith('social-pages/'+owner+'/')) throw new Error('Could Not Verify This Image.');
+      updateField(field, json.url);
     } catch (err) {
       console.warn('Logo upload failed:', err);
       setLogoError(err?.message || 'Upload Failed - Please Try Again');
@@ -351,6 +460,12 @@ export default function CreateHomeGamePage() {
     if (groupSubmissionLockRef.current || createdGroup) return;
     if (!formData.name.trim()) {
       setError('Please Enter A Group Name');
+      return;
+    }
+
+    if (!isStep2Valid()) {
+      setError('Check The Game Setup Before Creating The Group.');
+      setStep(2);
       return;
     }
 
@@ -368,41 +483,10 @@ export default function CreateHomeGamePage() {
     try {
       const { ensureAuthReady } = await import('../../../../src/lib/authUtils');
       const { supabase: sb } = await import('../../../../src/lib/supabase');
-      // Dan-fix/no-auth-redirect (2026-05-12): the previous router.push triggered
-      // PageErrorBoundary remount (keyed on router.asPath) which wiped form state
-      // and looked like a silent submit reset. Instead: log the auth state, use
-      // sync localStorage fallback, and let the SERVER decide via 401 response.
       const authUser = await ensureAuthReady(sb);
-      console.log(
-        '[home-games-create] ensureAuthReady returned:',
-        authUser ? `user ${authUser.id || authUser.user_id}` : 'NULL'
-      );
-      if (!authUser) {
-        // Fall back to sync localStorage read - if user is genuinely logged in,
-        // smarter-poker-auth localStorage entry has their session even if the
-        // Supabase client failed to validate it.
-        let lsUser = null;
-        try {
-          const lsRaw =
-            typeof localStorage !== 'undefined' ? localStorage.getItem('smarter-poker-auth') : null;
-          lsUser = lsRaw ? JSON.parse(lsRaw).user : null;
-          console.log(
-            '[home-games-create] localStorage fallback user:',
-            lsUser ? `id ${lsUser.id}` : 'NULL'
-          );
-        } catch (lsErr) {
-          console.error('[home-games-create] localStorage parse failed:', lsErr);
-        }
-        if (!lsUser) {
-          setError(
-            'Cannot verify your session. Please sign in again and try once more. If this keeps happening, send a screenshot of DevTools console.'
-          );
-          setSubmitting(false);
-          return;
-        }
-        console.warn(
-          '[home-games-create] proceeding with localStorage user despite ensureAuthReady=null'
-        );
+      if (!owner || owner!==getAuthUserId() || (authUser && (authUser.id || authUser.user_id)!==owner)) {
+        setError('Sign In With The Same Account To Continue.');
+        return;
       }
       // Dan-fix/diag-no-redirect (2026-05-12): the PR #491 hard-redirect on
       // null token was the silent submit reset. PageErrorBoundary keys on
@@ -417,8 +501,8 @@ export default function CreateHomeGamePage() {
           '[home-games-create] getFreshAccessToken returned:',
           token ? 'Available' : 'Unavailable'
         );
-      } catch (tokenErr) {
-        console.error('[home-games-create] getFreshAccessToken threw:', tokenErr);
+      } catch {
+        token=null; // Retry the existing signed-in account through getAccessToken below.
       }
       if (!token) {
         // Fall back to sync token; might be stale but at least makes the network call
@@ -473,6 +557,7 @@ export default function CreateHomeGamePage() {
         typical_time: formData.start_time || undefined,
         frequency: formData.recurring ? 'weekly' : undefined,
         profile_photo_url: formData.profile_photo_url, // Phase 17: mandatory logo URL
+        cover_photo_url: formData.cover_photo_url || undefined,
         settings: {
           schedule_summary: getScheduleSummary(),
           end_time: formData.end_time || undefined,
@@ -529,6 +614,10 @@ export default function CreateHomeGamePage() {
         payloadKeys: Object.keys(payload),
         tokenLen: token ? token.length : 0,
       });
+      if (owner!==getAuthUserId() || !storeSetup('pending')) {
+        setError('Your Session Or Draft Changed. Reload And Check Your Dashboard Before Retrying.');
+        return;
+      }
       let res;
       try {
         res = await fetch('/api/commander/home-games/groups', {
@@ -589,6 +678,7 @@ export default function CreateHomeGamePage() {
       if (typeof data?.group?.id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(data.group.id)) {
         submissionTokenRef.current = makeToken();
         setCreatedGroup(data.group);
+        storeSetup('clear');
 
         // The commander-groups API auto-creates the linked social_pages
         // row via trg_autocreate_home_group_social_page and attaches it
@@ -794,8 +884,27 @@ export default function CreateHomeGamePage() {
             </div>
           )}
 
+          {step<=3 && <section className="cmd-panel p-4 mb-4 space-y-3" aria-label="Setup Checklist">
+            <h2 className="font-semibold text-white">Setup Checklist</h2>
+            {saved ? <>
+              <p>{saved.pending?'Creation Not Confirmed. Check Your Dashboard Before Starting Over.':'Resume Your Local Setup Draft?'} · {new Date(saved.savedAt).toLocaleString()}</p>
+              {saved.pending ? <a className="cmd-btn cmd-btn-primary" href="/hub/commander/home-games">Review My Home Games</a> :
+                <button type="button" className="cmd-btn cmd-btn-primary" onClick={resumeSetup}>Resume Draft</button>}
+            </> : <>
+              <p>{formData.name.trim()?'Name Ready':'Add Name'} · {step>=2 && isStep2Valid()?'Game Setup Ready':'Review Game Setup'} · {formData.profile_photo_url?'Logo Ready':'Upload Logo'}</p>
+              <button className="cmd-btn cmd-btn-secondary" type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(!previewOpen)}>
+                {previewOpen?'Hide Preview':'Preview As A Player'}
+              </button>
+              {previewOpen && step<3 && playerPreview}
+              {previewOpen && step===3 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
+            </>}
+            {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device For Your Account. Recheck Your Location, Description And Photos When You Resume. Avoid Private Details In Names.</p>}
+            {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={discardSetup}>Discard Draft</button>}
+            {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
+          </section>}
+
           {/* Step 1: Basic Info */}
-          {step === 1 && (
+          {step === 1 && !saved && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
@@ -809,7 +918,7 @@ export default function CreateHomeGamePage() {
                     type="text"
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
-                    placeholder="e.g., Friday Night Poker Club"
+                    placeholder="Friday Night Poker Club"
                     className="cmd-input w-full h-12 px-4"
                   />
                 </div>
@@ -1011,7 +1120,7 @@ export default function CreateHomeGamePage() {
                           type="text"
                           value={formData.custom_stakes}
                           onChange={(e) => updateField('custom_stakes', e.target.value)}
-                          placeholder="e.g., $2/$5/$10"
+                          placeholder="$2/$5/$10"
                           className="cmd-input mt-2 w-full h-10 px-4"
                         />
                       )}
@@ -1096,7 +1205,7 @@ export default function CreateHomeGamePage() {
                                   return { ...prev, tables: next };
                                 });
                               }}
-                              placeholder="e.g., $2/$5/$10"
+                              placeholder="$2/$5/$10"
                               className="cmd-input mt-2 w-full h-9 px-4 text-sm"
                             />
                           )}
@@ -1403,7 +1512,7 @@ export default function CreateHomeGamePage() {
                               arr[idx] = { ...arr[idx], name: e.target.value };
                               updateField('tournaments', arr);
                             }}
-                            placeholder="e.g. Friday Night Freezeout"
+                            placeholder="Friday Night Freezeout"
                             maxLength={120}
                             className="cmd-input w-full h-10 px-4"
                           />
@@ -1514,7 +1623,7 @@ export default function CreateHomeGamePage() {
                               arr[idx] = { ...arr[idx], entries_cap: e.target.value };
                               updateField('tournaments', arr);
                             }}
-                            placeholder="e.g. 30"
+                            placeholder="30"
                             className="cmd-input w-full h-10 px-4"
                           />
                         </div>
@@ -1633,7 +1742,7 @@ export default function CreateHomeGamePage() {
                 <input
                   ref={logoInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
                   style={{ display: 'none' }}
                   onChange={handleLogoSelected}
                 />
@@ -1642,7 +1751,7 @@ export default function CreateHomeGamePage() {
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
-                    disabled={uploadingLogo}
+                    disabled={uploadingLogo || submitting}
                     className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
                   >
                     {uploadingLogo ? (
@@ -1682,7 +1791,7 @@ export default function CreateHomeGamePage() {
                     <button
                       type="button"
                       onClick={() => logoInputRef.current?.click()}
-                      disabled={uploadingLogo}
+                      disabled={uploadingLogo || submitting}
                       className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs flex items-center gap-1.5 flex-shrink-0"
                     >
                       {uploadingLogo ? (
@@ -1695,6 +1804,16 @@ export default function CreateHomeGamePage() {
                   </div>
                 )}
 
+                <div className="space-y-2">
+                  <h3 className="text-white font-semibold">Cover Photo (Optional)</h3>
+                  <p className="text-sm text-[#BDD0E2]">Uploaded Images Are Public. Keep Addresses, Faces And Entry Codes Out Of Photos.</p>
+                  <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden
+                    onChange={e=>handleLogoSelected(e,'cover_photo_url')}/>
+                  <button type="button" disabled={uploadingLogo || submitting} className="cmd-btn cmd-btn-secondary w-full"
+                    onClick={()=>coverInputRef.current?.click()}>{formData.cover_photo_url?'Replace Cover':'Choose Cover Image'}</button>
+                  {formData.cover_photo_url && <button type="button" disabled={uploadingLogo || submitting}
+                    onClick={()=>updateField('cover_photo_url','')} className="cmd-btn cmd-btn-secondary w-full">Omit Cover</button>}
+                </div>
                 {logoError && (
                   <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
@@ -1703,13 +1822,7 @@ export default function CreateHomeGamePage() {
                 )}
               </div>
 
-              <section className="cmd-panel p-4" aria-label="Review Your Listing">
-                <h3 className="text-lg font-semibold text-white">Player Preview</h3>
-                <p>{formData.name} · {formData.city} {formData.state}</p>
-                <p>{formData.game_type.toUpperCase()} · {formData.stakes==='Custom'?formData.custom_stakes:formData.stakes} · {formData.max_players} Players</p>
-                <p>{formData.visibility==='public'?'Public Listing':'Private Group'} · {formData.requires_approval?'Approval Required':'Open Membership'}</p>
-                <p>Keep Addresses And Entry Codes Out Of Your Profile. Add Arrival Instructions In Game Planner After Scheduling.</p>
-              </section>
+              {playerPreview}
               <div className="flex gap-3">
                 <button
                   onClick={() => setStep(2)}
@@ -1779,6 +1892,7 @@ export default function CreateHomeGamePage() {
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=members'}>Import Players</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=planner'}>Rules And Invitations</a>
                   <a className="cmd-btn" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=settings'}>Listing And Amenities</a>
+                  <a className="cmd-btn cmd-btn-primary" href={'/hub/commander/home-games/'+createdGroup.id+'/manage?tab=night'}>Game Night Mode</a>
                 </div>
                 <p className="text-[#9FB3C8] mt-1">
                   {createdGroup.name} Is Created. {createdGroup.is_private ? 'Private Membership Is Required.' : 'Review Your Published Schedule Below.'}

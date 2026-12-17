@@ -153,7 +153,7 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
         {events.map(g => <option key={g.id} value={g.id}>{g.date} {g.time?.slice(0,5)} · {g.title || 'Home Game'}</option>)}
       </select>}
       {game ? <EventBoard key={game.id + intent} groupId={groupId} game={game} userId={userId} refresh={refresh}
-        pickerOptions={pickerOptions} intent={intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} /> :
+        pickerOptions={pickerOptions} intent={intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} placement={board.placement} /> :
         <p role="status">This Game Is No Longer On The Lineup.</p>}
       {texts}
     </>}
@@ -164,7 +164,7 @@ const labels = {yes:'Coming', maybe:'Maybe', no:'Not Coming', waitlist:'Waitlist
 const time = value => new Date(value).toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const slots = table => Array.from({length:table.capacity}, (_,i) => i+1);
 const empty = (t,n) => !t.offers?.includes(n) && !t.seats.some(s => s.seat === n);
-function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,pickerOptions}) {
+function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placement,pickerOptions}) {
   const [changing,setChanging] = useState(intent === 'seat');
   const [message,setMessage] = useState('');
   const [prompt,setPrompt] = useState(null);
@@ -185,6 +185,12 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
   const waiting = queue?.state === 'waiting';
   const expired = offered && new Date(queue.until).getTime() <= now;
   const host = enabled && game.host;
+  const ticking = offered || seats.some(s=>s.late || s.away || s.expires || s.ticket?.deadline);
+  useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(()=>setNow(Date.now()),15000);
+    return ()=>clearInterval(id);
+  },[ticking]);
   const managed = game.allocation && game.allocation!=='fifo';
   const full = managed || !targets.length || (game.response !== 'yes' && game.capacity && game.coming >= game.capacity);
   const manager = enabled && (host || pickerOptions?.isHost);
@@ -214,6 +220,8 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
         if (error) throw error;
         if (action==='cmd_challenge') setMessage('Reconfirmation Requested For '+data.changed+' Seats.');
         else if (action==='cmd_policy') setMessage('Seat Policy Updated.');
+        else if (action==='layout') setMessage('Table Layout Saved.');
+        else if (action==='placement') setMessage('Seating Preferences Saved.');
         else if (action==='cmd_walkin') setMessage('Guest Seat Confirmed.');
         else if (data?.expired) setMessage('This Offer Has Expired.');
         else if (data?.response === 'waitlist') setMessage('You Are On The Waiting List.');
@@ -233,6 +241,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
     } finally {
       setPrompt(null);
       await refresh();
+      window.dispatchEvent(new Event('home-lineup-updated'));
       pending.current = false;
       setBusy(false);
     }
@@ -254,7 +263,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
   const summary = <p aria-live="polite">{running} {running === 1 ? 'Table' : 'Tables'} Running · {playing-away} Playing {away>0 ? '· '+away+' On Break' : ''} · {seats.length - playing} Reserved · {free} Empty · {game.waiting || 0} Waiting · {game.coming || 0} Coming</p>;
   const canClaim = enabled && !own && !offered && !waiting && !game.closed && !full;
   const tables = viewOnly => <div className={styles.tables}>{game.tables.map(t =>
-    <VisualTable key={t.number} table={t} preferred={viewOnly ? null : preferred}
+    <VisualTable key={t.number} table={t} now={now} personal={enabled && !viewOnly} placement={placement} preferred={viewOnly ? null : preferred}
       claim={!viewOnly && canClaim && !busy && t.status === 'open_for_rsvp' ? seat =>
         confirm('Lock Up Seat ' + seat + '?', 'Table ' + t.number + ' · ' + game.date + '. This Confirms You Are Coming.', 'claim', {table:t.id,seat}, 'Lock It Up') : null} />
   )}</div>;
@@ -275,7 +284,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
         {waiting && <button type="button" onClick={() => act('leave')}>Leave Waiting List</button>}
         {(expired || queue?.state === 'expired') && <p>Your Seat Offer Expired.</p>}
         {offered && !expired && <div role="status">
-          <p>Table {queue.table} · Seat {queue.seat} Held Until {time(queue.until)}</p>
+          <p>Table {queue.table} · Seat {queue.seat} Held Until {time(queue.until)} · {remaining(queue.until,now)}</p>
           <div className={styles.row}>
             {queue.ready ? <p>Accepted. See The Host Before Your Hold Ends To Start Playing.</p> :
               <button type="button" onClick={() => act('accept',{offer:queue.offer})}>Accept Seat</button>}
@@ -311,6 +320,14 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,picker
           {slots({capacity:10}).map(n => <option value={n} key={n}>Seat {n}</option>)}
         </select>
       </label>
+      <details>
+        <summary>Seat Preferences And Accessibility</summary>
+        <p>When A Seat Opens, We Look For An Accessible Seat First, Then A Seat Next To A Friend, Then Your Preferred Number. These Are Preferences Only.</p>
+        <label><input type="checkbox" checked={!!placement?.accessible}
+          onChange={e=>act('placement',{friends:!!placement?.friends,accessible:e.target.checked})}/> Prefer A Marked Accessible Seat</label>
+        <label><input type="checkbox" checked={!!placement?.friends}
+          onChange={e=>act('placement',{friends:e.target.checked,accessible:!!placement?.accessible})}/> Sit Next To A Friend When Possible</label>
+      </details>
       {game.tables.length < 2 && <label><input type="checkbox" checked={!!game.interest}
         onChange={e => act('interest',{enabled:e.target.checked})} /> Interested In A Second Table · {game.interested || 0} Interested</label>}
 
@@ -332,6 +349,27 @@ function HostTools({game, groupId, targets, act, confirm, showTV}) {
   return <details className={styles.host}>
     <summary>Host Seat Controls</summary>
     <HostCommand game={game} groupId={groupId} act={act} confirm={confirm} showTV={showTV}/>
+    {game.tables.map(t=><details key={t.id}>
+      <summary>Table {t.number} · Layout And Dealer</summary>
+      <form key={JSON.stringify(t.layout)} onSubmit={e=>{
+        e.preventDefault();
+        const form=new FormData(e.currentTarget);
+        act('layout',{table:t.id,shape:form.get('shape'),dealer:Number(form.get('dealer')),accessible:form.getAll('accessible').map(Number)});
+      }}>
+        <label>Table Shape<select name="shape" defaultValue={t.layout?.shape || 'oval'}>
+          <option value="oval">Oval</option><option value="round">Round</option><option value="rectangle">Rectangular</option>
+        </select></label>
+        <label>Dealer Button<select name="dealer" defaultValue={t.layout?.dealer || 0}>
+          <option value="0">Hidden</option>
+          {slots(t).map(n=><option key={n} value={n}>Seat {n}</option>)}
+        </select></label>
+        <p>Mark Accessible Seats</p>
+        <div className={styles.row}>{slots(t).map(n=><label key={n}>
+          <input type="checkbox" name="accessible" value={n} defaultChecked={t.layout?.accessible.includes(n)}/> Seat {n}
+        </label>)}</div>
+        <button type="submit">Save Layout</button>
+      </form>
+    </details>)}
     <h3>Waiting List · {game.waiting}</h3>
     {game.queue?.map(entry => <div className={styles.row} key={entry.id}>
       <span>{entry.name} · {entry.until ? 'Offered Seat ' + entry.seat + ' Until ' + time(entry.until) : 'Waiting'}</span>
@@ -396,7 +434,14 @@ function HostTools({game, groupId, targets, act, confirm, showTV}) {
   </details>;
 }
 
-function VisualTable({table,claim,preferred}) {
+function remaining(value,now) {
+  const minutes=Math.ceil((Date.parse(value)-now)/60000);
+  return minutes>0 ? minutes+' Min Left' : 'Time Up';
+}
+
+function VisualTable({table,claim,preferred,placement,now,personal}) {
+  const {shape='oval',dealer,accessible=[]}=table.layout || {};
+  const adjacent=n=>personal && table.seats.some(s=>s.friend && [1,table.capacity-1].includes(Math.abs(s.seat-n)));
   const theme = getClubArenaTheme();
   const running = table.status === 'running';
   const places = slots(table).map(n => {
@@ -408,17 +453,29 @@ function VisualTable({table,claim,preferred}) {
   });
   return <div className={styles.card}>
     <h3>Table {table.number} · {running ? 'Running' : 'Reservations Open'}</h3>
+    {dealer && <p>Dealer · Seat {dealer}</p>}
+    {accessible.length>0 && <p>Accessible · {accessible.join(', ')}</p>}
+    {personal && placement?.friends && places.some(p=>p.state==='Open' && adjacent(p.n)) &&
+      <p>Next To A Friend · {places.filter(p=>p.state==='Open' && adjacent(p.n)).map(p=>p.n).join(', ')}</p>}
     <div className={styles.room} style={{backgroundImage:theme.backgroundLayers,backgroundSize:ARENA_BACKGROUND_SIZE,backgroundRepeat:ARENA_BACKGROUND_REPEAT}}>
-      <div className={styles.felt} style={{backgroundImage:'url(' + theme.feltUrl + ')'}}>
+      <div className={styles.felt} data-shape={shape}>
+        <div className={styles.surface} aria-hidden="true" style={{backgroundImage:'url(' + theme.feltUrl + ')'}} />
         <span className={styles.stakes}>{table.gameType?.toUpperCase()}<br/>{table.stakes}</span>
         {places.map(({n,seat,state,name}) => {
           const angle = (n-1)*2*Math.PI/table.capacity;
+          const stretch=shape==='rectangle' ? 1/Math.max(Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle))) : 1;
+          const x=Math.sin(angle)*stretch;
+          const y=Math.cos(angle)*stretch;
           const avatar = seat?.avatar;
-          const text = 'Seat ' + n + ', ' + (name ? name + ', ' : '') + state;
+          const highlight=personal && state==='Open' && ((placement?.accessible && accessible.includes(n)) || (placement?.friends && adjacent(n)));
+          const text = 'Seat ' + n + ', ' + (name ? name + ', ' : '') + state +
+            (dealer===n?', Dealer':'')+(accessible.includes(n)?', Accessible':'')+(personal && seat?.friend?', Friend':'');
           return <button type="button" key={n} className={styles.chair} aria-label={text}
-            data-state={state} data-own={!!seat?.mine} data-favorite={n === preferred}
+            data-state={state} data-own={!!seat?.mine} data-favorite={n === preferred || !!highlight}
             title={text} disabled={!claim || state !== 'Open'} onClick={() => claim(n)}
-            style={{left:'calc(50% + '+Math.sin(angle)*50+'% - '+Math.sin(angle)*30+'px)',top:'calc(50% - '+Math.cos(angle)*164+'px)'}}>
+            style={{left:'calc(50% + '+x*50+'% - '+x+' * var(--chair-half))',top:'calc(50% - '+y+' * var(--seat-radius))'}}>
+            {dealer===n && <i className={styles.dealer} style={{background:theme.dealerButton?.bg,color:theme.dealerButton?.color}}>D</i>}
+            {accessible.includes(n) && <i className={styles.access} aria-hidden="true">&#9855;&#65038;</i>}
             <b>{n}{avatar && /^(https:\/\/|\/(?!\/))/.test(avatar)
               ? <img src={avatar} width="20" height="20" alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</b>
             {name && <span>{name.split(' ')[0]}</span>}<small>{state}</small>
@@ -427,7 +484,12 @@ function VisualTable({table,claim,preferred}) {
       </div>
     </div>
     <ol>{places.filter(p => p.seat).map(({n,seat,state,name}) =>
-      <li key={n} data-own={!!seat.mine}><span>Seat {n}</span><strong>{name}</strong><span>{state}</span></li>
+      <li key={n} data-own={!!seat.mine}><span>Seat {n}</span><strong>{name}{personal && seat.friend ? ' · Friend' : ''}</strong>
+        <span>{state}
+          {personal && seat.away && <small className={styles.timer}>{Math.max(0,Math.floor((now-Date.parse(seat.away))/60000))} Min</small>}
+          {personal && !seat.away && (seat.ticket?.deadline || seat.late || seat.expires) &&
+            <small className={styles.timer}>{remaining(seat.ticket?.deadline || seat.late || seat.expires,now)}</small>}
+        </span></li>
     )}</ol>
   </div>;
 }

@@ -984,6 +984,7 @@ export default function HomeGamesPage() {
                         </aside>                        </details>
 
                         <section className="hgd-results" aria-label="Home Game Search Results">
+                            {userId && <a className="sd-button mb-2 inline-flex items-center" href="/hub/my-poker-nights">My Poker Nights</a>}
                             {userId && <SavedHomeSearch key={userId} userId={userId}
                                 value={{ filters, search: searchQuery, sortBy, prefs: night.prefs }}
                                 rows={sortedVenues} loading={loading || !!loadError || night.loading || night.failed}

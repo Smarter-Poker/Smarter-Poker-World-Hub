@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import HomePlanner, {planner} from '../../../../../src/components/home-games/HomePlanner';
 import HomeListing from '../../../../../src/components/home-games/HomeListing';
 import HomeRoster from '../../../../../src/components/home-games/HomeRoster';
@@ -38,6 +39,8 @@ import CasinoActionDialog from '../../../../../src/components/poker-near-me/Casi
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
 import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
+
+const GameDesk=dynamic(()=>import('../../../../../src/components/home-games/GameDesk'),{ssr:false});
 
 function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   const [eventData, setEventData] = useState({
@@ -1013,6 +1016,7 @@ export default function ManageHomeGamePage() {
           <div className="max-w-4xl mx-auto px-4">
             <div className="flex flex-wrap gap-x-4">
               {[
+                { id: 'night', label: 'Game Night Mode', icon: Calendar },
                 { id: 'events', label: 'Upcoming Games', icon: Calendar },
                 { id: 'tournaments', label: 'Tournaments', icon: Trophy,
                   badge: tournaments.filter((t) => t.status === 'scheduled').length > 0
@@ -1263,6 +1267,8 @@ export default function ManageHomeGamePage() {
           )}
 
           {/* Members Tab */}
+          {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId}
+            initialGame={router.query.lineupEvent} board={group.club_code?'/home-game/'+encodeURIComponent(group.club_code):null}/>}
           {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (
             <div className="space-y-4">

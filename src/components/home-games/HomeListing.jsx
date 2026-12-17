@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 export const listingAmenities = {
   parking: 'Parking', food: 'Food', drinks: 'Drinks', accessible: 'Wheelchair Access',
-  smoke_free: 'Smoke Free', dealer: 'Dealer Provided', beginners: 'Beginner Friendly',
+  smoke_free: 'Smoke Free', dealer: 'Dealer Provided', byob: 'BYOB', pets: 'Pet Friendly',
+  shuffler: 'Automatic Shuffler', tvs: 'TVs',
+};
+export const listingStyles = {
+  beginners: 'Beginner Friendly', social: 'Social', competitive: 'Competitive',
+  experienced: 'Experienced Players', dealer_choice: 'Dealer’s Choice', mixed: 'Mixed Games',
 };
 
 export default function HomeListing({ groupId }) {
@@ -51,6 +56,10 @@ function ListingEditor({ groupId }) {
   if (blocked) return null;
   const field = 'min-h-11 flex items-center gap-3';
   const action = 'sd-button sd-primary disabled:opacity-60';
+  function toggle(key, enabled) {
+    setForm({ ...form, accepting: key === 'invite' && enabled ? false : form.accepting,
+      amenities: enabled ? [...form.amenities, key] : form.amenities.filter(a => a !== key) });
+  }
   return <section className="smarterdesign sd-panel my-4 space-y-2">
     <h3 className="font-bold">Poker Near Me Listing</h3>
     {saved && <p className="text-sky-100">{saved.private ? 'Private Group' : !saved.listed ? 'Discovery Paused' :
@@ -62,15 +71,19 @@ function ListingEditor({ groupId }) {
         onChange={e => setForm({ ...form, listed: e.target.checked })} /> List Publicly In Poker Near Me</label>
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
       <label className={field}><input type="checkbox" checked={form.accepting}
-        onChange={e => setForm({ ...form, accepting: e.target.checked })} /> Advertise That New Players Are Welcome</label>
-      <p>Membership And Approval Rules Stay The Same. Confirm Availability Every Seven Days.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2">
-        {Object.entries(listingAmenities).map(([key, title]) => <label className={field} key={key}>
-          <input type="checkbox" checked={form.amenities.includes(key)} onChange={e => setForm({ ...form,
-            amenities: e.target.checked ? [...form.amenities, key] : form.amenities.filter(a => a !== key) })} />
+        onChange={e => setForm({ ...form, accepting: e.target.checked,
+          amenities: form.amenities.filter(k => k !== 'invite') })} /> Advertise That New Players Are Welcome</label>
+      <label className={field}><input type="checkbox" checked={form.amenities.includes('invite')}
+        onChange={e => toggle('invite', e.target.checked)} /> Ask Players To Wait For An Invitation</label>
+      <p>These Labels Do Not Change Membership And Approval Rules. Confirm Availability Every Seven Days.</p>
+      {[['Amenities', listingAmenities], ['Atmosphere And Games', listingStyles]].map(([title, options]) =>
+      <div key={title} className="grid grid-cols-1 sm:grid-cols-2">
+        <h4 className="font-semibold text-sky-200 col-span-full pt-3">{title}</h4>
+        {Object.entries(options).map(([key, title]) => <label className={field} key={key}>
+          <input type="checkbox" checked={form.amenities.includes(key)} onChange={e => toggle(key, e.target.checked)} />
           {title}
         </label>)}
-      </div>
+      </div>)}
       <button type="button" className={action} onClick={() => {
         if (saved.listed !== form.listed && !window.confirm(form.listed
           ? 'Publish Your Social Page And Show This Group In Poker Near Me?'

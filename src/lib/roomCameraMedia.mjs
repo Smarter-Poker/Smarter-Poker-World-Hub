@@ -1,12 +1,13 @@
 // No audio or local persistence. Delay is applied before the publisher
 // hands a track to LiveKit. Never fall back to raw video on a buffer error.
-export function cameraConstraints({ device, front, saver, delay }) {
+export function cameraConstraints({ device, front, saver, delay, portrait = false }) {
   const small = saver || delay > 0;
+  const [wide, short] = small ? [640, 360] : [1280, 720];
   return {
     audio: false,
     video: {
       ...(device ? { deviceId: { exact: device } } : { facingMode: { ideal: front ? 'user' : 'environment' } }),
-      width: { ideal: small ? 640 : 1280 }, height: { ideal: small ? 360 : 720 },
+      width: { ideal: portrait ? short : wide }, height: { ideal: portrait ? wide : short },
       frameRate: { ideal: small ? 12 : 24, max: small ? 15 : 30 },
     },
   };
@@ -35,6 +36,22 @@ export function bufferedCamera(input, seconds, onFailure) {
   if (!track) throw new Error('Cannot capture delayed video.');
   const frames = [];
   let stopped = false;
+  let paused = false;
+  let generation = 0;
+  function hold(blocked) {
+    if (stopped || paused === blocked) return;
+    paused = blocked;
+    generation++;
+    // A pause discards every not-yet-delivered frame including in-flight
+    // encoder/decoder callbacks. Resume cannot reveal stale buffered video.
+    frames.length = 0;
+    // Keep the output alive: disabling a canvas track can freeze the last
+    // visible frame in remote players. Actively replace it with black.
+    player.fillStyle = '#000';
+    player.fillRect(0, 0, output.width, output.height);
+    encoder.fillStyle = '#000';
+    encoder.fillRect(0, 0, capture.width, capture.height);
+  }
   let encoding = false;
   let decoding = false;
   let ready;
@@ -56,6 +73,11 @@ export function bufferedCamera(input, seconds, onFailure) {
   }
   async function draw() {
     if (stopped) return;
+    if (paused) {
+      player.fillRect(0, 0, output.width, output.height);
+      return;
+    }
+    const cycle = generation;
     try {
       if (!encoding && input.readyState >= 2) {
         encoding = true;
@@ -63,6 +85,7 @@ export function bufferedCamera(input, seconds, onFailure) {
         capture.toBlob(blob => {
           if (stopped) return;
           encoding = false;
+          if (cycle !== generation) return;
           if (!blob || frames.length >= seconds * 10 + 12 || blob.size > 128 * 1024) return fail();
           frames.push({ blob, timestamp: performance.now() });
         }, 'image/jpeg', 0.68);
@@ -73,15 +96,15 @@ export function bufferedCamera(input, seconds, onFailure) {
       decoding = true;
       const bitmap = await createImageBitmap(frame.blob);
       try {
-        if (!stopped) {
+        if (!stopped && cycle === generation) {
           player.drawImage(bitmap, 0, 0);
           ready(track);
         }
       } finally { bitmap.close(); decoding = false; }
-    } catch { fail(); }
+    } catch { if (cycle === generation) fail(); }
   }
   const timer = setInterval(draw, 100);
-  return { firstFrame, dispose };
+  return { firstFrame, dispose, hold };
 }
 
 const uniqueLabels = values => [...new Set(values.filter(Boolean))].slice(0, 5);

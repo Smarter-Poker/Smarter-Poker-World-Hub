@@ -84,3 +84,50 @@
 .attention { padding:12px 0; border-block-start:1px solid #597b9d }
 .command select,.ticket select { max-width:100%; min-width:0 }
 .ticket + .row button { font-size:14px }
+.felt { --seat-radius:164px; --chair-half:30px; isolation:isolate; container-type:inline-size }
+.surface { position:absolute; z-index:-1; inset:0; background-size:100% 100%; background-repeat:no-repeat }
+.felt[data-shape=rectangle] .surface,.felt[data-shape=round] .surface {
+  inset:24px; border:5px solid #6486a9; border-radius:28px; background-color:#073862;
+  box-shadow:inset 0 0 0 6px #061832,inset 0 0 28px #000a,0 2px 10px #000a;
+  background-size:155% 155%; background-position:center;
+}
+.felt[data-shape=round] { height:358px; --seat-radius:146px }
+.felt[data-shape=round] .surface { border-radius:50%; aspect-ratio:1; margin:auto }
+.chair .dealer,.chair .access {
+  position:absolute; top:-5px; right:-4px; width:18px; height:18px; border-radius:50%;
+  font:bold 13px/18px sans-serif; background:white; color:#05234a; box-shadow:0 1px 4px #001
+}
+.chair .access { left:-4px; right:auto; color:white; background:#1257b3; border:1px solid white }
+.timer { display:block; font-size:12px; text-align:right }
+@container (max-width:269px) { .chair { width:21%; font-size:11px } }
+.nights {
+  background:linear-gradient(#102a4b,#06162d); color:#e1f1ff; min-height:100dvh;
+  padding:calc(var(--sp-header-height,100px) + 20px) max(12px,calc((100% - 860px)/2)) calc(110px + env(safe-area-inset-bottom,0px));
+  overflow-wrap:anywhere;
+}
+.nights > header,.nights > article,.nights > section > article,.nights > section > h2 {
+  padding:14px; margin-block:14px; border-radius:16px; border:1px solid #6989ac;
+  background:linear-gradient(155deg,#16385f,#071a35); box-shadow:inset 0 1px #fff4,0 6px 16px #0002
+}
+.nights > header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px }
+.nights > header h1 { font-size:clamp(22px,4vw,30px); margin:0; color:white; font-weight:bold }
+.nights > section > h2 { font-size:18px; font-weight:bold }
+.nights > nav button,.nights > button,.nights > div button,.roomSelect,.nights > header a,
+.nights > section > article > div > :global(.cmd-btn) {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; cursor:pointer;
+  background:linear-gradient(#224972,#0b2240); border:1px solid #83a4c5; color:white;
+  padding:8px 12px; border-radius:10px; font-size:14px; font-weight:600;
+}
+.roomSelect { display:block; width:100%; background-color:#102943; margin-bottom:12px }
+.nights > nav button[aria-pressed=true],.nights > section > article > div > :global(.cmd-btn-primary) {
+  background:linear-gradient(#1360c1,#103986); border-color:#cfedff;
+}
+
+.nights [data-schedule-actions] { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px }
+.nights > section > article > p { margin:8px 0; line-height:1.4 }
+.nights > section > article > h3 { color:white; font-size:18px; font-weight:bold; margin:0 0 6px }
+.nights > header { background:linear-gradient(90deg,#0e2944e6,#123c68b8),url(/images/smarterdesign/chrome-row.webp) center/100% 100% }
+@container (max-width:212px) {
+  .chair { width:44px }
+  .felt[data-shape] .chair { --seat-radius:150px; --chair-half:22px }
+}

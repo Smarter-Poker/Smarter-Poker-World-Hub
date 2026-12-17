@@ -1,9 +1,14 @@
 import styles from './WorldHubLayout.module.css';
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
-export function RecentWorldCards({ cards, onOrbSelect }) {
+export function RecentWorldCards({ cards, onOrbSelect, upcoming }) {
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
+            {upcoming && <a className={styles.upcoming} href="/hub/my-poker-nights">
+                <strong>{upcoming.queue==='offered' ? 'Seat Offer' : 'My Poker Nights'}</strong>
+                <span>{upcoming.status==='in_progress'?'Live':upcoming.scheduled_date?.slice(5)+' · '+upcoming.start_time?.slice(0,5)}
+                    {upcoming.spot && ' · Seat '+upcoming.spot.seat}</span>
+            </a>}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">Recently Visited</h2>
             <ol className={styles.recentCards}>
                 {cards.map((card) => (
