@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
+import styles from './HomeGameLineup.module.css';
+
+// Nearby games with an open seat, from the public discovery API. Location
+// follows the Home Games directory exactly: a fix that directory saved on this
+// device is reused silently, and the browser is asked only when the player
+// taps Use My Location. Without a location, or when the request fails, this is
+// just a Find More Games link.
+export default function OpenSeatsNearby({ exclude = [] }) {
+  const [groups, setGroups] = useState(null);
+  const [status, setStatus] = useState('idle');
+  const request = useRef(0);
+  const abort = useRef(null);
+
+  const load = useCallback(async fix => {
+    const seq = ++request.current;
+    abort.current?.abort();
+    const control = new AbortController();
+    abort.current = control;
+    setStatus('loading');
+    try {
+      const reply = await fetch(nearbyDiscoverUrl(fix), { signal: control.signal });
+      if (!(reply.headers.get('content-type') || '').includes('application/json')) throw new Error('Unavailable');
+      const body = await reply.json();
+      if (!reply.ok || !body.success || !Array.isArray(body.groups)) throw new Error('Unavailable');
+      if (seq !== request.current) return;
+      setGroups(body.groups);
+      setStatus('ready');
+    } catch (e) {
+      if (e?.name === 'AbortError' || seq !== request.current) return;
+      setGroups(null);
+      setStatus('unavailable');
+    }
+  }, []);
+
+  useEffect(() => {
+    let fix = null;
+    try { fix = savedLocation(localStorage.getItem(LOCATION_KEY)); } catch { /* Storage Blocked. */ }
+    if (fix) load(fix);
+    else if (typeof navigator === 'undefined' || !('geolocation' in navigator)) setStatus('unavailable');
+    return () => { request.current++; abort.current?.abort(); };
+  }, [load]);
+
+  function locate() {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) { setStatus('unavailable'); return; }
+    const seq = ++request.current;
+    setStatus('loading');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if (seq !== request.current) return;
+        const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        try { localStorage.setItem(LOCATION_KEY, JSON.stringify({ ...fix, time: Date.now() })); } catch { /* Storage Blocked. */ }
+        load(fix);
+      },
+      () => { if (seq === request.current) setStatus('unavailable'); },
+      { timeout: 10000, enableHighAccuracy: false, maximumAge: 5 * 60 * 1000 }
+    );
+  }
+
+  const games = status === 'ready' ? nearbyOpenSeats(groups, { exclude }) : [];
+  return <section aria-label="Open Seats Near You" data-open-seats-nearby>
+    <h2>Open Seats Near You</h2>
+    {status === 'loading' && <p role="status">Checking Nearby Games...</p>}
+    {status === 'ready' && !games.length && <p role="status">No Open Seats Nearby Right Now.</p>}
+    {games.map(g => <article key={g.id}>
+      <h3>{g.name}</h3>
+      <p>{g.seats} Open {g.seats === 1 ? 'Seat' : 'Seats'}
+        {g.distance != null && ' · ' + (g.distance < 1 ? 'Less Than 1 Mile Away' : g.distance + (g.distance === 1 ? ' Mile Away' : ' Miles Away'))}
+        {g.place && ' · ' + g.place}</p>
+      <p>{[g.title, g.date, [g.time, g.zone].filter(Boolean).join(' '), g.game].filter(Boolean).join(' · ')}</p>
+      <div className={styles.groups}><a href={g.href} aria-label={'View ' + g.name}>View Game</a></div>
+    </article>)}
+    <div className={styles.groups}>
+      {status === 'idle' && <button type="button" onClick={locate}>Use My Location</button>}
+      <a href="/hub/home-games/near-me">Find More Games</a>
+    </div>
+  </section>;
+}

@@ -375,7 +375,7 @@ function GameCard({ game, stateSlug }) {
             <img src={safeImageUrl(game.cover_url)} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-5xl opacity-20">♠</span>
+              <span className="text-5xl opacity-20" aria-hidden="true">&spades;</span>
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#0A0F1C]/90 via-transparent to-transparent" />

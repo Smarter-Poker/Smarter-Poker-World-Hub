@@ -6,6 +6,7 @@ import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import usePokerNights from '../../src/components/home-games/usePokerNights';
 import PlayerSchedule from '../../src/components/home-games/PlayerSchedule';
 import HomeAlertPreferences from '../../src/components/home-games/HomeAlertPreferences';
+import OpenSeatsNearby from '../../src/components/home-games/OpenSeatsNearby';
 import { getLocalDateKey, playerSchedule } from '../../src/lib/home-games/playerSchedule.mjs';
 import styles from '../../src/components/home-games/HomeGameLineup.module.css';
 
@@ -60,6 +61,7 @@ function Schedule({userId}) {
     {!items.length ? <p role="status">No Games In This View.</p> :
       tab==='Past' ? items.map(e=><article key={e.id}><strong>{e.title} · {e.name}</strong><p>{e.scheduled_date} · {e.arrived?'Checked In':'RSVP Sent'}</p></article>) :
       <PlayerSchedule key={tab} events={items} focus={focus} groups={groups} userId={userId} dashboard />}
+    <OpenSeatsNearby exclude={rooms.map(g=>g.id)}/>
     {approved.length>0 && <section>
       <h2>My Home Games</h2>
       <div className={styles.groups}>

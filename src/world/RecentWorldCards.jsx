@@ -1,15 +1,16 @@
 import styles from './WorldHubLayout.module.css';
+import { hubNightCard } from '../lib/home-games/tonightCard.mjs';
 
 /** Reuse the complete hub artwork, uniformly scaled into a fixed recent row. */
 export function RecentWorldCards({ cards, onOrbSelect, upcoming }) {
+    const night = hubNightCard(upcoming);
     return (
         <nav className={styles.recentRail} aria-labelledby="hub-recent-worlds-heading" data-hub-recent-worlds>
-            {upcoming && <a className={styles.upcoming} href="/hub/my-poker-nights">
-                <strong>{upcoming.queue==='offered' ? 'Seat Offer' : 'My Poker Nights'}</strong>
-                <span title={upcoming.title}>{upcoming.title || upcoming.name}</span>
-                <span>{upcoming.status==='in_progress'?'Live':upcoming.scheduled_date?.slice(5)+' · '+upcoming.start_time?.slice(0,5)}
-                    {upcoming.spot && ' · Table '+upcoming.spot.table+' · Seat '+upcoming.spot.seat}</span>
-                <span>{upcoming.game_type?.toUpperCase()} {upcoming.stakes} · {upcoming.coming} Coming · {upcoming.friends} Friends</span>
+            {night && <a className={styles.upcoming} href="/hub/my-poker-nights" data-playing-tonight={night.tonight || undefined}>
+                <strong>{night.heading}</strong>
+                <span title={night.name}>{night.name}</span>
+                <span>{night.when}</span>
+                <span>{night.detail}</span>
             </a>}
             <h2 className={styles.recentHeading} id="hub-recent-worlds-heading">Recently Visited</h2>
             <ol className={styles.recentCards}>
