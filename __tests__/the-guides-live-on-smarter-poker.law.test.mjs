@@ -23,9 +23,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(ROOT);
 const { listGuideFiles, listGuideRoutes, loadGuide } = await import('../src/lib/guides/content.mjs');
 const { parseGuideMarkdown, guideFileToRoute, guideRouteToFile } = await import('../src/lib/guides/markdown.mjs');
