@@ -257,7 +257,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     // 2026-12-17: hg_my_nights also lists the viewer's own open invitations.
     query(`CREATE TABLE IF NOT EXISTS hg_invitations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_id uuid,creator uuid,digest bytea,
       expires_at timestamptz,revoked boolean DEFAULT false,created_at timestamptz DEFAULT now(),redeemed boolean DEFAULT false)`);
-    apply(join(root,'supabase/migrations/20261217153257_home_game_my_invitations.sql'));
+    apply(join(root,'supabase/migrations/20261217183437_home_game_my_invitations.sql'));
     const players=query("SELECT DISTINCT user_id FROM commander_home_members WHERE status='approved' AND user_id IS NOT NULL ORDER BY user_id").split('\n');
     const table=query("SELECT id FROM commander_home_game_tables WHERE is_default");
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;

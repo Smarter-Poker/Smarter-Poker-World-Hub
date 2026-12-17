@@ -1,5 +1,5 @@
 // Friendly words for the Home Games trust and safety refusals raised by the
-// database (migration 20261217152914_home_game_trust_safety.sql). The database
+// database (migration 20261217183046_home_game_trust_safety.sql). The database
 // raises the code as the error message and, for RATE_LIMITED, names the limit
 // in the error details ('join', 'invitation', 'announcement', 'report').
 

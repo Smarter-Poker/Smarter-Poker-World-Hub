@@ -1,7 +1,7 @@
 // Home Game host terms and player age confirmation.
 //
 // The database is the authority: smarter_private.hg_terms_version(kind) in
-// supabase/migrations/20261217152914_home_game_trust_safety.sql defines the
+// supabase/migrations/20261217183046_home_game_trust_safety.sql defines the
 // current versions, hg_accept_terms(p_kind, p_version) records an acceptance,
 // and triggers refuse a new group (HOST_TERMS_REQUIRED) or a join request
 // (AGE_CONFIRMATION_REQUIRED) without the current version. The numbers below

@@ -608,7 +608,7 @@
     "pages/api/home-games/groups/[id]/subscribe.js": "No World Hub call site (scanned 2026-12-17). The World Hub follows a group through /api/public/home-games/:slug/follow."
   },
   "error_codes": {
-    "$comment": "Database trust refusals (World Hub migration 20261217152914_home_game_trust_safety.sql) answered as client errors by src/lib/home-games/trustDbError.js. Body: success false, error is the code, details is the database DETAIL (the screened problem for LISTING_TEXT_NOT_ALLOWED, the allowance kind for RATE_LIMITED) or null, message is the database HINT in Title Case or null.",
+    "$comment": "Database trust refusals (World Hub migration 20261217183046_home_game_trust_safety.sql) answered as client errors by src/lib/home-games/trustDbError.js. Body: success false, error is the code, details is the database DETAIL (the screened problem for LISTING_TEXT_NOT_ALLOWED, the allowance kind for RATE_LIMITED) or null, message is the database HINT in Title Case or null.",
     "body": [
       "success",
       "error",

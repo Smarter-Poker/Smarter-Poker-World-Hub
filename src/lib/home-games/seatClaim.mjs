@@ -8,7 +8,7 @@
 //
 // Now one tap is one intent with one key. Every attempt for that intent sends
 // the same key and the same table and seat. The server
-// (rpc_hg_claim_seat, migration 20261217153213) answers a repeat of a claim
+// (rpc_hg_claim_seat, migration 20261217183409) answers a repeat of a claim
 // the player already holds with the same reservation id, so a retry can never
 // create a second reservation. The claim stays pending until the server
 // returns a reservation id; only a network failure (no HTTP answer) is retried,

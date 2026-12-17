@@ -11,7 +11,7 @@ import test from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const migration = join(root, 'supabase/migrations/20261217153257_home_game_my_invitations.sql');
+const migration = join(root, 'supabase/migrations/20261217183437_home_game_my_invitations.sql');
 const floor = readFileSync(join(root, 'supabase/migrations/20261217031100_home_game_floor.sql'), 'utf8');
 const previous = (() => {
   const start = floor.indexOf('CREATE OR REPLACE FUNCTION public.hg_my_nights(');

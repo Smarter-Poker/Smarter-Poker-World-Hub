@@ -1,8 +1,8 @@
--- 20261217154224_home_game_terms_enforcement.sql
+-- home-game-terms-enforcement.sql (PENDING MIGRATION: ships after the terms screens are live)
 -- TIER:   3
 -- AFFECTS: triggers a_hg_host_terms on public.commander_home_groups and
 --          a_hg_join_guard on public.commander_home_members (functions from
---          20261217152914_home_game_trust_safety).
+--          20261217183046_home_game_trust_safety).
 --
 -- WHY SEPARATE: these two triggers refuse a new group without the host terms
 -- and a join request without the age confirmation. Installing them in the

@@ -1,7 +1,7 @@
--- 20261217155054_home_game_delivery_report_emails.sql
+-- 20261217183659_home_game_delivery_report_emails.sql
 -- TIER:    2
 -- AFFECTS: public.hg_alert_control(uuid,text,jsonb), report mode only.
--- NEEDS:   public.hg_alert_emails (20261217152851_home_game_alert_fatigue_and_email).
+-- NEEDS:   public.hg_alert_emails (20261217183142_home_game_alert_fatigue_and_email).
 --
 -- WHY: urgent Home Game alerts now fall back to email for players with no
 -- working push device, but the host's delivery report only counted push, so a

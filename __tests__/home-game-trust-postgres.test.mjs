@@ -1,5 +1,5 @@
 // Home Games trust, safety and legal rules on a real PostgreSQL 17.
-// Proves migration 20261217152914_home_game_trust_safety.sql against a schema
+// Proves migration 20261217183046_home_game_trust_safety.sql against a schema
 // carrying the production foreign keys and the production guard functions
 // (__tests__/fixtures/home-game-trust-production-guards.sql).
 import assert from 'node:assert/strict';
@@ -13,8 +13,8 @@ import { listingTextProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const schema = join(root, 'supabase/migrations/20261217171640_home_game_trust_safety_schema.sql');
-const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
-const triggers = join(root, 'supabase/migrations/20261217152916_home_game_trust_safety_triggers.sql');
+const migration = join(root, 'supabase/migrations/20261217183046_home_game_trust_safety.sql');
+const triggers = join(root, 'supabase/migrations/20261217183114_home_game_trust_safety_triggers.sql');
 // The two blocking triggers ship as a later migration, installed once the
 // screens that record acceptance are live; until then the same statements live
 // here so the rules are proven now.

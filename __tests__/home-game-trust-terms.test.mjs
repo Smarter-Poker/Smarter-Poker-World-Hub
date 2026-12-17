@@ -7,7 +7,7 @@ import test from 'node:test';
 import * as terms from '../src/lib/home-games/terms.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const sql = readFileSync(join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase/migrations/20261217183046_home_game_trust_safety.sql'), 'utf8');
 const titleCase = text => text.split(/\s+/).every(word => !/^[a-z]/.test(word) || ['a', 'an', 'and', 'or', 'of', 'for', 'to', 'the', 'in', 'at'].includes(word));
 
 test('versions match the one SQL definition', () => {

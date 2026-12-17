@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217152914_home_game_trust_safety.sql
+-- 20261217183046_home_game_trust_safety.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        3
 -- AUTHOR:      Claude (Home Games trust, safety and legal lane)
@@ -13,7 +13,7 @@
 --              commander_home_seat_reservations.user_id / claimed_by_user_id.
 -- IRREVERSIBLE: no (rollback section at the end)
 -- NEEDS:       20261217171640_home_game_trust_safety_schema (its relations).
--- NEXT:        20261217152916_home_game_trust_safety_triggers.
+-- NEXT:        20261217183114_home_game_trust_safety_triggers.
 --
 -- WHY THREE FILES (2026-12-17): the production DDL guard
 -- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
@@ -22,7 +22,7 @@
 -- schema smarter_private. The first install of this change was refused at
 -- 17:09 UTC for naming public.profiles in a pre-flight check and the word
 -- "tables" in an error message, although nothing here locks a live table. So
--- the tables (152913), the functions (152914) and the triggers (152916) ship
+-- the tables (171640), the functions (183046) and the triggers (183114) ship
 -- separately: each table, index, policy and trigger message names only Home
 -- Games relations, and the counter table lives in public, not smarter_private.
 --
@@ -132,7 +132,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
--- The trigger that enforces this is installed by 20261217154224_home_game_terms_enforcement,
+-- The trigger that enforces this is installed by the pending migration __tests__/fixtures/home-game-terms-enforcement.sql,
 -- after the screens that record acceptance are live (see that file).
 
 
@@ -179,7 +179,7 @@ BEGIN
  PERFORM smarter_private.hg_trust_take('join', NEW.user_id);
  RETURN NEW;
 END $$;
--- The trigger that enforces this is installed by 20261217154224_home_game_terms_enforcement,
+-- The trigger that enforces this is installed by the pending migration __tests__/fixtures/home-game-terms-enforcement.sql,
 -- after the screens that record acceptance are live (see that file).
 
 -- ───────────────────────── 3. Listing text ─────────────────────────

@@ -464,14 +464,14 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     query(`UPDATE commander_home_members SET status='declined' WHERE user_id='${pending}'`);
     assert.equal(query("SELECT count(*) FROM hg_match_choices"),'0');
 
-    // ---- 20261217152851: fatigue cap, one summary, urgent email fallback ----
+    // ---- 20261217183142: fatigue cap, one summary, urgent email fallback ----
     query(`ALTER TABLE notifications ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
       ALTER TABLE push_outbox ADD COLUMN failure_reason text;
       ALTER TABLE push_subscriptions ADD COLUMN failure_count int NOT NULL DEFAULT 0, ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
       CREATE TABLE email_destinations(user_id uuid PRIMARY KEY, email text);
       CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(p_user uuid,p_club uuid,p_kind text) RETURNS text
         LANGUAGE sql STABLE AS $$SELECT email FROM public.email_destinations WHERE user_id=p_user$$;`);
-    // Stand-in for the trust lane's limiter (20261217152914): records each take, refuses past 20 per group.
+    // Stand-in for the trust lane's limiter (20261217183046): records each take, refuses past 20 per group.
     query(`CREATE TABLE trust_takes(kind text,actor uuid,scope uuid);
       CREATE FUNCTION smarter_private.hg_trust_take(p_kind text,p_actor uuid,p_scope uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
       BEGIN
@@ -482,7 +482,7 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
       '28d588a82eb1e0fa30f8c4a4e1a9de39', 'the local chain builds the production delivery function the migration replaces');
     assert.equal(query("SELECT md5(pg_get_functiondef('smarter_private.hg_filter_alert(notifications)'::regprocedure))"),
       '7ebc6868e9e01b4a2ffb996bbcb7de3c', 'the local chain builds the production filter the migration replaces');
-    apply(join(root,'supabase/migrations/20261217152851_home_game_alert_fatigue_and_email.sql'));
+    apply(join(root,'supabase/migrations/20261217183142_home_game_alert_fatigue_and_email.sql'));
     const takeRequest=crypto.randomUUID();
     query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
     const takeSend=()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'Seats Open',true,'${takeRequest}')`);
@@ -556,10 +556,10 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.equal(finish(change,mail[0].claim,'re_1'),'t');
     assert.equal(finish(change,mail[0].claim,'re_1'),'f');
     assert.equal(query(`SELECT status||'/'||provider_id FROM hg_alert_emails WHERE notification_id='${change}'`),'sent/re_1');
-    // 20261217155054: the host's delivery report counts the email, so a player
+    // 20261217183659: the host's delivery report counts the email, so a player
     // reached by email is not shown as unconfirmed. The migration edits the
     // installed function in place and refuses a drifted definition.
-    apply(join(root,'supabase/migrations/20261217155054_home_game_delivery_report_emails.sql'));
+    apply(join(root,'supabase/migrations/20261217183659_home_game_delivery_report_emails.sql'));
     const hostOf=query(`SELECT owner_id FROM commander_home_groups WHERE id='${g2}'`);
     const reportRows=JSON.parse(caller(hostOf,`SELECT hg_alert_control('${g2}','report',null)`));
     assert.equal(reportRows.reduce((t,r)=>t+Number(r.emailed),0),1,'one emailed update in the report');

@@ -9,8 +9,8 @@ import test from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const schema = join(root, 'supabase/migrations/20261217154053_home_game_setup_drafts_schema.sql');
-const migration = join(root, 'supabase/migrations/20261217154054_home_game_setup_drafts.sql');
+const schema = join(root, 'supabase/migrations/20261217183602_home_game_setup_drafts_schema.sql');
+const migration = join(root, 'supabase/migrations/20261217183631_home_game_setup_drafts.sql');
 const a = '11111111-1111-4111-8111-111111111111';
 const b = '22222222-2222-4222-8222-222222222222';
 function tool(name) {

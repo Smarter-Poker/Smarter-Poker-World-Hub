@@ -1,5 +1,5 @@
 // Pure mirror of smarter_private.hg_listing_text_problem (migration
-// 20261217152914_home_game_trust_safety.sql). The database refuses the write
+// 20261217183046_home_game_trust_safety.sql). The database refuses the write
 // with LISTING_TEXT_NOT_ALLOWED; this lets an editor warn before saving.
 // LISTING_TEXT_RULES and LISTING_TEXT_ALLOWANCES must stay identical, entry for
 // entry, to hg_listing_text_rules() and hg_listing_text_allowances();

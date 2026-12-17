@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217153257_home_game_my_invitations.sql
+-- 20261217183437_home_game_my_invitations.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2 (replaces one read-only RPC; no table, no data change)
 -- AUTHOR:      Home Games UI lane

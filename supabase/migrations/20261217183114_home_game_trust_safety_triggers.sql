@@ -1,12 +1,12 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217152916_home_game_trust_safety_triggers.sql
+-- 20261217183114_home_game_trust_safety_triggers.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        3
 -- AUTHOR:      Claude (Home Games trust, safety and legal lane)
 -- AFFECTS:     triggers on commander_home_groups, commander_home_games,
 --              hg_invitations, commander_home_announcement_receipts.
 -- IRREVERSIBLE: no (DROP TRIGGER each of the six)
--- NEEDS:       20261217152914_home_game_trust_safety (the trigger functions).
+-- NEEDS:       20261217183046_home_game_trust_safety (the trigger functions).
 --
 -- WHY THREE FILES (2026-12-17): the production DDL guard
 -- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
@@ -15,7 +15,7 @@
 -- schema smarter_private. The first install of this change was refused at
 -- 17:09 UTC for naming public.profiles in a pre-flight check and the word
 -- "tables" in an error message, although nothing here locks a live table. So
--- the tables (152913), the functions (152914) and the triggers (152916) ship
+-- the tables (171640), the functions (183046) and the triggers (183114) ship
 -- separately: each table, index, policy and trigger message names only Home
 -- Games relations, and the counter table lives in public, not smarter_private.
 -- ═══════════════════════════════════════════════════════════════════════
@@ -26,7 +26,7 @@ DO $$
 BEGIN
   IF to_regprocedure('smarter_private.hg_close_group()') IS NULL
      OR to_regprocedure('smarter_private.hg_screen_group_text()') IS NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: apply 20261217152914_home_game_trust_safety first';
+    RAISE EXCEPTION 'pre-flight failed: apply 20261217183046_home_game_trust_safety first';
   END IF;
 END $$;
 

@@ -4,12 +4,12 @@
 // preimage is checked against its production md5 by the migrations below):
 //   1. Live seat updates: every lineup action sends exactly one invalidation
 //      on hg-board-<group>, with an empty payload, and a refused action sends
-//      none. Before 20261217153000 a claim sent 2, a release 3, an accepted
+//      none. Before 20261217183340 a claim sent 2, a release 3, an accepted
 //      offer 5 and a table start 1 + 1 per seated player.
 //   2. Host device switch: two sessions of the same host interleave; every
 //      stale write that matters is refused, and both read one final state.
-//   3. Retried claims are idempotent (20261217153213) and a stale host move is
-//      refused (20261217153319).
+//   3. Retried claims are idempotent (20261217183409) and a stale host move is
+//      refused (20261217183505).
 //   4. Scale: 50 concurrent home games x 20 players racing RSVP, seat claims,
 //      waiting list and check-in over 100 parallel connections.
 //   5. Daylight saving: recurring games across 2026-11-01 and 2027-03-14 in
@@ -22,9 +22,9 @@ import test from 'node:test';
 import { startSeatDatabase, addGameDesk, addNightControls, addBoardSenders, tool, root, snapshot } from './helpers/home-game-seat-schema.mjs';
 
 const migration = name => join(root, 'supabase/migrations', name + '.sql');
-const BOARD_SIGNAL = migration('20261217153000_home_game_one_board_signal');
-const CLAIM_RETRY = migration('20261217153213_home_game_claim_retry_is_idempotent');
-const STALE_MOVE = migration('20261217153319_home_game_stale_move_is_refused');
+const BOARD_SIGNAL = migration('20261217183340_home_game_one_board_signal');
+const CLAIM_RETRY = migration('20261217183409_home_game_claim_retry_is_idempotent');
+const STALE_MOVE = migration('20261217183505_home_game_stale_move_is_refused');
 const owner = '11111111-1111-4111-8111-111111111111';
 const uuid = (n, prefix = '2') => `${prefix}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
 const PRIVATE = /address|phone|email|notes|name|seat|user/i;
@@ -206,7 +206,7 @@ test('two devices of one host: stale writes are refused and both read one final 
     A(phone, 'move', { reservation: seated, table, seat: 5, from: { table, seat: 3 } });
     assert.throws(() => A(laptop, 'move', { reservation: seated, table, seat: 6, from: { table, seat: 3 } }), /SEAT_CHANGED/);
     assert.equal(board(laptop).tables[0].seats.find(s => s.manage === seated).seat, 5);
-    guards.push('move: seat the screen showed (SEAT_CHANGED, 20261217153319)');
+    guards.push('move: seat the screen showed (SEAT_CHANGED, 20261217183505)');
     const draw = board(laptop).unassigned.map(u => u.member);
     A(phone, 'draw_seats', { members: draw });
     assert.throws(() => A(laptop, 'draw_seats', { members: draw }), /SEAT_CHANGED/);

@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217153544_home_game_recap_card.sql
+-- 20261217183533_home_game_recap_card.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2 (replaces one RPC; no table, no data change)
 -- AUTHOR:      Home Games UI lane

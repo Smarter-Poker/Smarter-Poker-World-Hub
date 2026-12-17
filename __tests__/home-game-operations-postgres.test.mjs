@@ -1,6 +1,6 @@
 // Home Games operations signals on PostgreSQL 17 (2026-12-17):
 //  * 20261217161320 - one source of truth for a group's time zone (refuse, never rewrite);
-//  * 20261217152903 - internal operational alerts with no new schedule, hourly
+//  * 20261217183242 - internal operational alerts with no new schedule, hourly
 //    seat-claim failures, the listing view counter, the player journey, support
 //    diagnostics, the daily digest figures and the staff figures.
 // The functions the migration replaces are built from the repository text of
@@ -114,9 +114,9 @@ test('Home Game time zone source, operational alerts, journey, diagnostics and d
     }
     query(`UPDATE commander_home_groups SET timezone='UTC' WHERE id='${group}'; UPDATE commander_home_groups SET timezone='America/Chicago' WHERE id='${group}'`);
 
-    apply('20261217152902_home_game_operations_signals_schema.sql');
-    apply('20261217152903_home_game_operations_signals.sql');
-    apply('20261217152904_home_game_operations_signals_trigger.sql');
+    apply('20261217183212_home_game_operations_signals_schema.sql');
+    apply('20261217183242_home_game_operations_signals.sql');
+    apply('20261217183311_home_game_operations_signals_trigger.sql');
     query(`INSERT INTO commander_home_members(id,group_id,user_id,status,role,joined_at) VALUES
         (gen_random_uuid(),'${group}','${owner}','approved','owner',now()),(gen_random_uuid(),'${group}','${player}','approved','member',now());`);
 

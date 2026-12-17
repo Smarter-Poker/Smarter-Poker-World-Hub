@@ -145,7 +145,7 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     apply(deskFile);
     apply(join(root,'supabase/migrations/20261217021201_home_game_desk_api.sql'));
     // 2026-12-17: the shareable recap card (preimage-checked replacement).
-    apply(join(root,'supabase/migrations/20261217153544_home_game_recap_card.sql'));
+    apply(join(root,'supabase/migrations/20261217183533_home_game_recap_card.sql'));
     assert.throws(()=>apply(deskFile),/drift/);
     const desk=(user,action='read',data={},id=group)=>JSON.parse(caller(user,`SELECT hg_game_desk('${group}','${id}','${action}','${JSON.stringify(data)}')`));
     assert.throws(()=>desk(pending),/MEMBERS_ONLY/);

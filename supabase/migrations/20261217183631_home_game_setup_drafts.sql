@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217154054_home_game_setup_drafts.sql
+-- 20261217183631_home_game_setup_drafts.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        2 (new table, three new RPCs; no existing object changes)
 -- AUTHOR:      Home Games UI lane
@@ -28,13 +28,13 @@
 -- table or policy statement arrived in and refuses it when the text names a
 -- live table. The draft cleaner below reads the JSON keys "tables" and
 -- "tournaments", which the guard takes for the live tables of those names, so
--- the table (20261217154053) and the functions (this file) ship separately.
--- NEEDS: 20261217154053_home_game_setup_drafts_schema.
+-- the table (20261217183602) and the functions (this file) ship separately.
+-- NEEDS: 20261217183602_home_game_setup_drafts_schema.
 -- ═══════════════════════════════════════════════════════════════════════
 BEGIN;
 SET LOCAL lock_timeout='3s';
 DO $pre$ BEGIN IF to_regclass('public.hg_setup_drafts') IS NULL THEN
-  RAISE EXCEPTION 'pre-flight failed: apply 20261217154053_home_game_setup_drafts_schema first'; END IF; END $pre$;
+  RAISE EXCEPTION 'pre-flight failed: apply 20261217183602_home_game_setup_drafts_schema first'; END IF; END $pre$;
 
 -- Precise-location keys never kept in a draft.
 CREATE FUNCTION smarter_private.hg_setup_draft_clean(p_fields jsonb, p_owner uuid) RETURNS jsonb

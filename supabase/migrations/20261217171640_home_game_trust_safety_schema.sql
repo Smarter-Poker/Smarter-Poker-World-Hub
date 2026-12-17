@@ -6,8 +6,8 @@
 -- AFFECTS:     new relations public.hg_terms_acceptance, public.hg_trust_events,
 --              public.hg_reports (rows only; no existing relation is altered).
 -- IRREVERSIBLE: no (DROP the three relations; nothing else depends on them yet)
--- NEXT:        20261217152914_home_game_trust_safety (functions),
---              20261217152916_home_game_trust_safety_triggers.
+-- NEXT:        20261217183046_home_game_trust_safety (functions),
+--              20261217183114_home_game_trust_safety_triggers.
 --
 -- WHY THREE FILES (2026-12-17): the production DDL guard
 -- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
@@ -16,10 +16,10 @@
 -- schema smarter_private. The first install of this change was refused at
 -- 17:09 UTC for naming public.profiles in a pre-flight check and the word
 -- "tables" in an error message, although nothing here locks a live table. So
--- the tables (152913), the functions (152914) and the triggers (152916) ship
+-- the tables (171640), the functions (183046) and the triggers (183114) ship
 -- separately: each table, index, policy and trigger message names only Home
 -- Games relations, and the counter table lives in public, not smarter_private.
--- The full reasoning for the trust boundary is in 20261217152914.
+-- The full reasoning for the trust boundary is in 20261217183046.
 -- ═══════════════════════════════════════════════════════════════════════
 
 BEGIN;

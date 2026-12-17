@@ -2,7 +2,7 @@
 -- AFFECTS: smarter_private.hg_filter_alert and smarter_private.hg_deliver_alert
 -- (both replaced from their production definitions; hg_deliver_alert only gains
 -- the trust lane's announcement limit, so this must be applied AFTER
--- 20261217152914_home_game_trust_safety.sql), new smarter_private.hg_alert_urgent, new tables
+-- 20261217183046_home_game_trust_safety.sql), new smarter_private.hg_alert_urgent, new tables
 -- public.hg_alert_emails and public.hg_alert_fatigue, new service functions
 -- public.hg_claim_alert_emails, public.hg_finish_alert_email,
 -- public.hg_fatigue_summaries, index hg_alert_log_created. IRREVERSIBLE: no.
@@ -155,7 +155,7 @@ BEGIN
  OR (prefs.quiet_start<prefs.quiet_end AND local_time>=prefs.quiet_start AND local_time<prefs.quiet_end)
  OR (prefs.quiet_start>prefs.quiet_end AND (local_time>=prefs.quiet_start OR local_time<prefs.quiet_end))
  THEN n.data:=n.data||'{"_push":"in_app_only"}'::jsonb; END IF;
- -- Fatigue cap (20261217152851): six non-urgent Home Game pushes per player per
+ -- Fatigue cap (20261217183142): six non-urgent Home Game pushes per player per
  -- local day of this alert's group, across every group. Decided once, at insert.
  IF NOT (n.data ? '_push') AND NOT smarter_private.hg_alert_urgent(kind,n.data->>'purpose')
   AND NOT EXISTS(SELECT 1 FROM public.notifications e WHERE e.id=n.id) THEN
@@ -209,7 +209,7 @@ BEGIN
     RETURN previous_.result;
  END IF;
  -- Targeted announcements share the trust lane's 20 per group per day limit
- -- (20261217152914). After the replay check, so a replay never spends it.
+ -- (20261217183046). After the replay check, so a replay never spends it.
  IF kind='announcement' AND sender_ IS NOT NULL THEN
    PERFORM smarter_private.hg_trust_take('announcement',sender_,g);
  END IF;

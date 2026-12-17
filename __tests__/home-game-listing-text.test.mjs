@@ -8,7 +8,7 @@ import test from 'node:test';
 import { LISTING_TEXT_RULES, LISTING_TEXT_ALLOWANCES, listingTextProblem, listingFieldsProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
+const migration = join(root, 'supabase/migrations/20261217183046_home_game_trust_safety.sql');
 
 test('the SQL and JavaScript rule lists are identical, entry for entry', () => {
   const sql = readFileSync(migration, 'utf8');

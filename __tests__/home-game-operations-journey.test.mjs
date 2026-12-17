@@ -8,7 +8,7 @@ import {
 } from '../src/lib/home-games/operationsReport.mjs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const migration = read('supabase/migrations/20261217152903_home_game_operations_signals.sql');
+const migration = read('supabase/migrations/20261217183242_home_game_operations_signals.sql');
 
 test('every new figure is one the database returns, and none repeats an old one', () => {
   const old = new Set(OPERATIONS_SECTIONS.flatMap((s) => s.figures.map(([k]) => k)));

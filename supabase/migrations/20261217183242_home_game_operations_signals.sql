@@ -40,10 +40,10 @@
 -- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
 -- table, column, policy or trigger statement arrived in, and refuses it when
 -- the text names a live table. The staff report functions here read profiles
--- and return a key named "tables", so the relations (152902), the functions
--- (152903) and the trigger (152904) ship separately and no table or trigger
+-- and return a key named "tables", so the relations (183212), the functions
+-- (183242) and the trigger (183311) ship separately and no table or trigger
 -- message names a live table. Nothing here locks one.
--- NEEDS: 20261217152902_home_game_operations_signals_schema. NEXT: 20261217152904_home_game_operations_signals_trigger.
+-- NEEDS: 20261217183212_home_game_operations_signals_schema. NEXT: 20261217183311_home_game_operations_signals_trigger.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 DO $pre$

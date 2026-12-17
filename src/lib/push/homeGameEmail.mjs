@@ -5,7 +5,7 @@
 // Home Game alert preferences and mutes still allow it, the verified address,
 // and the fixed text (group name, alert heading, game link; never a street
 // address, gate code or host message). See
-// supabase/migrations/20261217152851_home_game_alert_fatigue_and_email.sql.
+// supabase/migrations/20261217183142_home_game_alert_fatigue_and_email.sql.
 // This worker only hands each claimed row to the platform's existing Resend
 // path and records the provider's answer, exactly like the weekly rakeback
 // receipts (src/lib/email/weeklyRakeback.mjs). The Idempotency-Key is the

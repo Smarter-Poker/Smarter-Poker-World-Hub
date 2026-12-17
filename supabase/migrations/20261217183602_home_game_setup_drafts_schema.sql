@@ -1,13 +1,13 @@
--- 20261217154053_home_game_setup_drafts_schema.sql
+-- 20261217183602_home_game_setup_drafts_schema.sql
 -- TIER: 2. AUTHOR: Home Games UI lane. AFFECTS: new table public.hg_setup_drafts.
--- IRREVERSIBLE: no (DROP TABLE public.hg_setup_drafts). NEXT: 20261217154054_home_game_setup_drafts.
--- Reasoning for the draft itself: 20261217154054.
+-- IRREVERSIBLE: no (DROP TABLE public.hg_setup_drafts). NEXT: 20261217183631_home_game_setup_drafts.
+-- Reasoning for the draft itself: 20261217183631.
 -- WHY TWO FILES (2026-12-17): the production DDL guard
 -- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
 -- table or policy statement arrived in and refuses it when the text names a
 -- live table. The draft cleaner below reads the JSON keys "tables" and
 -- "tournaments", which the guard takes for the live tables of those names, so
--- the table (20261217154053) and the functions (this file) ship separately.
+-- the table (20261217183602) and the functions (this file) ship separately.
 -- ═══════════════════════════════════════════════════════════════════════
 BEGIN;
 SET LOCAL lock_timeout='3s';

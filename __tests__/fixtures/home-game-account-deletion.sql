@@ -12,7 +12,7 @@
 --          reservations CASCADE); new CHECK hg_owned_or_closed; functions
 --          hg_account_leaves, hg_profile_deleted, hg_profile_closed and two
 --          triggers on public.profiles.
--- NEEDS:   20261217152914_home_game_trust_safety (closing-a-group path).
+-- NEEDS:   20261217183046_home_game_trust_safety (closing-a-group path).
 --
 -- WHY: no account that had ever hosted or joined a Home Game could be
 -- deleted. commander_home_groups.owner_id and commander_home_games.host_id
@@ -31,7 +31,7 @@ BEGIN;
 DO $$
 BEGIN
   IF to_regprocedure('smarter_private.hg_close_group()') IS NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: apply 20261217152914_home_game_trust_safety first';
+    RAISE EXCEPTION 'pre-flight failed: apply 20261217183046_home_game_trust_safety first';
   END IF;
   IF (SELECT count(*) FROM public.commander_home_groups WHERE owner_id IS NULL) > 0 THEN
     RAISE EXCEPTION 'pre-flight failed: a group already has no owner';
