@@ -9,7 +9,7 @@ import { homeGameJoinOutcome } from '../src/lib/home-games/joinOutcome.mjs';
 const root = resolve(import.meta.dirname, '..');
 // The trust change ships as schema, functions and triggers (the live-table DDL
 // guard reads each message whole); the codes and the CHECK list are read from all three.
-const sql = ['20261217152913_home_game_trust_safety_schema.sql', '20261217152914_home_game_trust_safety.sql', '20261217152916_home_game_trust_safety_triggers.sql']
+const sql = ['20261217171640_home_game_trust_safety_schema.sql', '20261217152914_home_game_trust_safety.sql', '20261217152916_home_game_trust_safety_triggers.sql']
   .map(f => readFileSync(join(root, 'supabase/migrations', f), 'utf8')).join('\n');
 
 test('every code the migration raises has a message', () => {

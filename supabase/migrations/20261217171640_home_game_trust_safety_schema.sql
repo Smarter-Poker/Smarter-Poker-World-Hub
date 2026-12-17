@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════
--- 20261217152913_home_game_trust_safety_schema.sql
+-- 20261217171640_home_game_trust_safety_schema.sql
 -- ═══════════════════════════════════════════════════════════════════════
 -- TIER:        3
 -- AUTHOR:      Claude (Home Games trust, safety and legal lane)

@@ -12,7 +12,7 @@
 --              commander_home_game_tables.created_by,
 --              commander_home_seat_reservations.user_id / claimed_by_user_id.
 -- IRREVERSIBLE: no (rollback section at the end)
--- NEEDS:       20261217152913_home_game_trust_safety_schema (its relations).
+-- NEEDS:       20261217171640_home_game_trust_safety_schema (its relations).
 -- NEXT:        20261217152916_home_game_trust_safety_triggers.
 --
 -- WHY THREE FILES (2026-12-17): the production DDL guard
@@ -85,7 +85,7 @@ BEGIN
   END IF;
   IF to_regclass('public.hg_terms_acceptance') IS NULL OR to_regclass('public.hg_reports') IS NULL
      OR to_regclass('public.hg_trust_events') IS NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: apply 20261217152913_home_game_trust_safety_schema first';
+    RAISE EXCEPTION 'pre-flight failed: apply 20261217171640_home_game_trust_safety_schema first';
   END IF;
 END $$;
 

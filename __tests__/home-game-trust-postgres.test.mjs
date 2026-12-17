@@ -12,7 +12,7 @@ import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 import { listingTextProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const schema = join(root, 'supabase/migrations/20261217152913_home_game_trust_safety_schema.sql');
+const schema = join(root, 'supabase/migrations/20261217171640_home_game_trust_safety_schema.sql');
 const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
 const triggers = join(root, 'supabase/migrations/20261217152916_home_game_trust_safety_triggers.sql');
 // The two blocking triggers ship as a later migration, installed once the
