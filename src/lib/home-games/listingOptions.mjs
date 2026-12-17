@@ -20,9 +20,12 @@ export const LISTING_STYLES = Object.freeze({
 // Invitation labels: stored with the amenities, never filters.
 export const LISTING_LABELS = Object.freeze({ invite: 'Invitation Preferred', invite_only: 'Invitation Only' });
 
-export const LISTING_KEYS = Object.freeze([
-  ...Object.keys(LISTING_AMENITIES), ...Object.keys(LISTING_STYLES), ...Object.keys(LISTING_LABELS),
-]);
+// Every stored key, in the order discover has always returned them (the order
+// of the hg_listing whitelist). The test proves this is exactly the union of
+// the three groups above.
+export const LISTING_KEYS = Object.freeze(['parking', 'food', 'drinks', 'accessible', 'smoke_free', 'dealer', 'beginners',
+  'byob', 'pets', 'shuffler', 'tvs', 'social', 'competitive', 'experienced', 'dealer_choice', 'mixed', 'invite',
+  'pets_present', 'multiple_tvs', 'invite_only', 'casual']);
 
 const MAX_KEYS = 32;
 

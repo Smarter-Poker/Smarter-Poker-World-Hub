@@ -21,7 +21,7 @@ function latestListingWhitelist() {
 test('the latest hg_listing whitelist holds exactly the canonical keys', () => {
   const latest = latestListingWhitelist();
   assert.ok(latest, 'a migration defines hg_listing with a whitelist');
-  assert.deepEqual([...latest.keys].sort(), [...LISTING_KEYS].sort(), latest.file);
+  assert.deepEqual([...latest.keys], [...LISTING_KEYS], latest.file + ' (same keys, same order as discover returns them)');
 });
 
 test('parses ALL amenities and ANY styles and refuses unknown keys', () => {
@@ -52,7 +52,8 @@ test('the editor, the directory and discover read the one module', () => {
   assert.match(api, /const amenities = LISTING_KEYS/);
   assert.doesNotMatch(api, /'parking', 'food'/);
   assert.match(read('src/components/poker-near-me/lobby/PodHomeGames.jsx'), /useNightDirectory\(podHomeGames, userId, undefined, discoverQuery\)/);
-  assert.equal(Object.keys(LISTING_AMENITIES).length + Object.keys(LISTING_STYLES).length + 2, LISTING_KEYS.length);
+  assert.deepEqual([...LISTING_KEYS].sort(), [...Object.keys(LISTING_AMENITIES), ...Object.keys(LISTING_STYLES), 'invite', 'invite_only'].sort());
+  assert.equal(new Set(LISTING_KEYS).size, LISTING_KEYS.length);
 });
 
 test('the directory asks the server with the choices and follows its pages', async () => {
