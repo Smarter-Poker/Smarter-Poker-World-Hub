@@ -29,6 +29,9 @@ import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 
 export default function JoinHomeGame() {
   const router = useRouter();
@@ -71,7 +74,8 @@ export default function JoinHomeGame() {
       : '/hub/commander/home-games/join'
   );
 
-  const [state, setState] = useState('idle'); // idle | joining | pending | joined | error
+  const [state, setState] = useState('idle'); // idle | age | joining | pending | joined | error
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [message, setMessage] = useState('');
   const [slug, setSlug] = useState(null);
   const joinOperation = useRef(null);
@@ -86,15 +90,27 @@ export default function JoinHomeGame() {
   const rawCode = typeof router.query.code === 'string' ? router.query.code.trim() : '';
   const rawSlug = typeof router.query.slug === 'string' ? router.query.slug.trim() : '';
 
-  const doJoin = useCallback(async () => {
+  // confirmedAge is true only from the age step's button (click handlers pass an event).
+  const doJoin = useCallback(async (confirmedAge) => {
     const token = getAccessToken();
     if (!token) return; // useRequireAuth handles the redirect
+
+    // The database refuses a join request without the player age
+    // confirmation (AGE_CONFIRMATION_REQUIRED), so ask for it first.
+    try {
+      await ensurePlayerAge(supabase, confirmedAge === true);
+    } catch (ageError) {
+      setState('age');
+      setMessage(confirmedAge === true ? (trustErrorMessage(ageError) || 'Your Confirmation Could Not Be Saved. Try Again.') : '');
+      return;
+    }
 
     if(router.query.pass==='1'){
       if(!pass){setState('error');setMessage('Open The Original Invitation In This Browser.');return;}
       setState('joining');
       try {
         const {data,error}=await supabase.rpc('hg_plan_join',{p_key:pass});
+        if(error&&trustErrorMessage(error)){setState('error');setMessage(trustErrorMessage(error));return;}
         if(error||!data?.group)throw new Error();
         setJoinedGroup(data.group);
         setState(data.status==='pending'?'pending':'joined');
@@ -198,6 +214,13 @@ export default function JoinHomeGame() {
             </>
           )}
 
+          {state==='age' && <>
+            <h1 className="text-xl font-semibold text-white mb-2">Confirm Your Age</h1>
+            <p className="text-sm text-[#9FB3C8] mb-4">Home Games Are For Adults Only. Confirm Once To Request A Seat.</p>
+            <div className="mb-4"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
+            {message && <p className="text-sm text-[#F87171] mb-4" role="alert">{message}</p>}
+            <button type="button" className="cmd-btn cmd-btn-primary px-4 h-11" disabled={!ageConfirmed} onClick={() => doJoin(true)}>Confirm And Continue</button>
+          </>}
           {state==='consent' && <>
             <h1>One-Time Home Game Invitation</h1>
             <p>Redeem This Link To Request Membership. The Host’s Approval Rules Still Apply.</p>

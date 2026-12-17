@@ -1,3 +1,5 @@
+import { trustErrorMessage } from './trustMessages.mjs';
+
 // HTTP acceptance is not a membership decision. Only canonical stored statuses
 // can unlock a member view; unknown acknowledgments remain explicitly unknown.
 export function homeGameJoinOutcome(payload) {
@@ -5,6 +7,9 @@ export function homeGameJoinOutcome(payload) {
   const status = payload?.status || result.status;
   const error = payload?.error || result.error;
   if (payload?.success === false || result.success === false || error) {
+    const trust = trustErrorMessage({ error, code: payload?.code || result.code,
+      hint: payload?.hint || result.hint || error?.hint, details: payload?.details || result.details || error?.details });
+    if (trust) return { state: 'error', message: trust };
     return { state: 'error', message: error?.message || (typeof error === 'string' ? error : '') || 'This membership request was not accepted.' };
   }
   if (status === 'pending') return { state: 'pending', message: 'Request sent. The host will let you know when you are approved.' };

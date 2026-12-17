@@ -17,6 +17,10 @@ import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
@@ -177,6 +181,7 @@ export default function HomeGameDetailPage() {
   const [rsvps, setRsvps] = useState({});
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -414,6 +419,14 @@ export default function HomeGameDetailPage() {
       return;
     }
 
+    // The database refuses a join request without the player age confirmation.
+    try {
+      await ensurePlayerAge(supabase, ageConfirmed);
+    } catch (ageError) {
+      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.');
+      return;
+    }
+
     setJoining(true);
     try {
       await joinOperation.current.run(String(id), async (idempotencyKey) => {
@@ -435,7 +448,7 @@ export default function HomeGameDetailPage() {
       // looked indistinguishable from a successful join.
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const serverMsg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
+        const serverMsg = trustErrorMessage(data) || data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
         throw new Error(serverMsg || `Couldn't join - please try again (${res.status})`);
       }
       const outcome = homeGameJoinOutcome(data);
@@ -795,9 +808,12 @@ export default function HomeGameDetailPage() {
 
             {/* pending members must not see a second Join button */}
             {!isMember && !isPendingMember && (
+              <div className="mb-2"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
+            )}
+            {!isMember && !isPendingMember && (
               <button
                 onClick={handleJoin}
-                disabled={joining}
+                disabled={joining || !ageConfirmed}
                 className="cmd-btn cmd-btn-primary w-full h-12 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {joining ? (
@@ -816,6 +832,9 @@ export default function HomeGameDetailPage() {
                 <Check className="w-5 h-5 text-[#10B981]" />
                 <span className="text-[#10B981] font-medium">You Are A Member</span>
               </div>
+            )}
+            {currentUserId && !isHost && (
+              <div className="mt-2"><ReportHomeGame groupId={group.id || id} target="host" /></div>
             )}
           </div>
 
