@@ -102,6 +102,38 @@ test('live PvP verifies the same settlement after reload and scans each rendered
     assert.equal(proof.match(/await join\.first\(\)\.click\(\)/g)?.length, 1);
 });
 
+test('served question content is counted out of the player label scan and nothing else is', () => {
+    // 2026-12-16: a best-of-five game served "Horse racing" as an answer about
+    // the 1973 Harville model and the scan called it a player label. Question
+    // copy is poker knowledge; the scoreboard, history and receipts are not.
+    const scan = proof.slice(proof.indexOf('function observePlayerLabels'), proof.indexOf('async function checkMatchHistory'));
+    assert.match(scan, /querySelectorAll\('\[data-question-content="true"\]'\)/);
+    assert.match(scan, /words\(el\.innerText\)/);
+    assert.match(scan, /words\(document\.body\.innerText\)/);
+    assert.match(scan, /if \(n > \(served\.get\(word\) \|\| 0\)\) findings\.add/);
+    assert.match(scan, /!el\.getClientRects\(\)\.length \|\| el\.parentElement\?\.closest/);
+    assert.doesNotMatch(scan, /trivia-pvp-layout|data-pvp-board|trivia-pvp-history|article/);
+    const marked = file => (readFileSync(new URL(file, import.meta.url), 'utf8').match(/data-question-content="true"/g) || []).length;
+    assert.equal(marked('../src/components/trivia/pvp/PvpCompetitiveExperience.jsx'), 2);
+    assert.equal(marked('../src/components/trivia/pvp/PvpMatchCenter.jsx'), 3);
+    assert.equal(marked('../src/components/trivia/PostSettlementReviewDrawer.jsx'), 4);
+    const board = readFileSync(new URL('../src/components/trivia/pvp/PvpCompetitiveExperience.jsx', import.meta.url), 'utf8');
+    for (const line of board.split('\n').filter(row => /data-pvp-opponent-name|data-pvp-board|trivia-pvp-history/.test(row))) {
+        assert.doesNotMatch(line, /data-question-content/);
+    }
+});
+
+test('an interrupted series resumes at its recorded game, never as a new format', () => {
+    const start = proof.indexOf('if (restore) {');
+    const block = proof.slice(start, proof.indexOf('} else {', start));
+    assert.match(block, /data-pvp-runback="available"\],\[data-pvp-runback="complete"/);
+    assert.match(block, /\[data-format\]'\)\.count\(\), 0/);
+    assert.match(block, /first = Number\(at\[2\]\) \+ 1/);
+    assert.doesNotMatch(block, /\.click\(|fetch\(/);
+    assert.match(proof, /for \(let game=first;game<=limits\[format\];game\+\+\)/);
+    assert.match(proof, /assert\.equal\(dto\.runback\?\.gameNumber,game\)/);
+});
+
 test('review-only mode cannot enter a match and counts every played row even without mixed outcomes',()=>{
     const start=proof.indexOf("if (requested === 'review_latest')");
     const end=proof.indexOf('const restore =',start);

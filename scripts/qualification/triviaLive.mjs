@@ -138,6 +138,7 @@ async function playNightly(page, crashes) {
 // Observe only rendered copy and accessibility text, never transport fields or account data.
 function observePlayerLabels() {
     const findings = new Set();
+    const content = new Set();
     const states = new Set();
     const questions = new Set();
     const opponents = new Map();
@@ -154,14 +155,34 @@ function observePlayerLabels() {
             const label = root.querySelector('[data-pvp-opponent-name="playing"]');
             if (label?.getClientRects().length) opponents.set(question, label.innerText.trim());
         }
-        const inspect = (text, source) => {
-            for (const match of text.matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
-                findings.add([state, source, match[0].toLowerCase()].join('/'));
+        const words = text => {
+            const seen = new Map();
+            for (const match of String(text || '').matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
+                const word = match[0].toLowerCase().replace(/\s+/g, ' ');
+                seen.set(word, (seen.get(word) || 0) + 1);
             }
+            return seen;
         };
-        inspect(document.body.innerText, 'rendered');
+        const inspect = (text, source) => {
+            for (const word of words(text).keys()) findings.add([state, source, word].join('/'));
+        };
+        // Poker knowledge is not a player label: "Horse racing" as an answer,
+        // a HORSE event or "human professionals" facing Libratus. Only text the
+        // page itself marks as served question content is set aside, counted
+        // word for word, so the same word anywhere else on the page still fails.
+        const served = new Map();
+        for (const el of document.querySelectorAll('[data-question-content="true"]')) {
+            if (!el.getClientRects().length || el.parentElement?.closest('[data-question-content="true"]')) continue;
+            for (const [word, n] of words(el.innerText)) {
+                served.set(word, (served.get(word) || 0) + n);
+                content.add([state, word].join('/'));
+            }
+        }
+        for (const [word, n] of words(document.body.innerText)) {
+            if (n > (served.get(word) || 0)) findings.add([state, 'rendered', word].join('/'));
+        }
         for (const el of document.querySelectorAll('[aria-label],[alt],[title],[placeholder]')) {
-            if (!el.getClientRects().length) continue;
+            if (!el.getClientRects().length || el.closest('[data-question-content="true"]')) continue;
             for (const attr of ['aria-label', 'alt', 'title', 'placeholder']) {
                 inspect(el.getAttribute(attr) || '', attr);
             }
@@ -173,7 +194,7 @@ function observePlayerLabels() {
     window.playedScreenNames = () => [...opponents.values()];
     window.readPlayerLabelProof = () => {
         sample();
-        return { samples, states: [...states], questions: questions.size, findings: [...findings] };
+        return { samples, states: [...states], questions: questions.size, findings: [...findings], questionContent: [...content] };
     };
 }
 
@@ -301,11 +322,25 @@ async function playPvp(page, crashes) {
     const limits = { none:0, rematch:1, best_of_three:3, best_of_five:5, sudden_death:1 };
     assert(Object.hasOwn(limits,format));
     let prior = null;
+    let first = restore ? 1 : 0;
     if (restore) {
         assert.equal(report.initialState,'result');
         assert(limits[format]);
-        await page.locator('[data-pvp-runback="available"]').waitFor();
+        const offer = page.locator('[data-pvp-runback="available"],[data-pvp-runback="complete"]');
+        await offer.waitFor();
         prior = (await root.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
+        if (await offer.getAttribute('data-pvp-runback') === 'complete') {
+            // A player who left between games returns to the same series,
+            // opponent and score. The next game is the only entry offered.
+            const line = (await offer.getByText(/· Game \d+ · \d+ - \d+$/).innerText()).trim();
+            const at = line.match(/^Best Of ([35]) · Game (\d+) · (\d+) - (\d+)$/i);
+            assert(at, 'Unfinished series score missing: ' + line);
+            assert.equal(Number(at[1]), limits[format], 'Restored series has another format');
+            assert.equal(await offer.locator('[data-format]').count(), 0, 'An unfinished series must not offer another format');
+            first = Number(at[2]) + 1;
+            report.resumed = { game: first, wins: Number(at[3]), losses: Number(at[4]) };
+            assert(first > 1 && first <= limits[format]);
+        }
     } else {
         // A prior settled match or expired search survives signing out.
         // Return to the quote without accepting a rematch or duplicating a join.
@@ -329,7 +364,7 @@ async function playPvp(page, crashes) {
     }
     const receipts = new Set();
     report.games = [];
-    for (let game=restore?1:0;game<=limits[format];game++) {
+    for (let game=first;game<=limits[format];game++) {
         if (game) {
             const panel = page.locator('[data-pvp-runback]:not([data-pvp-runback="loading"])');
             await panel.waitFor();
@@ -382,7 +417,7 @@ async function playPvp(page, crashes) {
         pass('A full 1v1 was played by tapping and reached a settled result', { answered });
     }
     if (limits[format]) {
-        assert(report.games.length >= (restore?0:1)+Math.ceil(limits[format]/2));
+        assert(report.games.length >= (report.resumed ? 1 : (restore?0:1)+Math.ceil(limits[format]/2)));
         await page.locator('[data-pvp-runback="complete"]').getByText(/Complete$/i).first().waitFor();
     }
 }

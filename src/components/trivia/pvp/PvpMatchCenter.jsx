@@ -73,9 +73,9 @@ export function Practice({items}) {
     return <details className="pvp-panel" data-pvp-practice="true"><summary>Practice Missed Questions ({missed.length})</summary>
         {!q ? <button className="pvp-control" onClick={()=>setIndex(0)}>Practice Again</button> : <>
         <p>Question {index+1} Of {missed.length} · Practice Only</p>
-        <TriviaCardText text={q.question} structured cardStyle="mini" />
-        {q.options.map((opt,i)=><button key={i} className="pvp-control" disabled={choice!==null} aria-pressed={choice===i} onClick={()=>setChoice(i)}><TriviaCardText text={opt} cardStyle="mini"/></button>)}
-        {choice!==null && <div role="status">
+        <span data-question-content="true"><TriviaCardText text={q.question} structured cardStyle="mini" /></span>
+        {q.options.map((opt,i)=><button key={i} className="pvp-control" data-question-content="true" disabled={choice!==null} aria-pressed={choice===i} onClick={()=>setChoice(i)}><TriviaCardText text={opt} cardStyle="mini"/></button>)}
+        {choice!==null && <div role="status" data-question-content="true">
             <strong>{choice===q.correctIndex?'Correct':'Correct Answer'} · <TriviaCardText text={q.options[q.correctIndex]} cardStyle="mini"/></strong>
             {q.explanation && <p><TriviaCardText text={q.explanation} cardStyle="mini"/></p>}
             <button className="pvp-control" onClick={()=>{setChoice(null);setIndex(i=>i+1);}}>{index+1===missed.length?'Finish Practice':'Next Question'}</button>
