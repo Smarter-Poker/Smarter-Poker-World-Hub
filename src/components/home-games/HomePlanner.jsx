@@ -3,6 +3,7 @@ import {supabase} from '../../lib/supabase';
 import {listenToLineup} from './HomeGameLineup';
 import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
+import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
 export async function planner(group,game=null,action='read',payload={}) {
   const {data,error}=await supabase.rpc('hg_planner',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
@@ -76,7 +77,7 @@ function GameNotes({row,save,game}) {
   </>;
 }
 
-function HostPlanning({row,save,invite}) {
+function HostPlanning({row,save,invite,groupId}) {
   const stats=row.summary;
   return <>
     <details>
@@ -113,12 +114,7 @@ function HostPlanning({row,save,invite}) {
         <li>Check The Guest List And Waitlist Before Sending A Seat Alert.</li>
       </ul>
     </details>}
-    {stats && <details>
-      <summary>Attendance And Feedback</summary>
-      <p>Games From The Last 90 Days And Upcoming · {stats.games} Scheduled Or Played · {stats.completed} Completed · {stats.cancelled} Cancelled</p>
-      <p>{stats.confirmed} Confirmations · {stats.checked} Check-Ins · {stats.repeat} Returning Players</p>
-      {row.feedback?<p>Selected Game · {row.feedback.responses} Responses · {row.feedback.organized} Organized · {row.feedback.accurate} Accurate Listing · {row.feedback.returning} Would Play Again</p>:<p>Feedback Totals Appear After Five Checked-In Players Respond To The Selected Game.</p>}
-    </details>}
+    {stats && <p><a href={'/hub/commander/home-games/'+encodeURIComponent(groupId)+'/manage?tab=night#'+GAME_HEALTH_ANCHOR}>Attendance And Feedback Figures Are In Game Health And Insights</a></p>}
   </>;
 }
 
@@ -189,7 +185,7 @@ export default function HomePlanner({groupId,initialGame}) {
         </details>}
       </article>}
       {row.staff && row.active && <Arrival key={'arrival:'+game} row={row} save={save}/>}
-      {row.staff && <HostPlanning row={row} save={save} invite={invite}/>}
+      {row.staff && <HostPlanning row={row} save={save} invite={invite} groupId={groupId}/>}
       {row.attended && (row.answered?<p>Feedback Received</p>:<form onSubmit={e=>{
         e.preventDefault();save('feedback',Object.fromEntries(new FormData(e.currentTarget)));
       }}>

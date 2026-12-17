@@ -6,6 +6,7 @@ import HomeGameLineup,{listenToLineup} from './HomeGameLineup';
 import HomeAnnouncement from './HomeAnnouncement';
 import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
+import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import styles from './HomeCommunity.module.css';
 
 async function continuity(game,action='read',payload={}) {
@@ -121,16 +122,29 @@ function Members({row,act}){
   </>;
 }
 
-function Insights({row}){
+// The single Game Health panel. Desk figures come with the desk read; the
+// planner and trust figures load from their own existing RPCs when opened.
+function Insights({row,groupId,gameId}){
   const m=row.metrics, r=row.recent;
+  const [extra,setExtra]=useState(null);
+  const seq=useRef(0);
+  useEffect(()=>()=>{seq.current++;},[]);
+  async function load(){
+    const n=++seq.current;
+    const [plan,trust]=await Promise.allSettled([
+      supabase.rpc('hg_planner',{p_group:groupId,p_game:gameId||null,p_action:'read',p_data:{}}),
+      row.owner?supabase.rpc('hg_trust',{p_group:groupId,p_action:'read',p_data:{}}):Promise.resolve({data:null}),
+    ]);
+    if(n!==seq.current)return;
+    const p=plan.status==='fulfilled'&&!plan.value.error?plan.value.data:null;
+    const t=trust.status==='fulfilled'&&!trust.value.error?trust.value.data:null;
+    setExtra({summary:p?.summary||null,feedback:p?.feedback||null,indicators:t?.indicators||null});
+  }
   if(!m||!r)return null;
-  const cancelRate=percent(m.cancelled,Number(m.completed)+Number(m.cancelled));
-  const returnRate=percent(r.returning,r.members);
-  return <details><summary>Game Health · Last 90 Days</summary>
-    <p>{m.completed} Completed · {m.cancelled} Cancelled{cancelRate!=null&&' ('+cancelRate+'% Of Games)'} · {m.average??'N/A'} Average Check-Ins</p>
-    <p>{m.attendanceByCapacity==null?'Capacity Not Recorded':m.attendanceByCapacity+'% Check-Ins Versus Capacity'} · {m.promoted} Of {m.queue} Waitlist Entries Claimed</p>
-    <p>{r.members} Members · {r.returning} Repeat Players{returnRate!=null&&' ('+returnRate+'% Of Members)'} · {r.new} Joined In 30 Days</p>
-    <p>Inactive For At Least 30 / 60 / 90 Days · {r.inactive30} / {r.inactive60} / {r.inactive90}</p>
+  const sections=gameHealthSections({metrics:m,recent:r,...(extra||{})});
+  return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)void load();}}><summary>Game Health And Insights</summary>
+    {sections.map(sec=><article key={sec.title}><h3>{sec.title}</h3>{sec.lines.map((line,i)=><p key={i}>{line}</p>)}</article>)}
+    {!extra&&<p role="status">Loading Attendance, Feedback And Recruiting</p>}
     {[['Game Formats',m.formats],['Start Times',m.times]].map(([title,rows])=>rows?.length>0&&<article key={title}>
       <h3>{title}</h3>{rows.map((t,i)=><p key={i}>{t.game_type||t.start_time||'Unspecified'} · {t.games} Games · {t.players} Average Check-Ins</p>)}
       {rows.filter(t=>t.games>=3).length>=2&&<p>Best Average Attendance Across At Least Three Games · {rows.filter(t=>t.games>=3).sort((a,b)=>b.players-a.players).filter((t,i,a)=>t.players===a[0].players).map(t=>t.game_type||t.start_time||'Unspecified').join(', ')}</p>}
@@ -403,7 +417,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
       {planning&&<HomePlanner key={'planner:'+gameId} groupId={groupId} initialGame={gameId}/>}
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
-      {canManage&&<Insights row={row}/>}
+      {canManage&&<Insights row={row} groupId={groupId} gameId={gameId}/>}
     </fieldset>}
     {draft&&canManage&&<HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/>}
   </section>;
