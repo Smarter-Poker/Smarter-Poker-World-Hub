@@ -23,6 +23,14 @@ const loadSolvedSpotEngine = () => import('../../lib/seo/solvedSpotEngine');
 // tool without a guide shows nothing and a guide that is removed takes its
 // link with it. Law: __tests__/the-guides-live-on-smarter-poker.law.test.mjs
 import TOOL_GUIDES from '../../content/field-guides/tool-guides.json';
+// A tool page also states how its numbers are computed, links its
+// corrections, and offers a way to report a wrong number. One place, so no
+// calculator can ship without them. Law:
+// __tests__/tool-pages-state-their-method.law.test.mjs
+import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
+import { correctionsFor, errorReportHref } from '../../content/corrections.mjs';
+
+const TOOL_PAGE_PATTERN = /^(?:https:\/\/smarter\.poker)?\/tools\/[a-z0-9-]+/;
 
 export function toolGuideFor(pagePath) {
   const match = /^(?:https:\/\/smarter\.poker)?\/tools\/([a-z0-9-]+)\/?(?:[?#].*)?$/.exec(String(pagePath || ''));
@@ -43,6 +51,9 @@ export default function CitationBacklinkBox({
   canonicalPath = null,
 }) {
   const toolGuide = toolGuideFor(canonicalPath || canonicalUrl);
+  const isToolPage = TOOL_PAGE_PATTERN.test(String(canonicalPath || canonicalUrl || ''));
+  const toolMethod = toolMethodFor(canonicalPath || canonicalUrl);
+  const toolCorrections = isToolPage ? correctionsFor(canonicalPath || canonicalUrl) : [];
   const [copiedKey, setCopiedKey] = useState(null);
   const [liveQuerySuffix, setLiveQuerySuffix] = useState('');
   const [solution, setSolvedSpot] = useState(null);
@@ -220,6 +231,38 @@ export default function CitationBacklinkBox({
         boxShadow: '0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 1px #02070d',
       }}
     >
+      {isToolPage && (
+        <div data-tool-method-note style={{ margin: '0 0 16px', paddingBottom: 14, borderBottom: '1px solid rgba(148, 163, 184, 0.25)' }}>
+          {toolMethod && (
+            <>
+              <p style={{ margin: '0 0 6px', fontSize: 14, lineHeight: 1.55, color: '#dce7f3' }}>
+                <span style={{ fontWeight: 700, color: '#94a3b8' }}>How This Is Calculated: </span>
+                {toolMethod.method}
+              </p>
+              <p style={{ margin: '0 0 8px', fontSize: 13, lineHeight: 1.55, color: '#b6c4d6' }}>
+                <span style={{ fontWeight: 700, color: '#94a3b8' }}>Not Modelled: </span>
+                {toolMethod.notModelled}
+              </p>
+            </>
+          )}
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: '#b6c4d6' }}>
+            <a
+              href={errorReportHref(title, `${canonicalUrl}${liveQuerySuffix}`)}
+              style={{ color: '#38bdf8', fontWeight: 700 }}
+            >
+              Report A Wrong Number
+            </a>
+            {' '}
+            <span>If A Result Here Does Not Match Your Own Calculation, Tell Us And We Will Check It.</span>
+            {' '}
+            <Link href="/corrections" style={{ color: '#38bdf8', fontWeight: 700 }}>
+              {toolCorrections.length > 0
+                ? `Corrected ${toolCorrections[0].date}: See What Changed`
+                : 'Corrections Log'}
+            </Link>
+          </p>
+        </div>
+      )}
       {toolGuide && (
         <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.5, color: '#dce7f3' }}>
           <span style={{ fontWeight: 700, color: '#94a3b8' }}>Worked Example: </span>
