@@ -33,7 +33,7 @@ export function CameraHealth({ ends, session, paused }) {
       const age = Math.floor((Date.now() - start) / 1000);
       setMetrics([
         format(Math.max(0, age)) + ' Elapsed',
-        paused ? 'Video Blocked' : rates.length ? Math.round(rate / 1000) + ' kbps Out' : '',
+        paused ? 'Video Blocked' : rates.length ? Math.round(rate / 1000) + ' kbps Out · Est. ' + Math.round(rate * 3600 / 8000000) + ' MB/h' : '',
         !paused && session.room.remoteParticipants.size && rates.length && !rate && age > 20 ? 'No Outbound Video Detected' : '',
       ].filter(Boolean).join(' · '));
     }

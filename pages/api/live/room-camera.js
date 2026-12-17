@@ -16,6 +16,19 @@ const viewerIdentity = (secret, name, id) => digest(secret, 'viewer', name, id);
 const memberFields = 'user_id,membership_active,membership_status,membership_expires_at,membership_expires';
 const restricted = (scope, name) => scope.kind === 'group' || name?.startsWith(cameraPrefix(scope) + 'members.');
 
+// Bind an active Home Game to the host's signed permission. For cameras
+// started before play, take the first active set at the next access check.
+async function liveGames(db, scope) {
+  const { data, error } = await db.from('commander_home_games').select('id')
+    .eq('group_id', scope.id).eq('status', 'in_progress').order('id').range(0, 99);
+  if (error) throw error;
+  return data.map(row => row.id);
+}
+
+function permission(secret, session, publisher, id, games) {
+  return { session, publisher, games, proof: digest(secret, 'access', session, publisher, id, ...(games ? [games] : [])) };
+}
+
 async function venueMember(db, venue, id) {
   const { data, error } = await db.from('commander_members').select(memberFields)
     .eq('venue_id', venue).eq('user_id', id).maybeSingle();
@@ -58,7 +71,7 @@ export default async function handler(req, res) {
   if (!applyRateLimit(req, res, limits)) return;
   if (!req.headers.authorization?.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
   const scope = roomScope(req.body || {});
-  if (!scope || !['inspect', 'access', 'announce', 'publish', 'watch', 'stop', 'pair', 'remote'].includes(action))
+  if (!scope || !['inspect', 'access', 'announce', 'publish', 'watch', 'stop', 'withdraw', 'pair', 'remote'].includes(action))
     return res.status(400).json({ error: 'Invalid camera request.' });
   try {
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('live/room-camera'));
@@ -66,7 +79,8 @@ export default async function handler(req, res) {
     if (!user?.id) return res.status(401).json({ error: 'Sign in first.' });
     const access = await roomAccess(db, scope, user.id);
     const publish = action === 'publish';
-    if (!access || (action === 'stop' && !access.host) || (publish && (!access.host || consent !== true)))
+    if (!access || (action === 'withdraw' && (scope.kind !== 'group' || access.host || req.body.inView !== true))
+        || (action === 'stop' && !access.host) || (publish && (!access.host || consent !== true)))
       return res.status(403).json({ error: 'You do not have access to this camera action.' });
     const url = clean(process.env.NEXT_PUBLIC_LIVEKIT_URL);
     const key = clean(process.env.LIVEKIT_API_KEY);
@@ -90,10 +104,21 @@ export default async function handler(req, res) {
       return res.json({ url, token: await token.toJwt(), target, ticket: remote ? undefined : [target, id, expires, proof].join('.') });
     }
     if (action === 'access' || action === 'announce') {
-      const { session, proof, publisher } = req.body;
+      const { session, proof, publisher, games } = req.body;
       if (typeof session !== 'string' || !session.startsWith(cameraPrefix(scope)) || typeof publisher !== 'boolean'
-          || (publisher && !access.host) || proof !== digest(secret, 'access', session, publisher, user.id))
+          || (publisher && !access.host) || proof !== permission(secret, session, publisher, user.id, games).proof)
         return res.status(403).json({ error: 'This camera session is no longer authorized.' });
+      let binding;
+      if (publisher && scope.kind === 'group') {
+        const playing = await liveGames(db, scope);
+        if (games && !games.some(id => playing.includes(id))) {
+          const { RoomServiceClient } = await import('livekit-server-sdk');
+          const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
+          await service.deleteRoom(session);
+          return res.status(409).json({ error: 'Game ended. Camera stopped.' });
+        }
+        if (!games && playing.length) binding = permission(secret, session, true, user.id, playing);
+      }
       if (action === 'announce') {
         if (!publisher || scope.kind !== 'group') return res.status(403).json({ error: 'Home Game host required.' });
         const { RoomServiceClient } = await import('livekit-server-sdk');
@@ -105,12 +130,12 @@ export default async function handler(req, res) {
           p_group_id: scope.id, p_session_id: session.slice(cameraPrefix(scope).length),
         });
         if (error || data?.success !== true) return res.status(503).json({ error: 'Live alerts unavailable.' });
-        return res.json({ total: data.total });
+        return res.json({ total: data.total, binding });
       }
       if (scope.kind === 'venue' && restricted(scope, session) && !access.host && !await venueMember(db, scope.id, user.id))
         return res.status(403).json({ error: 'Active venue membership required.' });
       const allowed = publisher ? await allowedViewers(db, scope, secret, session, user.id) : undefined;
-      return res.json({ host: access.host, allowed });
+      return res.json({ host: access.host, allowed, binding });
     }
     const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
     const service = new RoomServiceClient(url.replace(/^wss:/, 'https:'), key, secret);
@@ -121,7 +146,17 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: 'Active venue membership required.' });
       access.audience = 'Active venue members and managers only';
     }
-    if (action === 'inspect') return res.json({ ...access, live: Boolean(active), session: access.host ? active : undefined });
+    // Only the current approved member can withdraw their permission
+    // for this broadcast. A stale status page cannot end its replacement.
+    const withdrawal = active && scope.kind === 'group' && !access.host
+      ? digest(secret, 'withdraw', active, user.id) : undefined;
+    if (action === 'withdraw') {
+      if (!withdrawal || withdrawal !== req.body.withdrawal)
+        return res.status(409).json({ error: 'Camera changed. Refresh status before withdrawing consent.' });
+      await service.deleteRoom(active);
+      return res.json({ live: false });
+    }
+    if (action === 'inspect') return res.json({ ...access, withdrawal, live: Boolean(active), session: access.host ? active : undefined });
     if (action === 'stop') {
       if (!active || active !== req.body.session) return res.status(409).json({ error: 'Camera changed. Refresh before stopping.' });
       await service.deleteRoom(active);
@@ -142,7 +177,8 @@ export default async function handler(req, res) {
     });
     token.addGrant({ ...roomGrant(name, publish), ...(publish ? { canPublishSources: [TrackSource.CAMERA] } : {}) });
     const allowed = publish ? await allowedViewers(db, scope, secret, name, user.id) : undefined;
-    const binding = { session: name, publisher: publish, proof: digest(secret, 'access', name, publish, user.id) };
+    const games = publish && scope.kind === 'group' ? await liveGames(db, scope) : [];
+    const binding = permission(secret, name, publish, user.id, games.length ? games : undefined);
     // The provider cannot see a publisher until it connects. Sign first so
     // the short grant expires before the cross-instance reservation, even
     // when the reservation response is delayed. Never return a losing grant.
@@ -161,7 +197,7 @@ export default async function handler(req, res) {
         return res.status(409).json({ error: 'A camera is starting or recently stopped. Allow up to 45 seconds before trying again.' });
       }
     }
-    return res.json({ token: jwt, url, binding, allowed });
+    return res.json({ token: jwt, url, binding, allowed, withdrawal });
   } catch (err) {
     if (sendServiceKeyMissing(res, err)) return;
     return res.status(503).json({ error: 'Could not verify room access or camera status. Try again.' });

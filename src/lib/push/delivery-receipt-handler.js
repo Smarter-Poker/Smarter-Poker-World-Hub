@@ -33,7 +33,7 @@ export function createDeliveryReceiptHandler({ getClient, rateLimit }) {
 
         let data;
         try {
-            const out = await getClient().rpc('fn_record_push_receipt', {
+            const out = await getClient().rpc(body.scope === 'home' ? 'hg_record_receipt' : 'fn_record_push_receipt', {
                 p_outbox_id: id.toLowerCase(),
                 p_token_sha256: hashReceiptToken(token),
                 p_stage: stage,

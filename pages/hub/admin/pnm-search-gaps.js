@@ -141,11 +141,13 @@ export default function PnmSearchGapsAdmin() {
             <button type="button" onClick={()=>report()}>Home Game Operations</button>
             <div role="status">{operations?.error ? 'Report Unavailable' : operations && Object.entries({
               created:'Groups Created In 30 Days',onboarded:'Active Groups With A Game And Another Member',tables:'Running Tables',
+              cameras:'Live Camera Tracks',pausedOrStarting:'Muted Or Starting Cameras',unavailable:'Rooms Without A Reachable Camera',
+              verifiedPhones:'Owners With Verified Phones',claimFailures:'Rejected Seat Claims In Seven Days',claimConflicts:'Claim Conflicts',claimErrors:'Internal Claim Errors',
               failedPush:'Failed Push Jobs In Seven Days',possibleDuplicates:'Possible Duplicate Name And City Sets',support:'Unresolved Support Reports',
               games:'Active Groups',hosts:'Owners',memberships:'Approved Memberships',pending:'Pending Requests',
               reservations:'Reserved Seats',live:'Running Now',today:'Events Today',inactive:'Quiet For 45 Days',
               invites:'One-Time Invitations In 30 Days',accepted:'Redeemed From Those Invitations',reports:'Pending Reports'
-            }).map(([key,label])=><p key={key}>{label} · {operations[key]}</p>)}</div>
+            }).map(([key,label])=><p key={key}>{label} · {operations[key]??'Unavailable'}</p>)}</div>
             {operations?.cases?.map(t=><details key={t.id} style={{overflowWrap:'anywhere',padding:'10px 0'}}>
               <summary>{t.topic} · {new Date(t.created_at).toLocaleString()}</summary>
               <p>Group · {t.group_id}</p><p>Membership · {t.member_id}</p>

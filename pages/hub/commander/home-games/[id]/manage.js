@@ -1675,7 +1675,8 @@ export default function ManageHomeGamePage() {
               </div>
 
               {/* Invite Code */}
-              <div className="cmd-panel p-6">
+              <div id="invite-players" className="cmd-panel p-6">
+                <a className="cmd-btn cmd-btn-primary" href="?tab=planner">Invite A Friend With A One-Time Link</a>
                 <h3 className="font-semibold text-white mb-4">Invite Code</h3>
                 <div className="flex items-center gap-3">
                   <code className="flex-1 px-4 py-3 bg-[#0D192E] rounded-lg font-mono text-lg tracking-wider text-center">

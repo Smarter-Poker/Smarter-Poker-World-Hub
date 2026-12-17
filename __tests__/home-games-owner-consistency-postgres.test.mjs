@@ -211,6 +211,15 @@ test('pending public membership preserves authoritative owner integrity on Postg
     const invite=listing(pending,{...atmosphere,revision:result.revision,accepting:false,amenities:['invite']});
     assert.deepEqual(invite.amenities,['invite']);
     assert.equal(invite.accepting,false);
+    const specific={revision:invite.revision,listed:true,accepting:false,amenities:['pets_present','multiple_tvs','casual','invite_only']};
+    assert.throws(()=>listing(pending,specific),/INVALID_AMENITY/);
+    const installSpecific=()=>execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261217031201_home_game_expectations.sql')],{stdio:'pipe'});
+    installSpecific();
+    assert.throws(installSpecific,/hg_listing changed/);
+    assert.throws(()=>listing(owner,specific),/OWNER_REQUIRED/);
+    assert.throws(()=>listing(pending,{...specific,accepting:true}),/CONFLICTING_INVITE/);
+    assert.throws(()=>listing(pending,{...specific,amenities:['invite','invite_only']}),/INVITE_MODE_CONFLICT/);
+    assert.deepEqual(listing(pending,specific).amenities,[...specific.amenities].sort());
 
     assert.equal(query('SELECT count(*) FROM home_host_text_permissions'),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }

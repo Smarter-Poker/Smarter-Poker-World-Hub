@@ -19,11 +19,12 @@ const source = process.env.HG_PRIVACY_BEFORE === '1'
   ? execFileSync('git', ['show', 'HEAD:pages/api/social/pages/engage.js'], { encoding: 'utf8' })
   : fs.readFileSync(new URL('../pages/api/social/pages/engage.js', import.meta.url), 'utf8');
 
-function fixture({ privateGroup = true, active = true, member = null, bannedAt = null, generic = false, error = null, listed = true } = {}) {
+function fixture({ games = [], privateGroup = true, active = true, member = null, bannedAt = null, generic = false, error = null, listed = true } = {}) {
   const reads = [];
   const rows = {
     social_page_posts: [{ id: 'private-post', page_id: 'home-page' }, { id: 'public-post', page_id: 'public-page' }],
     social_pages: [{ id: 'home-page', page_type: generic ? 'club' : 'home_game', linked_entity_type: generic ? 'club' : 'home_group', linked_entity_id: 'group', is_public: listed }, { id: 'public-page', page_type: 'club' }],
+    commander_home_games: games,
     commander_home_groups: [{ id: 'group', owner_id: 'host', is_active: active, is_private: privateGroup }],
     commander_home_members: member ? [{ group_id: 'group', user_id: 'viewer', status: member, banned_at: bannedAt, role: 'member' }] : [],
     social_page_post_comments: [{ id: 'secret-comment', post_id: 'private-post', user_id: 'viewer', content: 'Protected comment' }],
@@ -592,6 +593,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   let member = 'approved';
   let active;
   let hasTrack = false;
+  const games = [];
   let alerts = 0;
   let reserved = false;
   let authorityAvailable = true;
@@ -614,7 +616,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   const mocks = {
     'node:crypto': require('node:crypto'),
     '../../../src/lib/serverAuth': { getServerUserWithFallback: async () => ({ user: { id } }) },
-    '../../../src/lib/supabaseServerClient': { createClient: () => ({ ...fixture({ member }), rpc: claimStart }) },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({ ...fixture({ member, games }), rpc: claimStart }) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
     '../../../src/lib/server/serviceRoleKey': SERVICE_ROLE_KEY_DOUBLE,
     '../../../src/lib/roomLive.mjs': { ...camera, roomScope: body => {
@@ -673,6 +675,11 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   assert.equal((await execute('publish', { consent: true })).code, 403);
   assert.equal((await execute('stop', { session: active })).code, 403);
   const ticket = (await execute('watch')).body;
+  const { withdrawal } = (await execute('inspect')).body;
+  assert.ok(withdrawal);
+  assert.equal(ticket.withdrawal, withdrawal);
+  assert.equal((await execute('withdraw', { withdrawal })).code, 403);
+  assert.equal((await execute('withdraw', { withdrawal: withdrawal + 'tamper', inView: true })).code, 409);
   assert.equal((await execute('announce', ticket.binding)).code, 403);
   assert.equal((await execute('announce', grant.binding)).code, 403);
   assert.equal(alerts, 1);
@@ -684,6 +691,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   assert.equal((await execute('access', grant.binding)).code, 403);
   assert.equal((await execute('access', { ...ticket.binding, session: active + 'other' })).code, 403);
   member = 'banned';
+  assert.equal((await execute('withdraw', { withdrawal, inView: true })).code, 403);
   assert.equal((await execute('access', ticket.binding)).code, 403);
   assert.equal((await execute('watch')).code, 403);
   assert.equal(watch.video.room, active);
@@ -696,6 +704,32 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   assert.equal((await execute('stop', { session: 'old' })).code, 409);
   assert.equal((await execute('stop', { session: active })).body.live, false);
   assert.equal((await execute('watch')).code, 409);
+  id = 'viewer';
+  member = 'approved';
+  active = claim.video.room;
+  assert.equal((await execute('withdraw', { withdrawal, inView: true })).body.live, false);
+  assert.equal(active, null);
+  id = 'host';
+  const early = (await execute('publish', { consent: true })).body;
+  active = early.binding.session;
+  id = 'viewer';
+  assert.equal((await execute('withdraw', { withdrawal, inView: true })).code, 409);
+  id = 'host';
+  games.push({ group_id: 'group', id: 'first', status: 'in_progress' });
+  const linked = (await execute('access', early.binding)).body.binding;
+  assert.deepEqual(linked.games, ['first']);
+  assert.equal((await execute('access', { ...linked, games: [] })).code, 403);
+  games[0].status = 'completed';
+  games.push({ group_id: 'group', id: 'next', status: 'in_progress' });
+  assert.equal((await execute('access', linked)).code, 409);
+  assert.equal(active, null);
+  reserved = false;
+  const next = (await execute('publish', { consent: true })).body.binding;
+  assert.deepEqual(next.games, ['next']);
+  active = next.session;
+  games[1].status = 'cancelled';
+  assert.equal((await execute('access', next)).code, 409);
+  assert.equal(active, null);
   authorityAvailable = false;
   assert.equal((await execute('publish', { consent: true })).code, 503);
 });
@@ -847,6 +881,9 @@ test('room broadcast delay never uses a newer frame and data saver reduces captu
   assert.equal(takeDueFrame(frames, 4999, 5000), undefined);
   assert.deepEqual(takeDueFrame(frames, 5199, 5000), { timestamp: 100 });
   assert.deepEqual(frames, [{ timestamp: 200 }]);
+  const power = cameraConstraints({ power: true });
+  assert.equal(power.video.frameRate.max, 10);
+  assert.equal(power.audio, false);
   const low = cameraConstraints({ saver: true, front: true });
   assert.equal(low.audio, false);
   assert.equal(low.video.facingMode.ideal, 'user');
@@ -862,17 +899,17 @@ test('camera privacy hold replaces the last frame with black and flushes queued 
   const source = fs.readFileSync(new URL('../src/lib/roomCameraMedia.mjs', import.meta.url), 'utf8');
   const segment = source.slice(source.indexOf('export function takeDueFrame'), source.indexOf('const uniqueLabels'));
   let tick, time = 0, shown, current, release;
-  let canvas = 0;
+  let canvas = 0, shield;
   const track = { stop() {} };
   const document = { createElement() {
     const output = ++canvas === 2;
     return {
       getContext: () => ({
         drawImage(frame) { if (output) shown = frame.color; },
-        fillRect() { if (output) shown = 'black'; },
+        fillRect(...rect) { if (output) shown = 'black'; else shield = rect; },
       }),
       captureStream: () => ({ getVideoTracks: () => [track] }),
-      toBlob(fn) { fn({color:current,size:20}); },
+      toBlob(fn) { assert.deepEqual(shield, [0, 180, 640, 180]); shield = undefined; fn({color:current,size:20}); },
     };
   } };
   const delayed = new Function('document','setInterval','clearInterval','performance','createImageBitmap',
@@ -880,7 +917,7 @@ test('camera privacy hold replaces the last frame with black and flushes queued 
     document, fn => { tick = fn; }, () => {}, { now: () => time }, frame =>
       frame.color === 'inflight' ? new Promise(resolve => { release = () => resolve({ ...frame, close() {} }); })
         : Promise.resolve({ ...frame, close() {} }));
-  const buffer = delayed({ videoWidth: 640, videoHeight: 360, readyState: 2 }, 5, assert.fail);
+  const buffer = delayed({ videoWidth: 640, videoHeight: 360, readyState: 2 }, 5, assert.fail, true);
   current = 'live'; await tick();
   time = 5000; current = 'inflight'; await tick();
   assert.equal(await buffer.firstFrame, track);

@@ -59,6 +59,7 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.variant && row.variant !== prefs.variant)
       || (prefs.stakes && row.stakes !== prefs.stakes)
       || (prefs.style && !row.amenities?.includes(prefs.style))
+      || (prefs.inviteOnly && !row.amenities?.includes('invite_only'))
       || (prefs.invite && !row.amenities?.includes('invite'))
       || (prefs.amenity && !row.amenities?.includes(prefs.amenity))
       || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
@@ -134,11 +135,11 @@ export function useNightDirectory(podHomeGames, userId, sort) {
                 {choose('entry', 'New Players', [['', 'Any Entry'], ['instant', 'No Approval Required'], ['approval', 'Host Approval']])}
               </div>
               <div className="pnm-lobby-pod__actions">
-                {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
+                {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['inviteOnly', 'Invitation Only'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
                   ...(userId ? [['friends', 'Friends Attending'], ['now', 'Playing Now']] : [])].map(([key, label]) => (
                     <LobbyPodAction key={key} variant={prefs[key] ? 'primary' : 'secondary'}
                       aria-pressed={!!prefs[key]} onClick={() => setPrefs(prev => ({...prev,
-                        ...(key === 'invite' ? { welcoming: false } : key === 'welcoming' ? { invite: false } : {}),
+                        ...(['invite', 'inviteOnly', 'welcoming'].includes(key) ? { welcoming: false, invite: false, inviteOnly: false } : {}),
                         [key]: !prev[key] }))}>{label}</LobbyPodAction>
                   ))}
                 <LobbyPodAction variant="secondary" onClick={() => setPrefs({})}>Reset Filters</LobbyPodAction>
@@ -160,7 +161,7 @@ export function NightBadges({ game, onCamera, compact = false }) {
                   {v.page_verified && <strong>Verified Page</strong>}
                   {v.confirmed && <span>Host Confirmed This Week</span>}
                   {v.welcoming && <strong>New Players Welcome</strong>}
-                  {v.amenities?.length > 0 && <span>{v.amenities.map(k => k === 'invite' ? 'Invitation Preferred' : listingAmenities[k] || listingStyles[k]).filter(Boolean).join(' · ')}</span>}
+                  {v.amenities?.length > 0 && <span>{v.amenities.map(k => k === 'invite' ? 'Invitation Preferred' : k === 'invite_only' ? 'Invitation Only' : listingAmenities[k] || listingStyles[k]).filter(Boolean).join(' · ')}</span>}
                   {live && <strong>Playing Now</strong>}
                   {soon && <span>Starting Soon</span>}
                   {friends > 0 && <span>{friends} {friends === 1 ? 'Friend' : 'Friends'} Attending</span>}

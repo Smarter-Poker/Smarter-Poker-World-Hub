@@ -160,4 +160,12 @@ export async function bridgeRequest(req, res, { method = 'POST', limit } = {}) {
   const supabase = getUserScopedClient(token);
   return { ok: true, user, supabase, token };
 }
+// Only the server can record failures. Never persist seat, group, player or error text.
+export async function countClaimFailure(status) {
+  const p_category=status===409?'conflict':status>=500?'internal':'rejected';
+  try {
+    const {error}=await getServiceClient().rpc('hg_claim_failure',{p_category});
+    if(error)throw error;
+  }catch{console.warn('Home game claim counter unavailable');}
+}
 export { LIMITS };

@@ -9,7 +9,7 @@ export function setupFields(form) {
   const tables=Array.isArray(form?.tables)?form.tables.slice(0,25).map(t=>pick(t,tableKeys)):[];
   const count=Number(form?.tables_count);
   return {
-    ...pick(form,['name','city','state','start_time','end_time',...tableKeys]),
+    ...pick(form,['name','city','state','first_date','start_time','end_time',...tableKeys]),
     ...numeric(form,['min_buyin','max_buyin','max_players']),
     visibility:form?.visibility==='public'?'public':'private',
     requires_approval:form?.requires_approval!==false,

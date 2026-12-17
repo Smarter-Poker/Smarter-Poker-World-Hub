@@ -1,5 +1,7 @@
 import {useState,useRef,useEffect,useCallback} from 'react';
 import {supabase} from '../../lib/supabase';
+import {listenToLineup} from './HomeGameLineup';
+import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
 
 export async function planner(group,game=null,action='read',payload={}) {
@@ -93,6 +95,7 @@ function HostPlanning({row,save,invite}) {
         <button>Create One-Time Link</button>
       </form>
       {invite && <label>Copy This Link Now<input aria-label="Private Invitation" readOnly value={invite} onFocus={e=>e.target.select()}/></label>}
+      {invite&&<FriendInvitation key={invite} invite={invite}/>}
       {row.links.map(l=><article key={l.id}>
         <p>Created {new Date(l.created_at).toLocaleString()} · {l.redeemed?'Used':l.revoked?'Revoked':new Date(l.expires_at)<=new Date()?'Expired':'Expires '+new Date(l.expires_at).toLocaleString()}</p>
         {!l.redeemed&&!l.revoked&&new Date(l.expires_at)>new Date()&&<button type="button" onClick={()=>save('revoke',{id:l.id})}>Revoke Link</button>}
@@ -136,7 +139,7 @@ export default function HomePlanner({groupId,initialGame}) {
       if (!game && result.games.length) { choose(result.games[0].id);return; }
       set(result);
     } catch {
-      if (generation.current===id) {set(null);tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
+      if (generation.current===id) {set(null);show('');tell('Could Not Verify Membership Or Game. Refresh To Retry.');}
     }
   },[groupId,game]);
   useEffect(()=>{
@@ -144,9 +147,14 @@ export default function HomePlanner({groupId,initialGame}) {
     const update=()=>{if(!locked.current||document.hidden||!navigator.onLine){tell('');read();}};
     update();
     document.addEventListener('visibilitychange',update);window.addEventListener('online',update);window.addEventListener('offline',update);
+    let pending;
+    const detach=listenToLineup(groupId,()=>{
+      if(document.hidden||locked.current||pending)return;
+      pending=setTimeout(()=>{pending=null;if(!locked.current)read();},200);
+    });
     const timer=setInterval(()=>{if(!document.hidden && navigator.onLine && !locked.current) read();},30000);
-    return ()=>{generation.current++;clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
-  },[read]);
+    return ()=>{generation.current++;detach();clearTimeout(pending);clearInterval(timer);document.removeEventListener('visibilitychange',update);window.removeEventListener('online',update);window.removeEventListener('offline',update);};
+  },[read,groupId]);
   async function save(action,data,form) {
     if (locked.current || !row) return;
     if (['delete','revoke','forget_venue'].includes(action)&&!window.confirm('Confirm This Removal?')) return;

@@ -430,3 +430,11 @@ _legacy_sql/
 /supabase/migrations/20261217021101_home_game_my_nights.sql
 /supabase/migrations/20261217021200_home_game_desk.sql
 /supabase/migrations/20261217021201_home_game_desk_api.sql
+/supabase/migrations/20261217031000_home_game_match_actions.sql
+/supabase/migrations/20261217031100_home_game_floor.sql
+/supabase/migrations/20261217031110_home_game_private_album.sql
+/supabase/migrations/20261217031201_home_game_expectations.sql
+/supabase/migrations/20261217031300_home_game_admissions.sql
+/supabase/migrations/20261217031301_home_game_trust.sql
+/supabase/migrations/20261217031302_home_game_continuity.sql
+/supabase/migrations/20261217031303_home_game_quality.sql

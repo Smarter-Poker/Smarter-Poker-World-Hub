@@ -50,7 +50,7 @@ test('Home Game actions preserve one exact event and cannot submit an RSVP on ta
     const base = '/hub/home-games/friday-game?lineupEvent=' + PLAYER;
     const row = {event:'home_game_new',url:base+'#lineup'};
     const result = homeGamePushActions(row);
-    assert.deepEqual(result.actionUrls,{yes:base+'&rsvpAction=yes#lineup',seat:base+'&rsvpAction=seat#lineup'});
+    assert.deepEqual(result.actionUrls,{yes:base+'&rsvpAction=yes#lineup',no:base+'&rsvpAction=no#lineup'});
     assert.equal(homeGamePushActions({...row,event:'home_game_seat'}).actions.length,1);
     for (const url of ['//other.example'+row.url,base+'&redirect=other#lineup',base+'#other']) {
         assert.equal(homeGamePushActions({...row,url}),null);
@@ -134,4 +134,30 @@ test('Smart Fill requires a reviewed roster and replays the same operation on un
     assert.equal(requests[0].p_input.revision,'reviewed');
     await assert.rejects(sendAnnouncement({...draft,revision:'another'},attempt),e=>e.code==='STALE_PREVIEW');
     assert.notEqual(requests[2].p_input.request,requests[0].p_input.request);
+    assert.equal((await sendAnnouncement({...draft,audience:'return'},attempt)).total,1);
+    assert.equal(requests[3].p_input.audience,'return');
+    assert.notEqual(requests[3].p_input.request,requests[0].p_input.request);
+});
+
+test('Home Game push buttons follow the server-verified alert intent and strict local URLs',async()=>{
+    const {homeGamePushActions:actions}=await import('../src/lib/push/push-actions.mjs');
+    const base='/hub/home-games/room?lineupEvent='+PLAYER;
+    const cases={preferred:['seat','pass'],available:['seat','pass'],promoted:['accept','decline'],
+        '2h':['confirm','late'],reconfirm:['confirm','late'],confirmed:['view','calendar'],
+        location:['details'],friend:['view'],table:['seat'],cancelled:['ack'],announcement:['yes','seat']};
+    for(const [homeIntent,ids] of Object.entries(cases)) {
+        const arg={event:'home_game_reminder',homeIntent,url:base+(homeIntent==='cancelled'?'&rsvpAction=ack':'')+'#lineup'};
+        const entry=actions(arg);
+        assert.deepEqual(entry.actions.map(a=>a.action),ids);
+        for(const id of ids) assert.equal(entry.actionUrls[id],
+            base+(['view','details'].includes(id)?'':'&rsvpAction='+id)+'#lineup');
+        assert.equal(actions({...arg,url:base+'&rsvpAction=confirm#lineup'}),null);
+    }
+    const live={event:'home_game_live',url:'/room-live?group='+CLUB};
+    assert.equal(actions(live).actionUrls.watch,live.url);
+    assert.equal(actions({...live,url:live.url+'&publisher=true'}),null);
+    const deadline={event:'home_game_reminder',homeIntent:'deadline',url:'/hub/commander/home-games/'+CLUB+'/manage?tab=night'};
+    assert.equal(actions(deadline).actionUrls.manage,deadline.url);
+    assert.equal(actions({...deadline,url:'//evil.example'+deadline.url}),null);
+    assert.match(fs.readFileSync(path.join(ROOT,'pages/api/cron/push-dispatch.js'),'utf8'),/row\.homeIntent = allowed\.intent/);
 });

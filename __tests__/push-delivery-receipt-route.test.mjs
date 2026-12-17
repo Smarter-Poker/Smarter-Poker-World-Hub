@@ -168,3 +168,21 @@ test('the dispatcher mints per device and the route uses the patched server clie
     assert.match(route, /src\/lib\/supabaseServerClient/);
     assert.doesNotMatch(route, /@supabase\/supabase-js/);
 });
+
+test('Home Game display proof uses its own store and never sends a raw token to the database',async()=>{
+    const calls=[];
+    const client={rpc:async(name,args)=>{
+        calls.push({name,args});
+        return {data:name==='hg_mint_receipt'?true:{ok:true,result:'recorded',stage:args.p_stage}};
+    }};
+    const event='home_game_reminder';
+    const token=await mintDeviceReceipt(client,{id:OUTBOX,event},{id:SUB,transport:'webpush'});
+    assert.equal(calls[0].name,'hg_mint_receipt');
+    const payload=withDeviceReceipt({data:{event}},OUTBOX,token);
+    assert.equal(payload.data.receipt.scope,'home');
+    const res=await call(make(client),{body:{...payload.data.receipt,stage:'displayed'}});
+    assert.equal(res.statusCode,200);
+    assert.equal(calls[1].name,'hg_record_receipt');
+    assert.equal(calls[0].args.p_token_sha256,calls[1].args.p_token_sha256);
+    assert.ok(!JSON.stringify(calls).includes(token));
+});

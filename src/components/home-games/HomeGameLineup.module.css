@@ -131,3 +131,21 @@
   .chair { width:44px }
   .felt[data-shape] .chair { --seat-radius:150px; --chair-half:22px }
 }
+.calendar,.list button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  background:linear-gradient(#185baa,#0f3065); border:1px solid #97bcdd; border-radius:10px;
+  padding:8px 12px; color:white; cursor:pointer;
+}
+.board .list li { min-height:52px }
+.board .list li strong { line-height:1.5; font-size:15px }
+.nights .groups { display:flex; gap:10px; flex-wrap:wrap; padding-bottom:8px }
+.nights .groups > a { display:inline-flex; align-items:center; min-height:44px; color:#b2e8ff; text-decoration:underline }
+.nights .featured { border-color:#9accff; background:linear-gradient(150deg,#123972,#0e233b) }
+.nights article[id] { scroll-margin-top:calc(var(--sp-header-height,100px) + 16px) }
+.groups button {
+  min-height:44px; border-radius:10px; border:1px solid #86a7c9; padding:8px 12px;
+  background:linear-gradient(#1457a5,#102c57); color:white; cursor:pointer;
+}
+
+.felt[data-turned=true] { height:400px; --seat-radius:168px }
+.felt[data-turned=true] .chair { --seat-radius:168px }

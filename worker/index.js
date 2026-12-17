@@ -368,7 +368,7 @@ function readDeliveryReceipt(details) {
     const r = details && typeof details === 'object' ? details.receipt : null;
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.token !== 'string') return null;
     if (!/^[0-9a-f]{64}$/.test(r.token)) return null;
-    return { id: r.id, token: r.token };
+    return { id: r.id, token: r.token, ...(r.scope === 'home' ? { scope: 'home' } : {}) };
 }
 
 function sendDeliveryReceipt(receipt, stage) {
@@ -377,7 +377,7 @@ function sendDeliveryReceipt(receipt, stage) {
         return fetch('/api/push/delivery-receipt', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: receipt.id, token: receipt.token, stage }),
+            body: JSON.stringify({ id: receipt.id, token: receipt.token, stage, ...(receipt.scope === 'home' ? { scope: 'home' } : {}) }),
             credentials: 'same-origin',
             keepalive: true,
         }).catch(() => null);

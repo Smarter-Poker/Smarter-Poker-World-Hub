@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const listingAmenities = {
-  parking: 'Parking', food: 'Food', drinks: 'Drinks', accessible: 'Wheelchair Access',
-  smoke_free: 'Smoke Free', dealer: 'Dealer Provided', byob: 'BYOB', pets: 'Pet Friendly',
-  shuffler: 'Automatic Shuffler', tvs: 'TVs',
+  parking: 'Parking', food: 'Food', drinks: 'Drinks', accessible: 'Wheelchair Accessible',
+  smoke_free: 'Smoke Free', dealer: 'Dedicated Dealer', byob: 'BYOB Permitted', pets: 'Pet Friendly',
+  shuffler: 'Automatic Shuffler', tvs: 'TVs', pets_present: 'Pets Present', multiple_tvs: 'Multiple TVs',
 };
 export const listingStyles = {
-  beginners: 'Beginner Friendly', social: 'Social', competitive: 'Competitive',
+  beginners: 'Beginner Friendly', social: 'Social', casual: 'Casual', competitive: 'Competitive',
   experienced: 'Experienced Players', dealer_choice: 'Dealer’s Choice', mixed: 'Mixed Games',
 };
 
@@ -57,8 +57,8 @@ function ListingEditor({ groupId }) {
   const field = 'min-h-11 flex items-center gap-3';
   const action = 'sd-button sd-primary disabled:opacity-60';
   function toggle(key, enabled) {
-    setForm({ ...form, accepting: key === 'invite' && enabled ? false : form.accepting,
-      amenities: enabled ? [...form.amenities, key] : form.amenities.filter(a => a !== key) });
+    setForm({ ...form, accepting: ['invite', 'invite_only'].includes(key) && enabled ? false : form.accepting,
+      amenities: enabled ? [...form.amenities.filter(k => !['invite', 'invite_only'].includes(key) || !['invite', 'invite_only'].includes(k)), key] : form.amenities.filter(a => a !== key) });
   }
   return <section className="smarterdesign sd-panel my-4 space-y-2">
     <h3 className="font-bold">Poker Near Me Listing</h3>
@@ -72,9 +72,11 @@ function ListingEditor({ groupId }) {
       <p>{form.private ? 'Private Groups Stay Off The Public Directory.' : 'Pausing Also Unlists Your Social Page. Approved Members Keep Access.'}</p>
       <label className={field}><input type="checkbox" checked={form.accepting}
         onChange={e => setForm({ ...form, accepting: e.target.checked,
-          amenities: form.amenities.filter(k => k !== 'invite') })} /> Advertise That New Players Are Welcome</label>
+          amenities: form.amenities.filter(k => !['invite', 'invite_only'].includes(k)) })} /> Advertise That New Players Are Welcome</label>
       <label className={field}><input type="checkbox" checked={form.amenities.includes('invite')}
         onChange={e => toggle('invite', e.target.checked)} /> Ask Players To Wait For An Invitation</label>
+      <label className={field}><input type="checkbox" checked={form.amenities.includes('invite_only')}
+        onChange={e => toggle('invite_only', e.target.checked)} /> Label This Game Invitation Only</label>
       <p>These Labels Do Not Change Membership And Approval Rules. Confirm Availability Every Seven Days.</p>
       {[['Amenities', listingAmenities], ['Atmosphere And Games', listingStyles]].map(([title, options]) =>
       <div key={title} className="grid grid-cols-1 sm:grid-cols-2">

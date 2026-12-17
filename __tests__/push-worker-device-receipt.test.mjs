@@ -73,6 +73,16 @@ const escalation = (receipt = RECEIPT) => ({
 });
 
 for (const file of WORKERS) {
+    test(file + ': Home Game proof is scoped and never copied to the banner', async()=>{
+        const worker=loadWorker(file,{});
+        const push=escalation({...RECEIPT,scope:'home'});
+        push.data.event='home_game_reminder';
+        await dispatchPush(worker,push);
+        const acks=worker.fetches.filter(f=>f.url===PATH);
+        assert.equal(acks.length,1);
+        assert.deepEqual(JSON.parse(acks[0].init.body),{...RECEIPT,stage:'displayed',scope:'home'});
+        assert.ok(!JSON.stringify(worker.shown).includes(RECEIPT.token));
+    });
     test(file + ': ordinary nested metadata survives with the existing visible-app alert intent', async () => {
         for (const event of ['new_message', 'self_test']) {
             const worker = loadWorker(file, { visibleClient: true });

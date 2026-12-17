@@ -9,7 +9,7 @@
  * Delegates all authz + time-cutoff logic to rpc_hg_claim_seat.
  */
 import { sendServiceKeyMissing } from '../../../../src/lib/server/serviceRoleKey';
-import { bridgeRequest, mapRpcError, LIMITS } from '../../../../src/lib/home-games/rpcBridge';
+import { bridgeRequest, mapRpcError, LIMITS, countClaimFailure } from '../../../../src/lib/home-games/rpcBridge';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
 export default async function handler(req, res) {
@@ -39,6 +39,7 @@ export default async function handler(req, res) {
     });
     if (error) {
       const m = mapRpcError(error);
+      await countClaimFailure(m.status);
       return res.status(m.status).json({ success: false, ...m });
     }
     return res.status(201).json({ success: true, reservationId: data });

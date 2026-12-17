@@ -296,3 +296,21 @@ test('real creator uses an allowed account-owned upload path and records unknown
   assert.ok(source.includes("saved.pending?'Creation Not Confirmed."));
   assert.ok(source.includes('/manage?tab=night'));
 });
+
+test('wizard keeps the first event date and independent privacy choices and shares only public links', async()=>{
+  const {setupFields}=await import('../src/lib/home-games/createDraft.mjs');
+  for(const visibility of ['public','private']) for(const requires_approval of [true,false]){
+    const d=setupFields({visibility,requires_approval,first_date:'2026-12-21',invite_code:'private'});
+    assert.equal(d.visibility,visibility);
+    assert.equal(d.requires_approval,requires_approval);
+    assert.equal(d.first_date,'2026-12-21');
+    assert.equal('invite_code' in d,false);
+  }
+  const setup=await readFile(new URL('../pages/hub/commander/home-games/create.js',import.meta.url),'utf8');
+  const post=await readFile(new URL('../src/components/home-games/HomeSetupInvite.jsx',import.meta.url),'utf8');
+  assert.match(setup,/event_date:formData.first_date/);
+  assert.match(setup,/Completely Private/);
+  assert.match(post,/qr.toDataURL/);
+  assert.match(post,/Send Me A Test Notification/);
+  assert.doesNotMatch(post,/invite_code/);
+});

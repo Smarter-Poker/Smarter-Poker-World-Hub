@@ -25,7 +25,7 @@ function place(game,tableId,n) {
   return table ? 'Table '+table.number+' · Seat '+n : 'Seat '+n;
 }
 
-export function PlayerTicket({game, own, act, confirm}) {
+export function PlayerTicket({game, own, act, confirm, arrival=false}) {
   const table = game.tables.find(t=>t.seats.some(s=>s.mine));
   if (!own || !table) return null;
   const reservation = own.mine;
@@ -47,7 +47,7 @@ export function PlayerTicket({game, own, act, confirm}) {
     </>}
     {!seated && !own.arrival && <>
       {ticket.eta && <p>Estimated Arrival · {time(ticket.eta)}</p>}
-      <details>
+      <details open={arrival || undefined}>
         <summary>On My Way</summary>
         <p>Your ETA Is Shared With The Host. Use Running Late For A Seat Extension.</p>
         <div className={styles.row}>
