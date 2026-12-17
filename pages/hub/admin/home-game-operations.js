@@ -1,0 +1,160 @@
+/**
+ * /hub/admin/home-game-operations: staff view of Home Games.
+ *
+ * The figures were built on 2026-12-17 but could only be reached through a
+ * button on the Poker Near Me Search Gaps report, so support had no page to
+ * open. This is that page. It calls the same admin route with the session's
+ * Bearer token (/api/admin/pnm-search-gaps?home=1, admin check and second
+ * factor on the server) and shows counts only: no player, no host name and
+ * no street location.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
+import Link from 'next/link';
+import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { OPERATIONS_SECTIONS, attentionCount, figureText } from '../../../src/lib/home-games/operationsReport.mjs';
+
+const C = {
+  bg: '#000000',
+  panelSoft: 'rgba(255, 255, 255, 0.05)',
+  border: 'rgba(255, 255, 255, 0.1)',
+  text: '#E4E6EB',
+  dim: 'rgba(255, 255, 255, 0.6)',
+  cyan: '#00D4FF',
+  red: '#ef4444',
+};
+
+function readLocalAccessToken() {
+  try {
+    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+const fmtTime = (iso) => {
+  try {
+    return new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  } catch (_e) {
+    return '-';
+  }
+};
+
+export default function HomeGameOperationsAdmin() {
+  const [state, setState] = useState({ status: 0, loading: true, report: null, at: null });
+
+  const load = useCallback(async (resolve = null) => {
+    const token = readLocalAccessToken();
+    if (!token) { setState({ status: 401, loading: false, report: null, at: null }); return; }
+    setState((prev) => ({ ...prev, loading: true }));
+    try {
+      const response = await fetch('/api/admin/pnm-search-gaps?home=1', {
+        ...(resolve ? { method: 'POST', body: JSON.stringify({ resolve }) } : {}),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) { setState({ status: response.status, loading: false, report: null, at: null }); return; }
+      const data = await response.json();
+      // A sign-out or account switch while the request was in flight must not
+      // leave the previous admin's report on screen.
+      if (token !== readLocalAccessToken()) { setState({ status: 401, loading: false, report: null, at: null }); return; }
+      setState({ status: 200, loading: false, report: data.home || {}, at: new Date().toISOString() });
+    } catch (_e) {
+      setState({ status: 0, loading: false, report: null, at: null });
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const hide = (event) => {
+      if (event.key && event.key !== 'smarter-poker-auth') return;
+      setState({ status: 401, loading: false, report: null, at: null });
+    };
+    window.addEventListener('storage', hide);
+    return () => window.removeEventListener('storage', hide);
+  }, []);
+
+  function resolveCase(id) {
+    if (!window.confirm('Mark This Report Resolved After Follow-Up?')) return;
+    load(id);
+  }
+
+  const { report } = state;
+  const attention = report ? attentionCount(report) : 0;
+  let body;
+  if (state.loading && !report) {
+    body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>Loading Home Game Operations...</p>;
+  } else if (state.status === 401) {
+    body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>This Report Requires An Admin Session. Sign In And Reload.</p>;
+  } else if (state.status === 403) {
+    body = <p className={consoleStyles.state} role="alert" style={{ color: C.red }}>Forbidden - Admin Only.</p>;
+  } else if (!report) {
+    body = (
+      <div role="alert" style={{ color: C.red }}>
+        <p className={consoleStyles.state}>Report Unavailable.</p>
+        <button type="button" onClick={() => load()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>Try Again</button>
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        <p role="status" style={{ fontSize: 14, margin: '12px 0', color: attention > 0 ? C.red : C.dim }}>
+          {attention > 0 ? `${attention} Failure Or Support Items Need Review` : 'No Failures Or Open Support Items'}
+          {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
+        </p>
+        {OPERATIONS_SECTIONS.map((section) => (
+          <section key={section.title} aria-label={section.title} style={{ margin: '20px 0' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>{section.title}</h2>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 8, margin: 0 }}>
+              {section.figures.map(([key, label]) => {
+                const text = figureText(report, key);
+                const flagged = section.attention && Number(report[key]) > 0;
+                return (
+                  <div key={key} style={{ padding: 12, borderRadius: 8, border: `1px solid ${flagged ? C.red : C.border}`, background: C.panelSoft, minWidth: 0 }}>
+                    <dd style={{ margin: 0, fontSize: text === 'Unavailable' ? 14 : 24, fontWeight: 800, color: text === 'Unavailable' ? C.dim : C.text }}>{text}</dd>
+                    <dt style={{ fontSize: 12, color: C.dim, overflowWrap: 'anywhere' }}>{label}</dt>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
+        ))}
+        <section aria-label="Open Support Reports" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Open Support Reports</h2>
+          {(report.topics || []).map((t) => <p key={t.topic} style={{ margin: '4px 0', fontSize: 14 }}>{t.topic} · {t.open_count}</p>)}
+          {(report.cases || []).length === 0 && <p style={{ color: C.dim, fontSize: 14 }}>No Open Reports.</p>}
+          {(report.cases || []).map((t) => (
+            <details key={t.id} style={{ overflowWrap: 'anywhere', padding: '10px 0', borderTop: `1px solid ${C.border}` }}>
+              <summary style={{ minHeight: 44, cursor: 'pointer' }}>{t.topic} · {fmtTime(t.created_at)}</summary>
+              <p style={{ fontSize: 13, color: C.dim }}>Group · {t.group_id}</p>
+              <p style={{ fontSize: 13, color: C.dim }}>Membership · {t.member_id}</p>
+              <button type="button" disabled={state.loading} onClick={() => resolveCase(t.id)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>Mark Resolved</button>
+            </details>
+          ))}
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Head>
+        <title>Home Game Operations | Admin | Smarter.Poker</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Head>
+      <main className={consoleStyles.surface} style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'Inter, -apple-system, sans-serif', padding: '0 12px' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
+          <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Home Game Operations</h1>
+          <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Counts Only. No Player, Host Name Or Address Appears Here.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+            <button type="button" disabled={state.loading} onClick={() => load()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>
+              {state.loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+            <Link href="/hub/admin/pnm-search-gaps" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 8, border: `1px solid ${C.border}`, color: C.text }}>Search Gaps Report</Link>
+          </div>
+          {body}
+        </div>
+      </main>
+    </>
+  );
+}

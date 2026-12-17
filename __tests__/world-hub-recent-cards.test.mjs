@@ -12,11 +12,15 @@ const source = readFileSync(file, 'utf8');
 const compiled = ts.transpileModule(source, {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
 }).outputText;
+const tonightCard = await import('../src/lib/home-games/tonightCard.mjs');
 const module = { exports: {} };
 const nodeRequire = createRequire(file);
 vm.runInNewContext(compiled, {
     module, exports: module.exports,
-    require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key }) : nodeRequire(path),
+    // The card's wording lives in an ES module; hand it over already loaded so
+    // this CommonJS sandbox does not depend on require() of an ES module.
+    require: (path) => path.endsWith('.module.css') ? new Proxy({}, { get: (_, key) => key })
+        : path.endsWith('/tonightCard.mjs') ? tonightCard : nodeRequire(path),
 });
 const { RecentWorldCards } = module.exports;
 

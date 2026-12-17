@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
 import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
+import { pinnedHouseRules } from '../../lib/home-games/houseRules.mjs';
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
@@ -28,6 +29,7 @@ function Community({groupId,userId,manage}) {
   const [offline,setOffline]=useState(false);
   const [filter,setFilter]=useState('');
   const [time,setTime]=useState(Date.now);
+  const [rulesOpen,setRulesOpen]=useState(false);
   const mounted=useRef(false);
   const generation=useRef(0);
   const locked=useRef(false);
@@ -117,6 +119,8 @@ function Community({groupId,userId,manage}) {
   if (!data&&!error&&!offline) return null;
   const people=(data?.people||[]).filter(p=>p.name?.toLowerCase().includes(filter.toLowerCase()));
   const games=playerSchedule(data?.upcoming||[]).filter(g=>g.status==='in_progress'||g.start==null||g.start>=time);
+  // Rules arrive with the schedule already loaded here; nothing extra is fetched.
+  const rules=pinnedHouseRules(games);
   return <section aria-label="Home Game Community" className={styles.night}>
     <header><h2>{manage?'Co-Hosts And Attendance':'Game Night'}</h2><button type="button" disabled={busy||offline} onClick={read}>Refresh</button></header>
     {offline && <p role="status">Offline. Reconnect To See Your Game.</p>}
@@ -147,13 +151,20 @@ function Community({groupId,userId,manage}) {
       </>}
       {tab==='planner' && <HomePlanner groupId={groupId} initialGame={focusGame}/>}
       {tab==='schedule' && <>
+        {rules && <article aria-label="House Rules" data-pinned-rules>
+          <h3>House Rules</h3>
+          <p id="home-game-house-rules">{rulesOpen?rules.text:rules.preview}</p>
+          <p>Pinned From {rules.title}</p>
+          {rules.long && <button type="button" aria-expanded={rulesOpen} aria-controls="home-game-house-rules"
+            onClick={()=>setRulesOpen(!rulesOpen)}>{rulesOpen?'Show Fewer Rules':'Show All House Rules'}</button>}
+        </article>}
         <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
         {!games.length && <p>No Upcoming Games. Vote On The Next Date In Polls.</p>}
         {games.map(g=><article key={g.id}>
           <h3>{g.title || 'Poker Night'}</h3>
           <p>{g.scheduled_date} · {g.start_time?.slice(0,5)} {g.timezone}</p>
           {g.status==='in_progress'?<b>Playing Now</b>:g.start!=null && <b>Starts In {gameCountdown(g.start-time)}</b>}
-          {g.special_rules && <p><b>House Rules</b><br/>{g.special_rules}</p>}
+          {g.special_rules && g.id!==rules?.gameId && <p><b>House Rules</b><br/>{g.special_rules}</p>}
           {g.food_drinks && <p><b>Food And Drinks</b><br/>{g.food_drinks}</p>}
           {g.allow_guests && <p>Guests By Request · Up To {g.guest_limit ?? 1}</p>}
           <nav><a href={'?lineupEvent='+encodeURIComponent(g.id)+'#lineup'}>View Seats</a>

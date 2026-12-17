@@ -450,3 +450,38 @@ _legacy_sql/
 /docs/trivia/revision-review-20261217.tsv
 /supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql
 /supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql
+# 2026-12-17: main sat at 13,995 of the 14,000-file ceiling and the Home Games
+# desk, player and staff work adds nine runtime files. These root files are
+# process ids, archives, documents, patches, captured output and debugging
+# screenshots: nothing imports them and no build or test reads them.
+/.dev-server.pid
+/dev_server.pid
+/.next_build_pid
+/.next_clean_pid
+/.npm_build_pid
+/.npm_build_webpack_pid
+/.npm_debug_pid
+/.fuse_hidden*
+/FORENSIC-INCIDENT-REPORT-2026-03-07.docx
+/SmarterPoker_Valuation_Report.docx
+/_pnm_audit.tar.gz
+/wh-commander-audit.tar.gz
+/wh-fixes2.tar.gz
+/SCRAPER-FIX.patch
+/header-a11y-spa.patch
+/header-perf.patch
+/PUSH-SCRAPER-FIX.command
+/REVERT-POKERATLAS-RETIREMENT.command
+/build_output.txt
+/node_output.txt
+/stdout.txt
+/stderr.txt
+/output.txt
+/diff.txt
+/banner-fix-proof.png
+/map_debug.png
+/media__1781888029719.png
+/messenger_error.png
+/production_screenshot.png
+/profile_verification.png
+/test_transparent.png

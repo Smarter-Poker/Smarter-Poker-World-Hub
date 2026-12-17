@@ -161,3 +161,55 @@ test('Home Game push buttons follow the server-verified alert intent and strict 
     assert.equal(actions({...deadline,url:'//evil.example'+deadline.url}),null);
     assert.match(fs.readFileSync(path.join(ROOT,'pages/api/cron/push-dispatch.js'),'utf8'),/row\.homeIntent = allowed\.intent/);
 });
+
+test('a Home Game without a social page gets the same buttons on its own group page', async () => {
+    const { homeGamePushActions: actions } = await import('../src/lib/push/push-actions.mjs');
+    // The database falls back to the group page when no social page exists.
+    const slug = '/hub/home-games/friday-game?lineupEvent=' + PLAYER;
+    const fallback = '/hub/commander/home-games/' + CLUB + '?lineupEvent=' + PLAYER;
+    for (const base of [slug, fallback]) {
+        const fresh = actions({ event: 'home_game_new', url: base + '#lineup' });
+        assert.deepEqual(fresh.actions, [{ action: 'yes', title: "I'm In" }, { action: 'no', title: "Can't Make It" }]);
+        assert.deepEqual(fresh.actionUrls, { yes: base + '&rsvpAction=yes#lineup', no: base + '&rsvpAction=no#lineup' });
+        const offer = actions({ event: 'home_game_reminder', homeIntent: 'available', url: base + '&rsvpAction=seat#lineup' });
+        assert.deepEqual(offer.actionUrls, { seat: base + '&rsvpAction=seat#lineup', pass: base + '&rsvpAction=pass#lineup' });
+        const cancelled = actions({ event: 'home_game_cancelled', url: base + '&rsvpAction=ack#lineup' });
+        assert.deepEqual(cancelled.actionUrls, { ack: base + '&rsvpAction=ack#lineup' });
+        assert.equal(actions({ event: 'home_game_reminder', homeIntent: 'confirmed', url: base + '#lineup' }).actionUrls.view, base + '#lineup');
+        assert.equal(actions({ event: 'home_game_reminder', homeIntent: 'location', url: base + '#lineup' }).actionUrls.details, base + '#lineup');
+    }
+    // Every fallback button opens a page that exists, and the same page the
+    // notification itself opens: the group page, never a guessed route.
+    assert.ok(fs.existsSync(path.join(ROOT, 'pages/hub/commander/home-games/[id].js')));
+    const shaped = actions({ event: 'home_game_new', url: fallback + '#lineup' });
+    for (const url of Object.values(shaped.actionUrls)) {
+        assert.equal(new URL(url, 'https://smarter.poker').pathname, '/hub/commander/home-games/' + CLUB);
+    }
+    // The fallback this mirrors is the one the database writes.
+    const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261217031000_home_game_match_actions.sql'), 'utf8');
+    assert.match(sql, /dest:=coalesce\(dest,'\/hub\/commander\/home-games\/'\|\|gid\);/);
+});
+
+test('a link that is not one of the two Home Game shapes gets no buttons', async () => {
+    const { homeGamePushActions: actions } = await import('../src/lib/push/push-actions.mjs');
+    const tail = '?lineupEvent=' + PLAYER + '#lineup';
+    for (const url of [
+        '/hub/commander/home-games/not-a-uuid' + tail,             // the fallback must name a group id
+        '/hub/commander/home-games/' + CLUB + '/manage' + tail,     // a host page is not a player link
+        '/hub/commander/home-games/' + CLUB + '/roster' + tail,
+        '/hub/commander/' + CLUB + tail,
+        '/hub/club-arena/clubs/' + CLUB + tail,
+        '/hub/home-games/friday-game/dashboard' + tail,
+        '/hub/home-games/friday-game',                             // no event named
+        '/hub/commander/home-games/' + CLUB,                       // the "ended" link, no event named
+        '/hub/commander/home-games/' + CLUB + '?lineupEvent=nope#lineup',
+        'https://other.example/hub/commander/home-games/' + CLUB + tail,
+        '//other.example/hub/commander/home-games/' + CLUB + tail,
+        '/hub/commander/home-games/' + CLUB + '?lineupEvent=' + PLAYER + '&next=//other.example#lineup',
+        '',
+    ]) {
+        assert.equal(actions({ event: 'home_game_new', url }), null, url);
+    }
+    assert.equal(actions({ event: 'club_invite_joined', url: '/hub/commander/home-games/' + CLUB + tail }), null);
+    assert.equal(actions({ event: 'home_game_new', tag: 'digest:games', url: '/hub/commander/home-games/' + CLUB + tail }), null);
+});

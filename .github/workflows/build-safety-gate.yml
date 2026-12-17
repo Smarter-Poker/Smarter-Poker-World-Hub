@@ -298,6 +298,31 @@ jobs:
       - name: Home Games Privacy Membership Publication And Qualification Safety
         run: node --test __tests__/poker-near-me-console-home-games.test.mjs __tests__/home-games-emergency-gate.test.mjs __tests__/home-games-join-outcome.test.mjs __tests__/home-games-alternate-privacy.test.mjs __tests__/home-games-phase3-qualification-safety.test.mjs __tests__/social-feed-author-cap.test.mjs __tests__/a-post-never-says-who-wrote-it.law.test.mjs
 
+      - name: Home Games Source Contracts That No Workflow Ran
+        # 2026-12-17: these files existed and passed but no workflow named
+        # them, so a regression in the host desk, trust, planner or public
+        # listing wiring would have merged. The law test fails on the next
+        # Home Games test that is added without a line here.
+        run: >-
+          node --experimental-vm-modules --test
+          __tests__/every-home-game-test-runs-in-ci.law.test.mjs
+          __tests__/pnm-discovery-search-alerts-planner.test.mjs
+          __tests__/pnm-commander-social-triangle.law.test.mjs
+          __tests__/pnm-phase32-directory-highhands-homegames.law.test.mjs
+          __tests__/pnm-phase33-embeds-homegames-attribution-jsonld.law.test.mjs
+          __tests__/pnm-listing-privacy-and-seo.test.mjs
+          __tests__/a-server-route-hands-a-stranger-no-private-field.law.test.mjs
+          __tests__/social-pages-get-hides-the-owner-from-strangers.test.mjs
+          __tests__/home-game-operations-page.test.mjs
+          __tests__/home-game-desk-phase.test.mjs
+          __tests__/home-game-tonight-card.test.mjs
+          __tests__/home-game-preferred-seat.test.mjs
+          __tests__/home-game-amenity-filters.test.mjs
+          __tests__/home-game-open-seats-nearby.test.mjs
+          __tests__/home-game-house-rules.test.mjs
+          __tests__/home-game-no-emoji.test.mjs
+          __tests__/home-game-star-into-a-list.law.test.mjs
+
       - name: Bankroll Writes Name Their Natural Key
         # 2026-11-26: 193 + 96 unique-key refusals a day from upserts that
         # targeted "id" instead of (user_id, segment_type) / (user_id, rule_type).
