@@ -55,6 +55,12 @@ BEGIN
     IF to_regclass('public.trivia_pvp_first_match_grants') IS NULL THEN
         RAISE EXCEPTION 'part 1 (trivia_pvp_first_match_grants) is not installed';
     END IF;
+    -- The three functions below are new: abort rather than replace an unknown body.
+    IF to_regprocedure('public.trivia_pvp_first_match_free_stake_v1(text)') IS NOT NULL
+       OR to_regprocedure('public.trivia_pvp_first_match_free_eligible_v1(uuid,uuid)') IS NOT NULL
+       OR to_regprocedure('public.trivia_ledger_first_pvp_free_entry(text,uuid,uuid,integer)') IS NOT NULL THEN
+        RAISE EXCEPTION 'a First Match Free function already exists; read it with pg_get_functiondef first';
+    END IF;
 END $pre$;
 
 CREATE OR REPLACE FUNCTION public.trivia_pvp_first_match_free_stake_v1(p_rules_version_id text)

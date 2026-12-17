@@ -1732,7 +1732,7 @@
     },
     {
       "path": "supabase/migrations/20261217161357_trivia_pvp_first_match_free.sql",
-      "sha256": "7585282bbc1989bfb4d6b8b0cc6a211fa7402ac1fa2578a9d63bac5db93f6c6f",
+      "sha256": "779d10e0f82208a4993987e6475f78641b40677b46edaf6b0a68243cc5457ebf",
       "installedVersion": "20261217162123",
       "installedName": "trivia_pvp_first_match_free"
     },
