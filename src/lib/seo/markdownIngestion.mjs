@@ -83,6 +83,9 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit F2
+import { HOME_GAME_DIRECTOR_MODEL_LINE, HOME_GAME_PAYOUT_RULES, computeHomeGameDirector, formatDirectorDollars } from '../poker/tools/home-game-director.mjs';
+import { CHIP_KIT_PRESET_IDS, CHIP_KIT_PRESETS, HAND_CLASS_KEYS, HOME_GAME_KIT_DEFAULTS, HOME_GAME_KIT_MODEL_LINE, chipTubeFormula, computeHomeGameKit, handClassCounts, handClassOdds, homeGameKitSummary } from '../poker/tools/home-game-kit.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -2460,7 +2463,7 @@ export function renderToolsDirectoryMarkdown() {
     '| Blind-Vs-Blind (SB Vs BB) GTO Range & Limp/Raise Matrix | https://smarter.poker/tools/blind-vs-blind-calculator | https://smarter.poker/tools/blind-vs-blind-calculator.md | 20BB-100BB SB Vs BB Limp/Iso/3-Bet Equilibrium Frequencies By Rake Regime |',
     '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Drop-Down Trigger & Combined RoR |',
     '| Pre-Session Mental Game Warm-Up & Tilt Cooldown Diagnostic | https://smarter.poker/tools/warmup-cooldown-routine | https://smarter.poker/tools/warmup-cooldown-routine.md | 3-Minute A-Game Readiness Diagnostic, Logic-Injection Reset & Stop-Loss Contract |',
-    '| Home Game Host Director: Waitlist, Seat Draw & Payout Ledger | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Browser-Native Table Seat Randomizer, Buy-In/Rebuy Ledger & Net Settlement Solver |',
+    '| Home Game Tournament Director: Blind Clock, Prize Pool & Payout Splitter | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Live Blind Clock, Rebuy/Add-On Prize Pool Counter, Average Stack M-Ratio & Payouts That Add Up To The Pool |',
     '| Embeddable Webmaster Poker Widgets | https://smarter.poker/tools/embeds | https://smarter.poker/tools/embeds.md | Zero-Dependency Responsive Iframe Widgets For Poker Blogs, Forums & Discord Communities |',
     '',
     '## 100BB 6-Max Positional GTO Preflop Charts',
@@ -3190,22 +3193,102 @@ export function renderIsoCalculatorMarkdown() {
   ].join('\n');
 }
 
-export function renderHomeGameKitMarkdown() {
+const HAND_CLASS_TITLES = {
+  royalFlush: 'Royal Flush',
+  straightFlush: 'Straight Flush',
+  fourOfAKind: 'Four Of A Kind',
+  fullHouse: 'Full House',
+  flush: 'Flush',
+  straight: 'Straight',
+  threeOfAKind: 'Three Of A Kind',
+  twoPair: 'Two Pair',
+  onePair: 'One Pair',
+  highCard: 'High Card',
+};
+
+// Every number below is computed by src/lib/poker/tools/home-game-kit.mjs, the
+// same module the page, the share card and the MCP tool use.
+export function renderHomeGameKitMarkdown({ players, set, preset, format } = {}) {
   const url = 'https://smarter.poker/tools/home-game-kit';
+  const gameFormat = format === 'cash' || format === 'tournament' ? format : undefined;
+  const kit = computeHomeGameKit({
+    players: players ?? HOME_GAME_KIT_DEFAULTS.players,
+    set: set ?? HOME_GAME_KIT_DEFAULTS.set,
+    preset: preset ?? (gameFormat ? undefined : HOME_GAME_KIT_DEFAULTS.preset),
+    format: gameFormat,
+  });
+  const referenceRows = CHIP_KIT_PRESET_IDS.map((id) => {
+    const p = CHIP_KIT_PRESETS[id];
+    const ref = computeHomeGameKit({ players: HOME_GAME_KIT_DEFAULTS.players, set: HOME_GAME_KIT_DEFAULTS.set, preset: id });
+    const cells = ref.rows.map((r) => `${r.denomination} (${r.setCount} Chips)`).join(' | ');
+    return `| **${p.label}** | ${cells} | ${chipTubeFormula(p)} |`;
+  });
+  const five = handClassCounts(5);
+  const seven = handClassCounts(7);
+  const subValue = (r) => (kit.preset.format === 'cash' ? `$${r.subValue.toFixed(2)}` : `T${r.subValue.toLocaleString('en-US')}`);
   return [
     '# Home Game Chip Set Denomination Breakdown & Setup Calculator',
     '',
     `> Source: [Home Game Chip Set & Setup Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Optimal Home Poker Chip Set Allocation Uses A 4-Denomination Geometric Progression (1x, 5x, 25x, 100x) Providing Each Player With 30 To 35 Physical Chips At Kickoff While Reserving High-Denomination Chips For Rebuys And Color-Ups.',
+    'Each Player Starts With 30 To 36 Physical Chips Across 3 Or 4 Denominations. Every Starting Tube Below Is Solved So Its Chips Add Up To The Buy-In Exactly, And Every Case Split Adds Up To The Case.',
     '',
-    '## Standard 500-Piece Chip Set Breakdowns (8-Player Cash Vs Tournament)',
-    '| Format & Stakes | Denom 1 (White) | Denom 2 (Red) | Denom 3 (Green) | Denom 4 (Black) | Per-Player Starting Tube |',
+    `## This Scenario: ${homeGameKitSummary(kit)}`,
+    `- **Starting Tube**: ${chipTubeFormula(kit.preset)}`,
+    kit.fits
+      ? `- **Case Check**: ${kit.totalIssued} Chips Issued Out Of ${kit.setSize.toLocaleString('en-US')}, Leaving ${kit.reserveChips} In The Bank.`
+      : `- **Case Check**: This Table Needs ${kit.totalIssued} Chips But The Case Holds ${kit.setSize.toLocaleString('en-US')}, So It Is ${kit.shortfallChips} Chips Short. It Seats ${kit.maxPlayersSupported} Players At Most; Use A Larger Case.`,
+    '',
+    '| Chip Color & Denomination | Chips Per Player | Stack Sub-Value | Total Issued | Chips Of This Color In The Case |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...kit.rows.map((r) => `| ${r.color} | ${r.tubeQty} | ${subValue(r)} | ${r.issuedTotal} | ${r.setCount} |`),
+    '',
+    `## Standard ${HOME_GAME_KIT_DEFAULTS.set}-Piece Chip Set Breakdowns (${HOME_GAME_KIT_DEFAULTS.players} Players)`,
+    '| Format & Stakes | Denom 1 | Denom 2 | Denom 3 | Denom 4 | Per-Player Starting Tube |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **$0.25/$0.50 Cash ($50 Buy-In)** | $0.25 (160 Chips) | $1.00 (200 Chips) | $5.00 (100 Chips) | $25.00 (40 Chips) | 20x $0.25 + 20x $1 + 5x $5 = $50 |',
-    '| **$1/$2 Cash ($200 Buy-In)** | $1.00 (160 Chips) | $5.00 (200 Chips) | $25.00 (100 Chips) | $100.00 (40 Chips) | 20x $1 + 26x $5 + 2x $25 = $200 |',
-    '| **T10,000 Deepstack Tournament** | T25 (120 Chips) | T100 (160 Chips) | T500 (120 Chips) | T1,000 (100 Chips) | 12x T25 + 12x T100 + 5x T500 + 6x T1,000 = T10,000 |',
+    ...referenceRows,
+    '',
+    HOME_GAME_KIT_MODEL_LINE,
+    '',
+    '## Hand Ranking Odds (Counted From The 52-Card Deck)',
+    `| Hand | 5 Cards Dealt (${five.totalHands.toLocaleString('en-US')} Hands) | Best 5 Of 7 Cards (${seven.totalHands.toLocaleString('en-US')} Hands) |`,
+    '| :--- | :--- | :--- |',
+    ...HAND_CLASS_KEYS.map((k) => `| ${HAND_CLASS_TITLES[k]} | ${handClassOdds(k, 5)} | ${handClassOdds(k, 7)} |`),
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+// Computed by src/lib/poker/tools/home-game-director.mjs, the same module the
+// page and the share card use.
+export function renderHomeGameDirectorMarkdown(params = {}) {
+  const url = 'https://smarter.poker/tools/home-game-director';
+  const d = computeHomeGameDirector(params || {});
+  const { players, buyin, rebuys, addons, stack, levelMins } = d.inputs;
+  return [
+    '# Home Game Tournament Director: Blind Clock, Rebuy And Add-On Prize Pool Counter & Payout Splitter | Smarter.Poker',
+    '',
+    `> Source: [Home Game Tournament Director on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Browser-Native Home Game Tournament Console: A Big Blind Ante Level Clock, A Live Prize Pool Counter For Entries, Rebuys And Add-Ons, Average Stack In Big Blinds And M, And A Payout Ladder That Fits The Field And Adds Up To The Prize Pool Exactly.',
+    '',
+    `## This Tournament (${players} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${buyin}, ${levelMins}-Minute Levels)`,
+    `- **Prize Pool**: ${formatDirectorDollars(d.prizePool)} (${d.totalEntryUnits} Buy-Ins x $${buyin})`,
+    `- **Chips In Play**: ${d.totalChipsInPlay.toLocaleString('en-US')} (${d.totalEntryUnits} Stacks x ${stack.toLocaleString('en-US')})`,
+    `- **Payout Rule**: ${d.payoutRule}`,
+    '',
+    '| Place | Share | Payout |',
+    '| :--- | :--- | :--- |',
+    ...d.payouts.map((p) => `| ${p.place.replace(/ \(.*$/, '')} | ${p.percent}% | ${formatDirectorDollars(p.amount)} |`),
+    '',
+    '## Payout Split Rule By Field Size',
+    ...HOME_GAME_PAYOUT_RULES.map((r) => `- ${r.rule}`),
+    '',
+    HOME_GAME_DIRECTOR_MODEL_LINE,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
