@@ -9,6 +9,15 @@
 // TRIVIA_LIVE_MODE:
 //   pvp      Join a 1v1 at the lowest stake, play every question by tapping, and
 //            wait for the server's settled result.
+//            With TRIVIA_PVP_LEAVE_EARLY=1 (the nightly check) the same run then
+//            plays a second 10-diamond match, answers three questions and
+//            leaves, and proves through the server (never the UI) that the
+//            match stays open with the stake held and nothing recorded or
+//            settled early. It records that match id in its report; the next
+//            night's run reads it (TRIVIA_PVP_PRIOR_LEAVE_FILE) BEFORE opening
+//            any page, so nobody polls the match in between, and proves the
+//            hourly sweep settled it after its deadline on the committed
+//            answers, never as a win for the leaver.
 //   nightly  Enter tonight's Nightly through the real button (when not already
 //            entered), check the alert card, keep the page open as a player
 //            would, let Round 1 open by itself at 8:00 PM CT and tap an answer
@@ -29,6 +38,17 @@ fs.mkdirSync(evidence, { recursive: true });
 const sessionFile = String(process.env.TRIVIA_PVP_SESSION_FILE || '').trim();
 assert(sessionFile && path.isAbsolute(sessionFile), 'The minted fixture session file is required');
 
+const leaveEarly = process.env.TRIVIA_PVP_LEAVE_EARLY === '1';
+const priorLeaveFile = String(process.env.TRIVIA_PVP_PRIOR_LEAVE_FILE || '').trim();
+assert(!leaveEarly || mode === 'pvp', 'TRIVIA_PVP_LEAVE_EARLY applies to pvp only');
+assert(!leaveEarly || (process.env.TRIVIA_RUNBACK || 'none') === 'none', 'TRIVIA_PVP_LEAVE_EARLY runs after a plain match only');
+assert(!priorLeaveFile || path.isAbsolute(priorLeaveFile), 'The prior leave-early record must be an absolute path');
+// Answers the leaver commits before leaving. Few enough to leave most of the
+// match unplayed, enough to prove the settlement counts what was committed.
+const LEAVE_EARLY_ANSWERS = 3;
+// The hourly trivia-pool-guard sweep (:30) settles a match at most an hour
+// after its deadline; 15 minutes of slack covers the sweep's own run time.
+const LEAVE_EARLY_SETTLE_WITHIN_MINUTES = 75;
 const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } });
 const report = { startedAt: new Date().toISOString(), base, mode, mockedRequests: false, cases: [], status: 'running' };
@@ -299,6 +319,129 @@ async function checkMatchHistory(page, prior = null, taps = 20) {
 
 }
 
+// Server reads as the fixture, with its own bearer token. Never the UI.
+async function serverRead(pathname) {
+    const response = await fetch(`${base}${pathname}`, {
+        headers: { Authorization: `Bearer ${session.access_token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(30_000),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || body.success === false) {
+        throw new Error(`leave-early-unknown: ${pathname} answered ${response.status} ${String(body?.error || '')}`);
+    }
+    return body;
+}
+
+async function findInHistory(matchId, pages = 5) {
+    for (let page = 0; page < pages; page += 1) {
+        const history = await serverRead(`/api/trivia/pvp/history?limit=20&offset=${page * 20}`);
+        const item = (history.items || []).find((row) => row.matchId === matchId);
+        if (item) return item;
+        if ((history.items || []).length < 20) return null;
+    }
+    return null;
+}
+
+// Last night's leaver: settled by the sweep after its deadline, on the answers
+// committed, and never as a win for the player who left. Runs before any page
+// opens, because opening the PvP page resumes (and would settle) an open match.
+async function verifyPriorLeave() {
+    let prior = {};
+    if (priorLeaveFile && fs.existsSync(priorLeaveFile)) prior = JSON.parse(fs.readFileSync(priorLeaveFile, 'utf8') || '{}');
+    if (!prior.matchId) {
+        report.priorLeave = { status: 'none' };
+        pass('No earlier leave-early match to verify yet');
+        return;
+    }
+    const item = await findInHistory(prior.matchId);
+    const deadline = Date.parse(prior.deadlineAt);
+    const late = Number.isFinite(deadline) ? Math.round((Date.now() - deadline) / 60_000) : null;
+    if (!item) {
+        throw new Error(`leave-early-unsettled: match ${prior.matchId} (left in run ${prior.runId || 'unknown'}) is not settled ${late} minutes after its deadline; its stake is still held`);
+    }
+    const settled = Date.parse(item.settledAt);
+    report.priorLeave = { status: 'checked', matchId: prior.matchId, runId: prior.runId || null, outcome: item.outcome,
+        decision: item.decision, forfeit: item.forfeit, myAnswerCount: item.myAnswerCount, myCorrect: item.myCorrect,
+        opponentAnswerCount: item.opponentAnswerCount, net: item.net, deadlineAt: prior.deadlineAt, settledAt: item.settledAt };
+    assert(item.settlementReference && Number.isFinite(settled), `leave-early-defect: match ${prior.matchId} has no settlement reference`);
+    assert.notEqual(item.outcome, 'win', `leave-early-defect: the player who left match ${prior.matchId} was paid a ${item.forfeit ? 'forfeit ' : ''}win`);
+    assert.equal(item.myAnswerCount, prior.answered, `leave-early-defect: match ${prior.matchId} settled on ${item.myAnswerCount} answers, the leaver committed ${prior.answered}`);
+    assert(item.myCorrect !== null && item.myCorrect <= prior.answered, `leave-early-defect: match ${prior.matchId} scored ${item.myCorrect} for ${prior.answered} answers`);
+    assert(Number.isFinite(deadline) && settled >= deadline - 1000, `leave-early-defect: match ${prior.matchId} settled before its deadline`);
+    assert(settled - deadline <= LEAVE_EARLY_SETTLE_WITHIN_MINUTES * 60_000,
+        `leave-early-unsettled: match ${prior.matchId} settled ${Math.round((settled - deadline) / 60_000)} minutes after its deadline; the hourly sweep should take at most ${LEAVE_EARLY_SETTLE_WITHIN_MINUTES}`);
+    pass('Last night\'s leave-early match settled after its deadline on its committed answers, never as a win for the leaver', report.priorLeave);
+}
+
+// Play a second match, answer a few questions, leave, and check the server.
+async function playLeaveEarly(context, crashes) {
+    const page = await context.newPage();
+    page.on('pageerror', (error) => crashes.push(error.message));
+    await page.goto(`${base}/hub/trivia/pvp`, { waitUntil: 'domcontentloaded' });
+    const root = page.locator('[data-pvp-state]');
+    await root.first().waitFor({ timeout: 45_000 });
+    const state = await root.first().getAttribute('data-pvp-state');
+    if (['result', 'search_ended'].includes(state)) {
+        await root.getByRole('button', { name: state === 'result' ? 'Play Again' : 'New Search', exact: true }).click();
+    }
+    await page.locator('[data-pvp-state="idle"]').waitFor({ timeout: 15_000 });
+    const entry = page.getByRole('button', { name: /^Join For / });
+    await entry.first().waitFor({ timeout: 45_000 });
+    const stake = page.locator('.trivia-pvp-stake').first();
+    if (await stake.getAttribute('data-affordable') !== 'true') {
+        throw new Error('fixture-unfunded: the fixture cannot afford the second (leave-early) 10-diamond match');
+    }
+    assert.match(await entry.first().innerText(), /^Join For 10$/i);
+    await entry.first().click();
+    await page.locator('[data-pvp-state="playing"]').waitFor({ timeout: 90_000 });
+    let answered = 0;
+    const deadline = Date.now() + 4 * 60_000;
+    while (answered < LEAVE_EARLY_ANSWERS && Date.now() < deadline) {
+        const option = page.locator('button.trivia-pvp-answer:not([disabled])').first();
+        if (await root.first().getAttribute('data-pvp-state') === 'playing'
+            && await root.locator('[data-phase="race"] [role="timer"]').isVisible() && await option.count()) {
+            await option.click();
+            answered += 1;
+            await sleep(1500);
+            continue;
+        }
+        await sleep(500);
+    }
+    assert.equal(answered, LEAVE_EARLY_ANSWERS, `leave-early: tapped ${answered} answers before leaving`);
+    await sleep(2500);
+    await shot(page, 'pvp-leave-early-390');
+    await page.close();
+    const leftAt = new Date().toISOString();
+    pass('Joined a second 1v1, answered three questions and left', { answered });
+
+    // The server keeps the match open: stake held, nothing more recorded, nothing settled.
+    let live = null;
+    for (let i = 0; i < 10; i += 1) {
+        live = await serverRead('/api/trivia/pvp/resume');
+        if (live.match?.id && live.match.me?.answered >= LEAVE_EARLY_ANSWERS) break;
+        await sleep(2000);
+    }
+    const match = live?.match;
+    assert(match?.id, `leave-early-defect: no open match after leaving (state ${live?.state})`);
+    report.leaveEarly = { matchId: match.id, answered: LEAVE_EARLY_ANSWERS, stake: match.stake, leftAt,
+        deadlineAt: match.deadlineAt, kind: match.kind };
+    const checkOpen = (dto, when) => {
+        assert.notEqual(dto.state, 'result', `leave-early-defect: the match settled ${when}, before its deadline`);
+        assert.equal(dto.match?.id, match.id, `leave-early-defect: another match is open ${when}`);
+        assert.equal(dto.match.status, 'active', `leave-early-defect: match status ${dto.match.status} ${when}`);
+        assert.equal(dto.match.me?.answered, LEAVE_EARLY_ANSWERS, `leave-early-defect: ${dto.match.me?.answered} answers recorded for the leaver ${when}`);
+        assert.equal(dto.match.me?.finished, false, `leave-early-defect: the leaver is marked finished ${when}`);
+    };
+    checkOpen(live, 'right after leaving');
+    assert.equal(match.stake, 10, 'leave-early: the stake must stay at the minimum 10');
+    assert(Date.parse(match.deadlineAt) > Date.now(), 'leave-early-defect: the deadline already passed');
+    await sleep(30_000);
+    checkOpen(await serverRead('/api/trivia/pvp/resume'), '30 seconds after leaving');
+    assert.equal(await findInHistory(match.id, 1), null, 'leave-early-defect: the left match already has a settlement');
+    pass('The server keeps the left match open with the stake held, records nothing more and settles nothing early', report.leaveEarly);
+    assert.deepEqual(crashes, []);
+}
+
 async function playPvp(page, crashes) {
     await page.addInitScript(observePlayerLabels);
     await page.goto(`${base}/hub/trivia/pvp`, { waitUntil: 'domcontentloaded' });
@@ -438,6 +581,7 @@ try {
     report.fixtureUserId = assertTriviaPvpQaUser(who.data.user);
     session = signedIn.data.session;
     pass('Isolated Trivia PvP fixture signed in without a password', { userId: report.fixtureUserId });
+    if (leaveEarly) await verifyPriorLeave();
 
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
@@ -453,6 +597,7 @@ try {
 
     if (mode === 'nightly') await playNightly(page, crashes);
     else await playPvp(page, crashes);
+    if (leaveEarly) await playLeaveEarly(context, crashes);
     report.status = 'passed';
 } catch (error) {
     report.status = 'failed';
