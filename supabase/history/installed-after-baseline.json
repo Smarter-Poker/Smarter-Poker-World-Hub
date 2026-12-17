@@ -1747,6 +1747,18 @@
       "sha256": "1cd09b41390719277e6add69c4bfa15aaaee93c4e270ad0ed8093fc11b770efb",
       "installedVersion": "20261217162830",
       "installedName": "trivia_pvp_first_match_grants_access"
+    },
+    {
+      "path": "supabase/migrations/20261217161152_trivia_pvp_horse_knowledge_levels_and_strength_matching.sql",
+      "sha256": "d882719b8a645d61cf57e38b8c6b667b4b378e4a6b887d29920dbf99c8cf272a",
+      "installedVersion": "20261217161152",
+      "installedName": "trivia_pvp_horse_knowledge_levels_and_strength_matching"
+    },
+    {
+      "path": "supabase/migrations/20261217170407_trivia_pvp_leaderboard_shows_the_screen_name.sql",
+      "sha256": "d18c59ac4608e2dd38871e02182c61b586ab5028b87dfe401e6e27da4818e14f",
+      "installedVersion": "20261217170407",
+      "installedName": "trivia_pvp_leaderboard_shows_the_screen_name"
     }
   ]
 }
