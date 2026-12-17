@@ -32,6 +32,13 @@ import { solveLateRegSpot, lateRegSummarySentence, lateRegInputFromQuery } from 
 import { formatRakeDollars, formatRakeNumber, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
 import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
 
+// calculator-audit E1
+import { solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../poker/tools/winrate-confidence-calculator.mjs';
+import { solvePokerWinrate } from '../poker/tools/poker-winrate-calculator.mjs';
+import { solveStaking } from '../poker/tools/staking-calculator.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -737,17 +744,19 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 5. Variance & Confidence Interval Calculator
   if (key === 'variance-calculator' || key === 'variance') {
-    const wr = clampNum(q.wr ?? q.winrate, -50, 50, null);
-    const sd = clampNum(q.sd ?? q.stdDev, 20, 300, null);
-    const hands = clampNum(q.hands, 1000, 10000000, null);
-    if (wr !== null && sd !== null && hands !== null) {
-      const safeHands = Math.round(hands);
-      const nBlocks = safeHands / 100;
-      const evBb = nBlocks * wr;
-      const totalSdBb = Math.sqrt(nBlocks) * sd;
-      const ciLow = Math.round(evBb - 1.96 * totalSdBb);
-      const ciHigh = Math.round(evBb + 1.96 * totalSdBb);
-      const minHands95 = wr > 0 ? Math.round(Math.pow((1.96 * sd) / wr, 2) * 100) : null;
+    const wrGiven = clampNum(q.wr ?? q.winrate, -50, 100, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 10, 300, null);
+    const handsGiven = clampNum(q.hands, 100, 10000000, null);
+    if (wrGiven !== null && sdGiven !== null && handsGiven !== null) {
+      // Math: src/lib/poker/tools/variance-calculator.mjs.
+      const solved = solveVariance(q);
+      const wr = solved.winrate;
+      const sd = solved.stdDev;
+      const safeHands = solved.hands;
+      const evBb = solved.evBb;
+      const ciLow = Math.round(solved.ci95LowBb);
+      const ciHigh = Math.round(solved.ci95HighBb);
+      const minHands95 = solved.minHands95;
       return {
         hasValidatedSpot: true,
         tool: 'variance-calculator',
@@ -834,22 +843,27 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 9. Tournament Staking & Markup Calculator
   if (key === 'staking-calculator' || key === 'staking') {
-    const pkg = clampNum(q.package, 100, 10000000, null);
-    const markup = clampNum(q.markup, 1.0, 2.0, null);
-    if (pkg !== null && markup !== null) {
-      const sold = clampNum(q.sold, 1, 95, 50);
-      const share = clampNum(q.share, 1, 95, 10);
-      const cashes = clampNum(q.cashes, 0, 100000000, 0);
-      const shareCost = pkg * (share / 100) * markup;
-      const sharePayout = cashes * (share / 100);
-      const breakevenRoi = (markup - 1) * 100;
+    const pkgGiven = clampNum(q.package, 100, 10000000, null);
+    const markupGiven = clampNum(q.markup, 1.0, 2.0, null);
+    if (pkgGiven !== null && markupGiven !== null) {
+      // Math: src/lib/poker/tools/staking-calculator.mjs. The share card
+      // settles on $0 cashes unless the link carries a cashes figure.
+      const solved = solveStaking({ ...q, cashes: q.cashes ?? 0 });
+      const pkg = solved.packageDollars;
+      const markup = solved.markup;
+      const sold = solved.soldPct;
+      const share = solved.sharePct;
+      const cashes = solved.cashes;
+      const shareCost = solved.investorShareCost;
+      const sharePayout = solved.singleInvestorPayout;
+      const breakevenRoi = solved.breakevenRoiPct;
       return {
         hasValidatedSpot: true,
         tool: 'staking-calculator',
         statLabel: `SOLVED STAKING ($${Math.round(pkg).toLocaleString('en-US')} @ ${markup.toFixed(2)}X MARKUP)`,
         statValue: `${share}% Cost $${Math.round(shareCost).toLocaleString('en-US')} • Payout $${Math.round(sharePayout).toLocaleString('en-US')}`,
         summaryText: `$${Math.round(pkg).toLocaleString('en-US')} Package At ${markup.toFixed(2)}x Markup (${breakevenRoi.toFixed(1)}% Break-Even ROI): ${share}% Investor Share Costs $${Math.round(shareCost).toLocaleString('en-US')} And Receives $${Math.round(sharePayout).toLocaleString('en-US')} On $${Math.round(cashes).toLocaleString('en-US')} Cashes.`,
-        normalizedQuery: { package: Math.round(pkg), markup, sold: Math.round(sold), share: Math.round(share), cashes: Math.round(cashes) },
+        normalizedQuery: { package: Math.round(pkg), markup, sold: Math.round(sold), share: Math.round(share), cashes: Math.round(cashes), roi: solved.roiPct },
       };
     }
   }
@@ -930,21 +944,24 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 13. Bankroll & Risk-Of-Ruin Calculator
   if (key === 'bankroll-calculator' || key === 'bankroll') {
-    const wr = clampNum(q.wr, 0.5, 40, null);
-    const sd = clampNum(q.sd, 20, 250, null);
-    if (wr !== null && sd !== null) {
-      const bi = Math.round(clampNum(q.bi, 5, 500, 30));
-      const dollars = Math.round(clampNum(q.dollars, 10, 100000, 300));
-      const bankrollBb = bi * 100;
-      const rorPct = Math.min(100, Math.max(0.01, Math.exp((-2 * wr * bankrollBb) / (sd * sd)) * 100));
-      const onePctBi = Math.ceil((4.60517 * sd * sd) / (2 * wr * 100));
+    const wrGiven = clampNum(q.wr ?? q.winrate, -50, 100, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 10, 300, null);
+    if (wrGiven !== null && sdGiven !== null) {
+      // Math: src/lib/poker/tools/bankroll-calculator.mjs. A winrate of 0 is kept.
+      const solved = solveBankroll(q);
+      const wr = solved.winrate;
+      const sd = solved.stdDev;
+      const bi = solved.buyIns;
+      const dollars = solved.buyInDollars;
+      const ror = solved.riskOfRuinDisplay.replace('< ', '<');
+      const onePct = solved.buyInsForOnePct;
       return {
         hasValidatedSpot: true,
         tool: 'bankroll-calculator',
         statLabel: `SOLVED RISK OF RUIN (${wr.toFixed(1)} BB/100, ${Math.round(sd)} SD, ${bi} BI)`,
-        statValue: `${rorPct < 0.05 ? '<0.05' : rorPct.toFixed(2)}% RoR • ${onePctBi} BI For <1% RoR`,
-        summaryText: `Bankroll Risk Of Ruin At ${wr.toFixed(1)} BB/100 Winrate (${Math.round(sd)} BB/100 SD, ${bi} Buy-Ins = $${(bi * dollars).toLocaleString('en-US')}): ${rorPct < 0.05 ? '<0.05' : rorPct.toFixed(2)}% RoR (${onePctBi} Buy-Ins Required For <1% RoR).`,
-        normalizedQuery: { wr, sd: Math.round(sd), bi, dollars },
+        statValue: onePct === null ? `${ror}% RoR • No Finite Bankroll Reaches 1% RoR` : `${ror}% RoR • ${onePct} BI For 1% RoR`,
+        summaryText: `Bankroll Risk Of Ruin At ${wr.toFixed(1)} BB/100 Winrate (${Math.round(sd)} BB/100 SD, ${bi} Buy-Ins = $${solved.bankrollDollars.toLocaleString('en-US')}): ${ror}% RoR (${onePct === null ? 'No Finite Bankroll Reaches 1% RoR Because The Winrate Is Not Positive' : `${onePct} Buy-Ins Required For 1% RoR`}).`,
+        normalizedQuery: { wr, sd, bi, dollars },
       };
     }
   }
@@ -972,21 +989,26 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 15. Poker Winrate Calculator
   if (key === 'poker-winrate-calculator' || key === 'winrate') {
-    const profit = clampNum(q.profit, -10000000, 10000000, null);
-    const bb = clampNum(q.bb, 0.05, 10000, null);
-    const hours = clampNum(q.hours, 1, 100000, null);
-    if (profit !== null && bb !== null && hours !== null) {
-      const hph = Math.round(clampNum(q.hph, 10, 1500, 28));
-      const totalHands = Math.max(1, Math.round(hours * hph));
-      const bbPer100 = ((profit / bb) / totalHands) * 100;
-      const hourlyDollars = profit / hours;
+    const profitGiven = clampNum(q.profit, -1000000000, 1000000000, null);
+    const bbGiven = clampNum(q.bb, 0.01, 100000, null);
+    const hoursGiven = clampNum(q.hours, 1, 1000000, null);
+    if (profitGiven !== null && bbGiven !== null && hoursGiven !== null) {
+      // Math: src/lib/poker/tools/poker-winrate-calculator.mjs.
+      const solved = solvePokerWinrate(q);
+      const profit = solved.profit;
+      const bb = solved.bigBlind;
+      const hours = solved.hours;
+      const hph = solved.handsPerHour;
+      const totalHands = solved.totalHands;
+      const bbPer100 = solved.bbPer100;
+      const hourlyDollars = solved.hourlyDollars;
       return {
         hasValidatedSpot: true,
         tool: 'poker-winrate-calculator',
         statLabel: `SOLVED WINRATE ($${Math.round(profit).toLocaleString('en-US')} OVER ${Math.round(hours)} HRS @ $${bb} BB)`,
         statValue: `${bbPer100.toFixed(2)} BB/100 • $${hourlyDollars.toFixed(2)}/Hr`,
         summaryText: `$${Math.round(profit).toLocaleString('en-US')} Net Profit Over ${Math.round(hours)} Hours (${totalHands.toLocaleString('en-US')} Hands At $${bb} BB): ${bbPer100.toFixed(2)} BB/100 Winrate And $${hourlyDollars.toFixed(2)}/Hr Hourly Earn.`,
-        normalizedQuery: { profit: Math.round(profit), bb, hours: Math.round(hours), hph },
+        normalizedQuery: { profit, bb, hours, hph },
       };
     }
   }
@@ -1473,22 +1495,31 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 38. Winrate Confidence Interval Calculator
   if (key === 'winrate-confidence-calculator' || key === 'winrate-confidence') {
-    const wr = clampNum(q.wr, -50, 100, null);
-    const sd = clampNum(q.sd, 5, 300, null);
-    const hands = clampNum(q.hands, 100, 10000000, null);
-    if (wr !== null && sd !== null && hands !== null) {
-      const safeHands = Math.round(hands);
-      const mode = String(q.mode || 'bb100') === 'hourly' ? 'hourly' : 'bb100';
-      const se = sd / Math.sqrt(safeHands / 100);
-      const ci95Low = +(wr - 1.96 * se).toFixed(2);
-      const ci95High = +(wr + 1.96 * se).toFixed(2);
+    const wrGiven = clampNum(q.wr ?? q.winrate, -100000, 100000, null);
+    const sdGiven = clampNum(q.sd ?? q.stdDev, 5, 100000, null);
+    const handsGiven = clampNum(q.hands, 100, 10000000, null);
+    if (wrGiven !== null && sdGiven !== null && handsGiven !== null) {
+      // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs. In
+      // hourly mode the unit is one hour (hands / hands per hour) and every
+      // figure is in dollars per hour, exactly as the page shows it.
+      const solved = solveWinrateConfidence(q);
+      const { mode, winrate: wr, stdDev: sd, hands: safeHands, handsPerHour: hph, unitLabel } = solved;
+      const hourly = mode === 'hourly';
+      // Same layout as the page: plain numbers followed by the unit.
+      const ci95Low = `${+solved.ci95.low.toFixed(2)}`;
+      const ci95High = hourly ? `${+solved.ci95.high.toFixed(2)}` : `+${+solved.ci95.high.toFixed(2)}`;
+      const margin = solved.ci95.margin.toFixed(2);
+      const observed = hourly ? `$${wr}/Hr` : `${wr} BB/100`;
+      const sample = hourly
+        ? `${safeHands.toLocaleString('en-US')} Hands (${Math.round(solved.hours).toLocaleString('en-US')} Hours At ${hph} Hands/Hr)`
+        : `${safeHands.toLocaleString('en-US')} Hands`;
       return {
         hasValidatedSpot: true,
         tool: 'winrate-confidence-calculator',
-        statLabel: `SOLVED 95% WINRATE CI (${safeHands.toLocaleString('en-US')} HANDS @ ${wr} BB/100)`,
-        statValue: `[${ci95Low}, +${ci95High}] BB/100 (±${(1.96 * se).toFixed(2)})`,
-        summaryText: `Winrate Confidence Bounds Over ${safeHands.toLocaleString('en-US')} Hands (${wr} BB/100 Observed, ${sd} BB/100 SD): 95% Confidence Interval [${ci95Low}, +${ci95High}] BB/100.`,
-        normalizedQuery: { mode, wr, sd, hands: safeHands },
+        statLabel: `SOLVED 95% WINRATE CI (${safeHands.toLocaleString('en-US')} HANDS @ ${observed.toUpperCase()})`,
+        statValue: `[${ci95Low}, ${ci95High}] ${unitLabel} (±${margin})`,
+        summaryText: `Winrate Confidence Bounds Over ${sample} (${observed} Observed, ${hourly ? `$${sd}/Hr` : `${sd} BB/100`} SD): 95% Confidence Interval [${ci95Low}, ${ci95High}] ${unitLabel}.`,
+        normalizedQuery: hourly ? { mode, wr, sd, hands: safeHands, hph } : { mode, wr, sd, hands: safeHands },
       };
     }
   }

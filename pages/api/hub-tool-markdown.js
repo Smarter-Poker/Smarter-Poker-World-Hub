@@ -157,6 +157,10 @@ import { mysteryMarkdownTableLines } from '../../src/lib/poker/tools/mystery-bou
 import { renderLateRegCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { solveLateRegSpot, formatLateRegDollars, formatSignedPct, lateRegInputFromQuery } from '../../src/lib/poker/tools/late-reg-calculator.mjs';
 
+// calculator-audit E1
+import { MARGIN_TABLE_NLH_SD, MARGIN_TABLE_PLO_SD, marginTableRows, solveWinrateConfidence, WINRATE_CONFIDENCE_MODEL_NOTE } from '../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
+import { readPokerWinrateInputs } from '../../src/lib/poker/tools/poker-winrate-calculator.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -300,17 +304,31 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/winrate-confidence-calculator' && (query.winrate || query.hands)) {
-    const wr = Number(query.winrate ?? 5);
-    const sd = Math.max(10, Number(query.sd || query.stdDev) || 85);
-    const hands = Math.max(1000, Number(query.hands) || 50000);
-    const se = sd / Math.sqrt(hands / 100);
+  if (
+    cleanPath === '/tools/winrate-confidence-calculator' &&
+    (query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)
+  ) {
+    // The page writes mode / wr / sd / hands / hph to the URL; `winrate` and
+    // `stdDev` stay as aliases. Math: src/lib/poker/tools/winrate-confidence-calculator.mjs.
+    const solved = solveWinrateConfidence(query);
+    const hourly = solved.mode === 'hourly';
+    // Same layout as the page: plain numbers followed by the unit.
+    const high = (n) => (hourly || n < 0 ? n.toFixed(2) : `+${n.toFixed(2)}`);
+    const bounds = (ci) => `[${ci.low.toFixed(2)}, ${high(ci.high)} ${solved.unitLabel}]`;
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Observed Winrate**: ${wr} BB/100 (StdDev: ${sd} BB/100)`,
-      `- **Sample Size**: ${hands.toLocaleString('en-US')} Hands`,
-      `- **95% Confidence Interval**: **[${(wr - 1.96 * se).toFixed(2)}, +${(wr + 1.96 * se).toFixed(2)} BB/100]**`,
+      hourly
+        ? `- **Observed Winrate**: $${solved.winrate}/Hr (StdDev: $${solved.stdDev}/Hr)`
+        : `- **Observed Winrate**: ${solved.winrate} BB/100 (StdDev: ${solved.stdDev} BB/100)`,
+      hourly
+        ? `- **Sample Size**: ${solved.hands.toLocaleString('en-US')} Hands (${Math.round(solved.hours).toLocaleString('en-US')} Hours At ${solved.handsPerHour} Hands/Hr)`
+        : `- **Sample Size**: ${solved.hands.toLocaleString('en-US')} Hands`,
+      `- **Standard Error**: ${solved.standardError.toFixed(2)} ${solved.unitLabel}`,
+      `- **70% Confidence Interval**: ${bounds(solved.ci70)}`,
+      `- **95% Confidence Interval**: **${bounds(solved.ci95)}**`,
+      `- **99% Confidence Interval**: ${bounds(solved.ci99)}`,
+      `- **Probability True Winrate Is Below Zero**: ${solved.probTrueLosingPct.toFixed(1)}%`,
       '',
     ].join('\n');
   }
@@ -353,16 +371,13 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pot = query.pot ?? 15000;
       normalizedQuery.call = query.call ?? 10000;
     } else if (slug === 'poker-winrate-calculator' && (query.profit !== undefined || query.bb !== undefined || query.hours !== undefined || query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)) {
-      const bbVal = Number(query.bb) || 5;
-      const handsVal = Number(query.hands) || 2800;
-      const hphVal = Number(query.hph) || 28;
-      const hrsVal = Number(query.hours) || Math.max(1, Math.round(handsVal / hphVal));
-      const wrVal = Number(query.wr ?? query.winrate ?? 6);
-      const profitVal = query.profit !== undefined ? Number(query.profit) : (wrVal * (handsVal / 100) * bbVal);
-      normalizedQuery.profit = profitVal;
-      normalizedQuery.bb = bbVal;
-      normalizedQuery.hours = hrsVal;
-      normalizedQuery.hph = hphVal;
+      // One resolver for every alias (profit / bb / hours / hph, or a
+      // BB/100 winrate plus hands): src/lib/poker/tools/poker-winrate-calculator.mjs.
+      const resolved = readPokerWinrateInputs(query);
+      normalizedQuery.profit = resolved.profit;
+      normalizedQuery.bb = resolved.bigBlind;
+      normalizedQuery.hours = resolved.hours;
+      normalizedQuery.hph = resolved.handsPerHour;
     } else if (slug === 'variance-calculator' && (query.wr !== undefined || query.winrate !== undefined || query.sd !== undefined || query.stdDev !== undefined || query.hands !== undefined)) {
       normalizedQuery.wr = query.wr ?? query.winrate ?? 5;
       normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
@@ -1414,6 +1429,16 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Calculates Standard Error (`SE = StdDev / sqrt(Hands / 100)`), 70%, 95%, And 99% Normal Confidence Bands Around Observed BB/100 Or $/Hr Winrates, Probability Of True Loss Over A Sample, And Minimum Hands Required To Prove A Winning Edge At 95% Statistical Confidence.',
       '',
+      '## 95% Winrate Margin Of Error By Sample Size',
+      `Computed As 1.96 x SD / Square Root Of (Hands / 100) At ${MARGIN_TABLE_NLH_SD} BB/100 (NLH) And ${MARGIN_TABLE_PLO_SD} BB/100 (PLO4).`,
+      '',
+      '| Hand Sample Size | NLH 95% Margin | PLO4 95% Margin | What It Means |',
+      '| :--- | :--- | :--- | :--- |',
+      ...marginTableRows().map(
+        (row) => `| ${row.sampleSize} | +/- ${row.nlhMargin95.toFixed(1)} BB/100 | +/- ${row.ploMargin95.toFixed(1)} BB/100 | ${row.reliability} |`
+      ),
+      '',
+      `- ${WINRATE_CONFIDENCE_MODEL_NOTE}`,
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',

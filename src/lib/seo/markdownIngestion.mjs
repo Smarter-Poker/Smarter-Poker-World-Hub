@@ -96,6 +96,12 @@ import { LATE_REG_MODEL_LINE, LATE_REG_PROJECTION_LINE, formatLateRegDollars, fo
 import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, RAKE_REFERENCE_CAPTION, formatRakeDollars, formatRakeNumber, rakeReferenceRows, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
 import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, STRADDLE_REFERENCE_CAPTION, formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel, straddleReferenceRows } from '../poker/tools/straddle-calculator.mjs';
 
+// calculator-audit E1
+import { BANKROLL_MODEL_NOTE, bankrollBenchmarkMarkdownTable, solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { VARIANCE_DROP_NOTE, VARIANCE_MODEL_NOTE, solveVariance, varianceBenchmarkMarkdownTable } from '../poker/tools/variance-calculator.mjs';
+import { ANNUAL_PACE_HOURS, POKER_WINRATE_MODEL_NOTE, solvePokerWinrate, stakesBenchmarkMarkdownTable } from '../poker/tools/poker-winrate-calculator.mjs';
+import { MARKDOWN_TABLE_PACKAGE, STAKING_MODEL_NOTE, breakevenRoiPct, stakingMarkdownTable } from '../poker/tools/staking-calculator.mjs';
+
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
 }
@@ -2238,14 +2244,15 @@ export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 
 /**
  * Format Poker Bankroll Management & Risk of Ruin Calculator (/tools/bankroll-calculator) as clean structured Markdown
  */
-export function renderBankrollCalculatorMarkdown({ winrate = 5, stdDev = 85, buyIns = 30 } = {}) {
-  const wr = Math.max(0.5, Number(winrate) || 5);
-  const sd = Math.max(20, Number(stdDev) || 85);
-  const bi = Math.max(5, Number(buyIns) || 30);
-  const bankrollBb = bi * 100;
-  const rorPct = Math.min(100, Math.max(0.01, Math.exp((-2 * wr * bankrollBb) / (sd * sd)) * 100)).toFixed(2);
-  const buyInsOnePct = Math.ceil((4.60517 * sd * sd) / (2 * wr * 100));
-  const buyInsFivePct = Math.ceil((2.99573 * sd * sd) / (2 * wr * 100));
+export function renderBankrollCalculatorMarkdown(params = {}) {
+  // Accepts the page's URL keys (wr, sd, bi, dollars) and the older long
+  // names (winrate, stdDev, buyIns). Math: src/lib/poker/tools/bankroll-calculator.mjs.
+  const solved = solveBankroll(params);
+  const wr = solved.winrate;
+  const sd = solved.stdDev;
+  const bi = solved.buyIns;
+  const rorPct = solved.riskOfRuinDisplay;
+  const threshold = (n) => (n === null ? 'No Finite Bankroll (Winrate Is Not Positive)' : `${n} Buy-Ins`);
 
   return [
     '# Poker Bankroll Management & Risk Of Ruin (RoR) Calculator',
@@ -2253,25 +2260,21 @@ export function renderBankrollCalculatorMarkdown({ winrate = 5, stdDev = 85, buy
     '> Source: [Bankroll & Risk Of Ruin Calculator on Smarter.Poker](https://smarter.poker/tools/bankroll-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Risk Of Ruin (RoR) Quantifies The Mathematical Probability Of Depleting A Poker Bankroll Given True Winrate (BB/100), Standard Deviation (BB/100), And Total Buy-Ins: RoR = exp(-2 * Winrate * Bankroll / Variance). For A Player With A ${wr} BB/100 Winrate, ${sd} BB/100 Standard Deviation, And ${bi} Buy-Ins, Risk Of Ruin Is ${rorPct}%, Requiring ${buyInsOnePct} Buy-Ins For A <1% Professional Threshold.`,
+    `Risk Of Ruin (RoR) Quantifies The Mathematical Probability Of Depleting A Poker Bankroll Given True Winrate (BB/100), Standard Deviation (BB/100), And Total Buy-Ins: RoR = exp(-2 * Winrate * Bankroll / Variance). For A Player With A ${wr} BB/100 Winrate, ${sd} BB/100 Standard Deviation, And ${bi} Buy-Ins, Risk Of Ruin Is ${rorPct}%, With A 1% Risk Of Ruin Threshold Of ${threshold(solved.buyInsForOnePct)}.`,
     '',
     '## Live Bankroll Scenario Output',
     `- **True Winrate**: ${wr} BB/100`,
     `- **Standard Deviation**: ${sd} BB/100`,
-    `- **Current Bankroll Depth**: ${bi} Buy-Ins (${bankrollBb} BB)`,
+    `- **Current Bankroll Depth**: ${bi} Buy-Ins (${solved.bankrollBb} BB)`,
     `- **Exact Risk Of Ruin (RoR)**: ${rorPct}%`,
-    `- **Buy-Ins For 5% Risk Of Ruin**: ${buyInsFivePct} Buy-Ins`,
-    `- **Buy-Ins For 1% Risk Of Ruin**: ${buyInsOnePct} Buy-Ins`,
+    `- **Buy-Ins For 5% Risk Of Ruin**: ${threshold(solved.buyInsForFivePct)}`,
+    `- **Buy-Ins For 1% Risk Of Ruin**: ${threshold(solved.buyInsForOnePct)}`,
+    `- ${BANKROLL_MODEL_NOTE}`,
     '',
     '## Standard Deviation & Buy-In Requirements By Poker Format',
-    '| Poker Format & Structure | Typical Standard Deviation | Benchmark Winrate / ROI | Conservative (<1% RoR) | Shot-Taking (5% RoR) |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| 6-Max Online No-Limit Hold\'em (100BB) | 85 BB/100 | 4.0 BB/100 | 45 Buy-Ins | 25 Buy-Ins |',
-    '| Full-Ring Live $1/$3 & $2/$5 NLH (100BB) | 70 BB/100 | 8.0 BB/100 | 25 Buy-Ins | 15 Buy-Ins |',
-    '| 6-Max Pot-Limit Omaha (PLO4 100BB) | 135 BB/100 | 4.5 BB/100 | 90 Buy-Ins | 50 Buy-Ins |',
-    '| 5-Card Pot-Limit Omaha (PLO5 Deep) | 165 BB/100 | 5.0 BB/100 | 120 Buy-Ins | 70 Buy-Ins |',
-    '| Large-Field Multi-Table Tournaments (MTT) | 180% ROI SD | 20% ROI | 150 Buy-Ins | 100 Buy-Ins |',
-    '| Small-Field Daily Live Tournaments (<150 Entries) | 110% ROI SD | 30% ROI | 75 Buy-Ins | 50 Buy-Ins |',
+    'Each Row Is Computed By The Same Formula From The Winrate And Standard Deviation It States. Cash Games Only; Tournaments Are Not Modelled.',
+    '',
+    ...bankrollBenchmarkMarkdownTable(),
     '',
   ].join('\n');
 }
@@ -2368,21 +2371,20 @@ export function renderBountyCalculatorMarkdown(params = {}) {
 /**
  * Format Live & Online Poker Winrate, BB/100 & Hourly Rate Calculator (/tools/poker-winrate-calculator) as clean structured Markdown
  */
-export function renderPokerWinrateCalculatorMarkdown({
-  bigBlindDollars = 5,
-  winrateBb100 = 8,
-  handsPerHour = 28,
-  hoursPerMonth = 120,
-} = {}) {
-  const bb = Math.max(0.02, Number(bigBlindDollars) || 5);
-  const wr = Number(winrateBb100) || 8;
-  const hph = Math.max(15, Number(handsPerHour) || 28);
-  const hrs = Math.max(1, Number(hoursPerMonth) || 120);
-
-  const bbPerHour = (wr * hph) / 100;
-  const hourlyDollars = (bbPerHour * bb).toFixed(2);
-  const monthlyDollars = Math.round(Number(hourlyDollars) * hrs);
-  const yearlyDollars = monthlyDollars * 12;
+export function renderPokerWinrateCalculatorMarkdown(params = {}) {
+  // Computes what the page computes: profit, big blind, hours and hands per
+  // hour to BB/100 and $/hour. Accepts the page's URL keys (profit, bb, hours,
+  // hph) and the long names. The renderer's older parameters still work:
+  // `bigBlindDollars` and `handsPerHour` are aliases, `winrateBb100` supplies
+  // the profit that winrate implies when no profit is given, and
+  // `hoursPerMonth` adds a monthly projection.
+  // Math: src/lib/poker/tools/poker-winrate-calculator.mjs.
+  const solved = solvePokerWinrate(params);
+  const money = (n) => `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const whole = (n) => `${n < 0 ? '-' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+  const bb100 = solved.bbPer100.toFixed(2);
+  const rawMonthlyHours = Number(params?.hoursPerMonth);
+  const monthlyHours = Number.isFinite(rawMonthlyHours) && rawMonthlyHours > 0 ? rawMonthlyHours : null;
 
   return [
     '# Poker Winrate, BB/100 To Hourly Rate ($/Hr) & Volume Calculator',
@@ -2390,25 +2392,27 @@ export function renderPokerWinrateCalculatorMarkdown({
     '> Source: [Poker Winrate & Hourly Calculator on Smarter.Poker](https://smarter.poker/tools/poker-winrate-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Poker Winrate Conversion Bridges Online Big-Blinds-Per-100-Hands (BB/100) Metrics And Live Hourly Dollar Winrates ($/Hr): Hourly Rate = (BB/100 * Hands Per Hour / 100) * Big Blind. At A $${bb} Big Blind With An ${wr} BB/100 Winrate Across ${hph} Hands Per Hour, A Player Earns ${bbPerHour.toFixed(2)} BB/Hr ($${hourlyDollars}/Hr), Generating $${monthlyDollars.toLocaleString('en-US')}/Month Over ${hrs} Hours.`,
+    `Poker Winrate Conversion Bridges Big-Blinds-Per-100-Hands (BB/100) And Hourly Dollar Winrates ($/Hr): BB/100 = Profit / Big Blind / Hands * 100, With Hands = Hours * Hands Per Hour. A Net Result Of ${whole(solved.profit)} Over ${solved.hours.toLocaleString('en-US')} Hours At A $${solved.bigBlind} Big Blind And ${solved.handsPerHour} Hands Per Hour (${solved.totalHands.toLocaleString('en-US')} Hands) Is ${bb100} BB/100, ${money(solved.hourlyDollars)}/Hr (${solved.hourlyBb.toFixed(2)} BB/Hr).`,
     '',
     '## Live Winrate Scenario Output',
-    `- **Big Blind Size**: $${bb}`,
-    `- **True Winrate**: ${wr} BB/100`,
-    `- **Dealing Pace**: ${hph} Hands Per Hour`,
-    `- **Hourly Winrate**: $${hourlyDollars}/Hr (${bbPerHour.toFixed(2)} BB/Hr)`,
-    `- **Projected Monthly EV (${hrs} Hrs)**: $${monthlyDollars.toLocaleString('en-US')}`,
-    `- **Projected Annual EV (${hrs * 12} Hrs)**: $${yearlyDollars.toLocaleString('en-US')}`,
+    `- **Net Profit**: ${whole(solved.profit)}`,
+    `- **Big Blind Size**: $${solved.bigBlind}`,
+    `- **Hours Played**: ${solved.hours.toLocaleString('en-US')}`,
+    `- **Dealing Pace**: ${solved.handsPerHour} Hands Per Hour`,
+    `- **Estimated Total Sample Size**: ${solved.totalHands.toLocaleString('en-US')} Hands (${solved.totalBbWon.toFixed(1)} Total BB Won)`,
+    `- **True Winrate**: ${bb100} BB/100`,
+    `- **Hourly Winrate**: ${money(solved.hourlyDollars)}/Hr (${solved.hourlyBb.toFixed(2)} BB/Hr)`,
+    `- **Estimated 95% Interval (Assumes ${solved.assumedStdDevBb100} BB/100 SD)**: ${solved.ci95Low.toFixed(2)} To ${solved.ci95High.toFixed(2)} BB/100 (+/- ${solved.ci95Margin.toFixed(2)} BB/100)`,
+    `- **${ANNUAL_PACE_HOURS.toLocaleString('en-US')}-Hour Full-Time Annual Pace**: ${whole(solved.annualPaceDollars)} / Year`,
+    ...(monthlyHours === null
+      ? []
+      : [`- **Projected Monthly Result (${monthlyHours} Hrs)**: ${whole(solved.hourlyDollars * monthlyHours)}`]),
+    `- ${POKER_WINRATE_MODEL_NOTE}`,
     '',
     '## Live Vs. Online Poker Winrate & Hourly Conversion Benchmarks',
-    '| Game Stake & Environment | Hands Per Hour | Target Winrate (BB/100) | Hourly BB Winrate | Hourly Dollar EV ($/Hr) |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| Live $1/$2 NLH (9-Handed Casino) | 27 Hands/Hr | 10.0 BB/100 | 2.70 BB/Hr | $5.40 / Hr (Pre-Comps) |',
-    '| Live $1/$3 NLH (9-Handed Casino) | 28 Hands/Hr | 9.5 BB/100 | 2.66 BB/Hr | $7.98 / Hr + Comps |',
-    '| Live $2/$5 NLH (9-Handed Main Game) | 28 Hands/Hr | 8.5 BB/100 | 2.38 BB/Hr | $11.90 / Hr ($35.70 At 25.5 BB/100 Crusher) |',
-    '| Live $5/$10 NLH (8-Handed Time Rake) | 30 Hands/Hr | 6.5 BB/100 | 1.95 BB/Hr | $19.50 / Hr ($58.50 At 19.5 BB/100 Crusher) |',
-    '| Online $0.50/$1.00 (4 Tables 6-Max) | 320 Hands/Hr | 4.5 BB/100 | 14.40 BB/Hr | $14.40 / Hr + Rakeback |',
-    '| Online $1/$2 (4 Tables 6-Max) | 320 Hands/Hr | 4.0 BB/100 | 12.80 BB/Hr | $25.60 / Hr + Rakeback |',
+    'BB/Hr Is Computed As BB/100 * Hands Per Hour / 100 From The Pace And Winrates Shown In Each Row.',
+    '',
+    ...stakesBenchmarkMarkdownTable(),
     '',
   ].join('\n');
 }
@@ -3125,29 +3129,38 @@ export function renderChopCalculatorMarkdown({ stacks = '500000,300000,200000', 
   ].join('\n');
 }
 
-export function renderVarianceCalculatorMarkdown({ wr = 4.5, sd = 85, hands = 100000 } = {}) {
+export function renderVarianceCalculatorMarkdown(params = {}) {
   const url = 'https://smarter.poker/tools/variance-calculator';
-  const safeWr = Number(wr) || 4.5;
-  const safeSd = Math.max(10, Number(sd) || 85);
-  const safeHands = Math.max(100, Number(hands) || 100000);
-  const evBb = (safeWr * safeHands) / 100;
-  const sdBb = safeSd * Math.sqrt(safeHands / 100);
+  // Math: src/lib/poker/tools/variance-calculator.mjs. A winrate of 0 is kept.
+  const solved = solveVariance(params);
+  const safeWr = solved.winrate;
+  const safeSd = solved.stdDev;
+  const safeHands = solved.hands;
+  const evBb = solved.evBb;
+  const sdBb = solved.sdBb;
+  const signedBb = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(0)}`;
+  const drop = (n) => (n === null ? 'Any Depth (Winrate Is Not Positive)' : `${n.toFixed(1)} Buy-Ins`);
   return [
     '# Poker Variance, Downswing & Winrate Confidence Interval Simulator',
     '',
     `> Source: [Poker Variance & Downswing Simulator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `At A True Winrate Of ${safeWr} BB/100 With A Standard Deviation Of ${safeSd} BB/100 Over ${safeHands.toLocaleString('en-US')} Hands, Expected Value Is +${evBb.toFixed(0)} BB With A 1-Standard-Deviation Swing Of +/-${sdBb.toFixed(0)} BB (95% Confidence Interval: ${(evBb - 1.96 * sdBb).toFixed(0)} BB To +${(evBb + 1.96 * sdBb).toFixed(0)} BB).`,
+    `At A True Winrate Of ${safeWr} BB/100 With A Standard Deviation Of ${safeSd} BB/100 Over ${safeHands.toLocaleString('en-US')} Hands, Expected Value Is ${signedBb(evBb)} BB With A 1-Standard-Deviation Swing Of +/-${sdBb.toFixed(0)} BB (95% Confidence Interval: ${solved.ci95LowBb.toFixed(0)} BB To ${signedBb(solved.ci95HighBb)} BB).`,
+    '',
+    '## Live Variance Scenario Output',
+    `- **Probability Of Running Below Zero**: ${solved.probLossPct.toFixed(2)}%`,
+    `- **Minimum Hands For 95% Confidence**: ${solved.minHands95 === null ? 'N/A (Winrate Is Not Positive)' : `${solved.minHands95.toLocaleString('en-US')} Hands`}`,
+    `- **Drop Ever Reached With 50% Chance**: ${drop(solved.drop50BuyIns)}`,
+    `- **Drop Ever Reached With 10% Chance**: ${drop(solved.drop10BuyIns)}`,
+    `- **Drop Ever Reached With 5% Chance**: ${drop(solved.drop5BuyIns)}`,
+    `- **What The Drop Figures Mean**: ${VARIANCE_DROP_NOTE}`,
+    `- ${VARIANCE_MODEL_NOTE}`,
     '',
     '## Format Standard Deviation Benchmarks (BB/100 Hands)',
-    '| Game Format | Typical Std Dev (BB/100) | 95% Confidence Sample (At 5 BB/100) | Typical 100,000-Hand 95% Band |',
-    '| :--- | :--- | :--- | :--- |',
-    '| **NLHE Full Ring (9-Handed)** | 65 BB/100 | 64,923 Hands | +/- 4,030 BB (+/- 40.3 Buy-Ins) |',
-    '| **Live Cash NLHE ($1/$3 - $2/$5)** | 75 BB/100 | 86,436 Hands | +/- 4,650 BB (+/- 46.5 Buy-Ins) |',
-    '| **Online 6-Max NLHE** | 85 BB/100 | 111,025 Hands | +/- 5,270 BB (+/- 52.7 Buy-Ins) |',
-    '| **4-Card Pot-Limit Omaha (PLO4)** | 135 BB/100 | 280,052 Hands | +/- 8,370 BB (+/- 83.7 Buy-Ins) |',
-    '| **5-Card Pot-Limit Omaha (PLO5)** | 165 BB/100 | 418,329 Hands | +/- 10,230 BB (+/- 102.3 Buy-Ins) |',
+    'Every Figure Is Computed From The Standard Deviation And Winrate Shown In Its Row.',
+    '',
+    ...varianceBenchmarkMarkdownTable(),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3213,23 +3226,19 @@ export function renderPokerTaxCalculatorMarkdown() {
 
 export function renderStakingCalculatorMarkdown() {
   const url = 'https://smarter.poker/tools/staking-calculator';
+  // Table rows come from src/lib/poker/tools/staking-calculator.mjs.
   return [
     '# Poker Tournament Staking, Markup & Investor Payout Split Calculator',
     '',
     `> Source: [Poker Staking & Markup Split Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Tournament Staking Markup Represents The Premium Multiplier Applied To A Player\'s Raw Buy-In Cost. The Exact Investor Breakeven ROI Formula Is Required Player ROI = (Markup - 1) * 100%. At 1.15x Markup, The Horse Must Generate At Least +15.0% Pre-Markup ROI For Backers To Break Even.',
+    `Tournament Staking Markup Represents The Premium Multiplier Applied To A Player's Raw Buy-In Cost. The Exact Investor Breakeven ROI Formula Is Required Player ROI = (Markup - 1) * 100%. At 1.15x Markup, The Horse Must Generate At Least +${breakevenRoiPct(1.15).toFixed(1)}% Pre-Markup ROI For Backers To Break Even.`,
     '',
-    '## Staking Markup Breakeven ROI & Investor EV Reference Table ($10,000 Package)',
-    '| Markup Multiplier | Cost Per 1% Share | Required Player ROI To Break Even | Investor EV At +25% True Player ROI |',
-    '| :--- | :--- | :--- | :--- |',
-    '| **1.00x (Face Value / Par)** | $100.00 | 0.0% ROI | +$25.00 Per 1% (+25.0% Investor ROI) |',
-    '| **1.10x (Standard Mid-Major)** | $110.00 | +10.0% ROI | +$15.00 Per 1% (+13.6% Investor ROI) |',
-    '| **1.15x (Proven High-Volume)** | $115.00 | +15.0% ROI | +$10.00 Per 1% (+8.7% Investor ROI) |',
-    '| **1.20x (Soft Live Main Event)** | $120.00 | +20.0% ROI | +$5.00 Per 1% (+4.2% Investor ROI) |',
-    '| **1.25x (Elite Crusher Cap)** | $125.00 | +25.0% ROI | $0.00 Per 1% (0.0% Investor ROI Breakeven) |',
+    `## Staking Markup Breakeven ROI & Investor EV Reference Table ($${MARKDOWN_TABLE_PACKAGE.toLocaleString('en-US')} Package)`,
+    ...stakingMarkdownTable(),
     '',
+    `- ${STAKING_MODEL_NOTE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',

@@ -69,6 +69,12 @@ import { solveLateRegSpot, LATE_REG_MODEL_LINE } from '../poker/tools/late-reg-c
 import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, numberOr as rakeNumberOr, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
 import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, callEquityFraction, solveStraddleSpot, stealLineLabel } from '../poker/tools/straddle-calculator.mjs';
 
+// calculator-audit E1
+import { solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../poker/tools/winrate-confidence-calculator.mjs';
+import { solveStaking } from '../poker/tools/staking-calculator.mjs';
+
 export const getHandMatchupBySlug = getMatchupBySlug;
 
 export function parseCardToken(str) {
@@ -3092,7 +3098,7 @@ export const POKER_FORMULAS_CATALOG = [
     name: 'Brownian Motion Bankroll Risk Of Ruin (RoR)',
     latex: '\\text{RoR} = \\exp\\left(\\frac{-2 \\cdot \\mu \\cdot B}{\\sigma^2}\\right)',
     equation: 'RoR = exp((-2 * Winrate_BB100 * Bankroll_BB) / (StdDev_BB100^2))',
-    example: 'At 5 BB/100 winrate and 85 BB/100 standard deviation, a 2,200 BB (22 buy-in) bankroll yields a 4.7% Risk of Ruin.',
+    example: `At 5 BB/100 winrate and 85 BB/100 standard deviation, a 2,200 BB (22 buy-in) bankroll yields a ${solveBankroll({ wr: 5, sd: 85, bi: 22 }).riskOfRuinPct.toFixed(1)}% Risk of Ruin.`,
     calculatorUrl: 'https://smarter.poker/tools/bankroll-calculator',
   },
   {
@@ -4897,19 +4903,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bankroll_risk_of_ruin': {
-      const winrate = Number(args?.winrate_bb100) || 5;
-      const stdDev = Math.max(Number(args?.std_dev_bb100) || 85, 10);
-      const buyIns = Math.max(Number(args?.buy_ins) || 30, 1);
-      const bankrollBB = buyIns * 100;
-      const variance = stdDev * stdDev;
-      const rorPercent =
-        winrate <= 0
-          ? 100
-          : Number((Math.min(1, Math.exp((-2 * winrate * bankrollBB) / variance)) * 100).toFixed(2));
-      const buyInsFor5PctRor =
-        winrate > 0 ? Math.ceil(((-Math.log(0.05) * variance) / (2 * winrate)) / 100) : null;
-      const buyInsFor1PctRor =
-        winrate > 0 ? Math.ceil(((-Math.log(0.01) * variance) / (2 * winrate)) / 100) : null;
+      // Math: src/lib/poker/tools/bankroll-calculator.mjs. A winrate of 0 is
+      // a real input (risk of ruin 100%), not a request for the default.
+      const solvedBankroll = solveBankroll(args || {});
+      const winrate = solvedBankroll.winrate;
+      const stdDev = solvedBankroll.stdDev;
+      const buyIns = solvedBankroll.buyIns;
+      const bankrollBB = solvedBankroll.bankrollBb;
+      const rorPercent = Number(solvedBankroll.riskOfRuinPct.toFixed(2));
+      const buyInsFor5PctRor = solvedBankroll.buyInsForFivePct;
+      const buyInsFor1PctRor = solvedBankroll.buyInsForOnePct;
 
       return {
         content: [
@@ -5598,28 +5601,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'simulate_poker_variance': {
-      const winrate = Number(args?.winrateBb100 ?? args?.winrate_bb100 ?? 5);
-      const stdDev = Math.max(Number(args?.stdDevBb100 ?? args?.std_dev_bb100 ?? 85), 5);
-      const handsPlayed = Math.max(Number(args?.handsPlayed ?? args?.hands_played ?? 50000), 100);
-      const chunks = handsPlayed / 100;
-      const expectedBb = Number((winrate * chunks).toFixed(2));
-      const sampleStdDevBb = Number((stdDev * Math.sqrt(chunks)).toFixed(2));
-
-      // Standard normal CDF approximation (Abramowitz & Stegun)
-      const zZero = sampleStdDevBb > 0 ? (0 - expectedBb) / sampleStdDevBb : 0;
-      const normCdf = (z) => {
-        const t = 1 / (1 + 0.2316419 * Math.abs(z));
-        const d = 0.3989423 * Math.exp((-z * z) / 2);
-        const p =
-          d *
-          t *
-          (0.3193815 +
-            t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-        return z > 0 ? 1 - p : p;
-      };
-      const probLossPercent = Number((normCdf(zZero) * 100).toFixed(2));
-      const minHands95Confidence =
-        winrate > 0 ? Math.ceil(Math.pow((1.96 * stdDev) / winrate, 2) * 100) : null;
+      // Math: src/lib/poker/tools/variance-calculator.mjs. This tool's own
+      // defaults (5 BB/100 over 50,000 hands) are kept.
+      const solvedVariance = solveVariance({
+        wr: args?.winrateBb100 ?? args?.winrate_bb100 ?? args?.wr ?? 5,
+        sd: args?.stdDevBb100 ?? args?.std_dev_bb100 ?? args?.sd ?? 85,
+        hands: args?.handsPlayed ?? args?.hands_played ?? args?.hands ?? 50000,
+      });
+      const winrate = solvedVariance.winrate;
+      const stdDev = solvedVariance.stdDev;
+      const handsPlayed = solvedVariance.hands;
+      const exactEvBb = solvedVariance.evBb;
+      const exactSdBb = solvedVariance.sdBb;
+      const expectedBb = Number(exactEvBb.toFixed(2));
+      const sampleStdDevBb = Number(exactSdBb.toFixed(2));
+      const probLossPercent = Number(solvedVariance.probLossPct.toFixed(2));
+      const minHands95Confidence = solvedVariance.minHands95;
 
       return {
         content: [
@@ -5635,16 +5632,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 sample_std_dev_bb: sampleStdDevBb,
                 confidence_intervals_bb: {
                   ci_68_percent: [
-                    Number((expectedBb - sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + sampleStdDevBb).toFixed(1)),
+                    Number((exactEvBb - exactSdBb).toFixed(1)),
+                    Number((exactEvBb + exactSdBb).toFixed(1)),
                   ],
                   ci_95_percent: [
-                    Number((expectedBb - 1.96 * sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + 1.96 * sampleStdDevBb).toFixed(1)),
+                    Number(solvedVariance.ci95LowBb.toFixed(1)),
+                    Number(solvedVariance.ci95HighBb.toFixed(1)),
                   ],
                   ci_99_7_percent: [
-                    Number((expectedBb - 3 * sampleStdDevBb).toFixed(1)),
-                    Number((expectedBb + 3 * sampleStdDevBb).toFixed(1)),
+                    Number((exactEvBb - 3 * exactSdBb).toFixed(1)),
+                    Number((exactEvBb + 3 * exactSdBb).toFixed(1)),
                   ],
                 },
                 probability_of_loss_percent: probLossPercent,
@@ -5889,46 +5886,31 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_staking_markup_split': {
-      const packageBuyIns = Math.max(
-        100,
-        Number(args?.package_buyins_dollars ?? args?.packageBuyinsDollars ?? args?.package ?? 10000) || 10000
-      );
-      const markup = Math.max(
-        1.0,
-        Math.min(2.0, Number(args?.markup ?? 1.15) || 1.15)
-      );
-      const actionSoldPct = Math.max(
-        1,
-        Math.min(100, Number(args?.action_sold_percent ?? args?.actionSoldPercent ?? args?.sold ?? 50) || 50)
-      );
-      const investorSharePct = Math.max(
-        0.5,
-        Math.min(100, Number(args?.investor_share_percent ?? args?.investorSharePercent ?? args?.share ?? 10) || 10)
-      );
-      const grossCashes = Math.max(
-        0,
-        Number(args?.gross_cashes_dollars ?? args?.grossCashesDollars ?? args?.cashes ?? 24000) || 0
-      );
-      const estPlayerRoiPct = Number(args?.estimated_player_roi_percent ?? args?.roi ?? 25) || 25;
+      // Math: src/lib/poker/tools/staking-calculator.mjs. An estimated ROI of
+      // 0 percent and gross cashes of $0 are real inputs and are kept.
+      const solvedStaking = solveStaking(args || {});
+      const money = (n) => Number(n.toFixed(2));
+      const packageBuyIns = solvedStaking.packageDollars;
+      const markup = solvedStaking.markup;
+      const actionSoldPct = solvedStaking.soldPct;
+      const investorSharePct = solvedStaking.sharePct;
+      const grossCashes = solvedStaking.cashes;
+      const estPlayerRoiPct = solvedStaking.roiPct;
 
-      const packageTotalValueAtMarkup = Number((packageBuyIns * markup).toFixed(2));
-      const pricePerOnePercentAtPar = Number((packageBuyIns * 0.01).toFixed(2));
-      const pricePerOnePercentAtMarkup = Number((pricePerOnePercentAtPar * markup).toFixed(2));
-      const investorShareCost = Number((packageBuyIns * (investorSharePct / 100) * markup).toFixed(2));
-      const totalActionSoldCollected = Number((packageBuyIns * (actionSoldPct / 100) * markup).toFixed(2));
-      const markupPremiumCollected = Number((packageBuyIns * (actionSoldPct / 100) * (markup - 1)).toFixed(2));
-      const breakevenRoiPercent = Number(((markup - 1) * 100).toFixed(2));
+      const packageTotalValueAtMarkup = money(solvedStaking.packageValueAtMarkup);
+      const pricePerOnePercentAtPar = money(solvedStaking.costPerOnePctAtPar);
+      const pricePerOnePercentAtMarkup = money(solvedStaking.costPerOnePctAtMarkup);
+      const investorShareCost = money(solvedStaking.investorShareCost);
+      const totalActionSoldCollected = money(solvedStaking.totalSoldActionCollected);
+      const markupPremiumCollected = money(solvedStaking.markupPremiumCollected);
+      const breakevenRoiPercent = money(solvedStaking.breakevenRoiPct);
 
-      const investorGrossPayout = Number((grossCashes * (investorSharePct / 100)).toFixed(2));
-      const investorNetProfit = Number((investorGrossPayout - investorShareCost).toFixed(2));
-      const allInvestorsGrossPayout = Number((grossCashes * (actionSoldPct / 100)).toFixed(2));
-      const horseRetainedCashes = Number((grossCashes * ((100 - actionSoldPct) / 100)).toFixed(2));
-      const horseTotalNetProfit = Number(
-        (horseRetainedCashes + totalActionSoldCollected - packageBuyIns).toFixed(2)
-      );
-
-      const expectedGrossReturn = packageBuyIns * (1 + estPlayerRoiPct / 100) * (investorSharePct / 100);
-      const investorExpectedEvDollars = Number((expectedGrossReturn - investorShareCost).toFixed(2));
+      const investorGrossPayout = money(solvedStaking.singleInvestorPayout);
+      const investorNetProfit = money(solvedStaking.singleInvestorNetProfit);
+      const allInvestorsGrossPayout = money(solvedStaking.totalPayoutToAllInvestors);
+      const horseRetainedCashes = money(solvedStaking.playerRetainedCashes);
+      const horseTotalNetProfit = money(solvedStaking.playerTotalNetProfit);
+      const investorExpectedEvDollars = money(solvedStaking.investorExpectedNetEv);
 
       return {
         content: [
@@ -5947,6 +5929,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 investor_share_percent: investorSharePct,
                 investor_share_cost_dollars: investorShareCost,
                 breakeven_player_roi_required_percent: breakevenRoiPercent,
+                estimated_player_roi_percent: estPlayerRoiPct,
                 investor_expected_ev_at_target_roi_dollars: investorExpectedEvDollars,
                 settlement_breakdown: {
                   gross_cashes_dollars: grossCashes,
@@ -7135,25 +7118,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_winrate_confidence_interval': {
-      const observedWr = Number(args?.observed_winrate_bb100 ?? args?.winrate_bb100 ?? 5);
-      const stdDevBb100 = Math.max(10, Number(args?.std_dev_bb100 ?? 85));
-      const handsSample = Math.max(500, Number(args?.hands_sample ?? args?.hands ?? 50000));
-      const chunks100 = handsSample / 100;
-      const standardErrorBb100 = Number((stdDevBb100 / Math.sqrt(chunks100)).toFixed(2));
-
-      const ci70Low = Number((observedWr - 1.04 * standardErrorBb100).toFixed(2));
-      const ci70High = Number((observedWr + 1.04 * standardErrorBb100).toFixed(2));
-      const ci95Low = Number((observedWr - 1.96 * standardErrorBb100).toFixed(2));
-      const ci95High = Number((observedWr + 1.96 * standardErrorBb100).toFixed(2));
-      const ci99Low = Number((observedWr - 2.58 * standardErrorBb100).toFixed(2));
-      const ci99High = Number((observedWr + 2.58 * standardErrorBb100).toFixed(2));
-
-      const zScoreZero = standardErrorBb100 > 0 ? -observedWr / standardErrorBb100 : 0;
-      const t = 1 / (1 + 0.2316419 * Math.abs(zScoreZero));
-      const d = 0.3989423 * Math.exp((-zScoreZero * zScoreZero) / 2);
-      const pTail = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-      const probTrueLoserPct = Number(((zScoreZero > 0 ? 1 - pTail : pTail) * 100).toFixed(2));
-      const handsRequiredFor95ConfidenceWinner = observedWr > 0 ? Math.round(Math.pow((1.96 * stdDevBb100) / observedWr, 2) * 100) : null;
+      // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs. Bounds
+      // come from the unrounded standard error with z = 1.036 / 1.96 / 2.576,
+      // the same as the page.
+      const solvedConfidence = solveWinrateConfidence({
+        mode: 'bb100',
+        wr: args?.observed_winrate_bb100 ?? args?.winrate_bb100 ?? args?.wr ?? 5,
+        sd: args?.std_dev_bb100 ?? args?.sd ?? 85,
+        hands: args?.hands_sample ?? args?.hands ?? 50000,
+      });
+      const round2 = (n) => Number(n.toFixed(2));
+      const observedWr = solvedConfidence.winrate;
+      const stdDevBb100 = solvedConfidence.stdDev;
+      const handsSample = solvedConfidence.hands;
+      const standardErrorBb100 = round2(solvedConfidence.standardError);
+      const ci70Low = round2(solvedConfidence.ci70.low);
+      const ci70High = round2(solvedConfidence.ci70.high);
+      const ci95Low = round2(solvedConfidence.ci95.low);
+      const ci95High = round2(solvedConfidence.ci95.high);
+      const ci99Low = round2(solvedConfidence.ci99.low);
+      const ci99High = round2(solvedConfidence.ci99.high);
+      const probTrueLoserPct = round2(solvedConfidence.probTrueLosingPct);
+      const handsRequiredFor95ConfidenceWinner = solvedConfidence.handsToExcludeZero;
 
       return {
         content: [

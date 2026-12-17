@@ -36,6 +36,12 @@ import { solveLateRegSpot } from '../../../src/lib/poker/tools/late-reg-calculat
 import { formatRakeDollars, formatRakeNumber, solveRakeSpot } from '../../../src/lib/poker/tools/rake-calculator.mjs';
 import { formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot } from '../../../src/lib/poker/tools/straddle-calculator.mjs';
 
+// calculator-audit E1
+import { solveBankroll } from '../../../src/lib/poker/tools/bankroll-calculator.mjs';
+import { solveVariance } from '../../../src/lib/poker/tools/variance-calculator.mjs';
+import { solveWinrateConfidence } from '../../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
+import { solveStaking } from '../../../src/lib/poker/tools/staking-calculator.mjs';
+
 export const STREAMER_BOT_COMMANDS = [
   {
     command: '!odds',
@@ -432,9 +438,11 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'winrate') {
+    // Buy-in figure from src/lib/poker/tools/bankroll-calculator.mjs.
+    const winrateExample = solveBankroll({ wr: 5, sd: 85 });
     return {
       command: '!winrate',
-      text: `[Smarter.Poker Bankroll Math] At 5 BB/100 Win Rate (85 BB/100 StdDev), A 5% Risk-Of-Ruin Requires ~22 Buy-Ins | Simulate Your Variance Free: https://smarter.poker/tools/poker-winrate-calculator`,
+      text: `[Smarter.Poker Bankroll Math] At ${winrateExample.winrate} BB/100 Win Rate (${winrateExample.stdDev} BB/100 StdDev), A 5% Risk-Of-Ruin Requires ${winrateExample.buyInsForFivePct} Buy-Ins | Simulate Your Variance Free: https://smarter.poker/tools/poker-winrate-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-winrate-calculator',
     };
   }
@@ -537,23 +545,23 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/-?\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n));
-    const wr = nums && nums.length >= 1 ? nums[0] : 5;
-    const sd = nums && nums.length >= 2 ? Math.max(nums[1], 10) : 85;
-    const hands = nums && nums.length >= 3 ? Math.max(nums[2], 1000) : 100000;
-    const chunks = hands / 100;
-    const evBb = Math.round(wr * chunks);
-    const sampleSd = sd * Math.sqrt(chunks);
-    const low95 = Math.round(evBb - 1.96 * sampleSd);
-    const high95 = Math.round(evBb + 1.96 * sampleSd);
-    const z = sampleSd > 0 ? -evBb / sampleSd : 0;
-    const t = 1 / (1 + 0.2316419 * Math.abs(z));
-    const d = 0.3989423 * Math.exp((-z * z) / 2);
-    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-    const lossPct = ((z > 0 ? 1 - p : p) * 100).toFixed(1);
+    // Math: src/lib/poker/tools/variance-calculator.mjs.
+    const solvedVariance = solveVariance({
+      wr: nums && nums.length >= 1 ? nums[0] : 5,
+      sd: nums && nums.length >= 2 ? nums[1] : 85,
+      hands: nums && nums.length >= 3 ? nums[2] : 100000,
+    });
+    const wr = solvedVariance.winrate;
+    const sd = solvedVariance.stdDev;
+    const hands = solvedVariance.hands;
+    const evBb = Math.round(solvedVariance.evBb);
+    const low95 = Math.round(solvedVariance.ci95LowBb);
+    const high95 = Math.round(solvedVariance.ci95HighBb);
+    const lossPct = solvedVariance.probLossPct.toFixed(1);
 
     return {
       command: '!variance',
-      text: `[Smarter.Poker Variance] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: EV = +${evBb} BB | 95% CI = [${low95} BB, +${high95} BB] | Loss Prob = ${lossPct}% | Simulator: https://smarter.poker/tools/variance-calculator`,
+      text: `[Smarter.Poker Variance] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: EV = ${evBb >= 0 ? '+' : ''}${evBb} BB | 95% CI = [${low95} BB, ${high95 >= 0 ? '+' : ''}${high95} BB] | Loss Prob = ${lossPct}% | Simulator: https://smarter.poker/tools/variance-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/variance-calculator',
     };
   }
@@ -607,11 +615,17 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const pkg = nums && nums.length >= 1 ? Math.round(nums[0]) : 5000;
-    const markup = nums && nums.length >= 2 ? Number(nums[1].toFixed(2)) : 1.15;
-    const pct = nums && nums.length >= 3 ? Math.min(100, nums[2]) : 10;
-    const cost = Math.round(pkg * (pct / 100) * markup);
-    const breakevenRoi = ((markup - 1) * 100).toFixed(1);
+    // Math: src/lib/poker/tools/staking-calculator.mjs.
+    const solvedStake = solveStaking({
+      package: nums && nums.length >= 1 ? Math.round(nums[0]) : 5000,
+      markup: nums && nums.length >= 2 ? Number(nums[1].toFixed(2)) : 1.15,
+      share: nums && nums.length >= 3 ? nums[2] : 10,
+    });
+    const pkg = solvedStake.packageDollars;
+    const markup = solvedStake.markup;
+    const pct = solvedStake.sharePct;
+    const cost = Math.round(solvedStake.investorShareCost);
+    const breakevenRoi = solvedStake.breakevenRoiPct.toFixed(1);
     return {
       command: '!stake',
       text: `[Smarter.Poker Staking] $${pkg.toLocaleString()} Package @ ${markup}x Markup: ${pct}% Share = $${cost.toLocaleString()} | Investor Breakeven ROI = +${breakevenRoi}% | Split Calculator: https://smarter.poker/tools/staking-calculator`,
@@ -830,7 +844,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       mdf: 'MDF (Minimum Defense Frequency) = Pot / (Pot + Bet) | Half-Pot Bet = 66.7% MDF, Pot-Sized Bet = 50.0% MDF',
       spr: 'SPR (Stack-To-Pot Ratio) = Effective Stack / Pot | 2-Street Geometric Bet % = ((sqrt(1 + 2*SPR) - 1) / 2) * 100',
       ev: 'Expected Value (EV) = (%Win * $Won) - (%Lose * $Lost) | Required Fold Equity = Risk / (Risk + Reward)',
-      kelly: 'Bankroll Risk Of Ruin (RoR) = exp(-2 * Winrate * Bankroll / Variance) | 5% RoR @ 5 BB/100 & 85 SD = ~22 Buy-Ins',
+      kelly: `Bankroll Risk Of Ruin (RoR) = exp(-2 * Winrate * Bankroll / Variance) | 5% RoR @ 5 BB/100 & 85 SD = ${solveBankroll({ wr: 5, sd: 85 }).buyInsForFivePct} Buy-Ins`,
       potodds: 'Required Calling Equity (%) = Call / (Pot + Bet + Call) | 50% Pot Bet = 25.0% Equity, 100% Pot Bet = 33.3% Equity',
     };
     const fText = formulas[cleanQ] || formulas.mdf;
@@ -915,16 +929,23 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/-?\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n));
-    const wr = nums && nums.length >= 1 ? nums[0] : 5;
-    const sd = nums && nums.length >= 2 ? Math.max(10, nums[1]) : 85;
-    const hands = nums && nums.length >= 3 ? Math.max(1000, Math.round(nums[2])) : 50000;
-    const se = sd / Math.sqrt(hands / 100);
-    const low95 = (wr - 1.96 * se).toFixed(2);
-    const high95 = (wr + 1.96 * se).toFixed(2);
+    // Math: src/lib/poker/tools/winrate-confidence-calculator.mjs.
+    const solvedConfidence = solveWinrateConfidence({
+      mode: 'bb100',
+      wr: nums && nums.length >= 1 ? nums[0] : 5,
+      sd: nums && nums.length >= 2 ? nums[1] : 85,
+      hands: nums && nums.length >= 3 ? nums[2] : 50000,
+    });
+    const wr = solvedConfidence.winrate;
+    const sd = solvedConfidence.stdDev;
+    const hands = solvedConfidence.hands;
+    const se = solvedConfidence.standardError;
+    const low95 = solvedConfidence.ci95.low.toFixed(2);
+    const high95 = solvedConfidence.ci95.high.toFixed(2);
 
     return {
       command: '!confidence',
-      text: `[Smarter.Poker Winrate CI] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: 95% Confidence = [${low95}, +${high95} BB/100] (SE ${se.toFixed(2)}) | Tool: https://smarter.poker/tools/winrate-confidence-calculator`,
+      text: `[Smarter.Poker Winrate CI] ${wr} BB/100 (${sd} SD) Over ${hands.toLocaleString()} Hands: 95% Confidence = [${low95}, ${solvedConfidence.ci95.high >= 0 ? '+' : ''}${high95} BB/100] (SE ${se.toFixed(2)}) | Tool: https://smarter.poker/tools/winrate-confidence-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/winrate-confidence-calculator',
     };
   }

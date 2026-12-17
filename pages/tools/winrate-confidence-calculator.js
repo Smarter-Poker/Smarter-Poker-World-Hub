@@ -24,17 +24,16 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 
-// Abramowitz & Stegun normal CDF approximation
-function normalCdf(z) {
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const d = 0.3989422804014327 * Math.exp((-z * z) / 2);
-  const prob =
-    d *
-    t *
-    (0.31938153 +
-      t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-  return z > 0 ? 1 - prob : prob;
-}
+import {
+  MARGIN_TABLE_NLH_SD,
+  MARGIN_TABLE_PLO_SD,
+  TARGET_MARGIN_BB100,
+  WINRATE_CONFIDENCE_MODEL_NOTE,
+  handsForTargetMarginNlh,
+  margin95Bb100,
+  marginTableRows,
+  solveWinrateConfidence,
+} from '../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
 
 const CONFIDENCE_PRESETS = [
   {
@@ -75,38 +74,10 @@ const CONFIDENCE_PRESETS = [
   },
 ];
 
-const SAMPLE_BENCHMARK_TABLE = [
-  {
-    sampleSize: '10,000 Hands (Approx 333 Live Hours)',
-    nlhMargin95: '+/- 16.7 BB/100',
-    ploMargin95: '+/- 25.5 BB/100',
-    reliability: 'High Noise: A True +6 BB/100 Winner Can Easily Run At -4 BB/100',
-  },
-  {
-    sampleSize: '25,000 Hands (Approx 833 Live Hours)',
-    nlhMargin95: '+/- 10.5 BB/100',
-    ploMargin95: '+/- 16.1 BB/100',
-    reliability: 'Directional Signal For Strong Live Crushers (+10 BB/100)',
-  },
-  {
-    sampleSize: '50,000 Hands (200 Online Hours / 1,667 Live Hours)',
-    nlhMargin95: '+/- 7.5 BB/100',
-    ploMargin95: '+/- 11.4 BB/100',
-    reliability: 'Proves Positive Expectation (>95% Confidence) For +7.5 BB/100 NLH Winners',
-  },
-  {
-    sampleSize: '100,000 Hands (400 Online Hours)',
-    nlhMargin95: '+/- 5.3 BB/100',
-    ploMargin95: '+/- 8.1 BB/100',
-    reliability: 'Standard Online Benchmark For Separating +5 BB/100 Regs From Breakeven',
-  },
-  {
-    sampleSize: '694,000 Hands (Full Career NLH Proof)',
-    nlhMargin95: '+/- 2.0 BB/100',
-    ploMargin95: '+/- 3.1 BB/100',
-    reliability: 'Exact Sample Required To Lock NLH True Winrate Within +/- 2.0 BB/100 At 95% Confidence',
-  },
-];
+// Margin rows are computed by the confidence module. Nothing is typed in.
+const SAMPLE_BENCHMARK_TABLE = marginTableRows();
+const TARGET_HANDS_NLH = handsForTargetMarginNlh();
+const LIVE_YEAR_MARGIN = margin95Bb100(90, 30000).toFixed(1);
 
 const WINRATE_CONF_FAQS = [
   {
@@ -117,12 +88,12 @@ const WINRATE_CONF_FAQS = [
   {
     question: 'Why Do Live Cash Game Players Need Hundreds Of Hours To Prove Their True Hourly Winrate?',
     answer:
-      'Live Cash Tables Deal Roughly 27 To 32 Hands Per Hour. A Full Year Of 1,000 Live Hours Equals Only 30,000 Hands, Where A Standard Deviation Of 90 BB/100 Still Produces A 95% Margin Of Error Of +/- 10.2 BB/100.',
+      `Live Cash Tables Deal Roughly 27 To 32 Hands Per Hour. A Full Year Of 1,000 Live Hours At 30 Hands Per Hour Equals Only 30,000 Hands, Where A Standard Deviation Of 90 BB/100 Still Produces A 95% Margin Of Error Of +/- ${LIVE_YEAR_MARGIN} BB/100.`,
   },
   {
     question: 'How Many Hands Are Needed To Prove Your Winrate Within +/- 2 BB/100?',
     answer:
-      'Using The Formula N_100 = (1.96 * SD / 2.0)^2, A Standard 6-Max NLH Grinder With An 85 BB/100 Standard Deviation Needs Exactly 6,943 Blocks Of 100 Hands (694,300 Total Hands) To Pin Down Their True Winrate Within +/- 2.0 BB/100 At 95% Confidence.',
+      `Using The Formula N_100 = (1.96 * SD / ${TARGET_MARGIN_BB100.toFixed(1)})^2, A Standard 6-Max NLH Grinder With An ${MARGIN_TABLE_NLH_SD} BB/100 Standard Deviation Needs About ${Math.round(TARGET_HANDS_NLH / 100).toLocaleString('en-US')} Blocks Of 100 Hands (${TARGET_HANDS_NLH.toLocaleString('en-US')} Total Hands) To Pin Down Their True Winrate Within +/- ${TARGET_MARGIN_BB100.toFixed(1)} BB/100 At 95% Confidence.`,
   },
 ];
 
@@ -146,14 +117,17 @@ export default function WinrateConfidenceCalculatorPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [router]);
 
+  // Restores go through the module's own parser so a shared wr=0 stays 0.
+  // `winrate` is accepted as an alias of `wr`.
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
     if (q.mode === 'bb100' || q.mode === 'hourly') setUnitMode(q.mode);
-    if (q.wr !== undefined) setObservedWinrate(Number(q.wr) || 5.5);
-    if (q.sd !== undefined) setStdDev(Math.max(5, Number(q.sd) || 85));
-    if (q.hands !== undefined) setSampleHands(Math.max(100, Number(q.hands) || 50000));
-    if (q.hph !== undefined) setHandsPerHour(Math.max(15, Number(q.hph) || 250));
+    const wrParam = q.wr ?? q.winrate;
+    if (wrParam !== undefined) setObservedWinrate(solveWinrateConfidence({ wr: wrParam }).winrate);
+    if (q.sd !== undefined) setStdDev(solveWinrateConfidence({ sd: q.sd }).stdDev);
+    if (q.hands !== undefined) setSampleHands(solveWinrateConfidence({ hands: q.hands }).hands);
+    if (q.hph !== undefined) setHandsPerHour(solveWinrateConfidence({ hph: q.hph }).handsPerHour);
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -190,51 +164,52 @@ export default function WinrateConfidenceCalculatorPage() {
   };
 
   const metrics = useMemo(() => {
-    const safeWr = Number(observedWinrate) || 0;
-    const safeSd = Math.max(5, Number(stdDev) || 85);
-    const safeHands = Math.max(100, Math.round(Number(sampleHands) || 50000));
-    const safeHph = Math.max(15, Math.round(Number(handsPerHour) || 250));
-    const hoursPlayed = safeHands / safeHph;
+    // All math lives in src/lib/poker/tools/winrate-confidence-calculator.mjs.
+    const solved = solveWinrateConfidence({
+      mode: unitMode,
+      // A cleared winrate field means zero, as it always has on this page.
+      wr: observedWinrate === '' ? 0 : observedWinrate,
+      sd: stdDev,
+      hands: sampleHands,
+      hph: handsPerHour,
+    });
+    const count = (n) => (n === null ? null : n.toLocaleString('en-US'));
 
-    const nUnits = unitMode === 'bb100' ? safeHands / 100 : Math.max(1, hoursPlayed);
-    const standardError = safeSd / Math.sqrt(nUnits);
-
-    const ci70Low = safeWr - 1.036 * standardError;
-    const ci70High = safeWr + 1.036 * standardError;
-    const ci95Low = safeWr - 1.96 * standardError;
-    const ci95High = safeWr + 1.96 * standardError;
-    const ci99Low = safeWr - 2.576 * standardError;
-    const ci99High = safeWr + 2.576 * standardError;
-
-    // Probability true winrate < 0 given observed mean and SE
-    const zZero = (0 - safeWr) / Math.max(0.0001, standardError);
-    const probTrueLosingPct = normalCdf(zZero) * 100;
-
-    // Hands required to lock winrate within +/- 2.0 bb/100 at 95% confidence
-    const sdBb100 = unitMode === 'bb100' ? safeSd : 85;
-    const requiredBlocksForPlusMinus2 = Math.pow((1.96 * sdBb100) / 2.0, 2);
-    const requiredHandsPlusMinus2 = Math.round(requiredBlocksForPlusMinus2 * 100);
-    const requiredHoursPlusMinus2 = Math.round(requiredHandsPlusMinus2 / safeHph);
-
-    const unitLabel = unitMode === 'bb100' ? 'BB/100' : '$/Hr';
+    // BB/100 mode: sample for a +/- 2 BB/100 margin from the SD entered.
+    // Hourly mode: the SD is in dollars, so the card reports the sample at
+    // which zero leaves the 95% interval at the observed hourly rate instead.
+    const sampleCard =
+      solved.mode === 'bb100'
+        ? {
+            title: `Sample For A 95% Margin Of +/- ${TARGET_MARGIN_BB100} BB/100`,
+            primary: `${count(solved.handsForTargetMargin)} Hands`,
+            secondary: `Approx ${count(solved.hoursForTargetMargin)} Hours At ${solved.handsPerHour} Hands/Hr, From Your ${solved.stdDev} BB/100 SD`,
+          }
+        : {
+            title: 'Sample For The 95% Interval To Exclude Zero',
+            primary: solved.hoursToExcludeZero === null ? 'N/A (Winrate Is Not Positive)' : `${count(solved.hoursToExcludeZero)} Hours`,
+            secondary:
+              solved.hoursToExcludeZero === null
+                ? 'A Non-Positive Observed Winrate Can Never Exclude Zero From Below'
+                : `Approx ${count(solved.handsToExcludeZero)} Hands At ${solved.handsPerHour} Hands/Hr, From Your $${solved.stdDev}/Hr SD`,
+          };
 
     return {
-      safeWr,
-      safeSd,
-      safeHands,
-      safeHph,
-      hoursPlayed: Math.round(hoursPlayed),
-      standardError: standardError.toFixed(2),
-      ci70Low: ci70Low.toFixed(2),
-      ci70High: ci70High.toFixed(2),
-      ci95Low: ci95Low.toFixed(2),
-      ci95High: ci95High.toFixed(2),
-      ci99Low: ci99Low.toFixed(2),
-      ci99High: ci99High.toFixed(2),
-      probTrueLosingPct: probTrueLosingPct.toFixed(1),
-      requiredHandsPlusMinus2,
-      requiredHoursPlusMinus2,
-      unitLabel,
+      safeWr: solved.winrate,
+      safeSd: solved.stdDev,
+      safeHands: solved.hands,
+      safeHph: solved.handsPerHour,
+      hoursPlayed: Math.round(solved.hours),
+      standardError: solved.standardError.toFixed(2),
+      ci70Low: solved.ci70.low.toFixed(2),
+      ci70High: solved.ci70.high.toFixed(2),
+      ci95Low: solved.ci95.low.toFixed(2),
+      ci95High: solved.ci95.high.toFixed(2),
+      ci99Low: solved.ci99.low.toFixed(2),
+      ci99High: solved.ci99.high.toFixed(2),
+      probTrueLosingPct: solved.probTrueLosingPct.toFixed(1),
+      sampleCard,
+      unitLabel: solved.unitLabel,
     };
   }, [unitMode, observedWinrate, stdDev, sampleHands, handsPerHour]);
 
@@ -319,7 +294,7 @@ export default function WinrateConfidenceCalculatorPage() {
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Because Texas Holdem Carries An Average Standard Deviation Of <strong>85 To 100 BB/100</strong> (And Pot-Limit Omaha <strong>125 To 145 BB/100</strong>), Even A <strong>50,000-Hand Sample</strong> Still Has A 95% Confidence Margin Of <strong>+/- 7.5 BB/100</strong>. Use This Solver To Compute Your Exact 70%, 95%, And 99% Winrate Bounds.
+          <strong>Direct Answer:</strong> Because Texas Holdem Carries An Average Standard Deviation Of <strong>85 To 100 BB/100</strong> (And Pot-Limit Omaha <strong>125 To 145 BB/100</strong>), Even A <strong>50,000-Hand Sample</strong> Still Has A 95% Confidence Margin Of <strong>+/- {margin95Bb100(MARGIN_TABLE_NLH_SD, 50000).toFixed(1)} BB/100</strong> At An {MARGIN_TABLE_NLH_SD} BB/100 Standard Deviation. Use This Calculator To Compute Your 70%, 95%, And 99% Winrate Bounds.
         </p>
 
         <CalculatorShareAndPresets
@@ -506,16 +481,19 @@ export default function WinrateConfidenceCalculatorPage() {
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Sample To Prove +/- 2 BB/100
+                {metrics.sampleCard.title}
               </div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {metrics.requiredHandsPlusMinus2.toLocaleString('en-US')} Hands
+                {metrics.sampleCard.primary}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Approx {metrics.requiredHoursPlusMinus2.toLocaleString('en-US')} Hours At {metrics.safeHph} Hands/Hr
+                {metrics.sampleCard.secondary}
               </div>
             </div>
           </div>
+          <p style={{ margin: '16px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+            {WINRATE_CONFIDENCE_MODEL_NOTE}
+          </p>
         </section>
 
         <div style={{ marginBottom: 32 }}>
@@ -543,7 +521,7 @@ export default function WinrateConfidenceCalculatorPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Comparison Of 95% Confidence Margins Between NLH (85 BB/100 SD) And PLO4 (130 BB/100 SD)
+                Comparison Of 95% Confidence Margins Between NLH ({MARGIN_TABLE_NLH_SD} BB/100 SD) And PLO4 ({MARGIN_TABLE_PLO_SD} BB/100 SD), Computed As 1.96 x SD / Square Root Of (Hands / 100)
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
@@ -557,8 +535,8 @@ export default function WinrateConfidenceCalculatorPage() {
                 {SAMPLE_BENCHMARK_TABLE.map((row) => (
                   <tr key={row.sampleSize} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.sampleSize}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.nlhMargin95}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.ploMargin95}</td>
+                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>+/- {row.nlhMargin95.toFixed(1)} BB/100</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>+/- {row.ploMargin95.toFixed(1)} BB/100</td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.reliability}</td>
                   </tr>
                 ))}
