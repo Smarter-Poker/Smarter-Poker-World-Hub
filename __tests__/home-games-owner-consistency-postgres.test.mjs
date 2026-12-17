@@ -196,7 +196,21 @@ test('pending public membership preserves authoritative owner integrity on Postg
     query("UPDATE social_pages SET is_public=true");
     assert.equal(listing(pending).listed,false,'unrelated group sync cannot publish a paused listing');
     assert.deepEqual(directory(stranger),{});
-    assert.equal(listing(pending,{...request,revision:paused.revision}).listed,true);
+    const resumed=listing(pending,{...request,revision:paused.revision});
+    assert.equal(resumed.listed,true);
+    const atmosphere={...request,revision:resumed.revision,amenities:['pets','tvs','byob','dealer_choice','competitive','shuffler','experienced','social','mixed']};
+    assert.throws(()=>listing(pending,atmosphere),/INVALID_AMENITY/);
+    const installAtmosphere=()=>execFileSync(tool('psql'),[...args,'-f',join(root,'supabase/migrations/20261217020520_home_game_atmosphere.sql')],{stdio:'pipe'});
+    installAtmosphere();
+    assert.throws(installAtmosphere,/hg_listing changed/);
+    assert.throws(()=>listing(pending,{...atmosphere,amenities:['invite']}),/CONFLICTING_INVITE/);
+    assert.throws(()=>listing(owner,atmosphere),/OWNER_REQUIRED/);
+    assert.throws(()=>listing(pending,{...atmosphere,amenities:['address']}),/INVALID_AMENITY/);
+    const result=listing(pending,atmosphere);
+    assert.deepEqual(result.amenities,[...atmosphere.amenities].sort());
+    const invite=listing(pending,{...atmosphere,revision:result.revision,accepting:false,amenities:['invite']});
+    assert.deepEqual(invite.amenities,['invite']);
+    assert.equal(invite.accepting,false);
 
     assert.equal(query('SELECT count(*) FROM home_host_text_permissions'),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }

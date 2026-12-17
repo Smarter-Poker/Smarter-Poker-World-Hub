@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const sql = readFileSync('supabase/migrations/20261217021200_trivia_pvp_blind_planner.sql', 'utf8');
+const sql = readFileSync('supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql', 'utf8');
 const body = (name) => {
     const start = sql.indexOf('FUNCTION public.' + name + '(');
     assert.ok(start >= 0);

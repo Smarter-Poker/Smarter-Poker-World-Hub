@@ -90,6 +90,10 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
       CREATE TABLE push_subscriptions(user_id uuid,is_active boolean,last_receipt_at timestamptz);
       CREATE TABLE hg_game_seat_rules(game_id uuid,paused boolean);`);
     apply(join(root,'supabase/migrations/20261217001000_home_game_roster.sql'));
+    query(`ALTER TABLE commander_home_games ADD COLUMN game_type text, ADD COLUMN stakes text, ADD COLUMN format text;
+      ALTER TABLE commander_home_rsvps ADD COLUMN flaked boolean, ADD COLUMN responded_at timestamptz DEFAULT now();
+      CREATE TABLE notification_preferences(user_id uuid, mute_all boolean,push_enabled boolean);`);
+    apply(join(root,'supabase/migrations/20261217021000_home_game_smart_fill.sql'));
     const controls=(who,mode,options)=>JSON.parse(caller(who,`SELECT hg_alert_control('${group}','${mode}',${options?"'"+JSON.stringify(options)+"'":'null'})`));
     const count=(kind,who=pending)=>Number(query(`SELECT count(*) FROM notifications WHERE data->>'alert_kind'='${kind}' AND user_id='${who}'`));
     const send=(audience,table='null',request=crypto.randomUUID(),text='Bring Snacks')=>`SELECT hg_target_announcement('${group}','${event}','${audience}',${table},'${text}',true,'${request}')`;
@@ -259,5 +263,69 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     query(`UPDATE commander_home_seat_reservations SET status='released' WHERE seat_event_id='${second}'`);
     assert.equal(count('available'),before+1,'standby members receive the automatic seat release once');
     assert.equal(Object.keys(allowed()).length,1);
+    const smart=(who,action,data={})=>JSON.parse(caller(who,`SELECT hg_smart_fill('${group}','${action}','${JSON.stringify(data)}')`));
+    const profile=smart(pending,'profile');
+    const options={invites:true,short_notice:true,earliest:'18:00',latest:'02:00',games:['NLHE'],formats:['cash'],stakes:['1/2'],
+      vote:profile.dates[3],miles:10,max_miles:20};
+    const save=extra=>smart(pending,'save',{...any,standby:false,preferences:{...options,...extra}});
+    assert.equal(profile.dates.length,14);
+    assert.throws(()=>smart(stranger,'mine'),/Membership required/);
+    assert.throws(()=>smart(pending,'best'),/Staff only/);
+    assert.throws(()=>smart(pending,'review',{member:member.id,event:second,state:'excused'}),/Staff only/);
+    assert.throws(()=>caller(owner,'SELECT * FROM hg_match_choices'),/permission denied/);
+    assert.throws(()=>save({max_miles:-1}),/check constraint/);
+    assert.equal(save({}).preferences.vote,profile.dates[3]);
+    assert.deepEqual(smart(pending,'profile').preferences.games,['nlhe']);
+    assert.equal(smart(owner,'best',{time:'00:30'}).dates[0].votes,1);
+    assert.equal(smart(owner,'best',{time:'05:00'}).dates[0].available,0);
+    assert.equal(smart(owner,'best',{time:'19:00',game:'PLO'}).dates[0].available,0);
+    assert.throws(()=>save({vacation:profile.dates[4]}),/Invalid preferences/);
+    const night=crypto.randomUUID(), table=crypto.randomUUID();
+    query(`INSERT INTO commander_home_games(id,group_id,host_id,status,scheduled_date,start_time,game_type,format,stakes)
+      VALUES ('${night}','${group}','${owner}','scheduled','${profile.dates[3]}','20:00','nlhe','cash','1/2');
+      INSERT INTO commander_home_game_tables VALUES ('${table}','${night}',1,8,'open_for_rsvp');
+      INSERT INTO push_subscriptions VALUES ('${pending}',true,now());`);
+    const ask={game:night,push:true,limit:4,message:'Open seats'};
+    const matched=()=>smart(owner,'preview',ask);
+    assert.throws(()=>smart(pending,'preview',ask),/Staff only/);
+    assert.equal(matched().players.length,1);
+    for (const mismatch of [{games:['plo']},{formats:['tournament']},{stakes:['2/5']},{max_miles:2},
+        {invites:false,vote:null},{vacation:profile.dates[4],vote:null}]) {
+      save(mismatch); assert.equal(matched().players.length,0);
+    }
+    save({});
+    const beforeSend=matched();
+    assert.equal(beforeSend.devices,1);
+    const confirmation={...ask,revision:beforeSend.revision,request:crypto.randomUUID()};
+    assert.throws(()=>smart(owner,'send',{...confirmation,message:'Edited'}),/Preview changed/);
+    controls(pending,'player',{muted:[],frequency:'off',zone:'UTC'});
+    assert.equal(matched().devices,0);
+    assert.throws(()=>smart(owner,'send',confirmation),/Preview changed/);
+    controls(pending,'player',{muted:[],frequency:'all',zone:'UTC'});
+    assert.equal(smart(owner,'send',confirmation).total,1);
+    assert.equal(smart(owner,'send',confirmation).total,1);
+    assert.equal(matched().players.length,0,'new request cannot duplicate a recent invitation');
+    const eligibleNow=()=>JSON.parse(query(`SET ROLE service_role;
+       SELECT hg_alert_dispatch(ARRAY(SELECT id FROM notifications WHERE data->>'audience'='smart'))`));
+    assert.equal(Object.keys(eligibleNow()).length,1);
+    save({vacation:profile.dates[5],vote:null});
+    assert.equal(Object.keys(eligibleNow()).length,0,'vacation stops queued invitations');
+    assert.equal(smart(owner,'health').alerts,1);
+    smart(owner,'deadline',{minutes:10080});
+    query(`INSERT INTO commander_home_rsvps(game_id,user_id,response) VALUES ('${night}','${pending}','yes');
+      SET request.jwt.claim.sub='${pending}'; UPDATE commander_home_rsvps SET response='no' WHERE game_id='${night}'`);
+    const state=()=>smart(pending,'mine').history.find(row=>row.event===night).state;
+    assert.equal(state(),'late');
+    smart(owner,'deadline',{minutes:null});
+    assert.equal(state(),'late','deadline is captured at cancellation');
+    smart(owner,'review',{member:member.id,event:night,state:'excused'});
+    assert.equal(state(),'excused');
+    query(`UPDATE commander_home_rsvps SET flaked=true WHERE game_id='${night}'`);
+    assert.equal(query(`SELECT flaked FROM commander_home_rsvps WHERE game_id='${night}'`),'f');
+    query(`UPDATE commander_home_games SET status='completed' WHERE id='${night}'`);
+    smart(owner,'review',{member:member.id,event:night,state:'present'});
+    assert.equal(state(),'present');
+    query(`UPDATE commander_home_members SET status='declined' WHERE user_id='${pending}'`);
+    assert.equal(query("SELECT count(*) FROM hg_match_choices"),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

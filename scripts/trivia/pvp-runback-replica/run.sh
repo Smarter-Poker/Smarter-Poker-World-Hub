@@ -43,8 +43,8 @@ started=1
 db=("$bin/psql" -XqAt -U postgres -d pvp_series -h "$work" -p 54896 -v ON_ERROR_STOP=1)
 node "$suite/extract.mjs" >"$work/predecessors.sql"
 "${db[@]}" -f "$suite/fixture.sql" -f "$work/predecessors.sql" -f supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql -f "$migration" \
-    -f supabase/migrations/20261217021000_trivia_pvp_blind_solver.sql \
-    -f supabase/migrations/20261217021200_trivia_pvp_blind_planner.sql -f "$suite/assertions.sql"
+    -f supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql \
+    -f supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql -f "$suite/assertions.sql"
 # Two real connections accept the same invite at once. Both receive the
 # same bound match, exactly two distinct holds and zero open public tickets.
 clients=()

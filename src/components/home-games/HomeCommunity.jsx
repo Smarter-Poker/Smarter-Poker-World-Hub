@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
@@ -5,7 +6,8 @@ import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedu
 import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
-const titles = {planner:'Plan And Chat',post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
+const GameDesk=dynamic(()=>import('./GameDesk'),{ssr:false});
+const titles = {tools:'Game Night Tools',photos:'Photos',planner:'Plan And Chat',post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
@@ -13,10 +15,10 @@ const confirmations = {
 };
 
 export default function HomeCommunity({groupId,userId,manage=false}) {
-  return groupId && userId ? <Community key={groupId+userId} {...{groupId,manage}} /> : null;
+  return groupId && userId ? <Community key={groupId+userId} {...{groupId,userId,manage}} /> : null;
 }
 
-function Community({groupId,manage}) {
+function Community({groupId,userId,manage}) {
   const [data,setData]=useState(null);
   const [focusGame,focus]=useState(null);
   const [tab,setTab]=useState(manage?'people':'schedule');
@@ -121,6 +123,12 @@ function Community({groupId,manage}) {
     {data && <fieldset disabled={busy} aria-busy={busy}>
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+      {tab==='tools' && <GameDesk groupId={groupId} userId={userId}/>}
+      {tab==='photos' && <>
+        {!data.posts.some(p=>p.photo)&&<p>No Photos In Recent Posts</p>}
+        {data.posts.filter(p=>p.photo).map(p=><article key={p.id}><img loading="lazy" src={p.photo} alt={'Game Night · '+p.author}/><p>{p.author} · {p.content}</p></article>)}
+        {!data.private&&<button type="button" onClick={()=>setTab('post')}>Share A Photo</button>}
+      </>}
       {tab==='planner' && <HomePlanner groupId={groupId} initialGame={focusGame}/>}
       {tab==='schedule' && <>
         <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>

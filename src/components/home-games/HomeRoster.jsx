@@ -1,3 +1,4 @@
+import { NightPlanning, MyAttendance } from './HomeSmartFill';
 import {homeGameUrl} from '../../lib/home-games/urls.js';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -54,7 +55,7 @@ function GuestImport({people, onImport}) {
   </details>;
 }
 
-function PlayerDetails({person,people,run}) {
+function PlayerDetails({person,people,run,groupId}) {
   const [tags,setTags]=useState(person.tags.join(', '));
   const [note,setNote]=useState(person.note);
   const [regular,setRegular]=useState(Boolean(person.regular));
@@ -76,6 +77,7 @@ function PlayerDetails({person,people,run}) {
     <small>{person.games} Games Attended{person.latest ? ' · Last Played '+new Date(person.latest).toLocaleDateString() : ''}</small>
     {!person.guest && <small>{person.standby?'Standby On':'Standby Off'} · {person.tonight?'Tonight · ':''}
       {person.days.length ? person.days.map(n=>weekdays[n]).join(', ') : 'No Weekly Availability'}</small>}
+    {!person.guest && <MyAttendance groupId={groupId} memberId={person.id}/>}
     <label>Host Tags (Comma Separated)<input value={tags} onChange={e=>setTags(e.target.value)} maxLength={510}/></label>
     <label>Private Staff Notes<textarea rows={2} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label>
     <button type="button" aria-pressed={regular} onClick={()=>setRegular(!regular)}>Regular Player<span>{regular?'Yes':'No'}</span></button>
@@ -142,6 +144,7 @@ function Roster({groupId}) {
     <summary>Player Roster And Imports</summary>
     <fieldset className={styles.panel} disabled={busy}>
       {list && <>
+        <NightPlanning groupId={groupId}/>
         <GuestImport people={people} onImport={names=>run('import',{people:names})}/>
         <small>{people.length} Players · {people.filter(p=>p.claimant).length} Claim Requests · {list.zone}</small>
         <button type="button" aria-pressed={claims} onClick={()=>{setClaims(!claims);setSelected('');}}>Claim Requests Only<span>{claims?'On':'Off'}</span></button>
@@ -152,7 +155,7 @@ function Roster({groupId}) {
             {filtered.map(p=><option key={p.id} value={p.id}>{p.claimant?'Claim · ':''}{p.name} · {p.guest?'Guest':p.regular?'Regular':'Member'} · {p.id.slice(-6)}</option>)}
           </select>
         </label>
-        {person && <PlayerDetails key={person.id} person={person} people={people} run={run}/>}
+        {person && <PlayerDetails groupId={groupId} key={person.id} person={person} people={people} run={run}/>}
       </>}
       <button type="button" onClick={()=>{setSelected('');run('list');}}>Refresh Roster</button>
       {(busy || notice) && <p role="status">{busy?'Updating Roster...':notice}</p>}

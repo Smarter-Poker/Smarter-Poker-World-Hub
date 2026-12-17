@@ -112,3 +112,26 @@ test('tag and standby audiences keep an exact request identity and cannot broade
     assert.equal(calls[3].p_data.push,false);
     assert.equal(calls[3].p_action,'send');
 });
+
+test('Smart Fill requires a reviewed roster and replays the same operation on unknown outcomes', async () => {
+    const {sendAnnouncement} = await import('../src/components/home-games/sendAnnouncement.mjs');
+    const requests=[];
+    const attempt={};
+    const draft={token:'test',groupId:CLUB,gameId:PLAYER,push:true,audience:'smart',message:'Open seats',limit:8,
+        client:{rpc:async(name,args)=>{
+            assert.equal(name,'hg_smart_fill');
+            requests.push(args);
+            if (requests.length===1) throw new Error('timeout');
+            if (requests.length===3) return {error:{message:'Preview changed'}};
+            return {data:{success:true,total:1,members_notified:1,followers_notified:0}};
+        }}};
+    await assert.rejects(sendAnnouncement(draft,attempt),/audience/);
+    draft.revision='reviewed';
+    await assert.rejects(sendAnnouncement({...draft,limit:51},attempt),/audience/);
+    await assert.rejects(sendAnnouncement(draft,attempt),/unconfirmed/);
+    assert.equal((await sendAnnouncement(draft,attempt)).total,1);
+    assert.deepEqual(requests[0],requests[1]);
+    assert.equal(requests[0].p_input.revision,'reviewed');
+    await assert.rejects(sendAnnouncement({...draft,revision:'another'},attempt),e=>e.code==='STALE_PREVIEW');
+    assert.notEqual(requests[2].p_input.request,requests[0].p_input.request);
+});

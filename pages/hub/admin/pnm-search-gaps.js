@@ -55,12 +55,13 @@ export default function PnmSearchGapsAdmin() {
       window.removeEventListener('storage', hide);
     };
   }, []);
-  async function report() {
+  async function report(resolve=null) {
+    if (resolve && !window.confirm('Mark This Report Resolved After Follow-Up?')) return;
     showOperations(null);
     const token = readLocalAccessToken();
     if (!token) return;
     try {
-      const response = await fetch('/api/admin/pnm-search-gaps?home=1', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const response = await fetch('/api/admin/pnm-search-gaps?home=1', { ...(resolve?{method:'POST',body:JSON.stringify({resolve})}:{}), headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, cache: 'no-store' });
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (!document.hidden && token === readLocalAccessToken()) showOperations(data.home);
@@ -137,12 +138,20 @@ export default function PnmSearchGapsAdmin() {
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Poker Near Me Search Gaps</h1>
           {state.status === 200 && <section>
-            <button type="button" onClick={report}>Home Game Operations</button>
+            <button type="button" onClick={()=>report()}>Home Game Operations</button>
             <div role="status">{operations?.error ? 'Report Unavailable' : operations && Object.entries({
+              created:'Groups Created In 30 Days',onboarded:'Active Groups With A Game And Another Member',tables:'Running Tables',
+              failedPush:'Failed Push Jobs In Seven Days',possibleDuplicates:'Possible Duplicate Name And City Sets',support:'Unresolved Support Reports',
               games:'Active Groups',hosts:'Owners',memberships:'Approved Memberships',pending:'Pending Requests',
               reservations:'Reserved Seats',live:'Running Now',today:'Events Today',inactive:'Quiet For 45 Days',
               invites:'One-Time Invitations In 30 Days',accepted:'Redeemed From Those Invitations',reports:'Pending Reports'
             }).map(([key,label])=><p key={key}>{label} · {operations[key]}</p>)}</div>
+            {operations?.cases?.map(t=><details key={t.id} style={{overflowWrap:'anywhere',padding:'10px 0'}}>
+              <summary>{t.topic} · {new Date(t.created_at).toLocaleString()}</summary>
+              <p>Group · {t.group_id}</p><p>Membership · {t.member_id}</p>
+              <button type="button" onClick={()=>report(t.id)}>Mark Resolved</button>
+            </details>)}
+            {operations?.topics?.map(t=><p key={t.topic}>{t.topic} · {t.open_count}</p>)}
           </section>}
           <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Searches That Found Nothing, Most Repeated First. City And State Only, Never A Player.</p>
           <div role="group" aria-label="Report Window" style={{ display: 'flex', gap: 8, marginTop: 16 }}>

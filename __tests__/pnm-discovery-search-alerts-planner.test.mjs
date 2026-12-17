@@ -208,7 +208,7 @@ test('global search runs daily tournaments, live catalog rows and zero-result re
 
 test('home operations are admin scoped and invitations require an explicit action', () => {
   const api = read('pages/api/admin/pnm-search-gaps.js');
-  assert.match(api, /await authorize[^]*?return;[^]*?adm\.rpc\('hg_plan_ops'\)/);
+  assert.match(api, /await authorize[^]*?return;[^]*?adm\.rpc\('hg_desk_ops'\)/);
   assert.match(api, /withAdminSecondFactor\(handler/);
   assert.match(api, /private, no-store/);
   const join = read('pages/hub/commander/home-games/join.js');
@@ -239,4 +239,14 @@ test('hydrated invite history and repeated planner renders preserve privacy and 
   const planner=read('src/components/home-games/HomePlanner.jsx');
   assert.ok(planner.includes("<Arrival key={'arrival:'+game}"));
   assert.ok(planner.includes("<GameNotes key={'discussion:'+game}"));
+});
+
+test('night mode is reachable from the host and member views and reuses the authoritative actions',()=>{
+  const group=read('src/components/home-games/HomeCommunity.jsx');
+  const staff=read('pages/hub/commander/home-games/[id]/manage.js');
+  const desk=read('src/components/home-games/GameDesk.jsx');
+  assert.ok(staff.includes("activeTab==='night' && isGroupStaff && <GameDesk manage"));
+  assert.ok(group.includes("tab==='tools' && <GameDesk"));
+  for(const action of ['hg_game_desk','<HomeGameLineup','<HomeAnnouncement','<HomePlanner','cancel_home_game','/api/commander/home-games/events/','visibilitychange'])assert.ok(desk.includes(action));
+  assert.ok(read('pages/hub/commander/home-games/join.js').includes("p_action:'referral_code'"));
 });

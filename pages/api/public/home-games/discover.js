@@ -453,7 +453,8 @@ export default async function handler(req, res) {
       const listing = page?.home_listing;
       const age = Date.now() - Date.parse(listing?.confirmed_at);
       const current = age >= 0 && age < 7 * 86400000;
-      const amenities = ['parking', 'food', 'drinks', 'accessible', 'smoke_free', 'dealer', 'beginners']
+      const amenities = ['parking', 'food', 'drinks', 'accessible', 'smoke_free', 'dealer', 'beginners',
+        'byob', 'pets', 'shuffler', 'tvs', 'social', 'competitive', 'experienced', 'dealer_choice', 'mixed', 'invite']
         .filter(name => Array.isArray(listing?.amenities) && listing.amenities.includes(name));
       // ── Distance calc
       // F33 (privacy): prior code computed distance from REAL lat/lng and
@@ -520,7 +521,7 @@ export default async function handler(req, res) {
         page_verified: page?.is_verified === true,
         amenities,
         host_confirmed: current,
-        new_players_welcome: current && listing?.accepting === true,
+        new_players_welcome: current && listing?.accepting === true && !amenities.includes('invite'),
         requires_approval: g.requires_approval !== false,
         member_count: g.member_count || 0,
         games_hosted: g.games_hosted || 0,
