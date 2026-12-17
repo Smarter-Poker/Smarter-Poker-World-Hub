@@ -9,6 +9,7 @@ import test from 'node:test';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const schema = join(root, 'supabase/migrations/20261217154053_home_game_setup_drafts_schema.sql');
 const migration = join(root, 'supabase/migrations/20261217154054_home_game_setup_drafts.sql');
 const a = '11111111-1111-4111-8111-111111111111';
 const b = '22222222-2222-4222-8222-222222222222';
@@ -41,7 +42,7 @@ test('setup drafts are private to their owner, sanitized and capped on PostgreSQ
       CREATE SCHEMA auth; CREATE SCHEMA extensions; CREATE SCHEMA smarter_private; GRANT USAGE ON SCHEMA public TO authenticated,anon;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       CREATE TABLE auth.users(id uuid PRIMARY KEY); INSERT INTO auth.users VALUES('${a}'),('${b}');`);
-    execFileSync(tool('psql'), [...args,'-f',migration], { stdio:['ignore','pipe','pipe'] });
+    for (const file of [schema, migration]) execFileSync(tool('psql'), [...args,'-f',file], { stdio:['ignore','pipe','pipe'] });
 
     const own = `https://x.supabase.co/storage/v1/object/public/media/social-pages/${a}/logo.png`;
     const theirs = `https://x.supabase.co/storage/v1/object/public/media/social-pages/${b}/logo.png`;

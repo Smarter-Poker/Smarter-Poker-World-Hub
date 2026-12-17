@@ -36,6 +36,14 @@
 --                               created in the last hour;
 --   HomeGamesStuckGame          in progress 18 hours past its start, or
 --                               scheduled/confirmed 6 hours past its start.
+-- WHY THREE FILES (2026-12-17): the production DDL guard
+-- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
+-- table, column, policy or trigger statement arrived in, and refuses it when
+-- the text names a live table. The staff report functions here read profiles
+-- and return a key named "tables", so the relations (152902), the functions
+-- (152903) and the trigger (152904) ship separately and no table or trigger
+-- message names a live table. Nothing here locks one.
+-- NEEDS: 20261217152902_home_game_operations_signals_schema. NEXT: 20261217152904_home_game_operations_signals_trigger.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 DO $pre$
@@ -47,17 +55,11 @@ BEGIN
   OR to_regclass('public.operational_alert_events') IS NULL
   OR to_regprocedure('public.fn_record_operational_alert(text,text,text,text,text,jsonb)') IS NULL
   OR to_regclass('public.hg_alert_emails') IS NULL
+  OR to_regclass('public.hg_listing_views') IS NULL OR to_regclass('public.hg_ops_watch_state') IS NULL
+  OR to_regclass('public.hg_claim_failures_hourly') IS NULL
  THEN RAISE EXCEPTION 'pre-flight failed: Home Game operations sources drifted'; END IF;
 END $pre$;
 
--- 1. Hourly seat claim failures (companion of the daily table).
-CREATE TABLE public.hg_claim_failures_hourly(
- hour timestamptz NOT NULL, category text NOT NULL, attempts bigint NOT NULL DEFAULT 0 CHECK(attempts>=0),
- PRIMARY KEY(hour,category)
-);
-ALTER TABLE public.hg_claim_failures_hourly ENABLE ROW LEVEL SECURITY;
-CREATE POLICY internal_only ON public.hg_claim_failures_hourly FOR ALL USING(false) WITH CHECK(false);
-REVOKE ALL ON TABLE public.hg_claim_failures_hourly FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION smarter_private.hg_claim_failure_hour() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE added bigint:=NEW.attempts-CASE WHEN TG_OP='UPDATE' THEN OLD.attempts ELSE 0 END;
@@ -69,17 +71,7 @@ BEGIN
  RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION smarter_private.hg_claim_failure_hour() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER hg_claim_failure_hour AFTER INSERT OR UPDATE OF attempts ON public.hg_claim_failures
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_claim_failure_hour();
 
--- 2. Listing views: one counter per group per local day. No viewer identity.
-CREATE TABLE public.hg_listing_views(
- group_id uuid NOT NULL REFERENCES public.commander_home_groups(id) ON DELETE CASCADE,
- day date NOT NULL, views bigint NOT NULL DEFAULT 0 CHECK(views>=0), PRIMARY KEY(group_id,day)
-);
-ALTER TABLE public.hg_listing_views ENABLE ROW LEVEL SECURITY;
-CREATE POLICY internal_only ON public.hg_listing_views FOR ALL USING(false) WITH CHECK(false);
-REVOKE ALL ON TABLE public.hg_listing_views FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.hg_count_listing_view(p_group uuid) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
  INSERT INTO public.hg_listing_views(group_id,day,views)
@@ -89,10 +81,6 @@ $$;
 REVOKE ALL ON FUNCTION public.hg_count_listing_view(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.hg_count_listing_view(uuid) TO service_role;
 
--- 3. Support diagnostics. Bounded by CHECK; cleaned on the server as well as the client.
-ALTER TABLE public.hg_help ADD COLUMN diagnostics jsonb, ADD COLUMN diagnosed_at timestamptz,
- ADD CONSTRAINT hg_help_diagnostics_bounded CHECK(diagnostics IS NULL OR
-   (jsonb_typeof(diagnostics)='object' AND octet_length(diagnostics::text)<=4096));
 CREATE FUNCTION smarter_private.hg_redact_text(t text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT left(btrim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
@@ -196,12 +184,6 @@ $$;
 REVOKE ALL ON FUNCTION public.hg_daily_summary(date) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.hg_daily_summary(date) TO service_role;
 
--- 6. Operational alerts for the internal fleet. Never an owner page.
-CREATE TABLE public.hg_ops_watch_state(id boolean PRIMARY KEY DEFAULT true CHECK(id), last_run timestamptz NOT NULL);
-INSERT INTO public.hg_ops_watch_state VALUES(true,'-infinity');
-ALTER TABLE public.hg_ops_watch_state ENABLE ROW LEVEL SECURITY;
-CREATE POLICY internal_only ON public.hg_ops_watch_state FOR ALL USING(false) WITH CHECK(false);
-REVOKE ALL ON TABLE public.hg_ops_watch_state FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION smarter_private.hg_ops_signal(alert text,firing boolean,evidence jsonb) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$

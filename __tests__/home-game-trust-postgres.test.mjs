@@ -12,7 +12,9 @@ import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 import { listingTextProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
+const schema = join(root, 'supabase/migrations/20261217152913_home_game_trust_safety_schema.sql');
 const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
+const triggers = join(root, 'supabase/migrations/20261217152916_home_game_trust_safety_triggers.sql');
 // The two blocking triggers ship as a later migration, installed once the
 // screens that record acceptance are live; until then the same statements live
 // here so the rules are proven now.
@@ -169,7 +171,9 @@ test('Home Games trust, safety and leaving cleanly on PostgreSQL 17', async () =
     assert.throws(() => query(`DELETE FROM auth.users WHERE id='${LATE}'`), /violates foreign key constraint/);
     query(`DELETE FROM commander_home_groups WHERE id='${id(999)}'`);
 
+    apply(schema);
     apply(migration);
+    apply(triggers);
     apply(deletion);
     // Installed in production only after the screens that record acceptance are live.
     apply(enforcement);
@@ -226,10 +230,10 @@ test('Home Games trust, safety and leaving cleanly on PostgreSQL 17', async () =
     }
     query(`INSERT INTO commander_home_groups(id,name,owner_id,is_private) VALUES('${id(250)}','Room Eleven','${HOST2}',false)`);
     assert.throws(() => requestSeat(PLAYER, id(250)), /RATE_LIMITED[\s\S]*join/, 'the eleventh request in a day is refused');
-    assert.equal(count(`smarter_private.hg_trust_events WHERE kind='join' AND actor='${PLAYER}'`), 10);
-    query(`UPDATE smarter_private.hg_trust_events SET at=at-interval '25 hours' WHERE actor='${PLAYER}'`);
+    assert.equal(count(`public.hg_trust_events WHERE kind='join' AND actor='${PLAYER}'`), 10);
+    query(`UPDATE public.hg_trust_events SET at=at-interval '25 hours' WHERE actor='${PLAYER}'`);
     requestSeat(PLAYER, id(250));
-    assert.equal(count(`smarter_private.hg_trust_events WHERE kind='join' AND actor='${PLAYER}'`), 1, 'old events are pruned');
+    assert.equal(count(`public.hg_trust_events WHERE kind='join' AND actor='${PLAYER}'`), 1, 'old events are pruned');
 
     // ── 4. Reports ──
     const report = (who, group, target = 'listing', topic = 'rake', note = 'null') =>

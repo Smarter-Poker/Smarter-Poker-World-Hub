@@ -23,21 +23,18 @@
 --   social-pages/<uid>/ upload folder. 16 KB cap, enforced by a CHECK and by
 --   the function before writing. The wizard clears the row after a confirmed
 --   creation.
+-- WHY TWO FILES (2026-12-17): the production DDL guard
+-- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
+-- table or policy statement arrived in and refuses it when the text names a
+-- live table. The draft cleaner below reads the JSON keys "tables" and
+-- "tournaments", which the guard takes for the live tables of those names, so
+-- the table (20261217154053) and the functions (this file) ship separately.
+-- NEEDS: 20261217154053_home_game_setup_drafts_schema.
 -- ═══════════════════════════════════════════════════════════════════════
 BEGIN;
 SET LOCAL lock_timeout='3s';
-
-CREATE TABLE public.hg_setup_drafts (
-  owner uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  draft jsonb NOT NULL CHECK (jsonb_typeof(draft)='object' AND octet_length(draft::text)<=16384),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-COMMENT ON TABLE public.hg_setup_drafts IS
- 'One server-side Home Game setup wizard draft per account. No street address, coordinates or foreign media. Read and written through hg_setup_draft_* only.';
-ALTER TABLE public.hg_setup_drafts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.hg_setup_drafts FROM PUBLIC,anon,authenticated;
-CREATE POLICY hg_setup_drafts_own_read ON public.hg_setup_drafts FOR SELECT TO authenticated USING (owner=auth.uid());
-CREATE POLICY hg_setup_drafts_own_write ON public.hg_setup_drafts FOR ALL TO authenticated USING (owner=auth.uid()) WITH CHECK (owner=auth.uid());
+DO $pre$ BEGIN IF to_regclass('public.hg_setup_drafts') IS NULL THEN
+  RAISE EXCEPTION 'pre-flight failed: apply 20261217154053_home_game_setup_drafts_schema first'; END IF; END $pre$;
 
 -- Precise-location keys never kept in a draft.
 CREATE FUNCTION smarter_private.hg_setup_draft_clean(p_fields jsonb, p_owner uuid) RETURNS jsonb

@@ -114,7 +114,9 @@ test('Home Game time zone source, operational alerts, journey, diagnostics and d
     }
     query(`UPDATE commander_home_groups SET timezone='UTC' WHERE id='${group}'; UPDATE commander_home_groups SET timezone='America/Chicago' WHERE id='${group}'`);
 
+    apply('20261217152902_home_game_operations_signals_schema.sql');
     apply('20261217152903_home_game_operations_signals.sql');
+    apply('20261217152904_home_game_operations_signals_trigger.sql');
     query(`INSERT INTO commander_home_members(id,group_id,user_id,status,role,joined_at) VALUES
         (gen_random_uuid(),'${group}','${owner}','approved','owner',now()),(gen_random_uuid(),'${group}','${player}','approved','member',now());`);
 

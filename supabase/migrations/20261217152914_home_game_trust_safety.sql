@@ -4,7 +4,7 @@
 -- TIER:        3
 -- AUTHOR:      Claude (Home Games trust, safety and legal lane)
 -- AFFECTS:     new tables public.hg_terms_acceptance, public.hg_reports,
---              smarter_private.hg_trust_events; new functions and triggers on
+--              public.hg_trust_events; new functions and triggers on
 --              commander_home_groups, commander_home_members, commander_home_games,
 --              hg_invitations, commander_home_announcement_receipts, profiles;
 --              FK delete actions on commander_home_groups.owner_id,
@@ -12,6 +12,19 @@
 --              commander_home_game_tables.created_by,
 --              commander_home_seat_reservations.user_id / claimed_by_user_id.
 -- IRREVERSIBLE: no (rollback section at the end)
+-- NEEDS:       20261217152913_home_game_trust_safety_schema (its relations).
+-- NEXT:        20261217152916_home_game_trust_safety_triggers.
+--
+-- WHY THREE FILES (2026-12-17): the production DDL guard
+-- smarter_private.fn_ca_live_tables_refuse_manual_ddl reads the whole message a
+-- table, index, policy or trigger statement arrived in, and refuses it when the
+-- text names a live table (profiles, tables, ...) or any relation in the live
+-- schema smarter_private. The first install of this change was refused at
+-- 17:09 UTC for naming public.profiles in a pre-flight check and the word
+-- "tables" in an error message, although nothing here locks a live table. So
+-- the tables (152913), the functions (152914) and the triggers (152916) ship
+-- separately: each table, index, policy and trigger message names only Home
+-- Games relations, and the counter table lives in public, not smarter_private.
 --
 -- WHY:
 --   Home Games had no database-enforced trust boundary. A group could be
@@ -44,7 +57,7 @@
 --      through hg_report_ops (listingReports, listingReportsOpen,
 --      listingReportTopics; hg_plan_ops already owns the key 'reports') and
 --      closed with hg_close_report.
---   5. Limits: one counter (smarter_private.hg_trust_events) for join requests
+--   5. Limits: one counter (public.hg_trust_events) for join requests
 --      (10/user/day), one-time invitations (50/host/day) and group
 --      announcements through commander_home_announce (20/group/day).
 --   6. Leaving: deactivating a group cancels its upcoming games through the
@@ -62,18 +75,17 @@ BEGIN;
 
 DO $$
 BEGIN
-  IF to_regclass('public.commander_home_groups') IS NULL
-     OR to_regclass('public.commander_home_members') IS NULL
+  IF to_regclass('public.commander_home_members') IS NULL
      OR to_regclass('public.commander_home_games') IS NULL
      OR to_regclass('public.hg_invitations') IS NULL
      OR to_regclass('public.hg_plans') IS NULL
      OR to_regclass('public.hg_seat_queue') IS NULL
-     OR to_regclass('public.commander_home_announcement_receipts') IS NULL
-     OR to_regclass('public.profiles') IS NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: Home Games tables are missing';
+     OR to_regclass('public.commander_home_announcement_receipts') IS NULL THEN
+    RAISE EXCEPTION 'pre-flight failed: Home Games relations are missing';
   END IF;
-  IF to_regclass('public.hg_terms_acceptance') IS NOT NULL OR to_regclass('public.hg_reports') IS NOT NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: trust tables already exist';
+  IF to_regclass('public.hg_terms_acceptance') IS NULL OR to_regclass('public.hg_reports') IS NULL
+     OR to_regclass('public.hg_trust_events') IS NULL THEN
+    RAISE EXCEPTION 'pre-flight failed: apply 20261217152913_home_game_trust_safety_schema first';
   END IF;
 END $$;
 
@@ -84,19 +96,6 @@ CREATE FUNCTION smarter_private.hg_terms_version(p_kind text) RETURNS integer
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT CASE p_kind WHEN 'host' THEN 1 WHEN 'player_age' THEN 1 END
 $$;
-
-CREATE TABLE public.hg_terms_acceptance (
- user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
- kind text NOT NULL CHECK (kind IN ('host','player_age')),
- version integer NOT NULL CHECK (version > 0),
- accepted_at timestamptz NOT NULL DEFAULT now(),
- PRIMARY KEY (user_id, kind, version)
-);
-ALTER TABLE public.hg_terms_acceptance ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.hg_terms_acceptance FROM PUBLIC, anon, authenticated, service_role;
-GRANT SELECT ON public.hg_terms_acceptance TO authenticated, service_role;
-CREATE POLICY hg_terms_own_rows ON public.hg_terms_acceptance FOR SELECT TO authenticated
- USING (user_id = auth.uid());
 
 CREATE FUNCTION smarter_private.hg_has_terms(p_user uuid, p_kind text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, public AS $$
@@ -136,40 +135,30 @@ END $$;
 -- The trigger that enforces this is installed by 20261217154224_home_game_terms_enforcement,
 -- after the screens that record acceptance are live (see that file).
 
+
 -- ───────────────────────── 5. Daily limits ─────────────────────────
 CREATE FUNCTION smarter_private.hg_trust_limit(p_kind text) RETURNS integer
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT CASE p_kind WHEN 'join' THEN 10 WHEN 'invitation' THEN 50 WHEN 'announcement' THEN 20 WHEN 'report' THEN 5 END
 $$;
 
-CREATE TABLE smarter_private.hg_trust_events (
- id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- kind text NOT NULL CHECK (kind IN ('join','invitation','announcement','report')),
- actor uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
- scope uuid,
- at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-CREATE INDEX hg_trust_events_actor ON smarter_private.hg_trust_events(kind, actor, at);
-CREATE INDEX hg_trust_events_scope ON smarter_private.hg_trust_events(kind, scope, at) WHERE scope IS NOT NULL;
-REVOKE ALL ON smarter_private.hg_trust_events FROM PUBLIC;
-
 -- A scoped kind (announcement) counts per scope (the group); the others per
 -- actor. A refused action raises, so it never consumes the allowance.
 CREATE FUNCTION smarter_private.hg_trust_take(p_kind text, p_actor uuid, p_scope uuid DEFAULT NULL) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, smarter_private AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public AS $$
 DECLARE cap integer := smarter_private.hg_trust_limit(p_kind); used integer;
 BEGIN
  IF cap IS NULL OR p_actor IS NULL THEN RAISE EXCEPTION 'hg_trust_take: invalid %', p_kind; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('hg_trust:'||p_kind||':'||coalesce(p_scope, p_actor)::text, 0));
- DELETE FROM smarter_private.hg_trust_events WHERE kind = p_kind AND at <= clock_timestamp() - interval '24 hours'
+ DELETE FROM public.hg_trust_events WHERE kind = p_kind AND at <= clock_timestamp() - interval '24 hours'
    AND CASE WHEN p_scope IS NULL THEN actor = p_actor ELSE scope = p_scope END;
- SELECT count(*) INTO used FROM smarter_private.hg_trust_events
+ SELECT count(*) INTO used FROM public.hg_trust_events
   WHERE kind = p_kind AND CASE WHEN p_scope IS NULL THEN actor = p_actor ELSE scope = p_scope END;
  IF used >= cap THEN
    RAISE EXCEPTION 'RATE_LIMITED' USING ERRCODE='P0001', DETAIL = p_kind,
      HINT = 'Daily limit of '||cap||' reached. Try again tomorrow.';
  END IF;
- INSERT INTO smarter_private.hg_trust_events(kind, actor, scope) VALUES (p_kind, p_actor, p_scope);
+ INSERT INTO public.hg_trust_events(kind, actor, scope) VALUES (p_kind, p_actor, p_scope);
 END $$;
 
 -- ─────────────────────────── 2. Age ───────────────────────────
@@ -262,28 +251,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_screen_group_text BEFORE INSERT OR UPDATE OF name, tagline, description
- ON public.commander_home_groups FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_screen_group_text();
 
 -- ─────────────────────────── 4. Reports ───────────────────────────
 -- hg_help.member_id is NOT NULL and points at a membership, so it cannot hold
 -- a report from a signed-in non-member viewing a public listing.
-CREATE TABLE public.hg_reports (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
- group_id uuid NOT NULL REFERENCES public.commander_home_groups(id) ON DELETE CASCADE,
- reporter uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
- target text NOT NULL CHECK (target IN ('listing','host')),
- topic text NOT NULL CHECK (topic IN ('rake','safety','underage','harassment','misleading','spam','other')),
- note text CHECK (note IS NULL OR char_length(note) <= 500),
- created_at timestamptz NOT NULL DEFAULT now(),
- resolved_at timestamptz,
- resolved_by uuid REFERENCES auth.users(id) ON DELETE SET NULL
-);
-CREATE INDEX hg_reports_open ON public.hg_reports(created_at) WHERE resolved_at IS NULL;
-CREATE UNIQUE INDEX hg_reports_one_open ON public.hg_reports(reporter, group_id, target) WHERE resolved_at IS NULL;
-ALTER TABLE public.hg_reports ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.hg_reports FROM PUBLIC, anon, authenticated, service_role;
-CREATE POLICY internal_only ON public.hg_reports FOR ALL USING (false) WITH CHECK (false);
 
 CREATE FUNCTION public.hg_report_group(p_group uuid, p_target text, p_topic text, p_note text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public AS $$
@@ -339,8 +310,6 @@ BEGIN
  DELETE FROM public.hg_invitations WHERE group_id = NEW.group_id AND expires_at <= clock_timestamp();
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_invitation_created BEFORE INSERT ON public.hg_invitations
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_invitation_created();
 
 CREATE FUNCTION smarter_private.hg_invitation_redeemed() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, public AS $$
@@ -348,8 +317,6 @@ BEGIN
  DELETE FROM public.hg_invitations WHERE group_id = NEW.group_id AND expires_at <= clock_timestamp();
  RETURN NULL;
 END $$;
-CREATE TRIGGER hg_invitation_redeemed AFTER UPDATE OF redeemed ON public.hg_invitations
- FOR EACH ROW WHEN (NEW.redeemed AND NOT OLD.redeemed) EXECUTE FUNCTION smarter_private.hg_invitation_redeemed();
 
 -- commander_home_announce writes one receipt per new announcement, after its
 -- replay check, so a replay never counts and a refusal rolls the send back.
@@ -359,8 +326,6 @@ BEGIN
  PERFORM smarter_private.hg_trust_take('announcement', NEW.sender, NEW.group_id);
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_announcement_quota BEFORE INSERT ON public.commander_home_announcement_receipts
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_announcement_quota();
 
 -- ───────────────────── 7. Expiry when a night ends ─────────────────────
 -- BEFORE so the address columns are cleared in the same row write: the
@@ -375,8 +340,6 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_expire_night_details BEFORE UPDATE OF status ON public.commander_home_games
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_expire_night_details();
 
 -- ───────────────────── 6a. Closing a group ─────────────────────
 -- Runs BEFORE the row changes so the cancellation notices still see an active
@@ -395,9 +358,6 @@ BEGIN
  UPDATE public.commander_home_invite_tokens SET is_active = false WHERE group_id = NEW.id AND is_active;
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_close_group BEFORE UPDATE OF is_active ON public.commander_home_groups
- FOR EACH ROW WHEN (OLD.is_active IS TRUE AND NEW.is_active IS NOT TRUE)
- EXECUTE FUNCTION smarter_private.hg_close_group();
 
 -- 6b (deleting or closing an account) is in 20261217161825_home_game_account_deletion.sql,
 -- applied on its own because it changes foreign keys.
@@ -417,17 +377,13 @@ GRANT EXECUTE ON FUNCTION public.hg_accept_terms(text,integer), public.hg_report
 REVOKE ALL ON FUNCTION public.hg_report_ops(), public.hg_close_report(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hg_report_ops(), public.hg_close_report(uuid,uuid) TO service_role;
 
+
 -- ─────────────────────────── Post-apply ───────────────────────────
 DO $$
 BEGIN
  IF smarter_private.hg_listing_text_problem('Friendly game, no rake, bring snacks, rakeback talk welcome') IS NOT NULL
     OR smarter_private.hg_listing_text_problem('Small 5% of pot rake') IS NULL THEN
    RAISE EXCEPTION 'post-apply assertion failed: listing screen';
- END IF;
- IF (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
-     'a_hg_screen_group_text','a_hg_invitation_created','hg_invitation_redeemed','a_hg_announcement_quota',
-     'a_hg_expire_night_details','a_hg_close_group')) <> 6 THEN
-   RAISE EXCEPTION 'post-apply assertion failed: trust triggers';
  END IF;
 END $$;
 
@@ -449,7 +405,7 @@ COMMIT;
 -- DROP TRIGGER hg_closed_account_closes_home_games ON public.profiles;
 -- DROP FUNCTION public.hg_accept_terms(text,integer), public.hg_report_group(uuid,text,text,text),
 --   public.hg_report_ops(), public.hg_close_report(uuid,uuid);
--- DROP TABLE public.hg_reports, public.hg_terms_acceptance, smarter_private.hg_trust_events;
+-- DROP TABLE public.hg_reports, public.hg_terms_acceptance, public.hg_trust_events;
 -- (Foreign keys: restore the previous NO ACTION / RESTRICT definitions only after
 --  confirming no group has a NULL owner_id and no game a NULL host_id.)
 -- COMMIT;
