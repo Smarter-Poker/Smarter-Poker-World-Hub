@@ -56,6 +56,25 @@ const BUNDLE = 'bundle.json';
 // statically generated guide page worked. Request-time code imports this
 // file; only build-time code reads the bundle.
 const ROUTES = 'routes.json';
+
+// screen-guides.json maps a World Hub screen path to the feature article that
+// explains it, read from each article's first link to that screen. The Help
+// page uses it to offer "help for the screen you were just on".
+const SCREENS = 'screen-guides.json';
+function screenGuides(bundleMap) {
+  const out = {};
+  for (const file of Object.keys(bundleMap).sort()) {
+    const m = /^features\/([^/]+)\/([^/]+)\.md$/.exec(file);
+    if (!m || m[2] === 'README') continue;
+    const text = bundleMap[file];
+    const link = /\]\(https:\/\/smarter\.poker(\/hub\/[^)#?\s]*)[^)]*\)/.exec(text);
+    if (!link) continue;
+    const screen = link[1].replace(/\/$/, '');
+    if (screen.startsWith('/hub/club-arena') || out[screen]) continue;
+    out[screen] = { href: `/guides/features/${m[1]}/${m[2]}`, title: text.split('\n')[0].replace(/^#\s+/, '').trim() };
+  }
+  return out;
+}
 function guideRoutes(bundleMap) {
   return Object.keys(bundleMap).filter((f) => f.endsWith('.md')).sort().map((file) => {
     const parts = file.slice(0, -3).split('/');
@@ -99,9 +118,14 @@ if (args.includes('--check')) {
     console.error('routes.json is stale. Run the sync.');
     process.exit(1);
   }
-  const extra = fs.readdirSync(DEST).filter((name) => ![BUNDLE, ROUTES, 'SOURCE.json', 'tool-guides.json'].includes(name));
+  const screens = JSON.parse(fs.readFileSync(path.join(DEST, SCREENS), 'utf8'));
+  if (JSON.stringify(screens) !== JSON.stringify(screenGuides(bundle))) {
+    console.error('screen-guides.json is stale. Run the sync.');
+    process.exit(1);
+  }
+  const extra = fs.readdirSync(DEST).filter((name) => ![BUNDLE, ROUTES, SCREENS, 'SOURCE.json', 'tool-guides.json'].includes(name));
   if (extra.length) {
-    console.error(`src/content/field-guides must hold only ${BUNDLE}, ${ROUTES}, SOURCE.json and tool-guides.json; found ${extra.join(', ')}`);
+    console.error(`src/content/field-guides must hold only ${BUNDLE}, ${ROUTES}, ${SCREENS}, SOURCE.json and tool-guides.json; found ${extra.join(', ')}`);
     process.exit(1);
   }
   console.log(`guides ok: ${Object.keys(bundle).length} files from ${source.repo}@${source.commit.slice(0, 7)}`);
@@ -120,7 +144,7 @@ if (!from || !commit) {
 // modules (state, corridor and series guides), and its rmSync deleted them.
 // Now it refuses to run if the destination holds anything it did not write,
 // and it removes only the files it owns.
-const OWNED = (rel) => rel.endsWith('.md') || ['bundle.json', 'routes.json', 'SOURCE.json', 'tool-guides.json'].includes(rel);
+const OWNED = (rel) => rel.endsWith('.md') || ['bundle.json', 'routes.json', 'screen-guides.json', 'SOURCE.json', 'tool-guides.json'].includes(rel);
 function allFiles(dir, rel = '') {
   if (!fs.existsSync(dir)) return [];
   const out = [];
@@ -155,6 +179,7 @@ pruneEmpty(DEST);
 fs.writeFileSync(path.join(DEST, BUNDLE), `${JSON.stringify(bundle)}\n`);
 fs.writeFileSync(path.join(DEST, 'tool-guides.json'), `${JSON.stringify(toolGuides(bundle), null, 2)}\n`);
 fs.writeFileSync(path.join(DEST, ROUTES), `${JSON.stringify(guideRoutes(bundle))}\n`);
+fs.writeFileSync(path.join(DEST, SCREENS), `${JSON.stringify(screenGuides(bundle))}\n`);
 fs.writeFileSync(
   path.join(DEST, 'SOURCE.json'),
   `${JSON.stringify({ repo: 'Smarter-Poker/Smarter-Poker', path: 'guides', commit, files: Object.keys(bundle).length, digest: digestBundle(bundle), synced_at: new Date().toISOString().slice(0, 10) }, null, 2)}\n`,

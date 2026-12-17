@@ -1732,6 +1732,9 @@ import './hub-home-no-floating-header-bars.law.test.mjs';
 import './messenger-dom-reconcile-safety.law.test.mjs';
 import './world-hub-phase49-2day-forensic-hardening.law.test.mjs';
 import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
+// 2026-12-17: Help links to the guide for the screen it was opened from.
+// Imported so CHECK 8 runs it on every pull request.
+import './help-links-to-the-guide-for-your-screen.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
 // 2026-12-17: the field guides live on smarter.poker/guides; every guide
 // routes, every internal link resolves, the copy matches its source digest.

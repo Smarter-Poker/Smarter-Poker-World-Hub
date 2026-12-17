@@ -2,7 +2,8 @@
    HELP & SUPPORT PAGE — User assistance and FAQs
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { guideForScreen, takeHelpOrigin } from '../../src/lib/guides/helpContext.mjs';
 import SEOHead from '../../src/components/seo/SEOHead';
 import Link from 'next/link';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
@@ -24,6 +25,19 @@ const C = {
 export default function HelpPage() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [expandedFaq, setExpandedFaq] = useState(null);
+    // The guide for the screen Help was opened from, if one explains it. The
+    // map loads only when there is an origin, so it costs other visits nothing.
+    const [screenGuide, setScreenGuide] = useState(null);
+    useEffect(() => {
+        const origin = takeHelpOrigin();
+        if (!origin) return undefined;
+        let live = true;
+        import('../../src/content/field-guides/screen-guides.json').then((mod) => {
+            const found = guideForScreen(origin, mod.default || mod);
+            if (live && found) setScreenGuide(found);
+        }).catch(() => {});
+        return () => { live = false; };
+    }, []);
 
     const menuConfig = getMenuConfig('help', null, {}, {});
 
@@ -152,6 +166,31 @@ export default function HelpPage() {
                         Find Answers To Common Questions And Get Support
                     </p>
                 </div>
+
+                <section aria-label="Guides" style={{ padding: '20px 20px 0' }}>
+                    {screenGuide && (
+                        <Link href={screenGuide.href} style={{
+                            display: 'block',
+                            textDecoration: 'none',
+                            background: C.card,
+                            border: `1px solid ${C.accent}`,
+                            padding: '14px 16px',
+                            marginBottom: 12,
+                            color: C.text,
+                        }}>
+                            <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: C.accent, marginBottom: 4 }}>
+                                Help For The Screen You Were On
+                            </span>
+                            <span style={{ fontSize: 15, fontWeight: 600 }}>{screenGuide.title}</span>
+                        </Link>
+                    )}
+                    <p style={{ margin: 0, fontSize: 14, color: C.textSec }}>
+                        Step-By-Step Guides For Every Screen, Calculator And Training Game:{' '}
+                        <Link href="/guides" style={{ color: C.accent, fontWeight: 600 }}>Browse All Guides</Link>
+                        {' · '}
+                        <Link href="/guides/topics" style={{ color: C.accent, fontWeight: 600 }}>A To Z Index</Link>
+                    </p>
+                </section>
 
                 <BusinessHubGuide />
 
