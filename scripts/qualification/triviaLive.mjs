@@ -138,6 +138,7 @@ async function playNightly(page, crashes) {
 // Observe only rendered copy and accessibility text, never transport fields or account data.
 function observePlayerLabels() {
     const findings = new Set();
+    const content = new Set();
     const states = new Set();
     const questions = new Set();
     const opponents = new Map();
@@ -154,14 +155,34 @@ function observePlayerLabels() {
             const label = root.querySelector('[data-pvp-opponent-name="playing"]');
             if (label?.getClientRects().length) opponents.set(question, label.innerText.trim());
         }
-        const inspect = (text, source) => {
-            for (const match of text.matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
-                findings.add([state, source, match[0].toLowerCase()].join('/'));
+        const words = text => {
+            const seen = new Map();
+            for (const match of String(text || '').matchAll(/\b(?:humans?|horses?|house\s+players?)\b/gi)) {
+                const word = match[0].toLowerCase().replace(/\s+/g, ' ');
+                seen.set(word, (seen.get(word) || 0) + 1);
             }
+            return seen;
         };
-        inspect(document.body.innerText, 'rendered');
+        const inspect = (text, source) => {
+            for (const word of words(text).keys()) findings.add([state, source, word].join('/'));
+        };
+        // Poker knowledge is not a player label: "Horse racing" as an answer,
+        // a HORSE event or "human professionals" facing Libratus. Only text the
+        // page itself marks as served question content is set aside, counted
+        // word for word, so the same word anywhere else on the page still fails.
+        const served = new Map();
+        for (const el of document.querySelectorAll('[data-question-content="true"]')) {
+            if (!el.getClientRects().length || el.parentElement?.closest('[data-question-content="true"]')) continue;
+            for (const [word, n] of words(el.innerText)) {
+                served.set(word, (served.get(word) || 0) + n);
+                content.add([state, word].join('/'));
+            }
+        }
+        for (const [word, n] of words(document.body.innerText)) {
+            if (n > (served.get(word) || 0)) findings.add([state, 'rendered', word].join('/'));
+        }
         for (const el of document.querySelectorAll('[aria-label],[alt],[title],[placeholder]')) {
-            if (!el.getClientRects().length) continue;
+            if (!el.getClientRects().length || el.closest('[data-question-content="true"]')) continue;
             for (const attr of ['aria-label', 'alt', 'title', 'placeholder']) {
                 inspect(el.getAttribute(attr) || '', attr);
             }
@@ -173,7 +194,7 @@ function observePlayerLabels() {
     window.playedScreenNames = () => [...opponents.values()];
     window.readPlayerLabelProof = () => {
         sample();
-        return { samples, states: [...states], questions: questions.size, findings: [...findings] };
+        return { samples, states: [...states], questions: questions.size, findings: [...findings], questionContent: [...content] };
     };
 }
 

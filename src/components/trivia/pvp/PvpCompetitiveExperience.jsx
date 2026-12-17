@@ -2560,6 +2560,7 @@ export default function PvpCompetitiveExperience({
                             <QuestionShow race={race} index={questionIndex} total={questions.length} />
                             <p
                                 className="trivia-pvp-question"
+                                data-question-content="true"
                                 data-copy-protected="true"
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
                             >
@@ -2567,6 +2568,7 @@ export default function PvpCompetitiveExperience({
                             </p>
                             <div
                                 className="trivia-pvp-options"
+                                data-question-content="true"
                                 role="group"
                                 aria-label={`Question ${currentQuestion.position || questionIndex + 1} Answers`}
                                 style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
