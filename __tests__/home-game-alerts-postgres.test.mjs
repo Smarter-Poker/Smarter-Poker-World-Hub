@@ -556,6 +556,14 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.equal(finish(change,mail[0].claim,'re_1'),'t');
     assert.equal(finish(change,mail[0].claim,'re_1'),'f');
     assert.equal(query(`SELECT status||'/'||provider_id FROM hg_alert_emails WHERE notification_id='${change}'`),'sent/re_1');
+    // 20261217155054: the host's delivery report counts the email, so a player
+    // reached by email is not shown as unconfirmed. The migration edits the
+    // installed function in place and refuses a drifted definition.
+    apply(join(root,'supabase/migrations/20261217155054_home_game_delivery_report_emails.sql'));
+    const hostOf=query(`SELECT owner_id FROM commander_home_groups WHERE id='${g2}'`);
+    const reportRows=JSON.parse(caller(hostOf,`SELECT hg_alert_control('${g2}','report',null)`));
+    assert.equal(reportRows.reduce((t,r)=>t+Number(r.emailed),0),1,'one emailed update in the report');
+    assert.equal(reportRows.reduce((t,r)=>t+Number(r.email_failed),0),0);
     assert.deepEqual(claim(),[],'a sent alert is never emailed again');
     // Working device: no email. Every device failing recently: email.
     query(`INSERT INTO push_subscriptions(user_id,is_active,last_receipt_at) VALUES ('${p2}',true,now())`);
