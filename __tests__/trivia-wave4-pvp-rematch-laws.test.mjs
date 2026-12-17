@@ -182,11 +182,10 @@ test('Wave 4 PvP Law 3: ZERO SILENT CHARGING — Rematch pre-fills FriendChallen
     assert.match(pvpPage, /rematchDraft=\{rematchDraft\}/);
 });
 
-test('Wave 4 PvP Law 4: Smarter Horse opponents never trigger direct Friend Challenge rematch', () => {
+test('Wave 4 PvP Law 4: a rematch and a higher stake behave the same for every opponent', () => {
     const pvpExp = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
     const pvpPage = read('pages/hub/trivia/pvp.js');
 
-    // Horse opponents are explicitly gated in both PvpCompetitiveExperience and pvp.js.
     assert.match(pvpExp, /isPvpHorseOpponent\(/);
     assert.doesNotMatch(pvpExp, /Play Another Match/);
     assert.match(pvpExp, /if \(!target.higherStake && isValidTriviaUuid\(target.matchId\)\) \{\s*setRematchTarget\(target.matchId\);\s*await loadQuote\(\);\s*return;/);
@@ -194,11 +193,14 @@ test('Wave 4 PvP Law 4: Smarter Horse opponents never trigger direct Friend Chal
     assert.doesNotMatch(pvpExp,/data-pvp-rematch-kind/);
     assert.match(pvpExp,/isHorse: card.isHorse/);
     assert.match(pvpExp,/isHorse: settledIsHorse/);
-    assert.match(pvpExp,/if \(horse\)[\s\S]*?onRequestRematch.*isHorse: true/);
+    // Higher Stake used to open a Friend Challenge against a person and only change
+    // the stake against a horse, which told the player which one they had faced.
+    assert.match(pvpExp, /const openEntry = Boolean\(target\.higherStake \|\| /);
+    assert.match(pvpExp, /if \(openEntry\) \{\s*onRequestRematch\?\.\(\{ openEntry: true, stake: validStake \}\);/);
     assert.match(
         pvpPage,
-        /if\s*\(request\.isHorse\)\s*\{\s*setRematchDraft\(null\);\s*return;\s*\}/,
-        'pvp.js must refuse direct friend rematch draft when request.isHorse is true',
+        /if\s*\(request\.openEntry\)\s*\{\s*setRematchDraft\(null\);\s*return;\s*\}/,
+        'a new entry at a chosen stake never drafts a friend challenge',
     );
 });
 

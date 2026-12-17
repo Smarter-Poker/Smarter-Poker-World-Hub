@@ -201,8 +201,8 @@ export default function PvPPage({ pvpHorsesEnabled = false }) {
         if (validStake) {
             setRematchStake(validStake);
         }
-        // House Player opponents never receive a direct Friend Challenge rematch draft.
-        if (request.isHorse) {
+        // A new entry at a chosen stake never drafts a direct Friend Challenge.
+        if (request.openEntry) {
             setRematchDraft(null);
             return;
         }

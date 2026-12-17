@@ -1898,7 +1898,8 @@ export default function PvpCompetitiveExperience({
             await loadQuote();
             return;
         }
-        const horse = Boolean(target.isHorse || isPvpHorseOpponent(target));
+        // Raising the stake opens a new entry. It behaves the same whoever the last opponent was.
+        const openEntry = Boolean(target.higherStake || target.isHorse || isPvpHorseOpponent(target));
         const requestedStake = Number(target.stake);
         const validStake = Number.isInteger(requestedStake) && requestedStake > 0 ? requestedStake : null;
 
@@ -1919,9 +1920,8 @@ export default function PvpCompetitiveExperience({
             }
         }
 
-        if (horse) {
-            // House Player opponents never trigger a direct Friend Challenge rematch.
-            onRequestRematch?.({ isHorse: true, stake: validStake });
+        if (openEntry) {
+            onRequestRematch?.({ openEntry: true, stake: validStake });
             if (validStake) {
                 setNotice(`Selected ${formatDiamonds(validStake)} Diamond Stake. Review The Server Quote And Join When Ready.`);
             }
@@ -1935,7 +1935,6 @@ export default function PvpCompetitiveExperience({
         const rawMatchId = typeof target.matchId === 'string' ? target.matchId.trim() : '';
         const matchId = isValidTriviaUuid(rawMatchId) ? rawMatchId : null;
         onRequestRematch?.({
-            isHorse: false,
             matchId,
             stake: validStake,
             stakeAmount: validStake,
