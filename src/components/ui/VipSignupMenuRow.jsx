@@ -6,8 +6,9 @@
  * vip'. where they are offered the $1 Monthly VIP for the first month 25 Chips
  * & 500 Diamonds."
  *
- * The row sits above Notifications for everyone who is not a VIP member, and
- * is absent for a member (there is nothing to sign up for). It starts no
+ * The row sits above Notifications for everyone who has not taken the $1
+ * signup, including a member on a free VIP month (vipSignupMenuShown), and
+ * is absent for a Card or Lifetime member. It starts no
  * checkout of its own: it opens the monthly VIP purchase page, which is the one
  * place a card subscription begins, so the price reviewed there is the price
  * Stripe charges.
@@ -66,6 +67,26 @@ export function vipSignupMenuAudience({ userId = null, isVip = false, vipResolve
   if (!storedSessionRead) return 'unknown';
   // A stored session the avatar context has not confirmed yet is still unknown.
   return storedUserId ? 'unknown' : 'visitor';
+}
+
+/**
+ * Is the row on the menu? Everyone who is not a member sees it. A member sees
+ * it too until they have taken the $1 signup (Dan, 2026-12-17: "make sure if
+ * they have never signed up for the $1 vip it is never hidden"): a free VIP
+ * month from phone verification is not a signup. The server says which member
+ * that is: 'intro' (never subscribed by card) or 'verify' (never subscribed,
+ * contact not proven yet). A Lifetime or Card member gets 'regular' and the
+ * row stays off, as does a member whose answer has not landed.
+ *
+ * WHY THIS IS A FUNCTION: the row first shipped as "absent for a member",
+ * which read "has VIP access" as "has signed up". Phone verification grants
+ * access without a signup, so every verified player lost the row, and the
+ * store told them "You Are Already A VIP Member". Access (isVip) and signup
+ * (the server's first-month answer) are two facts; ask the second one.
+ */
+export function vipSignupMenuShown(audience, promptState) {
+  if (audience === 'player' || audience === 'visitor') return true;
+  return audience === 'member' && (promptState === 'intro' || promptState === 'verify');
 }
 
 /** Where the row leads: the monthly purchase page, through sign-in for a visitor. */
@@ -147,9 +168,9 @@ export default function VipSignupMenuRow({ isOpen = true, onClose }) {
   const audience = vipSignupMenuAudience({
     userId, isVip, vipResolved, storedSessionRead: stored.read, storedUserId: stored.userId,
   });
-  const shown = audience === 'player' || audience === 'visitor';
-  const prompt = useVipIntroPrompt(userId, { enabled: Boolean(isOpen) && shown });
-  if (!shown) return null;
+  const asks = audience === 'player' || audience === 'visitor' || audience === 'member';
+  const prompt = useVipIntroPrompt(userId, { enabled: Boolean(isOpen) && asks });
+  if (!vipSignupMenuShown(audience, prompt.state)) return null;
 
   const copy = VIP_SIGNUP_MENU_COPY[prompt.state] || VIP_SIGNUP_MENU_COPY.regular;
   return (
