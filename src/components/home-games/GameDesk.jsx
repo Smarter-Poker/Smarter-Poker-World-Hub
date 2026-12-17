@@ -5,6 +5,7 @@ import HomeTrust from './HomeTrust';
 import HomeGameLineup,{listenToLineup} from './HomeGameLineup';
 import HomeAnnouncement from './HomeAnnouncement';
 import HomePlanner from './HomePlanner';
+import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import styles from './HomeCommunity.module.css';
 
 async function continuity(game,action='read',payload={}) {
@@ -123,10 +124,12 @@ function Members({row,act}){
 function Insights({row}){
   const m=row.metrics, r=row.recent;
   if(!m||!r)return null;
+  const cancelRate=percent(m.cancelled,Number(m.completed)+Number(m.cancelled));
+  const returnRate=percent(r.returning,r.members);
   return <details><summary>Game Health · Last 90 Days</summary>
-    <p>{m.completed} Completed · {m.cancelled} Cancelled · {m.average??'N/A'} Average Check-Ins</p>
+    <p>{m.completed} Completed · {m.cancelled} Cancelled{cancelRate!=null&&' ('+cancelRate+'% Of Games)'} · {m.average??'N/A'} Average Check-Ins</p>
     <p>{m.attendanceByCapacity==null?'Capacity Not Recorded':m.attendanceByCapacity+'% Check-Ins Versus Capacity'} · {m.promoted} Of {m.queue} Waitlist Entries Claimed</p>
-    <p>{r.members} Members · {r.returning} Repeat Players · {r.new} Joined In 30 Days</p>
+    <p>{r.members} Members · {r.returning} Repeat Players{returnRate!=null&&' ('+returnRate+'% Of Members)'} · {r.new} Joined In 30 Days</p>
     <p>Inactive For At Least 30 / 60 / 90 Days · {r.inactive30} / {r.inactive60} / {r.inactive90}</p>
     {[['Game Formats',m.formats],['Start Times',m.times]].map(([title,rows])=>rows?.length>0&&<article key={title}>
       <h3>{title}</h3>{rows.map((t,i)=><p key={i}>{t.game_type||t.start_time||'Unspecified'} · {t.games} Games · {t.players} Average Check-Ins</p>)}
@@ -201,28 +204,63 @@ function Clock({row,game,act}){
   </>;
 }
 
-function Command({row,game,act,draft,groupId}){
+function Command({row,game,act,draft,groupId,seating}){
+  const [now,tick]=useState(Date.now);
+  useEffect(()=>{const t=setInterval(()=>tick(Date.now()),15000);return ()=>clearInterval(t);},[]);
   const c=row.counts;
   const running=game.status==='in_progress';
-  const need=Math.max(0,c.minimum-c.yes);
-  const open=c.max==null?null:Math.max(0,c.max-c.yes);
+  // Phase, outlook and seat math come from one pure module so the label, the
+  // scoreboard and the action order can never disagree.
+  const view=gamePhase({game,counts:c,start:row.start,decision:row.decision,zone:row.zone,now});
+  const need=view.need;
+  // Open Seats is never negative. While the game runs it counts physically
+  // seated players (counts.playing) when that exceeds confirmed RSVPs.
+  const open=view.open;
+  const floorTime=running||view.phase==='doors_open';
+  const secondTable=view.outlook==='second_table'||(running&&c.waiting>0);
+  const lead={background:'#1554bd'};
+  const confirm=!running&&(row.confirmed?
+    <button key="confirm" type="button" onClick={()=>draft('confirmed','Game Is On · '+game.title)}>Review Follow-Up Message</button>:
+    <button key="confirm" type="button" disabled={need>0} onClick={()=>act('commit')}>Confirm Game And Notify Opted-In Members</button>);
+  const invite=!running&&<a key="invite" href="?tab=planner">Invite Players</a>;
+  const fill=!running&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
+  const message=<button key="message" type="button" onClick={()=>draft('members','')}>Message Everyone</button>;
+  const waitlist=<button key="waitlist" type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>;
+  const stream=row.owner&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
+  const toggle=<button key="toggle" type="button" style={floorTime&&!view.atRisk?lead:undefined} onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>;
+  const seats=<button key="seats" type="button" onClick={()=>seating(false)}>Manage Seating</button>;
+  const table=secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;
+  const cancel=!running&&<button key="cancel" type="button" onClick={()=>act('cancel')}>Cancel Game</button>;
+  const reschedule=!running&&row.floor?.canMove&&<details><summary>Delay Or Reschedule This Game</summary>
+    <form key={row.floor.prior} onSubmit={e=>{e.preventDefault();act('reschedule',{...fields(e.currentTarget),prior:row.floor.prior});}}>
+      <label>Date<input type="date" required name="date" defaultValue={game.scheduled_date}/></label>
+      <label>Start Time · {row.zone}<input type="time" required name="time" defaultValue={game.start_time?.slice(0,5)}/></label>
+      <p>Reservations Stay In Place. Review Attendance And Confirm Again After Changing The Time.</p>
+      <button>Change This Occurrence Only</button>
+    </form>
+  </details>;
   return <>
+    <strong>{PHASE_LABELS[view.phase]}{view.outlook&&' · '+(view.outlook==='needs_players'?need+' More Needed':OUTLOOK_LABELS[view.outlook])}</strong>
     <Clock row={row} game={game} act={act}/>
     <p>{game.game_type?.toUpperCase()} · {game.stakes}</p>
     <div className={styles.scoreboard}>
-      {[[c.yes,'Confirmed'],[c.minimum,'Minimum'],[open,'Unconfirmed Seats'],[c.waiting,'Waiting'],[c.checked,'Checked In'],[c.late,'Running Late'],[c.unanswered,'No Reply'],[c.tables,'Live Tables'],[c.playing,'Playing'],[row.floor?.away,'On Break'],[Math.max(0,c.yes-c.checked),'Expected Arrivals']].map(([n,text])=><div key={text}><b>{n??'N/A'}</b>{text}</div>)}
+      {[[c.yes,'Confirmed'],[c.minimum,'Minimum'],[open,'Open Seats'],[c.waiting,'Waiting'],[c.checked,'Checked In'],[c.late,'Running Late'],[c.unanswered,'No Reply'],[c.tables,'Live Tables'],[c.playing,'Playing'],[row.floor?.away,'On Break'],[Math.max(0,c.yes-c.checked),'Expected Arrivals']].map(([n,text])=><div key={text}><b>{n??'N/A'}</b>{text}</div>)}
     </div>
+    {row.confirmed&&!running&&<strong>Game Is On</strong>}
+    {view.atRisk&&<>
+      <h3>Minimum Not Met</h3>
+      <p>The Decision Deadline Has Passed And {need} More {need===1?'Player Is':'Players Are'} Needed. Nothing Is Cancelled Unless You Cancel It.</p>
+      <nav>{fill}{message}</nav>
+      {reschedule}
+      <nav>{cancel}</nav>
+    </>}
+    {/* Before the game the host is filling seats; once doors open the host is running the floor. */}
+    <nav>{floorTime?
+      [toggle,seats,table,waitlist,stream,!view.atRisk&&message,!view.atRisk&&fill,invite,confirm,!view.atRisk&&cancel]:
+      [invite,!view.atRisk&&fill,!view.atRisk&&message,confirm,waitlist,seats,table,stream,toggle,!view.atRisk&&cancel]}
+    </nav>
     {!running&&<>
-      <strong>{row.confirmed?'Game Is On · ':''}{need?need+' More Needed':open===0?'Full Game':'Minimum Reached'}</strong>
-      {c.waiting>=4&&open===0&&<p>Consider Opening Another Table In Seating.</p>}
-      {row.floor?.canMove&&<details><summary>Delay Or Reschedule This Game</summary>
-        <form key={row.floor.prior} onSubmit={e=>{e.preventDefault();act('reschedule',{...fields(e.currentTarget),prior:row.floor.prior});}}>
-          <label>Date<input type="date" required name="date" defaultValue={game.scheduled_date}/></label>
-          <label>Start Time · {row.zone}<input type="time" required name="time" defaultValue={game.start_time?.slice(0,5)}/></label>
-          <p>Reservations Stay In Place. Review Attendance And Confirm Again After Changing The Time.</p>
-          <button>Change This Occurrence Only</button>
-        </form>
-      </details>}
+      {!view.atRisk&&reschedule}
       {row.floor?.matchingLayouts>0&&<button type="button" onClick={()=>act('layout',{source:row.floor.source})}>Reuse Last Game Layout · {row.floor.matchingLayouts} Matching Tables</button>}
       <details><summary>Decision Deadline</summary>
         <form onSubmit={e=>{e.preventDefault();act('deadline',fields(e.currentTarget));}}>
@@ -232,16 +270,6 @@ function Command({row,game,act,draft,groupId}){
         </form>
       </details>
     </>}
-    <nav>
-      {!running&&!row.confirmed&&<button type="button" disabled={need>0} onClick={()=>act('commit')}>Confirm Game And Notify Opted-In Members</button>}
-      {!running&&row.confirmed&&<button type="button" onClick={()=>draft('confirmed','Game Is On · '+game.title)}>Review Follow-Up Message</button>}
-      {!running&&<button type="button" onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>}
-      <button type="button" onClick={()=>draft('members','')}>Message Everyone</button>
-      <button type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>
-      {row.owner&&<a href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>}
-      <button type="button" onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>
-      {!running&&<button type="button" onClick={()=>act('cancel')}>Cancel Game</button>}
-    </nav>
     <ScreenOptions/>
   </>;
 }
@@ -289,6 +317,19 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
   const game=row?.games.find(e=>e.id===gameId);
   const canManage=manage&&row?.staff;
   const announce=(audience,message)=>setDraft({audience,message});
+  const lineup=useRef(null);
+  // The real seating and Open Table controls live in the embedded lineup's
+  // Host Seat Controls. Take the host there instead of duplicating them.
+  function seating(newTable){
+    const area=lineup.current;
+    if(!area)return;
+    const summary=Array.from(area.querySelectorAll('summary')).find(s=>s.textContent.trim()==='Host Seat Controls');
+    if(summary?.parentElement)summary.parentElement.open=true;
+    const size=newTable?area.querySelector('select[name="capacity"]'):null;
+    const target=size||summary||area;
+    target.scrollIntoView({block:size?'center':'start'});
+    target.focus({preventScroll:true});
+  }
   async function act(action,payload={},form=null){
     if(!row||locked.current||document.hidden||!navigator.onLine)return;
     if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&
@@ -325,7 +366,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
     {row&&<fieldset disabled={busy}>
       {row.games.length?<label>Game<select value={gameId} onChange={e=>{setRow(null);pick(e.target.value);}}>
         {row.games.map(g=><option key={g.id} value={g.id}>{g.scheduled_date} · {g.title} · {g.status}</option>)}
-      </select></label>:<p>No Games Scheduled</p>}
+      </select></label>:<p>{PHASE_LABELS[gamePhase({}).phase]} · No Games Scheduled</p>}
       {canManage&&<nav>
         <a href="?tab=events&action=schedule">Schedule A Game</a>
         <a href="?tab=members">Review Members</a>
@@ -333,13 +374,14 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
         {board&&<a href={board}>View As Player</a>}
       </nav>}
       {game&&game.status!=='completed'&&<>
-        {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId}/>}
+        {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating}/>}
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
-        {canManage&&<HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/>}
+        {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/></div>}
         <Supplies row={row} act={act}/>
       </>}
       {game?.status==='completed'&&<article>
+        <strong>{PHASE_LABELS[gamePhase({game}).phase]}</strong>
         <h3>Game Recap</h3>
         {row.games.filter(g=>['scheduled','confirmed'].includes(g.status)&&g.scheduled_date>=game.scheduled_date).slice(0,1).map(g=><button key={g.id} type="button" onClick={()=>{setRow(null);pick(g.id);}}>Next Game · {g.title} · {g.scheduled_date}</button>)}<p>{row.recap||'Awaiting The Host Recap'}</p>
         {canManage&&<>

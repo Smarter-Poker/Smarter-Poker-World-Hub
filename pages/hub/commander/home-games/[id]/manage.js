@@ -39,6 +39,7 @@ import CasinoActionDialog from '../../../../../src/components/poker-near-me/Casi
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
 import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
+import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 
 const GameDesk=dynamic(()=>import('../../../../../src/components/home-games/GameDesk'),{ssr:false});
 
@@ -1268,7 +1269,7 @@ export default function ManageHomeGamePage() {
 
           {/* Members Tab */}
           {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId}
-            initialGame={router.query.lineupEvent} board={group.club_code?'/home-game/'+encodeURIComponent(group.club_code):null}/>}
+            initialGame={router.query.lineupEvent} board={pageSlug||group.club_code?homeGameUrl({slug:pageSlug,club_code:group.club_code}):null}/>}
           {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (
             <div className="space-y-4">
