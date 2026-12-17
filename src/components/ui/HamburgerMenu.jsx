@@ -63,6 +63,7 @@ import {
 import WorldCommandMenuBoundary from './WorldCommandMenuBoundary';
 import { releaseMediaStreamOnLogout } from '../../lib/mediaStreamSingleton';
 import { isAcademyRoute } from '../../lib/academy/academyHeaderSettings.mjs';
+import VipSignupMenuRow from './VipSignupMenuRow';
 
 const InviteFriendsModal = dynamic(() => import('./InviteFriendsModal'), { ssr: false });
 const GeevesMenuWidget = dynamic(() => import('./GeevesMenuWidget'), { ssr: false });
@@ -1531,7 +1532,11 @@ function HamburgerMenuContent({
           </div>
         ) : (
           <>
-            {/* ── NOTIFICATIONS — THE TOP SETTING (Dan, 2026-11-07) ── */}
+            {/* ── SIGN UP FOR VIP: the top setting for everyone who is not a member
+                (Dan, 2026-12-17). A member sees nothing here, so Notifications
+                stays the first row of a member's drawer. ── */}
+            <VipSignupMenuRow isOpen={isOpen} onClose={onClose} />
+            {/* ── NOTIFICATIONS: the top setting under it (Dan, 2026-11-07) ── */}
             <div role="group" aria-label="Notifications" data-menu-top="notifications">
               {renderNavigation(NOTIFICATIONS_MENU_ROW, 'notifications-top')}
             </div>
