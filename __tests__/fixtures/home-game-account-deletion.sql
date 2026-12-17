@@ -1,4 +1,10 @@
--- 20261217161825_home_game_account_deletion.sql
+-- home-game-account-deletion.sql (PENDING MIGRATION, not yet in supabase/migrations)
+-- @install-window: daily-maintenance
+-- It adds triggers and foreign keys on public.profiles, a live table. The
+-- production guard fn_ca_live_tables_refuse_manual_ddl refuses that from any
+-- session except the migration applier, so it ships through the applier's
+-- daily 04:00 America/Chicago window route, not a direct install. Until then
+-- the trust PostgreSQL test applies it from here so it stays proven.
 -- TIER:    3
 -- AFFECTS: commander_home_groups.owner_id and commander_home_games.host_id
 --          become nullable with ON DELETE SET NULL; four foreign keys to

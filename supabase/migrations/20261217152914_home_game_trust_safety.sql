@@ -359,7 +359,7 @@ BEGIN
  RETURN NEW;
 END $$;
 
--- 6b (deleting or closing an account) is in 20261217161825_home_game_account_deletion.sql,
+-- 6b (deleting or closing an account) is pending in __tests__/fixtures/home-game-account-deletion.sql:
 -- applied on its own because it changes foreign keys.
 
 -- ─────────────────────────── Grants ───────────────────────────

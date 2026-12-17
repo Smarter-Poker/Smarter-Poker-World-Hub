@@ -323,6 +323,7 @@ jobs:
           __tests__/home-game-no-emoji.test.mjs
           __tests__/home-game-star-into-a-list.law.test.mjs
           __tests__/home-game-listing-text.test.mjs
+          __tests__/home-game-migrations-pass-the-live-table-guard.law.test.mjs
           __tests__/home-game-trust-terms.test.mjs
           __tests__/home-game-trust-messages.test.mjs
           __tests__/home-game-seat-claim.test.mjs

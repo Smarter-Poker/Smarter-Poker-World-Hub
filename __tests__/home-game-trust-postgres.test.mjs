@@ -18,7 +18,7 @@ const triggers = join(root, 'supabase/migrations/20261217152916_home_game_trust_
 // The two blocking triggers ship as a later migration, installed once the
 // screens that record acceptance are live; until then the same statements live
 // here so the rules are proven now.
-const deletion = join(root, 'supabase/migrations/20261217161825_home_game_account_deletion.sql');
+const deletion = join(root, '__tests__/fixtures/home-game-account-deletion.sql');
 const enforcement = join(root, '__tests__/fixtures/home-game-terms-enforcement.sql');
 const guards = join(root, '__tests__/fixtures/home-game-trust-production-guards.sql');
 
