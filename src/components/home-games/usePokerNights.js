@@ -13,7 +13,7 @@ export default function usePokerNights(userId, compact=false) {
       const {data,error}=await supabase.rpc('hg_my_nights',{p_compact:compact});
       if (seq!==current.current) return;
       if (error || !Array.isArray(data?.events)) throw new Error('Schedule Unavailable');
-      set({userId,events:data.events,rooms:data.rooms});
+      set({userId,events:data.events,rooms:data.rooms,invitations:Array.isArray(data.invitations)?data.invitations:[]});
     } catch {
       if (seq===current.current) set({userId,error:true});
     }
