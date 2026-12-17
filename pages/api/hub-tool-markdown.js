@@ -150,6 +150,11 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
+// calculator-audit F1
+import { SESSION_DEFAULTS } from '../../src/lib/poker/tools/session-planner.mjs';
+import { TABLE_DEFAULTS, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE, tableEstimate } from '../../src/lib/poker/tools/table-selection-calculator.mjs';
+import { MTT_DEFAULTS, MTT_METHOD_LINE, MTT_FIELD_RULE, mttGrindPlan, signedDollars } from '../../src/lib/poker/tools/mtt-grind-planner.mjs';
+import { TRIP_DEFAULTS, TRIP_METHOD_LINE, TRIP_RAKE_LABEL, TRIP_BANKROLL_RULE, tripBudget } from '../../src/lib/poker/tools/poker-trip-planner.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -308,17 +313,30 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/table-selection-calculator' && (query.whales || query.stack || query.recs || query.depth)) {
-    const whales = Math.max(0, Math.min(8, Number(query.whales ?? query.recs) || 3));
-    const stack = Math.max(30, Number(query.stack ?? query.depth) || 150);
-    const rake = Math.max(0, Number(query.rake) || 5);
-    const score = Math.min(100, Math.max(10, Math.round(whales * 22 + Math.min(30, (stack / 200) * 25) + 14 - rake * 1.6)));
+  if (
+    cleanPath === '/tools/table-selection-calculator' &&
+    (query.whales !== undefined || query.stack !== undefined || query.recs !== undefined || query.depth !== undefined)
+  ) {
+    // The page's URL keys (stake, recs, depth, straddle, bomb, rake); `whales`
+    // and `stack` stay as aliases. One rule-of-thumb estimate for every surface:
+    // src/lib/poker/tools/table-selection-calculator.mjs.
+    const est = tableEstimate({
+      stake: query.stake,
+      recs: query.recs ?? query.whales,
+      depth: query.depth ?? query.stack,
+      straddle: query.straddle,
+      bomb: query.bomb,
+      rake: query.rake,
+    });
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Recreational VPIP Whales**: ${whales}`,
-      `- **Average Stack Depth**: ${stack} BB ($${rake} Rake Cap)`,
-      `- **Table Profitability Score**: **${score} / 100**`,
+      `- **Recreational Players**: ${est.recs}`,
+      `- **Average Stack Depth**: ${est.depth} BB (${est.straddle}% Straddles, ${est.bomb} Bomb Pots Per Orbit, $${est.rake} Rake Cap, $${est.bb} Big Blind)`,
+      `- **Rule-Of-Thumb Estimate**: **${est.netBbHr.toFixed(1)} BB/Hr After Rake** (${est.grossBbHr.toFixed(1)} Before Rake, ${est.rakeBbHr.toFixed(1)} Rake)`,
+      `- **Tier**: **${est.tierLabel}**. ${TABLE_TIER_TEXT}`,
+      `- **Rule**: ${TABLE_RULE_TEXT}`,
+      `- **${TABLE_METHOD_LINE}**`,
       '',
     ].join('\n');
   }
@@ -392,9 +410,10 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.stack = query.stack ?? 100;
       normalizedQuery.pos = query.pos ?? 'IP';
     } else if (slug === 'session-planner' && (query.stake !== undefined || query.wr !== undefined || query.hrs !== undefined)) {
-      normalizedQuery.stake = query.stake ?? '2/5';
-      normalizedQuery.wr = query.wr ?? 8;
-      normalizedQuery.hrs = query.hrs ?? 6;
+      // Defaults are the page's own (session-planner module), so a partial link reads the same everywhere.
+      normalizedQuery.stake = query.stake ?? SESSION_DEFAULTS.stake;
+      normalizedQuery.wr = query.wr ?? SESSION_DEFAULTS.wrBbHr;
+      normalizedQuery.hrs = query.hrs ?? SESSION_DEFAULTS.hrs;
     } else if (slug === 'straddle-calculator' && (query.stack !== undefined || query.ante !== undefined || query.players !== undefined)) {
       normalizedQuery.stack = query.stack ?? 1000;
       normalizedQuery.ante = query.ante ?? 10;
@@ -408,16 +427,13 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pool = query.pool ?? 150000;
       normalizedQuery.drop = query.drop ?? 2;
     } else if (slug === 'poker-trip-planner' && (query.days !== undefined || query.flight !== undefined || query.hotel !== undefined || query.food !== undefined || query.buyins !== undefined)) {
-      normalizedQuery.days = query.days ?? 7;
-      normalizedQuery.buyins = query.buyins ?? 10000;
-      normalizedQuery.flight = query.flight ?? 480;
-      normalizedQuery.hotel = query.hotel ?? 165;
-      normalizedQuery.food = query.food ?? 85;
+      // Only the two keys the share card requires are filled; the trip module supplies the page's defaults for the rest.
+      normalizedQuery.days = query.days ?? TRIP_DEFAULTS.days;
+      normalizedQuery.buyins = query.buyins ?? TRIP_DEFAULTS.buyins;
     } else if (slug === 'mtt-grind-planner' && (query.mtts !== undefined || query.abi !== undefined || query.bullets !== undefined || query.roi !== undefined)) {
-      normalizedQuery.mtts = query.mtts ?? 12;
-      normalizedQuery.abi = query.abi ?? 55;
-      normalizedQuery.bullets = query.bullets ?? 30;
-      normalizedQuery.roi = query.roi ?? 22;
+      // Only the two keys the share card requires are filled; the MTT module supplies the page's defaults for the rest.
+      normalizedQuery.mtts = query.mtts ?? MTT_DEFAULTS.mtts;
+      normalizedQuery.abi = query.abi ?? MTT_DEFAULTS.abi;
     } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined)) {
       const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
       const eqParts = query.eq ? String(query.eq).split(',').map(Number) : [];
@@ -1389,6 +1405,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Travelling To A Live Poker Series (WSOP, WPT, MSPT, EPT) Adds Flights, Hotel, Resort Fees, Dining, And Rideshare Overhead That Acts As An Extra Expense Rake On Planned Buy-Ins. The Smarter.Poker Trip Planner Computes Effective Expense Rake %, Net Trip EV After Travel, And Required Breakeven Series Cashes.',
       '',
+      `- **Expense Rake Definition**: Travel Overhead Divided By Total Action, ${TRIP_RAKE_LABEL}.`,
+      `- **${TRIP_METHOD_LINE}**`,
+      `- **Bankroll To Bring**: ${TRIP_BANKROLL_RULE.text}.`,
+      (() => {
+        const trip = tripBudget(TRIP_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${trip.days} Days, $${trip.flight} Flight, $${trip.hotel}/Night, $${trip.food}/Day = $${Math.round(trip.overhead).toLocaleString('en-US')} Overhead On $${Math.round(trip.totalAction).toLocaleString('en-US')} Total Action ($${trip.buyins.toLocaleString('en-US')} x ${trip.bullets} Bullets) = ${trip.expenseRakePct.toFixed(1)}% Expense Rake; Break-Even Gross Winnings $${Math.round(trip.breakEven).toLocaleString('en-US')}.`;
+      })(),
+      '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1432,7 +1456,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Live Cash Game Table Selection Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Evaluates Live Cash Game Table Quality On A 0-100 Quantitative Scale (`S-Tier` To `F-Tier`) Based On Recreational VPIP Whale Count, Average Table Stack Depth In Big Blinds, Casino Rake Cap, And Active Straddle Or Bomb-Pot Frequency.',
+      'Grades A Live Cash Game Table From `S` To `F` With One Rule-Of-Thumb Estimate In Big Blinds Per Hour, Built From Recreational Player Count, Average Stack Depth, Straddle Frequency, Bomb Pots And The Rake Cap. It Is An Estimate From A Stated Rule, Not A Measured Win Rate.',
+      '',
+      `- **Rule**: ${TABLE_RULE_TEXT}`,
+      `- **Tiers**: ${TABLE_TIER_TEXT}`,
+      `- **${TABLE_METHOD_LINE}**`,
+      (() => {
+        const est = tableEstimate(TABLE_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${est.recs} Recreational Players, ${est.depth} BB Deep, ${est.straddle}% Straddles, ${est.bomb} Bomb Pot Per Orbit, $${est.rake} Rake Cap At $${est.bb} Big Blind: Rule-Of-Thumb Estimate ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel}.`;
+      })(),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1447,7 +1479,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [MTT Grind Session & ABI Planner on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Calculates Total Multi-Table Tournament Session Exposure Including Re-Entries, Average Buy-In (ABI) Bankroll Multiple, Binomial Probability Of A 0-ITM Brick Session (`(1 - ITM)^N`), And Expected Session Net Dollar Profit.',
+      'Calculates Total Multi-Table Tournament Session Exposure Including Re-Entries, Average Buy-In (ABI) Bankroll Multiple, Binomial Probability Of A Zero-Cash Session (`(1 - ITM)^N`, With Your ITM Rate As An Input), And Expected Session Net Dollar Profit (Exposure x ROI).',
+      '',
+      `- **${MTT_METHOD_LINE}**`,
+      `- **${MTT_FIELD_RULE.text}**`,
+      (() => {
+        const plan = mttGrindPlan(MTT_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${plan.mtts} Tournaments At $${plan.abi} ABI + ${plan.bullets}% Re-Entry Allowance = $${Math.round(plan.totalExposure).toLocaleString('en-US')} Exposure; Expected Profit ${signedDollars(Math.round(plan.expectedProfit))} At ${plan.roi}% ROI; Zero-Cash Probability ${plan.zeroCashPct.toFixed(1)}% At A ${plan.itm}% ITM Rate; Bankroll At 100 / 200 Effective ABIs $${Math.round(plan.bankroll100).toLocaleString('en-US')} / $${Math.round(plan.bankroll200).toLocaleString('en-US')}.`;
+      })(),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

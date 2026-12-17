@@ -57,6 +57,11 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit F1
+import { sessionPlan, riskOfRuinBankrollBb, SESSION_STOP_LOSS_RULE, SESSION_BANKROLL_RULE, SESSION_METHOD_LINE } from '../poker/tools/session-planner.mjs';
+import { tableEstimate, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE } from '../poker/tools/table-selection-calculator.mjs';
+import { mttGrindPlan, MTT_METHOD_LINE, MTT_FIELD_RULE } from '../poker/tools/mtt-grind-planner.mjs';
+import { tripBudget, TRIP_METHOD_LINE, TRIP_RAKE_LABEL } from '../poker/tools/poker-trip-planner.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -1242,7 +1247,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_cash_session_plan',
-    description: 'Computes net hourly cash game profit ($/hr) factoring in BB/100 winrate, hands per hour, casino hourly comps, tips, and session expenses, plus monthly/annual income projection, recommended stop-loss buy-ins, and 5% Risk-of-Ruin bankroll requirement.',
+    description: 'Computes net hourly cash game profit ($/hr) factoring in BB/100 winrate, hands per hour, casino hourly comps, tips, and session expenses, plus monthly/annual income projection, a rule-of-thumb stop-loss in buy-ins, and the 5% Risk-of-Ruin bankroll from the standard formula sd^2 / (2 x winrate) x ln(20).',
     annotations: {
       title: 'Calculate Cash Game Session Plan & Net Hourly EV',
       readOnlyHint: true,
@@ -1280,6 +1285,14 @@ export const MCP_TOOLS = [
         std_dev_bb100: {
           type: 'number',
           description: 'Standard deviation in BB/100 hands (default 75 for live, 90 for online)',
+        },
+        winrate_bb_per_hour: {
+          type: 'number',
+          description: 'Optional. Win rate in big blinds per hour, as the session planner page takes it. When given it replaces winrate_bb100 x hands_per_hour / 100 for the hourly figures.',
+        },
+        buy_in_bb: {
+          type: 'number',
+          description: 'Optional. Buy-in depth in big blinds for the stop-loss and buy-in figures (default 100).',
         },
       },
       required: ['big_blind_dollars'],
@@ -1684,7 +1697,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_trip_budget',
-    description: 'Computes total poker festival travel overhead (flights, hotel, food, ground transport), effective expense rake % on planned buy-ins, and break-even gross series winnings required.',
+    description: 'Computes total poker festival travel overhead (flights, hotel, food, ground transport), effective expense rake % (overhead divided by total action including re-entry bullets), and break-even gross series winnings required. Hotel and food are both charged once per night entered.',
     annotations: {
       title: 'Calculate Poker Trip Travel Overhead & Breakeven Target',
       readOnlyHint: true,
@@ -1730,6 +1743,21 @@ export const MCP_TOOLS = [
           description: 'Expected pre-expense tournament ROI % (default: 22).',
           default: 22,
         },
+        bullets_multiplier: {
+          type: 'number',
+          description: 'Optional. Average bullets fired per planned buy-in, 1 to 3 (default: 1, meaning planned_buyins_dollars is already your total action). Total action = planned buy-ins x this multiplier.',
+          default: 1,
+        },
+        cash_hours_per_day: {
+          type: 'number',
+          description: 'Optional. Side cash game hours per day (default: 0).',
+          default: 0,
+        },
+        cash_hourly_dollars: {
+          type: 'number',
+          description: 'Optional. Expected cash game hourly in dollars (default: 0).',
+          default: 0,
+        },
       },
     },
   },
@@ -1767,7 +1795,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'score_live_table_selection',
-    description: 'Scores live cash game table profitability (S-Tier to F) from recreational VPIP whale count, average stack depth in BB, straddle/bomb-pot frequency, and casino rake cap.',
+    description: 'Grades a live cash game table (S to F) with one rule-of-thumb estimate in BB per hour built from recreational player count, average stack depth in BB, straddle frequency, bomb pots and the rake cap. The output is an estimate from a stated rule (returned with it), not a measured win rate.',
     annotations: {
       title: 'Score Live Cash Game Table Selection Profitability',
       readOnlyHint: true,
@@ -1800,15 +1828,23 @@ export const MCP_TOOLS = [
         },
         straddle_or_bomb_pot_active: {
           type: 'boolean',
-          description: 'Whether regular straddles or bomb pots are active at the table (default: true).',
+          description: 'Coarse switch used only when straddle_frequency_percent and bomb_pots_per_orbit are both omitted: true is read as straddles on half the hands (50%) and no bomb pots, false as neither (default: true).',
           default: true,
+        },
+        straddle_frequency_percent: {
+          type: 'number',
+          description: 'Optional. Share of hands straddled, 0 to 100. Overrides straddle_or_bomb_pot_active.',
+        },
+        bomb_pots_per_orbit: {
+          type: 'number',
+          description: 'Optional. Bomb pots per orbit, 0 to 3 (default: 0).',
         },
       },
     },
   },
   {
     name: 'calculate_mtt_session_abi_plan',
-    description: 'Computes MTT tournament grind session total exposure, Average Buy-In (ABI) bankroll ratio, probability of a 0-ITM brick session %, and expected session EV.',
+    description: 'Computes MTT tournament grind session total exposure, Average Buy-In (ABI) bankroll ratio, the probability of zero cashes (1 - ITM)^tournaments from the ITM rate you supply, and expected session profit (exposure x ROI).',
     annotations: {
       title: 'Calculate MTT Session ABI Exposure & 0-ITM Brick Risk',
       readOnlyHint: true,
@@ -1836,7 +1872,7 @@ export const MCP_TOOLS = [
         },
         itm_rate_percent: {
           type: 'number',
-          description: 'Expected In-The-Money (ITM) cash rate percentage (default: 18).',
+          description: 'Your In-The-Money (ITM) rate: percent of tournaments cashed, re-entries included, 0 to 100 (default: 18). It is used as given, never derived from ROI.',
           default: 18,
         },
         expected_roi_percent: {
@@ -6249,28 +6285,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_cash_session_plan': {
-      const bbDollars = Math.max(0.25, Number(args?.big_blind_dollars ?? args?.bb) || 5);
-      const winrateBb100 = Number(args?.winrate_bb100 ?? 8);
-      const handsPerHour = Math.max(15, Number(args?.hands_per_hour) || 28);
-      const compsPerHour = Math.max(0, Number(args?.comps_per_hour_dollars ?? 2.0));
-      const expensesPerHour = Math.max(0, Number(args?.expenses_per_hour_dollars ?? 3.0));
-      const hoursPerMonth = Math.max(1, Number(args?.hours_per_month) || 80);
-      const stdDevBb100 = Math.max(20, Number(args?.std_dev_bb100) || 75);
+      // All arithmetic is src/lib/poker/tools/session-planner.mjs (the page's module).
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const bbDollars = Math.max(0.25, num(args?.big_blind_dollars ?? args?.bb, 5));
+      const winrateBb100 = num(args?.winrate_bb100, 8);
+      const handsPerHour = Math.max(15, num(args?.hands_per_hour, 28));
+      const compsPerHour = Math.max(0, num(args?.comps_per_hour_dollars, 2.0));
+      const expensesPerHour = Math.max(0, num(args?.expenses_per_hour_dollars, 3.0));
+      const hoursPerMonth = Math.max(1, num(args?.hours_per_month, 80));
+      const stdDevBb100 = Math.max(20, num(args?.std_dev_bb100, 75));
+      const wrBbHrInput = num(args?.winrate_bb_per_hour, null);
+      const wrBbHr = wrBbHrInput === null ? (winrateBb100 / 100) * handsPerHour : wrBbHrInput;
 
-      const grossHourlyBb = (winrateBb100 / 100) * handsPerHour;
-      const grossHourlyDollars = Number((grossHourlyBb * bbDollars).toFixed(2));
-      const netHourlyDollars = Number((grossHourlyDollars + compsPerHour - expensesPerHour).toFixed(2));
-      const netHourlyBb = Number((netHourlyDollars / bbDollars).toFixed(2));
-      const monthlyNetDollars = Math.round(netHourlyDollars * hoursPerMonth);
-      const annualNetDollars = Math.round(monthlyNetDollars * 12);
-
-      // 5% Risk of Ruin bankroll requirement: B = -(sigma^2 / (2 * mu)) * ln(0.05) in 100-hand units -> BB -> 100BB buy-ins
-      const effectiveMu = Math.max(0.5, winrateBb100);
-      const ror5BankrollBb = Math.ceil(((stdDevBb100 * stdDevBb100) / (2 * effectiveMu)) * Math.abs(Math.log(0.05)));
-      const ror5BuyIns = Math.max(15, Math.ceil(ror5BankrollBb / 100));
-      const ror5BankrollDollars = Math.round(ror5BuyIns * 100 * bbDollars);
-      const recommendedStopLossBuyIns = 3;
-      const recommendedStopLossDollars = Math.round(recommendedStopLossBuyIns * 100 * bbDollars);
+      // One-hour "session" so the per-hour expense input maps straight onto the module.
+      const plan = sessionPlan({
+        bb: bbDollars,
+        buyInBb: num(args?.buy_in_bb, 100),
+        wrBbHr,
+        hrs: 1,
+        comp: compsPerHour,
+        exp: expensesPerHour,
+        annualHours: hoursPerMonth * 12,
+      });
+      const rorBb = riskOfRuinBankrollBb({ wrBb100: winrateBb100, sdBb100: stdDevBb100, risk: 0.05 });
+      const rorBuyIns = rorBb === null ? null : Math.ceil(rorBb / plan.buyInBb);
 
       return {
         content: [
@@ -6280,20 +6318,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
               {
                 big_blind_dollars: bbDollars,
                 standard_buyin_100bb_dollars: Math.round(bbDollars * 100),
+                buy_in_bb: plan.buyInBb,
                 winrate_bb100: winrateBb100,
                 hands_per_hour: handsPerHour,
-                gross_hourly_dollars: grossHourlyDollars,
+                winrate_bb_per_hour: Number(plan.wrBbHr.toFixed(2)),
+                gross_hourly_dollars: Number(plan.grossHourly.toFixed(2)),
                 comps_per_hour_dollars: compsPerHour,
                 expenses_per_hour_dollars: expensesPerHour,
-                net_hourly_dollars: netHourlyDollars,
-                net_hourly_bb: netHourlyBb,
+                net_hourly_dollars: Number(plan.netHourly.toFixed(2)),
+                net_hourly_bb: Number((plan.netHourly / bbDollars).toFixed(2)),
                 hours_per_month: hoursPerMonth,
-                projected_monthly_net_dollars: monthlyNetDollars,
-                projected_annual_net_dollars: annualNetDollars,
-                recommended_session_stop_loss_buyins: recommendedStopLossBuyIns,
-                recommended_session_stop_loss_dollars: recommendedStopLossDollars,
-                five_percent_ror_bankroll_buyins: ror5BuyIns,
-                five_percent_ror_bankroll_dollars: ror5BankrollDollars,
+                projected_monthly_net_dollars: Math.round(plan.monthlyNet),
+                projected_annual_net_dollars: Math.round(plan.annualNet),
+                recommended_session_stop_loss_buyins: plan.stopLossBuyIns,
+                recommended_session_stop_loss_dollars: Math.round(plan.stopLossDollars),
+                stop_loss_basis: SESSION_STOP_LOSS_RULE.text,
+                five_percent_ror_bankroll_bb: rorBb === null ? null : Math.ceil(rorBb),
+                five_percent_ror_bankroll_buyins: rorBuyIns,
+                five_percent_ror_bankroll_dollars: rorBuyIns === null ? null : Math.round(rorBuyIns * plan.buyInDollars),
+                five_percent_ror_basis:
+                  rorBb === null
+                    ? 'No Finite Bankroll Reaches A 5% Risk Of Ruin At A Zero Or Negative Win Rate'
+                    : 'Standard Formula: sd^2 / (2 x winrate) x ln(20), Both Per 100 Hands, Rounded Up To Whole Buy-Ins',
+                rule_of_thumb_bankroll_dollars: { low: plan.minBankroll, high: plan.proBankroll, basis: SESSION_BANKROLL_RULE.text },
+                method: SESSION_METHOD_LINE,
                 canonical_url: `${base}/tools/session-planner`,
                 citation_url: `${base}/tools/session-planner`,
                 interactive_calculator_url: `${base}/tools/session-planner`,
@@ -6994,19 +7042,21 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_poker_trip_budget': {
-      const nights = Math.max(1, Math.round(Number(args?.nights) || 5));
-      const flightDollars = Math.max(0, Number(args?.flight_dollars ?? 450));
-      const hotelPerNightDollars = Math.max(0, Number(args?.hotel_per_night_dollars ?? 190));
-      const foodPerDayDollars = Math.max(0, Number(args?.food_per_day_dollars ?? 85));
-      const transportDollars = Math.max(0, Number(args?.ground_transport_dollars ?? 150));
-      const plannedBuyInsDollars = Math.max(200, Number(args?.planned_buyins_dollars ?? args?.buyins ?? 5000));
-      const expectedRoiPct = Number(args?.expected_roi_percent ?? 22);
-
-      const totalTravelOverheadDollars = Math.round(flightDollars + nights * hotelPerNightDollars + (nights + 1) * foodPerDayDollars + transportDollars);
-      const effectiveOverheadRakePct = Number(((totalTravelOverheadDollars / plannedBuyInsDollars) * 100).toFixed(2));
-      const grossExpectedProfitDollars = Math.round(plannedBuyInsDollars * (expectedRoiPct / 100));
-      const netTripEvAfterExpensesDollars = grossExpectedProfitDollars - totalTravelOverheadDollars;
-      const breakEvenGrossCashesRequiredDollars = plannedBuyInsDollars + totalTravelOverheadDollars;
+      // All arithmetic is src/lib/poker/tools/poker-trip-planner.mjs (the page's module).
+      // Zero is a value: a drive-in trip is flight_dollars 0, a free room is hotel 0.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const trip = tripBudget({
+        days: Math.max(1, Math.round(num(args?.nights ?? args?.days, 5))),
+        flight: num(args?.flight_dollars, 450),
+        hotel: num(args?.hotel_per_night_dollars, 190),
+        food: num(args?.food_per_day_dollars, 85),
+        transport: num(args?.ground_transport_dollars, 150),
+        buyins: num(args?.planned_buyins_dollars ?? args?.buyins, 5000),
+        bullets: num(args?.bullets_multiplier, 1),
+        roi: num(args?.expected_roi_percent, 22),
+        chrs: num(args?.cash_hours_per_day, 0),
+        crate: num(args?.cash_hourly_dollars, 0),
+      });
 
       return {
         content: [
@@ -7014,19 +7064,23 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                nights,
-                flight_dollars: flightDollars,
-                hotel_per_night_dollars: hotelPerNightDollars,
-                food_per_day_dollars: foodPerDayDollars,
-                ground_transport_dollars: transportDollars,
-                total_travel_overhead_dollars: totalTravelOverheadDollars,
-                planned_tournament_or_cash_buyins_dollars: plannedBuyInsDollars,
-                effective_expense_overhead_rake_percent: effectiveOverheadRakePct,
-                expected_pre_expense_roi_percent: expectedRoiPct,
-                gross_expected_profit_dollars: grossExpectedProfitDollars,
-                net_trip_ev_after_expenses_dollars: netTripEvAfterExpensesDollars,
-                breakeven_gross_winnings_required_dollars: breakEvenGrossCashesRequiredDollars,
-                is_trip_profitable_ev: netTripEvAfterExpensesDollars > 0,
+                nights: trip.days,
+                flight_dollars: trip.flight,
+                hotel_per_night_dollars: trip.hotel,
+                food_per_day_dollars: trip.food,
+                ground_transport_dollars: trip.transport,
+                total_travel_overhead_dollars: Math.round(trip.overhead),
+                planned_tournament_or_cash_buyins_dollars: trip.buyins,
+                bullets_multiplier: trip.bullets,
+                total_action_dollars: Math.round(trip.totalAction),
+                effective_expense_overhead_rake_percent: trip.expenseRakePct === null ? null : Number(trip.expenseRakePct.toFixed(2)),
+                expense_rake_denominator: TRIP_RAKE_LABEL,
+                expected_pre_expense_roi_percent: trip.roi,
+                gross_expected_profit_dollars: Math.round(trip.totalGrossEv),
+                net_trip_ev_after_expenses_dollars: Math.round(trip.netProfit),
+                breakeven_gross_winnings_required_dollars: Math.round(trip.breakEven),
+                is_trip_profitable_ev: trip.netProfit > 0,
+                method: TRIP_METHOD_LINE,
                 canonical_url: `${base}/tools/poker-trip-planner`,
                 citation_url: `${base}/tools/poker-trip-planner`,
                 interactive_calculator_url: `${base}/tools/poker-trip-planner`,
@@ -7100,36 +7154,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'score_live_table_selection': {
-      const vpipWhalesCount = Math.max(0, Math.min(8, Math.round(Number(args?.vpip_whales_count ?? args?.whales) || 3)));
-      const avgStackBb = Math.max(30, Number(args?.avg_stack_bb ?? args?.stack_bb) || 150);
-      const rakeCapDollars = Math.max(0, Number(args?.rake_cap_dollars ?? args?.rake_cap) || 5);
-      const bigBlindDollars = Math.max(1, Number(args?.big_blind_dollars ?? 5));
-      const straddleOrBombPotActive = Boolean(args?.straddle_or_bomb_pot_active ?? true);
-
-      const rakeCapBb = Number((rakeCapDollars / bigBlindDollars).toFixed(2));
-      const rawScore = Math.min(
-        100,
-        Math.max(
-          5,
-          Math.round(
-            vpipWhalesCount * 22 +
-              Math.min(30, (avgStackBb / 200) * 25) +
-              (straddleOrBombPotActive ? 14 : 0) -
-              Math.min(25, rakeCapBb * 8)
-          )
-        )
-      );
-      const grade =
-        rawScore >= 85
-          ? 'S-Tier (Must-Stay Dream Table)'
-          : rawScore >= 70
-            ? 'A-Tier (Highly Profitable)'
-            : rawScore >= 55
-              ? 'B-Tier (Solid Playable Table)'
-              : rawScore >= 40
-                ? 'C-Tier (Marginal / Reg-Heavy)'
-                : 'F-Tier (Rake Trap - Request Table Change Immediately)';
-      const winrateMultiplier = Number((0.45 + (rawScore / 100) * 1.35).toFixed(2));
+      // ONE rule-of-thumb estimate for every surface:
+      // src/lib/poker/tools/table-selection-calculator.mjs. The retired
+      // 0-100 score and "winrate multiplier" were a second, different formula.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const hasDetail = args?.straddle_frequency_percent !== undefined || args?.bomb_pots_per_orbit !== undefined;
+      const coarseActive = Boolean(args?.straddle_or_bomb_pot_active ?? true);
+      const est = tableEstimate({
+        bb: Math.max(0.01, num(args?.big_blind_dollars, 5)),
+        recs: num(args?.vpip_whales_count ?? args?.whales, 3),
+        depth: num(args?.avg_stack_bb ?? args?.stack_bb, 150),
+        straddle: hasDetail ? num(args?.straddle_frequency_percent, 0) : coarseActive ? 50 : 0,
+        bomb: hasDetail ? num(args?.bomb_pots_per_orbit, 0) : 0,
+        rake: num(args?.rake_cap_dollars ?? args?.rake_cap, 5),
+      });
 
       return {
         content: [
@@ -7137,15 +7175,24 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                vpip_whales_count: vpipWhalesCount,
-                average_table_stack_bb: avgStackBb,
-                big_blind_dollars: bigBlindDollars,
-                rake_cap_dollars: rakeCapDollars,
-                rake_cap_in_bb: rakeCapBb,
-                straddle_or_bomb_pot_active: straddleOrBombPotActive,
-                table_profitability_score_100: rawScore,
-                table_grade: grade,
-                estimated_winrate_multiplier: winrateMultiplier,
+                vpip_whales_count: est.recs,
+                average_table_stack_bb: est.depth,
+                big_blind_dollars: est.bb,
+                rake_cap_dollars: est.rake,
+                rake_cap_in_bb: Number((est.rake / est.bb).toFixed(2)),
+                straddle_or_bomb_pot_active: est.straddle > 0 || est.bomb > 0,
+                straddle_frequency_percent_used: est.straddle,
+                bomb_pots_per_orbit_used: est.bomb,
+                result_type: 'Rule-Of-Thumb Estimate',
+                rule_of_thumb_estimate_bb_per_hour: Number(est.netBbHr.toFixed(1)),
+                rule_of_thumb_estimate_dollars_per_hour: Math.round(est.netDollarsHr),
+                estimate_before_rake_bb_per_hour: Number(est.grossBbHr.toFixed(1)),
+                assumed_rake_bb_per_hour: Number(est.rakeBbHr.toFixed(1)),
+                table_grade: est.tierLabel,
+                table_tier_letter: est.tierLetter,
+                rule: TABLE_RULE_TEXT,
+                tier_cutoffs: TABLE_TIER_TEXT,
+                method: TABLE_METHOD_LINE,
                 canonical_url: `${base}/tools/table-selection-calculator`,
                 citation_url: `${base}/tools/table-selection-calculator`,
                 interactive_calculator_url: `${base}/tools/table-selection-calculator`,
@@ -7160,19 +7207,20 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_mtt_session_abi_plan': {
-      const mttCount = Math.max(1, Math.round(Number(args?.tournaments_count ?? args?.tournaments) || 12));
-      const averageBuyInDollars = Math.max(1, Number(args?.average_buy_in_dollars ?? args?.abi) || 55);
-      const expectedBulletsPerMtt = Math.max(1, Number(args?.expected_bullets_per_mtt ?? 1.25));
-      const itmRatePct = Math.max(5, Math.min(40, Number(args?.itm_rate_percent ?? 18)));
-      const expectedRoiPct = Number(args?.expected_roi_percent ?? 25);
-      const totalBankrollDollars = Math.max(100, Number(args?.bankroll_dollars ?? 12000));
-
-      const totalEntries = Number((mttCount * expectedBulletsPerMtt).toFixed(1));
-      const totalSessionExposureDollars = Math.round(totalEntries * averageBuyInDollars);
-      const sessionExposurePctOfBankroll = Number(((totalSessionExposureDollars / totalBankrollDollars) * 100).toFixed(2));
-      const bankrollInAbiUnits = Math.round(totalBankrollDollars / averageBuyInDollars);
-      const zeroItmBrickProbPct = Number((Math.pow(1 - itmRatePct / 100, mttCount) * 100).toFixed(2));
-      const expectedSessionProfitDollars = Math.round(totalSessionExposureDollars * (expectedRoiPct / 100));
+      // All arithmetic is src/lib/poker/tools/mtt-grind-planner.mjs (the page's module).
+      // ITM is used as given (0 to 100), never derived from ROI.
+      const num = (v, fallback) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const expectedBulletsPerMtt = Math.max(1, num(args?.expected_bullets_per_mtt, 1.25));
+      const plan = mttGrindPlan({
+        mtts: num(args?.tournaments_count ?? args?.tournaments, 12),
+        abi: num(args?.average_buy_in_dollars ?? args?.abi, 55),
+        bullets: (expectedBulletsPerMtt - 1) * 100,
+        field: num(args?.average_field_size, undefined),
+        roi: num(args?.expected_roi_percent, 25),
+        itm: num(args?.itm_rate_percent, 18),
+        br: Math.max(100, num(args?.bankroll_dollars, 12000)),
+      });
+      const bankrollInAbiUnits = Math.round(plan.bankrollInAbis);
 
       return {
         content: [
@@ -7180,24 +7228,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                tournaments_scheduled: mttCount,
-                average_buy_in_abi_dollars: averageBuyInDollars,
+                tournaments_scheduled: plan.mtts,
+                average_buy_in_abi_dollars: plan.abi,
                 expected_bullets_per_mtt: expectedBulletsPerMtt,
-                total_projected_entries: totalEntries,
-                total_session_exposure_dollars: totalSessionExposureDollars,
-                total_bankroll_dollars: totalBankrollDollars,
+                total_projected_entries: Number((plan.mtts * expectedBulletsPerMtt).toFixed(1)),
+                total_session_exposure_dollars: Math.round(plan.totalExposure),
+                total_bankroll_dollars: plan.br,
                 bankroll_in_abi_buyins: bankrollInAbiUnits,
-                session_exposure_percent_of_bankroll: sessionExposurePctOfBankroll,
-                itm_rate_percent: itmRatePct,
-                probability_of_zero_cashes_brick_session_percent: zeroItmBrickProbPct,
-                expected_roi_percent: expectedRoiPct,
-                expected_session_ev_profit_dollars: expectedSessionProfitDollars,
+                bankroll_in_effective_abi_buyins: Math.round(plan.bankrollInEffectiveAbis),
+                session_exposure_percent_of_bankroll: Number(plan.exposurePctOfBankroll.toFixed(2)),
+                itm_rate_percent: plan.itm,
+                probability_of_zero_cashes_brick_session_percent: Number(plan.zeroCashPct.toFixed(2)),
+                zero_cash_formula: `(1 - ${plan.itm}% ITM) ^ ${plan.mtts} Tournaments`,
+                expected_roi_percent: plan.roi,
+                expected_session_ev_profit_dollars: Math.round(plan.expectedProfit),
+                bankroll_at_100_effective_abis_dollars: Math.round(plan.bankroll100),
+                bankroll_at_200_effective_abis_dollars: Math.round(plan.bankroll200),
                 bankroll_safety_status:
                   bankrollInAbiUnits >= 200
-                    ? 'Conservative / Pro Cushion (200+ ABI)'
+                    ? 'At Or Above The 200 ABI Rule Of Thumb'
                     : bankrollInAbiUnits >= 100
-                      ? 'Standard Grinder Cushion (100-199 ABI)'
-                      : 'Aggressive / High Risk Of Ruin (<100 ABI)',
+                      ? 'Between The 100 And 200 ABI Rules Of Thumb'
+                      : 'Below The 100 ABI Rule Of Thumb',
+                field_size_rule_of_thumb: MTT_FIELD_RULE.text,
+                method: MTT_METHOD_LINE,
                 canonical_url: `${base}/tools/mtt-grind-planner`,
                 citation_url: `${base}/tools/mtt-grind-planner`,
                 interactive_calculator_url: `${base}/tools/mtt-grind-planner`,
