@@ -1771,6 +1771,12 @@
       "sha256": "26b3e1dbd3ff1a68a03f95b66cd63e948d004e7cd415edd421e77e0b59df3575",
       "installedVersion": "20261217224048",
       "installedName": "trivia_pvp_abandoned_match_settles_on_the_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217230747_trivia_tournament_horse_answers_on_their_plan.sql",
+      "sha256": "9f9eaea10bf52af1abe61977c13be6549b6ce7eefca6a10cb314307863b317b3",
+      "installedVersion": "20261217230747",
+      "installedName": "trivia_tournament_horse_answers_on_their_plan"
     }
   ]
 }
