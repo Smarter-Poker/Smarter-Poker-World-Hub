@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
-import { enablePush, thisDeviceServerEnrolled } from '../../lib/push-client';
+import { enablePush, sendTestPush, thisDeviceServerEnrolled } from '../../lib/push-client';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
+import { rosterCall } from './rosterImport.mjs';
 import styles from './HomeAlertPreferences.module.css';
 
 export const audiences = {
   members:'Approved Members', followers:'Followers', both:'Members And Followers',
+  regulars:'Regulars', last:'Last Game Attendees', maybe:'Maybe', standby:'Available Standby Players', tag:'Host Tag',
   confirmed:'Coming', unanswered:'No Response', waiting:'Waitlist', seated:'Seated Now', table:'One Table',
 };
 const labels = {
@@ -31,6 +33,53 @@ export function AlertSwitch({ label, enabled, onChange }) {
   return <button type="button" aria-pressed={enabled} onClick={() => onChange(!enabled)}>
     {label}<span>{enabled ? 'On' : 'Off'}</span>
   </button>;
+}
+
+function Coverage({ groupId }) {
+  const [coverage,setCoverage]=useState(null);
+  useEffect(()=>{
+    let live=true;
+    rosterCall(supabase,groupId,'coverage').then(data=>{if (live) setCoverage(data);})
+      .catch(()=>{if (live) setCoverage(false);});
+    return ()=>{live=false;};
+  },[groupId]);
+  if (!coverage) return <small>{coverage===null?'Checking Push Coverage...':'Push Coverage Unavailable. Refresh To Retry.'}</small>;
+  return <article>
+    <strong>Push Coverage</strong>
+    <p>{coverage.subscribed} Of {coverage.members} Other Members Have An Active Device</p>
+    <p>{coverage.recent} With A Device Receipt In 30 Days · {coverage.standby} On Standby</p>
+    <p>{coverage.muted} Limit Or Mute Announcement Push</p>
+    <small>These Counts Can Overlap. Device Receipts Can Be For Any Notification. Quiet Hours And Account Settings May Further Limit Delivery.</small>
+  </article>;
+}
+
+function DeviceTest() {
+  const [note,setNote]=useState('');
+  const [running,setRunning]=useState(false);
+  const sending=useRef(false);
+  async function test() {
+    if (sending.current) return;
+    sending.current=true; setRunning(true); setNote('');
+    try {
+      if (!await thisDeviceServerEnrolled(supabase)) {
+        setNote('Check This Browser’s Permission And Enable Device Push First.');
+        return;
+      }
+      const r=await sendTestPush();
+      const outcome=r.thisDeviceProviderAcceptedRecently ? 'Recent Provider Acceptance On This Device.'
+        : r.providerAccepted ? 'Provider Accepted A Request On Your Account.' : r.queued ? 'Test Queued.'
+        : r.reason==='mute_all' ? 'Mute All Is On.' : r.reason==='push_disabled' ? 'Account Push Is Off.'
+        : 'Test Unconfirmed. Check Account And Browser Settings.';
+      setNote(outcome+' Display And Sound Are Unconfirmed.'+
+        (r.lastDeviceReceiptAt?' Last Device Receipt: '+new Date(r.lastDeviceReceiptAt).toLocaleString():''));
+    } catch {setNote('Test Unconfirmed. Check Your Connection.');}
+    finally {sending.current=false;setRunning(false);}
+  }
+  return <>
+    <button type="button" disabled={running} onClick={test}>{running?'Sending Test...':'Test Push On My Account'}</button>
+    <small>Checks This Device. Other Devices On Your Account May Also Receive The Test.</small>
+    {note && <p role="status">{note}</p>}
+  </>;
 }
 
 function DeliveryReport({ rows }) {
@@ -105,11 +154,12 @@ export function AlertDialog({ groupId, mode, onClose }) {
     <fieldset className={styles.panel} disabled={busy}>
       {!value && !error && <p role="status">Loading Alerts...</p>}
       {!value && error && <button type="button" onClick={() => setLoad(x => x+1)}>Try Again</button>}
-      {value && report && <DeliveryReport rows={value} />}
+      {value && report && <><Coverage groupId={groupId}/><DeliveryReport rows={value} /></>}
       {value && !report && <>
         {player ? <>
           {enrolled ? <p>Push Enabled On This Device</p> :
             <button type="button" onClick={() => act(true)}>Enable Device Push</button>}
+          {enrolled && <DeviceTest/>}
           <small>Device Enrollment Applies To Your Account. Group And Account Preferences Both Apply.</small>
           <label>Push Frequency
             <select value={value.frequency} onChange={e => setValue({...value,frequency:e.target.value})}>
@@ -142,7 +192,74 @@ export function AlertDialog({ groupId, mode, onClose }) {
 export default function HomeAlertPreferences({ groupId }) {
   const [open,setOpen] = useState(false);
   return <>
+    <MyAvailability key={groupId} groupId={groupId}/>
     <button type="button" className={styles.action} onClick={() => setOpen(true)}>My Game Alerts</button>
     {open && createPortal(<AlertDialog key={groupId} groupId={groupId} mode="player" onClose={() => setOpen(false)} />,document.body)}
   </>;
+}
+
+function MyAvailability({groupId}) {
+  const [value,setValue]=useState(null);
+  const [input,setInput]=useState('');
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [busy,setBusy]=useState(false);
+  const sending=useRef(false);
+  const panel=useRef(null);
+  const cache='hg-claim:'+groupId;
+  useEffect(()=>{
+    let key=new URLSearchParams(window.location.hash.slice(1)).get('claim');
+    try { key=key || sessionStorage.getItem(cache); } catch { /* Manual entry remains available. */ }
+    if (key && /^[a-f0-9-]{36}$/i.test(key)) {
+      setInput(key);
+      panel.current.open=true;
+    }
+  },[cache]);
+  async function update(action) {
+    if (sending.current) return;
+    sending.current=true; setBusy(true); setError(''); setNotice('');
+    try {
+      const key=input.trim().split('#claim=').pop();
+      if (action==='claim' && !/^[a-f0-9-]{36}$/i.test(key)) throw new Error('Paste The Claim Link From Your Host.');
+      const result=await rosterCall(supabase,groupId,action,
+        action==='claim'?{key}:action==='availability'?{days:value.days,today:value.today,standby:value.standby}:{});
+      setValue(result);
+      if (action==='claim') {
+        try { sessionStorage.removeItem(cache); } catch { /* Single use is enforced on the server. */ }
+        setInput('');
+        setNotice('Request Sent For Host Review.');
+      }
+      if (action==='availability') setNotice('Availability Saved.');
+    } catch(err) {setError(err.message);}
+    finally {sending.current=false; setBusy(false);}
+  }
+  return <details ref={panel} className={styles.roster} onToggle={e=>{
+    if (e.currentTarget.open && !value) update('mine');
+  }}>
+    <summary>{input?'Claim Your Player Record':'Availability And Standby'}</summary>
+    <fieldset disabled={busy} className={styles.panel}>
+      {value && <>
+        {value.pending && <p>Waiting For Host Approval.</p>}
+        {value.linked>0 && <p>Guest Records Linked · {value.linked}</p>}
+        <label>Claim Link From Host<input value={input} onChange={e=>setInput(e.target.value)}
+          autoComplete="off" placeholder="Paste Your Private Link"/></label>
+        {input && <button type="button" onClick={()=>update('claim')}>Request History Link</button>}
+        <small>Share Your Availability With The Hosts · {value.zone}. Changes Here Do Not Reserve A Seat.</small>
+        <AlertSwitch label="Available Tonight" enabled={value.today} onChange={today=>setValue({...value,today})}/>
+        <strong>Weekly Availability</strong>
+        <div className={styles.week}>
+          {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,i)=>
+            <button type="button" key={day} aria-pressed={value.days.includes(i)} onClick={()=>{
+              setValue({...value,days:value.days.includes(i) ? value.days.filter(n=>n!==i) : [...value.days,i]});
+            }}>{day}</button>)}
+        </div>
+        <AlertSwitch label="Standby Alerts" enabled={value.standby} onChange={standby=>setValue({...value,standby})}/>
+        <small>Get Open Seat Alerts For Selected Dates When The Waitlist Clears. Your Game Alert Preferences Apply.</small>
+        {value.standby && !(value.today || value.days.length) && <small>Choose Tonight Or A Weekday To Receive Alerts.</small>}
+        <button type="button" onClick={()=>update('availability')}>Save Availability</button>
+      </>}
+      {error && <><p role="alert">{error}</p><button type="button" onClick={()=>update('mine')}>Refresh Availability</button></>}
+      {(busy || notice) && <p role="status">{busy?'Checking Availability...':notice}</p>}
+    </fieldset>
+  </details>;
 }

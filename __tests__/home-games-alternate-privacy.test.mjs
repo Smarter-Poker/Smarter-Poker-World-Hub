@@ -638,6 +638,19 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   };
   assert.equal((await execute('publish')).code, 403);
   const verifier = new sdk.TokenVerifier(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
+  const pairing = (await execute('pair')).body;
+  const display = await verifier.verify(pairing.token);
+  const remote = await verifier.verify((await execute('remote', { ticket: pairing.ticket })).body.token);
+  assert.match(remote.video.room, /^companion\./);
+  assert.equal(remote.video.room, display.video.room);
+  for (const claim of [remote, display]) {
+    assert.equal(claim.video.canPublish, false);
+    assert.equal(claim.video.canSubscribe, false);
+    assert.equal(claim.video.canPublishData, true);
+  }
+  assert.equal((await execute('remote', { ticket: pairing.ticket.replace(/\.\d+\./, '.1000000000000.') })).code, 403);
+  assert.equal((await execute('remote', { ticket: null })).code, 403);
+  assert.equal((await execute('remote', { ticket: pairing.ticket.replace(/^tv/, 'camera') })).code, 403);
   const overlap = await Promise.all([execute('publish', { consent: true }), execute('publish', { consent: true })]);
   assert.equal(overlap.filter(r => r.code === 409).length, 1);
   assert.equal(overlap.filter(r => r.body.token).length, 1);
@@ -655,6 +668,8 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   hasTrack = true;
   assert.equal((await execute('announce', grant.binding)).body.total, 1);
   id = 'viewer';
+  assert.equal((await execute('pair')).code, 403);
+  assert.equal((await execute('remote', { ticket: pairing.ticket })).code, 403);
   assert.equal((await execute('publish', { consent: true })).code, 403);
   assert.equal((await execute('stop', { session: active })).code, 403);
   const ticket = (await execute('watch')).body;
@@ -693,6 +708,7 @@ test('camera preview is local until consent and Stop Now releases the camera and
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
   const actions = [];
+  let autoEnd;
   let stopped = false;
   let disconnected = false;
   let sent = false;
@@ -706,6 +722,7 @@ test('camera preview is local until consent and Stop Now releases the camera and
     'next/head': { default: () => null },
     'next/router': { useRouter: () => ({ isReady: true, query: { group: 'test' }, asPath: '/room-live?group=test' }) },
     '../src/lib/authUtils': { getFreshAccessToken: () => 'fixture', getAuthUserId: () => 'owner' },
+    '../src/components/home-games/RoomCompanion': { RoomCompanion: () => null, CameraHealth: () => null },
     '../src/lib/roomCameraMedia.mjs': { ...await import('../src/lib/roomCameraMedia.mjs'), readFloor: async () => null },
     'livekit-client': { RoomEvent: {}, Track: { Source: { Camera: 'camera' } }, Room: class {
       remoteParticipants = new Map(); on() {} removeAllListeners() {} async connect() {}
@@ -727,12 +744,15 @@ test('camera preview is local until consent and Stop Now releases the camera and
     assert.equal(options.audio, false);
     return { getVideoTracks: () => [track] };
   } };
-  new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', 'document', js)(
+  new Function('require', 'module', 'exports', 'window', 'navigator', 'fetch', 'document', 'setTimeout', js)(
     key => mock[key] || require(key), mod, mod.exports, {
       addEventListener() {}, removeEventListener() {},
       setInterval(fn) { tick = fn; return fn; },
       clearInterval(fn) { if (tick === fn) tick = null; },
-    }, { mediaDevices }, request, { addEventListener() {}, removeEventListener() {} });
+    }, { mediaDevices }, request, { addEventListener() {}, removeEventListener() {} }, (fn, duration) => {
+      if (duration === 120 * 60000) autoEnd = fn;
+      return setTimeout(fn, duration);
+    });
   let view;
   await act(async () => {
     view = create(React.createElement(mod.exports.default), { createNodeMock: () => ({ play: async () => {} }) });
@@ -752,6 +772,7 @@ test('camera preview is local until consent and Stop Now releases the camera and
   await act(async () => button('Go Live').props.onClick());
   assert.deepEqual(actions[3], { action: 'publish', consent: true });
   assert.ok(sent);
+  assert.ok(button('Withdraw Consent'));
   assert.equal(actions[4].action, 'announce');
   audience = [];
   await act(async () => tick());
@@ -761,6 +782,14 @@ test('camera preview is local until consent and Stop Now releases the camera and
   assert.ok(stopped && disconnected);
   await act(async () => tick());
   audience = ['approved'];
+  await act(async () => button('Preview Camera').props.onClick());
+  await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
+  await act(async () => button('Go Live').props.onClick());
+  stopped = disconnected = false;
+  await act(async () => autoEnd());
+  assert.ok(stopped && disconnected);
+  assert.equal(button('Copy Viewer Link'), undefined);
+  await act(async () => tick());
   await act(async () => button('Preview Camera').props.onClick());
   await act(async () => view.root.findByType('input').props.onChange({ target: { checked: true } }));
   await act(async () => button('Go Live').props.onClick());

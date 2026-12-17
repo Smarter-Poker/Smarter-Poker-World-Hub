@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { getAccessToken } from '../../lib/authUtils';
 import { gameCountdown, playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
+import HomePlanner from './HomePlanner';
 import styles from './HomeCommunity.module.css';
 
-const titles = {post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
+const titles = {planner:'Plan And Chat',post:'Community',poll:'Polls',people:'Members',schedule:'Game Night',history:'Recaps'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
@@ -17,6 +18,7 @@ export default function HomeCommunity({groupId,userId,manage=false}) {
 
 function Community({groupId,manage}) {
   const [data,setData]=useState(null);
+  const [focusGame,focus]=useState(null);
   const [tab,setTab]=useState(manage?'people':'schedule');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -119,7 +121,9 @@ function Community({groupId,manage}) {
     {data && <fieldset disabled={busy} aria-busy={busy}>
       {!manage && <nav aria-label="Group Activity">{Object.entries(titles).map(([id,label])=>
         <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>}
+      {tab==='planner' && <HomePlanner groupId={groupId} initialGame={focusGame}/>}
       {tab==='schedule' && <>
+        <button type="button" onClick={()=>{focus(null);setTab('planner');}}>House Rules And Arrival Details</button>
         {!games.length && <p>No Upcoming Games. Vote On The Next Date In Polls.</p>}
         {games.map(g=><article key={g.id}>
           <h3>{g.title || 'Poker Night'}</h3>
@@ -129,7 +133,7 @@ function Community({groupId,manage}) {
           {g.food_drinks && <p><b>Food And Drinks</b><br/>{g.food_drinks}</p>}
           {g.allow_guests && <p>Guests By Request · Up To {g.guest_limit ?? 1}</p>}
           <nav><a href={'?lineupEvent='+encodeURIComponent(g.id)+'#lineup'}>View Seats</a>
-            <button type="button" onClick={()=>setTab('post')}>Plan Food And Rides</button></nav>
+            <button type="button" onClick={()=>{focus(g.id);setTab('planner');}}>Arrival And Game Chat</button></nav>
         </article>)}
       </>}
       {tab==='people' && <>

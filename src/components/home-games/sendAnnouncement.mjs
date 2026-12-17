@@ -1,9 +1,10 @@
 // Keep the same operation identity after a timeout or unreadable response.
-export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, client }, attempt) {
+export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, client }, attempt) {
   if (!token) throw new Error('Sign in again to send this announcement.');
-  const targeted = ['confirmed','unanswered','waiting','seated','table'].includes(audience);
+  const roster = ['standby','maybe','last','regulars','tag'].includes(audience);
+  const targeted = roster || ['confirmed','unanswered','waiting','seated','table'].includes(audience);
   if ((!targeted && !['members','followers','both'].includes(audience)) || !message.trim() || !groupId
-    || (targeted && (!client || !gameId || (audience==='table' && !tableId)))) {
+    || (audience==='tag' && !tag?.trim()) || (targeted && (!client || !gameId || (audience==='table' && !tableId)))) {
     throw new Error('Choose an audience and enter an announcement.');
   }
   const body = JSON.stringify({
@@ -14,7 +15,8 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     p_group_id:groupId, p_game:gameId, p_table:audience==='table' ? tableId : null, p_audience:audience,
     p_message:message.trim(), p_push:push,
   };
-  const input = targeted ? JSON.stringify(parameters) : groupId + body;
+  const segment = {game:gameId,audience,message:message.trim(),push,tag:audience==='tag'?tag?.trim():null};
+  const input = roster ? JSON.stringify([groupId,segment]) : targeted ? JSON.stringify(parameters) : groupId + body;
   if (attempt.input !== input) {
     attempt.key = crypto.randomUUID();
     attempt.input = input;
@@ -23,7 +25,9 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
   if (targeted) {
     let response;
     try {
-      response = await client.rpc('hg_target_announcement', {...parameters,p_request:attempt.key});
+      response = roster ? await client.rpc('hg_roster',{
+        p_group_id:groupId,p_action:'send',p_data:{...segment,request:attempt.key},
+      }) : await client.rpc('hg_target_announcement', {...parameters,p_request:attempt.key});
     } catch { throw unknown; }
     if (response.error?.code==='42501') throw new Error('Only group staff can send this announcement.');
     if (response.error?.message==='Announcement limit reached') throw new Error('Announcement limit reached. Try again later.');

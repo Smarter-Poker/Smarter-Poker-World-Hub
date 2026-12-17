@@ -1,3 +1,6 @@
+import HomePlanner, {planner} from '../../../../../src/components/home-games/HomePlanner';
+import HomeListing from '../../../../../src/components/home-games/HomeListing';
+import HomeRoster from '../../../../../src/components/home-games/HomeRoster';
 import HomeCommunity from '../../../../../src/components/home-games/HomeCommunity';
 import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
 /**
@@ -34,18 +37,7 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
-function getLocalDateKey(zone) {
-  const now = new Date();
-  if (zone) {
-    try {
-      return new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-    } catch { /* Legacy group without a valid zone. */ }
-  }
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
 
 function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   const [eventData, setEventData] = useState({
@@ -57,6 +49,26 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
     max_players: group?.max_players || 9,
     notes: ''
   });
+  const [templates,library]=useState({});
+  const [templateName,nameTemplate]=useState('');
+  const [saving,saveLock]=useState(false);
+  useEffect(()=>{
+    if(!isOpen || !group?.id) return;
+    let active=true;
+    planner(group.id).then(row=>{if(active)library(row.templates||{});}).catch(()=>{if(active)toast.error('Could Not Load Templates');});
+    return ()=>{active=false;};
+  },[isOpen,group?.id]);
+  async function saveTemplate(remove=false){
+    if (!remove && (!eventData.scheduled_time || !Number.isInteger(eventData.min_players) || eventData.min_players<2 || eventData.min_players>eventData.max_players)) return toast.error('Check Start Time And Minimum Players');
+    if(saving||!templateName.trim())return;
+    saveLock(true);
+    try {
+      await planner(group.id,null,remove?'forget_template':'template',{...eventData,name:templateName.trim()});
+      library((await planner(group.id)).templates||{});
+      toast.success(remove?'Template Removed':'Template Saved');
+    } catch {toast.error('Could Not Verify Template Change');}
+    finally {saveLock(false);}
+  }
   const [minDate, setMinDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -171,6 +183,24 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
         </div>
 
         <div className="p-4 space-y-4">
+          <details className="space-y-3">
+            <summary className="cursor-pointer py-2">Saved Templates And Quick Dates</summary>
+            <label className="block">Templates<select className="w-full cmd-input" value="" onChange={e=>{
+              const name=e.target.value;
+              if(!Object.hasOwn(templates,name))return;
+              nameTemplate(name);setEventData(old=>({...old,...templates[name]}));
+            }}><option value="">Choose Template</option>{Object.keys(templates).map(k=><option key={k}>{k}</option>)}</select></label>
+            <label className="block">Template Name<input className="w-full cmd-input" maxLength={60} value={templateName} onChange={e=>nameTemplate(e.target.value)}/></label>
+            <p>Templates Save Settings For Hosts, Excluding The Date And Private Directions.</p>
+            <button type="button" className="cmd-btn" disabled={!templateName.trim()||saving} onClick={()=>saveTemplate()}>{Object.hasOwn(templates,templateName.trim())?'Update Template':'Save As Template'}</button>
+            {Object.hasOwn(templates,templateName.trim())&&<button type="button" className="cmd-btn" disabled={saving} onClick={()=>saveTemplate(true)}>Remove Template</button>}
+            <div className="flex flex-wrap gap-2">{['Friday','Saturday','Sunday'].map((day,i)=><button key={day} type="button" disabled={!minDate} className="cmd-btn" onClick={()=>{
+              // Compute from today's venue date at click time, including after an overnight pause.
+              const today=getLocalDateKey(group?.timezone);
+              setMinDate(today);
+              setEventData(prev=>({...prev,scheduled_date:nextGameDate(today,(5+i)%7)}));
+            }}>Next {day}</button>)}</div>
+          </details>
           {!!events.length && <label className="block">Copy Game Settings
             <select className="w-full cmd-input" value="" onChange={e=>{
               const game=events.find(item=>item.id===e.target.value);
@@ -183,7 +213,8 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
               {events.map(game=><option key={game.id} value={game.id}>{game.scheduled_date} · {game.title || game.game_type}</option>)}
             </select></label>}
           <label className="block">Game Name<input className="w-full cmd-input" maxLength={100} value={eventData.title} onChange={e=>setEventData({...eventData,title:e.target.value})}/></label>
-          <label className="block">Game Type<input className="w-full cmd-input" maxLength={40} value={eventData.game_type} onChange={e=>setEventData({...eventData,game_type:e.target.value})}/></label>
+          <label className="block">Game Type<input className="w-full cmd-input" list="night-formats" maxLength={40} value={eventData.game_type} onChange={e=>setEventData({...eventData,game_type:e.target.value})}/></label>
+          <datalist id="night-formats">{['nlhe','plo','plo5','plo6','mixed','Dealer’s Choice','HORSE','Big O','Pineapple','Crazy Pineapple','Short Deck'].map(t=><option key={t} value={t}/>)}</datalist>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label htmlFor="schedule-home-game-date" className="block text-sm font-medium text-white mb-2">Date</label>
@@ -980,13 +1011,14 @@ export default function ManageHomeGamePage() {
         {/* Tabs */}
         <div className="bg-[#0F1C32] border-b border-[#445E77]">
           <div className="max-w-4xl mx-auto px-4">
-            <div className="flex gap-6">
+            <div className="flex flex-wrap gap-x-4">
               {[
                 { id: 'events', label: 'Upcoming Games', icon: Calendar },
                 { id: 'tournaments', label: 'Tournaments', icon: Trophy,
                   badge: tournaments.filter((t) => t.status === 'scheduled').length > 0
                            ? tournaments.filter((t) => t.status === 'scheduled').length
                            : null },
+                { id:'planner',label:'Game Planner',icon:MessageSquare },
                 { id: 'members', label: `Members (${members.length})`, icon: Users },
                 { id: 'saves', label: 'Audience', icon: Heart, badge: saves.length > 0 ? saves.length : null },
                 { id: 'finances', label: 'Finances', icon: Wallet, badge: pendingEscrow.length > 0 ? pendingEscrow.length : null },
@@ -1231,8 +1263,10 @@ export default function ManageHomeGamePage() {
           )}
 
           {/* Members Tab */}
+          {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (
             <div className="space-y-4">
+              {isGroupStaff && <HomeRoster key={id+currentUserId} groupId={id}/> }
               <HomeCommunity groupId={id} userId={currentUserId} manage />
               {pendingMembers.length > 0 && (
                 <div className="cmd-panel">
@@ -1483,6 +1517,8 @@ export default function ManageHomeGamePage() {
           {activeTab === 'settings' && (
             <div className="space-y-4">
 
+              {isGroupOwner && <HomeListing groupId={id} key={id}/>}
+              <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
               {/* Roster + Announce Quick Actions */}
               <div className="grid grid-cols-2 gap-3">
                 <button

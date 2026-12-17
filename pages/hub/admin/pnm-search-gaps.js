@@ -45,6 +45,27 @@ function filterText(filters) {
 }
 
 export default function PnmSearchGapsAdmin() {
+  const [operations, showOperations] = useState(null);
+  useEffect(() => {
+    const hide = () => showOperations(null);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('storage', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('storage', hide);
+    };
+  }, []);
+  async function report() {
+    showOperations(null);
+    const token = readLocalAccessToken();
+    if (!token) return;
+    try {
+      const response = await fetch('/api/admin/pnm-search-gaps?home=1', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!document.hidden && token === readLocalAccessToken()) showOperations(data.home);
+    } catch { showOperations({ error: true }); }
+  }
   const [days, setDays] = useState(30);
   const [state, setState] = useState({ loading: true, error: '', gaps: [], status: 0 });
 
@@ -115,6 +136,14 @@ export default function PnmSearchGapsAdmin() {
       <main className={consoleStyles.surface} style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'Inter, -apple-system, sans-serif', padding: '0 12px' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Poker Near Me Search Gaps</h1>
+          {state.status === 200 && <section>
+            <button type="button" onClick={report}>Home Game Operations</button>
+            <div role="status">{operations?.error ? 'Report Unavailable' : operations && Object.entries({
+              games:'Active Groups',hosts:'Owners',memberships:'Approved Memberships',pending:'Pending Requests',
+              reservations:'Reserved Seats',live:'Running Now',today:'Events Today',inactive:'Quiet For 45 Days',
+              invites:'One-Time Invitations In 30 Days',accepted:'Redeemed From Those Invitations',reports:'Pending Reports'
+            }).map(([key,label])=><p key={key}>{label} · {operations[key]}</p>)}</div>
+          </section>}
           <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Searches That Found Nothing, Most Repeated First. City And State Only, Never A Player.</p>
           <div role="group" aria-label="Report Window" style={{ display: 'flex', gap: 8, marginTop: 16 }}>
             {WINDOWS.map((value) => (

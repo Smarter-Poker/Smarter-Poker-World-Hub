@@ -79,6 +79,17 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
       CREATE TRIGGER trg_notify_home_game_created AFTER INSERT ON commander_home_games FOR EACH ROW EXECUTE FUNCTION fn_notify_home_game_created();
       CREATE TRIGGER trg_notify_home_game_cancelled AFTER UPDATE OF status ON commander_home_games FOR EACH ROW EXECUTE FUNCTION fn_notify_home_game_cancelled();`);
     apply();
+    query(`ALTER TABLE commander_home_groups ADD COLUMN club_code text DEFAULT 'game';
+      ALTER TABLE commander_home_games ADD COLUMN max_players int, ADD COLUMN rsvp_closes_at timestamptz, ADD COLUMN rsvps_closed boolean;
+      ALTER TABLE commander_home_rsvps ADD COLUMN bringing_guests integer, ADD COLUMN checked_in_at timestamptz;
+      ALTER TABLE commander_home_members ADD COLUMN id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ADD COLUMN display_name text,
+        ADD COLUMN is_roster_only boolean DEFAULT false, ADD COLUMN games_attended integer DEFAULT 0, ADD COLUMN is_regular boolean,
+        ADD COLUMN last_attended timestamptz, ADD COLUMN added_by_user_id uuid, ADD COLUMN joined_at timestamptz;
+      ALTER TABLE commander_home_seat_reservations ADD COLUMN arrival_at timestamptz, ADD COLUMN seated_at timestamptz, ADD COLUMN member_id uuid;
+      CREATE FUNCTION public.fn_hg_caller_display_name(uuid) RETURNS text LANGUAGE sql AS $$SELECT $1::text$$;
+      CREATE TABLE push_subscriptions(user_id uuid,is_active boolean,last_receipt_at timestamptz);
+      CREATE TABLE hg_game_seat_rules(game_id uuid,paused boolean);`);
+    apply(join(root,'supabase/migrations/20261217001000_home_game_roster.sql'));
     const controls=(who,mode,options)=>JSON.parse(caller(who,`SELECT hg_alert_control('${group}','${mode}',${options?"'"+JSON.stringify(options)+"'":'null'})`));
     const count=(kind,who=pending)=>Number(query(`SELECT count(*) FROM notifications WHERE data->>'alert_kind'='${kind}' AND user_id='${who}'`));
     const send=(audience,table='null',request=crypto.randomUUID(),text='Bring Snacks')=>`SELECT hg_target_announcement('${group}','${event}','${audience}',${table},'${text}',true,'${request}')`;
@@ -170,5 +181,83 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     query(`INSERT INTO push_outbox(recipient_user_id,related_entity_id,status) SELECT user_id,id,'sent' FROM notifications WHERE type='home_game_new'`);
     assert.equal(controls(owner,'report').find(x=>x.kind==='new').accepted,1);
     assert.equal(count('announcement',stranger),0);
+    const roster=(who,action,data={})=>JSON.parse(caller(who,`SELECT hg_roster('${group}','${action}','${JSON.stringify(data)}')`));
+    assert.throws(()=>roster(pending,'list'),/Staff only/);
+    assert.throws(()=>roster(stranger,'mine'),/Join first/);
+    assert.throws(()=>caller(owner,'SELECT * FROM hg_roster_info'),/permission denied/);
+    const people=[{name:'Dan B'},{name:'dan   b'}];
+    assert.throws(()=>roster(pending,'import',{people}),/Staff only/);
+    assert.deepEqual(roster(owner,'import',{people}),{added:1,skipped:1});
+    assert.equal(roster(owner,'import',{people}).added,0);
+    const guest=roster(owner,'list').people.find(m=>m.guest);
+    const member=roster(owner,'list').people.find(m=>m.name===pending);
+    const id=guest.id;
+    assert.throws(()=>roster(pending,'edit',{id}),/Staff only/);
+    roster(owner,'edit',{id,note:'Internal',tags:['Dealer','dealer'],regular:true});
+    const prior=roster(owner,'invite',{id});
+    roster(owner,'revoke',{id});
+    assert.throws(()=>roster(pending,'claim',prior),/Claim unavailable/);
+    const fresh=roster(owner,'invite',{id});
+    assert.throws(()=>roster(stranger,'claim',fresh),/Join first/);
+    const mine=roster(pending,'claim',fresh);
+    assert.equal(mine.pending,true);
+    assert.equal(mine.note,undefined);
+    assert.throws(()=>roster(another,'claim',fresh),/Claim unavailable/);
+    assert.throws(()=>roster(owner,'approve',{id,claimant:guest.id}),/Claim unavailable/);
+    query(`UPDATE commander_home_games SET status='completed';
+      INSERT INTO commander_home_seat_reservations(table_id,member_id,status,seat_event_id,seated_at)
+      VALUES ('${second}','${id}','released','${event}',now());
+      INSERT INTO commander_home_games(id,group_id,host_id,status,scheduled_date)
+      VALUES ('${second}','${group}','${owner}','scheduled',current_date);
+      INSERT INTO commander_home_game_tables VALUES ('${event}','${second}',1,8,'open_for_rsvp');
+      INSERT INTO commander_home_rsvps VALUES ('${second}','${pending}','maybe');`);
+    roster(owner,'approve',{id,claimant:member.id});
+    assert.equal(roster(pending,'mine').linked,1);
+    const merged=roster(owner,'list').people.find(m=>m.id===member.id);
+    assert.equal(merged.games,1);
+    assert.equal(merged.regular,true);
+    assert.equal(merged.note,'Internal');
+    assert.deepEqual(merged.tags,['dealer']);
+    assert.throws(()=>roster(owner,'approve',{id,claimant:member.id}),/unavailable/);
+    const any={days:[0,1,2,3,4,5,6],today:true,standby:true};
+    assert.throws(()=>roster(pending,'availability',{...any,days:[7]}),/Invalid days/);
+    assert.equal(roster(pending,'availability',any).today,true);
+    assert.equal(roster(owner,'coverage').standby,1);
+    controls(pending,'player',{muted:[],zone:'UTC',frequency:'all'});
+    const params=(audience)=>({audience,tag:'dealer',game:second,message:'Seats open',push:true,request:crypto.randomUUID()});
+    for (const audience of ['tag','regulars','last','maybe','standby']) {
+      const payload=params(audience);
+      assert.throws(()=>roster(pending,'send',payload),/Staff only/);
+      const before=count('announcement');
+      assert.equal(roster(owner,'send',payload).total,1);
+      assert.equal(roster(owner,'send',payload).total,1);
+      assert.equal(count('announcement'),before+1);
+      assert.throws(()=>roster(owner,'send',{...payload,message:'Changed'}),/request conflict/);
+    }
+    assert.equal(query("SELECT count(*) FROM notifications WHERE data::text LIKE '%dealer%'"),'0');
+    const allowed=()=>JSON.parse(query(`SET ROLE service_role;
+      SELECT hg_alert_dispatch(ARRAY(SELECT id FROM notifications WHERE data->>'audience'='standby'))`));
+    assert.equal(Object.keys(allowed()).length,1);
+    query(`INSERT INTO hg_seat_queue VALUES ('${second}','${another}','waiting');`);
+    assert.equal(roster(owner,'send',params('standby')).total,0);
+    assert.equal(Object.keys(allowed()).length,0);
+    query("UPDATE hg_seat_queue SET state='expired'");
+    roster(pending,'availability',{...any,standby:false});
+    assert.equal(Object.keys(allowed()).length,0);
+    assert.equal(roster(owner,'send',params('standby')).total,0);
+    roster(pending,'availability',any);
+    query(`UPDATE commander_home_members SET status='declined' WHERE user_id='${pending}';
+      UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
+    assert.equal(roster(pending,'mine').standby,false);
+    assert.deepEqual(roster(pending,'mine').days,[]);
+    roster(pending,'availability',any);
+    query(`UPDATE commander_home_game_tables SET max_seats=1 WHERE id='${event}';
+      INSERT INTO commander_home_seat_reservations(table_id,user_id,seat_number,status,seat_event_id)
+        VALUES ('${event}','${another}',1,'reserved','${second}');`);
+    assert.equal(roster(owner,'send',params('standby')).total,0,'no invitations while full');
+    const before=count('available');
+    query(`UPDATE commander_home_seat_reservations SET status='released' WHERE seat_event_id='${second}'`);
+    assert.equal(count('available'),before+1,'standby members receive the automatic seat release once');
+    assert.equal(Object.keys(allowed()).length,1);
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

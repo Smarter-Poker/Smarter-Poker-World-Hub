@@ -215,7 +215,7 @@ export default function VideoOperations() {
         <div className="toolbar"><label>Reporting Window<select value={windowHours} onChange={(event) => setWindowHours(Number(event.target.value))}>{windows.map((hours) => <option key={hours} value={hours}>{windowLabel(hours)}</option>)}</select></label><button onClick={load} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh Snapshot'}</button></div>
       </header>
       <nav className="console-links" aria-label="Video Operations Tools">
-        <a href="/hub/admin/video-sources">Sources</a><a href="/hub/admin/video-editorial">Editorial Queue</a><a href="/hub/admin/video-rights-moderation">Rights Moderation</a><a href="/hub/admin/video-native-studio">Native Studio</a>
+        <a href="/hub/admin/pnm-search-gaps">Discovery And Home Games</a><a href="/hub/admin/video-sources">Sources</a><a href="/hub/admin/video-editorial">Editorial Queue</a><a href="/hub/admin/video-rights-moderation">Rights Moderation</a><a href="/hub/admin/video-native-studio">Native Studio</a>
       </nav>
       {error && <div className="error" role="alert">{error}</div>}
       {busy && !snapshot && <p className="state">Loading The Latest Operations Snapshot…</p>}

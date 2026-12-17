@@ -56,6 +56,11 @@ async function handler(req, res) {
     const limit = Math.min(Math.max(parseInt(String(req.query.limit || '100'), 10) || 100, 1), 500);
     const since = new Date(Date.now() - days * 86400000).toISOString();
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
+    if (req.query.home === '1') {
+      const result = await adm.rpc('hg_plan_ops');
+      if (result.error) throw result.error;
+      return res.status(200).json({ success: true, home: result.data });
+    }
     const { data, error } = await adm
       .from('pnm_search_gaps')
       .select('surface, query_norm, filters, city, state, search_count, first_seen_at, last_seen_at')

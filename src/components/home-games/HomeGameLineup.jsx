@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
+import { PlayerTicket, HostCommand, policies } from './GameNightControls';
 import { getClubArenaTheme, ARENA_BACKGROUND_SIZE, ARENA_BACKGROUND_REPEAT } from '../../lib/clubArenaTheme';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import HomeAlertPreferences from './HomeAlertPreferences';
@@ -42,6 +43,9 @@ export default function HomeGameLineup({ groupId, userId, eventId, embedded = fa
 }
 
 function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions }) {
+  // An offline ticket contains no player names, addresses or action tokens.
+  // It is in memory only and is discarded on sign-out, hide or a new room.
+  const [cached,setCached] = useState(null);
   const [board, setBoard] = useState(null);
   const [selected, setSelected] = useState('');
   const [intent, setIntent] = useState('');
@@ -56,6 +60,7 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
       if (seq !== request.current) return;
       if (error) throw error;
       setBoard(data);
+      setCached(null);
       setFailure('');
     } catch {
       if (seq === request.current) {
@@ -72,12 +77,19 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
       if (!active || timer || document.hidden) return;
       timer = setTimeout(() => { timer = null; refresh(); }, 200);
     }
+    function offline() {
+      request.current++;
+      setBoard(null);
+      setConnected(false);
+      setFailure('Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.');
+    }
     function visibility() {
       if (document.hidden) {
         request.current++;
         clearTimeout(timer);
         timer = null;
         setBoard(null);
+        setCached(null);
       } else refresh();
     }
     function selectLink() {
@@ -93,6 +105,7 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
     const detach = listen(groupId,invalidate,setConnected);
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('online', invalidate);
+    window.addEventListener('offline',offline);
     return () => {
       active = false;
       Router.events.off('routeChangeComplete', selectLink);
@@ -100,6 +113,7 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('online', invalidate);
+      window.removeEventListener('offline',offline);
       detach();
     };
   }, [groupId, refresh, embedded, eventId]);
@@ -110,6 +124,11 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
   useEffect(() => {
     if (game && !embedded && window.location.hash === '#lineup') document.getElementById('lineup')?.scrollIntoView();
   }, [game?.id, embedded, intent]);
+  useEffect(() => {
+    if (!board || readOnly) return;
+    const table=game?.tables.find(t=>t.seats.some(s=>s.mine));
+    setCached(table ? {game:game.id,date:game.date,number:table.number,seat:table.seats.find(s=>s.mine).seat,at:new Date().toLocaleTimeString()} : null);
+  }, [game,board,readOnly]);
   if (pickerOptions && board && !game && !readOnly) {
     return <HomeGamesSeatReservation {...pickerOptions} currentUserId={userId} gameId={eventId} />;
   }
@@ -121,7 +140,10 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
   if (!failure && !wanted && !events.length) return texts;
   return <section className={styles.board} id={embedded ? undefined : 'lineup'} aria-label="Game Lineup">
     <header><h2>Who’s Playing</h2><button type="button" onClick={refresh}>Refresh</button></header>
-    {failure ? <p role="alert">{failure}</p> : <>
+    {failure ? <>
+      <p role="alert">{failure}</p>
+      {cached && (!wanted || wanted===cached.game) && <p>Last Verified At {cached.at} · {cached.date} · Table {cached.number} · Seat {cached.seat}. May Have Changed.</p>}
+    </> : <>
       {!connected && <p role="status">Live Updates Disconnected. Refresh For Current Seats.</p>}
       {!eventId && events.length > 0 && <select aria-label="Game Date" value={game?.id || ''} onChange={e => {
         setIntent('');
@@ -130,7 +152,7 @@ function Lineup({ groupId, userId, eventId, embedded, readOnly, pickerOptions })
         {!game && <option disabled value="">Choose A Game</option>}
         {events.map(g => <option key={g.id} value={g.id}>{g.date} {g.time?.slice(0,5)} · {g.title || 'Home Game'}</option>)}
       </select>}
-      {game ? <EventBoard key={game.id + intent} game={game} userId={userId} refresh={refresh}
+      {game ? <EventBoard key={game.id + intent} groupId={groupId} game={game} userId={userId} refresh={refresh}
         pickerOptions={pickerOptions} intent={intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} /> :
         <p role="status">This Game Is No Longer On The Lineup.</p>}
       {texts}
@@ -142,7 +164,7 @@ const labels = {yes:'Coming', maybe:'Maybe', no:'Not Coming', waitlist:'Waitlist
 const time = value => new Date(value).toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const slots = table => Array.from({length:table.capacity}, (_,i) => i+1);
 const empty = (t,n) => !t.offers?.includes(n) && !t.seats.some(s => s.seat === n);
-function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}) {
+function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,pickerOptions}) {
   const [changing,setChanging] = useState(intent === 'seat');
   const [message,setMessage] = useState('');
   const [prompt,setPrompt] = useState(null);
@@ -153,6 +175,7 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
   const seats = game.tables.flatMap(t => t.seats);
   const own = seats.find(s => s.mine);
   const playing = seats.filter(s => s.status === 'seated').length;
+  const away = seats.filter(s=>s.away).length;
   const running = game.tables.filter(t => t.status === 'running').length;
   const targets = game.tables.filter(t => t.status === 'open_for_rsvp')
     .flatMap(t => slots(t).filter(n => empty(t,n)).map(n => ({table:t.id,number:t.number,seat:n})));
@@ -162,7 +185,8 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
   const waiting = queue?.state === 'waiting';
   const expired = offered && new Date(queue.until).getTime() <= now;
   const host = enabled && game.host;
-  const full = !targets.length || (game.response !== 'yes' && game.capacity && game.coming >= game.capacity);
+  const managed = game.allocation && game.allocation!=='fifo';
+  const full = managed || !targets.length || (game.response !== 'yes' && game.capacity && game.coming >= game.capacity);
   const manager = enabled && (host || pickerOptions?.isHost);
   const picker = enabled && (manager || (game.tables.some(t => t.status === 'open_for_rsvp') &&
     (own || (!game.closed && !waiting && !offered && !full))));
@@ -188,12 +212,21 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
           ? await supabase.rpc('hg_set_seat_visibility', {p_seat:input.reservation,p_shared:input.shared})
           : await supabase.rpc('hg_lineup_action',{p_game:game.id,p_action:action,p_input:input});
         if (error) throw error;
-        if (data?.expired) setMessage('This Offer Has Expired.');
+        if (action==='cmd_challenge') setMessage('Reconfirmation Requested For '+data.changed+' Seats.');
+        else if (action==='cmd_policy') setMessage('Seat Policy Updated.');
+        else if (action==='cmd_walkin') setMessage('Guest Seat Confirmed.');
+        else if (data?.expired) setMessage('This Offer Has Expired.');
         else if (data?.response === 'waitlist') setMessage('You Are On The Waiting List.');
         else if (action === 'rules') setMessage('Seat Rules Saved.');
       }
     } catch (error) {
-      const errors = {RSVPS_CLOSED:'Replies Have Closed.',OFFER_UNAVAILABLE:'This Offer Has Changed.',
+      const errors = {SWAP_CHANGED:'This Swap Is No Longer Available. Check Both Seats And Try Later.',
+        CONFIRMATION_CLOSED:'Reconfirmation Has Closed. Verify Your Seat With The Host.',
+        INVALID_WINDOW:'Use A Valid Time Before The RSVP Deadline.',
+        GUESTS_DISABLED:'Guest Seating Is Disabled.', PLAYER_UNAVAILABLE:'This Guest Is No Longer Available.',
+        WAITING_FIRST:'Serve The Waiting List First.', SEAT_CHANGED:'Seat Status Has Changed.',
+        '23505':'Seat Or Guest Limit Reached. Check The Updated Lineup.',
+        RSVPS_CLOSED:'Replies Have Closed.',OFFER_UNAVAILABLE:'This Offer Has Changed.',
         TABLE_CHANGED:'The Table List Changed.',SEAT_TAKEN:'That Seat Was Taken.',SEAT_LIMIT:'This Game Allows Up To 100 Seats.',
         RESERVATION_INACTIVE:'This Seat Or Arrival Has Changed.',SEAT_OFFER_REQUIRED:'That Seat Is Held For A Waiting Player.'};
       setMessage(errors[error.code] || errors[error.message] || (error.status ? error.message : 'Could Not Confirm This Change. Check The Updated Lineup.'));
@@ -218,7 +251,7 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
     // Native dialog fills the viewport on platforms without fullscreen.
     if (document.fullscreenEnabled && modal.requestFullscreen) modal.requestFullscreen().catch(() => modal.focus());
   }
-  const summary = <p aria-live="polite">{running} {running === 1 ? 'Table' : 'Tables'} Running · {playing} Playing · {seats.length - playing} Reserved · {free} Empty · {game.waiting || 0} Waiting · {game.coming || 0} Coming</p>;
+  const summary = <p aria-live="polite">{running} {running === 1 ? 'Table' : 'Tables'} Running · {playing-away} Playing {away>0 ? '· '+away+' On Break' : ''} · {seats.length - playing} Reserved · {free} Empty · {game.waiting || 0} Waiting · {game.coming || 0} Coming</p>;
   const canClaim = enabled && !own && !offered && !waiting && !game.closed && !full;
   const tables = viewOnly => <div className={styles.tables}>{game.tables.map(t =>
     <VisualTable key={t.number} table={t} preferred={viewOnly ? null : preferred}
@@ -229,24 +262,28 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
     {summary}
     {enabled && <fieldset disabled={busy} className={styles.controls}>
       {message && <p role="alert">{message}</p>}
+      {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV}/>}
+      <PlayerTicket game={game} own={own} act={act} confirm={confirm}/>
+      {managed && !own && <p>Standby · {policies[game.allocation]}{game.paused?' · Offers Paused':''}</p>}
       {game.closed ? <p>RSVPs Closed</p> : <>
         {['yes','no','maybe'].includes(intent) && game.response !== intent && <p>Confirm Your Reply Below · {labels[intent]}</p>}
         {!waiting && !offered && <div className={styles.row}>
           {['yes','maybe','no'].map(a => <button type="button" key={a} aria-pressed={game.response === a}
-            onClick={() => reply(a)} disabled={game.response === a || own?.status === 'seated'}>{labels[a]}</button>)}
+            onClick={() => reply(a)} disabled={game.response === a || own?.status === 'seated'}>{a==='yes' && managed && game.response!=='yes' ? 'Request Seat' : labels[a]}</button>)}
         </div>}
-        {waiting && <p role="status">Your Waiting List Position · #{queue.position}</p>}
+        {waiting && <p role="status">{managed ? 'Standby Join Order' : 'Your Waiting List Position'} · #{queue.position}</p>}
         {waiting && <button type="button" onClick={() => act('leave')}>Leave Waiting List</button>}
         {(expired || queue?.state === 'expired') && <p>Your Seat Offer Expired.</p>}
         {offered && !expired && <div role="status">
           <p>Table {queue.table} · Seat {queue.seat} Held Until {time(queue.until)}</p>
           <div className={styles.row}>
-            <button type="button" onClick={() => act('accept',{offer:queue.offer})}>Accept Seat</button>
+            {queue.ready ? <p>Accepted. See The Host Before Your Hold Ends To Start Playing.</p> :
+              <button type="button" onClick={() => act('accept',{offer:queue.offer})}>Accept Seat</button>}
             <button type="button" onClick={() => act('decline',{offer:queue.offer})}>Decline Offer</button>
           </div>
         </div>}
-        {!own && !waiting && !offered && !!full && !!game.tables.length &&
-          <button type="button" onClick={() => act('wait')}>Join Waiting List</button>}
+        {!own && !waiting && !offered && !!full && !!game.tables.length && (!managed || game.response==='yes') &&
+          <button type="button" onClick={() => act('wait')}>{running ? 'Join Standby' : 'Join Waiting List'}</button>}
       </>}
       {own && !own.arrival && <>
         {own.expires && <p>Check In By {time(own.expires)} To Keep Your Seat.</p>}
@@ -276,7 +313,7 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
       </label>
       {game.tables.length < 2 && <label><input type="checkbox" checked={!!game.interest}
         onChange={e => act('interest',{enabled:e.target.checked})} /> Interested In A Second Table · {game.interested || 0} Interested</label>}
-      {host && <HostTools game={game} targets={targets} act={act} confirm={confirm} showTV={showTV}/>}
+
     </fieldset>}
     {host && <dialog ref={tv} className={styles.tv} aria-label="Table Display" onClose={() => {
       if (document.fullscreenElement === tv.current) document.exitFullscreen().catch(() => tv.current?.focus());
@@ -291,14 +328,16 @@ function EventBoard({game,userId,refresh,intent,enabled,preferred,pickerOptions}
   </>;
 }
 
-function HostTools({game, targets, act, confirm, showTV}) {
+function HostTools({game, groupId, targets, act, confirm, showTV}) {
   return <details className={styles.host}>
     <summary>Host Seat Controls</summary>
-    <p>TV Mode Shows Member Names And Seats. Use Only In Your Private Room.</p>
-    <button type="button" onClick={showTV}>Open TV Mode</button>
+    <HostCommand game={game} groupId={groupId} act={act} confirm={confirm} showTV={showTV}/>
     <h3>Waiting List · {game.waiting}</h3>
     {game.queue?.map(entry => <div className={styles.row} key={entry.id}>
       <span>{entry.name} · {entry.until ? 'Offered Seat ' + entry.seat + ' Until ' + time(entry.until) : 'Waiting'}</span>
+      {entry.ready && <button type="button" onClick={()=>confirm('Seat This Player?', 'Confirm The Player Is Present At Table '+entry.table+', Seat '+entry.seat+'.', 'cmd_admit',{offer:entry.offer},'Seat Now')}>Seat Now</button>}
+      {game.allocation==='approval' && entry.state==='waiting' && !entry.approved && <button type="button" onClick={()=>act('cmd_approve',{queue:entry.id,joined:entry.joined})}>Approve Offer</button>}
+      {entry.approved && entry.state==='waiting' && <span>Approved</span>}
       <button type="button" onClick={() => confirm('Remove Player?', entry.name + ' Will Lose This Waiting List Position.', 'remove', {queue:entry.id}, 'Remove')}>Remove</button>
     </div>)}
     {game.paused && <button type="button" onClick={() => act('promote')}>Resume Offers And Promote Next</button>}
@@ -331,7 +370,7 @@ function HostTools({game, targets, act, confirm, showTV}) {
       <button type="submit">Open Table</button>
     </form>
     {game.tables.map(t => t.seats.map(seat => {
-      const name = seat.name || 'Player';
+      const name = seat.ticket?.guestName || seat.name || 'Player';
       const reservation = seat.manage;
       if (!reservation) return null;
       return <details key={reservation}>
@@ -348,6 +387,7 @@ function HostTools({game, targets, act, confirm, showTV}) {
           <button type="submit">Move Player</button>
         </form>}
         <div className={styles.row}>
+          {seat.status==='seated' && <button type="button" onClick={()=>act(seat.away?'cmd_return':'cmd_break',{reservation})}>{seat.away?'End Break':'Start Break'}</button>}
           {!seat.arrival && !seat.guest && <button type="button" onClick={() => act('checkin',{reservation})}>Check In Player</button>}
           <button type="button" onClick={() => confirm('Release Seat?', 'Remove ' + name + ' From Table ' + t.number + ', Seat ' + seat.seat + ' And Cancel Their RSVP.', 'release', {reservation}, 'Release Seat')}>Release Seat</button>
         </div>
@@ -363,7 +403,7 @@ function VisualTable({table,claim,preferred}) {
     const seat = table.seats.find(s => s.seat === n);
     const held = table.offers?.includes(n);
     const state = !seat ? held ? 'Held' : running ? 'Empty' : 'Open'
-      : seat.status === 'seated' ? 'Playing' : seat.arrival ? 'Here' : seat.late ? 'Late' : 'Reserved';
+      : seat.away ? 'Break' : seat.status === 'seated' ? 'Playing' : seat.arrival ? 'Here' : seat.late ? 'Late' : 'Reserved';
     return {n,seat,state,name:seat ? seat.name || 'Player' : ''};
   });
   return <div className={styles.card}>

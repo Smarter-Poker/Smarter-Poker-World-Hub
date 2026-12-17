@@ -24,6 +24,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { Loader2 } from 'lucide-react';
+import {supabase} from '../../../../src/lib/supabase';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { useRequireAuth, getAccessToken } from '../../../../src/lib/authUtils';
@@ -31,6 +32,19 @@ import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../sr
 
 export default function JoinHomeGame() {
   const router = useRouter();
+  const [pass,setPass]=useState('');
+  const [joinedGroup,setJoinedGroup]=useState('');
+  useEffect(()=>{
+    if(!location.search.includes('pass=1'))return;
+    const invitation=new URLSearchParams(location.hash.slice(1)).get('pass');
+    try {
+      if (invitation && /^[a-f0-9-]{36}$/i.test(invitation)) {
+        sessionStorage.setItem('hg-entry-key',invitation);
+        history.replaceState(history.state,'',location.pathname+location.search);
+      }
+      setPass(sessionStorage.getItem('hg-entry-key')||'');
+    } catch { setPass(invitation||''); }
+  },[]);
   // Preserve the full query so the user returns here after signing in.
   const { checking: authChecking } = useRequireAuth(
     typeof window !== 'undefined'
@@ -57,6 +71,19 @@ export default function JoinHomeGame() {
     const token = getAccessToken();
     if (!token) return; // useRequireAuth handles the redirect
 
+    if(router.query.pass==='1'){
+      if(!pass){setState('error');setMessage('Open The Original Invitation In This Browser.');return;}
+      setState('joining');
+      try {
+        const {data,error}=await supabase.rpc('hg_plan_join',{p_key:pass});
+        if(error||!data?.group)throw new Error();
+        setJoinedGroup(data.group);
+        setState(data.status==='pending'?'pending':'joined');
+        setMessage(data.status==='pending'?'Waiting For Host Approval.':'Your Membership Is Active.');
+        try {sessionStorage.removeItem('hg-entry-key');}catch { /* Used links cannot be replayed. */ }
+      } catch { setState('unknown');setMessage('Invitation Unconfirmed. It May Have Expired Or Already Been Used.'); }
+      return;
+    }
     // A slug is not an invite code. Resolve it to the group's code first via
     // the public endpoint, which already returns one for joinable groups.
     let codeToUse = rawCode;
@@ -110,20 +137,22 @@ export default function JoinHomeGame() {
       setState('unknown');
       setMessage('Your request could not be confirmed. Review your Home Games before retrying.');
     }
-  }, [rawCode, rawSlug]);
+  }, [rawCode, rawSlug, pass, router.query.pass]);
 
   useEffect(() => {
     if (!router.isReady || authChecking) return;
+    if(router.query.pass==='1'){setState('consent');return;}
     if (!rawCode && !rawSlug) {
       setState('error');
       setMessage('This Link Is Missing An Invite Code.');
       return;
     }
     doJoin();
-  }, [router.isReady, authChecking, rawCode, rawSlug, doJoin]);
+  }, [router.isReady, authChecking, rawCode, rawSlug, doJoin,router.query.pass]);
 
   const goToGroup = () =>
-    router.push(slug ? `/hub/home-games/${slug}` : '/hub/home-games');
+    router.push(joinedGroup ? (state==='joined'?'/hub/commander/home-games/'+encodeURIComponent(joinedGroup):'/hub/commander/home-games') :
+      router.query.fromBoard==='1' && rawCode?'/home-game/'+encodeURIComponent(rawCode):slug ? `/hub/home-games/${slug}` : '/hub/home-games');
 
   return (
     <CommanderPageShell>
@@ -138,6 +167,11 @@ export default function JoinHomeGame() {
             </>
           )}
 
+          {state==='consent' && <>
+            <h1>One-Time Home Game Invitation</h1>
+            <p>Redeem This Link To Request Membership. The Host’s Approval Rules Still Apply.</p>
+            <button type="button" className="cmd-btn cmd-btn-primary" onClick={doJoin}>Redeem Invitation</button>
+          </>}
           {state === 'pending' && (
             <>
               <h1 className="text-xl font-semibold text-white mb-2">Request Sent</h1>

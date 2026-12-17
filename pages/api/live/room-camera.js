@@ -58,7 +58,7 @@ export default async function handler(req, res) {
   if (!applyRateLimit(req, res, limits)) return;
   if (!req.headers.authorization?.startsWith('Bearer ')) return res.status(401).json({ error: 'Sign in first.' });
   const scope = roomScope(req.body || {});
-  if (!scope || !['inspect', 'access', 'announce', 'publish', 'watch', 'stop'].includes(action))
+  if (!scope || !['inspect', 'access', 'announce', 'publish', 'watch', 'stop', 'pair', 'remote'].includes(action))
     return res.status(400).json({ error: 'Invalid camera request.' });
   try {
     const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, requireServiceRoleKey('live/room-camera'));
@@ -72,6 +72,23 @@ export default async function handler(req, res) {
     const key = clean(process.env.LIVEKIT_API_KEY);
     const secret = clean(process.env.LIVEKIT_API_SECRET);
     if (!key || !secret || !url.startsWith('wss://')) return res.status(503).json({ error: 'Camera service unavailable.' });
+    if (action === 'pair' || action === 'remote') {
+      if (!access.host) return res.status(403).json({ error: 'Host access required.' });
+      // Link a signed-in host's second device without sharing camera grants,
+      // credentials, private floor data or authority to start video capture.
+      const remote = action === 'remote';
+      const ticket = req.body.ticket;
+      if (remote && (typeof ticket !== 'string' || !/^(tv|camera)\.[a-f0-9-]{36}\.[0-9]{13}\.[A-Za-z0-9_-]{43}$/.test(ticket)))
+        return res.status(403).json({ error: 'Scan a new pairing code.' });
+      const [target, id, expires, signature] = remote ? ticket.split('.') : [req.body.target === 'camera' ? 'camera' : 'tv', randomUUID(), String(Date.now() + 180000)];
+      const proof = digest(secret, 'pair', scope.kind, scope.id, user.id, target, id, expires);
+      if (remote && (signature !== proof || Number(expires) <= Date.now()))
+        return res.status(403).json({ error: 'Use the same host account and scan a new code.' });
+      const { AccessToken } = await import('livekit-server-sdk');
+      const token = new AccessToken(key, secret, { identity: remote ? 'remote' : target, ttl: 30 });
+      token.addGrant({ roomJoin: true, room: 'companion.' + id, canPublish: false, canSubscribe: false, canPublishData: true });
+      return res.json({ url, token: await token.toJwt(), target, ticket: remote ? undefined : [target, id, expires, proof].join('.') });
+    }
     if (action === 'access' || action === 'announce') {
       const { session, proof, publisher } = req.body;
       if (typeof session !== 'string' || !session.startsWith(cameraPrefix(scope)) || typeof publisher !== 'boolean'

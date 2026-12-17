@@ -1059,3 +1059,17 @@ test('calendar providers honor room time and receive only title and times',()=>{
   assert.equal(gameCountdown(90000000),'1 Day 1 Hour');
   assert.equal(gameCountdown(61000),'2 Minutes');
 });
+
+test('directory admits only explicitly advertised amenities and current host confirmations', async () => {
+  const listing={ accepting:true, confirmed_at:new Date().toISOString(), amenities:['parking','invite_code','food'], privateNotes:'secret' };
+  const tables={ commander_home_groups:[publicGroupFixture], social_pages:[{...publicPageFixture,home_listing:listing}] };
+  const result=async()=> (await runPublicHomeGameHandler(DISCOVER_API,tables)).body.groups[0];
+  const row=await result();
+  assert.equal(row.new_players_welcome,true);
+  assert.deepEqual([...row.amenities],['parking','food']);
+  assert.doesNotMatch(JSON.stringify(row),/secret|invite_code/);
+  listing.confirmed_at='2001-01-01';
+  assert.equal((await result()).new_players_welcome,false);
+  listing.paused=true;
+  assert.equal(await result(),undefined);
+});

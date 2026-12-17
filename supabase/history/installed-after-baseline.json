@@ -1561,6 +1561,42 @@
       "sha256": "b6becd5b41893dc726aca0bb34d3864ab672e791a16864e19992120f3cf722d2",
       "installedVersion": "20261217000316",
       "installedName": "trivia_rule_citation_review"
+    },
+    {
+      "path": "supabase/migrations/20261217001000_home_game_roster.sql",
+      "sha256": "de91228956566c2552bf3217a7d8c292a30354fad037864d8a1cbe36b78c1d5e",
+      "installedVersion": "20261217000403",
+      "installedName": "home_game_roster"
+    },
+    {
+      "path": "supabase/migrations/20261217001501_home_game_listing.sql",
+      "sha256": "60335b02dcf6921311638a48cbf21ad12368c77d086a65da50fafe446aabd57c",
+      "installedVersion": "20261217000414",
+      "installedName": "home_game_listing"
+    },
+    {
+      "path": "supabase/migrations/20261217002000_home_game_planner.sql",
+      "sha256": "2f1cdfc54d83b834467aa47bdd508189cc58085aa1df2a9503f5ddd9c9d8b361",
+      "installedVersion": "20261217000448",
+      "installedName": "home_game_planner"
+    },
+    {
+      "path": "supabase/migrations/20261217000600_home_game_command_mode.sql",
+      "sha256": "408b13e1d02782e0a8d1bc4b6aba33ea17670b7373114b4418f791be406bf060",
+      "installedVersion": "20261217000455",
+      "installedName": "home_game_command_mode"
+    },
+    {
+      "path": "supabase/migrations/20261217000601_home_game_ticket_board.sql",
+      "sha256": "4ee2d0b218c535161907799505adfebe92eb38ab34176b8d46556c4f54080ab0",
+      "installedVersion": "20261217000502",
+      "installedName": "home_game_ticket_board"
+    },
+    {
+      "path": "supabase/migrations/20261217002001_home_game_feedback_receipt.sql",
+      "sha256": "61aea5ed5597f41c9686ebf1c1d017c8c725cfcea7d404cd65acfaaab06288c3",
+      "installedVersion": "20261217000539",
+      "installedName": "home_game_feedback_receipt"
     }
   ]
 }

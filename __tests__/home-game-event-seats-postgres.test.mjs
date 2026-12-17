@@ -233,7 +233,22 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     apply(join(root,'supabase/migrations/20261216211200_home_game_seat_queue.sql'));
     apply(join(root,'supabase/migrations/20261216211201_home_game_lineup_projection.sql'));
     apply(join(root,'supabase/migrations/20261216212400_home_game_seat_timezone.sql'));
-    const players=query("SELECT user_id FROM commander_home_members ORDER BY user_id").split('\n');
+    const alertBase=sqlFile('20261216213000_home_game_alerts');
+    const alerts=alertBase.slice(alertBase.indexOf('CREATE FUNCTION smarter_private.hg_event_alert()'),alertBase.indexOf('REVOKE ALL ON FUNCTION smarter_private.hg_event_alert()'));
+    query(`ALTER TABLE commander_home_seat_reservations ADD PRIMARY KEY(id), ADD COLUMN guest_name text, ADD COLUMN seated_at timestamptz;
+      ALTER TABLE commander_home_seats ADD COLUMN user_id uuid, ADD COLUMN game_id uuid, ADD COLUMN table_id uuid,
+        ADD COLUMN status text, ADD COLUMN seated_at timestamptz, ADD COLUMN player_name text, ADD COLUMN away_since timestamptz;
+      ALTER TABLE commander_home_members ADD COLUMN display_name text, ADD COLUMN is_roster_only boolean DEFAULT false, ADD COLUMN banned_at timestamptz;
+      CREATE TABLE delivered(kind text,recipient uuid);
+      CREATE FUNCTION smarter_private.hg_deliver_alert(g uuid,e uuid,k text,a text,t text,b text,o text,
+       recipient uuid DEFAULT NULL,tbl uuid DEFAULT NULL,sender uuid DEFAULT NULL,push boolean DEFAULT true,expiry timestamptz DEFAULT NULL)
+       RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN INSERT INTO delivered VALUES(k,recipient); RETURN '{}'::jsonb; END$$;
+      ${alerts}
+      CREATE TRIGGER hg_reservation_alert AFTER INSERT OR UPDATE OF status,seat_number,table_id,late_until ON commander_home_seat_reservations
+        FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_event_alert();`);
+    apply(join(root,'supabase/migrations/20261217000600_home_game_command_mode.sql'));
+    apply(join(root,'supabase/migrations/20261217000601_home_game_ticket_board.sql'));
+    const players=query("SELECT DISTINCT user_id FROM commander_home_members WHERE status='approved' AND user_id IS NOT NULL ORDER BY user_id").split('\n');
     const table=query("SELECT id FROM commander_home_game_tables WHERE is_default");
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
     const action = (player,kind,input={}) => JSON.parse(caller(player,
@@ -304,16 +319,139 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query("UPDATE hg_seat_queue SET offered_until=now()-interval '1 second' WHERE state='offered'");
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(c).myQueue.state,'expired');
-    // UTC yesterday at 19:00 can still be in the future in Honolulu.
-    // Keep the expired game within the lineup window across midnight.
-    query(`WITH fixture AS (SELECT (now()-interval '2 hours') AT TIME ZONE 'Pacific/Honolulu' AS started)
-      UPDATE commander_home_games SET scheduled_date=started::date,start_time=started::time
-      FROM fixture WHERE id='${seat}';`);
-    assert.ok(localStart('Pacific/Honolulu') + 5 * 60_000 < Date.now(), 'Arrival deadline must already have elapsed');
+    // A UTC runner can already be on the next day while Honolulu is
+    // still before dinner. Anchor both sides to the actual venue clock.
+    const setLocalStart = minutes => query(`UPDATE commander_home_games
+      SET scheduled_date=fixture.local_time::date,start_time=fixture.local_time::time
+      FROM (SELECT (now()+make_interval(mins=>${minutes})) AT TIME ZONE 'Pacific/Honolulu' AS local_time) fixture
+      WHERE id='${seat}'`);
     query("UPDATE commander_home_seat_reservations SET claimed_at=now()-interval '1 hour' WHERE status='reserved'");
+    setLocalStart(30);
+    assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
+    assert.equal(game(players[50]).response,'yes');
+    setLocalStart(-120);
+    assert.ok(localStart('Pacific/Honolulu') + 5 * 60_000 < Date.now(), 'Arrival deadline must already have elapsed');
     assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
     assert.equal(game(players[50]).response,'no');
     assert.equal(game(players[50]).tables[0].seats.length,0);
+    // New ticket actions operate through the same authenticated API, under
+    // genuine table, uniqueness, alert and RSVP triggers.
+    query(`UPDATE commander_home_games SET scheduled_date=current_date+1,start_time='19:00',allow_guests=true,guest_limit=1 WHERE id='${seat}';
+      UPDATE commander_home_groups SET is_private=false;
+      UPDATE commander_home_members SET status='pending' WHERE user_id='${pending}';`);
+    const [m1,m2,m3,m4,m5]=players.filter(id=>![pending,winner,a,b,c,players[50]].includes(id)).slice(0,5);
+    const mineOf = who => game(who).tables.flatMap(t=>t.seats).find(s=>s.mine);
+    const policy=(allocation,paused,rolling=false,transfers=true)=>action(owner,'cmd_policy',{allocation,paused,rolling,transfers});
+    assert.throws(()=>action(m1,'cmd_policy',{allocation:'approval'}),/HOST_ONLY/);
+    policy('fifo',false);
+    const one=caller(m1,lock(1)), two=caller(m2,lock(2));
+    assert.throws(()=>action(m3,'cmd_eta',{reservation:one,minutes:10}),/RESERVATION_INACTIVE/);
+    action(m1,'cmd_eta',{reservation:one,minutes:10});
+    action(m1,'cmd_access',{reservation:one,enabled:true});
+    assert.ok(mineOf(m1).ticket.eta);
+    assert.ok(mineOf(m1).ticket.access);
+    assert.equal(game(m2).tables[0].seats[0].ticket,null);
+    assert.equal(game(pending).tables[0].seats[0].ticket,null);
+    policy('fifo',false,false,false);
+    assert.throws(()=>action(m1,'cmd_swap',{reservation:one,table,seat:2}),/SWAP_CHANGED/);
+    policy('fifo',false);
+    action(m1,'cmd_swap',{reservation:one,table,seat:2});
+    const swap=game(m2).exchange.id;
+    assert.equal(game(m3).exchange,null);
+    assert.equal(game(m2).exchange.incoming,true);
+    assert.throws(()=>action(m1,'cmd_accept_swap',{swap}),/SWAP_CHANGED/);
+    assert.throws(()=>action(m3,'cmd_accept_swap',{swap}),/SWAP_CHANGED/);
+    query('TRUNCATE delivered');
+    action(m2,'cmd_accept_swap',{swap});
+    assert.equal(query("SELECT count(*) FROM delivered WHERE kind='available'"),'0');
+    assert.equal(mineOf(m1).seat,2);
+    assert.equal(mineOf(m2).seat,1);
+    assert.equal(mineOf(m1).mine,one);
+    assert.equal(mineOf(m2).mine,two);
+    assert.throws(()=>action(m2,'cmd_accept_swap',{swap}),/SWAP_CHANGED/);
+    assert.equal(action(owner,'cmd_challenge',{minutes:30}).changed,2);
+    assert.equal(action(owner,'cmd_challenge',{minutes:30}).changed,0);
+    action(m1,'cmd_confirm',{reservation:one});
+    query("UPDATE public.hg_ticket SET confirm_by=now()-interval '1 minute' WHERE requested IS NOT NULL");
+    assert.throws(()=>action(m2,'cmd_confirm',{reservation:two}),/CONFIRMATION_CLOSED/);
+    assert.equal(JSON.parse(query('SET ROLE service_role; SELECT hg_due_offers()')).ok,true);
+    assert.equal(mineOf(m2),undefined);
+    assert.ok(mineOf(m1).ticket.confirmed);
+    policy('approval',false);
+    assert.throws(()=>caller(m3,lock(1)),/SEAT_OFFER_REQUIRED/);
+    action(m3,'wait');
+    assert.equal(game(m3).myQueue.state,'waiting');
+    const queued=game(owner).queue[0];
+    assert.throws(()=>action(m3,'cmd_approve',{queue:queued.id,joined:queued.joined}),/HOST_ONLY/);
+    action(owner,'cmd_approve',{queue:queued.id,joined:queued.joined});
+    assert.equal(game(m3).myQueue.state,'offered');
+    action(m3,'accept',{offer:game(m3).myQueue.offer});
+    assert.ok(mineOf(m3));
+    policy('draw',true);
+    action(m4,'wait'); action(m5,'wait');
+    const drawFirst=query("SELECT user_id FROM hg_seat_queue WHERE state='waiting' ORDER BY md5(id::text||game_id::text) LIMIT 1");
+    assert.equal(game(m4).myQueue.state,'waiting');
+    action(owner,'promote');
+    assert.equal(game(drawFirst).myQueue.state,'offered');
+    action(m4,'leave'); action(m5,'leave');
+    // Priority is deterministic, using completed local games with an
+    // actual check-in. The second table has only one open seat here.
+    query(`UPDATE commander_home_game_tables SET max_seats=1 WHERE id='${second.id}';
+      UPDATE commander_home_games SET status='completed' WHERE id='${event}';
+      INSERT INTO commander_home_rsvps(game_id,user_id,response,checked_in_at) VALUES('${event}','${m4}','yes',now())`);
+    policy('early',false);
+    action(m5,'wait');
+    assert.equal(game(m5).myQueue.state,'waiting');
+    action(m4,'wait');
+    assert.equal(game(m4).myQueue.state,'offered');
+    action(m5,'leave'); action(m4,'leave');
+    policy('regular',true);
+    action(m5,'wait'); action(m4,'wait'); action(owner,'promote');
+    assert.equal(game(m4).myQueue.state,'offered');
+    action(m5,'leave'); action(m4,'leave');
+    policy('rotate',true);
+    action(m4,'wait'); action(m5,'wait'); action(owner,'promote');
+    assert.equal(game(m5).myQueue.state,'offered');
+    action(m4,'leave'); action(m5,'leave');
+    query(`UPDATE commander_home_game_tables SET max_seats=4 WHERE id='${second.id}'`);
+    policy('fifo',false,true);
+    const roster=query(`INSERT INTO commander_home_members(group_id,user_id,status,is_roster_only,display_name) VALUES('${group}',NULL,'approved',true,'Walk In') RETURNING id`);
+    assert.throws(()=>action(m1,'cmd_walkin',{member:roster,table:second.id,seat:1}),/HOST_ONLY/);
+    action(owner,'cmd_walkin',{member:roster,table:second.id,seat:1});
+    assert.equal(game(m1).tables[1].seats[0].name,'Guest');
+    // An independent walk-in is not the host's personal plus-one.
+    action(owner,'yes'); action(owner,'no');
+    assert.equal(game(m1).tables[1].seats[0].name,'Guest');
+    assert.throws(()=>query(`INSERT INTO commander_home_seat_reservations(table_id,member_id,guest_name,is_guest,claimed_by_user_id,seat_number,status)
+      VALUES('${second.id}','${roster}','Walk In',false,'${owner}',2,'reserved')`),/hg_one_roster_seat_per_event/);
+    assert.equal(game(owner).tables[1].seats[0].ticket.guestName,'Walk In');
+    assert.throws(()=>action(owner,'cmd_walkin',{member:roster,table:second.id,seat:2}),/PLAYER_UNAVAILABLE/);
+    query(`UPDATE commander_home_game_tables SET status='running' WHERE id='${table}';
+      UPDATE commander_home_game_tables SET max_seats=1 WHERE id='${second.id}';
+      INSERT INTO commander_home_seats(reservation_id,game_id,table_id,seat_number,status,user_id)
+       SELECT id,seat_event_id,table_id,seat_number,'seated',user_id FROM commander_home_seat_reservations WHERE table_id='${table}' AND status='reserved';
+      UPDATE commander_home_seat_reservations SET status='seated' WHERE table_id='${table}' AND status='reserved';`);
+    action(m1,'cmd_break',{reservation:one});
+    assert.ok(mineOf(m1).away);
+    action(m1,'cmd_return',{reservation:one});
+    assert.equal(mineOf(m1).away,null);
+    action(m1,'cmd_relief',{reservation:one});
+    action(m4,'wait');
+    assert.equal(game(m4).myQueue.state,'waiting');
+    assert.ok(mineOf(m1).ticket.relief);
+    action(owner,'release',{reservation:one});
+    const held=game(m4).myQueue;
+    assert.equal(held.state,'offered');
+    assert.equal(held.seat,2);
+    assert.throws(()=>action(owner,'cmd_admit',{offer:held.offer}),/OFFER_UNAVAILABLE/);
+    action(m4,'accept',{offer:held.offer});
+    assert.ok(game(m4).myQueue.ready);
+    assert.equal(mineOf(m4),undefined);
+    assert.throws(()=>action(m4,'cmd_admit',{offer:held.offer}),/HOST_ONLY/);
+    action(owner,'cmd_admit',{offer:held.offer});
+    assert.equal(mineOf(m4).status,'seated');
+    assert.equal(query(`SELECT count(*) FROM commander_home_seats WHERE user_id='${m4}' AND status='seated'`),'1');
+    assert.throws(()=>action(owner,'cmd_admit',{offer:held.offer}),/OFFER_UNAVAILABLE/);
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });
 
@@ -323,4 +461,24 @@ test('club dashboard and public social link use the home game lineup', () => {
   assert.ok(dashboard.includes('/hub/social-pages/${encodeURIComponent(page.slug || page.id)}'));
   assert.ok(readFileSync('pages/hub/social-pages/[pageId].js', 'utf8').includes('/hub/home-games/${data.slug}'));
   assert.ok(readFileSync('pages/hub/home-games/[slug].js', 'utf8').includes('<HomeGameLineup'));
+});
+
+
+test('seat commands remain connected to the authenticated ticket and host controls', () => {
+  const lineup=readFileSync(join(root,'src/components/home-games/HomeGameLineup.jsx'),'utf8');
+  const controls=readFileSync(join(root,'src/components/home-games/GameNightControls.jsx'),'utf8');
+  const sql=readFileSync(join(root,'supabase/migrations/20261217000600_home_game_command_mode.sql'),'utf8');
+  assert.match(lineup,/enabled && <fieldset disabled=\{busy\}[^]*?host && <HostTools[^]*?<PlayerTicket/);
+  assert.match(lineup,/window\.addEventListener\('offline',offline\)/);
+  assert.match(lineup,/window\.removeEventListener\('offline',offline\)/);
+  assert.match(lineup,/supabase\.rpc\('hg_lineup_action',\{p_game:game.id,p_action:action,p_input:input\}\)/);
+  for(const cmd of ['eta','access','swap','accept_swap','decline_swap','confirm','break','return','relief','clear_relief','admit','approve','challenge','policy','walkin']) {
+    assert.ok((lineup+controls).includes("'cmd_"+cmd+"'"),cmd+' client action');
+    assert.ok(sql.includes("'"+cmd+"'"),cmd+' database transition');
+  }
+  for(const mode of ['fifo','approval','draw','regular','early','rotate']) {
+    assert.match(controls,new RegExp('\\n  '+mode+': '));
+    assert.ok(sql.includes("'"+mode+"'"));
+  }
+  assert.ok(controls.includes('&mode=tv'));
 });

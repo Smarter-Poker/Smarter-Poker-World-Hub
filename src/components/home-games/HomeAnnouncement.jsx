@@ -10,6 +10,7 @@ import { composeText, personalText, sendAnnouncement } from './sendAnnouncement.
 export default function HomeAnnouncement({ groupId, onClose }) {
   const [texting, setTexting] = useState(false);
   const [audience, setAudience] = useState('members');
+  const [tag,setTag]=useState('');
   const [message, setMessage] = useState('');
   const [push, setPush] = useState(true);
   const [mode,setMode] = useState('');
@@ -20,7 +21,7 @@ export default function HomeAnnouncement({ groupId, onClose }) {
   const targeted = !['members','followers','both'].includes(audience);
   const game = events?.find(event => event.id===gameId);
   const tableRequired = audience==='table';
-  const ready = !targeted || (game && (!tableRequired || game.openTables.some(t => t.id===tableId)));
+  const ready = !targeted || (game && (audience!=='tag' || tag.trim()) && (!tableRequired || game.openTables.some(t => t.id===tableId)));
   useEffect(() => {
     if (!targeted) return;
     let current = true;
@@ -44,7 +45,12 @@ export default function HomeAnnouncement({ groupId, onClose }) {
     setError('');
     try {
       const token = await getAccessToken();
-      const receipt = await sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, client:supabase }, attempt.current);
+      const receipt = await sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, client:supabase }, attempt.current);
+      if (!receipt.total) {
+        attempt.current={}; // Confirmed empty. A later send should resolve the audience again.
+        setError(audience==='standby' ? 'No Eligible Standby Players Or Open Seats. Check The Waitlist And Player Availability.' : 'No Eligible Recipients. Check The Audience And Player Preferences.');
+        return;
+      }
       toast.success(`In-App Notifications Created For ${receipt.members_notified} Members And ${receipt.followers_notified} Followers.${push ? ' Push Requested Where Enabled.' : ''}`);
       onClose();
     } catch (err) {
@@ -76,6 +82,12 @@ export default function HomeAnnouncement({ groupId, onClose }) {
             {Object.entries(audiences).map(([id,label]) => <option value={id} key={id}>{label}</option>)}
           </select>
         </label>
+        <button type="button" onClick={()=>{
+          setAudience('standby'); setError('');
+          setMessage(current=>current || 'Seats are available. Open the lineup to RSVP and choose a seat.');
+        }}>Fill The Table</button>
+        {audience==='standby' && <small>Only Players On Standby For This Date With No Seat And A Maybe Or No Response. Waiting Players Get Priority.</small>}
+        {audience==='tag' && <label>Host Tag<input value={tag} maxLength={40} onChange={e=>setTag(e.target.value)}/></label>}
         {targeted && (!events ? <p role="status">Loading Games...</p> : !events.length ?
           <button type="button" onClick={() => {setError('');setLoad(n => n+1);}}>No Games Found. Refresh</button> : <>
           <label>Game
