@@ -67,3 +67,11 @@ test('every reviewed revision is accounted for and only rejected or uncertain co
     assert.deepEqual(counts,{verified:1340,review:28,reject:11});
     assert.equal((sql.match(/Pot from the displayed raise/g)||[]).length,16);
 });
+
+test('restore cannot echo a result into its own realtime subscription',()=>{
+    const handler=readFileSync('src/lib/trivia/pvpApiHandler.js','utf8');
+    assert.match(handler,/action !== 'resume' && dto\?\.state === 'result'\)\) \{\s+const broadcastEntries/);
+    const proof=readFileSync('scripts/qualification/triviaLive.mjs','utf8');
+    assert.match(proof,/if \(restore\) \{[\s\S]*?data-pvp-runback="available"[\s\S]*?\} else \{[\s\S]*?await join\.first\(\)\.click/);
+    assert.match(proof,/assert\.equal\(dto.runback\?\.gameNumber,game\)/);
+});

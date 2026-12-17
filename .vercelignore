@@ -439,3 +439,4 @@ _legacy_sql/
 /supabase/migrations/20261217021400_trivia_revision_evidence.sql
 /docs/trivia/revision-review-20261217.tsv
 /supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql
+/supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql
