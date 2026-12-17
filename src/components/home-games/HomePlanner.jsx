@@ -5,11 +5,8 @@ import FriendInvitation from './FriendInvitation';
 import styles from './HomeCommunity.module.css';
 import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
-export async function planner(group,game=null,action='read',payload={}) {
-  const {data,error}=await supabase.rpc('hg_planner',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
-  if (error || !data || (action!=='read' && !data.success)) throw new Error('Planning Access Unavailable');
-  return data;
-}
+import {planner} from '../../lib/home-games/plannerRpc';
+export {planner};
 
 function Arrival({row,save}) {
   const {setup,venues,helpers}=row;
