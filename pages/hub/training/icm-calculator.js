@@ -30,7 +30,10 @@ import { countLabel } from '../../../src/lib/format/countLabel.mjs';
 import {
   computePkoBountyAdjustment,
   computePkoBubbleFactorMatrix,
+  PKO_CHIP_MODEL_LINE,
+  PKO_MATRIX_MODEL_LINE,
 } from '../../../src/lib/training/pkoBountyIcmEngine.mjs';
+import { ICM_METHOD_LINE, BUBBLE_FACTOR_METHOD_LINE } from '../../../src/lib/poker/tools/icm-calculator.mjs';
 
 // FAQ reference: What is ICM in tournament poker?
 const ICM_CALCULATOR_FAQS = [
@@ -86,7 +89,7 @@ const ICM_CALCULATOR_HOW_TO = {
 
 const ICM_CALCULATOR_FEATURES = Object.freeze([
   'Exact 9-Player Malmuth-Harville Tournament ICM Equity Model',
-  'PKO Bounty-Adjusted ICM Calling Odds And Covering Bounty Chip Values',
+  'PKO Bounty Chip Value Estimates (Chip EV Rule Of Thumb) And Bounty-Adjusted Calling Odds',
   '9-Player Bubble Factor Matrix And Risk Premium Calculations',
   'Final Table Deal Chop Equity And ICM Push-Fold Ranges',
   '100% Free Offline Browser Calculation With Zero Sign-In Required',
@@ -188,6 +191,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   const [pkoPotBb, setPkoPotBb] = useState(18);
   const [pkoCallSizeBb, setPkoCallSizeBb] = useState(16);
   const [pkoVillainBountyRatio, setPkoVillainBountyRatio] = useState(1.0);
+  const [pkoStartingBountyDollars, setPkoStartingBountyDollars] = useState(50);
   const [shareCopied, setShareCopied] = useState(false);
   const pendingUrlAutoCalcRef = useRef(false);
 
@@ -250,6 +254,9 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     }
     if (q.bountyRatio !== undefined && Number.isFinite(Number(q.bountyRatio)) && Number(q.bountyRatio) > 0) {
       setPkoVillainBountyRatio(Math.max(0.25, Math.min(2.0, Number(q.bountyRatio))));
+    }
+    if (q.startBounty !== undefined && String(q.startBounty).trim() !== '' && Number.isFinite(Number(q.startBounty)) && Number(q.startBounty) >= 0) {
+      setPkoStartingBountyDollars(Math.max(0, Math.min(1000000, Number(q.startBounty))));
     }
     if (hydratedStacks && hydratedPayouts) {
       pendingUrlAutoCalcRef.current = true;
@@ -369,10 +376,19 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
   ]);
 
   const pkoBubbleMatrix = useMemo(() => {
-    const seatBounties = stacks.map((_, idx) => (idx === 1 ? pkoVillainBountyRatio : 1));
+    // Bounties reach the matrix in real dollars, the same currency as the
+    // payouts: every seat carries one starting bounty and Seat 2 carries the
+    // ratio set above. (They used to be passed as 1 against a pool in dollars,
+    // so the slider moved the result in the third decimal only.)
+    const startBounty = Math.max(0, Number(pkoStartingBountyDollars) || 0);
+    const seatBounties = stacks.map((_, idx) => (idx === 1 ? pkoVillainBountyRatio * startBounty : startBounty));
     const seatPayouts = prizes.map((pct) => (Number(pct) / 100) * Math.max(100, Number(prizePool) || 1000));
-    return computePkoBubbleFactorMatrix(stacks, seatBounties, seatPayouts);
-  }, [stacks, prizes, prizePool, pkoVillainBountyRatio]);
+    try {
+      return computePkoBubbleFactorMatrix(stacks, seatBounties, seatPayouts, { bountyUnit: 'currency' });
+    } catch (_) {
+      return { playerCount: stacks.length, pairs: [], matrix: [] };
+    }
+  }, [stacks, prizes, prizePool, pkoVillainBountyRatio, pkoStartingBountyDollars]);
 
   const heroSeatPkoPairs = useMemo(
     () => (Array.isArray(pkoBubbleMatrix?.pairs) ? pkoBubbleMatrix.pairs.filter((p) => p.heroIndex === 0) : []),
@@ -392,6 +408,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
       params.set('potBb', String(pkoPotBb));
       params.set('callBb', String(pkoCallSizeBb));
       params.set('bountyRatio', String(pkoVillainBountyRatio));
+      params.set('startBounty', String(pkoStartingBountyDollars));
     }
     return params.toString();
   }, [
@@ -405,6 +422,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
     pkoPotBb,
     pkoCallSizeBb,
     pkoVillainBountyRatio,
+    pkoStartingBountyDollars,
   ]);
 
   const icmOgModeLabel = pkoMode ? 'ICM+PKO+Bounty+Spot' : 'Malmuth-Harville+ICM+Spot';
@@ -561,7 +579,7 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
 
             {icmView === 'calculator' && (
               <>
-                {/* PKO Bounty-Adjusted ICM Mode */}
+                {/* PKO Bounty Mode (Chip EV Rule Of Thumb) */}
                 <section
                   data-icm-pko-mode="true"
                   className={`sd-panel ${sd.panel}`}
@@ -570,9 +588,9 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                 >
                   <div className={sd.panelHead} style={{ flexWrap: 'wrap', gap: 8 }}>
                     <div>
-                      <h2 id="icm-pko-title" className={sd.sectionTitle}>PKO Bounty-Adjusted ICM Mode</h2>
+                      <h2 id="icm-pko-title" className={sd.sectionTitle}>PKO Bounty Mode (Chip EV Rule Of Thumb)</h2>
                       <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94A3B8' }}>
-                        Convert Progressive Knockout Bounties Into Effective Chips And Bounty-Adjusted Calling Odds.
+                        Estimate What A Progressive Knockout Bounty Adds To The Pot In Chips, And The Calling Odds After It.
                       </p>
                     </div>
                     <button
@@ -677,6 +695,18 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                             onChange={(e) => setPkoCallSizeBb(Math.max(0, Number(e.target.value) || 0))}
                           />
                         </label>
+                        <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#94A3B8' }}>
+                          <span>Starting Bounty ($)</span>
+                          <input
+                            className={sd.input}
+                            aria-label="PKO Starting Bounty In Dollars"
+                            type="number"
+                            min="0"
+                            max="1000000"
+                            value={pkoStartingBountyDollars}
+                            onChange={(e) => setPkoStartingBountyDollars(Math.max(0, Number(e.target.value) || 0))}
+                          />
+                        </label>
                       </div>
 
                       <div style={{ display: 'grid', gap: 6 }}>
@@ -718,30 +748,28 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                           </strong>
                         </div>
                         <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
-                          <span className={sd.metricLabel}>Bounty Chip Value</span>
+                          <span className={sd.metricLabel}>Bounty Chip Value (Estimate)</span>
                           <strong className={sd.metricValue} style={{ color: '#00D4FF' }}>
                             {pkoAdjustment.bountyChipValueBb.toFixed(1)} BB
                           </strong>
                         </div>
                         <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
-                          <span className={sd.metricLabel}>Bounty-Adjusted Odds</span>
+                          <span className={sd.metricLabel}>Bounty-Adjusted Odds (Estimate)</span>
                           <strong className={sd.metricValue} style={{ color: '#22C55E' }}>
                             {pkoAdjustment.bountyAdjustedOddsPct.toFixed(1)}%
                           </strong>
                         </div>
                         <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
-                          <span className={sd.metricLabel}>Odds Discount</span>
+                          <span className={sd.metricLabel}>Required Equity Drop</span>
                           <strong className={sd.metricValue} style={{ color: '#38BDF8' }}>
                             -{pkoAdjustment.oddsDiscountPct.toFixed(1)}%
                           </strong>
                         </div>
-                        <div className={`sd-metric ${sd.metric}`} style={{ borderRadius: 6 }}>
-                          <span className={sd.metricLabel}>Calling Range Widening</span>
-                          <strong className={sd.metricValue} style={{ color: '#22C55E' }}>
-                            +{pkoAdjustment.callingRangeWideningPct.toFixed(1)}%
-                          </strong>
-                        </div>
                       </div>
+
+                      <p data-pko-model-line="true" style={{ margin: 0, fontSize: 12, color: '#94A3B8', lineHeight: 1.5 }}>
+                        {PKO_CHIP_MODEL_LINE}
+                      </p>
 
                       <div
                         style={{
@@ -778,12 +806,15 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                               >
                                 Vs Seat {pair.villainIndex + 1}:{' '}
                                 <strong style={{ color: pair.covers ? '#22C55E' : '#EF4444' }}>
-                                  BF {pair.bubbleFactor.toFixed(2)}
+                                  BF {pair.bubbleFactor === null ? 'N/A' : pair.bubbleFactor.toFixed(2)}
                                 </strong>{' '}
-                                ({pair.riskPremiumPct >= 0 ? '+' : ''}{pair.riskPremiumPct.toFixed(1)}% RP)
+                                {pair.riskPremiumPct === null ? '(Nothing To Gain)' : `(${pair.riskPremiumPct >= 0 ? '+' : ''}${pair.riskPremiumPct.toFixed(1)}% RP)`}
                               </span>
                             ))}
                           </div>
+                          <p data-pko-matrix-model-line="true" style={{ margin: 0, fontSize: 12, color: '#94A3B8', lineHeight: 1.5 }}>
+                            {PKO_MATRIX_MODEL_LINE}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -931,6 +962,9 @@ export default function ICMCalculatorPage({ canonical = 'https://smarter.poker/h
                       {/* Results Table */}
                       <section className={`sd-panel ${sd.panel}`} aria-labelledby="icm-results-title">
                         <h2 id="icm-results-title" className={sd.sectionTitle}>Tournament Equity By Seat</h2>
+                        <p data-icm-method-line="true" style={{ margin: '0 0 8px', fontSize: 12, color: '#94A3B8', lineHeight: 1.5 }}>
+                          {ICM_METHOD_LINE} {BUBBLE_FACTOR_METHOD_LINE}
+                        </p>
                         <div className={sd.tableWrap}>
                           <div className={sd.table} role="table" aria-label="ICM Results">
                             <div className={`${sd.tableRow} ${sd.tableHead}`} role="row">

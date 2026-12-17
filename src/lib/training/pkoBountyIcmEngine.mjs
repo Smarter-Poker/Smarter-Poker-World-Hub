@@ -1,11 +1,58 @@
 /**
- * WAVE 17 PKO BOUNTY & ICM BUBBLE FACTOR ENGINE
+ * PKO BOUNTY & ICM BUBBLE FACTOR ENGINE
  * -----------------------------------------------------------------------------
  * Pure isomorphic ESM module (zero network, zero DB, zero side effects).
- * Computes exact Progressive Knockout (PKO) chip-value conversions, bounty-
- * adjusted pot odds, recommended calling range widening, and pair-wise
- * Malmuth-Harville PKO bubble factor matrices for up to 9 players.
+ *
+ * Two different kinds of number come out of this file, and every surface that
+ * shows them must label them accordingly:
+ *
+ * 1. computePkoBountyAdjustment: a CHIP-EV RULE OF THUMB, not ICM and not a
+ *    solver output. The stated model:
+ *      - a buy-in is split between the regular prize pool and the bounty pool
+ *        (PKO_CHIP_MODEL.bountyShareOfBuyIn, 50% by default);
+ *      - knocking a player out pays PKO_CHIP_MODEL.immediateCashShare of their
+ *        bounty in cash now (50%); the rest moves onto the winner's own bounty;
+ *      - a starting stack is priced at the regular prize share plus the part
+ *        of its own starting bounty its holder does not hand over when busted
+ *        (the same convention as /learn/formulas/bounty-chip-equivalence);
+ *      - bounty chips = starting stack x cash won now / price of a starting stack.
+ *    At the defaults one starting bounty is worth one third of a starting
+ *    stack. Until 2026-12-17 this was "0.25 + 0.07 x stage + 0.03 x leverage",
+ *    hand-tuned terms with no derivation, shown without an estimate label.
+ *    Not modelled: ICM, the future value of the bounty added to your own head,
+ *    stage of the tournament, and other players in the pot.
+ *
+ * 2. computePkoBubbleFactorMatrix: exact Malmuth-Harville ICM bubble factors
+ *    (src/lib/poker/tools/icm-calculator.mjs) with one addition: when the hero
+ *    covers the villain, the cash paid now for the knockout (bounty dollars x
+ *    immediateCashShare) is added to what the hero wins. Bounties must be in
+ *    the same currency as the payouts. Nothing is clamped.
  */
+import { icmEquities, pairwiseBubbleFactor } from '../poker/tools/icm-calculator.mjs';
+
+/** The stated PKO conversion model. Change the split here, nowhere else. */
+export const PKO_CHIP_MODEL = Object.freeze({
+  bountyShareOfBuyIn: 0.5,
+  immediateCashShare: 0.5,
+});
+
+export const PKO_CHIP_MODEL_LINE =
+  'Chip EV Rule Of Thumb: Half The Villain Bounty Is Paid Now And Is Converted To Chips At The Price Of A Starting Stack (50/50 Bounty Split). Not Modelled: ICM, The Half Added To Your Own Bounty, Tournament Stage And Other Players.';
+
+export const PKO_MATRIX_MODEL_LINE =
+  'Exact Malmuth-Harville ICM Bubble Factors, With Half The Villain Bounty In Dollars Added To A Win That Eliminates Them. Not Modelled: The Half Added To Your Own Bounty, Blinds, Position And Skill.';
+
+/**
+ * Starting stacks of chip value per starting bounty won:
+ * cash now / (regular share + own bounty kept) = 0.25 / 0.75 = 1/3 at the defaults.
+ */
+export function pkoBountyChipMultiplier(model = PKO_CHIP_MODEL) {
+  const b = Math.min(0.95, Math.max(0, Number(model?.bountyShareOfBuyIn ?? PKO_CHIP_MODEL.bountyShareOfBuyIn)));
+  const now = Math.min(1, Math.max(0, Number(model?.immediateCashShare ?? PKO_CHIP_MODEL.immediateCashShare)));
+  const cashNow = b * now;
+  const stackPrice = 1 - b + b * (1 - now);
+  return stackPrice > 0 ? cashNow / stackPrice : 0;
+}
 
 function clampFinite(value, min, max, fallback = min) {
   const num = Number(value);
@@ -27,40 +74,37 @@ export function computePkoBountyAdjustment({
   callAmountBb,
   startingStackBb = 100,
   villainBountyRatio = 0.5,
+  // Accepted for older callers; the stated model does not use them.
   totalRemainingBounties = 9,
   avgStackBb = 40,
 } = {}) {
+  void totalRemainingBounties;
+  void avgStackBb;
   const heroStack = clampFinite(heroStackBb, 0, 100000, 0);
   const villainStack = clampFinite(villainStackBb, 0, 100000, 0);
   const pot = clampFinite(potBb, 0, 1000000, 0);
   const callAmt = clampFinite(callAmountBb, 0, 1000000, 0);
   const startStack = clampFinite(startingStackBb, 1, 100000, 100);
   const bountyRatio = clampFinite(villainBountyRatio, 0, 100, 0.5);
-  const remainingBounties = clampFinite(totalRemainingBounties, 2, 10000, 9);
-  const avgStack = clampFinite(avgStackBb, 1, 100000, 40);
 
   const coversVillain = heroStack >= villainStack && heroStack > 0 && villainStack > 0;
   const basePotTotal = pot + callAmt;
   const rawPotOddsPct = basePotTotal > 0 && callAmt > 0 ? roundTo((callAmt / basePotTotal) * 100, 2) : 0;
 
+  // Chip-EV rule of thumb (see the file header): cash paid now for the
+  // knockout, converted to chips at the price of a starting stack.
   let bountyChipValueBb = 0;
   if (coversVillain && bountyRatio > 0) {
-    // Standard 50/50 PKO conversion: immediate 50% cash share equals 0.25x starting stack
-    // per starting bounty, plus an equity-weighted future bounty realization share (0.00-0.10x)
-    // scaling with tournament stage and hero's stack leverage over the average stack.
-    const stageFactor = clampFinite(1 / Math.sqrt(remainingBounties), 0, 1, 0.33);
-    const stackLeverage = clampFinite(heroStack / (avgStack * 4), 0, 1, 0.25);
-    const bountyChipMultiplier = clampFinite(0.25 + 0.07 * stageFactor + 0.03 * stackLeverage, 0.25, 0.35, 0.28);
-    bountyChipValueBb = roundTo(startStack * bountyRatio * bountyChipMultiplier, 2);
+    bountyChipValueBb = roundTo(startStack * bountyRatio * pkoBountyChipMultiplier(), 2);
   }
 
   const effectivePotBb = roundTo(basePotTotal + bountyChipValueBb, 2);
   const bountyAdjustedOddsPct =
     effectivePotBb > 0 && callAmt > 0 ? roundTo((callAmt / effectivePotBb) * 100, 2) : 0;
   const oddsDiscountPct = roundTo(Math.max(0, rawPotOddsPct - bountyAdjustedOddsPct), 2);
-  const callingRangeWideningPct = coversVillain
-    ? roundTo(clampFinite(oddsDiscountPct * 1.65, 0, 45, 0), 2)
-    : 0;
+  // Kept for older callers: the drop in required equity, in percentage points.
+  // It used to be that drop times 1.65, a multiplier with no derivation.
+  const callingRangeWideningPct = coversVillain ? oddsDiscountPct : 0;
   const bountyPowerFactor = coversVillain
     ? roundTo(bountyChipValueBb / startStack, 4)
     : 0;
@@ -74,10 +118,10 @@ export function computePkoBountyAdjustment({
       'Hero covers villain cleanly, but without an active bounty call threshold standard Chip-EV ranges govern the spot.';
   } else if (oddsDiscountPct >= 10) {
     coachingSummary =
-      `Covering villain adds ${bountyChipValueBb} BB of bounty equity, slashing required equity by ${oddsDiscountPct}% and justifying a much wider call.`;
+      `Covering villain adds about ${bountyChipValueBb} BB of bounty value (chip-EV rule of thumb), lowering required equity by ${oddsDiscountPct} points before any ICM adjustment.`;
   } else {
     coachingSummary =
-      `Covering villain adds ${bountyChipValueBb} BB to the effective pot, lowering required equity from ${rawPotOddsPct}% to ${bountyAdjustedOddsPct}%.`;
+      `Covering villain adds about ${bountyChipValueBb} BB to the effective pot (chip-EV rule of thumb), lowering required equity from ${rawPotOddsPct}% to ${bountyAdjustedOddsPct}% before any ICM adjustment.`;
   }
 
   return {
@@ -90,108 +134,20 @@ export function computePkoBountyAdjustment({
     callingRangeWideningPct,
     bountyPowerFactor,
     coachingSummary,
+    isEstimate: true,
+    model: 'chip_ev_rule_of_thumb',
+    modelLine: PKO_CHIP_MODEL_LINE,
   };
 }
 
 export function computeMalmuthHarvilleEquities(stacks, payouts) {
-  const n = Array.isArray(stacks) ? stacks.length : 0;
-  const equities = new Array(n).fill(0);
-  if (n === 0) return equities;
-
-  const cleanPayouts = Array.isArray(payouts)
-    ? payouts.slice(0, n).map((p) => clampFinite(p, 0, 1e9, 0))
-    : [];
-  while (cleanPayouts.length < n) cleanPayouts.push(0);
-
-  const activeIndices = [];
-  const activeStacks = [];
-  const eliminatedIndices = [];
-  let totalChips = 0;
-
-  for (let i = 0; i < n; i += 1) {
-    const s = clampFinite(stacks[i], 0, 1e9, 0);
-    if (s > 0) {
-      activeIndices.push(i);
-      activeStacks.push(s);
-      totalChips += s;
-    } else {
-      eliminatedIndices.push(i);
-    }
-  }
-
-  const k = activeIndices.length;
-  const m = eliminatedIndices.length;
-
-  // Eliminated players occupy the bottom m finishing positions (indices k .. n - 1).
-  if (m > 0 && k > 0) {
-    let eliminatedPool = 0;
-    for (let place = k; place < n; place += 1) {
-      eliminatedPool += cleanPayouts[place];
-    }
-    const share = eliminatedPool / m;
-    for (const idx of eliminatedIndices) {
-      equities[idx] = share;
-    }
-  }
-
-  if (k === 0 || totalChips <= 0) return equities;
-
-  const activePayouts = cleanPayouts.slice(0, k);
-  let lastPaidPlace = -1;
-  for (let p = 0; p < k; p += 1) {
-    if (activePayouts[p] > 0) lastPaidPlace = p;
-  }
-  if (lastPaidPlace < 0) return equities;
-
-  if (k === 1) {
-    equities[activeIndices[0]] = activePayouts[0];
-    return equities;
-  }
-
-  // Exact O(k * 2^k) bitmask DP for up to 9 active players (zero tail approximation).
-  const numStates = 1 << k;
-  const prob = new Float64Array(numStates);
-  const usedChips = new Float64Array(numStates);
-  const popcount = new Uint8Array(numStates);
-  const activeEquities = new Float64Array(k);
-
-  prob[0] = 1;
-
-  for (let mask = 1; mask < numStates; mask += 1) {
-    const lsb = mask & -mask;
-    const bitIdx = 31 - Math.clz32(lsb);
-    const prev = mask ^ lsb;
-    usedChips[mask] = usedChips[prev] + activeStacks[bitIdx];
-    popcount[mask] = popcount[prev] + 1;
-  }
-
-  for (let mask = 0; mask < numStates; mask += 1) {
-    const pState = prob[mask];
-    if (pState <= 0) continue;
-    const place = popcount[mask];
-    if (place > lastPaidPlace) continue;
-
-    const remChips = totalChips - usedChips[mask];
-    if (remChips <= 0) continue;
-
-    const prize = activePayouts[place];
-    for (let i = 0; i < k; i += 1) {
-      if ((mask & (1 << i)) !== 0) continue;
-      const nextProb = pState * (activeStacks[i] / remChips);
-      if (prize > 0) {
-        activeEquities[i] += nextProb * prize;
-      }
-      if (place < lastPaidPlace) {
-        prob[mask | (1 << i)] += nextProb;
-      }
-    }
-  }
-
-  for (let i = 0; i < k; i += 1) {
-    equities[activeIndices[i]] = activeEquities[i];
-  }
-
-  return equities;
+  const list = Array.isArray(stacks) ? stacks : [];
+  // One ICM implementation for the whole site: players with no chips are out
+  // and hold the lowest places, and prizes beyond the player count are unpaid.
+  return icmEquities(
+    list.map((s) => clampFinite(s, 0, 1e9, 0)),
+    (Array.isArray(payouts) ? payouts : []).map((p) => clampFinite(p, 0, 1e9, 0)),
+  );
 }
 
 export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = [], options = {}) {
@@ -229,7 +185,6 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
     );
   }
 
-  const totalChips = cleanStacks.reduce((sum, s) => sum + s, 0);
   const totalPayouts = cleanPayouts.reduce((sum, p) => sum + p, 0);
   const totalBounties = cleanBounties.reduce((sum, b) => sum + b, 0);
   const bountyUnit = options?.bountyUnit === 'starting_bounties' ? 'starting_bounties' : 'currency';
@@ -253,34 +208,15 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
         matrix[i][j] = 1;
         continue;
       }
-      const clash = Math.min(cleanStacks[i], cleanStacks[j]);
       const covers = cleanStacks[i] >= cleanStacks[j];
-
-      const winStacks = [...cleanStacks];
-      winStacks[i] = cleanStacks[i] + clash;
-      winStacks[j] = Math.max(0, cleanStacks[j] - clash);
-
-      const loseStacks = [...cleanStacks];
-      loseStacks[i] = Math.max(0, cleanStacks[i] - clash);
-      loseStacks[j] = cleanStacks[j] + clash;
-
-      const winEquities = computeMalmuthHarvilleEquities(winStacks, cleanPayouts);
-      const loseEquities = computeMalmuthHarvilleEquities(loseStacks, cleanPayouts);
-
-      // Immediate 50% cash bounty + equity-weighted future share of the 50% added to hero's own head
-      const heroWinChipShare = totalChips > 0 ? winStacks[i] / totalChips : 0;
-      const bountyEquityGain = covers
-        ? cleanBounties[j] * bountyScale * (0.5 + 0.25 * heroWinChipShare)
-        : 0;
-
-      const winGain = Math.max(1e-6, winEquities[i] + bountyEquityGain - baseEquities[i]);
-      const loseLoss = Math.max(1e-6, baseEquities[i] - loseEquities[i]);
-      const rawBf = loseLoss / winGain;
-      const bubbleFactor = roundTo(clampFinite(rawBf, 0.5, 5.0, 1.0), 3);
-      const riskPremiumPct = roundTo(
-        clampFinite((bubbleFactor / (bubbleFactor + 1) - 0.5) * 100, -25, 40, 0),
-        2,
-      );
+      // Cash paid now for the knockout, in the payouts' currency. The half
+      // that moves onto the hero's own bounty is left out (stated model).
+      const bountyCashNow = covers ? cleanBounties[j] * bountyScale * PKO_CHIP_MODEL.immediateCashShare : 0;
+      const cell = pairwiseBubbleFactor(cleanStacks, cleanPayouts, i, j, { winBonusDollars: bountyCashNow });
+      // No clamp: a satellite-style spot can exceed 5.0 and is reported as computed.
+      // null means the hero has nothing to gain, so no ratio exists.
+      const bubbleFactor = cell.bubbleFactor === null ? null : roundTo(cell.bubbleFactor, 3);
+      const riskPremiumPct = cell.riskPremiumPct === null ? null : roundTo(cell.riskPremiumPct, 2);
 
       matrix[i][j] = bubbleFactor;
       pairs.push({
@@ -289,6 +225,7 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
         covers,
         bubbleFactor,
         riskPremiumPct,
+        bountyCashNow: roundTo(bountyCashNow, 2),
       });
     }
   }
@@ -298,5 +235,7 @@ export function computePkoBubbleFactorMatrix(stacks, bounties = [], payouts = []
     icmEquities: baseEquities.map((v) => roundTo(clampFinite(v, 0, 1e9, 0), 2)),
     matrix,
     pairs,
+    model: 'exact_icm_plus_immediate_bounty_cash',
+    modelLine: PKO_MATRIX_MODEL_LINE,
   };
 }

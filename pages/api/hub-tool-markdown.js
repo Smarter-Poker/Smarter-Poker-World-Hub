@@ -171,6 +171,10 @@ import { TRIP_DEFAULTS, TRIP_METHOD_LINE, TRIP_RAKE_LABEL, TRIP_BANKROLL_RULE, t
 import { renderHomeGameDirectorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { HOME_GAME_DIRECTOR_DEFAULTS } from '../../src/lib/poker/tools/home-game-director.mjs';
 
+// calculator-audit A2
+import { solveMRatio } from '../../src/lib/poker/tools/m-ratio-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, BUBBLE_FACTOR_METHOD_LINE, bubbleFactorEquityRows, parseBubbleFactorQuery } from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -208,15 +212,20 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
   if (qKeys.length === 0) return '';
 
   if (cleanPath === '/tools/m-ratio-calculator' && (query.stack || query.bb)) {
-    const stack = Math.max(100, Number(query.stack) || 25000);
-    const sb = Math.max(1, Number(query.sb || query.small_blind) || 500);
-    const bb = Math.max(2, Number(query.bb || query.big_blind) || 1000);
-    const ante = Math.max(0, Number(query.ante ?? query.ante_total ?? bb));
-    const players = Math.max(2, Math.min(10, Math.round(Number(query.players) || 9)));
-    const orbitCost = sb + bb + ante;
-    const mRatio = (stack / orbitCost).toFixed(2);
-    const effM = ((stack / orbitCost) * (players / 10)).toFixed(2);
-    const zone = Number(effM) >= 20 ? 'Green Zone' : Number(effM) >= 10 ? 'Yellow Zone' : Number(effM) >= 6 ? 'Orange Zone' : Number(effM) >= 1 ? 'Red Zone (Push/Fold)' : 'Dead Zone';
+    // Shared M-ratio module: same formula, same zone boundaries and the same
+    // `avg` average-stack key as the page.
+    const m = solveMRatio({
+      stack: query.stack,
+      sb: query.sb ?? query.small_blind,
+      bb: query.bb ?? query.big_blind,
+      ante: query.ante ?? query.ante_total,
+      players: query.players,
+      avgStack: query.avg ?? query.avgStack,
+    });
+    const { stack, sb, bb, ante, players, orbitCost } = m;
+    const mRatio = m.mRatio.toFixed(2);
+    const effM = m.effectiveM.toFixed(2);
+    const zone = m.zone.id === 'red' ? 'Red Zone (Push/Fold)' : m.zone.name;
     return [
       '',
       '## Live Computed Scenario Analysis',
@@ -225,6 +234,7 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       `- **Orbit Cost**: ${orbitCost.toLocaleString('en-US')} Chips`,
       `- **Harrington M-Ratio**: ${mRatio}`,
       `- **Short-Handed Effective M (${players} Players)**: ${effM}`,
+      `- **Q-Ratio (Stack / Average Stack ${m.avgStack.toLocaleString('en-US')})**: ${m.qRatio.toFixed(2)}`,
       `- **Harrington Zone Verdict**: **${zone}**`,
       '',
     ].join('\n');
@@ -486,11 +496,16 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.pot = query.pot;
       normalizedQuery.call = query.call;
     } else if (slug === 'bubble-factor-calculator' && (query.s1 !== undefined || query.s2 !== undefined || query.hero !== undefined || query.villain !== undefined || query.bf !== undefined || query.stacks !== undefined)) {
-      const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
-      normalizedQuery.s1 = query.s1 ?? query.hero ?? stackParts[0] ?? 40;
-      normalizedQuery.s2 = query.s2 ?? query.villain ?? stackParts[1] ?? 25;
-      normalizedQuery.s3 = query.s3 ?? stackParts[2] ?? 22;
-      normalizedQuery.s4 = query.s4 ?? stackParts[3] ?? 13;
+      // One default table for every surface (the page's own defaults).
+      const bfSpot = parseBubbleFactorQuery(query);
+      normalizedQuery.s1 = bfSpot.stacks[0];
+      normalizedQuery.s2 = bfSpot.stacks[1];
+      normalizedQuery.s3 = bfSpot.stacks[2];
+      normalizedQuery.s4 = bfSpot.stacks[3];
+      normalizedQuery.p1 = bfSpot.payouts[0];
+      normalizedQuery.p2 = bfSpot.payouts[1];
+      normalizedQuery.p3 = bfSpot.payouts[2];
+      normalizedQuery.p4 = bfSpot.payouts[3];
     } else if (slug === 'bluff-catching-calculator' && (query.pot !== undefined || query.bet !== undefined || query.bluffs !== undefined || query.value !== undefined || query.bluffCombos !== undefined || query.valueCombos !== undefined)) {
       normalizedQuery.pot = query.pot ?? query.pot_size ?? 100;
       normalizedQuery.bet = query.bet ?? query.bet_size ?? 75;
@@ -1618,15 +1633,17 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Computes Pairwise Malmuth-Harville Independent Chip Model (ICM) Bubble Factors (`BF = DollarEV_Lost / DollarEV_Gained`), ICM Risk Premium Percentage (`ReqEquity_ICM - 50%`), And Exact All-In Calling Equity Thresholds (`BF / (BF + 1)`) Across Final Tables, Stone Money Bubbles, And Satellite Seat Bubbles.',
       '',
-      '## Final Table & Bubble Factor Calling Equity Threshold Matrix',
-      '| Bubble Factor (BF) | Typical Tournament Scenario | Required All-In Calling Equity (50% cEV Pot) | ICM Risk Premium | Recommended Action Range |',
-      '| :--- | :--- | :--- | :--- | :--- |',
-      '| **1.00x (Chip EV)** | Cash Game Or Level 1 MTT | 50.0% Equity | +0.0% | Standard Chip-EV Calling Range |',
-      '| **1.35x** | Deep In The Money (40 Players Left) | 57.4% Equity | +7.4% | Fold Marginal Offsuit Aces & Small Pairs |',
-      '| **1.75x** | Final Table Mid-Stack Vs Chip Leader | 63.6% Equity | +13.6% | Call Tight (99+, AQ+); Shove Wide First-In |',
-      '| **2.40x** | Direct Money Bubble Or 4-Handed Medium Stack | 70.6% Equity | +20.6% | Call Only JJ+, AKs; Apply Maximum Shove Pressure |',
-      '| **4.50x+** | Satellite Seat Bubble With Locked Stack | 81.8%+ Equity | +31.8%+ | Fold QQ/KK; Protect Locked Seat At All Costs |',
+      '## Bubble Factor To Required Calling Equity Conversion',
+      'Required Equity = BF / (BF + 1); Risk Premium = Required Equity - 50%. The Bubble Factors Listed Are Illustrative Inputs; The Other Columns Are Computed From Them.',
       '',
+      '| Bubble Factor (BF) | Required All-In Calling Equity | ICM Risk Premium |',
+      '| :--- | :--- | :--- |',
+      ...bubbleFactorEquityRows().map(
+        (row) => `| **${row.bubbleFactor.toFixed(2)}x** | ${row.requiredEquityPct.toFixed(1)}% Equity | +${row.riskPremiumPct.toFixed(1)}% |`,
+      ),
+      '',
+      `- **Default Table**: Stacks ${BUBBLE_FACTOR_DEFAULTS.stacks.join(' / ')} BB, Prizes ${BUBBLE_FACTOR_DEFAULTS.payouts.map((p) => `$${p.toLocaleString('en-US')}`).join(' / ')}`,
+      `- **${BUBBLE_FACTOR_METHOD_LINE}**`,
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',

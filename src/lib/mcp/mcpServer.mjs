@@ -84,6 +84,13 @@ import { tripBudget, TRIP_METHOD_LINE, TRIP_RAKE_LABEL } from '../poker/tools/po
 // calculator-audit F2
 import { CHIP_SET_SIZES as HOME_KIT_CHIP_SET_SIZES, chipTubeFormula as homeKitChipTubeFormula, computeHomeGameKit } from '../poker/tools/home-game-kit.mjs';
 
+// calculator-audit A2
+import { ICM_METHOD_LINE, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { CHOP_METHOD_LINE, SAVE_DEAL_DEFINITION, solveChop } from '../poker/tools/chop-calculator.mjs';
+import { M_RATIO_METHOD_LINE, solveMRatio } from '../poker/tools/m-ratio-calculator.mjs';
+import { BLIND_STRUCTURE_METHOD_LINE, buildBlindSchedule, describeColorUp, describeFinish, describeTargetFit } from '../poker/tools/blind-structure-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, BUBBLE_FACTOR_METHOD_LINE, bubbleFactorMatrix } from '../poker/tools/bubble-factor-calculator.mjs';
+
 export const getHandMatchupBySlug = getMatchupBySlug;
 
 export function parseCardToken(str) {
@@ -310,7 +317,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_icm_payouts',
-    description: 'Calculate Independent Chip Model (ICM) tournament equity in dollars based on stack sizes and prize payouts.',
+    description: 'Calculate Malmuth-Harville Independent Chip Model (ICM) tournament equity in dollars from stack sizes and prize payouts. Exact for up to 12 players; above 12 unequal stacks the result is a seeded simulation estimate and is labelled as one (icm_method, monte_carlo_trials).',
     annotations: {
       title: 'Calculate Tournament ICM Payout Equity',
       readOnlyHint: true,
@@ -676,7 +683,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'generate_blind_structure',
-    description: 'Generate a TDA-compliant poker tournament blind schedule and starting chip color distribution from starting stack, level duration, target hours, and ante format.',
+    description: 'Generate a poker tournament blind schedule, estimated finish level, colour-up schedule and starting chip breakdown from players, starting stack, level duration, target hours of play, and ante format. Blinds grow geometrically to the finish big blind (total chips / 25, a rule of thumb) across the target hours.',
     annotations: {
       title: 'Generate Tournament Blind Structure Schedule',
       readOnlyHint: true,
@@ -687,6 +694,11 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
+        players: {
+          type: 'integer',
+          description: 'Number of entries (default: 18). Sets the total chips in play and so the finish big blind.',
+          default: 18,
+        },
         starting_stack: {
           type: 'number',
           description: 'Starting tournament chip stack per player (default: 20000).',
@@ -921,7 +933,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_tournament_chop',
-    description: 'Compute final-table deal payouts comparing Malmuth-Harville ICM Chop, proportional Chip Chop, and Save-Amount Chop (setting aside a trophy cash bonus for 1st place).',
+    description: 'Compute final-table deal payouts comparing Malmuth-Harville ICM Chop, proportional Chip Chop, and a Save Deal (a cash save set aside for the winner; every prize jump is scaled down to fund it and the reduced ladder is split by ICM).',
     annotations: {
       title: 'Calculate Final Table ICM & Chip Chop Deal',
       readOnlyHint: true,
@@ -2143,14 +2155,14 @@ export const MCP_TOOLS = [
         stacks: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Array of player chip stacks (e.g. [60, 40, 25, 15]).',
-          default: [60, 40, 25, 15],
+          description: 'Array of player chip stacks, 2 to 9 players (e.g. [50, 32, 22, 8]).',
+          default: [50, 32, 22, 8],
         },
         payouts: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Array of tournament prize payouts (e.g. [10000, 6500, 4200, 2800]).',
-          default: [10000, 6500, 4200, 2800],
+          description: 'Array of tournament prize payouts, best place first; a place that pays nothing is 0 (e.g. [45000, 30000, 18000, 11000]).',
+          default: [45000, 30000, 18000, 11000],
         },
       },
     },
@@ -4242,15 +4254,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         throw new Error('Both stacks and payouts arrays with positive numbers are required.');
       }
 
-      const totalChips = stacks.reduce((a, b) => a + b, 0);
-      const totalPrizePool = payouts.reduce((a, b) => a + b, 0);
-      const equities = calculateICM(stacks, payouts);
-      const players = stacks.map((stack, idx) => ({
-        player: `Player ${idx + 1}`,
-        chips: stack,
-        chip_percentage: Number(((stack / totalChips) * 100).toFixed(2)),
-        icm_dollar_equity: Number((equities[idx] || 0).toFixed(2)),
-        prize_share_percentage: Number((((equities[idx] || 0) / totalPrizePool) * 100).toFixed(2)),
+      // Shared ICM module. Above 12 unequal stacks the engine samples the
+      // model instead of enumerating it, and the answer says so.
+      const solved = solveIcm({ stacks, payouts });
+      const players = solved.players.map((pl) => ({
+        player: `Player ${pl.seat}`,
+        chips: pl.stack,
+        chip_percentage: Number(pl.chipSharePct.toFixed(2)),
+        icm_dollar_equity: Number(pl.icmDollars.toFixed(2)),
+        prize_share_percentage: Number(pl.icmSharePct.toFixed(2)),
       }));
 
       return {
@@ -4259,8 +4271,11 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_chips: totalChips,
-                total_prize_pool: totalPrizePool,
+                total_chips: solved.totalChips,
+                total_prize_pool: solved.totalPrizePool,
+                icm_method: solved.method,
+                icm_method_note: solved.method === 'exact' ? ICM_METHOD_LINE : `${solved.methodLabel}. Figures Can Differ From Exact ICM By A Few Percent.`,
+                monte_carlo_trials: solved.trials,
                 players,
                 interactive_calculator_url: `${base}/tools/icm-calculator`,
               },
@@ -5098,22 +5113,25 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'generate_blind_structure': {
-      const startingStack = Math.max(Number(args?.starting_stack) || 20000, 1000);
-      const levelMinutes = Math.max(parseInt(args?.level_minutes, 10) || 20, 5);
-      const targetHours = Math.max(Number(args?.target_hours) || 4, 1);
-      const anteFormat = args?.ante_format === 'none' ? 'none' : 'bba';
-      const baseBlinds = [
-        [100, 200], [100, 300], [200, 400], [300, 600], [400, 800], [500, 1000],
-        [600, 1200], [800, 1600], [1000, 2000], [1500, 3000], [2000, 4000], [3000, 6000],
-        [4000, 8000], [5000, 10000], [6000, 12000], [8000, 16000], [10000, 20000], [15000, 30000],
-      ];
-      const scale = Math.max(1, Math.round(startingStack / 20000));
-      const levels = baseBlinds.map(([sb, bb], idx) => ({
-        level: idx + 1,
-        duration_minutes: levelMinutes,
-        small_blind: sb * scale,
-        big_blind: bb * scale,
-        big_blind_ante: anteFormat === 'bba' && idx >= 1 ? bb * scale : 0,
+      // One ladder for the page, its Markdown twin and this tool.
+      const plan = buildBlindSchedule({
+        players: args?.players,
+        starting_stack: args?.starting_stack,
+        level_minutes: args?.level_minutes,
+        target_hours: args?.target_hours,
+        ante_format: args?.ante_format,
+      });
+      const anteFormat = plan.useBbAnte ? 'bba' : 'none';
+      const levels = plan.schedule.map((l) => ({
+        level: l.level,
+        duration_minutes: plan.levelMinutes,
+        small_blind: l.sb,
+        big_blind: l.bb,
+        big_blind_ante: l.ante,
+        total_big_blinds_in_play: Number(l.totalBbsInPlay.toFixed(1)),
+        is_estimated_finish_level: l.isEstimatedFinishLevel,
+        break_after_minutes: l.breakMinutes,
+        color_up_after: l.colorUpAfter,
       }));
 
       return {
@@ -5122,12 +5140,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                starting_stack: startingStack,
-                starting_big_blinds: Number((startingStack / levels[0].big_blind).toFixed(1)),
-                level_minutes: levelMinutes,
-                target_hours: targetHours,
+                players: plan.players,
+                starting_stack: plan.startingStack,
+                starting_big_blinds: Number(plan.startingBigBlinds.toFixed(1)),
+                level_minutes: plan.levelMinutes,
+                target_hours: plan.targetHours,
                 ante_format: anteFormat,
+                total_chips_in_play: plan.totalChipsInPlay,
+                estimated_finish_level: plan.finishLevel,
+                estimated_finish_big_blind: plan.finishLevelBigBlind,
+                estimated_play_hours: Number((plan.playMinutesToFinish / 60).toFixed(2)),
+                estimated_clock_hours_with_breaks: Number((plan.clockMinutesToFinish / 60).toFixed(2)),
+                finish_estimate: describeFinish(plan),
+                target_fit: describeTargetFit(plan),
                 schedule: levels,
+                starting_chips_per_player: plan.chips.rows.map((chip) => ({
+                  denomination: chip.value,
+                  count: chip.count,
+                  value: chip.stackValue,
+                  color_up: describeColorUp(plan.colorUps.find((c) => c.value === chip.value), plan),
+                })),
+                method: BLIND_STRUCTURE_METHOD_LINE,
                 interactive_calculator_url: `${base}/tools/blind-structure-calculator`,
                 markdown_url: `${base}/tools/blind-structure-calculator.md`,
               },
@@ -5591,34 +5624,26 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const payouts = (Array.isArray(args?.payouts) ? args.payouts : [5000, 3000, 2000])
         .map(Number)
         .filter((n) => Number.isFinite(n) && n > 0);
-      const saveAmount = Math.max(Number(args?.saveAmount) || 0, 0);
+      const saveAmount = Math.max(Number(args?.saveAmount ?? args?.save_amount) || 0, 0);
 
-      if (stacks.length === 0 || payouts.length === 0) {
-        throw new Error('Both stacks and payouts arrays with positive numbers are required.');
+      if (stacks.length < 2 || payouts.length === 0) {
+        throw new Error('At least two stacks and one payout, all positive numbers, are required.');
       }
 
-      const totalChips = stacks.reduce((a, b) => a + b, 0);
-      const activePayouts = payouts.slice(0, stacks.length);
-      const totalPrizePool = activePayouts.reduce((a, b) => a + b, 0);
-      const minPayout = activePayouts[activePayouts.length - 1] || 0;
-      const lockedPool = minPayout * stacks.length;
-      const surplusPool = Math.max(0, totalPrizePool - lockedPool);
-      const effectiveSave = Math.min(saveAmount, surplusPool);
-      const distributableSurplus = Math.max(0, surplusPool - effectiveSave);
-
-      const icmEquities = calculateICM(stacks, activePayouts);
-      const players = stacks.map((stack, idx) => {
-        const chipShare = stack / totalChips;
-        const icmChop = Number((icmEquities[idx] || 0).toFixed(2));
-        const chipChop = Number((minPayout + surplusPool * chipShare).toFixed(2));
-        const saveChop = Number((minPayout + distributableSurplus * chipShare).toFixed(2));
+      // Shared chop module: the same ICM chop, chip chop and save deal as the
+      // page. (The save figure here used to be a chip chop of the surplus
+      // minus the save, a different deal from the page's.)
+      const deal = solveChop({ stacks, payouts, save: saveAmount });
+      const players = deal.players.map((pl) => {
+        const icmChop = Number(pl.icmChop.toFixed(2));
+        const chipChop = Number(pl.chipChop.toFixed(2));
         return {
-          player: `Player ${idx + 1}`,
-          chips: stack,
-          chip_share_percent: Number((chipShare * 100).toFixed(2)),
+          player: `Player ${pl.seat}`,
+          chips: pl.stack,
+          chip_share_percent: Number(pl.chipSharePct.toFixed(2)),
           icm_chop_dollars: icmChop,
           chip_chop_dollars: chipChop,
-          save_amount_chop_dollars: saveChop,
+          save_amount_chop_dollars: Number(pl.saveChop.toFixed(2)),
           chip_vs_icm_delta_dollars: Number((chipChop - icmChop).toFixed(2)),
         };
       });
@@ -5629,9 +5654,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_chips: totalChips,
-                total_prize_pool: totalPrizePool,
-                save_amount_for_winner: effectiveSave,
+                total_chips: deal.totalChips,
+                total_prize_pool: deal.totalPrizePool,
+                save_amount_for_winner: deal.saveAmount,
+                icm_method: deal.method,
+                monte_carlo_trials: deal.trials,
+                icm_method_note: deal.method === 'exact' ? CHOP_METHOD_LINE : `${deal.methodLabel}. Figures Can Differ From Exact ICM By A Few Percent.`,
+                save_deal_definition: SAVE_DEAL_DEFINITION,
                 players,
                 citation_url: `${base}/tools/chop-calculator`,
                 interactive_calculator_url: `${base}/tools/chop-calculator`,
@@ -6305,38 +6334,42 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_tournament_m_ratio': {
-      const stack = Math.max(1, Number(args?.stack) || 25000);
-      const sb = Math.max(1, Number(args?.small_blind ?? args?.sb) || 500);
-      const bb = Math.max(sb, Number(args?.big_blind ?? args?.bb) || 1000);
-      const anteTotal = Math.max(0, Number(args?.ante_total ?? args?.ante ?? bb));
-      const players = Math.max(2, Math.min(10, Math.round(Number(args?.players_at_table ?? args?.players) || 9)));
-      const avgStack = Math.max(1, Number(args?.average_stack ?? args?.avg_stack) || stack * 1.4);
-      const handsPerHour = Math.max(10, Number(args?.hands_per_hour) || 30);
-
-      const orbitCost = Number((sb + bb + anteTotal).toFixed(2));
-      const stackBb = Number((stack / bb).toFixed(2));
-      const mRatio = Number((stack / orbitCost).toFixed(2));
-      const effectiveMRatio = Number((mRatio * (players / 10)).toFixed(2));
-      const qRatio = Number((stack / avgStack).toFixed(2));
+      // Shared M-ratio module: one formula and one zone boundary rule (a
+      // boundary value belongs to the higher zone) on every surface.
+      const hasAverage = [args?.average_stack, args?.avg_stack].some((v) => Number(v) > 0);
+      const solvedM = solveMRatio({
+        stack: Number(args?.stack) > 0 ? args.stack : 25000,
+        sb: Number(args?.small_blind ?? args?.sb) > 0 ? (args?.small_blind ?? args?.sb) : 500,
+        bb: Number(args?.big_blind ?? args?.bb) > 0 ? (args?.big_blind ?? args?.bb) : 1000,
+        ante: args?.ante_total ?? args?.ante,
+        players: args?.players_at_table ?? args?.players,
+        avgStack: hasAverage ? (args?.average_stack ?? args?.avg_stack) : undefined,
+        handsPerHour: Number(args?.hands_per_hour) > 0 ? args.hands_per_hour : 30,
+      });
+      const stack = solvedM.stack;
+      const sb = solvedM.sb;
+      const bb = solvedM.bb;
+      const anteTotal = solvedM.ante;
+      const players = solvedM.players;
+      // No average stack given means no Q-ratio: it is not guessed.
+      const avgStack = hasAverage ? solvedM.avgStack : null;
+      const orbitCost = Number(solvedM.orbitCost.toFixed(2));
+      const stackBb = Number(solvedM.stackBb.toFixed(2));
+      const mRatio = Number(solvedM.mRatio.toFixed(2));
+      const effectiveMRatio = Number(solvedM.effectiveM.toFixed(2));
+      const qRatio = hasAverage ? Number(solvedM.qRatio.toFixed(2)) : null;
       const orbitsRemaining = mRatio;
-      const handsBeforeBlindingOut = Math.round(mRatio * players);
-      const minutesBeforeBlindingOut = Math.round((handsBeforeBlindingOut / handsPerHour) * 60);
+      const handsBeforeBlindingOut = Math.round(solvedM.handsBeforeBlindOut);
+      const minutesBeforeBlindingOut = Math.round(solvedM.minutesBeforeBlindOut);
 
-      let zone = 'Green Zone (M >= 20): Full Post-Flop Maneuverability';
-      let strategyGuidance = 'All pre-flop and post-flop plays available; standard 2.2x-2.5x open-raises.';
-      if (effectiveMRatio < 1) {
-        zone = 'Dead Zone (Effective M < 1): Mandatory Immediate All-In';
-        strategyGuidance = 'Critically short; any two playable cards must be pushed before blinds consume stack.';
-      } else if (effectiveMRatio < 6) {
-        zone = 'Red Zone (Effective M 1-5): Strict Push/Fold Mode';
-        strategyGuidance = 'Exclusively all-in or fold pre-flop; maximize fold equity and First-In Vigorousness.';
-      } else if (effectiveMRatio < 10) {
-        zone = 'Orange Zone (Effective M 6-10): Re-Steal & Stop-And-Go Mode';
-        strategyGuidance = 'Avoid speculative cold-calls; prioritize 3-bet all-in re-steals and open-shoves.';
-      } else if (effectiveMRatio < 20) {
-        zone = 'Yellow Zone (Effective M 10-19): Aggressive Pre-Flop Pressure';
-        strategyGuidance = 'Tighten speculative multi-street hands; attack medium stacks capped on bubbles.';
-      }
+      const zoneWords = {
+        green: ['Green Zone (Effective M 20 And Above): Full Post-Flop Maneuverability', 'All pre-flop and post-flop plays available; standard 2.2x-2.5x open-raises.'],
+        yellow: ['Yellow Zone (Effective M 10 To Under 20): Aggressive Pre-Flop Pressure', 'Tighten speculative multi-street hands; attack medium stacks capped on bubbles.'],
+        orange: ['Orange Zone (Effective M 6 To Under 10): Re-Steal & Stop-And-Go Mode', 'Avoid speculative cold-calls; prioritize 3-bet all-in re-steals and open-shoves.'],
+        red: ['Red Zone (Effective M 1 To Under 6): Strict Push/Fold Mode', 'Exclusively all-in or fold pre-flop; maximize first-in fold equity.'],
+        dead: ['Dead Zone (Effective M Under 1): Mandatory Immediate All-In', 'Critically short; any two playable cards must be pushed before blinds consume stack.'],
+      };
+      const [zone, strategyGuidance] = zoneWords[solvedM.zone.id];
 
       return {
         content: [
@@ -6357,6 +6390,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 q_ratio: qRatio,
                 harrington_zone: zone,
                 strategy_guidance: strategyGuidance,
+                method: M_RATIO_METHOD_LINE,
                 orbits_remaining: orbitsRemaining,
                 estimated_hands_until_blinded_out: handsBeforeBlindingOut,
                 estimated_minutes_until_blinded_out: minutesBeforeBlindingOut,
@@ -7737,40 +7771,32 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_bubble_factor_matrix': {
-      const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [60, 40, 25, 15];
-      const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 9) : [60, 40, 25, 15];
-      const rawPayouts = Array.isArray(args?.payouts) ? args.payouts.map(Number).filter((n) => n >= 0) : [10000, 6500, 4200, 2800];
-      const payouts = rawPayouts.length >= 1 ? rawPayouts : [10000, 6500, 4200, 2800];
+      const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [];
+      const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 9) : [...BUBBLE_FACTOR_DEFAULTS.stacks];
+      const rawPayouts = Array.isArray(args?.payouts) ? args.payouts.map(Number).filter((n) => n >= 0) : [];
+      const payouts = rawPayouts.length >= 1 ? rawPayouts : [...BUBBLE_FACTOR_DEFAULTS.payouts];
 
-      const baseEquities = calculateICM(stacks, payouts);
-      const pairwiseMatrix = [];
-
-      for (let i = 0; i < stacks.length; i++) {
-        for (let j = 0; j < stacks.length; j++) {
-          if (i === j) continue;
-          const eff = Math.min(stacks[i], stacks[j]);
-          const winStacks = stacks.map((s, idx) => (idx === i ? s + eff : idx === j ? Math.max(0.001, s - eff) : s));
-          const loseStacks = stacks.map((s, idx) => (idx === i ? Math.max(0.001, s - eff) : idx === j ? s + eff : s));
-          const winEq = calculateICM(winStacks, payouts)[i];
-          const loseEq = stacks[i] <= stacks[j]
-            ? (payouts[stacks.length - 1] || 0)
-            : calculateICM(loseStacks, payouts)[i];
-          const currentEq = baseEquities[i];
-          const evGained = Math.max(0.01, winEq - currentEq);
-          const evLost = Math.max(0.01, currentEq - loseEq);
-          const bf = Number((evLost / evGained).toFixed(2));
-          const reqEqPct = Number(((bf / (bf + 1)) * 100).toFixed(1));
-          const riskPremiumPct = Number((reqEqPct - 50).toFixed(1));
-          pairwiseMatrix.push({
-            hero: `Player ${i + 1} (${stacks[i]} BB)`,
-            villain: `Player ${j + 1} (${stacks[j]} BB)`,
+      // Shared pairwise bubble factor: the same function as the page, the
+      // share card and the stream command. A busted player is paid the next place.
+      const table = bubbleFactorMatrix(stacks, payouts);
+      const baseEquities = table.baseDollars;
+      const pairwiseMatrix = table.pairs
+        .filter((cell) => cell.bubbleFactor !== null)
+        .map((cell) => {
+          const bf = Number(cell.bubbleFactor.toFixed(2));
+          const reqEqPct = Number(cell.requiredEquityPct.toFixed(1));
+          return {
+            hero: `Player ${cell.heroIndex + 1} (${stacks[cell.heroIndex]} BB)`,
+            villain: `Player ${cell.villainIndex + 1} (${stacks[cell.villainIndex]} BB)`,
             bubble_factor: bf,
             required_all_in_equity_percent: reqEqPct,
-            icm_risk_premium_percent: riskPremiumPct,
-            dollar_ev_lost_on_loss: Number(evLost.toFixed(2)),
-            dollar_ev_gained_on_win: Number(evGained.toFixed(2)),
-          });
-        }
+            icm_risk_premium_percent: Number((reqEqPct - 50).toFixed(1)),
+            dollar_ev_lost_on_loss: Number(cell.lossDollars.toFixed(2)),
+            dollar_ev_gained_on_win: Number(cell.gainDollars.toFixed(2)),
+          };
+        });
+      if (pairwiseMatrix.length === 0) {
+        throw new Error('No bubble factor exists for this table: nobody has prize money to gain or lose.');
       }
 
       const highestPressure = [...pairwiseMatrix].sort((a, b) => b.bubble_factor - a.bubble_factor)[0];
@@ -7789,6 +7815,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   icm_equity_dollars: Number(eq.toFixed(2)),
                 })),
                 pairwise_bubble_factors: pairwiseMatrix,
+                method: BUBBLE_FACTOR_METHOD_LINE,
                 highest_pressure_matchup: highestPressure,
                 if_then_because: `If ${highestPressure.hero} clashes all-in against ${highestPressure.villain}, Then they face a ${highestPressure.bubble_factor}x Bubble Factor and require ${highestPressure.required_all_in_equity_percent}% equity (+${highestPressure.icm_risk_premium_percent}% ICM risk premium over 50% Chip EV), Because losing costs $${highestPressure.dollar_ev_lost_on_loss} in prize equity while doubling only gains $${highestPressure.dollar_ev_gained_on_win}.`,
                 canonical_url: `${base}/tools/bubble-factor-calculator`,

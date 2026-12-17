@@ -542,7 +542,7 @@ export default function TournamentPrepPlanner() {
                       background: 'rgba(0, 212, 255, 0.08)',
                     }}
                   >
-                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Covering Bounty Value</div>
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Covering Bounty Value (Chip EV Estimate)</div>
                     <strong style={{ fontSize: 15, color: '#00D4FF' }}>
                       {pkoBountyOverlay.bountyChipValueBb.toFixed(1)} BB
                     </strong>
@@ -571,16 +571,16 @@ export default function TournamentPrepPlanner() {
                       background: 'rgba(56, 189, 248, 0.08)',
                     }}
                   >
-                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Range Widening</div>
+                    <div style={{ fontSize: 12, color: '#94A3B8' }}>Required Equity Drop</div>
                     <strong style={{ fontSize: 15, color: '#38BDF8' }}>
-                      +{pkoBountyOverlay.callingRangeWideningPct.toFixed(1)}%
+                      -{pkoBountyOverlay.oddsDiscountPct.toFixed(1)} Pts
                     </strong>
                   </div>
                 </div>
 
                 <p style={{ margin: 0, fontSize: 12, color: '#E4E6EB', lineHeight: 1.5 }}>
-                  <strong style={{ color: '#00D4FF' }}>PKO Range Widening Note: </strong>
-                  {pkoBountyOverlay.coachingSummary}
+                  <strong style={{ color: '#00D4FF' }}>PKO Bounty Note: </strong>
+                  {pkoBountyOverlay.coachingSummary} {pkoBountyOverlay.modelLine}
                 </p>
               </div>
             </section>

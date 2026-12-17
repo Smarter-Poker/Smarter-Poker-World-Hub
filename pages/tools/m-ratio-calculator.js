@@ -24,39 +24,54 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderMRatioCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  M_RATIO_METHOD_LINE,
+  numberOr,
+  solveMRatio,
+  zoneReferenceRows,
+} from '../../src/lib/poker/tools/m-ratio-calculator.mjs';
 
-const M_RATIO_BENCHMARK_TABLE = [
-  {
-    zone: 'Green Zone (M > 20)',
-    approxBb: '50+ Big Blinds (With BBA)',
-    orbitWindow: '20+ Full Orbits Remaining',
+// Strategy wording per zone. The zone itself, its range, its big blind
+// equivalent and its orbit window come from the shared M-ratio module.
+const ZONE_PRESENTATION = {
+  green: {
+    color: '#34d399',
     tacticalPosture: 'Full Postflop Flexibility: Play Suited Connectors, Set-Mine, And Multi-Street Bluff',
+    strategy:
+      'Full Postflop Playability: Open Standard Ranges, Defend Big Blind Widely, And Execute Multi-Street Plans.',
   },
-  {
-    zone: 'Yellow Zone (M 10 To 20)',
-    approxBb: '25 To 50 Big Blinds',
-    orbitWindow: '10 To 20 Orbits Remaining',
+  yellow: {
+    color: '#38bdf8',
     tacticalPosture: 'Aggressive Steal & 3-Bet Re-Steal Phase: Avoid Passive Speculative Calls Out Of Position',
+    strategy:
+      'Active Steal Zone: Attack Medium Stacks On Bubbles, Fold Small Pairs To 3-Bets, And Preserve 3-Bet Jam Leverage.',
   },
-  {
-    zone: 'Orange Zone (M 6 To 10)',
-    approxBb: '15 To 25 Big Blinds',
-    orbitWindow: '6 To 10 Orbits Remaining',
+  orange: {
+    color: '#e2e8f0',
     tacticalPosture: 'First-In Fold Equity Focus: Prioritize 3-Bet Shoves Over Flatting Raises',
+    strategy:
+      'Re-Steal & Stop-And-Go Zone: Tighten Speculative Calls And Look For 3-Bet All-In Re-Steal Spots Over Late-Position Opens.',
   },
-  {
-    zone: 'Red Zone (M 1 To 5)',
-    approxBb: '2.5 To 12.5 Big Blinds',
-    orbitWindow: '1 To 5 Orbits Remaining',
+  red: {
+    color: '#f87171',
     tacticalPosture: 'Strict Push-Or-Fold Mode: Open-Shove Before The Big Blind And Ante Consume Your Stack',
+    strategy:
+      'Strict Push-Or-Fold Mode: Open-Shove Your Profitable Hands Directly To Maximize First-In Fold Equity.',
   },
-  {
-    zone: 'Dead Zone (M < 1)',
-    approxBb: 'Under 2.5 Big Blinds',
-    orbitWindow: 'Less Than 1 Orbit Left',
+  dead: {
+    color: '#ef4444',
     tacticalPosture: 'Zero Fold Equity: Commit With Any Two Live High Cards In First-In Spots',
+    strategy:
+      'Critical Emergency: Zero Fold Equity Remains. Commit Immediately With Any Two Live High Cards Before Paying The Next Big Blind.',
   },
-];
+};
+
+const M_RATIO_BENCHMARK_TABLE = zoneReferenceRows().map((row) => ({
+  zone: `${row.name} (${row.rangeLabel})`,
+  approxBb: `${row.approxBb} (With Big Blind Ante)`,
+  orbitWindow: row.orbitWindow,
+  tacticalPosture: ZONE_PRESENTATION[row.id].tacticalPosture,
+}));
 
 const M_RATIO_FAQS = [
   {
@@ -114,7 +129,8 @@ export default function MRatioCalculatorPage({
     if (q.stack !== undefined) setStack(Math.max(100, Number(q.stack) || 24000));
     if (q.sb !== undefined) setSb(Math.max(1, Number(q.sb) || 400));
     if (q.bb !== undefined) setBb(Math.max(2, Number(q.bb) || 800));
-    if (q.ante !== undefined) setAnte(Math.max(0, Number(q.ante) || 800));
+    // An ante of 0 is a real value (a level with no ante), so it is kept.
+    if (q.ante !== undefined) setAnte(Math.max(0, numberOr(q.ante, 800)));
     if (q.players !== undefined) setPlayers(Math.max(2, Math.min(10, Math.round(Number(q.players) || 9))));
     if (q.avg !== undefined) setAvgStack(Math.max(100, Number(q.avg) || 35000));
     if (q.level !== undefined) setLevelMins(Math.max(5, Math.min(120, Number(q.level) || 30)));
@@ -128,75 +144,47 @@ export default function MRatioCalculatorPage({
     ante,
     players,
     avg: avgStack,
+    // Every input restored from the URL is written back to it.
+    level: levelMins,
+    hph: handsPerHour,
   });
 
   const metrics = useMemo(() => {
-    const safeStack = Math.max(1, Number(stack) || 24000);
-    const safeSb = Math.max(1, Number(sb) || 400);
-    const safeBb = Math.max(1, Number(bb) || 800);
-    const safeAnte = Math.max(0, Number(ante) || 800);
-    const safePlayers = Math.max(2, Math.min(10, Math.round(Number(players) || 9)));
-    const safeAvg = Math.max(1, Number(avgStack) || 35000);
-    const safeLevel = Math.max(5, Math.min(120, Number(levelMins) || 30));
-    const safeHph = Math.max(10, Math.min(90, Number(handsPerHour) || 28));
-
-    const orbitCost = safeSb + safeBb + safeAnte;
-    const mRatio = orbitCost > 0 ? safeStack / orbitCost : 0;
-    const effectiveM = mRatio * (safePlayers / 10);
-    const qRatio = safeStack / safeAvg;
-    const stackBb = safeStack / safeBb;
-
-    const totalHandsBeforeBlindOut = mRatio * safePlayers;
-    const minutesBeforeBlindOut = Math.round((totalHandsBeforeBlindOut / safeHph) * 60);
-    const levelsBeforeBlindOut = (minutesBeforeBlindOut / safeLevel).toFixed(1);
-
-    let zoneLabel = 'Green Zone M > 20';
-    let zoneColor = '#34d399';
-    let zoneStrategy =
-      'Full Postflop Playability: Open Standard GTO Ranges, Defend Big Blind Widely, And Execute Multi-Street Plans.';
-
-    if (effectiveM < 1) {
-      zoneLabel = 'Dead Zone M < 1';
-      zoneColor = '#ef4444';
-      zoneStrategy =
-        'Critical Emergency: Zero Fold Equity Remains. Commit Immediately With Any Two Live High Cards Before Paying The Next Big Blind.';
-    } else if (effectiveM < 6) {
-      zoneLabel = 'Red Zone M 1-5';
-      zoneColor = '#f87171';
-      zoneStrategy =
-        'Strict Push-Or-Fold Mode: Open-Shove All Profitable Nash Hands Directly To Maximize First-In Fold Equity.';
-    } else if (effectiveM <= 10) {
-      zoneLabel = 'Orange Zone M 6-10';
-      zoneColor = '#e2e8f0';
-      zoneStrategy =
-        'Re-Steal & Stop-And-Go Zone: Tighten Speculative Calls And Look For 15BB-22BB 3-Bet All-In Re-Steal Spots Over Late-Position Opens.';
-    } else if (effectiveM <= 20) {
-      zoneLabel = 'Yellow Zone M 10-20';
-      zoneColor = '#38bdf8';
-      zoneStrategy =
-        'Active Steal Zone: Attack Medium Stacks On Bubbles, Fold Small Pairs To 3-Bets, And Preserve 3-Bet Jam Leverage.';
-    }
+    // One shared module computes M, effective M, Q and the zone for the page,
+    // its Markdown twin, the share card, the MCP tool and the stream command.
+    const m = solveMRatio({
+      stack: Math.max(1, Number(stack) || 24000),
+      sb: Math.max(1, Number(sb) || 400),
+      bb: Math.max(1, Number(bb) || 800),
+      ante: Math.max(0, numberOr(ante, 800)),
+      players,
+      avgStack: Math.max(1, Number(avgStack) || 35000),
+      levelMinutes: Math.max(5, Math.min(120, Number(levelMins) || 30)),
+      handsPerHour: Math.max(10, Math.min(90, Number(handsPerHour) || 28)),
+    });
+    const minutesBeforeBlindOut = Math.round(m.minutesBeforeBlindOut);
+    const presentation = ZONE_PRESENTATION[m.zone.id];
 
     return {
-      safeStack,
-      safeSb,
-      safeBb,
-      safeAnte,
-      safePlayers,
-      safeAvg,
-      safeLevel,
-      safeHph,
-      orbitCost,
-      mRatio: mRatio.toFixed(2),
-      effectiveM: effectiveM.toFixed(2),
-      qRatio: qRatio.toFixed(2),
-      stackBb: stackBb.toFixed(1),
-      orbitsLeft: mRatio.toFixed(1),
+      safeStack: m.stack,
+      safeSb: m.sb,
+      safeBb: m.bb,
+      safeAnte: m.ante,
+      safePlayers: m.players,
+      safeAvg: m.avgStack,
+      safeLevel: m.levelMinutes,
+      safeHph: m.handsPerHour,
+      orbitCost: m.orbitCost,
+      mRatio: m.mRatio.toFixed(2),
+      effectiveM: m.effectiveM.toFixed(2),
+      qRatio: m.qRatio.toFixed(2),
+      stackBb: m.stackBb.toFixed(1),
+      orbitsLeft: m.mRatio.toFixed(1),
       minutesBeforeBlindOut,
-      levelsBeforeBlindOut,
-      zoneLabel,
-      zoneColor,
-      zoneStrategy,
+      levelsBeforeBlindOut: (minutesBeforeBlindOut / m.levelMinutes).toFixed(1),
+      zoneLabel: `${m.zone.name} ${m.zone.rangeLabel}`,
+      zoneColor: presentation.color,
+      zoneStrategy: presentation.strategy,
     };
   }, [stack, sb, bb, ante, players, avgStack, levelMins, handsPerHour]);
 
@@ -241,7 +229,7 @@ export default function MRatioCalculatorPage({
           },
           {
             name: 'Review Effective M, Q-Ratio, And Harrington Zone Strategy',
-            text: 'Check Your Harrington Zone Classification And Exact Minutes Remaining Before Blinding Out.',
+            text: 'Check Your Harrington Zone Classification And The Minutes Before Blinding Out At The Current Blinds.',
           },
         ],
       },
@@ -472,6 +460,9 @@ export default function MRatioCalculatorPage({
               {metrics.zoneStrategy}
             </div>
           </div>
+          <p data-m-ratio-method-line="true" style={{ fontSize: 13, lineHeight: 1.55, color: '#94a3b8', margin: '14px 0 0 0' }}>
+            {M_RATIO_METHOD_LINE} The Zone Plan Is A Strategy Rule Of Thumb.
+          </p>
         </section>
 
         {!isEmbed && (
