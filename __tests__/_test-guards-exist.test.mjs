@@ -1729,3 +1729,7 @@ import './messenger-dom-reconcile-safety.law.test.mjs';
 import './world-hub-phase49-2day-forensic-hardening.law.test.mjs';
 import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
+// 2026-12-17: the field guides live on smarter.poker/guides; every guide
+// routes, every internal link resolves, the copy matches its source digest.
+// Imported here so CHECK 8 runs it on every pull request.
+import './the-guides-live-on-smarter-poker.law.test.mjs';

@@ -27,6 +27,7 @@ export async function getServerSideProps({ req, res }) {
     { loc: '/sitemap-series.xml' },
     { loc: '/sitemap-compare.xml', lastmod: COMPARE_AS_OF },
     { loc: '/sitemap-learn.xml', ...(LEARN_EVIDENCE_LASTMOD ? { lastmod: LEARN_EVIDENCE_LASTMOD } : {}) },
+    { loc: '/sitemap-guides.xml' },
     { loc: '/sitemap-videos.xml' },
     { loc: '/sitemap-news.xml' },
     { loc: '/hub/club-arena/sitemap.xml' },
