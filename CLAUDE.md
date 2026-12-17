@@ -846,6 +846,26 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-live-check.law.test.mjs` and
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
+- `trivia-pvp-nightly-live-check.yml` — daily 13:17 UTC (07:17 Central
+  standard, 08:17 daylight), added 2026-12-17 on Dan's instruction "Build the
+  nightly PvP live test". It plays one real 10-diamond Trivia 1v1 on
+  production at phone width (`scripts/qualification/triviaLive.mjs`, plain
+  match, no runback) as the isolated Trivia PvP fixture
+  `trivia-pvp@probe.smarter.poker` (`scripts/ci/trivia-pvp-qa-identity.mjs`:
+  app_metadata marker, ordinary non-admin, not a horse, no password, signed in
+  password-less by a separate mint step that alone holds the service
+  credential), never the brand account, the owner or an admin. It opens or
+  closes one `trivia-pvp-nightly` GitHub issue. Its own time because the
+  Academy's 09:17 UTC slot is inside the 23:45-04:15 Central release freeze;
+  13:17 UTC also avoids the 4-6 AM Central games-closed window and the
+  :50-:03 UTC break. CI-side browser work with no application logic, the same
+  reason as the Academy check. It never deploys, retries, repairs or certifies
+  a release. Its manual `identity_setup` input creates the fixture if absent
+  and tops it up to 500 diamonds through `add_diamonds_to_balance` (type
+  `adjustment`, per-month reference) only while it holds under 100; a
+  scheduled run never sets up or funds anything. Pinned by
+  `__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs`.
+
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:
 put the logic in a `pages/api/cron/` handler and schedule it via Open Claw

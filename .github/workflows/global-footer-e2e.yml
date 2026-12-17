@@ -1098,14 +1098,24 @@ jobs:
           node --test __tests__/playwright-hosted-dependencies.test.mjs
           node scripts/ci/install-playwright-hosted-deps.mjs chromium
           npx playwright install chromium
-      - name: Play Trivia On Production As The Existing CI Test Identity
+      # 2026-12-17: the proof plays only as the isolated Trivia PvP fixture
+      # (scripts/ci/trivia-pvp-qa-identity.mjs), never the public brand account
+      # whose shared CI password it used before. This step alone holds the
+      # service credential: it checks the fixture's marker, profile and balance
+      # and mints one password-less session into a file. The proof step holds
+      # only the publishable key and that session.
+      - name: Mint A Session For The Isolated Trivia PvP Fixture
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/trivia-pvp-qa-identity.mjs mint-session "$RUNNER_TEMP/trivia-pvp-session.json"
+      - name: Play Trivia On Production As The Isolated Trivia PvP Fixture
         env:
           TRIVIA_RUNBACK: ${{ inputs.trivia_runback }}
           TRIVIA_LIVE_MODE: ${{ inputs.trivia_live }}
           TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-live-evidence
-          TEST_USER_EMAIL: ${{ vars.TEST_USER_EMAIL || secrets.TEST_USER_EMAIL }}
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          TRIVIA_PVP_SESSION_FILE: ${{ runner.temp }}/trivia-pvp-session.json
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/qualification/triviaLive.mjs
       - name: Retain Trivia Live Evidence
