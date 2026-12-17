@@ -19,22 +19,20 @@ import {
 
 export const GUIDES_CONTENT_DIR = path.join(process.cwd(), 'src', 'content', 'field-guides');
 
-let cachedFiles = null;
+// One bundle.json ({ "<path>.md": "<markdown>" }) rather than one file per
+// guide: Vercel uploads every tracked file and the project is near its file
+// ceiling (see scripts/sync-guides-content.mjs).
+let cachedBundle = null;
+function bundle() {
+  if (!cachedBundle) cachedBundle = JSON.parse(fs.readFileSync(path.join(GUIDES_CONTENT_DIR, 'bundle.json'), 'utf8'));
+  return cachedBundle;
+}
+const readGuideText = (file) => bundle()[file];
 
+let cachedFiles = null;
 export function listGuideFiles() {
-  if (cachedFiles) return cachedFiles;
-  const out = [];
-  const walk = (dir, rel) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) walk(path.join(dir, entry.name), childRel);
-      else if (entry.isFile() && entry.name.endsWith('.md')) out.push(childRel);
-    }
-  };
-  walk(GUIDES_CONTENT_DIR, '');
-  out.sort();
-  cachedFiles = out;
-  return out;
+  if (!cachedFiles) cachedFiles = Object.keys(bundle()).filter((f) => f.endsWith('.md')).sort();
+  return cachedFiles;
 }
 
 export function guideSource() {
@@ -73,7 +71,7 @@ function clamp(text, max = 158) {
 export function loadGuide(file) {
   const files = listGuideFiles();
   const knownFiles = new Set(files);
-  const raw = fs.readFileSync(path.join(GUIDES_CONTENT_DIR, file), 'utf8');
+  const raw = readGuideText(file);
   const broken = [];
   const blocks = parseGuideMarkdown(raw, { file, knownFiles, broken });
 
@@ -97,7 +95,7 @@ export function loadGuide(file) {
     const indexFile = `${segments.slice(0, k + 1).join('/')}/README.md`;
     let name = SECTION_LABELS[segments[k]] || segments[k];
     if (knownFiles.has(indexFile) && !SECTION_LABELS[segments[k]]) {
-      const head = fs.readFileSync(path.join(GUIDES_CONTENT_DIR, indexFile), 'utf8').split('\n')[0].replace(/^#\s+/, '');
+      const head = readGuideText(indexFile).split('\n')[0].replace(/^#\s+/, '');
       name = head.replace(/: individual articles$/, '');
     }
     crumbs.push({ name, href: knownFiles.has(indexFile) ? href : null });

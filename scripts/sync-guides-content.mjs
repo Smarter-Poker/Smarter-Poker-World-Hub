@@ -29,25 +29,31 @@ function walk(dir, rel = '') {
   return out.sort();
 }
 
-export function digestFiles(dir) {
+export function digestBundle(bundle) {
   const hash = crypto.createHash('sha256');
-  for (const file of walk(dir)) {
+  for (const file of Object.keys(bundle).sort()) {
     hash.update(file);
     hash.update('\0');
-    hash.update(fs.readFileSync(path.join(dir, file)));
+    hash.update(bundle[file]);
     hash.update('\0');
   }
   return hash.digest('hex');
 }
 
-function toolGuides(dir) {
+// The guides ship as ONE file, bundle.json ({ "<path>.md": "<markdown>" }),
+// not 862 Markdown files. Vercel uploads every tracked file and this project
+// sits near its file ceiling: the first version of this sync added 862 files
+// and the Vercel Build Parity check failed at 14,843 against a 14,000 budget
+// (2026-12-17). One bundle costs one file however many guides there are.
+const BUNDLE = 'bundle.json';
+const readBundle = () => JSON.parse(fs.readFileSync(path.join(DEST, BUNDLE), 'utf8'));
+
+function toolGuides(bundle) {
   const out = {};
-  const tools = path.join(dir, 'tools');
-  if (!fs.existsSync(tools)) return out;
-  for (const name of fs.readdirSync(tools).sort()) {
-    if (!name.endsWith('.md') || name === 'README.md') continue;
-    const first = fs.readFileSync(path.join(tools, name), 'utf8').split('\n')[0].replace(/^#\s+/, '').trim();
-    out[name.slice(0, -3)] = first;
+  for (const file of Object.keys(bundle).sort()) {
+    const m = /^tools\/([^/]+)\.md$/.exec(file);
+    if (!m || m[1] === 'README') continue;
+    out[m[1]] = bundle[file].split('\n')[0].replace(/^#\s+/, '').trim();
   }
   return out;
 }
@@ -60,17 +66,23 @@ const flag = (name) => {
 
 if (args.includes('--check')) {
   const source = JSON.parse(fs.readFileSync(path.join(DEST, 'SOURCE.json'), 'utf8'));
-  const digest = digestFiles(DEST);
+  const bundle = readBundle();
+  const digest = digestBundle(bundle);
   if (digest !== source.digest) {
     console.error('src/content/field-guides does not match SOURCE.json. Edit guides in Smarter-Poker/Smarter-Poker and sync them.');
     process.exit(1);
   }
   const tools = JSON.parse(fs.readFileSync(path.join(DEST, 'tool-guides.json'), 'utf8'));
-  if (JSON.stringify(tools) !== JSON.stringify(toolGuides(DEST))) {
+  if (JSON.stringify(tools) !== JSON.stringify(toolGuides(bundle))) {
     console.error('tool-guides.json is stale. Run the sync.');
     process.exit(1);
   }
-  console.log(`guides ok: ${walk(DEST).length} files from ${source.repo}@${source.commit.slice(0, 7)}`);
+  const extra = fs.readdirSync(DEST).filter((name) => ![BUNDLE, 'SOURCE.json', 'tool-guides.json'].includes(name));
+  if (extra.length) {
+    console.error(`src/content/field-guides must hold only ${BUNDLE}, SOURCE.json and tool-guides.json; found ${extra.join(', ')}`);
+    process.exit(1);
+  }
+  console.log(`guides ok: ${Object.keys(bundle).length} files from ${source.repo}@${source.commit.slice(0, 7)}`);
   process.exit(0);
 }
 
@@ -86,7 +98,7 @@ if (!from || !commit) {
 // modules (state, corridor and series guides), and its rmSync deleted them.
 // Now it refuses to run if the destination holds anything it did not write,
 // and it removes only the files it owns.
-const OWNED = (rel) => rel.endsWith('.md') || rel === 'SOURCE.json' || rel === 'tool-guides.json';
+const OWNED = (rel) => rel.endsWith('.md') || rel === 'bundle.json' || rel === 'SOURCE.json' || rel === 'tool-guides.json';
 function allFiles(dir, rel = '') {
   if (!fs.existsSync(dir)) return [];
   const out = [];
@@ -103,14 +115,25 @@ if (foreign.length) {
   process.exit(1);
 }
 for (const rel of allFiles(DEST)) fs.unlinkSync(path.join(DEST, rel));
-for (const file of walk(from)) {
-  const target = path.join(DEST, file);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.copyFileSync(path.join(from, file), target);
-}
-fs.writeFileSync(path.join(DEST, 'tool-guides.json'), `${JSON.stringify(toolGuides(DEST), null, 2)}\n`);
+const bundle = {};
+for (const file of walk(from)) bundle[file] = fs.readFileSync(path.join(from, file), 'utf8');
+fs.mkdirSync(DEST, { recursive: true });
+// Remove directories the owned files above left empty; rmdirSync without
+// recursion refuses a non-empty directory, so nothing else can be lost.
+const pruneEmpty = (dir) => {
+  for (const name of fs.readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (fs.statSync(full).isDirectory()) {
+      pruneEmpty(full);
+      if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
+    }
+  }
+};
+pruneEmpty(DEST);
+fs.writeFileSync(path.join(DEST, BUNDLE), `${JSON.stringify(bundle)}\n`);
+fs.writeFileSync(path.join(DEST, 'tool-guides.json'), `${JSON.stringify(toolGuides(bundle), null, 2)}\n`);
 fs.writeFileSync(
   path.join(DEST, 'SOURCE.json'),
-  `${JSON.stringify({ repo: 'Smarter-Poker/Smarter-Poker', path: 'guides', commit, files: walk(DEST).length, digest: digestFiles(DEST), synced_at: new Date().toISOString().slice(0, 10) }, null, 2)}\n`,
+  `${JSON.stringify({ repo: 'Smarter-Poker/Smarter-Poker', path: 'guides', commit, files: Object.keys(bundle).length, digest: digestBundle(bundle), synced_at: new Date().toISOString().slice(0, 10) }, null, 2)}\n`,
 );
-console.log(`synced ${walk(DEST).length} guide files from ${commit.slice(0, 7)}`);
+console.log(`synced ${Object.keys(bundle).length} guide files into ${BUNDLE} from ${commit.slice(0, 7)}`);

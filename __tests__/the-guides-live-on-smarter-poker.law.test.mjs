@@ -36,6 +36,13 @@ test('the guides copy matches SOURCE.json', () => {
   assert.match(out, /guides ok: \d+ files/);
 });
 
+test('the guides cost Vercel three files, not one per guide', () => {
+  // Vercel Build Parity failed at 14,843 tracked files against a 14,000
+  // budget when the guides shipped as 862 Markdown files (2026-12-17).
+  const names = fs.readdirSync(path.join(ROOT, 'src', 'content', 'field-guides')).sort();
+  assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'tool-guides.json']);
+});
+
 test('every guide file has exactly one route and every route returns its file', () => {
   const files = listGuideFiles();
   assert.ok(files.length >= 800, `expected the full guide set, found ${files.length}`);
