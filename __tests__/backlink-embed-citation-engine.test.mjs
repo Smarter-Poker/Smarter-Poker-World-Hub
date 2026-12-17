@@ -1169,7 +1169,9 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
 
   const satSpot = computeValidatedSolvedSpot('satellite-calculator', { total: '100', seats: '10', rem: '12' });
   assert.equal(satSpot.hasValidatedSpot, true);
-  assert.ok(satSpot.statValue.includes('Lock 88,000'));
+  // Exact Malmuth-Harville ICM for an average stack, 12 left for 10 seats (see
+  // satellite-seat-math-is-exact-icm.law.test.mjs). 'Lock 88,000' was a typed-in guess.
+  assert.ok(satSpot.statValue.includes('Seat 83.3%'), satSpot.statValue);
 
   const sessionSpot = computeValidatedSolvedSpot('session-planner', { stake: '2/5', wr: '9', hrs: '6', comp: '2', exp: '25' });
   assert.equal(sessionSpot.hasValidatedSpot, true);
