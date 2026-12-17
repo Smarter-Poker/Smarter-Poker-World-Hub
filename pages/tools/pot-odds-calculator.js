@@ -22,29 +22,18 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  solvePotOdds,
+  betSizeRows,
+  commonDrawRows,
+  POT_ODDS_METHOD_LINE,
+} from '../../src/lib/poker/tools/pot-odds-calculator.mjs';
+import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
 
-const STANDARD_BET_SIZES = [
-  { label: '20% Pot (Block Bet)', pct: 20, ratio: '6.0 : 1', reqEquity: '14.3%', mdf: '83.3%', bluffRatio: '16.7% Bluffs / 83.3% Value' },
-  { label: '25% Pot (Quarter Pot)', pct: 25, ratio: '5.0 : 1', reqEquity: '16.7%', mdf: '80.0%', bluffRatio: '20.0% Bluffs / 80.0% Value' },
-  { label: '33% Pot (Third Pot)', pct: 33.33, ratio: '4.0 : 1', reqEquity: '20.0%', mdf: '75.0%', bluffRatio: '25.0% Bluffs / 75.0% Value' },
-  { label: '50% Pot (Half Pot)', pct: 50, ratio: '3.0 : 1', reqEquity: '25.0%', mdf: '66.7%', bluffRatio: '33.3% Bluffs / 66.7% Value' },
-  { label: '66% Pot (Two-Thirds Pot)', pct: 66.67, ratio: '2.5 : 1', reqEquity: '28.6%', mdf: '60.0%', bluffRatio: '40.0% Bluffs / 60.0% Value' },
-  { label: '75% Pot (Three-Quarters Pot)', pct: 75, ratio: '2.33 : 1', reqEquity: '30.0%', mdf: '57.1%', bluffRatio: '42.9% Bluffs / 57.1% Value' },
-  { label: '100% Pot (Full Pot)', pct: 100, ratio: '2.0 : 1', reqEquity: '33.3%', mdf: '50.0%', bluffRatio: '50.0% Bluffs / 50.0% Value' },
-  { label: '150% Pot (1.5x Overbet)', pct: 150, ratio: '1.67 : 1', reqEquity: '37.5%', mdf: '40.0%', bluffRatio: '60.0% Bluffs / 40.0% Value' },
-  { label: '200% Pot (2x Overbet)', pct: 200, ratio: '1.5 : 1', reqEquity: '40.0%', mdf: '33.3%', bluffRatio: '66.7% Bluffs / 33.3% Value' },
-];
+// Both reference tables are generated from the shared module; nothing typed in.
+const STANDARD_BET_SIZES = betSizeRows();
 
-const COMMON_DRAWS = [
-  { draw: 'Open-Ended Straight + Flush Draw (Combo)', outs: 15, flopTurn: '31.9%', flopRiver: '54.1%', rule42: '60% / 30%' },
-  { draw: 'Flush Draw + Gutshot Straight Draw', outs: 12, flopTurn: '25.5%', flopRiver: '45.0%', rule42: '48% / 24%' },
-  { draw: 'Standard Nut Flush Draw', outs: 9, flopTurn: '19.1%', flopRiver: '35.0%', rule42: '36% / 18%' },
-  { draw: 'Open-Ended Straight Draw (OESD)', outs: 8, flopTurn: '17.0%', flopRiver: '31.5%', rule42: '32% / 16%' },
-  { draw: 'Two Overcards To Top Pair', outs: 6, flopTurn: '12.8%', flopRiver: '24.1%', rule42: '24% / 12%' },
-  { draw: 'Two Pair Drawing To Full House Or Trips To Quads', outs: 4, flopTurn: '8.5%', flopRiver: '16.5%', rule42: '16% / 8%' },
-  { draw: 'Gutshot Straight Draw (Inside Straight)', outs: 4, flopTurn: '8.5%', flopRiver: '16.5%', rule42: '16% / 8%' },
-  { draw: 'Pocket Pair Drawing To Set', outs: 2, flopTurn: '4.3%', flopRiver: '8.4%', rule42: '8% / 4%' },
-];
+const COMMON_DRAWS = commonDrawRows();
 
 const POT_ODDS_CALCULATOR_FAQS = [
   {
@@ -76,48 +65,32 @@ export default function PotOddsCalculatorPage({
   useSolvedSpotUrlSync(
     { pot: potSize, bet: betSize, outs },
     {
-      pot: (v) => setPotSize(Math.max(1, Number(v) || 100)),
-      bet: (v) => setBetSize(Math.max(1, Number(v) || 50)),
-      outs: (v) => setOuts(Math.max(0, Math.min(25, Number(v) || 9))),
+      pot: (v) => setPotSize(Math.max(1, numberOr(v, 100))),
+      bet: (v) => setBetSize(Math.max(1, numberOr(v, 50))),
+      outs: (v) => setOuts(Math.max(0, Math.min(25, numberOr(v, 9)))),
     }
   );
 
   const metrics = useMemo(() => {
-    const safePot = Math.max(1, Number(potSize) || 100);
-    const safeBet = Math.max(1, Number(betSize) || 50);
-    const safeOuts = Math.max(0, Math.min(25, Number(outs) || 9));
-
-    const totalPotBeforeCall = safePot + safeBet;
-    const finalPotAfterCall = safePot + safeBet * 2;
-    const reqEquity = (safeBet / finalPotAfterCall) * 100;
-    const potOddsRatio = totalPotBeforeCall / safeBet;
-    const mdf = (safePot / totalPotBeforeCall) * 100;
-    const maxFoldPct = 100 - mdf;
-    const bluffFreqOnRiver = (safeBet / finalPotAfterCall) * 100;
-    const betPctOfPot = (safeBet / safePot) * 100;
-
-    const turnHitExact = (safeOuts / 47) * 100;
-    const riverHitExact = (safeOuts / 46) * 100;
-    const twoCardMiss = ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46);
-    const flopToRiverExact = (1 - twoCardMiss) * 100;
-
+    const r = solvePotOdds({ pot: potSize, bet: betSize, outs });
+    const pct = (p) => (p * 100).toFixed(1);
     return {
-      safePot,
-      safeBet,
-      safeOuts,
-      totalPotBeforeCall,
-      finalPotAfterCall,
-      reqEquity: reqEquity.toFixed(1),
-      potOddsRatio: potOddsRatio.toFixed(2),
-      mdf: mdf.toFixed(1),
-      maxFoldPct: maxFoldPct.toFixed(1),
-      bluffFreqOnRiver: bluffFreqOnRiver.toFixed(1),
-      betPctOfPot: betPctOfPot.toFixed(0),
-      turnHitExact: turnHitExact.toFixed(1),
-      riverHitExact: riverHitExact.toFixed(1),
-      flopToRiverExact: flopToRiverExact.toFixed(1),
-      profitableTurnCall: Number(turnHitExact) >= Number(reqEquity),
-      profitableAllInFlopCall: Number(flopToRiverExact) >= Number(reqEquity),
+      safePot: r.pot,
+      safeBet: r.bet,
+      safeOuts: r.outs,
+      totalPotBeforeCall: r.totalBeforeCall,
+      finalPotAfterCall: r.finalPot,
+      reqEquity: pct(r.requiredEquity),
+      potOddsRatio: r.potOddsRatio.toFixed(2),
+      mdf: pct(r.mdf),
+      maxFoldPct: pct(r.alpha),
+      bluffFreqOnRiver: pct(r.bluffShare),
+      betPctOfPot: (r.betFractionOfPot * 100).toFixed(0),
+      turnHitExact: pct(r.turnHit),
+      riverHitExact: pct(r.riverHit),
+      flopToRiverExact: pct(r.flopToRiver),
+      profitableTurnCall: r.profitableTurnCall,
+      profitableAllInFlopCall: r.profitableAllInFlopCall,
     };
   }, [potSize, betSize, outs]);
 
@@ -295,16 +268,19 @@ export default function PotOddsCalculatorPage({
 
           <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
             <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
-              2. Exact Solver Math Output ({metrics.betPctOfPot}% Pot Bet)
+              2. Exact Math Output ({metrics.betPctOfPot}% Pot Bet)
             </h2>
             <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
               <li><strong>Pot Odds Ratio:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.potOddsRatio} : 1</span></li>
               <li><strong>Break-Even Required Equity:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.reqEquity}%</span></li>
               <li><strong>Minimum Defense Frequency (MDF):</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.mdf}%</span> (Max Fold: {metrics.maxFoldPct}%)</li>
-              <li><strong>Optimal Polarized River Bluff Frequency:</strong> {metrics.bluffFreqOnRiver}% Of Betting Range</li>
+              <li><strong>Polarized River Bluff Share (Caller Indifferent):</strong> {metrics.bluffFreqOnRiver}% Of Betting Range</li>
               <li><strong>1-Card Draw Equity ({metrics.safeOuts} Outs):</strong> {metrics.turnHitExact}% ({metrics.profitableTurnCall ? 'Direct +EV Call' : 'Requires Implied Odds'})</li>
               <li><strong>2-Card All-In Equity ({metrics.safeOuts} Outs):</strong> {metrics.flopToRiverExact}% ({metrics.profitableAllInFlopCall ? 'Direct +EV All-In Call' : 'Below Break-Even Threshold'})</li>
             </ul>
+            <p style={{ fontSize: 12, color: '#94a3b8', margin: '14px 0 0 0', lineHeight: 1.5 }}>
+              {POT_ODDS_METHOD_LINE}
+            </p>
           </div>
         </section>
 
@@ -334,7 +310,7 @@ export default function PotOddsCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exact Break-Even Equity, Minimum Defense Frequency, And Polarized Bluff Ratios Across Standard Solver Bet Sizings
+                Exact Break-Even Equity, Minimum Defense Frequency, And Polarized Bluff Ratios Across Standard Bet Sizings
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
@@ -464,9 +440,9 @@ export async function getServerSideProps({ req, res, query }) {
   if (isMarkdownRequested) {
     const { renderPotOddsCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
     const mdContent = renderPotOddsCalculatorMarkdown({
-      pot: query?.pot || 100,
-      bet: query?.bet || 50,
-      outs: query?.outs || 9,
+      pot: query?.pot,
+      bet: query?.bet ?? query?.call,
+      outs: query?.outs,
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');

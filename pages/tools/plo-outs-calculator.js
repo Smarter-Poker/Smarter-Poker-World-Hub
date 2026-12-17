@@ -3,8 +3,9 @@
  *  PLO WRAP, REDRAW & NUT-OUT ANALYZER (/tools/plo-outs-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
  * Interactive Pot-Limit Omaha wrap, flush redraw, and nut-out analyzer computing
- * exact Turn-only, River-only, and Flop-to-River combined equity percentages,
- * Nut Outs vs Non-Nut/Dirty Outs breakdown, and Pot-Limit max-call threshold.
+ * exact Turn-only, River-only, and Flop-to-River hit probabilities, enumerated
+ * nut outs, and exact equity for the example hands. All math lives in
+ * src/lib/poker/tools/plo-outs-calculator.mjs.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -23,156 +24,70 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  ploWrapCatalog,
+  solvePloOutsSpot,
+  ploHitProbabilities,
+  PLO_OUTS_METHOD_LINE,
+} from '../../src/lib/poker/tools/plo-outs-calculator.mjs';
+import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
 
-const PLO_WRAP_TYPES = [
-  {
-    id: 'wrap13',
-    label: '13-Out Classic Straight Wrap',
-    defaultTotalOuts: 13,
-    defaultNutOuts: 13,
-    defaultDirtyOuts: 0,
-    exampleHand: 'J♠ T♥ 9♦ 4♣ On 8♠ 7♣ 2♦ Rainbow',
-    tacticalNote: 'Classic 3-Card Around 2-Card Wrap: All 13 Straight Outs Make The Unbeatable Nut Straight.',
-  },
-  {
-    id: 'wrap16',
-    label: '16-Out Inside + Outside Wrap',
-    defaultTotalOuts: 16,
-    defaultNutOuts: 12,
-    defaultDirtyOuts: 4,
-    exampleHand: 'Q♠ J♥ 8♦ 6♣ On T♠ 9♣ 2♦ Rainbow',
-    tacticalNote: '16-Out Wrap Where Bottom 4 Outs Can Be Dominated By Higher Broadway Straight Redraws.',
-  },
-  {
-    id: 'wrap17',
-    label: '17-Out Monster Broadway Wrap',
-    defaultTotalOuts: 17,
-    defaultNutOuts: 14,
-    defaultDirtyOuts: 3,
-    exampleHand: 'A♠ K♥ J♦ T♣ On Q♠ 9♣ 3♦ Rainbow',
-    tacticalNote: '17-Out Wrap Plus Overcard Pair Blockers: Statistical Favorite Over Bare Top Set On Rainbow Flops.',
-  },
-  {
-    id: 'wrap20',
-    label: '20-Out Mega Wrap (4-Card Wrap)',
-    defaultTotalOuts: 20,
-    defaultNutOuts: 17,
-    defaultDirtyOuts: 3,
-    exampleHand: 'Q♠ J♥ 8♦ 7♣ On T♠ 9♣ 2♦ Rainbow',
-    tacticalNote: 'Maximum 20-Out Straight Wrap: Any 6, 7, 8, J, Q, Or K Completes A Straight Across 20 Unseen Cards.',
-  },
-  {
-    id: 'dsFlushWrap',
-    label: 'Double-Suited Wrap + Nut Flush Redraw',
-    defaultTotalOuts: 24,
-    defaultNutOuts: 21,
-    defaultDirtyOuts: 3,
-    exampleHand: 'A♠ J♠ T♥ 9♥ On 8♠ 7♠ 2♥ Two-Tone',
-    tacticalNote: 'Monster Combo Draw: 9 Nut Flush Outs Plus 12 Non-Overlapping Straight Wrap Outs Dominates All Made Hands.',
-  },
-  {
-    id: 'topSetVsWrap',
-    label: 'Top Set Redraw (Board Pair + Quads)',
-    defaultTotalOuts: 10,
-    defaultNutOuts: 10,
-    defaultDirtyOuts: 0,
-    exampleHand: 'Q♠ Q♥ A♦ K♣ On Q♦ 9♠ 8♣ Facing Made Straight',
-    tacticalNote: '7 Flop-Pairing Turn Outs Plus 3 Backdoor Runner-Runner Full House Or Quad Equivalents.',
-  },
-  {
-    id: 'overpairFlushVsSet',
-    label: 'Overpair Aces + Nut Flush Draw Vs Set',
-    defaultTotalOuts: 11,
-    defaultNutOuts: 9,
-    defaultDirtyOuts: 2,
-    exampleHand: 'A♠ A♥ K♠ 4♦ On J♠ 8♠ 5♣ Vs Pocket Jacks',
-    tacticalNote: '9 Clean Spade Outs (Minus Paired Board Outs) Plus 2 Remaining Aces For Higher Top Set.',
-  },
-];
+const pct1 = (p) => (p * 100).toFixed(1);
+
+// Every count and percentage below is computed by the shared module from the
+// example cards: out counts by dealing all 45 turn cards, equity by dealing
+// all 820 turn-and-river runouts. Nothing is typed in.
+const PLO_WRAP_TYPES = ploWrapCatalog().map((w) => ({
+  id: w.id,
+  label: w.label,
+  defaultTotalOuts: w.totalOuts,
+  defaultNutOuts: w.nutOuts,
+  defaultDirtyOuts: w.dirtyOuts,
+  exampleHand: w.exampleHand,
+  tacticalNote: `Enumerated Card By Card: ${w.totalOuts} Outs (${w.nutOuts} Nut, ${w.dirtyOuts} Not The Nuts). Exact Flop Equity Against ${w.vsLabel} (${w.vsHand}) Is ${pct1(w.equityVsHand)}% Over All ${w.runouts} Turn And River Runouts, Compared With A ${pct1(w.flopToRiverHit)}% Chance Of Hitting.`,
+}));
+
+const wrapDefaults = (id) => PLO_WRAP_TYPES.find((w) => w.id === id);
+const makePreset = (id, wrapType, label, potSize, betFacing) => ({
+  id,
+  label,
+  wrapType,
+  totalOuts: wrapDefaults(wrapType).defaultTotalOuts,
+  nutOuts: wrapDefaults(wrapType).defaultNutOuts,
+  potSize,
+  betFacing,
+});
 
 const PLO_PRESETS = [
-  {
-    id: 'preset_20wrap',
-    label: '20-Out Mega Wrap On Rainbow Flop',
-    wrapType: 'wrap20',
-    totalOuts: 20,
-    nutOuts: 17,
-    potSize: 120,
-    betFacing: 120,
-  },
-  {
-    id: 'preset_ds_monster',
-    label: '24-Out Double-Suited Wrap + Flush Draw',
-    wrapType: 'dsFlushWrap',
-    totalOuts: 24,
-    nutOuts: 21,
-    potSize: 180,
-    betFacing: 180,
-  },
-  {
-    id: 'preset_13nut',
-    label: '13-Out Pure Nut Wrap Facing Pot Bet',
-    wrapType: 'wrap13',
-    totalOuts: 13,
-    nutOuts: 13,
-    potSize: 90,
-    betFacing: 90,
-  },
-  {
-    id: 'preset_set_redraw',
-    label: '10-Out Top Set Boat Redraw On Turn',
-    wrapType: 'topSetVsWrap',
-    totalOuts: 10,
-    nutOuts: 10,
-    potSize: 250,
-    betFacing: 150,
-  },
+  makePreset('preset_20wrap', 'wrap20', '20-Out Mega Wrap On Rainbow Flop', 120, 120),
+  makePreset('preset_ds_monster', 'dsFlushWrap', 'Wrap Plus Nut Flush Draw On Two-Tone Flop', 180, 180),
+  makePreset('preset_13nut', 'wrap13', '13-Out Pure Nut Wrap Facing Pot Bet', 90, 90),
+  makePreset('preset_set_redraw', 'topSetVsWrap', 'Top Set Drawing To A Full House', 250, 150),
 ];
 
 const PLO_WRAP_BENCHMARK_TABLE = [
-  {
-    drawName: '9-Out Bare Nut Flush Draw',
-    totalOuts: '9 Outs (9 Nut)',
-    turnHit: '20.0%',
-    flopToRiver: '36.4%',
-    vsTopSetAction: 'Check-Call Flop Pot Bet With Implied Odds Or Fold Without Redraws',
-  },
-  {
-    drawName: '13-Out Classic Straight Wrap',
-    totalOuts: '13 Outs (13 Nut)',
-    turnHit: '28.9%',
-    flopToRiver: '50.1%',
-    vsTopSetAction: 'Coin-Flip Equity (49% Vs Set Redraws): Commit On Rainbow Boards',
-  },
-  {
-    drawName: '16-Out Inside + Outside Wrap',
-    totalOuts: '16 Outs (12 Nut / 4 Dirty)',
-    turnHit: '35.6%',
-    flopToRiver: '59.1%',
-    vsTopSetAction: 'High-Equity Semi-Bluff Raise On Rainbow Boards; Discount Dirty Outs Multiway',
-  },
-  {
-    drawName: '17-Out Monster Broadway Wrap',
-    totalOuts: '17 Outs (14 Nut / 3 Dirty)',
-    turnHit: '37.8%',
-    flopToRiver: '61.9%',
-    vsTopSetAction: 'Clear Favorite Over Naked Top Set On Rainbow Flops',
-  },
-  {
-    drawName: '20-Out Mega 4-Card Wrap',
-    totalOuts: '20 Outs (17 Nut / 3 Dirty)',
-    turnHit: '44.4%',
-    flopToRiver: '69.7%',
-    vsTopSetAction: 'Max Pot-Raise Commitment Every Time On Rainbow Flops',
-  },
-  {
-    drawName: '24-Out Wrap + Nut Flush Redraw',
-    totalOuts: '24 Outs (21 Nut / 3 Dirty)',
-    turnHit: '53.3%',
-    flopToRiver: '78.9%',
-    vsTopSetAction: 'Crushing 65%+ Equity Favorite Even Against Top Set Full-House Redraws',
-  },
+  (() => {
+    const p = ploHitProbabilities(9);
+    return {
+      drawName: '9-Out Bare Flush Draw (Any Hand)',
+      totalOuts: '9 Outs',
+      turnHit: `${pct1(p.turn)}%`,
+      flopToRiver: `${pct1(p.flopToRiver)}%`,
+      vsTopSetAction: 'Depends On The Hands; Enter Both In The Odds Calculator',
+    };
+  })(),
+  ...ploWrapCatalog().map((w) => ({
+    drawName: `${w.label} (${w.exampleHand})`,
+    totalOuts: `${w.totalOuts} Outs (${w.nutOuts} Nut / ${w.dirtyOuts} Not Nut)`,
+    turnHit: `${pct1(w.turnHit)}%`,
+    flopToRiver: `${pct1(w.flopToRiverHit)}%`,
+    vsTopSetAction: `${pct1(w.equityVsHand)}% Vs ${w.vsLabel} (${w.vsHand})`,
+  })),
 ];
+
+const HIT_13 = pct1(ploHitProbabilities(13).flopToRiver);
+const HIT_17 = pct1(ploHitProbabilities(17).flopToRiver);
+const HIT_20 = pct1(ploHitProbabilities(20).flopToRiver);
 
 const PLO_OUTS_FAQS = [
   {
@@ -188,7 +103,7 @@ const PLO_OUTS_FAQS = [
   {
     question: 'How Many Outs Do You Need To Profitably Stack Off On The Flop Against A Pot-Sized Bet In PLO?',
     answer:
-      'Facing A Full Pot-Sized Flop Commitment Where You Need 33.3% Raw Equity, A 13-Out Pure Nut Wrap Plus Backdoor Flush Equity Or Any 16-Out To 20-Out Wrap Clears The Equity Threshold Against Most Single-Pair And Two-Pair Made Hands.',
+      `Calling A Pot-Sized All-In On The Flop Needs 33.3% Equity. Enumerated Over All 820 Runouts Against Top Set, The 13-Out Nut Wrap Example Has ${pct1(ploWrapCatalog()[0].equityVsHand)}% And The 20-Out Wrap Example Has ${pct1(ploWrapCatalog()[3].equityVsHand)}%, So Both Clear The Price. Equity Always Depends On The Two Exact Hands, Not On The Out Count Alone.`,
   },
 ];
 
@@ -196,7 +111,7 @@ export default function PloOutsCalculatorPage() {
   const router = useRouter();
   const [wrapType, setWrapType] = useState('wrap20');
   const [totalOuts, setTotalOuts] = useState(20);
-  const [nutOuts, setNutOuts] = useState(17);
+  const [nutOuts, setNutOuts] = useState(wrapDefaults('wrap20').defaultNutOuts);
   const [potSize, setPotSize] = useState(120);
   const [betFacing, setBetFacing] = useState(120);
   const [activePresetId, setActivePresetId] = useState('preset_20wrap');
@@ -218,10 +133,10 @@ export default function PloOutsCalculatorPage() {
     if (q.wrap && PLO_WRAP_TYPES.some((w) => w.id === q.wrap)) {
       setWrapType(q.wrap);
     }
-    if (q.outs !== undefined) setTotalOuts(Math.max(1, Math.min(30, Number(q.outs) || 20)));
-    if (q.nut !== undefined) setNutOuts(Math.max(0, Math.min(30, Number(q.nut) || 17)));
-    if (q.pot !== undefined) setPotSize(Math.max(1, Number(q.pot) || 120));
-    if (q.bet !== undefined) setBetFacing(Math.max(0, Number(q.bet) || 120));
+    if (q.outs !== undefined) setTotalOuts(Math.max(1, Math.min(30, numberOr(q.outs, 20))));
+    if (q.nut !== undefined) setNutOuts(Math.max(0, Math.min(30, numberOr(q.nut, 0))));
+    if (q.pot !== undefined) setPotSize(Math.max(1, numberOr(q.pot, 120)));
+    if (q.bet !== undefined) setBetFacing(Math.max(0, numberOr(q.bet, 120)));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -267,45 +182,29 @@ export default function PloOutsCalculatorPage() {
   };
 
   const metrics = useMemo(() => {
-    const safeTotal = Math.max(1, Math.min(30, Math.round(Number(totalOuts) || 20)));
-    const safeNut = Math.max(0, Math.min(safeTotal, Math.round(Number(nutOuts) ?? 17)));
-    const dirtyOuts = Math.max(0, safeTotal - safeNut);
-    const safePot = Math.max(1, Number(potSize) || 120);
-    const safeBet = Math.max(0, Number(betFacing) || 120);
-
-    // 45 unseen cards on flop in 4-card PLO, 44 on turn
-    const turnOnlyPct = (safeTotal / 45) * 100;
-    const riverOnlyPct = (safeTotal / 44) * 100;
-    const missBoth = ((45 - safeTotal) / 45) * ((44 - safeTotal) / 44);
-    const flopToRiverPct = (1 - missBoth) * 100;
-
-    // Effective Nut-Weighted Equity (Dirty outs discounted at 50% realize rate)
-    const effectiveOuts = safeNut + dirtyOuts * 0.5;
-    const missEffectiveBoth = ((45 - effectiveOuts) / 45) * ((44 - effectiveOuts) / 44);
-    const nutAdjustedFlopToRiverPct = (1 - missEffectiveBoth) * 100;
-
-    const requiredCallEquityPct = safeBet > 0 ? (safeBet / (safePot + safeBet + safeBet)) * 100 : 0;
-    // Pot-limit max profitable call size C where C / (Pot + 2C) = Equity => C = (Equity * Pot) / (1 - 2 * Equity)
-    const eqDec = nutAdjustedFlopToRiverPct / 100;
-    const maxCallThreshold =
-      eqDec >= 0.495 ? safePot * 10 : Math.max(0, (eqDec * safePot) / Math.max(0.01, 1 - 2 * eqDec));
-
+    const r = solvePloOutsSpot({ outs: totalOuts, nutOuts, pot: potSize, bet: betFacing });
     const currentWrapObj = PLO_WRAP_TYPES.find((w) => w.id === wrapType) || PLO_WRAP_TYPES[0];
-    const isProfitableFlopCall = nutAdjustedFlopToRiverPct >= requiredCallEquityPct;
-
+    const money = (x) => (Number.isFinite(x) ? `Up To $${x.toFixed(0)}` : 'Any Size');
     return {
-      safeTotal,
-      safeNut,
-      dirtyOuts,
-      safePot,
-      safeBet,
-      turnOnlyPct: turnOnlyPct.toFixed(1),
-      riverOnlyPct: riverOnlyPct.toFixed(1),
-      flopToRiverPct: flopToRiverPct.toFixed(1),
-      nutAdjustedFlopToRiverPct: nutAdjustedFlopToRiverPct.toFixed(1),
-      requiredCallEquityPct: requiredCallEquityPct.toFixed(1),
-      maxCallThreshold: maxCallThreshold.toFixed(0),
-      isProfitableFlopCall,
+      safeTotal: r.totalOuts,
+      safeNut: r.nutOuts,
+      dirtyOuts: r.dirtyOuts,
+      safePot: r.pot,
+      safeBet: r.bet,
+      turnOnlyPct: pct1(r.turnHit),
+      riverOnlyPct: pct1(r.riverHit),
+      flopToRiverPct: pct1(r.flopToRiverHit),
+      nutFlopToRiverPct: pct1(r.nutFlopToRiverHit),
+      requiredCallEquityPct: pct1(r.required),
+      maxCallOnNutOuts: money(r.maxCallOnNutOuts),
+      maxCallOnAllOuts: money(r.maxCallOnAllOuts),
+      isProfitableFlopCall: r.clearsOnNutOuts,
+      verdictLabel:
+        r.verdict === 'nut-outs-clear'
+          ? 'Nut Outs Alone Clear The Price'
+          : r.verdict === 'needs-dirty-outs'
+            ? 'Clears Only If Non-Nut Outs Are Good'
+            : 'Hit Rate Is Below The Price',
       currentWrapObj,
     };
   }, [wrapType, totalOuts, nutOuts, potSize, betFacing]);
@@ -313,7 +212,7 @@ export default function PloOutsCalculatorPage() {
   const canonicalPath = '/tools/plo-outs-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageDesc =
-    'Calculate Exact Pot-Limit Omaha (PLO) 13-Out, 16-Out, 17-Out, And 20-Out Straight Wrap Hit Probabilities, Nut Outs Vs Dirty Outs Breakdown, And Pot-Limit Max-Call Thresholds.';
+    'Calculate Exact Pot-Limit Omaha (PLO) 13-Out, 17-Out, And 20-Out Straight Wrap Hit Probabilities, Enumerated Nut Outs, Exact Equity Against Top Set, And All-In Call Thresholds.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -329,27 +228,27 @@ export default function PloOutsCalculatorPage() {
       ],
       faqs: PLO_OUTS_FAQS,
       howTo: {
-        name: 'How To Calculate PLO Straight Wrap Outs And Nut-Adjusted Equity',
+        name: 'How To Calculate PLO Straight Wrap Outs And Hit Probability',
         description: pageDesc,
         steps: [
           {
             name: 'Select Your PLO Straight Wrap Or Combo Draw Structure',
-            text: 'Choose A 9-Out, 13-Out, 16-Out, 17-Out, Or 20-Out Wrap Preset Or Enter Custom Total And Nut Outs.',
+            text: 'Choose A 13-Out, 17-Out, Or 20-Out Wrap Preset Or Enter Custom Total And Nut Outs.',
           },
           {
             name: 'Enter Current Pot Size And Bet Facing You',
             text: 'Input The Flop Or Turn Pot And Villain Bet Size To Compute Required Pot-Odds Call Equity.',
           },
           {
-            name: 'Compare Raw Hit Probability Against Nut-Adjusted Equity',
-            text: 'Check Next-Card And Flop-To-River Hit Rates Alongside Dirty-Out Discounted Equity And Max Call Threshold.',
+            name: 'Compare Hit Probability Against The Price Of The Call',
+            text: 'Check Next-Card And Flop-To-River Hit Rates For All Outs And For Nut Outs Only Against The Share Of The Pot An All-In Call Needs.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const summaryText = `${metrics.currentWrapObj.label}: ${metrics.safeTotal} Total Outs (${metrics.safeNut} Nut Outs / ${metrics.dirtyOuts} Dirty Outs) | Turn Hit: ${metrics.turnOnlyPct}% | Flop-To-River Combined: ${metrics.flopToRiverPct}% (Nut-Adjusted ${metrics.nutAdjustedFlopToRiverPct}%) | Required Call Equity: ${metrics.requiredCallEquityPct}%`;
+  const summaryText = `${metrics.currentWrapObj.label}: ${metrics.safeTotal} Total Outs (${metrics.safeNut} Nut Outs / ${metrics.dirtyOuts} Dirty Outs) | Turn Hit: ${metrics.turnOnlyPct}% | Flop-To-River Hit Probability: ${metrics.flopToRiverPct}% (Nut Outs Only ${metrics.nutFlopToRiverPct}%) | All-In Call Needs: ${metrics.requiredCallEquityPct}%`;
 
   return (
     <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -391,7 +290,7 @@ export default function PloOutsCalculatorPage() {
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> In 4-Card Pot-Limit Omaha (PLO), You Hold 4 Hole Cards Plus 3 Flop Cards, Leaving Exactly <strong>45 Unseen Turn Cards</strong> And <strong>44 Unseen River Cards</strong>. A <strong>13-Out Classic Straight Wrap</strong> Hits By The River <strong>50.1%</strong> Of The Time, A <strong>17-Out Monster Wrap</strong> Hits <strong>61.9%</strong>, And A <strong>20-Out Mega Wrap</strong> Hits <strong>69.7%</strong>.
+          <strong>Direct Answer:</strong> In 4-Card Pot-Limit Omaha (PLO), You Hold 4 Hole Cards Plus 3 Flop Cards, Leaving Exactly <strong>45 Unseen Turn Cards</strong> And <strong>44 Unseen River Cards</strong>. A <strong>13-Out Classic Straight Wrap</strong> Hits By The River <strong>{HIT_13}%</strong> Of The Time, A <strong>17-Out Wrap</strong> Hits <strong>{HIT_17}%</strong>, And A <strong>20-Out Mega Wrap</strong> Hits <strong>{HIT_20}%</strong>. Hitting Is Not The Same As Winning: The Table Below Shows Exact Equity Against Top Set For Each Example Hand.
         </p>
 
         <CalculatorShareAndPresets
@@ -557,13 +456,13 @@ export default function PloOutsCalculatorPage() {
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Flop-To-River Combined Equity
+                Flop-To-River Hit Probability
               </div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
                 {metrics.flopToRiverPct}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Nut-Adjusted Realizable Equity: {metrics.nutAdjustedFlopToRiverPct}%
+                Counting Nut Outs Only: {metrics.nutFlopToRiverPct}%
               </div>
             </div>
 
@@ -588,7 +487,7 @@ export default function PloOutsCalculatorPage() {
               }}
             >
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Pot-Limit Max-Call Threshold
+                Largest All-In Flop Call (Nut Outs Only)
               </div>
               <div
                 style={{
@@ -598,22 +497,25 @@ export default function PloOutsCalculatorPage() {
                   marginTop: 4,
                 }}
               >
-                Up To ${metrics.maxCallThreshold}
+                {metrics.maxCallOnNutOuts}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Req Equity: {metrics.requiredCallEquityPct}% ({metrics.isProfitableFlopCall ? '+EV Commit / Call' : 'Needs Implied Odds'})
+                Call Needs {metrics.requiredCallEquityPct}%: {metrics.verdictLabel}. Counting Every Out: {metrics.maxCallOnAllOuts}
               </div>
             </div>
           </div>
 
           <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#25c8ff', marginBottom: 4 }}>
-              GTO Omaha Tactical Verdict ({metrics.currentWrapObj.label})
+              Enumerated Example ({metrics.currentWrapObj.label})
             </div>
             <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
               {metrics.currentWrapObj.tacticalNote}
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+            {PLO_OUTS_METHOD_LINE}
+          </p>
         </section>
 
         <div style={{ marginBottom: 32 }}>
@@ -636,12 +538,12 @@ export default function PloOutsCalculatorPage() {
 
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            Pot-Limit Omaha Wrap &amp; Combo Draw Equity Reference Matrix
+            Pot-Limit Omaha Wrap &amp; Combo Draw Reference Matrix
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exact 4-Card PLO Turn And Flop-To-River Hit Probabilities Across Canonical Straight Wraps And Combo Draws
+                Hit Probabilities From The Hypergeometric Formula; Out Counts And Equity Enumerated From The Example Cards
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
@@ -649,7 +551,7 @@ export default function PloOutsCalculatorPage() {
                   <th scope="col" style={{ padding: '10px 14px' }}>Out Breakdown</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Turn Hit %</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Flop-To-River %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Action Vs Made Top Set</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Exact Flop Equity (820 Runouts)</th>
                 </tr>
               </thead>
               <tbody>

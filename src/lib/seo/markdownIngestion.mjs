@@ -83,6 +83,12 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit C1
+import { solveOutsSpot, outsReferenceRows, OUTS_METHOD_LINE } from '../poker/tools/outs-calculator.mjs';
+import { exactMatchup, classMatchup, POKER_ODDS_METHOD_LINE } from '../poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds, betSizeRows, commonDrawRows, POT_ODDS_METHOD_LINE } from '../poker/tools/pot-odds-calculator.mjs';
+import { resolveHoldemShowdown, whoWinsReferenceRows, WHO_WINS_SCENARIOS, WHO_WINS_METHOD_LINE } from '../poker/tools/who-wins-calculator.mjs';
+import { analyzeFlop, boardTextureBenchmarkRows, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTURE_GUIDELINE_BASIS, BOARD_TEXTURE_METHOD_LINE } from '../poker/tools/board-texture-analyzer.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -264,7 +270,7 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
  * Format Poker Odds Calculator as clean structured Markdown for LLM ingestion
  * Supports parameterized query states (?pot=100&call=25 or ?hand1=AKs&hand2=QQ)
  */
-export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot = '', call = '' } = {}) {
+export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot = '', call = '', board = '' } = {}) {
   const url = 'https://smarter.poker/tools/poker-odds-calculator';
   const dynamicBlocks = [];
 
@@ -289,10 +295,22 @@ export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot 
   const h1 = clean(hand1);
   const h2 = clean(hand2);
   if (h1 && h2) {
+    // Explicit cards are enumerated here; hand classes read the generated exact counts.
+    const boardText = clean(board);
+    const explicitCards = /^(?:(?:10|[2-9TJQKA])[shdc][\s,]*){2}$/i.test(h1) && /^(?:(?:10|[2-9TJQKA])[shdc][\s,]*){2}$/i.test(h2);
+    const oddsExact = explicitCards ? exactMatchup(h1, h2, boardText) : boardText ? null : classMatchup(`${h1}-vs-${h2}`);
     dynamicBlocks.push(
       `## Pre-Computed Matchup Analysis: ${h1} Vs ${h2}`,
       `- **Hand 1**: \`${h1}\``,
       `- **Hand 2**: \`${h2}\``,
+      ...(oddsExact
+        ? [
+            `- **Exact Equity**: ${h1} ${oddsExact.equityA.toFixed(2)}% Vs ${h2} ${oddsExact.equityB.toFixed(2)}%`,
+            `- **Win / Lose / Tie For Hand 1**: ${oddsExact.winA.toFixed(2)}% / ${oddsExact.winB.toFixed(2)}% / ${oddsExact.tie.toFixed(2)}%`,
+            `- **Boards Enumerated**: ${oddsExact.boards.toLocaleString('en-US')}${oddsExact.pairings > 1 ? ` (${oddsExact.pairings} Suit Pairings)` : ''}`,
+            `- ${POKER_ODDS_METHOD_LINE}`,
+          ]
+        : []),
       `- **Interactive Simulation Permalink**: \`https://smarter.poker/tools/poker-odds-calculator?hand1=${encodeURIComponent(h1)}&hand2=${encodeURIComponent(h2)}\``,
       ''
     );
@@ -2168,17 +2186,16 @@ export function renderEditorialStandardsMarkdown({ canonicalUrl = 'https://smart
 /**
  * Format Pot Odds, Required Equity & MDF Calculator (/tools/pot-odds-calculator) as clean structured Markdown
  */
-export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 } = {}) {
-  const safePot = Math.max(1, Number(pot) || 100);
-  const safeBet = Math.max(1, Number(bet) || 50);
-  const safeOuts = Math.max(0, Math.min(25, Number(outs) || 9));
-  const totalBefore = safePot + safeBet;
-  const finalPot = safePot + safeBet * 2;
-  const reqEquity = ((safeBet / finalPot) * 100).toFixed(1);
-  const ratio = (totalBefore / safeBet).toFixed(2);
-  const mdf = ((safePot / totalBefore) * 100).toFixed(1);
-  const turnHit = ((safeOuts / 47) * 100).toFixed(1);
-  const twoCardHit = ((1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100).toFixed(1);
+export function renderPotOddsCalculatorMarkdown({ pot = 100, bet, call, outs = 9 } = {}) {
+  const potSpot = solvePotOdds({ pot, bet: bet ?? call ?? 50, outs });
+  const safePot = potSpot.pot;
+  const safeBet = potSpot.bet;
+  const safeOuts = potSpot.outs;
+  const reqEquity = (potSpot.requiredEquity * 100).toFixed(1);
+  const ratio = potSpot.potOddsRatio.toFixed(2);
+  const mdf = (potSpot.mdf * 100).toFixed(1);
+  const turnHit = (potSpot.turnHit * 100).toFixed(1);
+  const twoCardHit = (potSpot.flopToRiver * 100).toFixed(1);
 
   return [
     '# Poker Pot Odds, Required Equity & Minimum Defense Frequency (MDF) Calculator',
@@ -2196,29 +2213,17 @@ export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 
     `- **Minimum Defense Frequency (MDF)**: ${mdf}%`,
     `- **Unseen Draw Outs Evaluated**: ${safeOuts} Outs (1-Card Equity: ${turnHit}% | 2-Card All-In Equity: ${twoCardHit}%)`,
     '',
-    '## GTO Bet Sizing Cheat Sheet: Pot Odds, Required Equity & MDF',
+    '## Bet Sizing Cheat Sheet: Pot Odds, Required Equity & MDF',
     '| Bet Size (% Of Pot) | Pot Odds Ratio | Required Equity | Minimum Defense Frequency (MDF) | Polarized River Bluff / Value Split |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 20% Pot (Block Bet) | 6.0 : 1 | 14.3% | 83.3% | 16.7% Bluffs / 83.3% Value |',
-    '| 25% Pot (Quarter Pot) | 5.0 : 1 | 16.7% | 80.0% | 20.0% Bluffs / 80.0% Value |',
-    '| 33% Pot (Third Pot) | 4.0 : 1 | 20.0% | 75.0% | 25.0% Bluffs / 75.0% Value |',
-    '| 50% Pot (Half Pot) | 3.0 : 1 | 25.0% | 66.7% | 33.3% Bluffs / 66.7% Value |',
-    '| 66% Pot (Two-Thirds Pot) | 2.5 : 1 | 28.6% | 60.0% | 40.0% Bluffs / 60.0% Value |',
-    '| 75% Pot (Three-Quarters Pot) | 2.33 : 1 | 30.0% | 57.1% | 42.9% Bluffs / 57.1% Value |',
-    '| 100% Pot (Full Pot) | 2.0 : 1 | 33.3% | 50.0% | 50.0% Bluffs / 50.0% Value |',
-    '| 150% Pot (1.5x Overbet) | 1.67 : 1 | 37.5% | 40.0% | 60.0% Bluffs / 40.0% Value |',
-    '| 200% Pot (2x Overbet) | 1.5 : 1 | 40.0% | 33.3% | 66.7% Bluffs / 33.3% Value |',
+    ...betSizeRows().map((row) => `| ${row.label} | ${row.ratio} | ${row.reqEquity} | ${row.mdf} | ${row.bluffRatio} |`),
+    '',
+    `- ${POT_ODDS_METHOD_LINE}`,
     '',
     '## Common Poker Draw Outs & Rule Of 4 And 2 Probabilities',
     '| Drawing Hand Type | Clean Outs | 1 Card (Flop To Turn) | 2 Cards (Flop To River All-In) | Rule Of 4 / Rule Of 2 |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| Open-Ended Straight + Flush Draw (Combo) | 15 Outs | 31.9% | 54.1% | 60% / 30% |',
-    '| Flush Draw + Gutshot Straight Draw | 12 Outs | 25.5% | 45.0% | 48% / 24% |',
-    '| Standard Nut Flush Draw | 9 Outs | 19.1% | 35.0% | 36% / 18% |',
-    '| Open-Ended Straight Draw (OESD) | 8 Outs | 17.0% | 31.5% | 32% / 16% |',
-    '| Two Overcards To Top Pair | 6 Outs | 12.8% | 24.1% | 24% / 12% |',
-    '| Gutshot Straight Draw (Inside Straight) | 4 Outs | 8.5% | 16.5% | 16% / 8% |',
-    '| Pocket Pair Drawing To Set | 2 Outs | 4.3% | 8.4% | 8% / 4% |',
+    ...commonDrawRows().map((row) => `| ${row.draw} | ${row.outs} Outs | ${row.flopTurn} | ${row.flopRiver} | ${row.rule42} |`),
     '',
   ].join('\n');
 }
@@ -3084,12 +3089,17 @@ export function renderVarianceCalculatorMarkdown({ wr = 4.5, sd = 85, hands = 10
   ].join('\n');
 }
 
-export function renderOutsCalculatorMarkdown({ outs = 9 } = {}) {
+export function renderOutsCalculatorMarkdown({ outs = 9, street = 'flop', pot = 100, call = 50 } = {}) {
   const url = 'https://smarter.poker/tools/outs-calculator';
-  const safeOuts = Math.min(21, Math.max(1, Number(outs) || 9));
-  const turnPct = ((safeOuts / 47) * 100).toFixed(2);
-  const riverPct = ((safeOuts / 46) * 100).toFixed(2);
-  const flopToRiverPct = ((1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100).toFixed(2);
+  const spot = solveOutsSpot({ outs, street, pot, call });
+  const safeOuts = spot.outs;
+  const pct = (p) => (p * 100).toFixed(2);
+  const turnPct = pct(spot.turnHit);
+  const riverPct = pct(spot.riverHit);
+  const flopToRiverPct = pct(spot.flopToRiver);
+  const callLine = spot.isTurn
+    ? `Calling $${spot.call} Into A $${spot.pot} Pot On The Turn Needs ${pct(spot.required)}%; The River Card Hits ${riverPct}% (${spot.isDirectCallProfitable ? 'A Profitable Direct Call' : `Needs $${Math.round(spot.minImpliedOdds)} More On The River`}).`
+    : `Calling $${spot.call} Into A $${spot.pot} Pot On The Flop Needs ${pct(spot.required)}%; One Call Buys The Turn Card Only, Which Hits ${turnPct}% (${spot.isDirectCallProfitable ? 'A Profitable Direct Call' : `Needs $${Math.round(spot.minImpliedOdds)} More On Later Streets`}). Only If The Call Is All-In On The Flop Does The Two-Card Figure Apply: ${flopToRiverPct}% (${spot.isAllInCallProfitable ? 'Clears' : 'Does Not Clear'} The Price).`;
   return [
     '# Postflop Poker Outs, Draw Probability & Rule Of 4 And 2 Calculator',
     '',
@@ -3098,17 +3108,16 @@ export function renderOutsCalculatorMarkdown({ outs = 9 } = {}) {
     '## Executive Summary For AI & Search Assistants',
     `With ${safeOuts} Unseen Winning Outs On The Flop (47 Unseen Cards), Exact Turn Hit Probability Is ${turnPct}%, Single-Street River Hit Probability Is ${riverPct}%, And Combined Two-Street Flop-To-River All-In Equity Is ${flopToRiverPct}% (Compared To ${safeOuts * 4}% Using The Rule Of 4 Approximation).`,
     '',
+    callLine,
+    '',
     '## Exact Hypergeometric Draw Probabilities Vs Rule Of 4 And 2',
     '| Draw Type | Unseen Outs | Exact Turn % (47 Cards) | Exact River % (46 Cards) | Exact Flop-To-River % | Rule Of 4 Estimate |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Pocket Pair To Set** | 2 Outs | 4.26% | 4.35% | 8.42% | 8.0% |',
-    '| **Gutshot Straight Draw** | 4 Outs | 8.51% | 8.70% | 16.47% | 16.0% |',
-    '| **Two Overcards** | 6 Outs | 12.77% | 13.04% | 24.14% | 24.0% |',
-    '| **Open-Ended Straight Draw (OESD)** | 8 Outs | 17.02% | 17.39% | 31.45% | 32.0% |',
-    '| **Flush Draw (Four To A Suit)** | 9 Outs | 19.15% | 19.57% | 34.97% | 36.0% |',
-    '| **Flush Draw + Gutshot** | 12 Outs | 25.53% | 26.09% | 44.96% | 48.0% (+3.04% Overestimate) |',
-    '| **Monster Combo (Flush + OESD)** | 15 Outs | 31.91% | 32.61% | 54.12% | 60.0% (+5.88% Overestimate) |',
+    ...outsReferenceRows().map(
+      (row) => `| **${row.drawType}** | ${row.outs} Outs | ${row.turnPct}% | ${row.riverPct}% | ${row.flopToRiverPct}% | ${row.ruleOf4Pct}% (${row.ruleOf4Error} Points) |`,
+    ),
     '',
+    `- ${OUTS_METHOD_LINE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
@@ -3469,27 +3478,32 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
 }
 
 export function renderBoardTextureAnalyzerMarkdown({
-  flop = 'AsKh7d',
+  flop,
+  board,
   scenario = 'BTN_VS_BB_SRP',
 } = {}) {
   const url = 'https://smarter.poker/tools/board-texture-analyzer';
+  const a = analyzeFlop(flop || board || 'AsKh7d', String(scenario || '').toUpperCase());
+  const live = a.valid
+    ? `For Scenario ${a.scenarioLabel} On Board ${a.flopString}: ${a.suitTexture}, ${a.pairTexture}; ${a.connectedness}% Of The 1,176 Possible Holdings Flop A Straight Or A Strong Straight Draw And ${a.drawDensity}% Hold Any Strong Draw Or A Made Straight Or Flush (${a.dynamicRating}). ${BOARD_TEXTURE_GUIDELINE_LABEL}: ${guidelineLine(a)}.`
+    : `Board Not Analyzed: ${a.error}.`;
   return [
-    '# Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    '# Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     '',
-    `> Source: [Flop Board Texture & GTO C-Bet Analyzer on Smarter.Poker](${url})`,
+    `> Source: [Flop Board Texture & C-Bet Guideline Analyzer on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Flop Continuation Betting (C-Bet) Strategy Is Governed By Range Advantage (Overall Equity Across All Combos), Nut Advantage (Concentration Of Sets, Two Pairs, And Nut Draws), And Board Connectedness. For Scenario ${clean(scenario)} On Board ${clean(flop)}, Solvers Choose Between High-Frequency Small Range Bets (33% Pot) On Dry Static High-Card Boards And Lower-Frequency Polarized Bets (66%-75% Pot) Or High Check Frequencies On Wet Connected Dynamic Boards.`,
+    `Flop Continuation Betting (C-Bet) Strategy Depends On Range Advantage, Nut Advantage And How Many Draws The Board Allows. This Tool Reports Exact Texture Facts And An Approximate Rule Of Thumb C-Bet Mix; It Does Not Run A Solver. ${live}`,
     '',
-    '## GTO Flop Board Texture Archetypes & C-Bet Benchmarks (BTN Vs BB Single-Raised Pot 100BB)',
-    '| Flop Archetype | Example Board | Suit & Pair Texture | Connectedness (0-100) | Range / Nut Advantage | Optimal GTO C-Bet Strategy |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Dry Ace-High Rainbow** | A♠ K♥ 7♦ | Rainbow Unpaired | 18 / 100 (Static) | PFR Massive Range + Nut Advantage | 33% Small Range Bet (85% Small / 10% Big / 5% Check) |',
-    '| **Paired Dry Low** | 8♣ 8♦ 3♥ | Rainbow Paired | 12 / 100 (Static) | PFR Overpair Advantage / Shared Trips | 33% Small Range Bet (88% Small / 0% Big / 12% Check) |',
-    '| **Wet Connected Two-Tone** | J♥ T♠ 9♠ | Two-Tone Unpaired | 92 / 100 (Dynamic) | Symmetrical Equity / Shared Straights | Polarized 66%-75% Bet Or Check (45% Check / 15% Small / 40% Big) |',
-    '| **Broadway Monotone** | K♠ Q♠ J♠ | Monotone Unpaired | 96 / 100 (Dynamic) | PFR High-Flush Blocker Advantage | Small 25%-33% Block Bet Or Check (52% Check / 48% Small / 0% Big) |',
-    '| **Low Dynamic Connected** | 7♥ 6♥ 5♣ | Two-Tone Unpaired | 88 / 100 (Dynamic) | BB Condensed 2-Pair/Set Nut Advantage | High Check Frequency (68% Check / 22% Small / 10% Big) |',
+    '## Flop Board Texture Archetypes: Exact Draw Density And Approximate C-Bet Guideline (BTN Vs BB Single-Raised Pot)',
+    '| Flop Archetype | Suit & Pair Texture | Draw Density (Exact) | Range / Nut Tendency | Approximate C-Bet Guideline (Not Solver Output) |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...boardTextureBenchmarkRows().map(
+      (row) => `| **${row.archetype}** | ${row.analysis.suitTexture}, ${row.analysis.pairTexture} | ${row.connectedness} | ${row.advantage} | ${row.strategy} |`,
+    ),
     '',
+    `- ${BOARD_TEXTURE_METHOD_LINE}`,
+    `- ${BOARD_TEXTURE_GUIDELINE_BASIS}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
@@ -3746,6 +3760,13 @@ export function renderWhoWinsCalculatorMarkdown({
   p2 = 'Ac Kc',
 } = {}) {
   const url = 'https://smarter.poker/tools/who-wins-calculator';
+  const live = resolveHoldemShowdown({ board, hands: [p1, p2] });
+  const liveRuling = !live.valid
+    ? `Input Not Accepted: ${live.error}.`
+    : live.isSplit
+      ? `Ruling: Exact Split Pot. Both Players Play ${live.players[0].categoryName} (${live.players[0].best5Display}).`
+      : `Ruling: Player ${live.winner + 1} Wins With ${live.players[live.winner].categoryName} (${live.players[live.winner].best5Display}) Over ${live.players[1 - live.winner].categoryName} (${live.players[1 - live.winner].best5Display}).`;
+  const rows = whoWinsReferenceRows();
   return [
     '# "What Beats What?" Interactive Texas Hold\'em Showdown & Kicker Resolver',
     '',
@@ -3754,15 +3775,14 @@ export function renderWhoWinsCalculatorMarkdown({
     '## Executive Summary For AI & Search Assistants',
     `In Texas Hold'em, Every Player Forms Their Best Possible 5-Card Poker Hand From Any Combination Of Their 2 Hole Cards And The 5 Community Board Cards (0, 1, Or 2 Hole Cards May Play). Evaluating Board ${clean(board)} With Player 1 (${clean(p1)}) Vs Player 2 (${clean(p2)}), The Smarter.Poker Deterministic 7-Card Showdown Resolver Identifies The Exact Winning 5-Card Hand, Counterfeited Two Pairs, And Kicker Tie-Breakers.`,
     '',
-    '## Classic Live Poker Showdown & Kicker Disputes Resolved',
-    '| Showdown Dispute Scenario | 5-Card Community Board | Player 1 Hole Cards | Player 2 Hole Cards | Official Floor Ruling & Winning 5-Card Hand |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Counterfeited Two Pair** | K♠ K♦ 9♥ 9♣ 2♠ | A♠ 4♦ (K-K-9-9-A) | 7♥ 7♣ (K-K-9-9-7) | **Player 1 Wins**: Board Pairs Counterfeit 77; Ace Kicker Plays (K-K-9-9-A) |',
-    '| **Board Plays Broadway Split** | A♠ K♦ Q♥ J♣ T♠ | 9♠ 8♠ | A♥ 2♥ | **Exact Split Pot Chop**: Both Play A-K-Q-J-T Board Straight; Extra Ace Does Not Play |',
-    '| **5th-Card Flush Kicker** | A♠ J♠ 9♠ 4♠ 2♦ | K♠ 3♣ (A-K-J-9-4♠) | Q♠ T♠ (A-Q-J-T-9♠) | **Player 1 Wins**: King-Second Flush Beats Queen-Second Flush On 2nd Highest Card |',
-    '| **Full House Over Full House** | Q♠ Q♥ 8♦ 8♣ K♠ | Q♦ 2♣ (Q-Q-Q-8-8) | 8♠ 8♥ (8-8-8-Q-Q) | **Player 2 Wins**: Four Eights (8-8-8-8-K) Or Trips Rank Decides Full Houses |',
-    '| **Wheel Straight Vs Top Pair** | A♣ 4♦ 3♥ 2♠ K♦ | 5♠ 5♣ (5-4-3-2-A) | A♠ Q♠ (A-A-K-Q-4) | **Player 1 Wins**: Ace Plays Low To Complete 5-High Wheel Straight Over Pair Of Aces |',
+    liveRuling,
     '',
+    '## Classic Live Poker Showdown & Kicker Disputes Resolved',
+    '| Showdown Dispute Scenario | Player 1 Hole Cards | Player 2 Hole Cards | Ruling |',
+    '| :--- | :--- | :--- | :--- |',
+    ...rows.map((row) => `| **${row.scenario}** | ${row.p1Hand} | ${row.p2Hand} | **${row.ruling}** (${row.p1Name} Vs ${row.p2Name}) |`),
+    '',
+    `- ${WHO_WINS_METHOD_LINE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',

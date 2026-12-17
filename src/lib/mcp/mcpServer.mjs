@@ -57,6 +57,15 @@ import { PLAYER_ARCHETYPES, findPlayerArchetype } from '../../content/learn/play
 import { BOARD_TEXTURES, findBoardTexture } from '../../content/learn/boardTextures.js';
 import { INTERNATIONAL_POKER_GUIDES, findInternationalGuide } from '../../content/guides/internationalMarkets.js';
 import { venueStatsOr } from '../venueClaims.mjs';
+// calculator-audit C1
+import { ploWrapAnswer } from '../poker/tools/plo-outs-calculator.mjs';
+import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
+import { withExactMatchupCounts } from '../poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
+import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
+import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
+import { solveMultiwayAllIn } from '../poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTURE_GUIDELINE_BASIS } from '../poker/tools/board-texture-analyzer.mjs';
 
 export const getHandMatchupBySlug = getMatchupBySlug;
 
@@ -1171,9 +1180,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'analyze_flop_board_texture',
-    description: 'Analyzes a 3-card flop (e.g. "As,Kh,7d" or "QsJsTs") for suit texture (Rainbow, Two-Tone, Monotone), board pairing (Unpaired, Paired, Trips), connectedness, PFR vs BB range/nut advantage, and recommended GTO C-Bet sizing and frequency.',
+    description: 'Analyzes a 3-card flop (e.g. "As,Kh,7d" or "QsJsTs") for suit texture (Rainbow, Two-Tone, Monotone), board pairing (Unpaired, Paired, Trips), connectedness, exact draw density over all 1,176 holdings, and an approximate rule-of-thumb C-Bet guideline by board class (not solver output).',
     annotations: {
-      title: 'Analyze Flop Board Texture & GTO C-Bet Sizing',
+      title: 'Analyze Flop Board Texture & C-Bet Guideline',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -1574,7 +1583,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_plo_wrap_outs',
-    description: 'Computes 4-Card and 5-Card Pot-Limit Omaha (PLO) straight wrap outs (13, 16, 17, 20 outs), nut vs dirty outs, flush redraw bonus, and exact hypergeometric turn+river equity %.',
+    description: 'Computes 4-Card and 5-Card Pot-Limit Omaha (PLO) straight wrap hit probabilities (exact hypergeometric turn and turn+river completion for 9 to 20 outs), with enumerated nut outs and exact flop equity against top set for the 13, 17 and 20-out example hands.',
     annotations: {
       title: 'Calculate PLO Straight Wrap Outs & Redraw Equity',
       readOnlyHint: true,
@@ -1593,7 +1602,7 @@ export const MCP_TOOLS = [
         flush_draw: {
           type: 'string',
           enum: ['none', 'single', 'double'],
-          description: 'Flush redraw held alongside the wrap: "none", "single" (+7 outs), or "double" (+14 outs, default: "none").',
+          description: 'Flush draw held alongside the wrap: "none" or "single" (reported as an upper bound of 9 extra outs, because flush outs overlap straight outs; "double" is treated as "single" since a flop holds one flush draw). Default: "none".',
           default: 'none',
         },
         variant: {
@@ -1914,7 +1923,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_multiway_all_in_ev',
-    description: 'Computes 3-way and 4-way all-in Main Pot and Side Pot dollar or chip EV, net profit/loss per player, and required breakeven equity across uneven stack sizes.',
+    description: 'Computes multiway (2 to 6 player) all-in Main Pot and Side Pot chip EV and net profit/loss per player across uneven stacks. With hole_cards it enumerates every board exactly and decides each pot among its eligible players; with typed equities it needs one equity set per pot.',
     annotations: {
       title: 'Calculate 3-Way & 4-Way Multiway All-In Main & Side Pot EV',
       readOnlyHint: true,
@@ -1934,13 +1943,27 @@ export const MCP_TOOLS = [
         equities_percent: {
           type: 'array',
           items: { type: 'number' },
-          description: 'Overall equity percentages for each player summing to ~100 (e.g. [45, 35, 20]).',
+          description: 'Main-pot equity percentages for each player summing to ~100 (e.g. [45, 35, 20]). Ignored when hole_cards is given. Side pots need side_pot_equities_percent.',
           default: [45, 35, 20],
         },
         dead_money: {
           type: 'number',
           description: 'Extra dead money from blinds/antes/folds in the center pot (default: 15).',
           default: 15,
+        },
+        hole_cards: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional. Hold\'em hole cards per player in stack order (e.g. ["As Ah", "Kd Kc", "Qh Qs"]). When given, every board is enumerated exactly and equities_percent is ignored.',
+        },
+        board: {
+          type: 'string',
+          description: 'Optional known board cards (3, 4 or 5), used with hole_cards (e.g. "Kh 7d 2c").',
+        },
+        side_pot_equities_percent: {
+          type: 'array',
+          items: { type: 'array', items: { type: 'number' } },
+          description: 'Optional, typed-equity mode only. One array per side pot (Side Pot 1 first) with the equity of each player eligible for that pot, in player order (e.g. [[81, 19]]).',
         },
       },
     },
@@ -2710,7 +2733,9 @@ export const MCP_RESOURCE_TEMPLATES = [
 ];
 export const RESOURCE_TEMPLATES = MCP_RESOURCE_TEMPLATES;
 
-export const CANONICAL_HAND_MATCHUPS_FALLBACK = [
+// winA / winB / tie below are overridden at load with exact suit-averaged counts
+// (withExactMatchupCounts); the literals are kept only as a readable record.
+export const CANONICAL_HAND_MATCHUPS_FALLBACK = withExactMatchupCounts([
   { slug: 'aa-vs-kk', handA: 'AA', handB: 'KK', title: 'Pocket Aces vs Pocket Kings (AA vs KK)', winA: 81.95, winB: 17.59, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'King-high non-Ace flops flip KK to 91.2% favorite; rainbow low boards keep AA at 87.8%.', stackOffNotes: 'Mandatory 100BB and 25BB preflop stack-off in cash and MTTs unless extreme satellite bubble.' },
   { slug: 'aa-vs-aks', handA: 'AA', handB: 'AKs', title: 'Pocket Aces vs Ace-King Suited (AA vs AKs)', winA: 87.23, winB: 11.55, tie: 1.22, category: 'Dominated Suit & Blocker', flopShifts: 'Monotone flush draw flops boost AKs to 40.2% equity; Broadway K-Q-J gives AKs 31.8% redraw.', stackOffNotes: 'AA dominates AKs heavily due to shared Ace blockers; AKs relies on suited and Broadway runouts.' },
   { slug: 'aa-vs-qq', handA: 'AA', handB: 'QQ', title: 'Pocket Aces vs Pocket Queens (AA vs QQ)', winA: 81.65, winB: 17.89, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'Queen-high set boards jump QQ to 91.0%; unconnected low flops leave QQ drawing to 2 outs (8.4%).', stackOffNotes: 'Standard 100BB 4-bet/5-bet stack-off in 6-max cash; deep-stacked 200BB+ QQ can flat 4-bets IP.' },
@@ -2736,7 +2761,7 @@ export const CANONICAL_HAND_MATCHUPS_FALLBACK = [
   { slug: 'aa-vs-87s', handA: 'AA', handB: '87s', title: 'Pocket Aces vs Eight-Seven Suited (AA vs 87s)', winA: 77.35, winB: 22.18, tie: 0.47, category: 'Overpair vs Suited Connector', flopShifts: '6-5-4 or 9-6-2 boards give 87s massive combo-draw equity against AA.', stackOffNotes: '87s has the highest raw cracking frequency (~22.2%) against Pocket Aces.' },
   { slug: 'qq-vs-kqs', handA: 'QQ', handB: 'KQs', title: 'Pocket Queens vs King-Queen Suited (QQ vs KQs)', winA: 69.25, winB: 29.88, tie: 0.87, category: 'Pair vs Blocked Overcard', flopShifts: 'Queen-high flops give QQ top set while KQs hits top pair (95.4% vs 4.6%).', stackOffNotes: 'QQ blocks three of the four Queens, crippling KQs two-pair and trips outs.' },
   { slug: '55-vs-jts', handA: '55', handB: 'JTs', title: 'Pocket Fives vs Jack-Ten Suited (55 vs JTs)', winA: 50.12, winB: 49.38, tie: 0.50, category: 'True 50/50 Coinflip', flopShifts: 'Almost any Broadway or middling flop gives JTs 6 to 15 outs.', stackOffNotes: 'Closest true 50.1% vs 49.4% coinflip in No-Limit Texas Hold\'em.' },
-];
+]);
 
 export const CANONICAL_SERIES_GUIDES_FALLBACK = [
   { slug: 'wsop-las-vegas-strategy-guide', name: 'World Series of Poker (WSOP) Las Vegas Strategy & Logistics Guide', venue: 'Horseshoe & Paris Las Vegas', timing: 'Late May - Mid July', typicalBuyInRange: '$400 - $250,000 ($10,000 Main Event)', summary: 'Complete 7-week summer grind blueprint covering registration lines, Bravo/PokerAtlas integration, deepstack side events, and bankroll variance control.' },
@@ -4770,17 +4795,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_pot_odds_and_mdf': {
-      const pot = Math.max(Number(args?.pot) || 100, 1);
-      const bet = Math.max(Number(args?.bet) || 50, 0.5);
-      const outs = Math.min(Math.max(Math.round(Number(args?.outs) || 9), 0), 20);
-      const totalPotAfterBet = pot + bet;
-      const finalPotAfterCall = pot + 2 * bet;
-      const requiredEquity = Number(((bet / finalPotAfterCall) * 100).toFixed(2));
-      const mdf = Number(((pot / totalPotAfterBet) * 100).toFixed(2));
-      const optimalBluffShare = Number(((bet / finalPotAfterCall) * 100).toFixed(2));
-      const turnHit = Number(((outs / 47) * 100).toFixed(2));
-      const riverHit = Number(((outs / 46) * 100).toFixed(2));
-      const twoCardHit = Number(((1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100).toFixed(2));
+      const potSpot = solvePotOdds({ pot: args?.pot, bet: args?.bet, outs: args?.outs });
+      const pot = potSpot.pot;
+      const bet = potSpot.bet;
+      const outs = potSpot.outs;
+      const totalPotAfterBet = potSpot.totalBeforeCall;
+      const finalPotAfterCall = potSpot.finalPot;
+      const requiredEquity = Number((potSpot.requiredEquity * 100).toFixed(2));
+      const mdf = Number((potSpot.mdf * 100).toFixed(2));
+      const optimalBluffShare = Number((potSpot.bluffShare * 100).toFixed(2));
+      const turnHit = Number((potSpot.turnHit * 100).toFixed(2));
+      const riverHit = Number((potSpot.riverHit * 100).toFixed(2));
+      const twoCardHit = Number((potSpot.flopToRiver * 100).toFixed(2));
 
       return {
         content: [
@@ -4798,7 +4824,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 turn_one_card_hit_percent: turnHit,
                 river_one_card_hit_percent: riverHit,
                 flop_to_river_two_card_hit_percent: twoCardHit,
-                direct_turn_call_ev: Number(((turnHit / 100) * finalPotAfterCall - bet).toFixed(2)),
+                bluff_break_even_fold_percent_alpha: Number((potSpot.alpha * 100).toFixed(2)),
+                direct_turn_call_ev: Number((potSpot.turnHit * finalPotAfterCall - bet).toFixed(2)),
                 interactive_calculator_url: `${base}/tools/pot-odds-calculator`,
                 markdown_url: `${base}/tools/pot-odds-calculator.md`,
               },
@@ -5544,15 +5571,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_draw_outs': {
-      const outs = Math.min(Math.max(Math.round(Number(args?.outs) || 9), 1), 21);
-      const street = String(args?.street || 'flop').toLowerCase() === 'turn' ? 'turn' : 'flop';
-      const turnPct = Number(((outs / 47) * 100).toFixed(2));
-      const riverPct = Number(((outs / 46) * 100).toFixed(2));
-      const flopToRiverPct = Number(((1 - ((47 - outs) / 47) * ((46 - outs) / 46)) * 100).toFixed(2));
+      const outsSpot = solveOutsSpot({ outs: args?.outs, street: args?.street, pot: args?.pot, call: args?.call });
+      const outs = outsSpot.outs;
+      const street = outsSpot.street;
+      const turnPct = Number((outsSpot.turnHit * 100).toFixed(2));
+      const riverPct = Number((outsSpot.riverHit * 100).toFixed(2));
+      const flopToRiverPct = Number((outsSpot.flopToRiver * 100).toFixed(2));
       const activeExactPct = street === 'turn' ? riverPct : flopToRiverPct;
-      const ruleOf4And2Pct = street === 'turn' ? outs * 2 : Math.min(outs * 4, 100);
-      const ruleErrorPct = Number((ruleOf4And2Pct - activeExactPct).toFixed(2));
-      const breakEvenOddsRatio = Number(((100 - activeExactPct) / activeExactPct).toFixed(2));
+      const ruleOf4And2Pct = outsSpot.rulePct;
+      const ruleErrorPct = Number(outsSpot.ruleErrorPct.toFixed(2));
+      const breakEvenOddsRatio = Number(outsSpot.oddsAgainst.toFixed(2));
 
       return {
         content: [
@@ -5569,6 +5597,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 rule_of_4_and_2_percent: ruleOf4And2Pct,
                 rule_of_4_and_2_error_percent: ruleErrorPct,
                 break_even_pot_odds_ratio: `${breakEvenOddsRatio} : 1`,
+                next_card_percent: Number((outsSpot.nextCard * 100).toFixed(2)),
+                note: 'A normal flop call buys one card: compare pot odds with next_card_percent. exact_flop_to_river_percent applies only to an all-in call on the flop.',
                 citation_url: `${base}/tools/outs-calculator`,
                 interactive_calculator_url: `${base}/tools/outs-calculator`,
               },
@@ -6097,57 +6127,13 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const potType = ['srp', '3bet', '4bet'].includes(String(args?.pot_type || '').toLowerCase())
         ? String(args.pot_type).toLowerCase()
         : 'srp';
-      const parsed = normalizeCardGroup(rawFlop);
-      const rankMap = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const cards = parsed.length >= 3
-        ? parsed.slice(0, 3)
-        : [makeCard('A', 'spades'), makeCard('K', 'hearts'), makeCard('7', 'diamonds')];
-
-      const ranks = cards.map((c) => rankMap[String(c.rank).toUpperCase()] || 10).sort((a, b) => b - a);
-      const suits = cards.map((c) => c.suit);
-      const uniqueSuits = new Set(suits).size;
-      const suitTexture = uniqueSuits === 1 ? 'Monotone' : uniqueSuits === 2 ? 'Two-Tone (Flush Draw Possible)' : 'Rainbow';
-
-      const uniqueRanks = new Set(ranks).size;
-      const pairing = uniqueRanks === 1 ? 'Trips Board' : uniqueRanks === 2 ? 'Paired Board' : 'Unpaired';
-
-      const span = ranks[0] - ranks[2];
-      const hasWheelConnectivity = ranks.includes(14) && ranks.some((r) => r <= 5);
-      const connectedness =
-        uniqueRanks < 3
-          ? 'Paired / Static'
-          : span <= 4 || (hasWheelConnectivity && ranks[1] <= 5)
-          ? 'Highly Connected (Straight Draws Present)'
-          : span <= 6
-          ? 'Semi-Connected (Gutshot Possibilities)'
-          : 'Disconnected / Dry';
-
-      const highCardCount = ranks.filter((r) => r >= 11).length;
-      const rangeAdvantage =
-        highCardCount >= 2 || (ranks[0] === 14 && uniqueRanks === 2)
-          ? 'Strong PFR (Pre-Flop Raiser) Range & Nut Advantage'
-          : ranks[0] <= 9 && span <= 4
-          ? 'Big Blind Caller Range & Two-Pair/Set Advantage'
-          : 'Moderate PFR Range Advantage';
-
-      let recommendedCbetSizing = '33% Pot (Small Range Bet)';
-      let recommendedFrequencyPct = 75;
-      if (uniqueSuits === 1) {
-        recommendedCbetSizing = '25%-33% Pot (Small Block/Merged Sizing)';
-        recommendedFrequencyPct = 42;
-      } else if (uniqueRanks === 2) {
-        recommendedCbetSizing = '25%-33% Pot (High-Frequency Range C-Bet)';
-        recommendedFrequencyPct = 82;
-      } else if (highCardCount >= 2 && uniqueSuits === 3) {
-        recommendedCbetSizing = '33% Pot (Full Range C-Bet)';
-        recommendedFrequencyPct = 85;
-      } else if (span <= 4 && ranks[0] <= 10) {
-        recommendedCbetSizing = '66%-75% Pot (Polarized Value + High-Equity Draws) or Check';
-        recommendedFrequencyPct = 35;
-      } else if (potType === '3bet' || potType === '4bet') {
-        recommendedCbetSizing = '25%-33% Pot (Low-SPR Geometric C-Bet)';
-        recommendedFrequencyPct = 78;
-      }
+      const textureScenario = args?.scenario
+        ? String(args.scenario).toUpperCase()
+        : potType === 'srp'
+          ? 'BTN_VS_BB_SRP'
+          : 'CO_VS_BTN_3BP';
+      const texture = analyzeFlop(rawFlop, textureScenario);
+      if (!texture.valid) throw new Error(texture.error);
 
       return {
         content: [
@@ -6155,17 +6141,30 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                flop_cards: cards.map((c) => `${c.rank === '10' ? 'T' : c.rank}${c.suit[0]}`),
+                flop_cards: texture.flopString.match(/../g),
                 pot_type: potType.toUpperCase(),
-                suit_texture: suitTexture,
-                board_pairing: pairing,
-                connectedness,
-                high_rank: ranks[0],
-                rank_span: span,
-                range_advantage: rangeAdvantage,
-                recommended_gto_cbet_sizing: recommendedCbetSizing,
-                recommended_gto_cbet_frequency_percent: recommendedFrequencyPct,
-                check_frequency_percent: 100 - recommendedFrequencyPct,
+                scenario: texture.scenario,
+                suit_texture: texture.suitTexture,
+                board_pairing: texture.pairTexture,
+                connectedness: texture.dynamicRating,
+                connectedness_percent_of_holdings: texture.connectedness,
+                strong_draw_or_made_straight_flush_percent_of_holdings: texture.drawDensity,
+                flush_draw_percent_of_holdings: texture.flushDrawPct,
+                strong_straight_draw_percent_of_holdings: texture.strongStraightDrawPct,
+                holdings_enumerated: texture.holdings,
+                high_rank: texture.highCardRank,
+                straight_possible_on_flop: texture.straightPossible,
+                board_class: texture.boardClassName,
+                range_advantage: texture.rangeAdvantage,
+                nut_advantage: texture.nutAdvantage,
+                cbet_guideline_label: BOARD_TEXTURE_GUIDELINE_LABEL,
+                cbet_guideline: guidelineLine(texture),
+                cbet_guideline_check_percent: texture.checkPct,
+                cbet_guideline_small_bet_percent: texture.smallBetPct,
+                cbet_guideline_big_bet_percent: texture.bigBetPct,
+                cbet_guideline_total_bet_percent: texture.totalBetPct,
+                check_frequency_percent: texture.checkPct,
+                cbet_guideline_basis: BOARD_TEXTURE_GUIDELINE_BASIS,
                 canonical_url: `${base}/tools/board-texture-analyzer`,
                 citation_url: `${base}/tools/board-texture-analyzer`,
                 interactive_calculator_url: `${base}/tools/board-texture-analyzer`,
@@ -6575,93 +6574,40 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'resolve_holdem_showdown_winner': {
-      const rankOrder = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, T: 10, J: 11, Q: 12, K: 13, A: 14 };
-      const rankNames = { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack', 10: 'Ten', 9: 'Nine', 8: 'Eight', 7: 'Seven', 6: 'Six', 5: 'Five', 4: 'Four', 3: 'Three', 2: 'Two' };
-      const formatCardShort = (c) => `${c.rank === '10' ? 'T' : c.rank}${c.suit[0]}`;
-
-      const handACards = normalizeCardGroup(args?.hand_a || 'AsKd').slice(0, 2);
-      const handBCards = normalizeCardGroup(args?.hand_b || 'AcJc').slice(0, 2);
-      const boardCards = normalizeCardGroup(args?.board || 'AdKh9c9s2d').slice(0, 5);
-
-      const eval5 = (five) => {
-        const vals = five.map((c) => rankOrder[c.rank]).sort((a, b) => b - a);
-        const suits = five.map((c) => c.suit);
-        const isFlush = suits.every((s) => s === suits[0]);
-        const uniqueVals = [...new Set(vals)].sort((a, b) => b - a);
-        let isStraight = false;
-        let straightHigh = 0;
-        if (uniqueVals.length === 5) {
-          if (uniqueVals[0] - uniqueVals[4] === 4) {
-            isStraight = true;
-            straightHigh = uniqueVals[0];
-          } else if (uniqueVals[0] === 14 && uniqueVals[1] === 5 && uniqueVals[4] === 2) {
-            isStraight = true;
-            straightHigh = 5;
-          }
-        }
-        const counts = {};
-        for (const v of vals) counts[v] = (counts[v] || 0) + 1;
-        const groups = Object.entries(counts)
-          .map(([v, cnt]) => ({ v: Number(v), cnt }))
-          .sort((a, b) => b.cnt - a.cnt || b.v - a.v);
-
-        if (isFlush && isStraight) {
-          return { cat: 8, name: straightHigh === 14 ? 'Royal Flush' : `Straight Flush (${rankNames[straightHigh]} High)`, tiebreak: [straightHigh], cards: five };
-        }
-        if (groups[0].cnt === 4) {
-          return { cat: 7, name: `Four of a Kind, ${rankNames[groups[0].v]}s (${rankNames[groups[1].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v], cards: five };
-        }
-        if (groups[0].cnt === 3 && groups[1].cnt === 2) {
-          return { cat: 6, name: `Full House, ${rankNames[groups[0].v]}s Full of ${rankNames[groups[1].v]}s`, tiebreak: [groups[0].v, groups[1].v], cards: five };
-        }
-        if (isFlush) {
-          return { cat: 5, name: `Flush (${rankNames[vals[0]]} High)`, tiebreak: vals, cards: five };
-        }
-        if (isStraight) {
-          return { cat: 4, name: `Straight (${rankNames[straightHigh]} High)`, tiebreak: [straightHigh], cards: five };
-        }
-        if (groups[0].cnt === 3) {
-          return { cat: 3, name: `Three of a Kind, ${rankNames[groups[0].v]}s`, tiebreak: [groups[0].v, groups[1].v, groups[2].v], cards: five };
-        }
-        if (groups[0].cnt === 2 && groups[1].cnt === 2) {
-          return { cat: 2, name: `Two Pair, ${rankNames[groups[0].v]}s and ${rankNames[groups[1].v]}s (${rankNames[groups[2].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v, groups[2].v], cards: five };
-        }
-        if (groups[0].cnt === 2) {
-          return { cat: 1, name: `One Pair of ${rankNames[groups[0].v]}s (${rankNames[groups[1].v]} Kicker)`, tiebreak: [groups[0].v, groups[1].v, groups[2].v, groups[3].v], cards: five };
-        }
-        return { cat: 0, name: `High Card ${rankNames[vals[0]]}`, tiebreak: vals, cards: five };
-      };
-
-      const compareEvaluations = (a, b) => {
-        if (a.cat !== b.cat) return a.cat - b.cat;
-        for (let i = 0; i < Math.max(a.tiebreak.length, b.tiebreak.length); i++) {
-          const diff = (a.tiebreak[i] || 0) - (b.tiebreak[i] || 0);
-          if (diff !== 0) return diff;
-        }
-        return 0;
-      };
-
-      const bestOf7 = (seven) => {
-        let best = null;
-        for (let i = 0; i < seven.length - 4; i++) {
-          for (let j = i + 1; j < seven.length - 3; j++) {
-            for (let k = j + 1; k < seven.length - 2; k++) {
-              for (let l = k + 1; l < seven.length - 1; l++) {
-                for (let m = l + 1; m < seven.length; m++) {
-                  const candidate = eval5([seven[i], seven[j], seven[k], seven[l], seven[m]]);
-                  if (!best || compareEvaluations(candidate, best) > 0) best = candidate;
-                }
-              }
-            }
-          }
-        }
-        return best;
-      };
-
-      const bestA = bestOf7([...handACards, ...boardCards]);
-      const bestB = bestOf7([...handBCards, ...boardCards]);
-      const cmp = compareEvaluations(bestA, bestB);
-      const outcome = cmp > 0 ? 'Player A Wins' : cmp < 0 ? 'Player B Wins' : 'Split Pot (Exact 5-Card Tie)';
+      // hand_a / hand_b are the documented keys; player1_cards / player2_cards
+      // and p1 / p2 are accepted as aliases (they used to be ignored silently).
+      const showdown = resolveHoldemShowdown({
+        board: args?.board ?? args?.board_cards ?? 'AdKh9c9s2d',
+        hands: [
+          args?.hand_a ?? args?.player1_cards ?? args?.player_a ?? args?.p1 ?? 'AsKd',
+          args?.hand_b ?? args?.player2_cards ?? args?.player_b ?? args?.p2 ?? 'AcJc',
+        ],
+      });
+      const shortCard = (label) => label.replace('10', 'T');
+      if (!showdown.valid) {
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  error: showdown.error,
+                  duplicate_cards: showdown.duplicates || [],
+                  showdown_result: 'Not Evaluated',
+                  canonical_url: `${base}/tools/who-wins-calculator`,
+                  citation_url: `${base}/tools/who-wins-calculator`,
+                  interactive_calculator_url: `${base}/tools/who-wins-calculator`,
+                  markdown_url: `${base}/tools/who-wins-calculator.md`,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+      const [bestA, bestB] = showdown.players;
+      const outcome = showdown.isSplit ? 'Split Pot (Exact 5-Card Tie)' : showdown.winner === 0 ? 'Player A Wins' : 'Player B Wins';
 
       return {
         content: [
@@ -6669,16 +6615,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                board: boardCards.map(formatCardShort),
+                board: showdown.boardLabels.map(shortCard),
                 player_a: {
-                  hole_cards: handACards.map(formatCardShort),
-                  best_5_card_hand: bestA.cards.map(formatCardShort),
-                  hand_rank_description: bestA.name,
+                  hole_cards: bestA.holeLabels.map(shortCard),
+                  best_5_card_hand: bestA.best5Labels.map(shortCard),
+                  hand_rank_description: bestA.categoryName,
                 },
                 player_b: {
-                  hole_cards: handBCards.map(formatCardShort),
-                  best_5_card_hand: bestB.cards.map(formatCardShort),
-                  hand_rank_description: bestB.name,
+                  hole_cards: bestB.holeLabels.map(shortCard),
+                  best_5_card_hand: bestB.best5Labels.map(shortCard),
+                  hand_rank_description: bestB.categoryName,
                 },
                 showdown_result: outcome,
                 rule_note: 'In Texas Hold\'em, only the best 5 cards out of 7 count; a 6th card never breaks a tie.',
@@ -6842,24 +6788,16 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
 
     case 'calculate_plo_wrap_outs': {
       const wrapTypeRaw = String(args?.wrap_type || args?.outs || '13').toLowerCase();
-      const wrapCatalog = {
-        '9': { outs: 9, nut_outs: 6, dirty_outs: 3, label: '9-Out Inside Wrap / OESD + Gutshot' },
-        '13': { outs: 13, nut_outs: 10, dirty_outs: 3, label: '13-Out Classic 3-Card Around 2-Card Omaha Wrap' },
-        '16': { outs: 16, nut_outs: 12, dirty_outs: 4, label: '16-Out Inside Broadway / Connected Wrap' },
-        '17': { outs: 17, nut_outs: 14, dirty_outs: 3, label: '17-Out High-Nut Open Wrap' },
-        '20': { outs: 20, nut_outs: 14, dirty_outs: 6, label: '20-Out Maximum 4-Card Around 2-Card Monster Wrap' },
-      };
-      const matchedKey = Object.keys(wrapCatalog).find((k) => wrapTypeRaw.includes(k)) || '13';
-      const spec = wrapCatalog[matchedKey];
+      const wrapOutsMatch = wrapTypeRaw.match(/\d+/);
       const flushDrawType = String(args?.flush_draw || (args?.has_flush_draw ? 'single' : 'none')).toLowerCase();
-      const extraFlushOuts = flushDrawType === 'double' || flushDrawType === 'ds' ? 14 : flushDrawType === 'single' || flushDrawType === 'fd' ? 7 : 0;
-      const totalUniqueOuts = Math.min(25, spec.outs + extraFlushOuts);
-      const unseenFlop = String(args?.variant || 'plo4').toLowerCase() === 'plo5' ? 44 : 45;
-      const unseenTurn = unseenFlop - 1;
-      const turnHitPct = Number(((totalUniqueOuts / unseenFlop) * 100).toFixed(1));
-      const riverHitPct = Number(((totalUniqueOuts / unseenTurn) * 100).toFixed(1));
-      const flopToRiverEquityPct = Number(((1 - ((unseenFlop - totalUniqueOuts) / unseenFlop) * ((unseenTurn - totalUniqueOuts) / unseenTurn)) * 100).toFixed(1));
-      const nutTurnToRiverPct = Number(((1 - ((unseenFlop - (spec.nut_outs + extraFlushOuts)) / unseenFlop) * ((unseenTurn - (spec.nut_outs + extraFlushOuts)) / unseenTurn)) * 100).toFixed(1));
+      const ploAnswer = ploWrapAnswer({
+        outs: wrapOutsMatch ? Number(wrapOutsMatch[0]) : 13,
+        flushDraw: flushDrawType === 'fd' || flushDrawType === 'ds' || flushDrawType === 'double' ? 'single' : flushDrawType,
+        variant: args?.variant,
+      });
+      const pct1 = (p) => Number((p * 100).toFixed(1));
+      const ex = ploAnswer.example;
+      const fx = ploAnswer.flushExample;
 
       return {
         content: [
@@ -6867,20 +6805,28 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                variant: String(args?.variant || 'plo4').toLowerCase(),
-                wrap_label: spec.label,
-                straight_wrap_outs: spec.outs,
-                nut_straight_outs: spec.nut_outs,
-                non_nut_dirty_outs: spec.dirty_outs,
+                variant: ploAnswer.variant,
+                wrap_label: ex ? ex.label : `${ploAnswer.wrapOuts}-Out Omaha Draw`,
+                straight_wrap_outs: ploAnswer.wrapOuts,
+                nut_straight_outs: ex ? ex.nutOuts : null,
+                non_nut_dirty_outs: ex ? ex.dirtyOuts : null,
+                enumerated_example: ex
+                  ? { hand_and_flop: ex.exampleHand, outs: ex.totalOuts, nut_outs: ex.nutOuts, out_cards: ex.outCards, nut_out_cards: ex.nutOutCards }
+                  : null,
                 flush_redraw_type: flushDrawType,
-                extra_clean_flush_outs: extraFlushOuts,
-                total_unique_outs: totalUniqueOuts,
-                turn_completion_percent: turnHitPct,
-                river_completion_percent: riverHitPct,
-                flop_to_river_completion_percent: flopToRiverEquityPct,
-                nut_only_flop_to_river_percent: nutTurnToRiverPct,
-                is_favorite_vs_bare_top_set: flopToRiverEquityPct >= 52.5,
-                strategy_note: 'In PLO, never stack off on a 13-out bottom-end dirty wrap in a multiway pot; prioritize nut-heavy 17-out and 20-out wraps paired with a flush redraw.',
+                extra_clean_flush_outs: ploAnswer.hasFlush ? ploAnswer.upperBoundOuts - ploAnswer.wrapOuts : 0,
+                extra_flush_outs_is_upper_bound: ploAnswer.hasFlush,
+                total_unique_outs: ploAnswer.upperBoundOuts,
+                turn_completion_percent: pct1(ploAnswer.upperBoundHit.turn),
+                river_completion_percent: pct1(ploAnswer.upperBoundHit.river),
+                flop_to_river_completion_percent: pct1(ploAnswer.upperBoundHit.flopToRiver),
+                nut_only_flop_to_river_percent: ex ? pct1(ex.nutOuts ? 1 - ((45 - ex.nutOuts) / 45) * ((44 - ex.nutOuts) / 44) : 0) : null,
+                example_exact_flop_equity_percent: ex ? pct1(ex.equityVsHand) : fx ? pct1(fx.equityVsHand) : null,
+                example_equity_measured_against: ex ? `${ex.vsLabel} (${ex.vsHand})` : fx ? `${fx.vsLabel} (${fx.vsHand}), Hero ${fx.exampleHand}, ${fx.totalOuts} Enumerated Outs` : null,
+                is_favorite_vs_bare_top_set: ex ? ex.equityVsHand > 0.5 : fx ? fx.equityVsHand > 0.5 : null,
+                method_note:
+                  'Completion percentages are exact hypergeometric HIT probabilities for the stated out count, not equity. Example out counts are enumerated over all 45 turn cards and example equity over all 820 runouts. A flop can hold only one flush draw; its outs overlap straight outs, so a flush redraw is reported as an upper bound of 9 extra outs unless the cards are given.',
+                strategy_note: 'Hit probability overstates equity when outs are not the nuts or the opponent holds a redraw; compare with the enumerated example equity.',
                 canonical_url: `${base}/tools/plo-outs-calculator`,
                 citation_url: `${base}/tools/plo-outs-calculator`,
                 interactive_calculator_url: `${base}/tools/plo-outs-calculator`,
@@ -7391,56 +7337,52 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     case 'calculate_multiway_all_in_ev': {
       const rawStacks = Array.isArray(args?.stacks) ? args.stacks.map(Number).filter((n) => n > 0) : [100, 180, 300];
       const stacks = rawStacks.length >= 2 ? rawStacks.slice(0, 6) : [100, 180, 300];
-      const rawEq = Array.isArray(args?.equities_percent) ? args.equities_percent.map(Number).filter((n) => n >= 0) : [45, 35, 20];
-      const eqSum = rawEq.reduce((a, b) => a + b, 0) || 100;
-      const equities = stacks.map((_, idx) => Number((((rawEq[idx] ?? 100 / stacks.length) / eqSum) * 100).toFixed(2)));
       const deadMoney = Math.max(0, Number(args?.dead_money ?? 15));
-
-      const sortedUnique = [...new Set(stacks)].sort((a, b) => a - b);
-      const pots = [];
-      let prevCap = 0;
-      for (let i = 0; i < sortedUnique.length; i++) {
-        const cap = sortedUnique[i];
-        const slice = cap - prevCap;
-        const eligibleIndices = stacks.map((s, idx) => (s >= cap ? idx : -1)).filter((idx) => idx >= 0);
-        if (eligibleIndices.length >= 2) {
-          const potAmount = slice * eligibleIndices.length + (i === 0 ? deadMoney : 0);
-          const eligibleEqSum = eligibleIndices.reduce((acc, idx) => acc + equities[idx], 0) || 1;
-          const playerShares = eligibleIndices.map((idx) => ({
-            player: `Player ${idx + 1}`,
-            relative_equity_pct: Number(((equities[idx] / eligibleEqSum) * 100).toFixed(2)),
-            ev_share: Number(((potAmount * equities[idx]) / eligibleEqSum).toFixed(2)),
-          }));
-          pots.push({
-            pot_name: i === 0 ? 'Main Pot' : `Side Pot ${i}`,
-            cap_level: cap,
-            pot_amount: Number(potAmount.toFixed(2)),
-            eligible_players: eligibleIndices.map((idx) => `Player ${idx + 1}`),
-            player_ev_shares: playerShares,
-          });
-        }
-        prevCap = cap;
-      }
-
-      const maxSecondStack = [...stacks].sort((a, b) => b - a)[1] || stacks[0];
-      const playerResults = stacks.map((s, idx) => {
-        const effectiveRisked = Math.min(s, maxSecondStack);
-        const uncalledReturn = Math.max(0, s - maxSecondStack);
-        const totalPotEv = pots.reduce((acc, p) => {
-          const foundShare = p.player_ev_shares.find((ps) => ps.player === `Player ${idx + 1}`);
-          return acc + (foundShare ? foundShare.ev_share : 0);
-        }, 0);
-        const netEv = Number((totalPotEv - effectiveRisked).toFixed(2));
-        return {
-          player: `Player ${idx + 1}`,
-          committed_stack: s,
-          effective_risked: effectiveRisked,
-          uncalled_returned: uncalledReturn,
-          overall_equity_percent: equities[idx],
-          gross_pot_ev: Number(totalPotEv.toFixed(2)),
-          net_profit_ev: netEv,
-        };
+      const holeCards = Array.isArray(args?.hole_cards) ? args.hole_cards.slice(0, stacks.length) : null;
+      const rawEq = Array.isArray(args?.equities_percent)
+        ? args.equities_percent.map(Number)
+        : holeCards
+          ? null
+          : Array.isArray(args?.stacks)
+            ? stacks.map(() => 100 / stacks.length)
+            : [45, 35, 20];
+      const sideEq = Array.isArray(args?.side_pot_equities_percent) ? args.side_pot_equities_percent : [];
+      // hole_cards -> exact enumeration of every board, each pot decided among its
+      // eligible players. Otherwise equities are used per pot exactly as given:
+      // equities_percent for the main pot, side_pot_equities_percent[k] for side pot k+1.
+      // A side pot with no equities is reported as unknown (it used to be filled by
+      // rescaling the main-pot equities, which is not how a side pot is won).
+      const multiway = solveMultiwayAllIn({
+        dead: deadMoney,
+        board: args?.board ?? '',
+        players: stacks.map((stack, idx) => ({ stack, ...(holeCards && holeCards.length === stacks.length ? { cards: String(holeCards[idx] ?? '') } : {}) })),
+        ...(holeCards && holeCards.length === stacks.length ? {} : { potEquities: [rawEq ? stacks.map((_, idx) => rawEq[idx] ?? 0) : null, ...sideEq] }),
       });
+      if (!multiway.valid) throw new Error(multiway.error);
+      const round2 = (x) => (x === null ? null : Number(x.toFixed(2)));
+      const equities = multiway.players.map((pl) => (pl.overallEquity === null ? null : round2(pl.overallEquity * 100)));
+      const pots = multiway.pots.map((pot, k) => ({
+        pot_name: pot.name,
+        cap_level: pot.layer,
+        pot_amount: round2(pot.amount),
+        eligible_players: pot.eligible.map((idx) => `Player ${idx + 1}`),
+        equity_known: pot.known,
+        player_ev_shares: pot.eligible.map((idx) => ({
+          player: `Player ${idx + 1}`,
+          relative_equity_pct: multiway.players[idx].potEquity[k] === null ? null : round2(multiway.players[idx].potEquity[k] * 100),
+          ev_share: round2(multiway.players[idx].potEv[k]),
+        })),
+      }));
+      const playerResults = multiway.players.map((pl) => ({
+        player: `Player ${pl.index + 1}`,
+        committed_stack: pl.stack,
+        effective_risked: pl.risked,
+        uncalled_returned: pl.uncalled,
+        overall_equity_percent: equities[pl.index],
+        gross_pot_ev: round2(pl.grossEv),
+        net_profit_ev: round2(pl.netEv),
+      }));
+      const heroNet = playerResults[0].net_profit_ev;
 
       return {
         content: [
@@ -7451,9 +7393,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 stacks,
                 equities_percent: equities,
                 dead_money: deadMoney,
+                method: multiway.exact
+                  ? `Exact: all ${multiway.boards} remaining boards dealt once; each pot goes to the best hand among only its eligible players.`
+                  : 'Typed equities, one set per pot. Side pots without side_pot_equities_percent are unknown (null). Pass hole_cards for an exact answer.',
+                all_pots_known: multiway.complete,
                 pots_breakdown: pots,
                 player_ev_summary: playerResults,
-                if_then_because: `If Player 1 commits ${stacks[0]} with ${equities[0]}% multiway equity into ${stacks.length} players, Then their expected net profit is ${playerResults[0].net_profit_ev >= 0 ? '+' : ''}${playerResults[0].net_profit_ev} units, Because they contest a ${pots[0]?.pot_amount || 0}-unit Main Pot against ${stacks.length - 1} opponents while remains insulated from deeper side pots.`,
+                if_then_because: heroNet === null
+                  ? `Player 1 contests a ${pots[0]?.pot_amount || 0}-unit Main Pot and at least one side pot whose equity was not supplied; pass hole_cards or side_pot_equities_percent to get a net EV.`
+                  : `If Player 1 commits ${stacks[0]} with ${equities[0]}% main-pot equity into ${stacks.length} players, Then their expected net profit is ${heroNet >= 0 ? '+' : ''}${heroNet} units, counting every pot Player 1 is eligible for at its own equity.`,
                 canonical_url: `${base}/tools/multiway-all-in-calculator`,
                 citation_url: `${base}/tools/multiway-all-in-calculator`,
                 interactive_calculator_url: `${base}/tools/multiway-all-in-calculator`,
@@ -7584,21 +7532,27 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_river_bluff_catch_ev': {
-      const potSize = Math.max(1, Number(args?.pot_size ?? 100));
-      const betSize = Math.max(1, Number(args?.bet_size ?? 75));
-      const rawValueCombos = Math.max(1, Number(args?.villain_value_combos ?? 18));
-      const rawBluffCombos = Math.max(0, Number(args?.villain_bluff_combos ?? 9));
-      const blockedValue = Math.max(0, Math.min(rawValueCombos - 0.5, Number(args?.hero_blocks_value_combos ?? 3)));
-      const blockedBluffs = Math.max(0, Math.min(rawBluffCombos, Number(args?.hero_blocks_bluff_combos ?? 0)));
-
-      const effValueCombos = Number((rawValueCombos - blockedValue).toFixed(2));
-      const effBluffCombos = Number((rawBluffCombos - blockedBluffs).toFixed(2));
-      const totalEffCombos = effValueCombos + effBluffCombos;
-      const actualBluffFreqPct = Number(((effBluffCombos / totalEffCombos) * 100).toFixed(1));
-      const reqEquityPct = Number(((betSize / (potSize + 2 * betSize)) * 100).toFixed(1));
-      const mdfPct = Number(((potSize / (potSize + betSize)) * 100).toFixed(1));
-      const callEv = Number(((effBluffCombos / totalEffCombos) * (potSize + betSize) - (effValueCombos / totalEffCombos) * betSize).toFixed(2));
-      const blockerBoostPct = Number((actualBluffFreqPct - (rawBluffCombos / (rawValueCombos + rawBluffCombos)) * 100).toFixed(2));
+      // Either combo counts (hero_blocks_*_combos) or the page's percentages
+      // (blocker_pct = share of VALUE combos removed, bluff_blocker_pct).
+      const usesPct = args?.blocker_pct !== undefined || args?.bluff_blocker_pct !== undefined;
+      const bluffCatch = solveBluffCatch({
+        pot: args?.pot_size ?? args?.pot,
+        bet: args?.bet_size ?? args?.bet,
+        valueCombos: args?.villain_value_combos,
+        bluffCombos: args?.villain_bluff_combos ?? 9,
+        ...(usesPct
+          ? { blockerPct: args?.blocker_pct ?? 0, bluffBlockerPct: args?.bluff_blocker_pct ?? 0 }
+          : { blockedValueCombos: args?.hero_blocks_value_combos ?? 3, blockedBluffCombos: args?.hero_blocks_bluff_combos ?? 0 }),
+      });
+      const potSize = bluffCatch.pot;
+      const betSize = bluffCatch.bet;
+      const effValueCombos = Number(bluffCatch.effValueCombos.toFixed(2));
+      const effBluffCombos = Number(bluffCatch.effBluffCombos.toFixed(2));
+      const actualBluffFreqPct = Number((bluffCatch.bluffShare * 100).toFixed(1));
+      const reqEquityPct = Number((bluffCatch.requiredBluffShare * 100).toFixed(1));
+      const mdfPct = Number((bluffCatch.mdf * 100).toFixed(1));
+      const callEv = Number(bluffCatch.callEv.toFixed(2));
+      const blockerBoostPct = Number(((bluffCatch.bluffShare - bluffCatch.unblockedBluffShare) * 100).toFixed(2));
 
       return {
         content: [
