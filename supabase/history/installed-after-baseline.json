@@ -1773,6 +1773,12 @@
       "installedName": "trivia_pvp_abandoned_match_settles_on_the_answers"
     },
     {
+      "path": "supabase/migrations/20261217230747_trivia_tournament_horse_answers_on_their_plan.sql",
+      "sha256": "9f9eaea10bf52af1abe61977c13be6549b6ce7eefca6a10cb314307863b317b3",
+      "installedVersion": "20261217230747",
+      "installedName": "trivia_tournament_horse_answers_on_their_plan"
+    },
+    {
       "path": "supabase/migrations/20261217233635_trivia_solo_runs_settle_on_their_answers.sql",
       "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
       "installedVersion": "20261217233635",
