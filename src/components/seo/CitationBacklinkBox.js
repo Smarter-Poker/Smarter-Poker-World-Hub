@@ -17,6 +17,18 @@ import { copySource, escapeHtml, resolveEditorialDeskByPath, spotSuffix } from '
 // up front made every page that renders this box ship the whole engine at
 // first load (e2e/mobile-budget.spec.ts: /hub/poker-tools). 2026-11-28.
 const loadSolvedSpotEngine = () => import('../../lib/seo/solvedSpotEngine');
+// Every /tools/<slug> page renders this box, so this is the one place that
+// links a calculator to its worked guide on /guides/tools/<slug>. The map is
+// written by scripts/sync-guides-content.mjs from the guides themselves, so a
+// tool without a guide shows nothing and a guide that is removed takes its
+// link with it. Law: __tests__/the-guides-live-on-smarter-poker.law.test.mjs
+import TOOL_GUIDES from '../../content/field-guides/tool-guides.json';
+
+export function toolGuideFor(pagePath) {
+  const match = /^(?:https:\/\/smarter\.poker)?\/tools\/([a-z0-9-]+)\/?(?:[?#].*)?$/.exec(String(pagePath || ''));
+  if (!match || !Object.prototype.hasOwnProperty.call(TOOL_GUIDES, match[1])) return null;
+  return { href: `/guides/tools/${match[1]}`, title: TOOL_GUIDES[match[1]] };
+}
 
 export default function CitationBacklinkBox({
   title = 'Smarter.Poker Empirical Research Study',
@@ -28,7 +40,9 @@ export default function CitationBacklinkBox({
   publishedYear = '2026',
   slug = 'smarter-poker-study',
   doi = null,
+  canonicalPath = null,
 }) {
+  const toolGuide = toolGuideFor(canonicalPath || canonicalUrl);
   const [copiedKey, setCopiedKey] = useState(null);
   const [liveQuerySuffix, setLiveQuerySuffix] = useState('');
   const [solution, setSolvedSpot] = useState(null);
@@ -206,6 +220,14 @@ export default function CitationBacklinkBox({
         boxShadow: '0 14px 28px rgba(0, 0, 0, 0.65), 0 0 0 1px #02070d',
       }}
     >
+      {toolGuide && (
+        <p style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.5, color: '#dce7f3' }}>
+          <span style={{ fontWeight: 700, color: '#94a3b8' }}>Worked Example: </span>
+          <Link href={toolGuide.href} style={{ color: '#38bdf8', fontWeight: 700 }}>
+            {toolGuide.title}
+          </Link>
+        </p>
+      )}
       <div
         style={{
           display: 'flex',
