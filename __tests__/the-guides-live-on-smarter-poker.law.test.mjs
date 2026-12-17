@@ -40,11 +40,11 @@ test('the guides copy matches SOURCE.json', () => {
   assert.match(out, /guides ok: \d+ files/);
 });
 
-test('the guides cost Vercel four files, not one per guide', () => {
+test('the guides cost Vercel five files, not one per guide', () => {
   // Vercel Build Parity failed at 14,843 tracked files against a 14,000
   // budget when the guides shipped as 862 Markdown files (2026-12-17).
   const names = fs.readdirSync(path.join(ROOT, 'src', 'content', 'field-guides')).sort();
-  assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'routes.json', 'tool-guides.json']);
+  assert.deepEqual(names, ['SOURCE.json', 'bundle.json', 'routes.json', 'screen-guides.json', 'tool-guides.json']);
 });
 
 test('no guide ships page data past the Next.js threshold', () => {
