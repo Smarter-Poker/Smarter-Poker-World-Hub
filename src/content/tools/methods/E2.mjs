@@ -7,9 +7,9 @@ export default {
   },
   'poker-tax-calculator': {
     method:
-      'Extra Federal Income Tax The Poker Profit Adds On Top Of Other Income, Bracket By Bracket, Plus Self-Employment Tax For Professionals. Figures Are Illustrative And Carry No Verified Tax Year.',
+      'Extra Federal Income Tax Poker Profit Adds On Top Of Other Income, Using Tax Year 2026 Single Filer Brackets. Deductible Losses Are 90% Of Losses, Never More Than Winnings. Professionals Add Self-Employment Tax.',
     notModelled:
-      'State And Local Tax, The Standard Deduction, Filing Status, Credits, The Social Security Wage Base, And The Deduction For Half Of Self-Employment Tax.',
+      'State Tax, The $16,100 Single Filer Standard Deduction, Other Filing Statuses, Credits And The Social Security Wage Base. The Form W-2G Poker Threshold And Self-Employment Figures Are Still To Be Confirmed.',
   },
   'promo-ev-calculator': {
     method:

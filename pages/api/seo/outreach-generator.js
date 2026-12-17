@@ -175,7 +175,7 @@ export const OPENSEARCH_SUGGESTION_INDEX = [
   { title: 'Tournament Payout Structure Calculator', desc: 'Top 10%, 15%, and 20% field prize pool payout table generator', url: 'https://smarter.poker/tools/payout-calculator' },
   { title: 'Live Cash Game Rake vs Time Charge Calculator', desc: 'Compare pot-rake caps vs hourly seat rental in BB/100 drag', url: 'https://smarter.poker/tools/rake-calculator' },
   { title: 'Preflop 3-Bet, Squeeze & 4-Bet Sizing Calculator', desc: 'Solver-approved IP/OOP 3-bet and 4-bet sizing with MDF', url: 'https://smarter.poker/tools/3bet-calculator' },
-  { title: 'US Poker Tax & Form W-2G Calculator', desc: 'IRS $5,000 Form W-2G threshold & Recreational vs Professional session taxes', url: 'https://smarter.poker/tools/poker-tax-calculator' },
+  { title: 'US Poker Tax & Form W-2G Calculator', desc: 'Tax year 2026 brackets, 90% loss deduction rule, Form W-2G check & Recreational vs Professional session taxes', url: 'https://smarter.poker/tools/poker-tax-calculator' },
   { title: 'Tournament Staking & Markup Split Calculator', desc: 'Staking markup breakeven ROI, share costs & post-series payout splits', url: 'https://smarter.poker/tools/staking-calculator' },
   { title: 'Pre-Flop Isolation Raise (ISO) Calculator', desc: 'Optimal 3x + 1x per limper + OOP tax isolation sizing', url: 'https://smarter.poker/tools/iso-calculator' },
   { title: 'Home Game Chip Set & Denomination Breakdown Calculator', desc: 'Optimal chip counts per player for cash games and tournaments', url: 'https://smarter.poker/tools/home-game-kit' },

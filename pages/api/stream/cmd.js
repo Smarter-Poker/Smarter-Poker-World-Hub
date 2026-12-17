@@ -162,7 +162,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!tax',
-    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & IRS Form W-2G Threshold, Illustrative Figures)',
+    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & IRS Form W-2G Check, Tax Year 2026 Single Filer Brackets, 90% Loss Rule)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=tax&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=tax&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/poker-tax-calculator',
@@ -616,7 +616,8 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n >= 0);
     // Shared tax module: tax on the poker profit alone (no other income),
-    // bracket by bracket, on illustrative figures. A typed 0 stays 0.
+    // bracket by bracket, on tax year 2026 single filer brackets with the
+    // 90% loss rule. A typed 0 stays 0.
     const r = estimatePokerTax({
       wins: nums && nums.length >= 1 ? Math.round(nums[0]) : undefined,
       losses: nums && nums.length >= 2 ? Math.round(nums[1]) : undefined,
@@ -626,7 +627,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     });
     return {
       command: '!tax',
-      text: `[Smarter.Poker Tax] $${r.wins.toLocaleString()} Wins / $${r.losses.toLocaleString()} Losses: Net Taxable = $${r.netGamblingProfit.toLocaleString()} (~$${r.federalIncomeTaxOnPoker.toLocaleString()} Est. Fed Income Tax With No Other Income; Illustrative Brackets, Not Tax Advice) | Form W-2G Threshold Used: >$${r.w2gThresholdDollars.toLocaleString()} Net | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
+      text: `[Smarter.Poker Tax] $${r.wins.toLocaleString()} Wins / $${r.losses.toLocaleString()} Losses: Net Taxable = $${r.netGamblingProfit.toLocaleString()} (~$${r.federalIncomeTaxOnPoker.toLocaleString()} Est. Fed Income Tax With No Other Income; Tax Year ${r.taxYear} Single Filer, ${r.lossDeductibleSharePct}% Of Losses Deductible; Not Tax Advice) | Form W-2G Working Figure: >$${r.w2gThresholdDollars.toLocaleString()} Net, Confirm The ${r.taxYear} Poker Threshold With The IRS | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-tax-calculator',
     };
   }

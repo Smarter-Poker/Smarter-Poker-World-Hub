@@ -191,7 +191,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/poker-tax-calculator.md',
     badge: 'IRS Form W-2G & 165d',
     summary:
-      'Estimates US Federal Poker Taxes, IRS $5,000 Form W-2G Tournament Reporting Triggers, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
+      'Estimates Tax Year 2026 US Federal Poker Taxes With The 90% Loss Deduction Rule, Form W-2G Tournament Reporting Checks, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
     formula: 'Deductible Losses = Min(Gross_Winning_Sessions, Gross_Losing_Sessions)',
   },
   {

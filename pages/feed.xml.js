@@ -243,7 +243,7 @@ const TOOL_ITEMS = [
     {
         title: 'US Poker Tax, Form W-2G & Session Deduction Calculator',
         link: `${SITE_URL}/tools/poker-tax-calculator`,
-        description: 'Estimate IRS Form W-2G Tournament Thresholds ($5,000) And Recreational Vs Professional Session Tax Deductions.',
+        description: 'Estimate Tax Year 2026 Federal Poker Tax With The 90% Loss Deduction Rule, Form W-2G Tournament Reporting Checks, And Recreational Vs Professional Session Tax Deductions.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },

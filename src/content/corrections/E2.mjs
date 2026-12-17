@@ -32,4 +32,15 @@ export default [
       'Odds Are Counted By Walking All 2,598,960 Boards And Are Labelled As A Showdown Ceiling (Every Hand Reaches Showdown, Both Hole Cards Play): 9-Handed, Quad 8s Beaten Is At Most 1 In 238,294 Hands And Aces Full Of Tens Beaten 1 In 19,552. One Formula Serves Every Surface, So The Quad 8s Breakeven Is $202,550 At A $1 Drop And $405,100 At $2 With No High Hand. Shares Above 100% Are Scaled Down To 100%.',
     guard: '__tests__/calculator-audit-E2.law.test.mjs',
   },
+  {
+    id: '2026-12-17-poker-tax-2026-figures',
+    date: '2026-12-17',
+    title: 'Poker Tax Calculator Used 2024 Brackets And The Old 100% Loss Deduction',
+    affected: ['/tools/poker-tax-calculator'],
+    whatWasWrong:
+      'The Bracket Table Was The Tax Year 2024 Single Filer Table (10% Up To $11,600, 12% Up To $47,150, 22% Up To $100,525, 24% Up To $191,950, 32% Up To $243,725, 35% Up To $609,350) With No Tax Year Stated. Gambling Losses Were Deducted In Full Up To Winnings, So A Player Who Won $10,000 And Lost $10,000 Showed $0 Of Taxable Gambling Income. The $5,000 Form W-2G Poker Tournament Threshold Was Shown Without Saying It Was Unconfirmed.',
+    whatItSaysNow:
+      'The Calculator Uses Tax Year 2026 Single Filer Brackets From The IRS Inflation Adjustments Release: 10% Up To $12,400, 12% Up To $50,400, 22% Up To $105,700, 24% Up To $201,775, 32% Up To $256,225, 35% Up To $640,600 And 37% Above. The $16,100 Single Filer Standard Deduction Is Stated But Not Applied. For Tax Years Beginning After December 31, 2025 Only 90% Of Gambling Losses Are Deductible And Never More Than Winnings, So Winning $10,000 And Losing $10,000 Leaves $1,000 Taxable. Backup Withholding Is 24% Per The IRS Form W-2G Instructions. The $5,000 Poker Tournament Form W-2G Threshold And The Self-Employment Tax Figures Are Listed As Unverified, And Every Surface Says To Confirm The 2026 Poker Threshold In IRS Publication 1099 Or The Current Form W-2G Instructions Because A $2,000 Minimum Threshold Took Effect For 2026 Payments. The Default Example Moves From $26,000 Net Taxable And $5,930 Of Tax To $28,200 And $6,354. Not Tax Advice.',
+    guard: '__tests__/calculator-audit-E2.law.test.mjs',
+  },
 ];

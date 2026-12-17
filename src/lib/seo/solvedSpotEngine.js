@@ -874,8 +874,9 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const wins = clampNum(q.wins, 0, 100000000, null);
     const losses = clampNum(q.losses, 0, 100000000, null);
     if (wins !== null && losses !== null) {
-      // All arithmetic and every (illustrative, unverified) statutory figure
-      // come from src/lib/poker/tools/poker-tax-calculator.mjs.
+      // All arithmetic and every statutory figure (tax year 2026, single
+      // filer; W-2G threshold unverified) come from
+      // src/lib/poker/tools/poker-tax-calculator.mjs.
       const income = clampNum(q.income, 0, 100000000, null);
       const r = estimatePokerTax({
         wins,
@@ -887,14 +888,14 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       });
       const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
       const w2gText = r.triggersW2G
-        ? `Form W-2G Flagged Above ${usd(r.w2gThresholdDollars)} Tournament Net`
-        : `At Or Below ${usd(r.w2gThresholdDollars)} Form W-2G Threshold`;
+        ? `Form W-2G Flagged Above The ${usd(r.w2gThresholdDollars)} Tournament Net Working Figure`
+        : `At Or Below The ${usd(r.w2gThresholdDollars)} Form W-2G Working Figure`;
       return {
         hasValidatedSpot: true,
         tool: 'poker-tax-calculator',
         statLabel: `POKER TAX ESTIMATE (${r.status.toUpperCase()} FILING)`,
         statValue: `${usd(r.netGamblingProfit)} Net (${r.triggersW2G ? 'W-2G Flagged' : 'No W-2G'})`,
-        summaryText: `IRC Sec 165(d) Tax Summary (${usd(r.wins)} Gross Wins, ${usd(r.losses)} Losses): ${usd(r.netGamblingProfit)} Net Taxable Gambling Income, About ${usd(r.totalEstimatedFederalTax)} Federal Tax Added On Top Of ${usd(r.otherIncome)} Other Income (${w2gText}). Illustrative Figures, Verify Against Current IRS Publications, Not Tax Advice.`,
+        summaryText: `IRC Sec 165(d) Tax Summary (${usd(r.wins)} Gross Wins, ${usd(r.losses)} Losses): ${usd(r.netGamblingProfit)} Net Taxable Gambling Income, About ${usd(r.totalEstimatedFederalTax)} Federal Tax Added On Top Of ${usd(r.otherIncome)} Other Income (${w2gText}). Tax Year ${r.taxYear} Single Filer Brackets, ${r.lossDeductibleSharePct}% Of Losses Deductible And Never More Than Winnings. Confirm The ${r.taxYear} Poker Form W-2G Threshold In The Current IRS Form W-2G Instructions. An Estimate, Not Tax Advice.`,
         normalizedQuery: {
           wins: Math.round(r.wins),
           losses: Math.round(r.losses),

@@ -79,7 +79,7 @@ const FORMAT_PROFILES = {
       { day: 'Day 4: Final Table ICM Vs. Chip Chop Deals', task: 'Compare Exact ICM Chops Against Linear Chip Chops And Trophy Saves.', href: '/tools/chop-calculator', label: 'Open Final Table Chop Tool' },
       { day: 'Day 5: Tournament Payout & Bubble Curve Math', task: 'Analyze Top 10%, Top 15%, And Top 20% Prize Pool Escalation.', href: '/tools/payout-calculator', label: 'Open Payout Calculator' },
       { day: 'Day 6: Staking Markup & Backing Packages', task: 'Calculate Investor Breakeven ROI And Post-Series Payout Splits.', href: '/tools/staking-calculator', label: 'Open Staking Calculator' },
-      { day: 'Day 7: Form W-2G $5,000 Net Score Planning', task: 'Prepare For Automatic Casino W-2G Reporting And Session Deductions.', href: '/tools/poker-tax-calculator', label: 'Open Poker Tax Calculator' },
+      { day: 'Day 7: Form W-2G Net Score Planning', task: 'Prepare For Automatic Casino W-2G Reporting And Session Deductions.', href: '/tools/poker-tax-calculator', label: 'Open Poker Tax Calculator' },
     ],
   },
   'plo': {

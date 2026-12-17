@@ -207,7 +207,7 @@ export const TOOL_OG_CATALOG = {
   },
   'poker-tax-calculator': {
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'Schedule A Session Loss Cap vs Schedule C Pro Filing & $5,000 W-2G Rules',
+    subtitle: '2026 Brackets, 90% Loss Rule, Schedule A vs Schedule C & W-2G Check',
     stat: '2026 Federal & State Gambling Tax Estimator',
   },
   'staking-calculator': {
