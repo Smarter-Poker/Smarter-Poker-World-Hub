@@ -8,6 +8,11 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
+import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
+
+// The last few page errors travel with a host's support report (cleaned and
+// bounded on the device and again on the server).
+const deskErrors=createErrorBuffer();
 import styles from './HomeCommunity.module.css';
 
 async function continuity(game,action='read',payload={}) {
@@ -113,7 +118,7 @@ function Members({row,act}){
       </form>
       {row.pending?.map(m=><p key={m.id}>{m.person} · {m.referrer?'Recommended By '+m.referrer:'No Referral'}</p>)}
       <h3>Report An Issue</h3>
-      <p>Records Your Membership, Time And Topic For Support. Other Members And Hosts Cannot Read Your Report.</p>
+      <p>Records Your Membership, Time, Topic And Basic Device Details (Browser, Alert Permission, Recent Page Errors) For Support. Other Members And Hosts Cannot Read Your Report.</p>
       <form onSubmit={e=>{e.preventDefault();act('help',fields(e.currentTarget));}}>
         <label>Topic<select name="category">{['Joining','Invitations','Seat Reservation','Push Alerts','Streaming','Membership Dispute','Listing Accuracy','Host Conduct'].map(c=><option key={c}>{c}</option>)}</select></label>
         <button>Send To Support</button>
@@ -301,6 +306,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const [planning,plan]=useState(false);
   const locked=useRef(false);
   const seq=useRef(0);
+  useEffect(()=>{
+    const keep=e=>deskErrors.push(e?.error||e?.reason||e?.message);
+    window.addEventListener('error',keep);window.addEventListener('unhandledrejection',keep);
+    return()=>{window.removeEventListener('error',keep);window.removeEventListener('unhandledrejection',keep);};
+  },[]);
   const read=useCallback(async()=>{
     const token=++seq.current;
     if(document.hidden||!navigator.onLine){setRow(null);return;}
@@ -368,6 +378,10 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
       }else{
         await desk(groupId,gameId,action,payload);
         if(action==='commit')setDraft(null);
+        // Device details are added after the report is safely recorded, so a
+        // diagnostics failure never loses the report itself.
+        if(action==='help')collectDiagnostics(window,{errors:deskErrors.list()})
+          .then(d=>supabase.rpc('hg_help_diagnostics',{p_group:groupId,p_topic:payload?.category,p_diag:d})).catch(()=>{});
       }
       form?.reset();
       tell(action==='publish'?'Published To Members':action==='help'?'Report Recorded':'Saved');

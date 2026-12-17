@@ -76,3 +76,17 @@ test('collection reads the device and survives a browser without push', async ()
   assert.equal(broken.pushSubscribed, false);
   assert.equal(broken.appVersion, 'abc');
 });
+
+// 2026-12-17: the server accepted diagnostics, but no screen sent them, so
+// every host report arrived with a topic only. The desk sends them right after
+// the report itself is recorded.
+test('the host desk sends device diagnostics after a support report is recorded', async () => {
+  const { readFileSync } = await import('node:fs');
+  const desk = readFileSync(new URL('../src/components/home-games/GameDesk.jsx', import.meta.url), 'utf8');
+  const record = desk.indexOf('await desk(groupId,gameId,action,payload);');
+  const send = desk.indexOf("supabase.rpc('hg_help_diagnostics',{p_group:groupId,p_topic:payload?.category,p_diag:d})");
+  assert.ok(record > 0 && send > record, 'diagnostics follow the recorded report');
+  assert.match(desk.slice(record, send), /if\(action==='help'\)collectDiagnostics\(window,\{errors:deskErrors\.list\(\)\}\)/);
+  assert.match(desk, /addEventListener\('unhandledrejection',keep\)/);
+  assert.match(desk, /removeEventListener\('error',keep\)/);
+});
