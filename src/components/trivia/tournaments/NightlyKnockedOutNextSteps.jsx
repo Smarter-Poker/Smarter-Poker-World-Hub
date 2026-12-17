@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import NightlyReminderButton from '../NightlyReminderButton';
 import { TriviaGlassAction } from '../console/TriviaConsole';
+import PvpInviteCard from '../pvp/PvpInviteCard';
 
 const PVP_HREF = '/hub/trivia/pvp';
 
@@ -22,9 +23,14 @@ const linkStyle = {
  * paid or settled). Four one-tap next steps, each reusing what already exists:
  * the reminder for the next Nightly (the same /api/trivia/nightly-reminder
  * toggle, aimed at the next event's id from the schedule the page already
- * read), following the bracket, sharing the finish, and a 1v1 right now.
+ * read), following the bracket, sharing the finish, and an invitation into a
+ * 1v1 right now (2026-12-17: a full PvP invitation card with First Match Free
+ * when the account is eligible, shown only while PvP is released).
  */
-export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, onFollowBracket, onShare, onEnterNext = null }) {
+export default function NightlyKnockedOutNextSteps({
+    steps, signedIn, onSignIn, onFollowBracket, onShare, onEnterNext = null,
+    pvpEnabled = false, authState = null, accountKey = null,
+}) {
     if (!steps) return null;
     const nextSlotTitle = steps.next?.slotName ? `Next ${steps.next.slotName}` : 'Next Tournament';
     const nextReminderClock = steps.next?.reminderClockLabel || '7:57 PM CT';
@@ -99,15 +105,14 @@ export default function NightlyKnockedOutNextSteps({ steps, signedIn, onSignIn, 
                         onClick={onShare}
                     />
                 ) : null}
-                <Link
-                    href={PVP_HREF}
-                    prefetch={false}
-                    className="tc-word tc-ink--blue"
-                    data-nightly-play-pvp="true"
-                    style={linkStyle}
-                >
-                    Play A 1v1 Now
-                </Link>
+            </div>
+            <div data-nightly-play-pvp="true">
+                <PvpInviteCard
+                    pvpEnabled={pvpEnabled}
+                    authState={authState || (signedIn ? 'authenticated' : 'signed-out')}
+                    accountKey={accountKey}
+                    surface="nightly"
+                />
             </div>
         </section>
     );

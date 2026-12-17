@@ -60,7 +60,8 @@ test('PvP page detects ?challenge=<code> and wires FriendChallengePanel with sta
     assert.ok(stakeEffectStart > 0);
     const stakeEffect = pvpExperience.slice(stakeEffectStart, stakeEffectStart + 700);
     assert.match(stakeEffect, /Number\(preferredStake\)/);
-    assert.match(stakeEffect, /quote\.stakes\.some\(\(entry\) => entry\.stake === requestedStake && entry\.stake <= quote\.balance\)/);
+    // 2026-12-17: enterable means the balance covers it or it is the server-quoted free first match.
+    assert.match(stakeEffect, /quote\.stakes\.some\(\(entry\) => entry\.stake === requestedStake && pvpStakeEnterable\(quote, entry\.stake\)\)/);
     assert.match(pvpExperience, /rulesVersion: quote\.rulesVersion/);
 });
 

@@ -60,7 +60,19 @@ export function isAuthoritativePvpQuote(value) {
 
 export function defaultPvpStake(quote) {
     if (!isAuthoritativePvpQuote(quote)) return null;
+    const free = quote.firstMatchFree?.eligible === true ? quote.firstMatchFree.stake : null;
+    if (free && quote.stakes.some((entry) => entry.stake === free)) return free;
     return (quote.stakes.find((entry) => entry.stake <= quote.balance) || quote.stakes[0]).stake;
+}
+
+/**
+ * First Match Free (2026-12-17): a stake is enterable when the balance covers
+ * it, or when it is the server-quoted free first match for this account.
+ */
+export function pvpStakeEnterable(quote, stake) {
+    if (!Number.isInteger(stake) || stake <= 0) return false;
+    if (Number.isFinite(Number(quote?.balance)) && stake <= Number(quote.balance)) return true;
+    return quote?.firstMatchFree?.eligible === true && quote.firstMatchFree.stake === stake;
 }
 
 /**
@@ -85,9 +97,9 @@ export function createPvpQuoteAuthority() {
     });
 }
 
-export function pvpStakeKeyboardTarget(stakes, balance, currentStake, key) {
+export function pvpStakeKeyboardTarget(stakes, balance, currentStake, key, freeStake = null) {
     const affordable = (Array.isArray(stakes) ? stakes : [])
-        .filter((entry) => isIntegerAtLeast(entry?.stake, 1) && entry.stake <= balance);
+        .filter((entry) => isIntegerAtLeast(entry?.stake, 1) && (entry.stake <= balance || entry.stake === freeStake));
     if (affordable.length === 0) return null;
 
     const currentIndex = affordable.findIndex((entry) => entry.stake === currentStake);
