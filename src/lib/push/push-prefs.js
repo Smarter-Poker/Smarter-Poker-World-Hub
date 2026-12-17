@@ -68,6 +68,10 @@ export const PUSH_TYPES = [
     // default-on toggle so muting invites never mutes the start reminders of an
     // event a player DID enter (those stay on tournament_starting).
     { key: 'nightly_invites', group: 'Poker and Clubs', label: 'Nightly Invites', desc: 'Tonight\'s Nightly Trivia invite at noon and 30 minutes before it starts' },
+    // Trivia 1v1 challenges (registered 2026-12-17): a player challenges you,
+    // or accepts your challenge and starts your clock. Its own key so the
+    // toggle names it (an unregistered type would be ungated and unmutable).
+    { key: 'trivia_challenges', group: 'Poker and Clubs', label: 'Trivia Challenges', desc: 'A player challenges you to a Trivia 1v1, or accepts your challenge' },
     { key: 'late_reg_closing', group: 'Poker and Clubs', label: 'Late Reg Closing', desc: 'Last call to register' },
     { key: 'venue_alert', group: 'Poker and Clubs', label: 'Venue Alerts', desc: 'Games near you and rooms you follow' },
     // Personal Assistant (registered 2026-11-25). Both are explicit keys so the
@@ -328,6 +332,15 @@ const EVENT_ALIASES = {
     // dispatcher also skips anyone whose push_type_prefs.nightly_invites is
     // false before it enqueues.
     trivia_nightly_invite: 'nightly_invites',
+
+    // ── TRIVIA 1v1 CHALLENGES (added 2026-12-17) ───────────────────────────
+    //
+    // Sent by src/lib/trivia/challengeNotifications.mjs when a targeted
+    // challenge or rematch invite is created and when a challenge is accepted.
+    // Not urgent: an absent challenger is refunded if they never play
+    // (no-contest rule), so quiet hours and the daily cap apply.
+    trivia_challenge_received: 'trivia_challenges',
+    trivia_challenge_accepted: 'trivia_challenges',
 
     // Club Arena & rewards production event aliases so every notification row
     // maps to a real preference key for per-type mute / push gating.
