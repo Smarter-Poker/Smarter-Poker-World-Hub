@@ -81,13 +81,15 @@ async function handler(req, res) {
       const result = await adm.rpc('hg_desk_ops');
       if (result.error) throw result.error;
       const quality=await adm.rpc('hg_read_quality');
+      // Player Journey over the requested window (?days=, 1 to 365). Counts only.
+      const journey=await adm.rpc('hg_journey_ops',{p_days:days});
       let timer;
       const streams=await Promise.race([
         streamMetrics().catch(()=>null),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
       ]).finally(()=>clearTimeout(timer));
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...streams} });
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...streams,journey:journey.error?null:journey.data} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

@@ -111,6 +111,19 @@ export async function loadPromoChips(sb, day, retry = {}) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+/**
+ * Home Games (hg_daily_summary, 2026-12-17): new groups, games run, seats
+ * filled, alerts sent and failed, open support reports and open Home Games
+ * operational alerts for the Central day. A card only (see homeGames.mjs). A
+ * failure never stops the digest; the card then says it could not be read.
+ */
+export async function loadHomeGames(sb, day, retry = {}) {
+    try {
+        const { data, error } = await rpcWithRetry(sb, 'hg_daily_summary', { p_day: day }, retry);
+        return error ? { day, error: error.message } : (data || { day, error: 'Report unavailable' });
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
 export async function loadDailyResults(sb, day, retry = {}) {
     try {
         const { data, error } = await rpcWithRetry(sb, 'fn_sp_digest_daily_results', { p_day: day }, retry);
@@ -1107,6 +1120,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     const promoChips = await loadPromoChips(sb, day, withBudget);
     const rakebackInvoices = await loadRakebackInvoices(sb, day, withBudget);
     const trivia = await loadTrivia(sb, day, withBudget);
+    const homeGames = await loadHomeGames(sb, day, withBudget);
     if (digest && playerTotals) digest.player_totals = playerTotals;
     if (digest) digest.promo_chips = promoChips;
     if (digest) digest.spins_spend = spinsSpend;
@@ -1115,6 +1129,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest) digest.house_figures = houseFigures;
     if (digest) digest.daily_results = dailyResults;
     if (digest) digest.trivia = trivia;
+    if (digest) digest.home_games = homeGames;
     // Promo rule violations (Dan 2026-11-14): the database refuses them, so one
     // here means a guard was bypassed; it leads the email, not the card.
     if (digest && promoChips && !promoChips.error && Number(promoChips.violation_count) > 0) {
