@@ -266,32 +266,41 @@ async function playPvp(page, crashes) {
         await root.locator('.trivia-pvp-history-list > li').first().getByText('Vs ' + priorName, { exact: true }).waitFor({ state: 'attached' });
         pass('Restored result and latest history entry share a non-placeholder name');
     }
-    // A prior settled match or expired search survives signing out.
-    // Return to the quote without accepting a rematch or duplicating a join.
-    if (['result', 'search_ended'].includes(report.initialState)) {
-        const label = report.initialState === 'result' ? 'Play Again' : 'New Search';
-        await root.getByRole('button', { name: label, exact: true }).click();
-    }
-    await page.locator('[data-pvp-state="idle"]').waitFor({ timeout: 15_000 });
-    const join = page.getByRole('button', { name: /^Join For / });
-    await join.first().waitFor({ timeout: 45_000 });
-    await shot(page, 'pvp-idle-390');
-    await noOverflow(page);
-    const stakes = page.locator('.trivia-pvp-stake');
-    assert.equal(await stakes.first().getAttribute('aria-checked'), 'true', 'Expected default first stake');
-    assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
-    assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
-    report.joinLabel = await join.first().innerText();
-    const format = process.env.TRIVIA_RUNBACK || 'none';
+    const requested = process.env.TRIVIA_RUNBACK || 'none';
+    const restore = requested.startsWith('restored_');
+    const format = requested.replace(/^restored_/, '');
     const limits = { none:0, rematch:1, best_of_three:3, best_of_five:5, sudden_death:1 };
     assert(Object.hasOwn(limits,format));
-    assert.match(report.joinLabel, /^Join For 10$/i);
-    await join.first().click();
-    pass('Joined a 1v1 through the real button');
-    const receipts = new Set();
     let prior = null;
+    if (restore) {
+        assert.equal(report.initialState,'result');
+        assert(limits[format]);
+        await page.locator('[data-pvp-runback="available"]').waitFor();
+        prior = (await root.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
+    } else {
+        // A prior settled match or expired search survives signing out.
+        // Return to the quote without accepting a rematch or duplicating a join.
+        if (['result', 'search_ended'].includes(report.initialState)) {
+            const label = report.initialState === 'result' ? 'Play Again' : 'New Search';
+            await root.getByRole('button', { name: label, exact: true }).click();
+        }
+        await page.locator('[data-pvp-state="idle"]').waitFor({ timeout: 15_000 });
+        const join = page.getByRole('button', { name: /^Join For / });
+        await join.first().waitFor({ timeout: 45_000 });
+        await shot(page, 'pvp-idle-390');
+        await noOverflow(page);
+        const stakes = page.locator('.trivia-pvp-stake');
+        assert.equal(await stakes.first().getAttribute('aria-checked'), 'true', 'Expected default first stake');
+        assert.equal(await stakes.first().getAttribute('data-affordable'), 'true', 'Test identity cannot afford entry');
+        assert(await join.first().isEnabled(), 'Server quote unavailable for entry');
+        report.joinLabel = await join.first().innerText();
+        assert.match(report.joinLabel, /^Join For 10$/i);
+        await join.first().click();
+        pass('Joined a 1v1 through the real button');
+    }
+    const receipts = new Set();
     report.games = [];
-    for (let game=0;game<=limits[format];game++) {
+    for (let game=restore?1:0;game<=limits[format];game++) {
         if (game) {
             const panel = page.locator('[data-pvp-runback]:not([data-pvp-runback="loading"])');
             await panel.waitFor();
@@ -303,7 +312,14 @@ async function playPvp(page, crashes) {
             await noOverflow(page);
             await confirm.scrollIntoViewIfNeeded();
             await shot(page,'pvp-confirm-'+game);
+            const response = page.waitForResponse(res => res.url().endsWith('/api/trivia/pvp/runback') && res.request().method()==='POST');
             await confirm.click();
+            const reply = await response;
+            const dto = await reply.json();
+            assert.equal(reply.status(),200,'Entry returned '+reply.status()+' '+String(dto.error || ''));
+            assert.equal(dto.runback?.format,format);
+            assert.equal(dto.runback?.opponentName,prior);
+            assert.equal(dto.runback?.gameNumber,game);
             await page.locator('[data-pvp-state="playing"]').waitFor({timeout:60000});
         }
         const deadline = Date.now() + 8 * 60_000;
@@ -337,7 +353,7 @@ async function playPvp(page, crashes) {
         pass('A full 1v1 was played by tapping and reached a settled result', { answered });
     }
     if (limits[format]) {
-        assert(report.games.length >= 1+Math.ceil(limits[format]/2));
+        assert(report.games.length >= (restore?0:1)+Math.ceil(limits[format]/2));
         await page.locator('[data-pvp-runback="complete"]').getByText(/Complete$/i).first().waitFor();
     }
 }

@@ -159,7 +159,10 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                     console.warn('[trivia pvp] elo update threw:', dto.match.id, eloError?.message || eloError);
                 }
             }
-            if (action === 'join' || action === 'cancel' || dto?.state === 'result' || dto?.state === 'dealing' || dto?.state === 'settling') {
+            // Restoring a result listens on the same user channel. Echoing that
+            // read recursively restores the same result and races confirmation.
+            if (action === 'join' || action === 'cancel'
+                || (action !== 'resume' && dto?.state === 'result')) {
                 const broadcastEntries = [];
                 const entityId = dto?.match?.id || dto?.ticket?.id || user.id;
                 const safePayload = {

@@ -1663,6 +1663,12 @@
       "sha256": "5e3e8923fadb0dbb4c2288f2a997cda9524b2e5dd1e6d4cf494271acd450bc56",
       "installedVersion": "20261217020415",
       "installedName": "trivia_revision_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql",
+      "sha256": "c175af3534371a0be8a221cdfff0e090410a456afd75e40eb2c4c19c18518db9",
+      "installedVersion": "20261217031121",
+      "installedName": "trivia_runback_transaction_budget"
     }
   ]
 }
