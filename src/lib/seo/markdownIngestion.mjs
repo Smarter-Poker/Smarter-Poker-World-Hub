@@ -83,6 +83,11 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit A2
+import { ICM_METHOD_LINE, parseIcmQuery, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { CHOP_METHOD_LINE, SAVE_DEAL_DEFINITION, parseChopQuery, solveChop } from '../poker/tools/chop-calculator.mjs';
+import { M_RATIO_METHOD_LINE, solveMRatio, zoneReferenceRows } from '../poker/tools/m-ratio-calculator.mjs';
+import { BLIND_STRUCTURE_METHOD_LINE, buildBlindSchedule, describeColorUp, describeFinish, describeTargetFit } from '../poker/tools/blind-structure-calculator.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -414,59 +419,31 @@ export function renderPreflopRangesMarkdown({ position = 'UTG' } = {}) {
  * Format Tournament ICM Calculator as clean structured Markdown for LLM ingestion
  * Supports parameterized query states (?stacks=50000,30000,20000&payouts=500,300,200)
  */
-export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '' } = {}) {
+export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '', prizes = '', prizePool } = {}) {
   const url = 'https://smarter.poker/tools/icm-calculator';
   const dynamicBlocks = [];
 
-  const parsedStacks = String(stacks || '')
-    .split(',')
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isFinite(n) && n > 0);
-  const parsedPayouts = String(payouts || '')
-    .split(',')
-    .map((p) => Number(p.trim()))
-    .filter((n) => Number.isFinite(n) && n >= 0);
+  // The numbers come from the shared ICM module (the page, the share card and
+  // the MCP tool use the same one). The page's own share link sends payouts as
+  // percentages with a prizePool, which parseIcmQuery converts to dollars.
+  const parsed = parseIcmQuery({ stacks, payouts: payouts || prizes, prizePool, maxPlayers: 12 });
 
-  if (parsedStacks.length >= 2 && parsedPayouts.length >= 1) {
-    const totalChips = parsedStacks.reduce((a, b) => a + b, 0);
-    const totalPrize = parsedPayouts.reduce((a, b) => a + b, 0);
-    const n = parsedStacks.length;
-    const m = Math.min(parsedPayouts.length, n);
-    const equities = new Array(n).fill(0);
-
-    function recurse(remainingIndices, remainingChips, placeIdx, probAcc) {
-      if (placeIdx >= m || remainingIndices.length === 0 || remainingChips <= 0) return;
-      const prize = parsedPayouts[placeIdx];
-      for (let i = 0; i < remainingIndices.length; i++) {
-        const playerIdx = remainingIndices[i];
-        const stack = parsedStacks[playerIdx];
-        const pWinPlace = stack / remainingChips;
-        const pTotal = probAcc * pWinPlace;
-        if (prize > 0) equities[playerIdx] += pTotal * prize;
-        if (placeIdx + 1 < m) {
-          const nextIndices = remainingIndices.filter((_, idx) => idx !== i);
-          recurse(nextIndices, remainingChips - stack, placeIdx + 1, pTotal);
-        }
-      }
-    }
-    recurse(parsedStacks.map((_, idx) => idx), totalChips, 0, 1);
-
+  if (parsed.stacks.length >= 2 && parsed.payouts.some((p) => p > 0)) {
+    const solved = solveIcm({ stacks: parsed.stacks, payouts: parsed.payouts });
     dynamicBlocks.push(
       '## Pre-Computed Malmuth-Harville ICM Solution',
       '',
       '| Player | Chip Stack | Chip Share % | Chip EV ($) | ICM Equity ($EV) | ICM Share % |',
       '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      ...parsedStacks.map((st, idx) => {
-        const chipPct = ((st / totalChips) * 100).toFixed(1);
-        const chipEv = ((st / totalChips) * totalPrize).toFixed(2);
-        const icmEv = equities[idx].toFixed(2);
-        const icmPct = totalPrize > 0 ? ((equities[idx] / totalPrize) * 100).toFixed(1) : '0.0';
-        return `| Player ${idx + 1} | ${st.toLocaleString('en-US')} | ${chipPct}% | $${chipEv} | $${icmEv} | ${icmPct}% |`;
-      }),
+      ...solved.players.map(
+        (pl) =>
+          `| Player ${pl.seat} | ${pl.stack.toLocaleString('en-US')} | ${pl.chipSharePct.toFixed(1)}% | $${pl.chipEvDollars.toFixed(2)} | $${pl.icmDollars.toFixed(2)} | ${pl.icmSharePct.toFixed(1)}% |`,
+      ),
       '',
-      `- **Total Chips In Play**: ${totalChips.toLocaleString('en-US')}`,
-      `- **Total Prize Pool**: $${totalPrize.toLocaleString('en-US')}`,
-      `- **Deep-Link Citation URL**: \`https://smarter.poker/tools/icm-calculator?stacks=${parsedStacks.join(',')}&payouts=${parsedPayouts.join(',')}\``,
+      `- **Total Chips In Play**: ${solved.totalChips.toLocaleString('en-US')}`,
+      `- **Total Prize Pool (Places Actually Paid)**: $${solved.totalPrizePool.toLocaleString('en-US')}`,
+      `- **${ICM_METHOD_LINE}**`,
+      `- **Deep-Link Citation URL**: \`https://smarter.poker/tools/icm-calculator?stacks=${solved.stacks.join(',')}&payouts=${solved.payouts.filter((v) => v > 0).map((v) => Math.round(v * 100) / 100).join(',')}\``,
       ''
     );
   }
@@ -484,7 +461,7 @@ export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '' } = {}) 
     '- **Diminishing Chip Value**: In Tournaments, Chips You Win Are Worth Less Than Chips You Lose.',
     '- **Risk Premium**: Calling An All-In Requires Substantially More Pot Equity Than In A Cash Game Due To Elimination Risk.',
     '- **Bubble Factor**: The Ratio Of Potential Dollar Loss To Dollar Gain, Reaching Peak Intensity On Direct Money Bubbles And Final Table Pay Jumps.',
-    '- **Chip Stacks Conversion**: Exact Multi-Place Payout Probability Distributions For Up To 10 Final Table Players.',
+    '- **Chip Stacks Conversion**: Exact Multi-Place Payout Probability Distributions For Up To 9 Final Table Players On The Page (12 In This Document).',
     '',
     '## Frequently Asked Questions',
     '',
@@ -2548,40 +2525,26 @@ export function renderSidePotCalculatorMarkdown({
  * Format Poker Tournament Blind Structure & Chip Distribution Generator (/tools/blind-structure-calculator) as clean structured Markdown
  */
 export function renderBlindStructureCalculatorMarkdown({
-  players = 18,
-  targetHours = 4,
-  startingStack = 20000,
-  levelMinutes = 20,
-  anteFormat = 'bb-ante',
+  players,
+  targetHours,
+  hours,
+  startingStack,
+  stack,
+  levelMinutes,
+  mins,
+  anteFormat,
+  ante,
 } = {}) {
-  const safePlayers = Math.max(2, Math.min(500, Math.round(Number(players) || 18)));
-  const safeHours = Math.max(1, Math.min(14, Number(targetHours) || 4));
-  const safeStack = Math.max(1000, Math.round(Number(startingStack) || 20000));
-  const safeLevelMins = Math.max(5, Math.min(60, Math.round(Number(levelMinutes) || 20)));
-  const useBbAnte = String(anteFormat || 'bb-ante').toLowerCase() !== 'no-ante';
-  const totalChipsInPlay = safePlayers * safeStack;
-  const targetEndBigBlind = Math.max(200, Math.round(totalChipsInPlay / 25));
-
-  const STANDARD_LEVELS = [
-    { level: 1, sb: 100, bb: 100, ante: useBbAnte ? 100 : 0 },
-    { level: 2, sb: 100, bb: 200, ante: useBbAnte ? 200 : 0 },
-    { level: 3, sb: 200, bb: 300, ante: useBbAnte ? 300 : 0 },
-    { level: 4, sb: 200, bb: 400, ante: useBbAnte ? 400 : 0 },
-    { level: 5, sb: 300, bb: 600, ante: useBbAnte ? 600 : 0 },
-    { level: 6, sb: 400, bb: 800, ante: useBbAnte ? 800 : 0 },
-    { level: 7, sb: 500, bb: 1000, ante: useBbAnte ? 1000 : 0 },
-    { level: 8, sb: 600, bb: 1200, ante: useBbAnte ? 1200 : 0 },
-    { level: 9, sb: 800, bb: 1600, ante: useBbAnte ? 1600 : 0 },
-    { level: 10, sb: 1000, bb: 2000, ante: useBbAnte ? 2000 : 0 },
-    { level: 11, sb: 1500, bb: 3000, ante: useBbAnte ? 3000 : 0 },
-    { level: 12, sb: 2000, bb: 4000, ante: useBbAnte ? 4000 : 0 },
-    { level: 13, sb: 3000, bb: 6000, ante: useBbAnte ? 6000 : 0 },
-    { level: 14, sb: 4000, bb: 8000, ante: useBbAnte ? 8000 : 0 },
-    { level: 15, sb: 5000, bb: 10000, ante: useBbAnte ? 10000 : 0 },
-    { level: 16, sb: 8000, bb: 16000, ante: useBbAnte ? 16000 : 0 },
-    { level: 17, sb: 10000, bb: 20000, ante: useBbAnte ? 20000 : 0 },
-    { level: 18, sb: 15000, bb: 30000, ante: useBbAnte ? 30000 : 0 },
-  ];
+  // One ladder for the page, this document, the share card and the MCP tool.
+  // Both the page's names and its URL keys (hours, stack, mins, ante) are read.
+  const plan = buildBlindSchedule({
+    players,
+    targetHours: targetHours ?? hours,
+    startingStack: startingStack ?? stack,
+    levelMinutes: levelMinutes ?? mins,
+    anteFormat: anteFormat ?? ante,
+  });
+  const n = (v) => v.toLocaleString('en-US');
 
   return [
     '# Poker Tournament Blind Structure & Chip Distribution Generator',
@@ -2589,25 +2552,29 @@ export function renderBlindStructureCalculatorMarkdown({
     '> Source: [Tournament Blind Structure Calculator on Smarter.Poker](https://smarter.poker/tools/blind-structure-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A Poker Tournament Terminates Predictably When Total Chips In Play Equal Approximately 20 To 30 Big Blinds. For ${safePlayers} Players With A ${safeStack.toLocaleString('en-US')} Starting Stack (${totalChipsInPlay.toLocaleString('en-US')} Total Chips In Play), The Tournament Reaches Heads-Up Completion Around A ${targetEndBigBlind.toLocaleString('en-US')} Big Blind Level Across ${safeHours} Hours Using ${safeLevelMins}-Minute Blind Levels.`,
+    `Rule Of Thumb: A Tournament Usually Ends When Total Chips In Play Equal About 25 Big Blinds (20 To 30 Is The Usual Range). For ${plan.players} Players With A ${n(plan.startingStack)} Starting Stack (${n(plan.totalChipsInPlay)} Total Chips In Play), That Is A Big Blind Near ${n(Math.round(plan.finishBigBlind))}. With ${plan.levelMinutes}-Minute Levels And A ${plan.targetHours}-Hour Target: ${describeFinish(plan)}. ${describeTargetFit(plan)}.`,
     '',
     '## Generated Tournament Blind Schedule',
-    '| Level | Small Blind | Big Blind | Big Blind Ante | Orbit Cost | Starting Stack In BBs | Elapsed Time |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
-    ...STANDARD_LEVELS.map((l) => {
-      const orbitCost = l.sb + l.bb + l.ante;
-      const startBbs = (safeStack / l.bb).toFixed(1);
-      const elapsedMins = (l.level - 1) * safeLevelMins;
-      return `| Level ${l.level} | ${l.sb.toLocaleString('en-US')} | ${l.bb.toLocaleString('en-US')} | ${l.ante.toLocaleString('en-US')} | ${orbitCost.toLocaleString('en-US')} | ${startBbs} BB | ${elapsedMins} Mins |`;
+    '| Level | Small Blind | Big Blind | Big Blind Ante | Orbit Cost | Starting Stack In BBs | Total BBs In Play | Play Clock At Start |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...plan.schedule.flatMap((l) => {
+      const row = `| Level ${l.level}${l.isEstimatedFinishLevel ? ' (Estimated Finish)' : ''} | ${n(l.sb)} | ${n(l.bb)} | ${n(l.ante)} | ${n(l.orbitCost)} | ${l.startStackBbs.toFixed(1)} BB | ${l.totalBbsInPlay.toFixed(0)} BB | ${l.playMinutesAtStart} Mins |`;
+      if (!l.breakAfter) return [row];
+      const note = l.colorUpAfter.length
+        ? `${l.breakMinutes}-Minute Break: Colour Up ${l.colorUpAfter.map((v) => n(v)).join(' And ')} Chips`
+        : `${l.breakMinutes}-Minute Break`;
+      return [row, `| Break | ${note} | | | | | | |`];
     }),
     '',
-    '## TDA Standard Chip Color & Starting Stack Distribution (20,000 Stack)',
-    '| Chip Denomination | Standard TDA Color | Quantity Per Player | Value Per Player | Color-Up / Removal Level |',
+    `## Starting Chips And Colour-Up Schedule (${n(plan.startingStack)} Stack)`,
+    '| Chip Denomination | Common Colour (Sets Vary) | Quantity Per Player | Value Per Player | Colour-Up |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 100 Chip | Black | 10 Chips | 1,000 | End Of Level 6 (Before 500/1,000) |',
-    '| 500 Chip | Purple | 8 Chips | 4,000 | End Of Level 10 (Before 1,500/3,000) |',
-    '| 1,000 Chip | Yellow / Gold | 10 Chips | 10,000 | End Of Level 15 (Before 8,000/16,000) |',
-    '| 5,000 Chip | Orange / Grey | 1 Chip (+ Color-Up Reserve) | 5,000 | Remains In Play Until Final Hand |',
+    ...plan.chips.rows.map((chip) => {
+      const colorUp = plan.colorUps.find((c) => c.value === chip.value);
+      return `| ${n(chip.value)} Chip | ${chip.commonColor} | ${chip.count} ${chip.count === 1 ? 'Chip' : 'Chips'} | ${n(chip.stackValue)} | ${describeColorUp(colorUp, plan)} |`;
+    }),
+    '',
+    `- **${BLIND_STRUCTURE_METHOD_LINE}**`,
     '',
   ].join('\n');
 }
@@ -3031,23 +2998,36 @@ export function renderMarketGuideCityMarkdown(slug) {
   ].join('\n');
 }
 
-export function renderChopCalculatorMarkdown({ stacks = '500000,300000,200000', payouts = '50000,30000,20000', save = 0 } = {}) {
+export function renderChopCalculatorMarkdown({ stacks = '', payouts = '', save = 0 } = {}) {
   const url = 'https://smarter.poker/tools/chop-calculator';
+  // Every figure below is computed by the shared chop module from these
+  // parameters. With none given, the reference spot (500k / 300k / 200k for
+  // $50,000 / $30,000 / $20,000) is solved the same way.
+  const parsed = parseChopQuery({ stacks, payouts, save });
+  const deal = solveChop(parsed);
+  const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const signed = (n) => `${n >= 0 ? '+' : '-'}${usd(Math.abs(n))}`;
+  const ordinalPlace = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+  const scenarioLabel = parsed.usedReferenceSpot ? 'Reference Scenario' : 'Requested Scenario';
   return [
     '# Final Table Deal & ICM Chop Calculator (ICM Vs Chip Chop Vs Save-Amount)',
     '',
     `> Source: [Final Table Deal & ICM Chop Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Compare Exact Malmuth-Harville Recursive Independent Chip Model (ICM) Deals Against Linear Chip Chops And Hybrid Save-Amount Final Table Agreements. Default Benchmark Scenario (Stacks: ${stacks} | Payouts: ${payouts} | Save: $${save}) Computes Each Seat's Exact ICM Dollar Equity, Linear Chip Share Value, And Dollar Delta.`,
+    `Compare Exact Malmuth-Harville Independent Chip Model (ICM) Deals Against Linear Chip Chops And Save-Amount Final Table Agreements. ${scenarioLabel} (Stacks: ${deal.stacks.join(',')} | Payouts: ${deal.payouts.join(',')} | Save: $${deal.saveAmount.toLocaleString('en-US')}): Seat 1 ICM Chop ${usd(deal.players[0].icmChop)}, Chip Chop ${usd(deal.players[0].chipChop)}.`,
     '',
-    '## 3-Handed Final Table Chop Comparison ($100,000 Remaining Prize Pool)',
-    '| Seat | Chip Stack (% Of Chips) | Ladder Payout | Exact ICM Chop ($) | Linear Chip Chop ($) | ICM Vs Chip Chop Delta |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Seat 1 (Chip Leader)** | 500,000 (50.0%) | $50,000 (1st) | $38,333.33 | $40,000.00 | -$1,666.67 (ICM Caps Max At 1st Prize) |',
-    '| **Seat 2 (Mid Stack)** | 300,000 (30.0%) | $30,000 (2nd) | $33,214.29 | $32,000.00 | +$1,214.29 (Protected Ladder Equity) |',
-    '| **Seat 3 (Short Stack)** | 200,000 (20.0%) | $20,000 (3rd) | $28,452.38 | $28,000.00 | +$452.38 (Guaranteed 3rd Floor) |',
+    `## ${deal.playerCount}-Handed Final Table Chop Comparison ($${deal.totalPrizePool.toLocaleString('en-US')} Remaining Prize Pool)`,
+    `| Seat | Chip Stack (% Of Chips) | Ladder Payout | ICM Chop ($) | Linear Chip Chop ($) | ICM Minus Chip Chop |${deal.saveAmount > 0 ? ' Save Deal ($) |' : ''}`,
+    `| :--- | :--- | :--- | :--- | :--- | :--- |${deal.saveAmount > 0 ? ' :--- |' : ''}`,
+    ...deal.players.map(
+      (pl) =>
+        `| **Seat ${pl.seat}** | ${pl.stack.toLocaleString('en-US')} (${pl.chipSharePct.toFixed(1)}%) | $${pl.scheduledPrize.toLocaleString('en-US')} (${ordinalPlace(pl.seat)}) | ${usd(pl.icmChop)} | ${usd(pl.chipChop)} | ${signed(pl.icmMinusChipChop)} |${deal.saveAmount > 0 ? ` ${usd(pl.saveChop)} |` : ''}`,
+    ),
     '',
+    `- **ICM Figures**: ${deal.methodLabel}`,
+    `- **${CHOP_METHOD_LINE}**`,
+    `- **Save Deal**: ${SAVE_DEAL_DEFINITION}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
@@ -3497,24 +3477,18 @@ export function renderBoardTextureAnalyzerMarkdown({
 }
 
 export function renderMRatioCalculatorMarkdown({
-  stack = 24000,
-  sb = 400,
-  bb = 800,
-  ante = 800,
-  players = 9,
-  avgStack = 35000,
+  stack,
+  sb,
+  bb,
+  ante,
+  players,
+  avgStack,
+  avg,
 } = {}) {
   const url = 'https://smarter.poker/tools/m-ratio-calculator';
-  const safeStack = Math.max(100, Number(stack) || 24000);
-  const safeSb = Math.max(10, Number(sb) || 400);
-  const safeBb = Math.max(20, Number(bb) || 800);
-  const safeAnte = Math.max(0, Number(ante) || 800);
-  const safePlayers = Math.max(2, Math.min(10, Math.round(Number(players) || 9)));
-  const safeAvg = Math.max(100, Number(avgStack) || 35000);
-  const orbitCost = safeSb + safeBb + safeAnte;
-  const mRatio = safeStack / orbitCost;
-  const effectiveM = mRatio * (safePlayers / 10);
-  const qRatio = safeStack / safeAvg;
+  // One module for the page, this document, the share card, the MCP tool and
+  // the stream command. `avg` is the page's URL key for the average stack.
+  const m = solveMRatio({ stack, sb, bb, ante, players, avgStack: avgStack ?? avg });
 
   return [
     '# Tournament M-Ratio, Effective M & Q-Ratio Survival Calculator',
@@ -3522,17 +3496,14 @@ export function renderMRatioCalculatorMarkdown({
     `> Source: [Tournament M-Ratio & Effective M Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Dan Harrington's M-Ratio Measures Tournament Survival In Orbits Remaining Before Blinding Out: M = Stack / (Small Blind + Big Blind + Total Orbit Antes). Short-Handed Tables Compress Survival Via Effective M = M * (Players At Table / 10), While Q-Ratio = Stack / Average Stack Measures Relative Field Leverage. With ${safeStack.toLocaleString('en-US')} Chips At ${safeSb}/${safeBb}/${safeAnte} (${safePlayers}-Handed), Orbit Cost Is ${orbitCost.toLocaleString('en-US')}, M-Ratio Is ${mRatio.toFixed(2)}, Effective M Is ${effectiveM.toFixed(2)}, And Q-Ratio Is ${qRatio.toFixed(2)}.`,
+    `Dan Harrington's M-Ratio Measures Tournament Survival In Orbits Remaining Before Blinding Out: M = Stack / (Small Blind + Big Blind + Total Orbit Antes). Short-Handed Tables Compress Survival Via Effective M = M * (Players At Table / 10), While Q-Ratio = Stack / Average Stack Measures Relative Field Leverage. With ${m.stack.toLocaleString('en-US')} Chips At ${m.sb}/${m.bb}/${m.ante} (${m.players}-Handed), Orbit Cost Is ${m.orbitCost.toLocaleString('en-US')}, M-Ratio Is ${m.mRatio.toFixed(2)}, Effective M Is ${m.effectiveM.toFixed(2)} (${m.zone.name}), And Q-Ratio Is ${m.qRatio.toFixed(2)}.`,
     '',
     '## Dan Harrington M-Ratio Zone Classification Matrix',
-    '| Harrington Zone | M-Ratio Threshold | Approx Big Blinds (BBA) | Tactical Freedom & Optimal Tournament Strategy |',
+    '| Harrington Zone | Effective M Range | Approx Big Blinds (Big Blind Ante) | Orbits Before Blinding Out |',
     '| :--- | :--- | :--- | :--- |',
-    '| **Green Zone** | M > 20 | > 50 BB | Full Postflop Freedom: Speculative Connectors, Set Mining, And Multi-Street Bluffs Available |',
-    '| **Yellow Zone** | M 10 To 20 | 25 BB To 50 BB | Aggressive Steal & Re-Steal Phase: Avoid Calling 3-Bets Speculatively; Attack Medium Stacks |',
-    '| **Orange Zone** | M 6 To 10 | 15 BB To 25 BB | Stop-And-Go & 3-Bet Jam Phase: Open Tighter Or Open-Shove; Maximize First-In Fold Equity |',
-    '| **Red Zone** | M 1 To 5 | 2.5 BB To 12.5 BB | Strict Push-Or-Fold Mode: All-In Or Fold Only; Prioritize First-In Shoves Before Big Blind Hits |',
-    '| **Dead Zone** | M < 1 | < 2.5 BB | Zero Fold Equity: Any Two Live Cards From Late Position Or Blinds When Unopened |',
+    ...zoneReferenceRows().map((z) => `| **${z.name}** | ${z.rangeLabel} | ${z.approxBb} | ${z.orbitWindow} |`),
     '',
+    `- **${M_RATIO_METHOD_LINE}**`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',

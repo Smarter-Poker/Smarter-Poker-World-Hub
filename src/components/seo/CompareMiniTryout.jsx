@@ -927,7 +927,7 @@ function PkoMiniTryout() {
             Zero-Login Interactive PKO Bounty Calculator
           </div>
           <h2 id="try-pko-heading" style={{ fontSize: 22, color: '#f8fafc', margin: 0 }}>
-            Compute Exact Bounty Chip Value &amp; Equity Discount Live
+            Estimate Bounty Chip Value &amp; Equity Discount Live
           </h2>
         </div>
         <button
@@ -1039,7 +1039,7 @@ function PkoMiniTryout() {
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Bounty Chip Value</div>
+            <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Bounty Chip Value (Chip EV Estimate)</div>
             <div style={{ fontSize: 15, fontWeight: 800, color: '#00D4FF' }}>
               +{result.bountyChipValueBb}BB
             </div>
@@ -1054,13 +1054,16 @@ function PkoMiniTryout() {
             <div style={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Calling-Equity Discount</div>
             <div style={{ fontSize: 15, fontWeight: 800, color: result.coversVillain ? '#22C55E' : '#EF4444' }}>
               {result.coversVillain
-                ? `-${result.oddsDiscountPct}% (+${result.callingRangeWideningPct}% Wider)`
+                ? `-${result.oddsDiscountPct} Points Of Required Equity`
                 : 'Uncovered - 0% Bounty Discount'}
             </div>
           </div>
         </div>
         <p style={{ fontSize: 13, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>
           {toTitleCase(result.coachingSummary)}
+        </p>
+        <p data-pko-model-line="true" style={{ fontSize: 12, lineHeight: 1.5, color: '#94a3b8', margin: '8px 0 0' }}>
+          {result.modelLine}
         </p>
       </div>
 

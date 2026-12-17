@@ -23,6 +23,10 @@ import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matc
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit A2
+import { parseChopQuery, solveChop } from '../../../src/lib/poker/tools/chop-calculator.mjs';
+import { solveMRatio } from '../../../src/lib/poker/tools/m-ratio-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, pairwiseBubbleFactor, solveStreamBubbleFactor } from '../../../src/lib/poker/tools/bubble-factor-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -279,7 +283,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!bf',
-    description: 'Pairwise Final Table ICM Bubble Factor & Required All-In Equity (!bf 40 25)',
+    description: 'Pairwise Final Table ICM Bubble Factor & Required All-In Equity On The Default 4-Handed Table (!bf 40 25, Or !bf 40 25 22 8 For All Four Stacks)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=bf&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=bf&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/bubble-factor-calculator',
@@ -394,9 +398,14 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'icm') {
+    // Computed, not quoted: the second stack calling the chip leader on the
+    // calculator's default four-handed table.
+    const d = BUBBLE_FACTOR_DEFAULTS;
+    const cell = pairwiseBubbleFactor([...d.stacks], [...d.payouts], 1, 0);
+    const prizes = d.payouts.map((p) => `$${Math.round(p / 1000)}K`).join('/');
     return {
       command: '!icm',
-      text: `[Smarter.Poker ICM] Final Table Bubble Factor: Medium Stacks Facing Chip Leader Experience 1.65x-2.40x Risk Premium (Need ~63%+ Equity vs 50% Chip EV) | Solve Payouts Free: https://smarter.poker/tools/icm-calculator`,
+      text: `[Smarter.Poker ICM] Example Final Table (${d.stacks.join('/')} BB, ${prizes}): The ${d.stacks[1]}BB Stack Calling The ${d.stacks[0]}BB Leader All-In Has A ${cell.bubbleFactor.toFixed(2)}x Bubble Factor (Needs ${cell.requiredEquityPct.toFixed(1)}% Equity vs 50% Chip EV) | Solve Payouts Free: https://smarter.poker/tools/icm-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/icm-calculator',
     };
   }
@@ -450,36 +459,29 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'chop') {
+    // Real Malmuth-Harville ICM from the shared chop module (the same numbers
+    // as the calculator page). Stacks first, then prizes: !chop 50000,30000,20000 5000,3000,2000
     const groups = queryText.split(/\s+/).filter(Boolean);
-    const stacks = (groups[0] ? groups[0].split(',') : [50000, 30000, 20000])
-      .map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const payouts = (groups[1] ? groups[1].split(',') : [5000, 3000, 2000])
-      .map((n) => parseFloat(n))
-      .filter((n) => Number.isFinite(n) && n > 0);
-    const useStacks = stacks.length >= 2 ? stacks : [50000, 30000, 20000];
-    const usePayouts = payouts.length >= 2 ? payouts.slice(0, useStacks.length) : [5000, 3000, 2000].slice(0, useStacks.length);
-    const totalChips = useStacks.reduce((a, b) => a + b, 0);
-    const totalPool = usePayouts.reduce((a, b) => a + b, 0);
-    const minPrize = usePayouts[usePayouts.length - 1] || 0;
-    const surplus = Math.max(0, totalPool - minPrize * useStacks.length);
-    const chipChopStr = useStacks
-      .map((s, idx) => `P${idx + 1}: $${Math.round(minPrize + surplus * (s / totalChips))}`)
-      .join(', ');
-    const icmApproxStr = useStacks
-      .map((s, idx) => {
-        const share = s / totalChips;
-        const icmWeight = Math.pow(share, 0.82);
-        return icmWeight;
-      });
-    const weightSum = icmApproxStr.reduce((a, b) => a + b, 0);
-    const icmStr = icmApproxStr
-      .map((w, idx) => `P${idx + 1}: $${Math.round(minPrize + surplus * (w / weightSum))}`)
-      .join(', ');
+    const typedStacks = groups[0] || '';
+    const typedPayouts = groups[1] || '';
+    const parsed = parseChopQuery(
+      typedStacks && typedPayouts
+        ? { stacks: typedStacks, payouts: typedPayouts }
+        : { stacks: typedStacks || '50000,30000,20000', payouts: '5000,3000,2000' },
+    );
+    let deal;
+    try {
+      deal = solveChop(parsed);
+    } catch (_) {
+      deal = solveChop({ stacks: [50000, 30000, 20000], payouts: [5000, 3000, 2000] });
+    }
+    const chipChopStr = deal.players.map((pl) => `P${pl.seat}: $${Math.round(pl.chipChop)}`).join(', ');
+    const icmStr = deal.players.map((pl) => `P${pl.seat}: $${Math.round(pl.icmChop)}`).join(', ');
+    const icmLabel = deal.method === 'exact' ? 'ICM Chop' : `ICM Chop Estimate, ${deal.trials} Trials`;
 
     return {
       command: '!chop',
-      text: `[Smarter.Poker Chop] ICM Chop (${icmStr}) vs Chip Chop (${chipChopStr}) | Full Deal Calculator: https://smarter.poker/tools/chop-calculator`,
+      text: `[Smarter.Poker Chop] ${icmLabel} (${icmStr}) vs Chip Chop (${chipChopStr}) | Full Deal Calculator: https://smarter.poker/tools/chop-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/chop-calculator',
     };
   }
@@ -685,11 +687,12 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const bb = nums && nums.length >= 3 ? nums[2] : 1000;
     const ante = nums && nums.length >= 4 ? nums[3] : bb;
     const players = nums && nums.length >= 5 ? Math.min(10, Math.max(2, Math.round(nums[4]))) : 9;
-    const orbitCost = Math.max(1, sb + bb + ante);
-    const mRatio = (stack / orbitCost).toFixed(1);
-    const effM = ((stack / orbitCost) * (players / 10)).toFixed(1);
-    const mVal = parseFloat(effM);
-    const zone = mVal >= 20 ? 'Green Zone' : mVal >= 10 ? 'Yellow Zone' : mVal >= 6 ? 'Orange Zone' : mVal >= 1 ? 'Red Zone (Push/Fold)' : 'Dead Zone';
+    // Shared M-ratio module: same formula and zone boundaries as the page.
+    const solvedM = solveMRatio({ stack: stack > 0 ? stack : 25000, sb: sb > 0 ? sb : 500, bb: bb > 0 ? bb : 1000, ante, players });
+    const orbitCost = solvedM.orbitCost;
+    const mRatio = solvedM.mRatio.toFixed(1);
+    const effM = solvedM.effectiveM.toFixed(1);
+    const zone = solvedM.zone.id === 'red' ? 'Red Zone (Push/Fold)' : solvedM.zone.name;
 
     return {
       command: '!mratio',
@@ -1018,18 +1021,28 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   }
 
   if (normalizedCmd === 'bf' || normalizedCmd === 'bubblefactor') {
+    // Computed from ICM for the stacks typed. Hero and villain take seats 1
+    // and 2 of the calculator's default four-handed table; a third and fourth
+    // number replace the other two stacks. The reply names the table used.
     const nums = queryText
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const heroBb = nums && nums.length >= 1 ? Math.round(nums[0]) : 40;
-    const villainBb = nums && nums.length >= 2 ? Math.round(nums[1]) : 25;
-    const bf = heroBb >= villainBb ? '1.62' : '1.94';
-    const reqEq = ((parseFloat(bf) / (parseFloat(bf) + 1)) * 100).toFixed(1);
+    const typed = nums && nums.length >= 2 ? nums.slice(0, 4) : [40, 25];
+    const spot = solveStreamBubbleFactor(typed);
+    const [heroBb, villainBb, thirdBb, fourthBb] = spot.stacks;
+    const prizes = spot.payouts.map((p) => `$${Math.round(p / 1000)}K`).join('/');
+    const cell = spot.cell;
+    const bf = cell.bubbleFactor === null ? null : cell.bubbleFactor.toFixed(2);
+    const reqEq = cell.requiredEquityPct === null ? null : cell.requiredEquityPct.toFixed(1);
+    const result =
+      bf === null
+        ? 'No Bubble Factor (Nothing To Gain)'
+        : `Bubble Factor = ${bf}x | Required All-In Equity = ${reqEq}% (${cell.riskPremiumPct >= 0 ? '+' : ''}${cell.riskPremiumPct.toFixed(1)}% Risk Premium)`;
 
     return {
       command: '!bf',
-      text: `[Smarter.Poker Bubble Factor] ${heroBb}BB Hero vs ${villainBb}BB Villain (Final Table ICM): Bubble Factor = ${bf}x | Required All-In Equity = ${reqEq}% (+${(parseFloat(reqEq) - 50).toFixed(1)}% Risk Premium) | Tool: https://smarter.poker/tools/bubble-factor-calculator`,
+      text: `[Smarter.Poker Bubble Factor] ${heroBb}BB Hero vs ${villainBb}BB Villain (4-Handed ICM, Others ${thirdBb}BB/${fourthBb}BB, Prizes ${prizes}): ${result} | Tool: https://smarter.poker/tools/bubble-factor-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/bubble-factor-calculator',
     };
   }

@@ -18,6 +18,12 @@
 
 import { useEffect, useRef } from 'react';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
+// calculator-audit A2
+import { parseIcmQuery, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { solveChop } from '../poker/tools/chop-calculator.mjs';
+import { solveMRatio } from '../poker/tools/m-ratio-calculator.mjs';
+import { buildBlindSchedule, describeFinish } from '../poker/tools/blind-structure-calculator.mjs';
+import { parseBubbleFactorQuery, solveBubbleFactorTable } from '../poker/tools/bubble-factor-calculator.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -662,41 +668,54 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 3. Final Table Chop & ICM Calculator
   if (key === 'chop-calculator' || key === 'chop' || key === 'icm-calculator' || key === 'icm') {
-    if (q.stacks && q.payouts) {
-      const stacks = String(q.stacks)
-        .split(',')
-        .map((v) => clampNum(v, 1, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 6);
-      const payouts = String(q.payouts)
-        .split(',')
-        .map((v) => clampNum(v, 0, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 6);
-      if (stacks.length >= 2 && payouts.length >= 2) {
-        const count = Math.min(stacks.length, payouts.length);
-        const activeStacks = stacks.slice(0, count);
-        const activePayouts = payouts.slice(0, count);
-        const totalPool = activePayouts.reduce((a, b) => a + b, 0);
-        const minPrize = activePayouts[count - 1] || 0;
-        const maxSave = Math.max(0, totalPool - minPrize * count);
-        const save = clampNum(q.save, 0, maxSave, 0);
-        const scale = totalPool > minPrize * count ? (totalPool - save - minPrize * count) / (totalPool - minPrize * count) : 1;
-        const scaledPayouts = activePayouts.map((p) => minPrize + (p - minPrize) * scale);
-        const icm = computeMalmuthHarvilleIcm(activeStacks, save > 0 ? scaledPayouts : activePayouts);
-        const totalChips = activeStacks.reduce((a, b) => a + b, 0);
-        const distributePool = Math.max(0, totalPool - save - minPrize * count);
-        const chipChop = activeStacks.map((s) => minPrize + distributePool * (s / totalChips));
+    if (q.stacks && (q.payouts || q.prizes)) {
+      const isIcm = key.includes('icm');
+      // Every stack is kept: on a bubble there are more players than prizes,
+      // and the unpaid places simply pay 0. (This block used to cut the
+      // players down to the number of prizes, which turned a 5-handed bubble
+      // into a 4-handed table where everyone was already paid.)
+      const parsed = parseIcmQuery({
+        stacks: q.stacks,
+        payouts: q.payouts ?? q.prizes,
+        prizePool: isIcm ? q.prizePool : undefined,
+        maxPlayers: isIcm ? 9 : 6,
+      });
+      const stacks = parsed.stacks.map((v) => clampNum(v, 1, 1000000000, null)).filter((v) => v !== null);
+      const payouts = parsed.payouts.map((v) => clampNum(v, 0, 1000000000, 0));
+      if (stacks.length >= 2 && payouts.filter((p) => p > 0).length >= 1) {
+        const count = stacks.length;
+        const money = (n) => `$${n.toFixed(2)}`;
+        if (isIcm) {
+          const solved = solveIcm({ stacks, payouts });
+          const eq = solved.players.map((pl) => pl.icmDollars);
+          const paid = solved.paidPlaces;
+          return {
+            hasValidatedSpot: true,
+            tool: 'icm-calculator',
+            statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(solved.totalPrizePool).toLocaleString('en-US')} POOL, ${paid} PAID)`,
+            statValue: `P1 ${money(eq[0])} • P2 ${money(eq[1])}${count >= 3 ? ` • P3 ${money(eq[2])}` : ''}`,
+            summaryText: `${count}-Handed Malmuth-Harville ICM (${solved.stacks.join(' / ')} Chips, $${Math.round(solved.totalPrizePool).toLocaleString('en-US')} Pool, ${paid} ${paid === 1 ? 'Place' : 'Places'} Paid): P1 ICM ${money(eq[0])} (Chip EV ${money(solved.players[0].chipEvDollars)}), P2 ICM ${money(eq[1])} (Chip EV ${money(solved.players[1].chipEvDollars)}).`,
+            normalizedQuery: {
+              stacks: solved.stacks.join(','),
+              payouts: solved.payouts.filter((p) => p > 0).map((p) => Math.round(p * 100) / 100).join(','),
+            },
+          };
+        }
+        const deal = solveChop({ stacks, payouts, save: clampNum(q.save, 0, 1000000000, 0) });
+        const p1 = deal.players[0];
+        const p2 = deal.players[1];
+        const saveWords = deal.saveAmount > 0 ? `, Save Deal ${money(p1.saveChop)}` : '';
+        const saveWords2 = deal.saveAmount > 0 ? `, Save Deal ${money(p2.saveChop)}` : '';
         return {
           hasValidatedSpot: true,
-          tool: key.includes('icm') ? 'icm-calculator' : 'chop-calculator',
-          statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(totalPool).toLocaleString('en-US')} POOL)`,
-          statValue: `P1 $${icm[0].toFixed(2)} • P2 $${icm[1].toFixed(2)}${count >= 3 ? ` • P3 $${icm[2].toFixed(2)}` : ''}`,
-          summaryText: `${count}-Handed Malmuth-Harville ICM (${activeStacks.join(' / ')} Chips, $${Math.round(totalPool).toLocaleString('en-US')} Pool${save > 0 ? `, $${Math.round(save)} Save` : ''}): P1 ICM $${icm[0].toFixed(2)} (Chip Chop $${chipChop[0].toFixed(2)}), P2 ICM $${icm[1].toFixed(2)} (Chip Chop $${chipChop[1].toFixed(2)}).`,
+          tool: 'chop-calculator',
+          statLabel: `SOLVED ${count}-HANDED ICM ($${Math.round(deal.totalPrizePool).toLocaleString('en-US')} POOL)`,
+          statValue: `P1 ${money(p1.icmChop)} • P2 ${money(p2.icmChop)}${count >= 3 ? ` • P3 ${money(deal.players[2].icmChop)}` : ''}`,
+          summaryText: `${count}-Handed Malmuth-Harville ICM (${deal.stacks.join(' / ')} Chips, $${Math.round(deal.totalPrizePool).toLocaleString('en-US')} Pool${deal.saveAmount > 0 ? `, $${Math.round(deal.saveAmount)} Save` : ''}): P1 ICM ${money(p1.icmChop)} (Chip Chop ${money(p1.chipChop)}${saveWords}), P2 ICM ${money(p2.icmChop)} (Chip Chop ${money(p2.chipChop)}${saveWords2}).`,
           normalizedQuery: {
-            stacks: activeStacks.join(','),
-            payouts: activePayouts.join(','),
-            ...(save > 0 ? { save: Math.round(save) } : {}),
+            stacks: deal.stacks.join(','),
+            payouts: deal.payouts.join(','),
+            ...(deal.saveAmount > 0 ? { save: Math.round(deal.saveAmount) } : {}),
           },
         };
       }
@@ -1005,20 +1024,29 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const stack = clampNum(q.stack, 100, 100000000, null);
     const bb = clampNum(q.bb, 2, 10000000, null);
     if (stack !== null && bb !== null) {
-      const sb = clampNum(q.sb, 1, bb, Math.round(bb / 2));
-      const ante = clampNum(q.ante, 0, bb * 10, bb);
-      const players = Math.round(clampNum(q.players, 2, 10, 9));
-      const orbitCost = sb + bb + ante;
-      const mRatio = orbitCost > 0 ? stack / orbitCost : 0;
-      const effM = mRatio * (players / 10);
-      const zone = effM >= 20 ? 'Green Zone' : effM >= 10 ? 'Yellow Zone' : effM >= 6 ? 'Orange Zone' : effM >= 1 ? 'Red Zone' : 'Dead Zone';
+      const m = solveMRatio({
+        stack,
+        bb,
+        sb: clampNum(q.sb, 1, bb, Math.round(bb / 2)),
+        ante: clampNum(q.ante, 0, bb * 10, bb),
+        players: Math.round(clampNum(q.players, 2, 10, 9)),
+        avgStack: clampNum(q.avg ?? q.avgStack, 1, 1000000000, undefined),
+      });
+      const zone = m.zone.name;
       return {
         hasValidatedSpot: true,
         tool: 'm-ratio-calculator',
-        statLabel: `SOLVED M-RATIO (${Math.round(stack).toLocaleString('en-US')} STACK @ ${Math.round(sb)}/${Math.round(bb)}/${Math.round(ante)})`,
-        statValue: `M = ${mRatio.toFixed(1)} • Eff M = ${effM.toFixed(1)} (${zone})`,
-        summaryText: `Stack ${Math.round(stack).toLocaleString('en-US')} (${ (stack / bb).toFixed(1) } BB) At ${Math.round(sb)}/${Math.round(bb)}/${Math.round(ante)} (${players}-Handed): Raw M = ${mRatio.toFixed(2)}, Effective M = ${effM.toFixed(2)} (${zone}).`,
-        normalizedQuery: { stack: Math.round(stack), sb: Math.round(sb), bb: Math.round(bb), ante: Math.round(ante), players },
+        statLabel: `SOLVED M-RATIO (${Math.round(m.stack).toLocaleString('en-US')} STACK @ ${Math.round(m.sb)}/${Math.round(m.bb)}/${Math.round(m.ante)})`,
+        statValue: `M = ${m.mRatio.toFixed(1)} • Eff M = ${m.effectiveM.toFixed(1)} (${zone})`,
+        summaryText: `Stack ${Math.round(m.stack).toLocaleString('en-US')} (${m.stackBb.toFixed(1)} BB) At ${Math.round(m.sb)}/${Math.round(m.bb)}/${Math.round(m.ante)} (${m.players}-Handed): Raw M = ${m.mRatio.toFixed(2)}, Effective M = ${m.effectiveM.toFixed(2)} (${zone}).`,
+        normalizedQuery: {
+          stack: Math.round(m.stack),
+          sb: Math.round(m.sb),
+          bb: Math.round(m.bb),
+          ante: Math.round(m.ante),
+          players: m.players,
+          ...(q.avg !== undefined || q.avgStack !== undefined ? { avg: Math.round(m.avgStack) } : {}),
+        },
       };
     }
   }
@@ -1218,17 +1246,27 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const stack = clampNum(q.stack, 1000, 10000000, null);
     const hours = clampNum(q.hours, 1, 24, null);
     if (stack !== null && hours !== null) {
-      const players = Math.round(clampNum(q.players, 2, 5000, 18));
-      const mins = Math.round(clampNum(q.mins, 5, 120, 20));
-      const ante = String(q.ante || 'bba').toLowerCase() === 'none' ? 'none' : 'bba';
-      const levels = Math.max(6, Math.round((hours * 60) / mins));
+      const plan = buildBlindSchedule({
+        players: clampNum(q.players, 2, 5000, 18),
+        hours,
+        stack,
+        mins: clampNum(q.mins, 5, 120, 20),
+        ante: q.ante,
+      });
+      const anteWords = plan.useBbAnte ? 'Big Blind Ante' : 'No Ante';
       return {
         hasValidatedSpot: true,
         tool: 'blind-structure-calculator',
-        statLabel: `SOLVED TDA BLIND SCHEDULE (${players} PLAYERS, ${hours} HRS)`,
-        statValue: `${Math.round(stack).toLocaleString('en-US')} Chips • ${levels} x ${mins}m Levels`,
-        summaryText: `TDA Blind Schedule For ${players} Players (${hours}-Hour Target, ${Math.round(stack).toLocaleString('en-US')} Starting Stack, ${mins}-Minute Levels, ${ante.toUpperCase()}).`,
-        normalizedQuery: { players, hours, stack: Math.round(stack), mins, ante },
+        statLabel: `BLIND SCHEDULE (${plan.players} PLAYERS, ${plan.targetHours} HR TARGET)`,
+        statValue: `${plan.startingStack.toLocaleString('en-US')} Chips • Est Finish Level ${plan.finishLevel} (${(plan.playMinutesToFinish / 60).toFixed(1)} Hrs Play)`,
+        summaryText: `Blind Schedule For ${plan.players} Players (${plan.targetHours}-Hour Target, ${plan.startingStack.toLocaleString('en-US')} Starting Stack, ${plan.levelMinutes}-Minute Levels, ${anteWords}): ${describeFinish(plan)} At A ${plan.finishLevelBigBlind.toLocaleString('en-US')} Big Blind (Rule Of Thumb: About 25 Big Blinds In Play).`,
+        normalizedQuery: {
+          players: plan.players,
+          hours: plan.targetHours,
+          stack: plan.startingStack,
+          mins: plan.levelMinutes,
+          ante: plan.useBbAnte ? 'bba' : 'none',
+        },
       };
     }
   }
@@ -1562,30 +1600,34 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
     const s1 = clampNum(q.s1, 1, 10000000, null);
     const s2 = clampNum(q.s2, 1, 10000000, null);
     if (s1 !== null && s2 !== null) {
-      const s3 = clampNum(q.s3, 1, 10000000, 22);
-      const s4 = clampNum(q.s4, 1, 10000000, 13);
-      const p1 = clampNum(q.p1, 10, 100000000, 42000);
-      const p2 = clampNum(q.p2, 10, 100000000, 27000);
-      const p3 = clampNum(q.p3, 10, 100000000, 18000);
-      const p4 = clampNum(q.p4, 0, 100000000, 13000);
-      const stacks = [s1, s2, s3, s4];
-      const payouts = [p1, p2, p3, p4];
-      const baseEq = computeMalmuthHarvilleIcm(stacks, payouts);
-      const eff = Math.min(s1, s2);
-      const winEq = computeMalmuthHarvilleIcm([s1 + eff, s2 - eff, s3, s4], payouts);
-      const loseEq = computeMalmuthHarvilleIcm([s1 - eff, s2 + eff, s3, s4], payouts);
-      const dWin = Math.max(0.01, winEq[0] - baseEq[0]);
-      const dLose = Math.max(0.01, baseEq[0] - loseEq[0]);
-      const bf = +(dLose / dWin).toFixed(2);
-      const reqEq = +((bf / (bf + 1)) * 100).toFixed(1);
-      return {
-        hasValidatedSpot: true,
-        tool: 'bubble-factor-calculator',
-        statLabel: `SOLVED ICM BUBBLE FACTOR (${Math.round(s1)} BB VS ${Math.round(s2)} BB)`,
-        statValue: `BF ${bf.toFixed(2)}x • ${reqEq.toFixed(1)}% Req Equity`,
-        summaryText: `Final Table 4-Handed ICM Bubble Factor (P1 ${Math.round(s1)} BB Vs. P2 ${Math.round(s2)} BB): Bubble Factor ${bf.toFixed(2)}x, Required All-In Calling Equity ${reqEq.toFixed(1)}% (+${(reqEq - 50).toFixed(1)}% Risk Premium).`,
-        normalizedQuery: { s1: Math.round(s1), s2: Math.round(s2), s3: Math.round(s3), s4: Math.round(s4), p1: Math.round(p1), p2: Math.round(p2), p3: Math.round(p3), p4: Math.round(p4) },
-      };
+      // Same defaults and the same pairwise bubble factor as the page: a
+      // player who busts is paid the next place. (This block used to value a
+      // covered hero's loss at $0 instead of 4th-place money.)
+      const parsed = parseBubbleFactorQuery(q);
+      const stacks = parsed.stacks.map((v) => clampNum(v, 1, 10000000, 1));
+      const payouts = parsed.payouts.map((v) => clampNum(v, 0, 100000000, 0));
+      const cell = solveBubbleFactorTable({ stacks, payouts }).heroVsVillain;
+      if (cell && cell.bubbleFactor !== null) {
+        const bf = cell.bubbleFactor;
+        const reqEq = cell.requiredEquityPct;
+        return {
+          hasValidatedSpot: true,
+          tool: 'bubble-factor-calculator',
+          statLabel: `SOLVED ICM BUBBLE FACTOR (${Math.round(stacks[0])} BB VS ${Math.round(stacks[1])} BB)`,
+          statValue: `BF ${bf.toFixed(2)}x • ${reqEq.toFixed(1)}% Req Equity`,
+          summaryText: `Final Table 4-Handed ICM Bubble Factor (P1 ${Math.round(stacks[0])} BB Vs. P2 ${Math.round(stacks[1])} BB): Bubble Factor ${bf.toFixed(2)}x, Required All-In Calling Equity ${reqEq.toFixed(1)}% (${reqEq >= 50 ? '+' : ''}${(reqEq - 50).toFixed(1)}% Risk Premium).`,
+          normalizedQuery: {
+            s1: Math.round(stacks[0]),
+            s2: Math.round(stacks[1]),
+            s3: Math.round(stacks[2]),
+            s4: Math.round(stacks[3]),
+            p1: Math.round(payouts[0]),
+            p2: Math.round(payouts[1]),
+            p3: Math.round(payouts[2]),
+            p4: Math.round(payouts[3]),
+          },
+        };
+      }
     }
   }
 
