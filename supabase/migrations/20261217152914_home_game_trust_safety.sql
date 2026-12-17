@@ -133,8 +133,8 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_host_terms BEFORE INSERT ON public.commander_home_groups
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_require_host_terms();
+-- The trigger that enforces this is installed by 20261217154224_home_game_terms_enforcement,
+-- after the screens that record acceptance are live (see that file).
 
 -- ───────────────────────── 5. Daily limits ─────────────────────────
 CREATE FUNCTION smarter_private.hg_trust_limit(p_kind text) RETURNS integer
@@ -190,8 +190,8 @@ BEGIN
  PERFORM smarter_private.hg_trust_take('join', NEW.user_id);
  RETURN NEW;
 END $$;
-CREATE TRIGGER a_hg_join_guard BEFORE INSERT OR UPDATE OF status, user_id ON public.commander_home_members
- FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_join_guard();
+-- The trigger that enforces this is installed by 20261217154224_home_game_terms_enforcement,
+-- after the screens that record acceptance are live (see that file).
 
 -- ───────────────────────── 3. Listing text ─────────────────────────
 -- listing-rules:begin (mirrored in src/lib/home-games/listingText.mjs; a test compares them)
@@ -498,9 +498,9 @@ BEGIN
     OR smarter_private.hg_listing_text_problem('Small 5% of pot rake') IS NULL THEN
    RAISE EXCEPTION 'post-apply assertion failed: listing screen';
  END IF;
- IF (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('a_hg_host_terms','a_hg_join_guard',
+ IF (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN (
      'a_hg_screen_group_text','a_hg_invitation_created','hg_invitation_redeemed','a_hg_announcement_quota',
-     'a_hg_expire_night_details','a_hg_close_group','a_hg_profile_leaves_home_games','hg_closed_account_closes_home_games')) <> 10 THEN
+     'a_hg_expire_night_details','a_hg_close_group','a_hg_profile_leaves_home_games','hg_closed_account_closes_home_games')) <> 8 THEN
    RAISE EXCEPTION 'post-apply assertion failed: trust triggers';
  END IF;
  IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'f' AND c.confdeltype IN ('a','r')

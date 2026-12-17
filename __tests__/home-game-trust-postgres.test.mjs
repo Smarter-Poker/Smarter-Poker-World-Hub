@@ -13,6 +13,7 @@ import { listingTextProblem } from '../src/lib/home-games/listingText.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust_safety.sql');
+const enforcement = join(root, 'supabase/migrations/20261217154224_home_game_terms_enforcement.sql');
 const guards = join(root, '__tests__/fixtures/home-game-trust-production-guards.sql');
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -165,6 +166,8 @@ test('Home Games trust, safety and leaving cleanly on PostgreSQL 17', async () =
     query(`DELETE FROM commander_home_groups WHERE id='${id(999)}'`);
 
     apply(migration);
+    // Installed in production only after the screens that record acceptance are live.
+    apply(enforcement);
 
     // ── 1. Terms ──
     assert.throws(() => query(`SET ROLE authenticated; SELECT hg_accept_terms('host',1)`), /AUTH_REQUIRED/);
