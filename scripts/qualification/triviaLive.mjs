@@ -1,6 +1,10 @@
-// Manually invoked live proof of Trivia as a real signed-in player, at phone
-// width, on https://smarter.poker. Uses the existing CI test identity; does not
-// publish, create accounts, schedule work or reveal credentials.
+// Live proof of Trivia as a real signed-in player, at phone width, on
+// https://smarter.poker. Plays only as the isolated Trivia PvP qualification
+// fixture (scripts/ci/trivia-pvp-qa-identity.mjs), never the brand account,
+// the owner or an admin. It holds no password and no service credential: the
+// workflow's previous step mints one password-less session for the marked
+// fixture and passes it here as a file. Does not publish, create accounts,
+// schedule work or reveal credentials.
 //
 // TRIVIA_LIVE_MODE:
 //   pvp      Join a 1v1 at the lowest stake, play every question by tapping, and
@@ -14,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
-import { isDedicatedProbeAccount } from '../../src/lib/probeIdentity.js';
+import { assertTriviaPvpQaUser } from '../ci/trivia-pvp-qa-identity.mjs';
 
 const base = 'https://smarter.poker';
 const mode = String(process.env.TRIVIA_LIVE_MODE || '').trim();
@@ -22,9 +26,8 @@ assert(['pvp', 'nightly'].includes(mode), 'TRIVIA_LIVE_MODE must be pvp or night
 const evidence = process.env.TRIVIA_LIVE_EVIDENCE_DIR;
 assert(evidence && path.isAbsolute(evidence), 'An explicit evidence directory is required');
 fs.mkdirSync(evidence, { recursive: true });
-const email = String(process.env.TEST_USER_EMAIL || '').trim();
-assert(isDedicatedProbeAccount(email), 'The configured CI identity must be a dedicated probe or platform service');
-assert(process.env.TEST_USER_PASSWORD, 'Existing CI test password is required');
+const sessionFile = String(process.env.TRIVIA_PVP_SESSION_FILE || '').trim();
+assert(sessionFile && path.isAbsolute(sessionFile), 'The minted fixture session file is required');
 
 const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } });
@@ -425,10 +428,16 @@ async function playPvp(page, crashes) {
 try {
     const health = await (await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(20_000) })).json();
     report.health = { commitSha: health.commitSha, deploymentId: health.deploymentId };
-    const signedIn = await client.auth.signInWithPassword({ email, password: process.env.TEST_USER_PASSWORD });
-    assert(!signedIn.error && signedIn.data?.session, 'Configured CI test authentication must succeed');
+    const minted = JSON.parse(fs.readFileSync(sessionFile, 'utf8'));
+    fs.rmSync(sessionFile, { force: true });
+    const signedIn = await client.auth.setSession({ access_token: minted.access_token, refresh_token: minted.refresh_token });
+    assert(!signedIn.error && signedIn.data?.session, 'The minted fixture session must be accepted');
+    // Refuse before any page opens unless the server says this is the marked fixture.
+    const who = await client.auth.getUser(signedIn.data.session.access_token);
+    assert(!who.error && who.data?.user, 'The fixture session could not be read back');
+    report.fixtureUserId = assertTriviaPvpQaUser(who.data.user);
     session = signedIn.data.session;
-    pass('Dedicated configured test identity signed in');
+    pass('Isolated Trivia PvP fixture signed in without a password', { userId: report.fixtureUserId });
 
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
