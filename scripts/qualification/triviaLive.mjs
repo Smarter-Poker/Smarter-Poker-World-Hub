@@ -322,11 +322,25 @@ async function playPvp(page, crashes) {
     const limits = { none:0, rematch:1, best_of_three:3, best_of_five:5, sudden_death:1 };
     assert(Object.hasOwn(limits,format));
     let prior = null;
+    let first = restore ? 1 : 0;
     if (restore) {
         assert.equal(report.initialState,'result');
         assert(limits[format]);
-        await page.locator('[data-pvp-runback="available"]').waitFor();
+        const offer = page.locator('[data-pvp-runback="available"],[data-pvp-runback="complete"]');
+        await offer.waitFor();
         prior = (await root.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
+        if (await offer.getAttribute('data-pvp-runback') === 'complete') {
+            // A player who left between games returns to the same series,
+            // opponent and score. The next game is the only entry offered.
+            const line = (await offer.getByText(/· Game \d+ · \d+ - \d+$/).innerText()).trim();
+            const at = line.match(/^Best Of ([35]) · Game (\d+) · (\d+) - (\d+)$/i);
+            assert(at, 'Unfinished series score missing: ' + line);
+            assert.equal(Number(at[1]), limits[format], 'Restored series has another format');
+            assert.equal(await offer.locator('[data-format]').count(), 0, 'An unfinished series must not offer another format');
+            first = Number(at[2]) + 1;
+            report.resumed = { game: first, wins: Number(at[3]), losses: Number(at[4]) };
+            assert(first > 1 && first <= limits[format]);
+        }
     } else {
         // A prior settled match or expired search survives signing out.
         // Return to the quote without accepting a rematch or duplicating a join.
@@ -350,7 +364,7 @@ async function playPvp(page, crashes) {
     }
     const receipts = new Set();
     report.games = [];
-    for (let game=restore?1:0;game<=limits[format];game++) {
+    for (let game=first;game<=limits[format];game++) {
         if (game) {
             const panel = page.locator('[data-pvp-runback]:not([data-pvp-runback="loading"])');
             await panel.waitFor();
@@ -403,7 +417,7 @@ async function playPvp(page, crashes) {
         pass('A full 1v1 was played by tapping and reached a settled result', { answered });
     }
     if (limits[format]) {
-        assert(report.games.length >= (restore?0:1)+Math.ceil(limits[format]/2));
+        assert(report.games.length >= (report.resumed ? 1 : (restore?0:1)+Math.ceil(limits[format]/2)));
         await page.locator('[data-pvp-runback="complete"]').getByText(/Complete$/i).first().waitFor();
     }
 }

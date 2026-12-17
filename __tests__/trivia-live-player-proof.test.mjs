@@ -123,6 +123,17 @@ test('served question content is counted out of the player label scan and nothin
     }
 });
 
+test('an interrupted series resumes at its recorded game, never as a new format', () => {
+    const start = proof.indexOf('if (restore) {');
+    const block = proof.slice(start, proof.indexOf('} else {', start));
+    assert.match(block, /data-pvp-runback="available"\],\[data-pvp-runback="complete"/);
+    assert.match(block, /\[data-format\]'\)\.count\(\), 0/);
+    assert.match(block, /first = Number\(at\[2\]\) \+ 1/);
+    assert.doesNotMatch(block, /\.click\(|fetch\(/);
+    assert.match(proof, /for \(let game=first;game<=limits\[format\];game\+\+\)/);
+    assert.match(proof, /assert\.equal\(dto\.runback\?\.gameNumber,game\)/);
+});
+
 test('review-only mode cannot enter a match and counts every played row even without mixed outcomes',()=>{
     const start=proof.indexOf("if (requested === 'review_latest')");
     const end=proof.indexOf('const restore =',start);
