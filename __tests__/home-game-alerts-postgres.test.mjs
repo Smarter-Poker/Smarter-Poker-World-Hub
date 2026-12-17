@@ -109,6 +109,7 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
       CREATE TABLE friendships(user_id uuid,friend_id uuid,status text);
       ${command.slice(command.indexOf('CREATE OR REPLACE FUNCTION public.hg_due_offers()'),command.indexOf('CREATE OR REPLACE FUNCTION public.hg_lineup_action('))}`);
     apply(join(root,'supabase/migrations/20261217031000_home_game_match_actions.sql'));
+    apply(join(root,'supabase/migrations/20261217041000_home_game_alert_categories.sql'));
     const controls=(who,mode,options)=>JSON.parse(caller(who,`SELECT hg_alert_control('${group}','${mode}',${options?"'"+JSON.stringify(options)+"'":'null'})`));
     const count=(kind,who=pending)=>Number(query(`SELECT count(*) FROM notifications WHERE data->>'alert_kind'='${kind}' AND user_id='${who}'`));
     const send=(audience,table='null',request=crypto.randomUUID(),text='Bring Snacks')=>`SELECT hg_target_announcement('${group}','${event}','${audience}',${table},'${text}',true,'${request}')`;
@@ -413,6 +414,26 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
           '{"game_id":"${g}","alert_kind":"2h"}',false)`);
     assert.equal(total('reconfirm'),1);
     assert.equal(total('location'),1);
+    const expectedNotices={
+      confirmed:['Game Is On','The Host Confirmed Your Game. Open For Details.','changed'],
+      deadline:['Decision Time','Review The Minimum And The Lineup In Game Night Mode.','changed'],
+      location:['Game Location Updated','Review The New Details Before You Travel.','changed'],
+      preferred:['Your Preferred Seat Opened','Check Availability Before Reserving.','available'],
+      friend:['A Friend Is Playing','View Your Game Lineup.','rsvp'],
+      reconfirm:['Still Playing?','Reconfirm Your RSVP Or Tell The Host If You Are Late.','2h'],
+    };
+    for (const [purpose,expected] of Object.entries(expectedNotices)) {
+      const actual=JSON.parse(query(`SELECT jsonb_build_array(n.title,n.message,n.data->>'alert_kind',l.kind)
+        FROM notifications n JOIN hg_alert_log l ON l.notification_id=n.id
+        WHERE n.data->>'purpose'='${purpose}' AND n.data->>'game_id'='${g}' LIMIT 1`));
+      assert.deepEqual(actual,[...expected,expected[2]],purpose);
+    }
+    assert.ok(controls(owner,'report').some(row=>row.kind==='changed' && row.audience==='confirmed'));
+    controls(pending,'player',{muted:['changed','available','rsvp','2h'],frequency:'all',zone:'UTC'});
+    assert.equal(eligible('confirmed').length,0,'schedule category mute suppresses the queued confirmation');
+    assert.equal(eligible('location').length,0);
+    assert.equal(eligible('reconfirm').length,0);
+    controls(pending,'player',{muted:[],frequency:'all',zone:'UTC'});
     assert.equal(query("SELECT count(*) FROM notifications WHERE message LIKE '%Secret Address%'"),'0');
     assert.ok(addon(pending,'confirm',arg).ok);
     assert.equal(eligible('reconfirm').length,0);

@@ -1717,6 +1717,12 @@
       "sha256": "c175af3534371a0be8a221cdfff0e090410a456afd75e40eb2c4c19c18518db9",
       "installedVersion": "20261217031121",
       "installedName": "trivia_runback_transaction_budget"
+    },
+    {
+      "path": "supabase/migrations/20261217041000_home_game_alert_categories.sql",
+      "sha256": "2bb4ec24e13f4dbbbe676ab8c767b6c50eef44fa7a25646235424fa4546e78e8",
+      "installedVersion": "20261217040525",
+      "installedName": "home_game_alert_categories"
     }
   ]
 }
