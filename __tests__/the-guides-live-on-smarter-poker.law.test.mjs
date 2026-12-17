@@ -98,6 +98,7 @@ test('the sitemap lists every guide and is announced', () => {
   assert.match(read('pages/sitemap_index.xml.js'), /'\/sitemap-guides\.xml'/);
   assert.match(read('public/robots.txt'), /^Sitemap: https:\/\/smarter\.poker\/sitemap-guides\.xml$/m);
   assert.match(read('public/llms.txt'), /https:\/\/smarter\.poker\/guides\b/);
+  assert.match(read('pages/api/cron/seo-indexnow.js'), /sitemap-guides\.xml/, 'the scheduled IndexNow run must read the guides sitemap');
 });
 
 test('the guides page is static, complete in the HTML and never renders HTML strings', () => {
