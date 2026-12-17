@@ -3,7 +3,7 @@
  * Trivia Phase 5 - PvP engine replica gate (REPLICA ONLY).
  *
  * Proves the Phase 5 exit gate against a local replica database that holds the
- * installed Phase 2 + Phase 3 + Phase 5 migrations and synthetic fixtures:
+ * installed Phase 2 + Phase 3 + Phase 5 and blind planner migrations and synthetic fixtures:
  * stable 20-45 s horse deadline (fake clock, every value), human priority at
  * the boundary, 100+ concurrent join/cancel/two-tab clients, resume at every
  * state, win/tie/forfeit/refund/horse outcomes with exact conservation,
@@ -360,8 +360,12 @@ async function outcomes() {
         await answer(m, 1, 0); await val(`select public.trivia_pvp__drive_match($1, clock_timestamp() + interval '25 minutes')`, [m]); await status(await H(320), true);
     }, { a: -stake, r: rake, t: stake - rake });
     await scenario('human-horse tie', await H(321), null, async (m) => {
-        const c = await val(`select count(*) filter (where (e ->> 'c')::boolean)::int from trivia_pvp_horse_plans p, jsonb_array_elements(p.plan) e where p.match_id = $1`, [m]);
-        await answer(m, 1, c); await val(`select public.trivia_pvp__drive_match($1, clock_timestamp() + interval '25 minutes')`, [m]); await status(await H(321), true);
+        // Read the independently recorded score only after the ordinary driver has answered.
+        await val(`select public.trivia_pvp__drive_match($1, clock_timestamp() + interval '25 minutes')`, [m]);
+        const c = await val(`select count(*) filter (where a.is_correct)::int
+           from trivia_pvp_session_links l join trivia_session_answers a on a.session_id = l.session_id
+          where l.match_id = $1 and l.side = 2`, [m]);
+        await answer(m, 1, c); await status(await H(321), true);
     }, { a: 0, r: 0, t: 0 });
     await scenario('human abandons vs horse (horse wins by forfeit)', await H(322), null, async (m) => {
         await answer(m, 1, 2, 3); await val(`select public.trivia_pvp__drive_match($1, clock_timestamp() + interval '25 minutes')`, [m]);
@@ -511,24 +515,25 @@ async function horses() {
     check(S, 'fleet concurrency ceiling is enforced', cap === 'horse_capacity', { cap });
     // plans: reproducible from the server secret, bounded, stake-free
     const plans = await q(`select p.*, (select stake_amount from trivia_pvp_matches where id = p.match_id) as stake from trivia_pvp_horse_plans p`);
-    let reproduced = 0; let bounded = 0; let correct = 0; let total = 0;
+    let reproduced = 0; let bounded = 0; let blind = 0;
     for (const p of plans.filter((x) => !shifted.has(x.match_id))) {
         const again = await val(`select public.trivia_pvp__build_horse_plan(p.match_id, p.horse_id, p.side, p.model ->> 'tier', h.category_strengths,
               (select jsonb_agg(jsonb_build_object('question_id', i.question_id, 'category', i.category, 'difficulty', i.difficulty,
-                   'option_count', jsonb_array_length(r.options), 'correct_index', r.correct_index) order by i.position)
+                   'question', r.question, 'options', r.options) order by i.position)
                  from trivia_pvp_matches m join trivia_roster_snapshot_items i on i.snapshot_id = m.roster_snapshot_id
                  join trivia_question_revisions r on r.id = i.revision_id where m.id = p.match_id),
               (p.model ->> 'per_question_ms')::int, p.starts_at, (select deadline_at from trivia_pvp_matches where id = p.match_id), p.secret_key_id) ->> 'plan_hash'
             from trivia_pvp_horse_plans p join trivia_pvp_horse_personas h on h.horse_id = p.horse_id where p.match_id = $1`, [p.match_id]);
         if (again === p.plan_hash) reproduced += 1;
         if (p.plan.every((e) => e.rt >= 1800 && e.rt <= 38500)) bounded += 1;
-        correct += p.plan.filter((e) => e.c).length; total += p.plan.length;
+        if (p.model.version === 'pvp-blind/1' && p.plan.every((e) => !('c' in e) && Number.isInteger(e.o))) blind += 1;
     }
     const audited = plans.filter((x) => !shifted.has(x.match_id)).length;
     check(S, 'every committed plan re-derives to its stored hash (server-secret seeded, deterministic)', audited > 0 && reproduced === audited, { plans: audited, reproduced, time_shifted_fixtures_skipped: plans.length - audited });
     check(S, 'every planned response time is within [1.8 s, 38.5 s]', bounded === audited, { bounded });
+    check(S, 'every plan seals choices without predetermined outcomes', blind === audited, { blind, audited });
     const sig = await val(`select pg_get_function_arguments('public.trivia_pvp__build_horse_plan(uuid,uuid,smallint,text,jsonb,jsonb,integer,timestamptz,timestamptz,text)'::regprocedure)`);
-    check(S, 'the plan generator takes no stake input', !/stake/i.test(sig), { signature: sig, planned_accuracy: Number((correct / Math.max(total, 1)).toFixed(3)) });
+    check(S, 'the plan generator takes no stake input', !/stake/i.test(sig), { signature: sig });
     const iso2 = await one(`select
         (select count(*) from trivia_session_answers a join trivia_sessions s on s.id = a.session_id where s.actor_type = 'horse' and a.actor_type <> 'horse') as mislabeled,
         (select count(*) from trivia_session_answers a join trivia_sessions s on s.id = a.session_id where s.actor_type = 'horse' and a.outcome is not null) as horse_answers,
