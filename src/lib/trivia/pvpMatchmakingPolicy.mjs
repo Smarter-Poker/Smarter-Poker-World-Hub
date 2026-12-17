@@ -302,6 +302,8 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
         firstMatchFree: {
             eligible: d.firstMatchFree?.eligible === true && PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)),
             stake: PVP_V2_STAKES.includes(int(d.firstMatchFree?.stake)) ? int(d.firstMatchFree.stake) : null,
+            // Why it is not offered, when the only missing step is a verified phone.
+            reason: ['eligible', 'phone_required'].includes(d.firstMatchFree?.reason) ? d.firstMatchFree.reason : null,
         },
     };
 }

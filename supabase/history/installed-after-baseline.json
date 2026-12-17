@@ -1885,6 +1885,12 @@
       "sha256": "b59e9678a71fea35b958015e7716d60558f7e34902a27280a8d328a52132d093",
       "installedVersion": "20261217232326",
       "installedName": "trivia_pvp_rating_failure_is_recorded"
+    },
+    {
+      "path": "supabase/migrations/20261217224820_trivia_free_entry_one_per_identity.sql",
+      "sha256": "c3d2296c3f4da710e4ea80753113aef4b976758b900a1f201425c92d27f18e11",
+      "installedVersion": "20261217224820",
+      "installedName": "trivia_free_entry_one_per_identity"
     }
   ]
 }
