@@ -23,6 +23,10 @@ import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matc
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
 import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
+// calculator-audit D1
+import { ploHeadsUpLadder } from '../../../src/lib/poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric } from '../../../src/lib/poker/tools/geometric-bet-calculator.mjs';
+import { mdfLine } from '../../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -420,7 +424,7 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
   if (normalizedCmd === 'plo') {
     return {
       command: '!plo',
-      text: `[Smarter.Poker PLO Math] Dealer Pot-Limit Max Raise = (3 x Last Bet) + Trail Calls + Center Pot | Preflop Pot Progression: 3.5BB -> 12BB -> 41BB -> 140BB | PLO & Bomb Pot Tool: https://smarter.poker/tools/plo-bet-calculator`,
+      text: `[Smarter.Poker PLO Math] Dealer Pot-Limit Max Raise = (3 x Last Bet) + Trail Calls + Previous Pot | Heads-Up Preflop Re-Raise Ladder (0.5/1 Blinds, Same Two Players): ${ploHeadsUpLadder().map((x) => `${Number(x.toFixed(1))}BB`).join(' -> ')} | PLO & Bomb Pot Tool: https://smarter.poker/tools/plo-bet-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/plo-bet-calculator',
     };
   }
@@ -908,12 +912,14 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const potSize = nums && nums.length >= 1 ? nums[0] : 100;
     const stackSize = nums && nums.length >= 2 ? nums[1] : 300;
     const streets = nums && nums.length >= 3 ? Math.min(3, Math.max(1, Math.round(nums[2]))) : 3;
-    const spr = (stackSize / potSize).toFixed(2);
-    const geoPct = (((Math.pow((2 * stackSize + potSize) / potSize, 1 / streets) - 1) / 2) * 100).toFixed(1);
+    // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+    const geoSolved = solveGeometric({ pot: potSize, stack: stackSize, streets, mode: `${streets}e` });
+    const spr = geoSolved.spr.toFixed(2);
+    const geoPct = (geoSolved.fraction * 100).toFixed(1);
 
     return {
       command: '!geo',
-      text: `[Smarter.Poker Geometric Sizing] Pot ${potSize} / Stack ${stackSize} (SPR ${spr}, ${streets}e): Bet ${geoPct}% Of Pot Per Street To Smoothly Jam River | Tool: https://smarter.poker/tools/geometric-bet-calculator`,
+      text: `[Smarter.Poker Geometric Sizing] Pot ${potSize} / Stack ${stackSize} (SPR ${spr}, ${streets}e): Bet ${geoPct}% Of Pot Per Street To Smoothly Jam River | Defender MDF ${(geoSolved.mdf * 100).toFixed(1)}% | Balanced Bluff Share ${(geoSolved.bluffShare * 100).toFixed(1)}% | Tool: https://smarter.poker/tools/geometric-bet-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/geometric-bet-calculator',
     };
   }
@@ -1059,7 +1065,8 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
     const fPct = nums && nums.length >= 1 ? Math.round(nums[0]) : 33;
     const tPct = nums && nums.length >= 2 ? Math.round(nums[1]) : 75;
     const rPct = nums && nums.length >= 3 ? Math.round(nums[2]) : 100;
-    const cumFold = (100 * (1 - (100 / (100 + fPct)) * (100 / (100 + tPct)) * (100 / (100 + rPct)))).toFixed(1);
+    // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs.
+    const cumFold = mdfLine(1, [fPct, tPct, rPct]).foldPct.toFixed(1);
 
     return {
       command: '!barrel',

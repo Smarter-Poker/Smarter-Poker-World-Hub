@@ -83,6 +83,10 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit D1
+import { solveSidePotQuery, sidePotReferenceRows, SIDE_POT_METHOD_LINE } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parsePloQuery, ploProgressionRows, bombPotCall, PLO_PROGRESSION_NOTE, PLO_METHOD_LINE } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveSpr, parseSprQuery, sprReferenceRows, SPR_METHOD_LINE } from '../poker/tools/spr-calculator.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -2477,47 +2481,17 @@ export function renderToolsDirectoryMarkdown() {
 /**
  * Format Multi-Way All-In Main & Side Pot Calculator (/tools/side-pot-calculator) as clean structured Markdown
  */
-export function renderSidePotCalculatorMarkdown({
-  stacks = '2500,6000,12000,12000',
-  deadMoney = 450,
-} = {}) {
-  const rawStacks = String(stacks || '2500,6000,12000,12000')
-    .split(',')
-    .map((s) => Math.max(0, Math.round(Number(s.trim()) || 0)))
-    .filter((n) => n > 0)
-    .slice(0, 9);
-  const effectiveStacks = rawStacks.length >= 2 ? rawStacks : [2500, 6000, 12000, 12000];
-  const safeDead = Math.max(0, Math.round(Number(deadMoney) || 0));
-
-  const players = effectiveStacks.map((amt, idx) => ({
-    id: idx + 1,
-    name: `Player ${idx + 1}`,
-    committed: amt,
-  }));
-
-  const uniqueLevels = [...new Set(players.map((p) => p.committed))].sort((a, b) => a - b);
-  const pots = [];
-  let prevLevel = 0;
-
-  uniqueLevels.forEach((level, idx) => {
-    const slice = level - prevLevel;
-    const eligible = players.filter((p) => p.committed >= level);
-    const deadAdded = idx === 0 ? safeDead : 0;
-    const potAmount = slice * eligible.length + deadAdded;
-    pots.push({
-      name: idx === 0 ? 'Main Pot' : `Side Pot ${idx}`,
-      capPerPlayer: slice,
-      cumulativeCap: level,
-      eligibleCount: eligible.length,
-      eligibleNames: eligible.map((p) => p.name).join(', '),
-      deadAdded,
-      totalChips: potAmount,
-      isUncalledReturn: eligible.length === 1,
-    });
-    prevLevel = level;
-  });
-
-  const totalPot = pots.reduce((sum, p) => sum + p.totalChips, 0);
+export function renderSidePotCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/side-pot-calculator.mjs.
+  const result = solveSidePotQuery(query || {});
+  const n = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const foldedNames = result.players.filter((p) => p.folded).map((p) => `${p.name} (${n(p.amount)})`);
+  const main = result.pots[0];
+  const potRows = result.pots.map(
+    (p) =>
+      `| ${p.label}${p.eligibleCount === 1 ? ' (Uncontested)' : ''} | ${n(p.lowerCap)} To ${n(p.capLevel)} | ${p.contributorCount} | ${n(p.deadAdded)} | ${n(p.amount)} | ${p.eligible.join(', ')} (${p.eligibleCount} ${p.eligibleCount === 1 ? 'Player' : 'Players'}) |`
+  );
+  const reference = sidePotReferenceRows();
 
   return [
     '# Poker Side Pot & Multi-Way All-In Payout Calculator',
@@ -2525,21 +2499,35 @@ export function renderSidePotCalculatorMarkdown({
     '> Source: [Poker Side Pot Calculator on Smarter.Poker](https://smarter.poker/tools/side-pot-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `When Multiple Players Are All-In With Unequal Chip Stacks, Poker Rules Slice Contributions Into A Main Pot And Sequential Side Pots So No Player Can Win More From Any Opponent Than The Exact Chip Amount That Player Risked. Dead Money (Folded Blinds, Antes, Or Prior Street Bets Totaling ${safeDead.toLocaleString('en-US')} Chips) Always Goes Into The Main Pot. Across Commitments Of [${effectiveStacks.join(', ')}], Total Chips In Play Equal ${totalPot.toLocaleString('en-US')}.`,
+    `When Players Are All-In With Unequal Chip Stacks, Poker Rules Slice Contributions Into A Main Pot And Sequential Side Pots So No Player Can Win More From Any Opponent Than The Amount That Player Risked. A Folded Player's Chips Are Layered Like Everyone Else's: Only The Part Up To The Shortest All-In Goes Into The Main Pot. Across Commitments Of [${result.stacks.join(', ')}]${foldedNames.length ? ` With ${foldedNames.join(', ')} Folded` : ''} Plus ${n(result.deadMoney)} In Antes And Folded Blinds, Total Chips Committed Equal ${n(result.totalCommitted)}, The Main Pot Is ${main ? n(main.amount) : '0'}${result.uncalledReturn ? `, And ${n(result.uncalledReturn.amount)} Is Returned Uncalled To ${result.uncalledReturn.player}` : ''}.`,
     '',
-    '## Pre-Computed Multi-Way Side Pot Breakdown',
-    '| Pot Tier | Per-Player Slice | Cumulative Stack Cap | Dead Money Added | Total Pot Chips | Eligible Contenders |',
+    '## Computed Multi-Way Side Pot Breakdown',
+    '| Pot Tier | Per-Player Layer (Chips From - To) | Contributors In Layer | Antes And Folded Blinds Added | Total Pot Chips | Eligible Contenders |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    ...pots.map(
-      (p) =>
-        `| ${p.name}${p.isUncalledReturn ? ' (Uncalled Overbet Return)' : ''} | ${p.capPerPlayer.toLocaleString('en-US')} | ${p.cumulativeCap.toLocaleString('en-US')} | ${p.deadAdded.toLocaleString('en-US')} | ${p.totalChips.toLocaleString('en-US')} | ${p.eligibleNames} (${p.eligibleCount} ${p.eligibleCount === 1 ? 'Player' : 'Players'}) |`
-    ),
+    ...potRows,
+    ...(result.uncalledReturn
+      ? [`| Uncalled Bet Return | Unmatched Excess | 1 | 0 | ${n(result.uncalledReturn.amount)} | Returned To ${result.uncalledReturn.player} |`]
+      : []),
     '',
-    '## Official Robert\'s Rules Of Poker & TDA Side Pot Rules',
-    '- **Equal Contribution Rule**: Each Pot Contains Equal Chip Contributions From Every Active Player Who Reaches That Stack Threshold.',
-    '- **Dead Money Placement**: Folded Blinds, Big Blind Antes, And Chips Contributed By Players Who Subsequently Folded Are Consolidated Into The Main Pot.',
-    '- **Uncalled Overbet Return**: If The Largest Stack Exceeds Every Other Player\'s Commitment, The Excess Chips Are Returned Immediately As An Uncalled Bet And Never Enter A Side Pot.',
-    '- **Odd Chip Award Order**: In Split Pots, Any Odd Chip Of The Smallest Denomination Used In The Game Goes To The First Winning Player Left Of The Button (Or High Card By Suit In Stud/Razz).',
+    `- **Total Chips Committed**: ${n(result.totalCommitted)}`,
+    `- **Total In Pots After Any Uncalled Return**: ${n(result.totalInPots)}`,
+    ...result.players
+      .filter((p) => !p.folded)
+      .map((p) => `- **${p.name} (${n(p.amount)} In)**: Can Win At Most ${n(p.maxWin)}`),
+    '',
+    '## Reference Examples (Computed By The Same Function)',
+    '| Scenario | Main Pot | Side Pot 1 | Further Side Pots / Uncalled Return | Short Stack Limit |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...reference.map((r) => `| ${r.scenario} | ${r.mainPot} | ${r.sidePot1} | ${r.sidePot2} | ${r.ruleNote} |`),
+    '',
+    '## How Side Pots Are Built',
+    '- **Layer Rule**: Sort The Distinct Amounts Every Contributor Put In, Folded Players Included. Each Layer Holds (Level - Previous Level) x (Contributors At Or Above That Level).',
+    '- **Eligibility**: A Layer Can Be Won Only By Players Who Have Not Folded And Who Put In At Least That Level.',
+    '- **Folded Chips**: A Folded Player\'s Chips Stay In The Layers They Reach. They Do Not All Move To The Main Pot. Antes And Folded Blinds No Larger Than The Shortest All-In Sit Entirely In The Main Pot.',
+    '- **Uncalled Bet Return**: Only The Part Of The Largest Live Commitment That No Other Player, Folded Or Not, Matched Is Returned. It Never Enters A Pot.',
+    '- **Odd Chips**: Odd-Chip Award Order In Split Pots Depends On The House Rule In Force And Is Not Computed Here.',
+    '',
+    `> ${SIDE_POT_METHOD_LINE}`,
     '',
   ].join('\n');
 }
@@ -2615,24 +2603,13 @@ export function renderBlindStructureCalculatorMarkdown({
 /**
  * Format Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator (/tools/spr-calculator) as clean structured Markdown
  */
-export function renderSprCalculatorMarkdown({
-  pot = 100,
-  effectiveStack = 450,
-} = {}) {
-  const safePot = Math.max(1, Number(pot) || 100);
-  const safeStack = Math.max(1, Number(effectiveStack) || 450);
-  const spr = safeStack / safePot;
-
-  const geo1 = (((Math.pow(1 + 2 * spr, 1) - 1) / 2) * 100).toFixed(1);
-  const geo2 = (((Math.pow(1 + 2 * spr, 1 / 2) - 1) / 2) * 100).toFixed(1);
-  const geo3 = (((Math.pow(1 + 2 * spr, 1 / 3) - 1) / 2) * 100).toFixed(1);
-
-  const sprZone =
-    spr <= 2.5
-      ? 'Low SPR Commitment Zone (SPR <= 2.5 - Top Pair And Overpairs Are Automatically Stack-Committed)'
-      : spr <= 6.5
-      ? 'Medium SPR Tactical Zone (SPR 2.5 To 6.5 - Two-Street Value Hands & Strong Draws Dominate)'
-      : 'Deep SPR Implied Odds Zone (SPR > 6.5 - Nut Draws, Sets, And Suited Connectors Gain Maximum Realization)';
+export function renderSprCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/spr-calculator.mjs.
+  const r = solveSpr(parseSprQuery(query || {}));
+  const geo1 = (r.geo1 * 100).toFixed(1);
+  const geo2 = (r.geo2 * 100).toFixed(1);
+  const geo3 = (r.geo3 * 100).toFixed(1);
+  const sprZone = `${r.zone.title} - ${r.zone.advice}`;
 
   return [
     '# Poker Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator',
@@ -2640,26 +2617,25 @@ export function renderSprCalculatorMarkdown({
     '> Source: [SPR & Geometric Bet Sizing Calculator on Smarter.Poker](https://smarter.poker/tools/spr-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Stack-To-Pot Ratio (SPR = Effective Stack / Flop Pot) Governs Postflop Commitment Thresholds And Optimal Multi-Street Geometric Bet Sizing: s = 0.5 * ((1 + 2 * SPR)^(1/N) - 1). With A ${safePot} Pot And ${safeStack} Effective Stack, SPR Equals ${spr.toFixed(2)} (${sprZone}), Requiring Equal Bet Sizes Of ${geo2}% Pot Over 2 Streets Or ${geo3}% Pot Over 3 Streets To Put All Chips In Smoothly.`,
+    `Stack-To-Pot Ratio (SPR = Effective Stack / Flop Pot) Sets The Equal Bet That Gets The Stack In Over N Called Streets: s = 0.5 * ((1 + 2 * SPR)^(1/N) - 1). With A ${r.pot} Pot And ${r.stack} Effective Stack, SPR Equals ${r.spr.toFixed(2)} (${r.zone.title}), Requiring Equal Bet Sizes Of ${geo2}% Pot Over 2 Streets Or ${geo3}% Pot Over 3 Streets To Put All Chips In Smoothly.`,
     '',
     '## Live SPR & Geometric Sizing Output',
-    `- **Current Pot Size**: ${safePot}`,
-    `- **Effective Remaining Stack**: ${safeStack}`,
-    `- **Exact Stack-To-Pot Ratio (SPR)**: ${spr.toFixed(2)}`,
-    `- **SPR Strategic Zone**: ${sprZone}`,
+    `- **Current Pot Size**: ${r.pot}`,
+    `- **Effective Remaining Stack**: ${r.stack}`,
+    `- **Exact Stack-To-Pot Ratio (SPR)**: ${r.spr.toFixed(2)}`,
+    `- **SPR Zone (Rule Of Thumb)**: ${sprZone}`,
     `- **1-Street All-In Overbet Sizing**: ${geo1}% Of Pot`,
     `- **2-Street Geometric Sizing (Flop + Turn Or Turn + River)**: ${geo2}% Of Pot Per Street`,
     `- **3-Street Geometric Sizing (Flop + Turn + River)**: ${geo3}% Of Pot Per Street`,
     '',
     '## Geometric Bet Sizing Reference Table Across Common SPR Values',
-    '| Flop SPR | Typical Preflop Scenario (100BB) | 1-Street Jam % | 2-Street Geometric % | 3-Street Geometric % | Commitment Threshold |',
+    '| Flop SPR | Where It Comes Up | 1-Street Jam % | 2-Street Geometric % | 3-Street Geometric % | Commitment Rule Of Thumb |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| 1.0 SPR | 4-Bet Pot (22BB In, 45BB Pot) | 100.0% Pot | 36.6% Pot | 22.1% Pot | Any Pair / High Draw Committed |',
-    '| 2.0 SPR | 4-Bet Or Large 3-Bet Pot | 200.0% Pot | 61.8% Pot | 35.5% Pot | Overpairs & Top Pair Top Kicker |',
-    '| 4.0 SPR | Standard 3-Bet Pot (10BB 3-Bet) | 400.0% Pot | 100.0% Pot | 54.0% Pot | Strong Top Pair / Overpairs / Combo Draws |',
-    '| 6.5 SPR | Multiway Single-Raised Pot | 650.0% Pot | 137.1% Pot | 70.1% Pot | Two Pair+ For 3 Streets |',
-    '| 13.0 SPR | Heads-Up Single-Raised Pot (3BB Open) | 1300.0% Pot | 209.8% Pot | 99.3% Pot | Sets, Straights, Flushes & Polarized Bluffs |',
-    '| 20.0 SPR | Deepstack 150BB-200BB Cash Game | 2000.0% Pot | 270.2% Pot | 121.0% Pot | Nut Holdings Only (Avoid 1-Pair Stack-Offs) |',
+    ...sprReferenceRows().map(
+      (row) => `| ${row.spr} | ${row.preflopSpot} | ${row.geo1} | ${row.geo2} | ${row.geo3} | ${row.commitmentRule} |`
+    ),
+    '',
+    `> ${SPR_METHOD_LINE}`,
     '',
   ].join('\n');
 }
@@ -2667,18 +2643,12 @@ export function renderSprCalculatorMarkdown({
 /**
  * Format Pot-Limit Omaha (PLO) Max Bet & Double-Board Bomb Pot Calculator (/tools/plo-bet-calculator) as Markdown
  */
-export function renderPloBetCalculatorMarkdown({
-  previousPot = 1.5,
-  lastBet = 1.0,
-  trailCalls = 0,
-  heroAlreadyIn = 0,
-} = {}) {
-  const safePot = Math.max(0, Number(previousPot) || 1.5);
-  const safeLastBet = Math.max(0, Number(lastBet) || 1.0);
-  const safeTrail = Math.max(0, Number(trailCalls) || 0);
-  const safeHero = Math.max(0, Number(heroAlreadyIn) || 0);
-  const maxBetTotal = 3 * safeLastBet + safeTrail + safePot - 2 * safeHero;
-  const potAfterMaxBet = maxBetTotal + safeLastBet + safeTrail + safePot - safeHero;
+export function renderPloBetCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/plo-bet-calculator.mjs.
+  const r = potLimitRaise(parsePloQuery(query || {}));
+  const potAfterRaise = r.previousPot + r.lastBet + r.trailCalls + r.maxRaiseTo;
+  const freeroll = bombPotCall({ pool: 100, bet: 0, board1EquityPct: 100, board2EquityPct: 36 });
+  const quartered = bombPotCall({ pool: 100, bet: 100, board1EquityPct: 50, board2EquityPct: 0 });
 
   return [
     '# Pot-Limit Omaha (PLO) Max Bet & Double-Board Bomb Pot Calculator',
@@ -2686,19 +2656,22 @@ export function renderPloBetCalculatorMarkdown({
     '> Source: [PLO Max Bet & Bomb Pot Calculator on Smarter.Poker](https://smarter.poker/tools/plo-bet-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Pot-Limit Omaha (PLO4, PLO5, PLO6), The Maximum Legal Raise Total Is Governed By The Dealer Shortcut Formula: Max Raise Total = (3 * Last Bet) + Trail Calls + Previous Center Pot - (2 * Hero Chips Already In On This Street). With Previous Pot = ${safePot} BB, Facing Bet = ${safeLastBet} BB, And Trail Calls = ${safeTrail} BB, The Maximum Pot-Sized Raise Total Is ${maxBetTotal.toFixed(1)} BB (Creating A ${potAfterMaxBet.toFixed(1)} BB Pot Before Villain Responds).`,
+    `In Pot-Limit Omaha (PLO4, PLO5, PLO6), The Maximum Legal Raise Is The Size Of The Pot After The Raiser Calls, Which Gives The Dealer Shortcut: Max Raise Total = (3 * Last Bet) + Trail Calls + Previous Pot. Previous Pot Means Every Chip In The Middle Other Than The Bet Being Faced, The Calls Of That Bet And The Raiser's Own Chips This Street, So The Raiser's Own Chips Do Not Change The Raise Total. With Previous Pot = ${r.previousPot} BB, Facing Bet = ${r.lastBet} BB, Trail Calls = ${r.trailCalls} BB And ${r.heroAlreadyIn} BB Already In, The Maximum Pot-Sized Raise Total Is ${r.maxRaiseTo.toFixed(1)} BB (${r.additionalChips.toFixed(1)} BB More From The Raiser, Creating A ${potAfterRaise.toFixed(1)} BB Pot Before Villain Responds, ${r.potIfLastBettorCalls.toFixed(1)} BB If The Last Bettor Calls).`,
     '',
-    '## PLO Preflop Pot Raise Progression (1/2 Or 0.5/1 BB Structure)',
-    '| Action Stage | Previous Pot | Facing Bet | Max Pot Raise Total | Resulting Pot After Raise | Effective SPR At 100 BB |',
+    '## PLO Preflop Pot Raise Progression (0.5 / 1 BB Blinds, 100 BB Stacks)',
+    `${PLO_PROGRESSION_NOTE}`,
+    '',
+    '| Action Stage | Previous Pot | Facing Bet | Max Pot Raise Total | Pot If Called | Dealer Shortcut |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| 1st Raise (Open Pot) | 1.5 BB | 1.0 BB | 3.5 BB | 5.0 BB | 13.8 SPR (Heads-Up) |',
-    '| 2nd Raise (3-Bet Pot) | 1.5 BB | 3.5 BB | 12.0 BB | 17.0 BB | 3.6 SPR (Heads-Up) |',
-    '| 3rd Raise (4-Bet Pot) | 5.0 BB | 12.0 BB | 41.0 BB | 53.0 BB | 0.72 SPR (Committed) |',
-    '| 4th Raise (5-Bet Jam) | 17.0 BB | 41.0 BB | 140.0 BB | 181.0 BB | 0.0 SPR (All-In Preflop) |',
+    ...ploProgressionRows().map(
+      (row) => `| ${row.actionStep} | ${row.potBefore} | ${row.lastBetToCall} | ${row.maxPotBet} | ${row.resultingPotIfCalled} | ${row.shortcutMath} |`
+    ),
     '',
     '## Double-Board PLO Bomb Pot Split Equity & Quartering Math',
-    '- **Freeroll Advantage**: Locking Up Board A (100% Equity) With A 36% Nut Flush Draw On Board B Yields 68.0% Total Pot Equity (Zero Risk Of Losing Money).',
-    '- **Quartering Trap**: Calling A Pot-Sized River Bet When Drawing Only To Chop One Board (0% Scoop Equity, 50% Split Equity) Captures Only 25% Of The Final Pot While Paying 33.3% Pot Odds (-8.33% EV Loss).',
+    `- **Freeroll Advantage**: Locking Up Board A (100% Equity) With A 36% Draw On Board B Yields ${freeroll.combinedEquityPct.toFixed(1)}% Total Pot Equity, Because Each Board Awards Half The Pot.`,
+    `- **Quartering Trap**: Calling A Pot-Sized River Bet Needs ${quartered.requiredEquityPct.toFixed(1)}% Of The Final Pot. A Hand That Can Only Chop One Board Collects 25% Of It, So Calling 100 Into A 100 Pool Returns ${(0.25 * quartered.finalPot).toFixed(0)} And Loses ${Math.abs(quartered.quarteredResult).toFixed(0)}.`,
+    '',
+    `> ${PLO_METHOD_LINE}`,
     '',
   ].join('\n');
 }

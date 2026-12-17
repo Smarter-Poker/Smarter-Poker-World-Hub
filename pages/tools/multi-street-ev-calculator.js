@@ -24,11 +24,18 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  BARREL_METHOD_LINE,
+  barrelFaqFigures,
+  barrelReferenceRows,
+  parseBarrelQuery,
+  solveBarrelLine,
+} from '../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
 
 const MULTI_STREET_PRESETS = [
   {
     id: 'std_triple_barrel_33_75_100',
-    label: 'GTO Triple Barrel: 33% Flop -> 75% Turn -> 100% River (12% Draw Eq)',
+    label: 'Standard Triple Barrel: 33% Flop -> 75% Turn -> 100% River (12% Draw Eq)',
     pot: 6.5,
     fBet: 33,
     fFold: 32,
@@ -76,35 +83,15 @@ const MULTI_STREET_PRESETS = [
   },
 ];
 
-const BARREL_BENCHMARK_TABLE = [
-  {
-    line: '33% Flop -> 66% Turn -> 75% River',
-    potGrowth: '1.0x -> 1.66x -> 3.85x -> 9.63x Initial Pot',
-    perStreetMdf: '75.0% -> 60.2% -> 57.1% MDF',
-    cumulativeContinue: '25.8% Of Flop Range Reaches Showdown',
-    cumulativeFold: '74.2% Cumulative Fold Equity',
-  },
-  {
-    line: '33% Flop -> 75% Turn -> 100% River',
-    potGrowth: '1.0x -> 1.66x -> 4.15x -> 12.45x Initial Pot',
-    perStreetMdf: '75.0% -> 57.1% -> 50.0% MDF',
-    cumulativeContinue: '21.4% Of Flop Range Reaches Showdown',
-    cumulativeFold: '78.6% Cumulative Fold Equity',
-  },
-  {
-    line: '50% Flop -> 75% Turn -> 125% River Overbet',
-    potGrowth: '1.0x -> 2.00x -> 5.00x -> 16.25x Initial Pot',
-    perStreetMdf: '66.7% -> 57.1% -> 44.4% MDF',
-    cumulativeContinue: '16.9% Of Flop Range Reaches Showdown',
-    cumulativeFold: '83.1% Cumulative Fold Equity',
-  },
-];
+// Every cell is computed by the shared module. Never typed in.
+const BARREL_BENCHMARK_TABLE = barrelReferenceRows();
+const BARREL_FAQ = barrelFaqFigures();
 
 const MULTI_STREET_FAQS = [
   {
     question: 'How Do You Calculate Cumulative Fold Equity Across A 3-Street Triple Barrel?',
     answer:
-      'Multiply Villain Continuing Frequencies Across All Three Streets: Reach_Showdown = (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold). Cumulative Fold Equity Equals 1 - Reach_Showdown. Even If An Opponent Only Folds 30% On The Flop, 40% On The Turn, And 48% On The River, They Fold 78.2% Cumulatively Across All Three Barrels.',
+      'Multiply Villain Continuing Frequencies Across All Three Streets: Reach_Showdown = (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold). Cumulative Fold Equity Equals 1 - Reach_Showdown. Even If An Opponent Only Folds 30% On The Flop, 40% On The Turn, And 48% On The River, They Fold ' + BARREL_FAQ.cumulativeFoldExamplePct.toFixed(1) + '% Cumulatively Across All Three Barrels.',
   },
   {
     question: 'Why Does A Failed River Barrel Cost So Much More Than A Failed Flop C-Bet?',
@@ -114,7 +101,11 @@ const MULTI_STREET_FAQS = [
   {
     question: 'What Is The Exact GTO Compound Minimum Defense Frequency From Flop To River?',
     answer:
-      'Against A Standard 33% Flop, 75% Turn, And 100% River Triple Barrel, A Defender Adhering Strictly To Per-Street MDF (75.0% * 57.1% * 50.0%) Can Only Bring 21.4% Of Their Initial Flop Range To River Showdown.',
+      'Against A Standard 33% Flop, 75% Turn, And 100% River Triple Barrel, A Defender Adhering Strictly To Per-Street MDF (' +
+      BARREL_FAQ.mdfPcts.map((x) => x.toFixed(1) + '%').join(' * ') +
+      ') Can Only Bring ' +
+      BARREL_FAQ.mdfReachPct.toFixed(1) +
+      '% Of Their Initial Flop Range To River Showdown.',
   },
 ];
 
@@ -142,14 +133,14 @@ export default function MultiStreetEvCalculatorPage({
   useSolvedSpotUrlSync(
     { pot, fBet, fFold, tBet, tFold, rBet, rFold, eq },
     {
-      pot: (v) => setPot(Math.max(0.5, Number(v) || 6.5)),
-      fBet: (v) => setFBet(Math.max(10, Math.min(300, Number(v) || 33))),
-      fFold: (v) => setFFold(Math.max(0, Math.min(95, Number(v) || 32))),
-      tBet: (v) => setTBet(Math.max(10, Math.min(300, Number(v) || 75))),
-      tFold: (v) => setTFold(Math.max(0, Math.min(95, Number(v) || 42))),
-      rBet: (v) => setRBet(Math.max(10, Math.min(300, Number(v) || 100))),
-      rFold: (v) => setRFold(Math.max(0, Math.min(95, Number(v) || 48))),
-      eq: (v) => setEq(Math.max(0, Math.min(100, Number(v) || 12))),
+      pot: (v) => setPot(parseBarrelQuery({ pot: v }).pot),
+      fBet: (v) => setFBet(parseBarrelQuery({ fBet: v }).fBet),
+      fFold: (v) => setFFold(parseBarrelQuery({ fFold: v }).fFold),
+      tBet: (v) => setTBet(parseBarrelQuery({ tBet: v }).tBet),
+      tFold: (v) => setTFold(parseBarrelQuery({ tFold: v }).tFold),
+      rBet: (v) => setRBet(parseBarrelQuery({ rBet: v }).rBet),
+      rFold: (v) => setRFold(parseBarrelQuery({ rFold: v }).rFold),
+      eq: (v) => setEq(parseBarrelQuery({ eq: v }).eq),
     }
   );
 
@@ -166,56 +157,20 @@ export default function MultiStreetEvCalculatorPage({
   };
 
   const metrics = useMemo(() => {
-    const P0 = Math.max(0.5, Number(pot) || 6.5);
-    const fbPct = Math.max(10, Math.min(300, Number(fBet) || 33)) / 100;
-    const ffDec = Math.max(0, Math.min(95, Number(fFold) ?? 32)) / 100;
-    const tbPct = Math.max(10, Math.min(300, Number(tBet) || 75)) / 100;
-    const tfDec = Math.max(0, Math.min(95, Number(tFold) ?? 42)) / 100;
-    const rbPct = Math.max(10, Math.min(300, Number(rBet) || 100)) / 100;
-    const rfDec = Math.max(0, Math.min(95, Number(rFold) ?? 48)) / 100;
-    const eqDec = Math.max(0, Math.min(100, Number(eq) ?? 12)) / 100;
-
-    // Street 1: Flop
-    const B1 = P0 * fbPct;
-    const P1 = P0 + 2 * B1;
-    const B2 = P1 * tbPct;
-    const P2 = P1 + 2 * B2;
-    const B3 = P2 * rbPct;
-    const P3 = P2 + 2 * B3;
-
-    const pFlopFold = ffDec;
-    const pTurnReach = 1 - ffDec;
-    const pTurnFold = pTurnReach * tfDec;
-    const pRiverReach = pTurnReach * (1 - tfDec);
-    const pRiverFold = pRiverReach * rfDec;
-    const pShowdown = pRiverReach * (1 - rfDec);
-    const cumulativeFoldPct = (1 - pShowdown) * 100;
-
-    // Net profit in each branch relative to P0 start:
-    // 1. Villain folds on Flop: Hero wins +P0
-    // 2. Villain calls Flop (+B1), folds on Turn: Hero wins +(P0 + B1)
-    // 3. Villain calls Flop (+B1) & Turn (+B2), folds on River: Hero wins +(P0 + B1 + B2)
-    // 4. Villain calls all 3 streets: Hero wins eqDec * P3 - (B1 + B2 + B3)
-    const totalHeroInvestedAll3 = B1 + B2 + B3;
-    const evBranch1 = pFlopFold * P0;
-    const evBranch2 = pTurnFold * (P0 + B1);
-    const evBranch3 = pRiverFold * (P0 + B1 + B2);
-    const evBranch4 = pShowdown * (eqDec * P3 - totalHeroInvestedAll3);
-    const totalLineEv = evBranch1 + evBranch2 + evBranch3 + evBranch4;
-
+    const r = solveBarrelLine({ pot, fBet, fFold, tBet, tFold, rBet, rFold, eq });
     return {
-      P0: P0.toFixed(1),
-      B1: B1.toFixed(1),
-      P1: P1.toFixed(1),
-      B2: B2.toFixed(1),
-      P2: P2.toFixed(1),
-      B3: B3.toFixed(1),
-      P3: P3.toFixed(1),
-      totalHeroInvestedAll3: totalHeroInvestedAll3.toFixed(1),
-      cumulativeFoldPct: cumulativeFoldPct.toFixed(1),
-      showdownReachPct: (pShowdown * 100).toFixed(1),
-      totalLineEv: totalLineEv.toFixed(2),
-      isPositiveEv: totalLineEv >= 0,
+      P0: r.pots.flop.toFixed(1),
+      B1: r.bets.flop.toFixed(1),
+      P1: r.pots.turn.toFixed(1),
+      B2: r.bets.turn.toFixed(1),
+      P2: r.pots.river.toFixed(1),
+      B3: r.bets.river.toFixed(1),
+      P3: r.pots.final.toFixed(1),
+      totalHeroInvestedAll3: r.totalRisked.toFixed(1),
+      cumulativeFoldPct: r.cumulativeFoldPct.toFixed(1),
+      showdownReachPct: r.showdownReachPct.toFixed(1),
+      totalLineEv: r.ev.toFixed(2),
+      isPositiveEv: r.ev >= 0,
     };
   }, [pot, fBet, fFold, tBet, tFold, rBet, rFold, eq]);
 
@@ -416,6 +371,9 @@ export default function MultiStreetEvCalculatorPage({
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+            {BARREL_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -440,12 +398,12 @@ export default function MultiStreetEvCalculatorPage({
 
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            GTO Multi-Street Pot-Growth &amp; Compound MDF Reference Table
+            Multi-Street Pot-Growth &amp; Compound MDF Reference Table
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exponential Pot Growth And Cumulative Fold Equity Under Equilibrium Per-Street MDF
+                Pot Growth And Cumulative Folds If The Defender Continues At Exactly The Minimum Defence Frequency On Every Street, Computed By This Calculator
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
@@ -453,7 +411,7 @@ export default function MultiStreetEvCalculatorPage({
                   <th scope="col" style={{ padding: '10px 14px' }}>Pot-Growth Multipliers</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Per-Street MDF</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Showdown Reach</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Cumulative Fold %</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Cumulative Fold % At MDF</th>
                 </tr>
               </thead>
               <tbody>
@@ -550,15 +508,18 @@ export async function getServerSideProps({ req, res, query }) {
   }
   setPublicSeoHtmlCache(res);
   return {
-    props: {
-      initialPot: Number(query?.pot) || 6.5,
-      initialFBet: Number(query?.fBet) || 33,
-      initialFFold: query?.fFold !== undefined ? Number(query.fFold) : 32,
-      initialTBet: Number(query?.tBet) || 75,
-      initialTFold: query?.tFold !== undefined ? Number(query.tFold) : 42,
-      initialRBet: Number(query?.rBet) || 100,
-      initialRFold: query?.rFold !== undefined ? Number(query.rFold) : 48,
-      initialEq: query?.eq !== undefined ? Number(query.eq) : 12,
-    },
+    props: (() => {
+      const q = parseBarrelQuery(query || {});
+      return {
+        initialPot: q.pot,
+        initialFBet: q.fBet,
+        initialFFold: q.fFold,
+        initialTBet: q.tBet,
+        initialTFold: q.tFold,
+        initialRBet: q.rBet,
+        initialRFold: q.rFold,
+        initialEq: q.eq,
+      };
+    })(),
   };
 }

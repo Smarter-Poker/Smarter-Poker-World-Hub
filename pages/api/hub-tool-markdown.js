@@ -150,6 +150,10 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
+// calculator-audit D1
+import { solveGeometric, parseGeometricQuery } from '../../src/lib/poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr, parseSprQuery } from '../../src/lib/poker/tools/spr-calculator.mjs';
+import { barrelBenchmarkRows, BARREL_METHOD_LINE } from '../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -210,22 +214,36 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     ].join('\n');
   }
 
-  if ((cleanPath === '/tools/geometric-bet-calculator' || cleanPath === '/tools/spr-calculator') && (query.pot || query.stack || query.effectiveStack)) {
-    const pot = Math.max(1, Number(query.pot || query.pot_size) || 100);
-    const stack = Math.max(1, Number(query.stack || query.effectiveStack || query.effective_stack) || 300);
-    const streets = Math.max(1, Math.min(3, Math.round(Number(query.streets) || 3)));
-    const spr = (stack / pot).toFixed(2);
-    const geoFrac = (Math.pow((2 * stack + pot) / pot, 1 / streets) - 1) / 2;
-    const geoPct = (geoFrac * 100).toFixed(1);
-    const firstBet = (pot * geoFrac).toFixed(1);
+  if (cleanPath === '/tools/geometric-bet-calculator' && (query.pot || query.stack || query.effectiveStack)) {
+    // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs. The page
+    // shares `mode` (3e, 2e, check_2e); `streets` is still honoured.
+    const g = solveGeometric(parseGeometricQuery(query, { pot: 100, stack: 300, mode: '3e' }));
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Starting Pot**: ${pot}`,
-      `- **Remaining Effective Stack**: ${stack}`,
-      `- **Stack-To-Pot Ratio (SPR)**: ${spr}`,
-      `- **Target Streets (${streets}e)**: ${streets} Betting Streets`,
-      `- **Equal Geometric Bet Fraction**: **${geoPct}% Of Pot Per Street** (First Street Bet: ${firstBet})`,
+      `- **Starting Pot**: ${g.pot}`,
+      `- **Remaining Effective Stack**: ${g.stack}`,
+      `- **Stack-To-Pot Ratio (SPR)**: ${g.spr.toFixed(2)}`,
+      `- **Target Streets (${g.streets}e)**: ${g.streets} Betting Streets${g.mode === 'check_2e' ? ' After A Flop Check' : ''}`,
+      `- **Equal Geometric Bet Fraction**: **${(g.fraction * 100).toFixed(1)}% Of Pot Per Street** (First Street Bet: ${g.firstBet.toFixed(1)})`,
+      `- **Defender Minimum Defence Frequency Per Street**: ${(g.mdf * 100).toFixed(1)}%`,
+      `- **Balanced Bluff Share Of Betting Range**: ${(g.bluffShare * 100).toFixed(1)}% (g / (1 + 2g))`,
+      `- **Break-Even Fold Frequency (Alpha)**: ${(g.alpha * 100).toFixed(1)}% (g / (1 + g))`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/spr-calculator' && (query.pot || query.stack || query.effectiveStack)) {
+    // Numbers from src/lib/poker/tools/spr-calculator.mjs.
+    const r = solveSpr(parseSprQuery(query));
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Starting Pot**: ${r.pot}`,
+      `- **Remaining Effective Stack**: ${r.stack}`,
+      `- **Stack-To-Pot Ratio (SPR)**: ${r.spr.toFixed(2)}`,
+      `- **Equal Geometric Bet Fraction (3 Streets)**: **${(r.geo3 * 100).toFixed(1)}% Of Pot Per Street** (First Street Bet: ${r.threeStreet.flopBet.toFixed(1)})`,
+      `- **Equal Geometric Bet Fraction (2 Streets)**: ${(r.geo2 * 100).toFixed(1)}% Of Pot Per Street`,
       '',
     ].join('\n');
   }
@@ -361,10 +379,12 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'side-pot-calculator' && (query.stacks !== undefined || query.deadMoney !== undefined || query.dead !== undefined)) {
       normalizedQuery.stacks = query.stacks || '100,250,400';
       normalizedQuery.deadMoney = query.deadMoney ?? query.dead ?? 0;
-    } else if (slug === 'plo-bet-calculator' && (query.pot !== undefined || query.bet !== undefined || query.call !== undefined || query.trail !== undefined)) {
+      if (query.folded !== undefined) normalizedQuery.folded = query.folded;
+    } else if (slug === 'plo-bet-calculator' && (query.pot !== undefined || query.bet !== undefined || query.call !== undefined || query.trail !== undefined || query.calls !== undefined || query.hero !== undefined)) {
       normalizedQuery.pot = query.pot ?? 100;
       normalizedQuery.bet = query.bet ?? query.call ?? 50;
-      normalizedQuery.trail = query.trail ?? 0;
+      normalizedQuery.calls = query.calls ?? query.trail ?? 0;
+      normalizedQuery.hero = query.hero ?? 0;
     } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined)) {
       normalizedQuery.bb = query.bb ?? 5;
       normalizedQuery.cap = query.cap ?? 6;
@@ -1417,7 +1437,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Multi-Street Geometric Bet Sizing Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes The Exact Constant Pot-Percentage Bet Size `g = (((2S + P) / P)^(1/n) - 1) / 2` Required Across 1, 2 (`2e`), Or 3 (`3e`) Betting Streets To Put The Remaining Effective Stack All-In Smoothly On The River Along With Street-By-Street MDF And Polarized Bluff Ratios.',
+      'Computes The Exact Constant Pot-Percentage Bet Size `g = (((2S + P) / P)^(1/n) - 1) / 2` Required Across 1, 2 (`2e`), Or 3 (`3e`) Betting Streets To Put The Remaining Effective Stack All-In Smoothly On The River Along With Defender MDF `1 / (1 + g)`, Balanced Bluff Share Of The Betting Range `g / (1 + 2g)` And Break-Even Fold Frequency (Alpha) `g / (1 + g)`. A Pot-Sized Bet Is One Third Bluffs, Not One Half.',
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1556,12 +1576,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Models Street-By-Street Pot Growth, Remaining Effective Stack-To-Pot Ratio (SPR), Villain Call-Through Probability (`(1 - f1) * (1 - f2) * (1 - f3)`), And Cumulative Triple-Barrel Bluff Breakeven Thresholds Across Flop, Turn, And River Betting Lines.',
       '',
-      '## Canonical Triple-Barrel Sizing & Cumulative Fold Equity Benchmarks (100BB / 10BB Starting Pot)',
-      '| Barrel Line (Flop / Turn / River) | Pot Entering River | Total Capital Risked | Cumulative Villain Call-Through % | Cumulative Fold Equity % |',
+      '## Triple-Barrel Sizing & Cumulative Fold Benchmarks (10 BB Starting Pot, Defender Continues At Exactly MDF On Each Street, Stacks Not Capped)',
+      '| Barrel Line (Flop / Turn / River) | Final Pot If Called Down | Total Chips Risked | Share Of Flop Range Reaching Showdown At MDF | Cumulative Folds At MDF |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **33% / 66% / 75% Standard Line** | 38.6 BB | 40.9 BB | 24.4% Reach Showdown | **75.6% Cumulative Folds** |',
-      '| **33% / 75% / 125% Polar Overbet** | 41.6 BB | 65.3 BB | 17.8% Reach Showdown | **82.2% Cumulative Folds** |',
-      '| **66% / 66% / 100% Geometric Jam** | 58.0 BB | 82.0 BB | 19.2% Reach Showdown | **80.8% Cumulative Folds** |',
+      ...barrelBenchmarkRows(10).map(
+        (row) =>
+          `| **${row.label}** | ${row.riverPot.toFixed(1)} BB | ${row.totalRisked.toFixed(1)} BB | ${row.reachPct.toFixed(1)}% Reach Showdown | **${row.foldPct.toFixed(1)}% Cumulative Folds** |`
+      ),
+      '',
+      `> ${BARREL_METHOD_LINE} The Table Uses MDF = 1 / (1 + Bet Fraction) In Place Of A Fold Estimate.`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
