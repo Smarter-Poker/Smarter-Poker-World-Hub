@@ -83,10 +83,24 @@ export default async function handler(req, res) {
     const subscription = subscriptionResult.error ? null : subscriptionResult.data;
     const subscriptionRef = String(subscription?.stripe_subscription_id || '');
     const isCardSubscription = subscriptionRef.startsWith('sub_');
-    const isDiamondPass = subscriptionRef.startsWith('diamond_') || (
-      entitlementIsActive(profile) && !isCardSubscription && profile?.vip_tier !== 'lifetime'
-    );
     const isLifetime = profile?.vip_tier === 'lifetime';
+    /* Whether Card checkout would refuse because a term is running: the same
+       rule as the checkout claim (readVipRunningTermBlocksCard). Asked only
+       for a running term that no Card subscription or Lifetime explains. */
+    const termBlocksCard =
+      !isLifetime && !isCardSubscription && entitlementIsActive(profile)
+        ? await readVipRunningTermBlocksCard(getSupabase(), user.id)
+        : null;
+    /* A running term with no paid record anywhere is a free month (phone
+       verification, a promotional grant). It was reported as a Diamond pass,
+       so the Manage page and Settings told a free-month member their VIP was
+       "Paid With Diamonds". Only a positive answer makes it complimentary;
+       unknown keeps the old wording. */
+    const isComplimentary =
+      termBlocksCard === false && !subscriptionRef.startsWith('diamond_');
+    const isDiamondPass = !isComplimentary && (subscriptionRef.startsWith('diamond_') || (
+      entitlementIsActive(profile) && !isCardSubscription && !isLifetime
+    ));
     const tier = isLifetime ? 'lifetime' : subscription?.tier || profile?.vip_tier || null;
     const cancelAtPeriodEnd = Boolean(subscription?.cancel_at_period_end);
 
@@ -117,11 +131,7 @@ export default async function handler(req, res) {
         : introDecision.eligible === null
           ? { eligible: null, reason: 'eligibility_unknown' }
           : await resolveVipComebackOffer(getSupabase(), user);
-    const checkoutOpensAt =
-      !isLifetime && !isCardSubscription && entitlementIsActive(profile)
-        && (await readVipRunningTermBlocksCard(getSupabase(), user.id)) === true
-        ? profile.vip_expires_at
-        : null;
+    const checkoutOpensAt = termBlocksCard === true ? profile.vip_expires_at : null;
 
     /* The phone verification welcome offer (free VIP month + welcome
        diamonds), shown BEFORE any VIP or Diamond prompt to an account that
@@ -154,7 +164,15 @@ export default async function handler(req, res) {
         isVip: entitlementIsActive(profile),
         tier,
         expiresAt: profile?.vip_expires_at || subscription?.current_period_end || null,
-        source: isLifetime ? 'lifetime' : isCardSubscription ? 'card' : isDiamondPass ? 'diamonds' : 'none',
+        source: isLifetime
+          ? 'lifetime'
+          : isCardSubscription
+            ? 'card'
+            : isComplimentary
+              ? 'complimentary'
+              : isDiamondPass
+                ? 'diamonds'
+                : 'none',
         subscriptionStatus: subscription?.status || null,
         currentPeriodEnd: subscription?.current_period_end || profile?.vip_expires_at || null,
         cancelAtPeriodEnd,
