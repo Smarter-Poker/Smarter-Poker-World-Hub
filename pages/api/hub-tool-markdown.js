@@ -1279,7 +1279,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderHandConverterMarkdown(query));
   }
   if (cleanPath === '/tools/satellite-calculator') {
-    return withLiveScenario(renderSatelliteCalculatorMarkdown(query));
+    return withLiveScenario(renderSatelliteCalculatorMarkdown({
+      totalPlayers: query.total,
+      startingStack: query.start,
+      seatsAwarded: query.seats,
+      playersRemaining: query.rem,
+      heroStack: query.hero,
+      bb: query.bb,
+      stacks: query.stacks,
+    }));
   }
   if (cleanPath === '/tools/promo-ev-calculator') {
     return withLiveScenario(renderPromoEvCalculatorMarkdown(query));

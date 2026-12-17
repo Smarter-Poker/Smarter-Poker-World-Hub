@@ -17,6 +17,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../poker/satelliteIcm.mjs';
 
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
@@ -1032,17 +1033,21 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
       const total = Math.round(clampNum(q.total, safeRem, 50000, 100));
       const startStack = Math.round(clampNum(q.start, 1000, 1000000, 10000));
       const totalChips = total * startStack;
-      const avgSeatStack = totalChips / safeSeats;
-      const seatLockStack = Math.round(avgSeatStack * 0.88);
-      const bubbleFactor = +(1.8 + (safeSeats / Math.max(1, safeRem - safeSeats)) * 0.85).toFixed(2);
-      const reqEq = +((bubbleFactor / (bubbleFactor + 1)) * 100).toFixed(1);
+      // Exact Malmuth-Harville ICM from the shared module. With no hero stack
+      // in the link, the hero is an average stack.
+      const hero = Math.round(clampNum(q.hero, 1, totalChips - (safeRem - 1), totalChips / safeRem));
+      const spot = solveSatelliteSpot({ seats: safeSeats, playersRemaining: safeRem, totalChips, heroStack: hero });
+      const bfText = formatSatelliteBubbleFactor(spot.bubbleFactor);
+      const bfLabel = bfText === null ? 'No Profitable Call' : `BF ${bfText}x`;
+      const seatPct = spot.seatProbabilityPct.toFixed(1);
+      const reqEq = spot.requiredEquityPct.toFixed(1);
       return {
         hasValidatedSpot: true,
         tool: 'satellite-calculator',
         statLabel: `SOLVED SATELLITE (${safeRem} LEFT FOR ${safeSeats} SEATS)`,
-        statValue: `Lock ${seatLockStack.toLocaleString('en-US')} • BF ${bubbleFactor}x (${reqEq}% Eq)`,
-        summaryText: `Satellite Bubble (${safeRem} Players Remaining For ${safeSeats} Seats, ${totalChips.toLocaleString('en-US')} Total Chips): Seat-Lock Target ${seatLockStack.toLocaleString('en-US')} Chips, Bubble Factor ${bubbleFactor}x (${reqEq}% Required All-In Equity).`,
-        normalizedQuery: { total, seats: safeSeats, rem: safeRem },
+        statValue: `Seat ${seatPct}% \u2022 ${bfLabel} (${reqEq}% Eq)`,
+        summaryText: `Satellite Bubble (${safeRem} Players Remaining For ${safeSeats} Seats, ${totalChips.toLocaleString('en-US')} Total Chips): A ${hero.toLocaleString('en-US')}-Chip Stack Wins A Seat ${seatPct}% Of The Time (Exact ICM, Equal Opponents) And Needs ${reqEq}% Equity To Call An All-In${bfText === null ? '' : ` (Bubble Factor ${bfText}x)`}.`,
+        normalizedQuery: { total, seats: safeSeats, rem: safeRem, hero },
       };
     }
   }

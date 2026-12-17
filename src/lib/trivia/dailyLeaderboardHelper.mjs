@@ -2,8 +2,9 @@
  * Shared Daily Trivia Leaderboard & Percentile helpers.
  *
  * Security / Privacy invariants:
- * - NEVER selects `full_name` on `profiles` (strictly `id, username, avatar_url, is_horse, status`).
- * - Excludes `is_horse === true` and deleted accounts.
+ * - NEVER selects `full_name` on `profiles` (strictly `id, display_name, username, avatar_url, status`).
+ * - Ranks every player alike (CLAUDE.md 10.5); only deleted accounts are left out.
+ * - Names a player by screen name first, then handle, as a match does.
  * - Deduplicates per `user_id` keeping the player's best run (score DESC,
  *   correct_count DESC, time_spent ASC).
  */
@@ -51,9 +52,10 @@ function isBetterDailyRun(candidate, current) {
     return String(candidate?.id || '') < String(current?.id || '');
 }
 
-function sanitizeUsername(profile, fallbackName, userId) {
-    const profName = typeof profile?.username === 'string' ? profile.username.trim() : '';
-    if (profName) return profName.slice(0, 48);
+export function sanitizeUsername(profile, fallbackName, userId) {
+    for (const name of [profile?.display_name, profile?.username]) {
+        if (typeof name === 'string' && name.trim()) return name.trim().slice(0, 48);
+    }
     const scoreName = typeof fallbackName === 'string' ? fallbackName.trim() : '';
     if (scoreName) return scoreName.slice(0, 48);
     if (typeof userId === 'string' && userId.length >= 6) {
@@ -81,7 +83,7 @@ export async function fetchPublicProfilesBatched(sb, userIds) {
     const results = await Promise.all(
         chunks.map((chunk) => sb
             .from('profiles')
-            .select('id, username, avatar_url, is_horse, status')
+            .select('id, display_name, username, avatar_url, status')
             .in('id', chunk)),
     );
 
@@ -96,7 +98,6 @@ export async function fetchPublicProfilesBatched(sb, userIds) {
 
 export function isExcludedLeaderboardProfile(profile) {
     if (!profile) return false;
-    if (profile.is_horse === true) return true;
     if (String(profile.status || '').toLowerCase() === 'deleted') return true;
     if (/^deleted-/i.test(String(profile.username || ''))) return true;
     return false;

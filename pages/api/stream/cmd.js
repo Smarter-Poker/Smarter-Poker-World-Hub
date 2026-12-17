@@ -22,6 +22,7 @@
 import { HAND_MATCHUPS, getMatchupBySlug } from '../../../src/content/learn/matchups.js';
 import { SERIES_GUIDES, getSeriesGuideBySlug } from '../../../src/content/guides/seriesGuides.js';
 import { recordSeoTelemetryEvent } from '../seo/referral-stats.js';
+import { formatBubbleFactor as formatSatelliteBubbleFactor, solveSatelliteSpot } from '../../../src/lib/poker/satelliteIcm.mjs';
 
 export const STREAMER_BOT_COMMANDS = [
   {
@@ -173,7 +174,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!sat',
-    description: 'Satellite Bubble Factor, Seat-Lock Stack & Fold-AA Threshold (!sat 12 10)',
+    description: 'Satellite Seat Probability, Bubble Factor & Calling Equity, Exact ICM (!sat 12 10 or !sat 12 10 45000 600000)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=sat&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=sat&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/satellite-calculator',
@@ -723,15 +724,19 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .filter((n) => Number.isFinite(n) && n > 0);
     const remaining = nums && nums.length >= 1 ? Math.max(2, Math.round(nums[0])) : 12;
     const seats = nums && nums.length >= 2 ? Math.max(1, Math.min(remaining - 1, Math.round(nums[1]))) : 10;
-    const totalChips = remaining * 35000;
-    const targetStack = Math.round(totalChips / seats);
-    const lockStack = Math.round(targetStack * 0.92);
-    const bf = (1 + 2.4 * (seats / remaining)).toFixed(2);
-    const reqEq = ((parseFloat(bf) / (parseFloat(bf) + 1)) * 100).toFixed(1);
+    // "!sat 12 10" asks about an average stack; "!sat 12 10 45000 600000"
+    // gives the hero stack and total chips. Exact ICM from the shared module.
+    const hasStacks = nums && nums.length >= 4 && nums[3] > nums[2];
+    const totalChips = hasStacks ? Math.round(nums[3]) : remaining * 10000;
+    const hero = hasStacks ? Math.round(nums[2]) : Math.round(totalChips / remaining);
+    const spot = solveSatelliteSpot({ seats, playersRemaining: remaining, totalChips, heroStack: hero });
+    const targetStack = Math.round(spot.targetSeatStack);
+    const bf = formatSatelliteBubbleFactor(spot.bubbleFactor);
+    const who = hasStacks ? `${hero.toLocaleString()} Of ${totalChips.toLocaleString()} Chips` : 'An Average Stack';
 
     return {
       command: '!sat',
-      text: `[Smarter.Poker Satellite] ${remaining} Left For ${seats} Seats: Target Stack = ${targetStack.toLocaleString()} (Seat-Lock ~${lockStack.toLocaleString()}) | Bubble Factor = ${bf}x (${reqEq}% Equity To Call; Fold AA When Locked!) | Tool: https://smarter.poker/tools/satellite-calculator`,
+      text: `[Smarter.Poker Satellite] ${remaining} Left For ${seats} Seats, ${who}: Seat Probability = ${spot.seatProbabilityPct.toFixed(1)}% (Exact ICM, Equal Opponents) | Target Stack = ${hasStacks ? targetStack.toLocaleString() : `${(remaining / seats).toFixed(2)}x Average`} | ${bf === null ? 'No Call Can Be Profitable' : `Bubble Factor = ${bf}x (${spot.requiredEquityPct.toFixed(1)}% Equity To Call An All-In)`} | Tool: https://smarter.poker/tools/satellite-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/satellite-calculator',
     };
   }

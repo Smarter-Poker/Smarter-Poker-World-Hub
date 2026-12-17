@@ -45,6 +45,10 @@ node_modules/
 # file (python3 scripts/ci/measure-build-memory.py -- npm run build:vercel).
 !/scripts/ci/measure-build-memory.py
 /scripts/academy-voice/
+# Offline push-fold solver sources (2026-12-17): run by hand to produce the checked-in
+# chart data. Main reached the 14,000-file ceiling and blocked every pull request;
+# nothing in the app or build:vercel reads these.
+/scripts/nash-pushfold/
 /scripts/upload-academy-clips-to-storage.mjs
 /scripts/verify-academy-felt-mobile.mjs
 # One-off local Python audit scripts (never read by Vercel build/runtime or build:vercel tests).
@@ -174,6 +178,10 @@ _legacy_sql/
 # every-* and no-* law test families (run in GitHub Actions, not build:vercel).
 /__tests__/every-*.test.mjs
 /__tests__/no-*.test.mjs
+# 2026-12-17: main sat at exactly 14,000 of the 14,000-file ceiling, so the
+# Sign Up For VIP menu row (two files) was refused. The the-* law family has no
+# member in build:vercel; GitHub runs it.
+/__tests__/the-*.test.mjs
 !/__tests__/helpers/
 !/__tests__/helpers/*
 !/__tests__/solver-matrix-trust-runtime-probe.cjs
