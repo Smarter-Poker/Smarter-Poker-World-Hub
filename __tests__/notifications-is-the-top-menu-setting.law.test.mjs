@@ -6,6 +6,11 @@
  *
  * The drawer renders the row itself, ahead of every other block in its
  * non-search body, so no world's menu config can demote or drop it.
+ *
+ * Dan, 2026-12-17: "the top setting ... should be 'sign up for vip'". The VIP
+ * plate (VipSignupMenuRow, its own law) now sits above this row for everyone
+ * who is not a member. Notifications is still first among the menu rows, still
+ * unconditional, and is the first thing a VIP member's drawer shows.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
