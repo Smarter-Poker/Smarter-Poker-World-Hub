@@ -56,6 +56,11 @@ import { ploHeadsUpLadder } from '../../../src/lib/poker/tools/plo-bet-calculato
 import { solveGeometric } from '../../../src/lib/poker/tools/geometric-bet-calculator.mjs';
 import { mdfLine } from '../../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
 
+// calculator-audit E2
+import { estimatePokerTax } from '../../../src/lib/poker/tools/poker-tax-calculator.mjs';
+import { describePromoEv, solvePromoEv } from '../../../src/lib/poker/tools/promo-ev-calculator.mjs';
+import { describeShotPlan, solveShotPlan } from '../../../src/lib/poker/tools/shot-taking-calculator.mjs';
+
 export const STREAMER_BOT_COMMANDS = [
   {
     command: '!odds',
@@ -157,7 +162,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!tax',
-    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & $5,000 IRS Form W-2G)',
+    description: 'US Poker Tax Estimator (Schedule A Session Cap Vs Schedule C Pro & IRS Form W-2G Threshold, Illustrative Figures)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=tax&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=tax&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/poker-tax-calculator',
@@ -610,14 +615,18 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n >= 0);
-    const wins = nums && nums.length >= 1 ? Math.round(nums[0]) : 48000;
-    const losses = nums && nums.length >= 2 ? Math.round(nums[1]) : 22000;
-    const deduct = Math.min(wins, losses);
-    const netTaxable = Math.max(0, wins - deduct);
-    const estFedTax = Math.round(netTaxable * 0.24);
+    // Shared tax module: tax on the poker profit alone (no other income),
+    // bracket by bracket, on illustrative figures. A typed 0 stays 0.
+    const r = estimatePokerTax({
+      wins: nums && nums.length >= 1 ? Math.round(nums[0]) : undefined,
+      losses: nums && nums.length >= 2 ? Math.round(nums[1]) : undefined,
+      status: 'recreational',
+      otherIncome: 0,
+      tourneyNet: 0,
+    });
     return {
       command: '!tax',
-      text: `[Smarter.Poker Tax] $${wins.toLocaleString()} Wins / $${losses.toLocaleString()} Losses: Net Taxable = $${netTaxable.toLocaleString()} (~$${estFedTax.toLocaleString()} Est. 24% Fed) | IRS Form W-2G Triggers >$5,000 Net | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
+      text: `[Smarter.Poker Tax] $${r.wins.toLocaleString()} Wins / $${r.losses.toLocaleString()} Losses: Net Taxable = $${r.netGamblingProfit.toLocaleString()} (~$${r.federalIncomeTaxOnPoker.toLocaleString()} Est. Fed Income Tax With No Other Income; Illustrative Brackets, Not Tax Advice) | Form W-2G Threshold Used: >$${r.w2gThresholdDollars.toLocaleString()} Net | Calculator: https://smarter.poker/tools/poker-tax-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/poker-tax-calculator',
     };
   }
@@ -816,14 +825,18 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
-    const pool = nums && nums.length >= 1 ? Math.round(nums[0]) : 250000;
-    const breakevenPool = 37650;
-    const evPerHand = (((pool * 0.85) / 9) / 32000 - 1 / 9).toFixed(2);
-    const status = pool >= breakevenPool ? '+EV Jackpot Pool' : 'Below Breakeven';
+    // Shared promo EV module: Aces Full Of Tens tier, 9-handed, $1 drop,
+    // default payout shares, no high-hand prize.
+    const r = solvePromoEv({
+      pool: nums && nums.length >= 1 ? Math.round(nums[0]) : undefined,
+      tier: 'ACES_FULL_TENS',
+      drop: 1,
+      highHand: 0,
+    });
 
     return {
       command: '!bbj',
-      text: `[Smarter.Poker BBJ] $${pool.toLocaleString()} Pool (Aces Full Of Tens Qualifier, ~1-In-32,000 Hands): Net Seat EV = $${evPerHand}/Hand (${status}; Breakeven = $${breakevenPool.toLocaleString()}) | Tool: https://smarter.poker/tools/promo-ev-calculator`,
+      text: `[Smarter.Poker BBJ] ${describePromoEv(r)}; ${r.isPlusEv ? '+EV Jackpot Pool' : 'Below Breakeven'}. Ceiling Assumes Every Hand Reaches Showdown, Real Tables Hit Less Often | Tool: https://smarter.poker/tools/promo-ev-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/promo-ev-calculator',
     };
   }
@@ -1207,15 +1220,16 @@ export function evaluateStreamCommand({ cmd = 'help', q = '', pot = '', bet = ''
       .match(/\d+(?:\.\d+)?/g)
       ?.map((n) => parseFloat(n))
       .filter((n) => Number.isFinite(n) && n > 0);
+    // Shared shot-taking module. Arguments are bankroll, base buy-in and
+    // target buy-in in dollars (100 BB each); 3 buy-in stop-loss.
     const br = nums && nums.length >= 1 ? Math.round(nums[0]) : 12000;
     const baseBi = nums && nums.length >= 2 ? Math.round(nums[1]) : 300;
     const targetBi = nums && nums.length >= 3 ? Math.round(nums[2]) : 500;
-    const stopLossBr = Math.max(baseBi * 20, br - 3 * targetBi);
-    const remBaseBi = (stopLossBr / baseBi).toFixed(1);
+    const plan = solveShotPlan({ bankroll: br, baseBb: baseBi / 100, shotBb: targetBi / 100, stopLossBi: 3 });
 
     return {
       command: '!shot',
-      text: `[Smarter.Poker Shot-Taking] $${br.toLocaleString()} Roll Taking 3-BI Shot At $${targetBi} Buy-In: Move-Down Stop-Loss = $${stopLossBr.toLocaleString()} (Preserves ${remBaseBi} Base Buy-Ins @ $${baseBi}) | Tool: https://smarter.poker/tools/shot-taking-calculator`,
+      text: `[Smarter.Poker Shot-Taking] ${describeShotPlan(plan)} (Default Winrates ${plan.wrShot} Shot / ${plan.wrBase} Base BB/100) | Tool: https://smarter.poker/tools/shot-taking-calculator`,
       canonicalUrl: 'https://smarter.poker/tools/shot-taking-calculator',
     };
   }

@@ -1188,7 +1188,9 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
 
   const promoSpot = computeValidatedSolvedSpot('promo-ev-calculator', { pool: '250000', qual: 'quad_8s', drop: '2' });
   assert.equal(promoSpot.hasValidatedSpot, true);
-  assert.ok(promoSpot.statValue.includes('BE $139,200'));
+  // Was 'BE $139,200' (48,000 x $2 x 1.45, a magic constant). Now the shared promo EV module:
+  // $2 x 85% / (C(9,2) x 162,112 / 1,390,690,501,200) = $405,100 (calculator-audit E2).
+  assert.ok(promoSpot.statValue.includes('BE $405,100'));
 
   const sidePotSpot = computeValidatedSolvedSpot('side-pot-calculator', { stacks: '2500,6000,12000', deadMoney: '300' });
   assert.equal(sidePotSpot.hasValidatedSpot, true);

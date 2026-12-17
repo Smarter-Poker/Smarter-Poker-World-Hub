@@ -461,7 +461,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/shot-taking-calculator.md',
     badge: 'Shot-Taking & Stop-Loss',
     summary:
-      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Triggers, Blended Risk Of Ruin, And Rebuild Duration At Base Stakes.',
+      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Floors, Stick Probability, And Rebuild Duration At Base Stakes.',
     formula: 'Move-Down Trigger Floor = Starting_Bankroll - (Stop_Loss_Buy_Ins * Shot_100BB)',
   },
   {

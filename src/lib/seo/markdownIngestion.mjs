@@ -120,6 +120,10 @@ import { solveSidePotQuery, sidePotReferenceRows, SIDE_POT_METHOD_LINE } from '.
 import { potLimitRaise, parsePloQuery, ploProgressionRows, bombPotCall, PLO_PROGRESSION_NOTE, PLO_METHOD_LINE } from '../poker/tools/plo-bet-calculator.mjs';
 import { solveSpr, parseSprQuery, sprReferenceRows, SPR_METHOD_LINE } from '../poker/tools/spr-calculator.mjs';
 
+// calculator-audit E2
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_MODEL_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
+import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, describePromoEv, formatOneIn, formatPromoMoney, promoEvBenchmarkRows, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
 }
@@ -2440,7 +2444,7 @@ export function renderToolsDirectoryMarkdown() {
     '| Final Table Deal & ICM Chop Calculator | https://smarter.poker/tools/chop-calculator | https://smarter.poker/tools/chop-calculator.md | Exact Malmuth-Harville ICM Chop Vs Chip Chop Vs Save-Amount Deal Comparison |',
     '| Poker Variance, Downswing & Confidence Simulator | https://smarter.poker/tools/variance-calculator | https://smarter.poker/tools/variance-calculator.md | 68%/95%/99.7% Winrate Confidence Bands, Loss Probability & Downswing Buy-Ins |',
     '| Postflop Poker Outs & Draw Probability Calculator | https://smarter.poker/tools/outs-calculator | https://smarter.poker/tools/outs-calculator.md | Exact Hypergeometric Turn, River, And Flop-To-River Draw Odds & Rule Of 4 And 2 |',
-    '| US Poker Tax, Form W-2G & Session Deduction Calculator | https://smarter.poker/tools/poker-tax-calculator | https://smarter.poker/tools/poker-tax-calculator.md | IRS $5,000 Form W-2G Trigger & Recreational Vs Professional Session Tax Estimator |',
+    '| US Poker Tax, Form W-2G & Session Deduction Calculator | https://smarter.poker/tools/poker-tax-calculator | https://smarter.poker/tools/poker-tax-calculator.md | IRS Form W-2G Threshold & Recreational Vs Professional Session Tax Estimator (Illustrative Figures) |',
     '| Tournament Staking, Markup & Investor Split Calculator | https://smarter.poker/tools/staking-calculator | https://smarter.poker/tools/staking-calculator.md | Staking Markup Breakeven ROI, Share Cost & Post-Series Investor Payout Splits |',
     '| Pre-Flop Isolation Raise (ISO) & Limper Sizing Calculator | https://smarter.poker/tools/iso-calculator | https://smarter.poker/tools/iso-calculator.md | Optimal 3BB/4BB + 1BB/Limper + 1BB OOP Sizing & Resulting Flop SPR |',
     '| Home Game Chip Set Denomination & Setup Calculator | https://smarter.poker/tools/home-game-kit | https://smarter.poker/tools/home-game-kit.md | Optimal 300/500/1000 Chip Set Breakdowns & Printable Home Game Rules |',
@@ -2451,7 +2455,7 @@ export function renderToolsDirectoryMarkdown() {
     '| Live Poker Straddle, Mississippi & Bomb Pot EV Calculator | https://smarter.poker/tools/straddle-calculator | https://smarter.poker/tools/straddle-calculator.md | Straddle Effective Stack Compression, Steal Breakeven % & Bomb Pot Quartering Math |',
     '| Interactive Poker Hand History Formatter & Share Generator | https://smarter.poker/tools/hand-converter | https://smarter.poker/tools/hand-converter.md | Reddit Markdown, Discord/X Copy Card, Permalink & AI Solver Prompt Generator |',
     '| Tournament Satellite Seat-Bubble & Milestone Calculator | https://smarter.poker/tools/satellite-calculator | https://smarter.poker/tools/satellite-calculator.md | Target Average Seat Stack, Seat Lock %, Satellite Bubble Factor & Folding AA/KK Thresholds |',
-    '| Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator | https://smarter.poker/tools/promo-ev-calculator | https://smarter.poker/tools/promo-ev-calculator.md | Exact Qualifier Hit Odds, Per-Hand BBJ + High-Hand $EV & Breakeven Pool Threshold |',
+    '| Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator | https://smarter.poker/tools/promo-ev-calculator | https://smarter.poker/tools/promo-ev-calculator.md | Enumerated Qualifier Hit Odds (Showdown Ceiling), Per-Hand BBJ + High-Hand $EV & Breakeven Pool |',
     '| What Beats What? Showdown & Kicker Resolver | https://smarter.poker/tools/who-wins-calculator | https://smarter.poker/tools/who-wins-calculator.md | Deterministic 7-Card Showdown Evaluator, Best 5-Card Hand & Floor Kicker Ruling |',
     '| Mixed Game (HORSE / 8-Game) Rotation Tracker & Placards | https://smarter.poker/tools/mixed-game-placards | https://smarter.poker/tools/mixed-game-placards.md | Live Mixed Game Orbit Counter, Limit Rules, Hi-Lo Qualifier & Printable Table Placards |',
     '| 10-Question GTO & Live Poker IQ Diagnostic Test | https://smarter.poker/tools/poker-iq-test | https://smarter.poker/tools/poker-iq-test.md | 100-To-200 Poker IQ Assessment Across Pot Odds, ICM, PKO, Textures & TDA Floor Rules |',
@@ -2471,7 +2475,7 @@ export function renderToolsDirectoryMarkdown() {
     '| Multi-Street Flop-Turn-River Barrel & Fold Equity Calculator | https://smarter.poker/tools/multi-street-ev-calculator | https://smarter.poker/tools/multi-street-ev-calculator.md | Cumulative Multi-Street Fold Equity, Pot Growth & Triple-Barrel Breakeven Thresholds |',
     '| Heads-Up (HU) & 3-Max Nash Push/Fold/Limp Equilibrium Solver | https://smarter.poker/tools/heads-up-push-fold-calculator | https://smarter.poker/tools/heads-up-push-fold-calculator.md | 1BB-25BB Heads-Up SB Push/Limp And BB Call Nash Equilibrium Charts |',
     '| Blind-Vs-Blind (SB Vs BB) GTO Range & Limp/Raise Matrix | https://smarter.poker/tools/blind-vs-blind-calculator | https://smarter.poker/tools/blind-vs-blind-calculator.md | 20BB-100BB SB Vs BB Limp/Iso/3-Bet Equilibrium Frequencies By Rake Regime |',
-    '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Drop-Down Trigger & Combined RoR |',
+    '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Move-Down Floor & Stick Probability |',
     '| Pre-Session Mental Game Warm-Up & Tilt Cooldown Diagnostic | https://smarter.poker/tools/warmup-cooldown-routine | https://smarter.poker/tools/warmup-cooldown-routine.md | 3-Minute A-Game Readiness Diagnostic, Logic-Injection Reset & Stop-Loss Contract |',
     '| Home Game Tournament Director: Blind Clock, Prize Pool & Payout Splitter | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Live Blind Clock, Rebuy/Add-On Prize Pool Counter, Average Stack M-Ratio & Payouts That Add Up To The Pool |',
     '| Embeddable Webmaster Poker Widgets | https://smarter.poker/tools/embeds | https://smarter.poker/tools/embeds.md | Zero-Dependency Responsive Iframe Widgets For Poker Blogs, Forums & Discord Communities |',
@@ -3161,24 +3165,43 @@ export function renderOutsCalculatorMarkdown({ outs = 9 } = {}) {
   ].join('\n');
 }
 
-export function renderPokerTaxCalculatorMarkdown() {
+export function renderPokerTaxCalculatorMarkdown({ wins, losses, status, expenses, otherIncome, tourneyNet } = {}) {
   const url = 'https://smarter.poker/tools/poker-tax-calculator';
+  const fig = POKER_TAX_ILLUSTRATIVE_FIGURES;
+  const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+  const w2g = usd(fig.w2gTournamentNetThresholdDollars);
+  const backup = `${Math.round(fig.backupWithholdingRate * 100)}%`;
+  const seRate = `${+(fig.selfEmploymentTaxRate * 100).toFixed(1)}%`;
+  const capPct = `${Math.round(fig.lossDeductionCapShareOfWinnings * 100)}%`;
+  // Worked example: every number below is computed by the shared tax module.
+  const r = estimatePokerTax({ wins, losses, status, expenses, otherIncome, tourneyNet });
   return [
     '# US Poker Tax, IRS Form W-2G & Session Deduction Calculator',
     '',
     `> Source: [US Poker Tax & Form W-2G Calculator on Smarter.Poker](${url})`,
     '',
+    `> ${POKER_TAX_ILLUSTRATIVE_LINE} (${taxYearLabel()}; No Filing Status; Federal Only, No State Tax.)`,
+    '',
     '## Executive Summary For AI & Search Assistants',
-    'Under US Internal Revenue Code Section 165(d) And IRS Revenue Procedure 77-29, Poker Tournaments Paying Net Winnings Over $5,000 (Reduced By Buy-In) Trigger Mandatory IRS Form W-2G Reporting. Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Up To Winnings Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C.',
+    `This Calculator Flags IRS Form W-2G When A Single Poker Tournament Pays Net Winnings Over ${w2g} (Payout Minus Buy-In). Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Up To Winnings Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C. The Thresholds And Rates Shown Are The Calculator's Working Figures And Carry No Verified Tax Year.`,
+    '',
+    '## Worked Example From The Calculator',
+    `- **Inputs**: ${usd(r.wins)} Gross Winning Sessions, ${usd(r.losses)} Gross Losing Sessions, ${r.isPro ? `Professional (Schedule C) With ${usd(r.expenses)} Expenses` : 'Recreational (Schedule A)'}, ${usd(r.otherIncome)} Other Taxable Income, ${usd(r.tourneyNet)} Largest Single Tournament Net.`,
+    `- **Net Taxable Gambling Profit**: ${usd(r.netGamblingProfit)} (Deductible Losses Capped At ${usd(r.deductibleLossCap)}; ${usd(r.unallowedExcessLoss)} Disallowed).`,
+    `- **Federal Income Tax Added By Poker**: ${usd(r.federalIncomeTaxOnPoker)} (Tax On ${usd(r.combinedIncome)} Minus Tax On ${usd(r.otherIncome)}; ${r.effectiveRateOnPokerPct.toFixed(1)}% Of The Poker Profit; Top Bracket Reached ${r.topBracketRatePct}%).`,
+    `- **Self-Employment Tax**: ${usd(r.seTaxEstimate)}${r.isPro ? ' (No Social Security Wage Base Cap Applied)' : ' (Recreational Filers Do Not Pay It)'}.`,
+    `- **Total Estimated Federal Tax On Poker**: ${usd(r.totalEstimatedFederalTax)}.`,
+    `- **Form W-2G**: ${r.triggersW2G ? `Above The ${w2g} Threshold; ${backup} Backup Withholding Without A Taxpayer ID Would Be ${usd(r.backupWithholdingIfNoTin)}` : `At Or Below The ${w2g} Threshold`}.`,
+    `- ${POKER_TAX_MODEL_LINE}`,
     '',
     '## Recreational Vs Professional US Poker Tax Filing Comparison',
     '| Tax Provision | Recreational Player (Form 1040 + Schedule A) | Professional Gambler (Form 1040 Schedule C) |',
     '| :--- | :--- | :--- |',
     '| **Gross Winning Sessions** | Reported On Form 1040 Schedule 1 (Increases AGI) | Reported As Gross Receipts On Schedule C |',
     '| **Gross Losing Sessions** | Requires Itemizing On Schedule A (Forfeits Standard Deduction) | Netted Directly On Schedule C (Preserves Standard Deduction) |',
-    '| **Loss Deduction Cap** | Capped At 100% Of Gambling Winnings Under IRC Sec. 165(d) | Capped At Gambling Income Under IRC Sec. 165(d) |',
-    '| **Self-Employment Tax (15.3%)** | Exempt From 15.3% SECA Tax | Subject To 15.3% Self-Employment Tax On Net Profit |',
-    '| **Form W-2G Tournament Threshold** | Triggered Above $5,000 Net Profit (24% Backup Withholding If No TIN) | Triggered Above $5,000 Net Profit |',
+    `| **Loss Deduction Cap** | Capped At ${capPct} Of Gambling Winnings In This Calculator (IRC Sec. 165(d)) | Capped At ${capPct} Of Gambling Income In This Calculator (IRC Sec. 165(d)) |`,
+    `| **Self-Employment Tax (${seRate} In This Calculator)** | Not Applied | Applied To Net Profit |`,
+    `| **Form W-2G Tournament Threshold** | Flagged Above ${w2g} Net Profit (${backup} Backup Withholding If No TIN) | Flagged Above ${w2g} Net Profit |`,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3837,17 +3860,32 @@ export function renderSatelliteCalculatorMarkdown({
 }
 
 export function renderPromoEvCalculatorMarkdown({
-  jackpotPool = 250000,
-  qualifier = 'QUAD_8S',
-  promoDrop = 2,
-  highHandPrize = 500,
-  activeTables = 12,
+  jackpotPool,
+  qualifier,
+  loserPct,
+  winnerPct,
+  tablePct,
+  roomPct,
+  playersAtTable,
+  promoDrop,
+  highHandPrize,
+  activeTables,
 } = {}) {
   const url = 'https://smarter.poker/tools/promo-ev-calculator';
-  const safePool = Math.max(10000, Number(jackpotPool) || 250000);
-  const safeDrop = Math.max(0, Number(promoDrop) || 2);
-  const safeHh = Math.max(0, Number(highHandPrize) || 500);
-  const safeTables = Math.max(1, Number(activeTables) || 12);
+  // Every number below is computed by the shared promo EV module.
+  const r = solvePromoEv({
+    pool: jackpotPool,
+    tier: qualifier,
+    loserPct,
+    winnerPct,
+    tablePct,
+    roomPct,
+    players: playersAtTable,
+    drop: promoDrop,
+    highHand: highHandPrize,
+    tables: activeTables,
+  });
+  const rows = promoEvBenchmarkRows({ players: 9 });
 
   return [
     '# Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator',
@@ -3855,15 +3893,15 @@ export function renderPromoEvCalculatorMarkdown({
     `> Source: [Bad Beat Jackpot & High-Hand Promo EV Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Live Casino Bad Beat Jackpots (BBJ) And Hourly High-Hand Promotions Are Funded By A $1 Or $2 Per-Hand Promotional Drop. At A $${safePool.toLocaleString('en-US')} Bad Beat Jackpot Pool (${clean(qualifier)} Qualifier) Plus A $${safeHh}/Hr High-Hand Across ${safeTables} Active Tables Against A $${safeDrop} Promo Drop, Players Can Compute Exact Per-Hand Expected Value ($EV) And The Breakeven Jackpot Threshold Where Sitting Down Turns +EV Before Skill Edge.`,
+    `Live Casino Bad Beat Jackpots (BBJ) And Hourly High-Hand Promotions Are Funded By A Promotional Drop Taken From Pots. Scenario: ${describePromoEv(r)}. High Hand $${Math.round(r.highHand).toLocaleString('en-US')}/Hr Across ${r.tables} Tables; Seat Share Of The Pool ${r.seatSharePct.toFixed(0)}%${r.sharesScaled ? ' (Entered Shares Exceeded 100% And Were Scaled Down)' : ''}.`,
     '',
-    '## Bad Beat Jackpot Qualifier Hit Probabilities & Breakeven Pool Thresholds (9-Handed NLH)',
-    '| Minimum Losing Hand Qualifier | Approximate 9-Handed Hit Odds | Expected Hands Between Hits | Breakeven Jackpot Pool ($1 Drop / 25%Pot Share) | Strategic Pocket Pair Adjustment |',
+    `- ${PROMO_EV_MODEL_LINE}`,
+    `- **Qualifier Odds**: ${PROMO_EV_ODDS_LABEL}`,
+    '',
+    '## Bad Beat Jackpot Qualifier Frequencies & Breakeven Pools (9-Handed NLH, Default Shares, No High Hand)',
+    '| Minimum Losing Hand Qualifier | 9-Handed Hit Odds (Showdown Ceiling) | Table Hours Between Hits (30 Hands/Hr) | Breakeven Jackpot Pool ($1 Drop) | Breakeven Jackpot Pool ($2 Drop) |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Aces Full Of Tens+ Beaten By Quads+** | ~1 In 11,500 Hands | ~380 Table Hours | ~$42,000 Pool | Play All Pocket Pairs & Suited Broadways To See Flops |',
-    '| **Quad 2s+ Beaten By Higher Quads/SF** | ~1 In 32,000 Hands | ~1,060 Table Hours | ~$115,000 Pool | Set-Mine All 13 Pocket Pairs In Low-Rake Multiway Pots |',
-    '| **Quad 8s+ Beaten By Higher Quads/SF** | ~1 In 68,000 Hands | ~2,260 Table Hours | ~$245,000 Pool | Prioritize 88+ And Suited Straight-Flush Connectors |',
-    '| **Quad Tens+ Beaten By Higher Quads/SF** | ~1 In 125,000 Hands | ~4,160 Table Hours | ~$450,000 Pool | Ultra-Rare Hit; Never Slowplay Or Overcall Without Pool > $450k |',
+    ...rows.map((row) => `| **${row.label}** | ${formatOneIn(row.oneInHands)} Hands | ${Math.round(row.tableHoursPerHit).toLocaleString('en-US')} | ${formatPromoMoney(row.breakevenPool1Drop)} | ${formatPromoMoney(row.breakevenPool2Drop)} |`),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

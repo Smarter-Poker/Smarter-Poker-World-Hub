@@ -427,7 +427,7 @@ export const TOOL_OG_CATALOG = {
   },
   'shot-taking-calculator': {
     title: '2-Tier Bankroll Shot-Taking & Move-Down Stop-Loss Planner',
-    subtitle: 'Mandatory Move-Down Trigger Floors, Blended Risk Of Ruin & Rebuild Hours',
+    subtitle: 'Mandatory Move-Down Floors, Stick Probability & Rebuild Hours',
     stat: 'Disciplined Stake-Climbing Bankroll Architecture',
   },
   'warmup-cooldown-routine': {
