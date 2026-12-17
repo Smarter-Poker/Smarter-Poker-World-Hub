@@ -1122,6 +1122,7 @@ import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
+import './calculator-audit-C1.law.test.mjs';
 import './calculator-audit-A1.law.test.mjs';
 import './calculator-audit-A2.law.test.mjs';
 import './calculator-audit-B2.law.test.mjs';
