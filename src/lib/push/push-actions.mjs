@@ -44,7 +44,12 @@ export function joinRequestPushActions(row) {
 
 // Browsers typically show two actions. Opening either deep link leaves the
 // final RSVP to an authenticated player on the selected event.
-const HOME_LINEUP = new RegExp(`^(/hub/home-games/[a-z0-9_-]+\\?lineupEvent=${UUID})(?:&rsvpAction=(?:seat|ack))?#lineup$`, 'i');
+// A game link has two shapes. A group with a social page links to
+// /hub/home-games/<slug>; a group without one falls back in the database to
+// its own page, /hub/commander/home-games/<group uuid>. Both carry the same
+// buttons, and each button stays on the page the notification itself opens.
+const HOME_PAGE = `(?:/hub/home-games/[a-z0-9_-]+|/hub/commander/home-games/${UUID})`;
+const HOME_LINEUP = new RegExp(`^(${HOME_PAGE}\\?lineupEvent=${UUID})(?:&rsvpAction=(?:seat|ack))?#lineup$`, 'i');
 const STREAM = new RegExp(`^/room-live\\?group=${UUID}$`, 'i');
 const NIGHT = new RegExp(`^/hub/commander/home-games/${UUID}/manage\\?tab=night$`, 'i');
 const allowedHomeEvents = new Set(['home_game_new','home_game_new_followed','home_game_reminder',

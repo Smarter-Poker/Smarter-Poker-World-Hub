@@ -8,6 +8,7 @@ import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import HomeAlertPreferences from './HomeAlertPreferences';
 import HomeGamesSeatReservation, { claimLineupSeat } from './HomeGamesSeatReservation';
 import { personalText } from './sendAnnouncement.mjs';
+import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
 
 // One broadcast channel per room, even when an event is open in a dialog
@@ -360,7 +361,8 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       <label>Preferred Seat For This Home Game
         <select value={preferred || ''} onChange={e => act('preferred',{seat:Number(e.target.value)||null})}>
           <option value="">Any Seat</option>
-          {slots({capacity:10}).map(n => <option value={n} key={n}>Seat {n}</option>)}
+          {preferredSeatChoices({tables:game.tables,maxPlayers:game.capacity,preferred}).map(({seat,beyond}) =>
+            <option value={seat} key={seat}>Seat {seat}{beyond ? ' · Above Current Table Size' : ''}</option>)}
         </select>
       </label>
       <details>

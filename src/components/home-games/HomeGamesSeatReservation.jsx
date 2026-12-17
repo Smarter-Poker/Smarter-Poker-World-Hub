@@ -221,7 +221,7 @@ export default function HomeGamesSeatReservation({
       // This stub was reachable in production because pages/hub/home-games/[slug].js
       // hardcoded isHost={false}. Kept as a guard for callers that genuinely
       // do not supply a picker, but it is no longer the host's only outcome.
-      toast('Seating from the roster is available on the host dashboard.', { icon: 'ℹ️' });
+      toast('Seating From The Roster Is Available On The Host Dashboard.');
       return;
     }
     // Look up the target table from our own state so the picker modal receives

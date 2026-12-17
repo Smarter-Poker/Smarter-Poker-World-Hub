@@ -2,6 +2,7 @@ import { idBatches } from '../../lib/inBatches.mjs';
 import { listingAmenities, listingStyles } from './HomeListing';
 import React, { useEffect, useState } from 'react';
 import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
+import { matchesListingChoices, selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs';
 import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/lobby/LobbyPodConsole';
 
 export function listingFields(g) {
@@ -58,10 +59,9 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.format && prefs.format !== row.format)
       || (prefs.variant && row.variant !== prefs.variant)
       || (prefs.stakes && row.stakes !== prefs.stakes)
-      || (prefs.style && !row.amenities?.includes(prefs.style))
       || (prefs.inviteOnly && !row.amenities?.includes('invite_only'))
       || (prefs.invite && !row.amenities?.includes('invite'))
-      || (prefs.amenity && !row.amenities?.includes(prefs.amenity))
+      || !matchesListingChoices(row.amenities, prefs)
       || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
       || (prefs.entry === 'instant' && row.requires_approval !== false)
       || (prefs.entry === 'approval' && !row.requires_approval)
@@ -114,6 +114,21 @@ export function useNightDirectory(podHomeGames, userId, sort) {
       </select>
     </LobbyPodField>
   );
+  // Amenities and styles are multi-select chips. Each chip is a toggle button
+  // whose pressed state is announced, and the group is named for screen readers.
+  const picked = selectedKeys(prefs.amenity).length + selectedKeys(prefs.style).length;
+  const chips = (key, label, hint, options) => (
+    <div role="group" aria-label={label}>
+      <p>{label} · {hint}</p>
+      <div className="pnm-lobby-pod__actions">
+        {Object.entries(options).map(([value, name]) => {
+          const on = selectedKeys(prefs[key]).includes(value);
+          return <LobbyPodAction key={value} variant={on ? 'primary' : 'secondary'} aria-pressed={on}
+            onClick={() => setPrefs(prev => ({ ...prev, [key]: toggleKey(prev[key], value) }))}>{name}</LobbyPodAction>;
+        })}
+      </div>
+    </div>
+  );
 
   const loading = !!(userId && displayGames.length && !current);
   const controls = <>
@@ -130,10 +145,14 @@ export function useNightDirectory(podHomeGames, userId, sort) {
                 {!sort && choose('format', 'Format', [['', 'Any Format'], ['cash', 'Cash'], ['tournament', 'Tournament'], ['sitngo', 'Sit And Go'], ['mixed', 'Mixed']])}
                 {!sort && choose('variant', 'Game Type', [['', 'All Games'], ...labels('variant').map(v => [v, v.toUpperCase()])])}
                 {choose('stakes', 'Stakes', [['', 'All Stakes'], ...labels('stakes').map(v => [v, v])])}
-                {choose('amenity', 'Amenities', [['', 'Any Amenity'], ...Object.entries(listingAmenities)])}
-                {choose('style', 'Atmosphere And Games', [['', 'Any Style'], ...Object.entries(listingStyles)])}
                 {choose('entry', 'New Players', [['', 'Any Entry'], ['instant', 'No Approval Required'], ['approval', 'Host Approval']])}
               </div>
+              {chips('amenity', 'Amenities', 'A Game Must Have Every Amenity You Select.', listingAmenities)}
+              {chips('style', 'Atmosphere And Games', 'A Game Can Match Any Style You Select.', listingStyles)}
+              {picked > 0 && <div className="pnm-lobby-pod__actions">
+                <LobbyPodAction variant="secondary" onClick={() => setPrefs(prev => ({ ...prev, amenity: '', style: '' }))}>
+                  Clear All Amenities And Styles ({picked})</LobbyPodAction>
+              </div>}
               <div className="pnm-lobby-pod__actions">
                 {[['welcoming', 'New Players Welcome'], ['invite', 'Invitation Preferred'], ['inviteOnly', 'Invitation Only'], ['confirmed', 'Host Confirmed This Week'], ['open', 'Open Seats'], ['soon', 'Starting Soon'], ['recurring', 'Recurring'], ['verified', 'Verified Page'],
                   ...(userId ? [['friends', 'Friends Attending'], ['now', 'Playing Now']] : [])].map(([key, label]) => (
