@@ -199,12 +199,34 @@ test('Club Shop detail API scopes and parallelizes cold authenticated item reads
   );
 });
 
-test('direct Vercel uploads retain the complete migration evidence tree', async () => {
-  const ignore = await read('.vercelignore');
+// 2026-08-31 (#1111) the upload lost migrations because `/supabase/*` ignored
+// the migrations DIRECTORY and `!/supabase/migrations/` tried to bring it back,
+// a re-include direct CLI uploads did not honour. 2026-12-17 the tree is trimmed
+// again for the 15,000-file Vercel limit, but only file by file: neither
+// supabase/ nor supabase/migrations/ is ever ignored, so every `!` re-include is
+// a direct child of a live directory (the same shape as /__tests__/*), and the
+// Vercel Build Parity job runs build:vercel on exactly this upload.
+test('direct Vercel uploads keep the migration evidence the build reads', async () => {
+  const ignoreText = await read('.vercelignore');
+  const ig = require('ignore')().add(ignoreText);
 
-  assert.doesNotMatch(ignore, /^\/supabase\/\*$/m);
-  assert.doesNotMatch(ignore, /^\/supabase\/migrations\/\*$/m);
-  assert.match(ignore, /!\/supabase\/migrations\/20260829130000_club_shop_atomic_purchase\.sql/);
+  assert.doesNotMatch(ignoreText, /^\/?supabase\/(?:\*|migrations\/?)?$/m);
+  assert.equal(ig.ignores('supabase/'), false);
+  assert.equal(ig.ignores('supabase/migrations/'), false);
+  assert.match(ignoreText, /!\/supabase\/migrations\/20260829130000_club_shop_atomic_purchase\.sql/);
+
+  const reincluded = [...ignoreText.matchAll(/^!\/(supabase\/migrations\/[^\s*]+\.sql)$/gm)].map((m) => m[1]);
+  assert.ok(reincluded.length >= 12, `expected the commerce migrations to be re-included, found ${reincluded.length}`);
+  for (const file of [
+    'supabase/migrations/20260828010000_neural_steel_catalog_expansion.sql',
+    'supabase/migrations/20260829120000_reserve_merch_order_dry_run.sql',
+    'supabase/migrations/20260829130000_club_shop_atomic_purchase.sql',
+    'supabase/migrations/20260830040000_atomic_diamond_merch_orders.sql',
+    'supabase/migrations/20260906213000_marketplace_phase7_vip_acquisition_mutex.sql',
+    ...reincluded,
+  ]) {
+    assert.equal(ig.ignores(file), false, `${file} must reach the Vercel upload`);
+  }
 });
 
 test('Club Shop browser fixtures follow the server-owned membership response', async () => {
