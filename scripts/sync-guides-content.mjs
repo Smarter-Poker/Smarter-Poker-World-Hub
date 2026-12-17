@@ -47,6 +47,22 @@ export function digestBundle(bundle) {
 // and the Vercel Build Parity check failed at 14,843 against a 14,000 budget
 // (2026-12-17). One bundle costs one file however many guides there are.
 const BUNDLE = 'bundle.json';
+
+// routes.json is the route list for request-time code. /sitemap-guides.xml is
+// server-rendered on each request, and a serverless function only contains
+// files the bundler can see imported: on 2026-12-17 the sitemap read
+// bundle.json by path at request time and returned 500 in production
+// (ENOENT /var/task/src/content/field-guides/bundle.json) while every
+// statically generated guide page worked. Request-time code imports this
+// file; only build-time code reads the bundle.
+const ROUTES = 'routes.json';
+function guideRoutes(bundleMap) {
+  return Object.keys(bundleMap).filter((f) => f.endsWith('.md')).sort().map((file) => {
+    const parts = file.slice(0, -3).split('/');
+    if (parts[parts.length - 1] === 'README') parts.pop();
+    return { route: parts.length ? `/guides/${parts.join('/')}` : '/guides', index: /(^|\/)README\.md$/.test(file) || file === 'topics.md' || file.startsWith('topics/') };
+  });
+}
 const readBundle = () => JSON.parse(fs.readFileSync(path.join(DEST, BUNDLE), 'utf8'));
 
 function toolGuides(bundle) {
@@ -78,9 +94,14 @@ if (args.includes('--check')) {
     console.error('tool-guides.json is stale. Run the sync.');
     process.exit(1);
   }
-  const extra = fs.readdirSync(DEST).filter((name) => ![BUNDLE, 'SOURCE.json', 'tool-guides.json'].includes(name));
+  const routes = JSON.parse(fs.readFileSync(path.join(DEST, ROUTES), 'utf8'));
+  if (JSON.stringify(routes) !== JSON.stringify(guideRoutes(bundle))) {
+    console.error('routes.json is stale. Run the sync.');
+    process.exit(1);
+  }
+  const extra = fs.readdirSync(DEST).filter((name) => ![BUNDLE, ROUTES, 'SOURCE.json', 'tool-guides.json'].includes(name));
   if (extra.length) {
-    console.error(`src/content/field-guides must hold only ${BUNDLE}, SOURCE.json and tool-guides.json; found ${extra.join(', ')}`);
+    console.error(`src/content/field-guides must hold only ${BUNDLE}, ${ROUTES}, SOURCE.json and tool-guides.json; found ${extra.join(', ')}`);
     process.exit(1);
   }
   console.log(`guides ok: ${Object.keys(bundle).length} files from ${source.repo}@${source.commit.slice(0, 7)}`);
@@ -99,7 +120,7 @@ if (!from || !commit) {
 // modules (state, corridor and series guides), and its rmSync deleted them.
 // Now it refuses to run if the destination holds anything it did not write,
 // and it removes only the files it owns.
-const OWNED = (rel) => rel.endsWith('.md') || rel === 'bundle.json' || rel === 'SOURCE.json' || rel === 'tool-guides.json';
+const OWNED = (rel) => rel.endsWith('.md') || ['bundle.json', 'routes.json', 'SOURCE.json', 'tool-guides.json'].includes(rel);
 function allFiles(dir, rel = '') {
   if (!fs.existsSync(dir)) return [];
   const out = [];
@@ -133,6 +154,7 @@ const pruneEmpty = (dir) => {
 pruneEmpty(DEST);
 fs.writeFileSync(path.join(DEST, BUNDLE), `${JSON.stringify(bundle)}\n`);
 fs.writeFileSync(path.join(DEST, 'tool-guides.json'), `${JSON.stringify(toolGuides(bundle), null, 2)}\n`);
+fs.writeFileSync(path.join(DEST, ROUTES), `${JSON.stringify(guideRoutes(bundle))}\n`);
 fs.writeFileSync(
   path.join(DEST, 'SOURCE.json'),
   `${JSON.stringify({ repo: 'Smarter-Poker/Smarter-Poker', path: 'guides', commit, files: Object.keys(bundle).length, digest: digestBundle(bundle), synced_at: new Date().toISOString().slice(0, 10) }, null, 2)}\n`,
