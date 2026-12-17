@@ -10,6 +10,7 @@ import HomeGamesSeatReservation, { claimLineupSeat } from './HomeGamesSeatReserv
 import { personalText } from './sendAnnouncement.mjs';
 import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
+import { seatAccessibleName, SEAT_STATE_MARK } from '../../lib/home-games/seatAccessibility.mjs';
 
 // One broadcast channel per room, even when an event is open in a dialog
 // over the social page. Closing that dialog must leave the page subscribed.
@@ -551,7 +552,7 @@ function VisualTable({table,claim,preferred,placement,now,personal,compact}) {
       </li>)}
     </ol> : <>
     <div className={styles.room} style={{backgroundImage:theme.backgroundLayers,backgroundSize:ARENA_BACKGROUND_SIZE,backgroundRepeat:ARENA_BACKGROUND_REPEAT}}>
-      <div className={styles.felt} data-shape={shape}
+      <div className={styles.felt} data-shape={shape} role="group" aria-label={'Table ' + table.number + ' Seats, In Order Around The Table'}
         data-turned={table.capacity===10 && table.layout?.rotation%180===90}>
         <div className={styles.surface} aria-hidden="true" style={{backgroundImage:'url(' + theme.feltUrl + ')'}} />
         <span className={styles.stakes}>{table.gameType?.toUpperCase()}<br/>{table.stakes}</span>
@@ -562,17 +563,21 @@ function VisualTable({table,claim,preferred,placement,now,personal,compact}) {
           const y=Math.cos(angle)*stretch;
           const avatar = seat?.avatar;
           const highlight=personal && state==='Open' && ((placement?.accessible && accessible.includes(n)) || (placement?.friends && adjacent(n)));
-          const text = 'Seat ' + n + ', ' + (name ? name + ', ' : '') + state +
-            (dealer===n?', Dealer':'')+(accessible.includes(n)?', Accessible':'')+(personal && seat?.friend?', Friend':'');
+          const actionable = Boolean(claim) && state === 'Open';
+          const text = seatAccessibleName({ seat: n, state, name, mine: !!seat?.mine, dealer: dealer===n,
+            accessible: accessible.includes(n), friend: personal && !!seat?.friend, actionable });
+          // aria-disabled, not disabled: every seat stays in the tab order, in
+          // seat order around the table, and announces its state.
           return <button type="button" key={n} className={styles.chair} aria-label={text}
             data-state={state} data-own={!!seat?.mine} data-favorite={n === preferred || !!highlight}
-            title={text} disabled={!claim || state !== 'Open'} onClick={() => claim(n)}
+            title={text} aria-disabled={!actionable} onClick={() => { if (actionable) claim(n); }}
             style={{left:'calc(50% + '+x*50+'% - '+x+' * var(--chair-half))',top:'calc(50% - '+y+' * var(--seat-radius))'}}>
             {dealer===n && <i className={styles.dealer} style={{background:theme.dealerButton?.bg,color:theme.dealerButton?.color}}>D</i>}
             {accessible.includes(n) && <i className={styles.access} aria-hidden="true">&#9855;&#65038;</i>}
             <b>{n}{avatar && /^(https:\/\/|\/(?!\/))/.test(avatar)
               ? <img src={avatar} width="20" height="20" alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</b>
             {name && <span>{name.split(' ')[0]}</span>}<small>{state}</small>
+            <i data-mark aria-hidden="true">{SEAT_STATE_MARK[state] || '?'}</i>
           </button>;
         })}
       </div>

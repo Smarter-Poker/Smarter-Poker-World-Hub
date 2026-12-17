@@ -22,6 +22,7 @@ import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
+import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
 // state-changing POST in this page so a timeout-then-retry doesn't
@@ -410,6 +411,29 @@ export default function HomeGameDetailPage() {
     // Keyed on the game id set, not the array identity - see gameIdsKey above.
     // Without this the five review fetches re-ran on every single RSVP.
   }, [gameIdsKey]);
+
+  // An alert for a group without a social page links here with
+  // ?lineupEvent=<event>&rsvpAction=<action>. This page has no lineup board,
+  // so the link used to land on a page that asked nothing. Once the group,
+  // its games and the viewer's membership are known, open the RSVP dialog
+  // for an approved member (never the host, a past or a cancelled game), then
+  // drop the parameters without a reload so a refresh does not reopen it.
+  const alertIntentHandled = useRef(false);
+  useEffect(() => {
+    if (alertIntentHandled.current || loading || !group || typeof window === 'undefined') return;
+    const intent = readAlertRsvpIntent(window.location.search);
+    if (!intent) return;
+    if (currentUserId == null && getAccessToken()) return; // identity still decoding
+    alertIntentHandled.current = true;
+    const decision = decideAlertRsvp({
+      intent,
+      events,
+      isHost: Boolean(currentUserId) && group.owner_id === currentUserId,
+      membershipStatus: userMembership?.status,
+    });
+    if (decision.open) setSelectedRsvpEvent(decision.event);
+    window.history.replaceState(window.history.state, '', withoutAlertRsvpParams(window.location.pathname + window.location.search + window.location.hash));
+  }, [loading, group, events, userMembership, currentUserId]);
 
   // Join group
   async function handleJoin() {

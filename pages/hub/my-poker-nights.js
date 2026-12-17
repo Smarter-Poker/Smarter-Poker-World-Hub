@@ -9,6 +9,44 @@ import HomeAlertPreferences from '../../src/components/home-games/HomeAlertPrefe
 import OpenSeatsNearby from '../../src/components/home-games/OpenSeatsNearby';
 import { getLocalDateKey, playerSchedule } from '../../src/lib/home-games/playerSchedule.mjs';
 import styles from '../../src/components/home-games/HomeGameLineup.module.css';
+import { supabase } from '../../src/lib/supabase';
+import { openInvitations, invitationTitle, invitationDetail, invitationRequest } from '../../src/lib/home-games/myInvitations.mjs';
+
+// Invitations addressed to this player (hg_my_nights.invitations), answered
+// through the same hg_lineup_action paths the lineup uses.
+function Invitations({list,refresh}) {
+  const [busy,setBusy]=useState('');
+  const [notice,tell]=useState('');
+  const items=openInvitations(list);
+  if (!items.length) return null;
+  async function answer(item,choice) {
+    const request=invitationRequest(item,choice);
+    if (!request || busy) return;
+    if (choice==='accept' && !window.confirm('Accept '+invitationTitle(item)+'?')) return;
+    setBusy(item.id);tell('');
+    try {
+      const {error}=await supabase.rpc('hg_lineup_action',request);
+      if (error) throw error;
+      tell(choice==='accept'?'Accepted. Your Seat Is Updated.':'Declined.');
+      window.dispatchEvent(new Event('home-lineup-updated'));
+    } catch {
+      tell('This Invitation Changed Or Expired. Refresh To See The Latest.');
+    } finally { setBusy(''); refresh(); }
+  }
+  return <section aria-label="Invitations For You">
+    <h2>Invitations For You · {items.length}</h2>
+    {items.map(i=><article key={i.kind+i.id}>
+      <strong>{invitationTitle(i)}</strong>
+      <p>{invitationDetail(i)}{i.until?' · Answer By '+new Date(i.until).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</p>
+      {i.kind==='one_time' ? <a href="/hub/messenger">Open The Invitation In Messenger</a> :
+      <div className={styles.groups}>
+        <button type="button" disabled={!!busy} onClick={()=>answer(i,'accept')}>Accept</button>
+        <button type="button" disabled={!!busy} onClick={()=>answer(i,'decline')}>Decline</button>
+      </div>}
+    </article>)}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
 
 const filters={
   'Upcoming':()=>true,
@@ -24,7 +62,7 @@ function Schedule({userId}) {
   const [focus,open]=useState(null);
   const [tab,choose]=useState('Upcoming');
   const [preferences,select]=useState('');
-  const {events,rooms,error,refresh}=usePokerNights(userId);
+  const {events,rooms,invitations,error,refresh}=usePokerNights(userId);
   if (error) return <div role="alert">Schedule Unavailable. <button onClick={refresh}>Try Again</button></div>;
   if (!events) return <p role="status">Loading Your Schedule...</p>;
   const pending=rooms.filter(g=>g.pending);
@@ -50,6 +88,7 @@ function Schedule({userId}) {
         {next.host_id && next.host_id!==userId && <a href={'/hub/messenger?recipientId='+encodeURIComponent(next.host_id)+'&recipientName=Host'}>Message Host</a>}
       </div>
     </article>}
+    <Invitations list={invitations} refresh={refresh}/>
     {offers.length>0 && <button onClick={()=>choose('Waiting Lists')}>Review Seat Offers · {offers.length}</button>}
     <nav aria-label="My Games" className={styles.row}>
       {Object.keys(filters).map(label=><button key={label} aria-pressed={tab===label}

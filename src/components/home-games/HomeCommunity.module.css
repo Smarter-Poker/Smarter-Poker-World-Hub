@@ -23,4 +23,6 @@
 .scoreboard b{display:block;font-size:23px;color:#fff;line-height:1.3}
 .night.dim{background:#030a13;box-shadow:none;border-color:#364f6b}
 .dim .scoreboard div,.dim button{background:#091522;color:#cee3f7}
+/* Low light keeps 4.5:1 for every text colour: LOW_LIGHT_PALETTE in src/lib/home-games/seatAccessibility.mjs. */
+.dim button:disabled{opacity:1;color:#9fb8cf}
 @media(max-width:400px){.scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}}

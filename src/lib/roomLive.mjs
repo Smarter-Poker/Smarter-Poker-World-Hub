@@ -21,13 +21,14 @@ export async function roomAccess(db, { kind, id }, userId) {
     const group = await row(db.from('commander_home_groups').select('owner_id,name')
       .eq('id', id).eq('is_active', true));
     if (!group) return null;
-    const host = group.owner_id === userId;
-    if (!host) {
-      const member = await row(db.from('commander_home_members').select('user_id,banned_at')
+    let member = null;
+    if (group.owner_id !== userId) {
+      member = await row(db.from('commander_home_members').select('user_id,banned_at,role')
         .eq('user_id', userId).eq('group_id', id).eq('status', 'approved'));
       if (!member || member.banned_at) return null;
     }
-    return { host, title: group.name, audience: 'Approved members only' };
+    return { host: groupCameraHost({ ownerId: group.owner_id, userId, member }), owner: group.owner_id === userId,
+      ownerId: group.owner_id, title: group.name, audience: 'Approved members only' };
   }
   if (kind !== 'venue') return null;
   const venue = await row(db.from('poker_venues').select('name,commander_tier,is_active,venue_type,home_group_id')
@@ -39,6 +40,20 @@ export async function roomAccess(db, { kind, id }, userId) {
     .eq('venue_id', id).eq('is_active', true).in('role', ['owner', 'manager', 'admin'])
     .or(`user_id.eq.${userId},linked_user_id.eq.${userId}`).limit(1));
   return { host: Boolean(staff), title: venue.name, audience: 'Anyone signed in to Smarter.Poker with this link' };
+}
+
+// Who may start, stop and pair the room camera for a Home Game. This is the
+// same staff definition hg_game_desk uses: the group owner, or an approved,
+// unbanned member whose role is admin (a co-host). An ordinary member never
+// can. Until 2026-12-17 only the owner could, so a co-host running the night
+// saw "Stream The Room" disabled with no way to start the camera.
+export const GROUP_CAMERA_STAFF_ROLES = Object.freeze(['owner', 'admin']);
+export function groupCameraHost({ ownerId, userId, member }) {
+  if (!userId) return false;
+  if (ownerId && ownerId === userId) return true;
+  if (!member || member.banned_at) return false;
+  if (member.status !== undefined && member.status !== 'approved') return false;
+  return GROUP_CAMERA_STAFF_ROLES.includes(member.role);
 }
 
 export function eligibleVenueMember(member, now = Date.now()) {

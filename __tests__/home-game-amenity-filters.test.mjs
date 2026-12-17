@@ -47,7 +47,8 @@ test('toggling keeps a clean comma-separated string', () => {
 test('the directory filters with the predicate and offers pressed chips with a clear control', () => {
     const src = fs.readFileSync(new URL('../src/components/home-games/NightDirectory.jsx', import.meta.url), 'utf8');
     assert.match(src, /import \{ matchesListingChoices, selectedKeys, toggleKey \} from '\.\.\/\.\.\/lib\/home-games\/amenityFilters\.mjs'/);
-    assert.match(src, /\|\| !matchesListingChoices\(row\.amenities, prefs\)/);
+    // Since 2026-12-17 the server's answer (serverIds) wins; the predicate is the fallback.
+    assert.match(src, /\|\| \(prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices\(row\.amenities, prefs\)\)/);
     assert.doesNotMatch(src, /row\.amenities\?\.includes\(prefs\.(?:amenity|style)\)/, 'no single-value comparison is left');
     assert.match(src, /chips\('amenity', 'Amenities'/);
     assert.match(src, /chips\('style', 'Atmosphere And Games'/);
@@ -57,8 +58,9 @@ test('the directory filters with the predicate and offers pressed chips with a c
     assert.match(src, /amenity: '', style: ''[\s\S]{0,80}Clear All Amenities And Styles/);
     assert.doesNotMatch(src, /\p{Extended_Pictographic}/u);
     // Every listing key must survive the comma-separated form.
-    const listing = fs.readFileSync(new URL('../src/components/home-games/HomeListing.jsx', import.meta.url), 'utf8');
-    const block = listing.slice(listing.indexOf('export const listingAmenities'), listing.indexOf('export default'));
+    // The keys moved to the canonical listingOptions.mjs on 2026-12-17.
+    const listing = fs.readFileSync(new URL('../src/lib/home-games/listingOptions.mjs', import.meta.url), 'utf8');
+    const block = listing.slice(listing.indexOf('export const LISTING_AMENITIES'), listing.indexOf('export const LISTING_LABELS'));
     const keys = [...block.matchAll(/\b([a-z_]+): '/g)].map(m => m[1]);
     assert.ok(keys.length >= 19, 'listing keys were read');
     for (const key of keys) assert.match(key, /^[a-z_]+$/);
