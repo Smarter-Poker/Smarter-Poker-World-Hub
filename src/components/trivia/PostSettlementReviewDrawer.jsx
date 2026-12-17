@@ -61,7 +61,7 @@ function RiverReview({ question, answer }) {
                 Explore River Outcomes
             </summary>
             {expanded && (!spot || spot.answer !== answer) ? (
-                <p role="status">This hand could not be verified. Use Report Question to request a review.</p>
+                <p role="status">This Hand Could Not Be Verified. Use Report Question To Request A Review.</p>
             ) : spot ? (
                 <div style={{ display: 'grid', gap: 10, fontSize: 14 }}>
                     <ReviewCards label="Turn Board" cards={spot.board} />
@@ -706,7 +706,7 @@ export default function PostSettlementReviewDrawer({
                                                     category={item.category || ''}
                                                 />
                                             </>
-                                        ) : <p className="tc-ink--muted">No explanation is available for this question.</p>}
+                                        ) : <p className="tc-ink--muted">No Explanation Is Available For This Question.</p>}
                                         {!item.wasCorrect && distractorNotes.length > 0 ? (
                                             <section
                                                 data-distractor-coaching="true"
