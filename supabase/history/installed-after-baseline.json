@@ -1771,6 +1771,12 @@
       "sha256": "26b3e1dbd3ff1a68a03f95b66cd63e948d004e7cd415edd421e77e0b59df3575",
       "installedVersion": "20261217224048",
       "installedName": "trivia_pvp_abandoned_match_settles_on_the_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217233635_trivia_solo_runs_settle_on_their_answers.sql",
+      "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
+      "installedVersion": "20261217233635",
+      "installedName": "trivia_solo_runs_settle_on_their_answers"
     }
   ]
 }

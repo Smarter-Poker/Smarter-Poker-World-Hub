@@ -169,7 +169,8 @@ test('routes: paid/competitive selection reads only the eligibility definition; 
     const answer = read('pages/api/trivia/session-answer.js');
     assert.match(answer, /client_timing_not_accepted/);
     assert.match(answer, /trivia_session_answer_v4/);
-    const submit = read('pages/api/trivia/session-submit.js');
+    // The solo settlement call moved into the shared formula module (ledger row 182).
+    const submit = read('pages/api/trivia/session-submit.js') + read('src/lib/trivia/soloRunSettlement.js');
     assert.match(submit, /legacy_submission_shape/);
     assert.match(submit, /\.rpc\('trivia_session_settle_solo_v5', \{[\s\S]{0,220}p_grade_basis: grade, p_request_id: requestId/);
     assert.doesNotMatch(submit, /\.rpc\('trivia_session_settle_solo_v4'/);

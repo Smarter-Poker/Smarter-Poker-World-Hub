@@ -47,19 +47,28 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
 import { phase3HealthFailureEvent } from '../../../src/lib/trivia/phase3Engine.mjs';
+import { settleOverdueSoloRuns } from '../../../src/lib/trivia/soloRunSettlement';
 
 /** Operational inbox source for Trivia question/session domain alerts (Phase 3). */
 export const TRIVIA_QUESTIONS_ALERT_SOURCE = 'worldhub.trivia-questions';
 
 /**
- * Phase 3 domain pass: reconcile stale open sessions, measure the eligible pool and
+ * Phase 3 domain pass: settle every solo run whose deadline passed with recorded
+ * answers (ledger row 182: settled on those answers exactly as if the player had
+ * submitted at the deadline, through the same formula module as the submit
+ * route), then reconcile stale open sessions, measure the eligible pool and
  * session integrity (trivia_question_health_v1 keeps one alert episode per condition)
  * and deliver firing/recovered episodes to the Production Alerts inbox. Never throws:
  * the depth report above must still be returned.
  */
-export async function runPhase3Health(supabase, record = recordOperationalAlerts) {
-    const out = { sweep: null, healthy: null, conditions: [], metrics: null, delivered: 0, error: null, alert_error: null };
+export async function runPhase3Health(supabase, record = recordOperationalAlerts, settleOverdue = settleOverdueSoloRuns) {
+    const out = { soloDeadlineSettlement: null, sweep: null, healthy: null, conditions: [], metrics: null, delivered: 0, error: null, alert_error: null };
     try {
+        // Settlement runs BEFORE the sweep. The sweep also holds back any solo run
+        // with recorded answers for seven days, so a failed settlement here is
+        // retried next hour (and counted as sessions_stale_open) instead of
+        // being expired unpaid. settleOverdueSoloRuns never throws.
+        out.soloDeadlineSettlement = await settleOverdue(supabase);
         const { data: sweep, error: sweepErr } = await supabase.rpc('trivia_expire_stale_sessions_v1', { p_limit: 500 });
         out.sweep = sweepErr ? { error: sweepErr.message } : sweep;
         const { data: health, error: healthErr } = await supabase.rpc('trivia_question_health_v1', { p_record: true });
@@ -112,6 +121,13 @@ export async function runPhase3Health(supabase, record = recordOperationalAlerts
     } catch (e) {
         out.error = String(e?.message || e).slice(0, 200);
         console.warn('[TriviaPoolGuard] phase 3 health failed:', out.error);
+    }
+    // A run that could not be settled at its deadline makes the pass unhealthy:
+    // it stays open (the sweep holds it) and is retried next hour.
+    const settle = out.soloDeadlineSettlement;
+    if (settle && (settle.error || Number(settle.failed) > 0)) {
+        out.healthy = false;
+        out.conditions = [...out.conditions, 'trivia_solo_deadline_settlement_failed'];
     }
     return out;
 }
@@ -375,6 +391,13 @@ async function handler(req, res) {
         // A failed seat-ticket or no-show step is unhealthy, never silently 'healthy'.
         const stepsHealthy = !seatTickets.error && !noShowReview.error;
         const healthy = poolHealthy && phase3Healthy && stepsHealthy;
+
+        const soloSettle = phase3?.soloDeadlineSettlement;
+        if (soloSettle && (soloSettle.error || Number(soloSettle.failed) > 0)) {
+            actions.push(soloSettle.error
+                ? `Solo deadline settlement failed: ${soloSettle.error}`
+                : `Solo deadline settlement could not settle ${soloSettle.failed} run(s); they stay open and are retried next hour: ${(soloSettle.errors || []).join(', ')}`);
+        }
 
         if (!healthy) {
             console.warn(
