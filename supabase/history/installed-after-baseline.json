@@ -1731,6 +1731,24 @@
       "installedName": "trivia_pvp_horses_are_rated_players"
     },
     {
+      "path": "supabase/migrations/20261217160901_trivia_pvp_first_match_grants.sql",
+      "sha256": "c25920e935045171ee057c5385bc296d459118182223848f96f2e4e71f0b6565",
+      "installedVersion": "20261217161423",
+      "installedName": "trivia_pvp_first_match_grants"
+    },
+    {
+      "path": "supabase/migrations/20261217161357_trivia_pvp_first_match_free.sql",
+      "sha256": "779d10e0f82208a4993987e6475f78641b40677b46edaf6b0a68243cc5457ebf",
+      "installedVersion": "20261217162123",
+      "installedName": "trivia_pvp_first_match_free"
+    },
+    {
+      "path": "supabase/migrations/20261217162818_trivia_pvp_first_match_grants_access.sql",
+      "sha256": "1cd09b41390719277e6add69c4bfa15aaaee93c4e270ad0ed8093fc11b770efb",
+      "installedVersion": "20261217162830",
+      "installedName": "trivia_pvp_first_match_grants_access"
+    },
+    {
       "path": "supabase/migrations/20261217161152_trivia_pvp_horse_knowledge_levels_and_strength_matching.sql",
       "sha256": "d882719b8a645d61cf57e38b8c6b667b4b378e4a6b887d29920dbf99c8cf272a",
       "installedVersion": "20261217161152",

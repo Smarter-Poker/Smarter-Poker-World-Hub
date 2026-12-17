@@ -48,6 +48,7 @@ import {
     pvpOutcomeLabel,
     pvpPollDelay,
     pvpSecondsUntil,
+    pvpStakeEnterable,
     pvpServerAnchor,
     pvpStakeKeyboardTarget,
     resolvePvpOpponentKey,
@@ -194,7 +195,8 @@ function LiveNotices({ connection, connectionMessage, notice, actionError, onRet
 function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
     const selected = quote.stakes.find((entry) => entry.stake === selectedStake) || null;
     const optionRefs = useRef(new Map());
-    const affordableStakes = quote.stakes.filter((entry) => entry.stake <= quote.balance);
+    const freeStake = quote.firstMatchFree?.eligible === true ? quote.firstMatchFree.stake : null;
+    const affordableStakes = quote.stakes.filter((entry) => pvpStakeEnterable(quote, entry.stake));
     const rovingStake = affordableStakes.some((entry) => entry.stake === selectedStake)
         ? selectedStake
         : affordableStakes[0]?.stake;
@@ -206,6 +208,7 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
             quote.balance,
             currentStake,
             event.key,
+            freeStake,
         );
         if (nextStake == null) return;
         event.preventDefault();
@@ -215,9 +218,15 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
 
     return (
         <>
+            {freeStake ? (
+                <p className="trivia-pvp-notice" data-tone="info" data-pvp-first-match-free="true">
+                    {`First Match Free: Your ${formatDiamonds(freeStake)} Diamond Stake Is Covered. Same Questions, Same Clock, Same Payout.`}
+                </p>
+            ) : null}
             <div className="trivia-pvp-stakes" role="radiogroup" aria-label="Diamond Stake">
                 {quote.stakes.map((entry) => {
-                    const affordable = entry.stake <= quote.balance;
+                    const affordable = pvpStakeEnterable(quote, entry.stake);
+                    const free = entry.stake === freeStake;
                     return (
                         <button
                             key={entry.stake}
@@ -227,6 +236,7 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
                             className="trivia-pvp-stake"
                             data-selected={entry.stake === selectedStake ? 'true' : 'false'}
                             data-affordable={affordable ? 'true' : 'false'}
+                            data-first-match-free={free ? 'true' : undefined}
                             disabled={disabled || !affordable}
                             tabIndex={!disabled && affordable && entry.stake === rovingStake ? 0 : -1}
                             ref={(node) => {
@@ -237,18 +247,28 @@ function EntryQuote({ quote, selectedStake, onSelectStake, disabled }) {
                             onKeyDown={(event) => handleStakeKeyDown(event, entry.stake)}
                         >
                             <span>{formatDiamonds(entry.stake)} Diamonds</span>
-                            <span>{affordable ? `${formatDiamonds(entry.possibleReturn)} Return` : 'Balance Too Low'}</span>
+                            <span>{free ? 'First Match Free' : (affordable ? `${formatDiamonds(entry.possibleReturn)} Return` : 'Balance Too Low')}</span>
                         </button>
                     );
                 })}
             </div>
             {selected ? (
                 <dl className="trivia-pvp-data">
-                    <DataRow label="Stake" value={`${formatDiamonds(selected.stake)} Diamonds`} ink="blue" />
+                    <DataRow
+                        label="Stake"
+                        value={selected.stake === freeStake
+                            ? `${formatDiamonds(selected.stake)} Diamonds, First Match Free`
+                            : `${formatDiamonds(selected.stake)} Diamonds`}
+                        ink={selected.stake === freeStake ? 'green' : 'blue'}
+                    />
                     <DataRow label="Match Pot" value={`${formatDiamonds(selected.pot)} Diamonds`} />
                     <DataRow label="Win Rake" value={`${formatDiamonds(selected.rake)} Diamonds`} />
                     <DataRow label="Possible Return" value={`${formatDiamonds(selected.possibleReturn)} Diamonds`} ink="green" />
-                    <DataRow label="Net Win" value={`${formatNet(selected.netWin)} Diamonds`} ink="green" />
+                    <DataRow
+                        label="Net Win"
+                        value={`${formatNet(selected.stake === freeStake ? selected.possibleReturn : selected.netWin)} Diamonds`}
+                        ink="green"
+                    />
                 </dl>
             ) : null}
         </>
@@ -352,6 +372,13 @@ function ResultReceipts({ result, match = null, headingId = 'pvp-receipts-title'
         <section className="trivia-pvp-receipts" aria-labelledby={headingId}>
             <h3 id={headingId} className="tc-label">Transaction Record</h3>
             <dl className="trivia-pvp-data">
+                {result?.firstMatchFree ? (
+                    <DataRow
+                        label="Entry"
+                        value={`First Match Free, ${formatDiamonds(result.coveredStake ?? result.stake)} Diamond Stake Covered`}
+                        ink="green"
+                    />
+                ) : null}
                 <DataRow label="Stake Entry" value={formatReceiptLabel(result?.stakeReference, 'Stake')} />
                 <DataRow label="Settlement" value={formatReceiptLabel(result?.settlementReference, 'Settlement')} />
                 <DataRow label="Settled" value={formatPvpTimestamp(result?.settledAt)} />
@@ -1251,13 +1278,13 @@ export default function PvpCompetitiveExperience({
         if (
             Number.isInteger(requestedStake)
             && appliedPreferredStakeRef.current !== requestedStake
-            && quote.stakes.some((entry) => entry.stake === requestedStake && entry.stake <= quote.balance)
+            && quote.stakes.some((entry) => entry.stake === requestedStake && pvpStakeEnterable(quote, entry.stake))
         ) {
             appliedPreferredStakeRef.current = requestedStake;
             setSelectedStake(requestedStake);
             return;
         }
-        const available = quote.stakes.some((entry) => entry.stake === selectedStake && entry.stake <= quote.balance);
+        const available = quote.stakes.some((entry) => entry.stake === selectedStake && pvpStakeEnterable(quote, entry.stake));
         if (!available) setSelectedStake(defaultPvpStake(quote));
     }, [preferredStake, quote, selectedStake]);
 
@@ -1636,7 +1663,7 @@ export default function PvpCompetitiveExperience({
             return;
         }
         const selected = quote.stakes.find((entry) => entry.stake === requestedStake);
-        if (!selected || selected.stake > quote.balance) {
+        if (!selected || !pvpStakeEnterable(quote, selected.stake)) {
             setActionError('Your Current Diamond Balance Cannot Cover This Stake.');
             return;
         }
@@ -1885,7 +1912,7 @@ export default function PvpCompetitiveExperience({
         const activeQuote = isAuthoritativePvpQuote(freshQuote) ? freshQuote : quote;
         if (validStake && isAuthoritativePvpQuote(activeQuote)) {
             const affordableMatch = activeQuote.stakes.find(
-                (entry) => entry.stake === validStake && entry.stake <= activeQuote.balance,
+                (entry) => entry.stake === validStake && pvpStakeEnterable(activeQuote, entry.stake),
             );
             if (affordableMatch) {
                 setSelectedStake(validStake);
@@ -2365,11 +2392,15 @@ export default function PvpCompetitiveExperience({
         title = 'Choose Your Stake';
         subtitle = 'Head To Head Matchmaking';
         primaryAction = {
-            label: busyAction === 'join' ? 'Joining' : (selectedQuote ? `Join For ${formatDiamonds(selectedQuote.stake)}` : 'Join Unavailable'),
+            label: busyAction === 'join' ? 'Joining' : (selectedQuote
+                ? (quote?.firstMatchFree?.eligible === true && quote.firstMatchFree.stake === selectedQuote.stake
+                    ? 'Play My Free Match'
+                    : `Join For ${formatDiamonds(selectedQuote.stake)}`)
+                : 'Join Unavailable'),
             disabled: busyAction !== null
                 || quote?.joinsEnabled !== true
                 || !selectedQuote
-                || selectedQuote.stake > (quote?.balance ?? -1),
+                || !pvpStakeEnterable(quote, selectedQuote.stake),
             onClick: () => handleJoin(),
         };
         body = (
