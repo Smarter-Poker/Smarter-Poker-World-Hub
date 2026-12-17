@@ -120,6 +120,7 @@ test('every sitemap and the Content-Signal line are declared once each', () => {
     'https://smarter.poker/sitemap-series.xml',
     'https://smarter.poker/sitemap-compare.xml',
     'https://smarter.poker/sitemap-learn.xml',
+    'https://smarter.poker/sitemap-guides.xml',
     'https://smarter.poker/sitemap-videos.xml',
     'https://smarter.poker/sitemap-news.xml',
     'https://smarter.poker/hub/club-arena/sitemap.xml',

@@ -40,6 +40,7 @@ import * as venueCount from '../src/lib/venueCount.mjs';
 import * as venueClaims from '../src/lib/venueClaims.mjs';
 import * as venueStatsContext from '../src/lib/venueStatsContext.mjs';
 
+import * as listingProfiles from '../src/lib/seo/listingProfiles.mjs';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const React = require('react');
@@ -189,6 +190,9 @@ const siteSeo = compiled('src/components/seo/SEOHead.js', (name) => {
   if (name.endsWith('productOgImage')) return { productOgImage: () => undefined, PRODUCT_OG_IMAGES: [] };
   if (name.endsWith('shareImageMetadata.mjs')) return { shareImageMetadata: () => ({}) };
   if (name.endsWith('eventSchemaHelpers.mjs')) return { normalizeEventStructuredData: (n) => n };
+  // The real verified-profile list, so the Organization node tested here is
+  // the one that ships (src/lib/seo/listingProfiles.mjs, 2026-12-17).
+  if (name.endsWith('listingProfiles.mjs')) return listingProfiles;
   return require(name);
 });
 const { normalizeJsonLdGraph } = siteSeo;

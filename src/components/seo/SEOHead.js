@@ -79,7 +79,11 @@ export * from '@smarter-poker/commander-shared/components/seo/SEOHead';
 
 export { PRODUCT_OG_IMAGES, productOgImage } from '../../lib/seo/productOgImage';
 
+import { ORGANIZATION_LISTINGS } from '../../lib/seo/listingProfiles.mjs';
+
 export const ORGANIZATION_SAME_AS = [
+  // Verified marketplace profiles of the company (src/lib/seo/listingProfiles.mjs).
+  ...ORGANIZATION_LISTINGS,
   'https://github.com/Smarter-Poker',
   'https://github.com/Smarter-Poker/smarter-poker-open-datasets',
   'https://github.com/Smarter-Poker/smarter-poker-mcp',

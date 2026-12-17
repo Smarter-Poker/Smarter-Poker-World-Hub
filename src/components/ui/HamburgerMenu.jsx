@@ -18,6 +18,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { rememberHelpOrigin } from '../../lib/guides/helpContext.mjs';
 import { X, Search, ChevronRight, ChevronDown, Star, Clock, WifiOff, Pencil, Menu } from 'lucide-react';
 import { useActiveIdentity } from '../../contexts/ActiveIdentityContext';
 import { useAvatar } from '../../contexts/AvatarContext';
@@ -740,6 +741,8 @@ function HamburgerMenuContent({
 
   const rememberRecent = useCallback((item) => {
     if (!item?.href) return;
+    // Help learns which screen it was opened from (src/lib/guides/helpContext.mjs).
+    rememberHelpOrigin(item.href);
     // Settings has exactly one door, the footer link (fallbackMenuSafety).
     if (isAccountSettingsHref(item.href)) return;
     const entry = { href: item.href, label: labelOf(item) };

@@ -79,6 +79,7 @@ import { buildPvpCategoryBreakdown } from '../../../src/components/trivia/pvp/pv
 import { dramaticRevealCorrect, dramaticRevealWrong, finalAnswerLock, playFinalTableSting, questionSpotlightDeal } from '../../../src/lib/trivia/triviaAudio';
 import { triggerTriviaHaptic } from '../../../src/lib/trivia/triviaHaptics';
 import { triviaTournamentPageReleaseResult } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
+import { isTriviaPvpReleased } from '../../../src/lib/trivia/pvpReleaseControl.mjs';
 import {
     TournamentBracketViewport,
     TournamentEventLedger,
@@ -125,7 +126,10 @@ const HISTORY_PAGE_SIZE = 20;
 const EVENT_REQUEST_LANES = Object.freeze(['core', 'bracket', 'spectator', 'field', 'results', 'receipt', 'action']);
 
 export function getServerSideProps({ res } = {}) {
-    return triviaTournamentPageReleaseResult(process.env, res);
+    const result = triviaTournamentPageReleaseResult(process.env, res);
+    // The Nightly result invites a finished entrant into 1v1 only while PvP is released.
+    if (result?.props) result.props = { ...result.props, pvpEnabled: isTriviaPvpReleased(process.env) };
+    return result;
 }
 
 class TournamentApiError extends Error {
@@ -255,7 +259,7 @@ function downloadCalendarReminder(tournament) {
     URL.revokeObjectURL(href);
 }
 
-export default function TournamentsPage() {
+export default function TournamentsPage({ pvpEnabled = false }) {
     useTrainingBus('trivia-tournaments');
     const { user, loading: authLoading } = useAvatar();
     const accountKey = authLoading ? 'auth-loading' : user?.id ? `account:${user.id}` : 'signed-out';
@@ -263,10 +267,10 @@ export default function TournamentsPage() {
     // Account-owned tournament state lives below this keyed boundary. Logging
     // out or changing accounts destroys the complete prior instance (including
     // its request effects and refs) before a new account can render.
-    return <TournamentPageExperience key={accountKey} user={user} authLoading={authLoading} />;
+    return <TournamentPageExperience key={accountKey} user={user} authLoading={authLoading} pvpEnabled={pvpEnabled} />;
 }
 
-function TournamentPageExperience({ user, authLoading }) {
+function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
     const router = useRouter();
     const signedIn = Boolean(user?.id);
 
@@ -2195,9 +2199,12 @@ function TournamentPageExperience({ user, authLoading }) {
                                         onFollowBracket={followBracket}
                                         onShare={canShareResult ? () => setShareCardOpen(true) : null}
                                         onEnterNext={enterNextTournament}
+                                        pvpEnabled={pvpEnabled}
+                                        authState={authLoading ? 'loading' : signedIn ? 'authenticated' : 'signed-out'}
+                                        accountKey={user?.id || null}
                                     />
                                 ) : null}
-                                {!knockedOutSteps && nightlyPvpShortcutVisible(viewState) ? <NightlyPvpShortcut /> : null}
+                                {!knockedOutSteps && pvpEnabled && nightlyPvpShortcutVisible(viewState) ? <NightlyPvpShortcut /> : null}
                                 {!myRun?.entered && !tournament.viewer?.entered ? <ResponsiveModeArt art={TRIVIA_INTRO_ART_TOURNAMENTS} priority /> : null}
                                 <div className="tt-console-grid" data-active-tab={activeTab} data-details-open={detailsOpen ? 'true' : 'false'}>
                                     <TournamentEventLedger

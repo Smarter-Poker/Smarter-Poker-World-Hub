@@ -1,5 +1,5 @@
 // The Trivia live player proof plays Nightly and 1v1 on production as the
-// existing CI test identity, at phone width, by tapping the real buttons.
+// isolated Trivia PvP fixture, at phone width, by tapping the real buttons.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,11 +23,17 @@ test('the proof is manual-only and never also runs the footer contract', () => {
     assert.equal((workflow.match(/\(inputs\.trivia_live == '' \|\| inputs\.trivia_live == 'none'\)/g) || []).length, 3);
 });
 
-test('the proof uses only the dedicated CI identity and the publishable key', () => {
-    const job = workflow.slice(workflow.indexOf('  trivia-live:'));
-    assert.match(job, /TEST_USER_EMAIL: \$\{\{ vars\.TEST_USER_EMAIL \|\| secrets\.TEST_USER_EMAIL \}\}/);
-    assert.doesNotMatch(job, /SUPABASE_SERVICE_ROLE_KEY/);
-    assert(proof.indexOf('isDedicatedProbeAccount(email)') < proof.indexOf('signInWithPassword'));
+test('the proof plays only as the isolated fixture and holds only the publishable key', () => {
+    // 2026-12-17: the shared brand-account password is gone from this job. A
+    // separate mint step holds the service credential and signs the isolated
+    // fixture in password-less; the proof step itself never holds it
+    // (__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs).
+    const job = workflow.slice(workflow.indexOf('  trivia-live:'), workflow.indexOf('  trivia-crowd:'));
+    assert.doesNotMatch(job, /TEST_USER_EMAIL|TEST_USER_PASSWORD|E2E_TRIVIA/);
+    const proofStep = job.slice(job.indexOf('Play Trivia On Production'));
+    assert.doesNotMatch(proofStep.slice(0, proofStep.indexOf('run: node scripts/qualification/triviaLive.mjs')), /SUPABASE_SERVICE_ROLE_KEY/);
+    assert(proof.indexOf('assertTriviaPvpQaUser(who.data.user)') < proof.indexOf('chromium.launch()'));
+    assert.doesNotMatch(proof, /signInWithPassword/);
 });
 
 test('the proof plays through real controls at phone width', () => {

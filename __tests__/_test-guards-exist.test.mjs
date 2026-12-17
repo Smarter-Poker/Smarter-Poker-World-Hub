@@ -1248,6 +1248,9 @@ import './trivia-nightly-entered-alert-prompt.test.mjs';
 import './trivia-email-reminder-and-digest.test.mjs';
 import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
+// 2026-12-17: the live PvP proof plays only as its isolated password-less fixture.
+import './trivia-pvp-proof-uses-an-isolated-player.law.test.mjs';
+import './trivia-pvp-horse-knowledge.law.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-daily-seat-ticket.test.mjs';
 import './trivia-nightly-entry-push-mint.test.mjs';
@@ -1662,6 +1665,8 @@ import './decoy-credentials.test.mjs';
 // Provider account watch (security swarm item 2): read-only snapshot, recorded gaps, CRON_SECRET-only route.
 import './provider-account-watch.test.mjs';
 import './agents-merge-their-own-work.law.test.mjs';
+// Trivia PvP adoption (ledger row 171): entry points, First Match Free and the Nightly invitation.
+import './trivia-pvp-entry-points-first-match-free.law.test.mjs';
 import './academy-w3-program-health-analytics.test.mjs';
 // Security Wave 3: dead route cleanup, proxy/upload hardening, webhook replay, secret/PII redaction, provider-watch/auth alerts, LiveKit/push/LLM & fail-closed chaos.
 import './wave3-routes-proxy-webhooks-redaction.test.mjs';
@@ -1728,4 +1733,14 @@ import './hub-home-no-floating-header-bars.law.test.mjs';
 import './messenger-dom-reconcile-safety.law.test.mjs';
 import './world-hub-phase49-2day-forensic-hardening.law.test.mjs';
 import './world-hub-phase50-bing-sitescan-zero-issues.law.test.mjs';
+// 2026-12-17: Help links to the guide for the screen it was opened from.
+// Imported so CHECK 8 runs it on every pull request.
+import './help-links-to-the-guide-for-your-screen.law.test.mjs';
 import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
+// 2026-12-17: the field guides live on smarter.poker/guides; every guide
+// routes, every internal link resolves, the copy matches its source digest.
+// Imported here so CHECK 8 runs it on every pull request.
+import './the-guides-live-on-smarter-poker.law.test.mjs';
+// 2026-12-17: verified marketplace profiles are the company's and Club
+// Commander's sameAs, from one list. Imported so CHECK 8 runs it.
+import './listing-profiles-are-verified-and-wired.law.test.mjs';
