@@ -267,10 +267,10 @@ export default function TournamentsPage({ pvpEnabled = false }) {
     // Account-owned tournament state lives below this keyed boundary. Logging
     // out or changing accounts destroys the complete prior instance (including
     // its request effects and refs) before a new account can render.
-    return <TournamentPageExperience key={accountKey} user={user} authLoading={authLoading} />;
+    return <TournamentPageExperience key={accountKey} user={user} authLoading={authLoading} pvpEnabled={pvpEnabled} />;
 }
 
-function TournamentPageExperience({ user, authLoading }) {
+function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
     const router = useRouter();
     const signedIn = Boolean(user?.id);
 

@@ -156,6 +156,9 @@ test('the lobby and the Nightly result render the entry point behind the server 
     assert.match(page, /pvpEnabled: isTriviaPvpReleased\(process\.env\)/);
     assert.match(page, /export default function TournamentsPage\(\{ pvpEnabled = false \}\)/);
     assert.match(page, /pvpEnabled=\{pvpEnabled\}/);
+    // The flag must reach the component that renders the Nightly result (CI caught a ReferenceError).
+    assert.match(page, /<TournamentPageExperience key=\{accountKey\} user=\{user\} authLoading=\{authLoading\} pvpEnabled=\{pvpEnabled\} \/>/);
+    assert.match(page, /function TournamentPageExperience\(\{ user, authLoading, pvpEnabled = false \}\)/);
     const steps = read('src/components/trivia/tournaments/NightlyKnockedOutNextSteps.jsx');
     assert.match(steps, /<PvpInviteCard[\s\S]*?pvpEnabled=\{pvpEnabled\}[\s\S]*?surface="nightly"/);
 
