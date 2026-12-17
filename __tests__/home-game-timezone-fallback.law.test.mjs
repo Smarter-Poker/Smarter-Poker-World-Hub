@@ -1,6 +1,6 @@
 // LAW (2026-12-17): a Home Game group's time zone has one source of truth.
 //
-// Until 20261217152839 the column default and its trigger turned a missing
+// Until 20261217161320 the column default and its trigger turned a missing
 // zone into 'America/New_York' while the hg_* SQL helpers fell back to
 // 'America/Chicago' and a few to 'UTC', so the same group meant different
 // clocks in different places. commander_home_groups.timezone is now NOT NULL,
@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const BASELINE = '20261217152839';
+const BASELINE = '20261217161320';
 const CANONICAL = 'America/Chicago';
 const dir = new URL('../supabase/migrations/', import.meta.url);
 

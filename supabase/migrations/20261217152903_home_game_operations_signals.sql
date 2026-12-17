@@ -21,7 +21,7 @@
 --  * The staff page had no player journey and the host "Report An Issue"
 --    carried only a topic, so a report said "Push Alerts" and nothing else.
 --  * hg_plan_ops fell back to 'America/Chicago' for a group zone that is NOT
---    NULL (20261217152839); the dead fallback is removed.
+--    NULL (20261217161320); the dead fallback is removed.
 --
 -- HOW (no new schedule): public.hg_ops_watch() is called by the existing
 -- minute push dispatcher (pages/api/cron/push-dispatch.js). It runs its checks

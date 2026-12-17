@@ -16,6 +16,7 @@ const migration = join(root, 'supabase/migrations/20261217152914_home_game_trust
 // The two blocking triggers ship as a later migration, installed once the
 // screens that record acceptance are live; until then the same statements live
 // here so the rules are proven now.
+const deletion = join(root, 'supabase/migrations/20261217161825_home_game_account_deletion.sql');
 const enforcement = join(root, '__tests__/fixtures/home-game-terms-enforcement.sql');
 const guards = join(root, '__tests__/fixtures/home-game-trust-production-guards.sql');
 
@@ -169,6 +170,7 @@ test('Home Games trust, safety and leaving cleanly on PostgreSQL 17', async () =
     query(`DELETE FROM commander_home_groups WHERE id='${id(999)}'`);
 
     apply(migration);
+    apply(deletion);
     // Installed in production only after the screens that record acceptance are live.
     apply(enforcement);
 

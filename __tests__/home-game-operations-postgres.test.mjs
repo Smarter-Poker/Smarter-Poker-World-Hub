@@ -1,5 +1,5 @@
 // Home Games operations signals on PostgreSQL 17 (2026-12-17):
-//  * 20261217152839 - one source of truth for a group's time zone (refuse, never rewrite);
+//  * 20261217161320 - one source of truth for a group's time zone (refuse, never rewrite);
 //  * 20261217152903 - internal operational alerts with no new schedule, hourly
 //    seat-claim failures, the listing view counter, the player journey, support
 //    diagnostics, the daily digest figures and the staff figures.
@@ -105,7 +105,7 @@ test('Home Game time zone source, operational alerts, journey, diagnostics and d
     query(`INSERT INTO commander_home_groups(id,name,owner_id,timezone) VALUES ('${crypto.randomUUID()}','Old',NULL,NULL)`);
     assert.equal(query("SELECT timezone FROM commander_home_groups WHERE name='Old'"),'America/New_York','the defect: a missing zone became Eastern');
     query("DELETE FROM commander_home_groups");
-    apply('20261217152839_home_game_group_timezone_source.sql');
+    apply('20261217161320_home_game_group_timezone_source.sql');
     query(`INSERT INTO commander_home_groups(id,name,owner_id) VALUES ('${group}','Friday','${owner}')`);
     assert.equal(query(`SELECT timezone FROM commander_home_groups WHERE id='${group}'`),'America/Chicago','an omitted zone gets the one default');
     for (const zone of ['NULL',"''","'   '","'Mars/Base'"]) {

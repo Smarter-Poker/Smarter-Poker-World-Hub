@@ -29,7 +29,7 @@
 --    when the player already had 6 non-urgent Home Game pushes today across
 --    all groups. "Today" is the local day in the time zone of the group the
 --    alert belongs to (commander_home_groups.timezone, NOT NULL since
---    20261217152839). A player whose groups share a zone therefore gets an
+--    20261217161320). A player whose groups share a zone therefore gets an
 --    exact per-local-day cap; UTC was rejected because its midnight falls at
 --    18:00 Chicago, in the middle of a game night. Dispatch re-runs this filter
 --    on rows that already exist; the cap is not re-evaluated there, so a
