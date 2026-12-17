@@ -21,6 +21,9 @@ export const SITEMAP_SOURCES = Object.freeze([
   `${SITE_ORIGIN}/sitemap-tools.xml`,
   `${SITE_ORIGIN}/sitemap-authority.xml`,
   `${SITE_ORIGIN}/sitemap-learn.xml`,
+  // The field guides (2026-12-17): new and updated guides reach IndexNow on
+  // the existing schedule with no separate ping to forget.
+  `${SITE_ORIGIN}/sitemap-guides.xml`,
 ]);
 
 export const PRIORITY_WAVE_PATHS = Object.freeze([
