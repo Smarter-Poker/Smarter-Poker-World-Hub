@@ -1740,3 +1740,6 @@ import './world-hub-phase51-53-commander-seo-and-polish.law.test.mjs';
 // routes, every internal link resolves, the copy matches its source digest.
 // Imported here so CHECK 8 runs it on every pull request.
 import './the-guides-live-on-smarter-poker.law.test.mjs';
+// 2026-12-17: verified marketplace profiles are the company's and Club
+// Commander's sameAs, from one list. Imported so CHECK 8 runs it.
+import './listing-profiles-are-verified-and-wired.law.test.mjs';

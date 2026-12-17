@@ -15,6 +15,7 @@ import CommanderPageShell, { commanderPageLayout } from '../../../src/components
 import { supabase } from '../../../src/lib/supabase';
 import { getAuthUser, getAccessToken, getFreshAccessToken } from '../../../src/lib/authUtils';
 import { mapMyLeagueRows, formatMyLeagueRank, safeText } from '../../../src/lib/commanderLeagueDisplay';
+import { CLUB_COMMANDER_LISTINGS } from '../../../src/lib/seo/listingProfiles.mjs';
 // NOTE: PushNotificationProvider removed - _app.js OneSignalProvider covers all pages globally
 
 export default function CommanderHub() {
@@ -238,6 +239,7 @@ export default function CommanderHub() {
             '@type': 'SoftwareApplication',
             '@id': 'https://smarter.poker/hub/commander#app',
             name: 'Club Commander',
+            sameAs: [...CLUB_COMMANDER_LISTINGS],
             url: 'https://smarter.poker/hub/commander',
             applicationCategory: 'BusinessApplication',
             applicationSubCategory: 'Poker Room Management',
