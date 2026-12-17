@@ -92,6 +92,10 @@ import { ISO_MODEL_LINE, ISO_RULE_TEXT, isoMarkdownTableLines, isoSizing } from 
 import { PAYOUT_CURVE_NAME, PAYOUT_MODEL_LINE, buildPayoutStructure, formatPayoutBubbleFactor, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
 import { LATE_REG_MODEL_LINE, LATE_REG_PROJECTION_LINE, formatLateRegDollars, formatSignedPct, lateRegReferenceLadder, lateRegSummarySentence, solveLateRegSpot } from '../poker/tools/late-reg-calculator.mjs';
 
+// calculator-audit D2
+import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, RAKE_REFERENCE_CAPTION, formatRakeDollars, formatRakeNumber, rakeReferenceRows, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, STRADDLE_REFERENCE_CAPTION, formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel, straddleReferenceRows } from '../poker/tools/straddle-calculator.mjs';
+
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
 }
@@ -2812,26 +2816,15 @@ export function renderLateRegCalculatorMarkdown({ buyIn, rakePct, entries, remPc
 /**
  * Format Live Cash Game Rake & Time-Charge Calculator (/tools/rake-calculator) as Markdown
  */
-export function renderRakeCalculatorMarkdown({
-  bigBlind = 5,
-  rakeCap = 6,
-  promoDrop = 2,
-  potsWonPerHour = 3.5,
-  timeChargeHalfHour = 7,
-  handsPerHour = 30,
-} = {}) {
-  const safeBb = Math.max(1, Number(bigBlind) || 5);
-  const safeCap = Math.max(0, Number(rakeCap) || 6);
-  const safePromo = Math.max(0, Number(promoDrop) || 2);
-  const safePotsWon = Math.max(0.5, Number(potsWonPerHour) || 3.5);
-  const safeTimeHalf = Math.max(0, Number(timeChargeHalfHour) || 7);
-  const safeHands = Math.max(10, Number(handsPerHour) || 30);
-
-  const dropPerPot = safeCap + safePromo;
-  const hourlyPotRake = (dropPerPot * safePotsWon).toFixed(2);
-  const hourlyTimeCharge = (safeTimeHalf * 2).toFixed(2);
-  const potRakeBb100 = (((Number(hourlyPotRake) / safeBb) / safeHands) * 100).toFixed(1);
-  const timeChargeBb100 = (((Number(hourlyTimeCharge) / safeBb) / safeHands) * 100).toFixed(1);
+export function renderRakeCalculatorMarkdown(input = {}) {
+  // One source of truth: src/lib/poker/tools/rake-calculator.mjs. Accepts the
+  // long names (bigBlind, rakeCap, ...) and the page's URL keys (bb, cap, ...).
+  const spot = solveRakeSpot(input);
+  const i = spot.inputs;
+  const usd = (n) => Number(n).toFixed(2);
+  const perPot = spot.capBinds
+    ? `The $${formatRakeDollars(i.rakeCap)} Cap Binds (${formatRakeNumber(i.rakePercent)}% Of $${formatRakeDollars(i.avgRakedPot)} Would Be $${usd(spot.percentRakePerPot)})`
+    : `${formatRakeNumber(i.rakePercent)}% Of $${formatRakeDollars(i.avgRakedPot)} Is $${usd(spot.percentRakePerPot)}, Under The $${formatRakeDollars(i.rakeCap)} Cap`;
 
   return [
     '# Live Cash Game Rake, Promo Drop & Time-Charge Impact Calculator',
@@ -2839,16 +2832,22 @@ export function renderRakeCalculatorMarkdown({
     '> Source: [Live Cash Game Rake Calculator on Smarter.Poker](https://smarter.poker/tools/rake-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Live Poker Room Rake Structures Directly Determine Pre-Flop Opening Ranges And Annual Hourly Net Win Rates. At A $${safeBb} Big Blind Game With A $${safeCap} Rake Cap + $${safePromo} Promo Drop (${safePotsWon} Pots Won/Hr Across ${safeHands} Hands/Hr), Percentage Drop Costs $${hourlyPotRake}/Hr (${potRakeBb100} BB/100) Compared To $${hourlyTimeCharge}/Hr (${timeChargeBb100} BB/100) Under A $${safeTimeHalf}/Half-Hour Seat Rental Model.`,
+    `Hourly Rake Paid Is An Estimate Built From The Room's Rule And The Table's Pace. At A $${formatRakeDollars(i.bigBlind)} Big Blind Game With A $${formatRakeDollars(i.rakeCap)} Rake Cap + $${formatRakeDollars(i.promoDrop)} Promo Drop (${formatRakeNumber(i.rakePercent)}% Rake, $${formatRakeDollars(i.avgRakedPot)} Average Raked Pot, ${formatRakeNumber(i.handsPerHour)} Hands/Hr With ${formatRakeNumber(i.rakedHandSharePct)}% Raked, ${rakeShareBasisLabel(spot)}), Estimated Percentage Drop Costs $${usd(spot.hourlyPotRake)}/Hr (${usd(spot.potRakeBbPer100)} BB/100) Compared To $${usd(spot.hourlyTimeCharge)}/Hr (${usd(spot.timeChargeBbPer100)} BB/100) Under A $${formatRakeDollars(i.timeChargeHalfHour)}/Half-Hour Seat Rental Model.`,
     '',
-    '## North American Live Cash Game Rake Comparison (30 Hands/Hour, 28% VPIP)',
-    '| Regional Rake Model | Stakes | Rake / Drop Structure | Hourly Rake Paid Per Player | Rake Cost In BB / 100 Hands | Strategic Adjustment |',
+    '## How This Estimate Is Built',
+    `- **Rake Per Raked Pot**: $${usd(spot.rakePerRakedPot)} (${perPot}; Plus $${formatRakeDollars(i.promoDrop)} Promo Drop)`,
+    `- **Raked Pots Per Hour (Table)**: ${formatRakeNumber(spot.rakedPotsPerHour)} (${formatRakeNumber(i.handsPerHour)} Hands x ${formatRakeNumber(i.rakedHandSharePct)}%)`,
+    `- **Table Rake Per Hour**: $${usd(spot.tableRakePerHour)}`,
+    `- **Player Share**: ${formatRakeNumber(spot.playerRakedPotsPerHour)} Raked Pots Per Hour (${rakeShareBasisLabel(spot)}) = $${usd(spot.hourlyPotRake)}/Hr`,
+    `- **Method**: ${RAKE_MODEL_LINE}`,
+    `- **${RAKE_NOT_MODELLED_LINE}**`,
+    '',
+    '## Example Rake And Time-Charge Structures (Computed)',
+    `${RAKE_REFERENCE_CAPTION}`,
+    '',
+    '| Example Structure | Rake / Drop Rule | Average Raked Pot | Table Cost Per Hour | Per-Player Cost Per Hour | Cost In BB / 100 Hands |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| Las Vegas Strip (Wynn / Bellagio / Aria) | $1/$3 NLH | 10% Up To $5 Cap ($0 Promo) | ~$13.80 / Hr | 15.3 BB / 100 | Tighten Flat Calls; 3-Bet Linearly |',
-    '| Las Vegas Strip Mid-Stakes | $2/$5 NLH | 10% Up To $6 Cap ($0 Promo) | ~$16.50 / Hr | 11.0 BB / 100 | High Playability; Standard GTO Ranges |',
-    '| Los Angeles Flat Drop (Commerce / Bike / Hustler) | $5/$5 NLH | $7 Flat Flop Drop + $1 Promo | ~$22.40 / Hr | 14.9 BB / 100 | Avoid Small Multiway Limped Pots |',
-    '| Texas Private Club Time-Charge (Austin / Houston / Dallas) | $1/$2 Or $1/$3 | $12 - $14 / Hr Seat Rental ($0 Pot Drop) | $13.00 / Hr Fixed | 14.4 BB / 100 (Zero Per-Pot Tax) | Play High VPIP & Wide Postflop Edges |',
-    '| Regional Casino High-Cap + Bad Beat Drop | $1/$2 NLH | 10% Up To $6 + $2 Promo Drop | ~$22.00 / Hr | 36.7 BB / 100 | Severe Rake Trap; Move Up To $2/$5 Fast |',
+    ...rakeReferenceRows().map((row) => `| ${row.label} | ${row.rule} | ${row.kind === 'pot' ? `$${formatRakeDollars(row.avgRakedPot)}` : 'Not Used'} | $${usd(row.tablePerHour)} / Hr | $${usd(row.playerPerHour)} / Hr | ${usd(row.bbPer100)} BB / 100 |`),
     '',
   ].join('\n');
 }
@@ -3661,19 +3660,15 @@ export function renderSessionPlannerMarkdown({
   ].join('\n');
 }
 
-export function renderStraddleCalculatorMarkdown({
-  blinds = '2/5',
-  straddleType = 'MISSISSIPPI_BTN',
-  stack = 1000,
-  bombAnte = 15,
-  bombPlayers = 8,
-} = {}) {
+export function renderStraddleCalculatorMarkdown(input = {}) {
+  // One source of truth: src/lib/poker/tools/straddle-calculator.mjs. Accepts
+  // the long names (straddleType, bombAnte, bombPlayers) and the page's URL
+  // keys (type, ante, players, limpers, raise, board).
   const url = 'https://smarter.poker/tools/straddle-calculator';
-  const safeStack = Math.max(50, Number(stack) || 1000);
-  const safeAnte = Math.max(5, Number(bombAnte) || 15);
-  const safePlayers = Math.max(2, Math.min(9, Number(bombPlayers) || 8));
-  const bombPool = safeAnte * safePlayers;
-  const bombSpr = (safeStack - safeAnte) / bombPool;
+  const spot = solveStraddleSpot(input);
+  const i = spot.inputs;
+  const n = formatStraddleNumber;
+  const rows = straddleReferenceRows({ blinds: i.blinds, stack: i.stack, bombAnte: i.bombAnte, bombPlayers: i.bombPlayers, altBombAnte: i.bombAnte * 2 });
 
   return [
     '# Live Poker Straddle, Mississippi Button Straddle & Bomb Pot EV Calculator',
@@ -3681,16 +3676,21 @@ export function renderStraddleCalculatorMarkdown({
     `> Source: [Straddle & Bomb Pot EV Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A Live 2x Straddle Halves Effective Stack Depth In Big Blinds And Adds A Third Forced Blind To The Pre-Flop Dead Pot. Under A ${clean(straddleType)} At $${clean(blinds)} With A $${safeStack} Stack, Or An ${safePlayers}-Handed $${safeAnte} Bomb Pot ($${bombPool} Dead Pool), Flop SPR Compresses To ${bombSpr.toFixed(2)}, Shifting Postflop Strategy Toward Two-Board Nut Redraws And Quartering Protection.`,
+    `A Live 2x Straddle Halves Effective Stack Depth In Big Blinds And Adds A Third Forced Blind To The Pre-Flop Dead Pot. Under A ${i.straddleTypeLabel} At $${n(i.sb)}/$${n(i.bb)} With A $${n(i.stack)} Stack, The Stack Is ${spot.straddledBbs.toFixed(1)} Straddled BBs (Down From ${spot.unstraddledBbs.toFixed(1)} BB) And The Dead Money Is $${n(spot.deadMoney)}. In A ${i.bombPlayers}-Handed $${n(i.bombAnte)} Bomb Pot ($${n(spot.bombPool)} Dead Pool), Flop SPR Is ${formatStraddleRatio(spot.bombSpr)}.`,
     '',
-    '## Straddle & Bomb Pot Structural Comparison Matrix ($2/$5 Cash Game, $1,000 Stack)',
-    '| Structure Type | Forced Dead Money | Effective Big Blind | Effective Stack Depth | Flop Pot / SPR | Optimal Strategic Adjustment |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Standard $2/$5 Unstraddled** | $7 ($2 SB + $5 BB) | $5 BB | 200.0 BB | ~11.5 SPR (SRP) | Deepstack Implied Odds & Multi-Street Maneuvering |',
-    '| **UTG 2x Straddle ($2/$5/$10)** | $17 ($2 + $5 + $10) | $10 Straddle | 100.0 Straddled BB | ~6.2 SPR | Tighten Flat Calls; 3-Bet Linearly Against Loose Straddlers |',
-    '| **Mississippi Button 2x Straddle** | $17 ($10 On BTN) | $10 BTN Straddle | 100.0 Straddled BB | ~5.8 SPR | SB & BB Act First Pre-Flop; Attack Limpers From Late Seats |',
-    '| **Single-Board NLH Bomb Pot ($15 Ante)** | $120 (8x $15 Antes) | No Pre-Flop Betting | $985 Behind | 8.21 SPR | Bet Protection With Sets/Two Pair; Fold Weak One-Pair Hands |',
-    '| **Double-Board PLO Bomb Pot ($15 Ante)** | $120 (8x $15 Antes) | No Pre-Flop Betting | $985 Behind | 8.21 SPR | Never Commit Without Equity On Both Boards To Avoid Quartering |',
+    '## Computed For These Inputs',
+    `- **Steal Breakeven**: ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds Needed (${stealLineLabel(spot)})`,
+    `- **Bomb Pot**: $${n(spot.bombPool)} Pool, $${n(spot.bombStackBehind)} Behind, Flop SPR ${formatStraddleRatio(spot.bombSpr)}`,
+    `- **Equity To Call A Pot-Sized Bet Heads Up**: ${formatStraddleRatio(spot.bombPotBetCallEquityPct, 1)}% (Calling $${n(spot.bombPotBet)} Into $${n(spot.bombPool)})`,
+    `- **${STRADDLE_MODEL_LINE}**`,
+    `- **${STRADDLE_NOT_MODELLED_LINE}**`,
+    '',
+    `## Straddle & Bomb Pot Structural Comparison Matrix ($${n(i.sb)}/$${n(i.bb)} Cash Game, $${n(i.stack)} Stack)`,
+    `${STRADDLE_REFERENCE_CAPTION}`,
+    '',
+    '| Structure Type | Forced Dead Money | Effective Stack Depth | Flop SPR (Computed) | Strategic Note |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...rows.map((row) => `| **${row.format}** | ${row.deadMoney} | ${row.effectiveStack} | ${row.flopSpr} | ${row.tacticalNote} |`),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
