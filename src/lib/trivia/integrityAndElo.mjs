@@ -104,7 +104,7 @@ export function horseSkillBandForStake(stake) {
 
 /**
  * Computes standard Elo rating update matching public.trivia_pvp_update_rating_v1.
- * K=32 for human vs human, K=16 for human vs horse (horse rating fixed at stake band Elo).
+ * K=32 for every game. A horse is rated from its own record and moves like any player (CLAUDE.md 10.5).
  */
 export function computeEloUpdate({
     r1 = DEFAULT_PVP_ELO,
@@ -129,9 +129,12 @@ export function computeEloUpdate({
         score2 = 1;
     }
 
-    const kFactor = isHorseMatch || p1IsHorse || p2IsHorse ? 16 : 32;
-    const p1Delta = p1IsHorse ? 0 : Math.round(kFactor * (score1 - expected1));
-    const p2Delta = p2IsHorse ? 0 : Math.round(kFactor * (score2 - expected2));
+    // Horses are rated players (CLAUDE.md 10.5): one K and both seats move,
+    // whoever sits in them. The horse flags stay accepted as data only.
+    void isHorseMatch; void p1IsHorse; void p2IsHorse;
+    const kFactor = 32;
+    const p1Delta = Math.round(kFactor * (score1 - expected1));
+    const p2Delta = Math.round(kFactor * (score2 - expected2));
 
     const p1EloAfter = Math.max(100, rating1 + p1Delta);
     const p2EloAfter = Math.max(100, rating2 + p2Delta);
