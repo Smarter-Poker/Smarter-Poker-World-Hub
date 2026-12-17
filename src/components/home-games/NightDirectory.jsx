@@ -1,5 +1,5 @@
 import { idBatches } from '../../lib/inBatches.mjs';
-import { listingAmenities, listingStyles } from './HomeListing';
+import { LISTING_AMENITIES as listingAmenities, LISTING_STYLES as listingStyles, listingFilterParams } from '../../lib/home-games/listingOptions.mjs';
 import React, { useEffect, useState } from 'react';
 import { playerSchedule } from '../../lib/home-games/playerSchedule.mjs';
 import { matchesListingChoices, selectedKeys, toggleKey } from '../../lib/home-games/amenityFilters.mjs';
@@ -61,7 +61,7 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
       || (prefs.stakes && row.stakes !== prefs.stakes)
       || (prefs.inviteOnly && !row.amenities?.includes('invite_only'))
       || (prefs.invite && !row.amenities?.includes('invite'))
-      || !matchesListingChoices(row.amenities, prefs)
+      || (prefs.serverIds ? !prefs.serverIds.has(String(row.id)) : !matchesListingChoices(row.amenities, prefs))
       || (prefs.welcoming && !row.welcoming) || (prefs.confirmed && !row.confirmed)
       || (prefs.entry === 'instant' && row.requires_approval !== false)
       || (prefs.entry === 'approval' && !row.requires_approval)
@@ -80,7 +80,31 @@ export function browseGames(rows, details, prefs, now = Date.now()) {
   });
 }
 
-export function useNightDirectory(podHomeGames, userId, sort) {
+// Amenity and style choices are applied by the discover API (amenities=ALL,
+// styles=ANY) when the caller passes the query it searched with. The ids the
+// server returns become the filter; the client predicate stays only as the
+// fallback while that answer is pending, unavailable or not requested.
+export async function serverListingIds(fetcher, baseQuery, prefs, maxPages = 5) {
+  const extra = listingFilterParams(prefs);
+  if (baseQuery == null || !Object.keys(extra).length) return null;
+  const params = new URLSearchParams(baseQuery);
+  params.delete('amenities'); params.delete('styles');
+  for (const [k, v] of Object.entries(extra)) params.set(k, v);
+  const ids = new Set();
+  let offset = 0;
+  for (let page = 0; page < maxPages; page += 1) {
+    params.set('offset', String(offset));
+    const data = await fetcher('/api/public/home-games/discover?' + params.toString());
+    if (!data || data.success === false || !Array.isArray(data.groups)) throw new Error('Listing filter unavailable');
+    data.groups.forEach(g => { if (g?.id != null) ids.add(String(g.id)); });
+    const next = data.pagination?.next_offset;
+    if (data.pagination?.has_more !== true || !Number.isSafeInteger(next) || next <= offset) return ids;
+    offset = next;
+  }
+  return null; // too many pages to be sure; the client predicate decides
+}
+
+export function useNightDirectory(podHomeGames, userId, sort, discoverQuery = null) {
   const [personal, setPersonal] = useState(null);
   useEffect(() => {
     if (!userId || !podHomeGames?.length) { setPersonal(null); return; }
@@ -104,7 +128,19 @@ export function useNightDirectory(podHomeGames, userId, sort) {
   const displayGames = podHomeGames || [];
   const [prefs, setPrefs] = useState({});
   const change = (key, value) => setPrefs(prev => ({ ...prev, [key]: value }));
-  const options = userId ? prefs : { ...prefs, now: false, friends: false };
+  const [server, setServer] = useState(null);
+  const listingKey = discoverQuery == null ? '' : discoverQuery + '|' + (prefs.amenity || '') + '|' + (prefs.style || '');
+  useEffect(() => {
+    if (!listingKey || !(prefs.amenity || prefs.style)) { setServer(null); return; }
+    let stale = false;
+    const fetcher = url => fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : null);
+    serverListingIds(fetcher, discoverQuery, prefs).then(ids => { if (!stale) setServer(ids ? { key: listingKey, ids } : null); },
+      () => { if (!stale) setServer(null); });
+    return () => { stale = true; };
+  }, [listingKey]);
+  const serverIds = server && server.key === listingKey ? server.ids : null;
+  const base = serverIds ? { ...prefs, serverIds } : prefs;
+  const options = userId ? base : { ...base, now: false, friends: false };
   const matches = browseGames(displayGames, current?.details || {}, sort ? {...options, sort} : options);
   const labels = key => [...new Set([...displayGames.map(row => row[key]), prefs[key]].filter(Boolean))].sort();
   const choose = (key, label, options) => (

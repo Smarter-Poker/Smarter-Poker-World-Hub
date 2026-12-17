@@ -47,7 +47,8 @@ test('toggling keeps a clean comma-separated string', () => {
 test('the directory filters with the predicate and offers pressed chips with a clear control', () => {
     const src = fs.readFileSync(new URL('../src/components/home-games/NightDirectory.jsx', import.meta.url), 'utf8');
     assert.match(src, /import \{ matchesListingChoices, selectedKeys, toggleKey \} from '\.\.\/\.\.\/lib\/home-games\/amenityFilters\.mjs'/);
-    assert.match(src, /\|\| !matchesListingChoices\(row\.amenities, prefs\)/);
+    // Since 2026-12-17 the server's answer (serverIds) wins; the predicate is the fallback.
+    assert.match(src, /\|\| \(prefs\.serverIds \? !prefs\.serverIds\.has\(String\(row\.id\)\) : !matchesListingChoices\(row\.amenities, prefs\)\)/);
     assert.doesNotMatch(src, /row\.amenities\?\.includes\(prefs\.(?:amenity|style)\)/, 'no single-value comparison is left');
     assert.match(src, /chips\('amenity', 'Amenities'/);
     assert.match(src, /chips\('style', 'Atmosphere And Games'/);

@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { LISTING_AMENITIES, LISTING_STYLES } from '../../lib/home-games/listingOptions.mjs';
 
-export const listingAmenities = {
-  parking: 'Parking', food: 'Food', drinks: 'Drinks', accessible: 'Wheelchair Accessible',
-  smoke_free: 'Smoke Free', dealer: 'Dedicated Dealer', byob: 'BYOB Permitted', pets: 'Pet Friendly',
-  shuffler: 'Automatic Shuffler', tvs: 'TVs', pets_present: 'Pets Present', multiple_tvs: 'Multiple TVs',
-};
-export const listingStyles = {
-  beginners: 'Beginner Friendly', social: 'Social', casual: 'Casual', competitive: 'Competitive',
-  experienced: 'Experienced Players', dealer_choice: 'Dealer’s Choice', mixed: 'Mixed Games',
-};
+// The canonical keys live in listingOptions.mjs; these names are kept for
+// existing importers.
+export const listingAmenities = LISTING_AMENITIES;
+export const listingStyles = LISTING_STYLES;
 
 export default function HomeListing({ groupId }) {
   return groupId ? <ListingEditor key={groupId} groupId={groupId} /> : null;
