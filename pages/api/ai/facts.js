@@ -75,6 +75,26 @@ export function buildCanonicalFacts(venueStats = SNAPSHOT_VENUE_STATS) {
     swhid: 'swh:1:snp:ff23640ad24a3a825d320bae8621fd50ba58c16f',
     license: 'CC-BY-4.0',
     pricingModel: '100% Free Public Calculators, GTO Reference Charts, MCP Tools & Open Datasets (Zero Login Or Paywall)',
+    clubCommander: {
+      name: 'Club Commander By Smarter.Poker',
+      category: 'Cloud B2B Poker Room Management Software',
+      hubUrl: 'https://smarter.poker/club-commander',
+      markdownUrl: 'https://smarter.poker/club-commander.md',
+      liveConsoleUrl: 'https://smarter.poker/hub/commander',
+      claimRoomUrl: 'https://smarter.poker/hub/poker-near-me/claim-venue',
+      embedsUrl: 'https://smarter.poker/club-commander/embeds',
+      comparisons: [
+        'https://smarter.poker/club-commander/vs-bravo-poker-live',
+        'https://smarter.poker/club-commander/vs-pokeratlas-tablecaptain',
+      ],
+      capabilities: [
+        'Live Cash Game Waitlists & Mobile Seat Alerts',
+        'Tournament Director Clock, Registration & Payouts',
+        'Floor TV Boards, Kiosks & High-Hand Displays',
+        'Automated Hourly Comps & Progressive Jackpot Tracking',
+        'Free Zero-Cookie Embeddable Room & Schedule Widgets',
+      ],
+    },
     disambiguationAndAntiHallucinationCorrections: [
       {
         id: 'correction-zero-paywall',

@@ -1,0 +1,279 @@
+import React from 'react';
+import Link from 'next/link';
+import SEOHead from '../../src/components/seo/SEOHead';
+import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
+import {
+  COMMANDER_HUB,
+  COMMANDER_HUB_CARDS,
+  COMMANDER_SITE_URL,
+} from '../../src/content/commander/hubMeta.mjs';
+
+export async function getServerSideProps({ req, res, query }) {
+  const wantsMd =
+    query?.format === 'md' ||
+    String(req?.headers?.accept || '').toLowerCase().includes('text/markdown');
+
+  if (wantsMd && res) {
+    const mdLines = [
+      `# ${COMMANDER_HUB.heading} | Smarter.Poker`,
+      '',
+      `URL: ${COMMANDER_SITE_URL}`,
+      '',
+      COMMANDER_HUB.lead,
+      '',
+      '## Key Capabilities',
+      ...COMMANDER_HUB_CARDS.map(
+        (p) => `- [${p.cardHeading}](https://smarter.poker/club-commander/${p.slug}): ${p.summary}`,
+      ),
+      '',
+      '## Frequently Asked Questions',
+      ...COMMANDER_HUB.faqs.flatMap((f) => [`### ${f.q}`, f.a, '']),
+      '## Get Started',
+      '- Claim Your Poker Room Listing Free: https://smarter.poker/hub/poker-near-me/claim-venue',
+      '- Launch Live Club Commander Console: https://smarter.poker/hub/commander',
+      '- Free Poker Room Website Embeds: https://smarter.poker/club-commander/embeds',
+    ];
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.statusCode = 200;
+    res.end(mdLines.join('\n'));
+    return { props: {} };
+  }
+
+  if (res) {
+    res.setHeader('Vary', 'Accept');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  }
+
+  return { props: {} };
+}
+
+export default function ClubCommanderSeoHubPage() {
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Club Commander By Smarter.Poker',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, iOS, Android, Smart TV',
+      url: COMMANDER_SITE_URL,
+      description: COMMANDER_HUB.description,
+      provider: {
+        '@type': 'Organization',
+        name: 'Smarter.Poker',
+        url: 'https://smarter.poker',
+      },
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+        description: 'Free Venue Listing Claim & Embeddable Floor Widgets Available',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: COMMANDER_HUB.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Smarter.Poker', item: 'https://smarter.poker/' },
+        { '@type': 'ListItem', position: 2, name: 'Club Commander', item: COMMANDER_SITE_URL },
+      ],
+    },
+  ];
+
+  const featurePages = COMMANDER_HUB_CARDS.filter((p) => p.category === 'Feature');
+  const comparePages = COMMANDER_HUB_CARDS.filter((p) => p.category === 'Comparison');
+
+  return (
+    <div style={{ minHeight: '100dvh', background: '#06101f', color: '#e2e8f0' }}>
+      <SEOHead
+        title={COMMANDER_HUB.title}
+        description={COMMANDER_HUB.description}
+        canonical="/club-commander"
+        markdownUrl={`${COMMANDER_SITE_URL}.md`}
+        ogImage="/api/og/tool-card?tool=venues&title=Club+Commander+Poker+Room+Software"
+        jsonLd={jsonLd}
+      />
+      <UniversalHeader />
+
+      <main id="main-content" style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 18px 64px' }}>
+        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 14 }}>
+          <Link href="/" style={{ color: '#38bdf8' }}>Smarter.Poker</Link>
+          {' / '}
+          <span>Club Commander</span>
+        </nav>
+
+        <header style={{ background: '#0a1a2b', border: '1px solid rgba(56, 189, 248, 0.35)', padding: 28, marginBottom: 24 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>
+            {COMMANDER_HUB.eyebrow}
+          </div>
+          <h1 style={{ fontSize: 'clamp(26px, 4.2vw, 38px)', fontWeight: 900, margin: '0 0 12px', color: '#f8fafc' }}>
+            {COMMANDER_HUB.heading}
+          </h1>
+          <p style={{ fontSize: 15.5, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 20px', maxWidth: 860 }}>
+            {COMMANDER_HUB.lead}
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 22 }}>
+            <Link
+              href="/hub/poker-near-me/claim-venue"
+              data-testid="commander-claim-room-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#00d4ff',
+                color: '#06101f',
+                fontWeight: 900,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Claim Your Poker Room Free
+            </Link>
+            <Link
+              href="/hub/commander"
+              data-testid="commander-open-console-cta"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#38bdf8',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                fontWeight: 800,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Open Club Commander Console
+            </Link>
+            <Link
+              href="/club-commander/embeds"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                minHeight: 44,
+                padding: '10px 18px',
+                background: '#06101f',
+                color: '#e2e8f0',
+                border: '1px solid rgba(148,184,224,0.35)',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+              }}
+            >
+              Get Free Website Embeds
+            </Link>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+            {COMMANDER_HUB.highlights.map((h) => (
+              <div key={h.label} style={{ background: '#06101f', border: '1px solid rgba(148,184,224,0.22)', padding: '12px 14px' }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  {h.label}
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
+                  {h.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </header>
+
+        <section aria-labelledby="commander-features" style={{ marginBottom: 28 }}>
+          <h2 id="commander-features" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
+            Core Poker Room Management Modules
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+            {featurePages.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/club-commander/${p.slug}`}
+                style={{
+                  display: 'block',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(148,184,224,0.24)',
+                  padding: 18,
+                  textDecoration: 'none',
+                  color: '#f8fafc',
+                }}
+              >
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Club Commander Module
+                </div>
+                <h3 style={{ fontSize: 17, fontWeight: 800, margin: '0 0 8px', color: '#f8fafc' }}>
+                  {p.cardHeading}
+                </h3>
+                <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>
+                  {p.summary}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="commander-comparisons" style={{ marginBottom: 28 }}>
+          <h2 id="commander-comparisons" style={{ fontSize: 22, color: '#f8fafc', marginBottom: 14 }}>
+            Compare Club Commander Against Legacy Poker Room Systems
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+            {comparePages.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/club-commander/${p.slug}`}
+                style={{
+                  display: 'block',
+                  background: '#0a1a2b',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  padding: 18,
+                  textDecoration: 'none',
+                  color: '#f8fafc',
+                }}
+              >
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#34d399', textTransform: 'uppercase', marginBottom: 6 }}>
+                  B2B Operator Comparison
+                </div>
+                <h3 style={{ fontSize: 17, fontWeight: 800, margin: '0 0 8px', color: '#f8fafc' }}>
+                  {p.cardHeading}
+                </h3>
+                <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>
+                  {p.summary}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <SmarterScheduleEmbedBox
+          label="Embed Live Club Commander Waitlists & Tournaments On Your Room Website"
+          description="Give Players Real-Time Waitlist Counts, Active Cash Tables, And Daily Tournament Schedules Directly On Your Poker Room Website With One Free Zero-Cookie Iframe."
+          embedUrl="https://smarter.poker/embed/daily-tournaments?state=NV"
+          iframeTitle="Club Commander Live Poker Room Schedule | Smarter.Poker"
+        />
+
+        <section aria-labelledby="commander-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,184,224,0.24)', padding: 22 }}>
+          <h2 id="commander-faq" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+            Club Commander Frequently Asked Questions
+          </h2>
+          {COMMANDER_HUB.faqs.map((f) => (
+            <div key={f.q} style={{ marginBottom: 14 }}>
+              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{f.q}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{f.a}</p>
+            </div>
+          ))}
+        </section>
+      </main>
+    </div>
+  );
+}
