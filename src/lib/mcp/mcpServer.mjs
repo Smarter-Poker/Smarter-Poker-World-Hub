@@ -91,6 +91,13 @@ import { M_RATIO_METHOD_LINE, solveMRatio } from '../poker/tools/m-ratio-calcula
 import { BLIND_STRUCTURE_METHOD_LINE, buildBlindSchedule, describeColorUp, describeFinish, describeTargetFit } from '../poker/tools/blind-structure-calculator.mjs';
 import { BUBBLE_FACTOR_DEFAULTS, BUBBLE_FACTOR_METHOD_LINE, bubbleFactorMatrix } from '../poker/tools/bubble-factor-calculator.mjs';
 
+// calculator-audit D1
+import { computeSidePots } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parseAmount as parsePloAmount } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric, GEOMETRIC_MIN_POT } from '../poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr } from '../poker/tools/spr-calculator.mjs';
+import { solveBarrelLine } from '../poker/tools/multi-street-ev-calculator.mjs';
+
 export const getHandMatchupBySlug = getMatchupBySlug;
 
 export function parseCardToken(str) {
@@ -2260,6 +2267,11 @@ export const MCP_TOOLS = [
           type: 'number',
           description: 'Expected villain fold % on the river (default: 48).',
           default: 48,
+        },
+        hero_equity_pct: {
+          type: 'number',
+          description: 'Optional hero showdown equity % when called on all three streets (default: 0, a pure bluff).',
+          default: 0,
         },
       },
     },
@@ -5048,49 +5060,17 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_side_pots': {
+      // Numbers from src/lib/poker/tools/side-pot-calculator.mjs. A folded
+      // player's chips fill the layers they reach and are never refunded.
       const rawContribs = Array.isArray(args?.contributions) ? args.contributions : [];
-      const deadMoney = Math.max(Number(args?.dead_money) || 0, 0);
-      const players = rawContribs
-        .map((p, idx) => ({
+      const sidePots = computeSidePots({
+        players: rawContribs.map((p, idx) => ({
           name: String(p?.name || `Player ${idx + 1}`).trim(),
-          amount: Math.max(Number(p?.amount) || 0, 0),
+          amount: p?.amount,
           folded: Boolean(p?.folded),
-        }))
-        .filter((p) => p.amount > 0);
-
-      const liveAmounts = Array.from(
-        new Set(players.filter((p) => !p.folded).map((p) => p.amount))
-      ).sort((a, b) => a - b);
-
-      const pots = [];
-      let prevCap = 0;
-      for (let i = 0; i < liveAmounts.length; i += 1) {
-        const cap = liveAmounts[i];
-        const slice = cap - prevCap;
-        if (slice <= 0) continue;
-        let potTotal = i === 0 ? deadMoney : 0;
-        for (const p of players) {
-          const contrib = Math.max(0, Math.min(p.amount, cap) - prevCap);
-          potTotal += contrib;
-        }
-        const eligible = players.filter((p) => !p.folded && p.amount >= cap).map((p) => p.name);
-        if (eligible.length >= 2 || pots.length === 0) {
-          pots.push({
-            label: pots.length === 0 ? 'Main Pot' : `Side Pot ${pots.length}`,
-            cap_level: cap,
-            amount: potTotal,
-            eligible_players: eligible,
-          });
-          prevCap = cap;
-        }
-      }
-
-      const uncalled = [];
-      for (const p of players) {
-        if (p.amount > prevCap) {
-          uncalled.push({ player: p.name, returned_chips: p.amount - prevCap });
-        }
-      }
+        })),
+        deadMoney: args?.dead_money,
+      });
 
       return {
         content: [
@@ -5098,9 +5078,22 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             type: 'text',
             text: JSON.stringify(
               {
-                total_wagered: players.reduce((s, p) => s + p.amount, 0) + deadMoney,
-                pots,
-                uncalled_returns: uncalled,
+                total_wagered: sidePots.totalCommitted,
+                total_in_pots: sidePots.totalInPots,
+                pots: sidePots.pots.map((pot) => ({
+                  label: pot.label,
+                  cap_level: pot.capLevel,
+                  amount: pot.amount,
+                  eligible_players: pot.eligible,
+                  uncontested: pot.uncontested,
+                })),
+                uncalled_returns: sidePots.uncalledReturn
+                  ? [{ player: sidePots.uncalledReturn.player, returned_chips: sidePots.uncalledReturn.amount }]
+                  : [],
+                max_win_by_player: sidePots.players
+                  .filter((pl) => !pl.folded)
+                  .map((pl) => ({ player: pl.name, committed: pl.amount, max_win: pl.maxWin })),
+                method: 'Standard layered side pots: every contributor, folded or not, fills each layer; only players still in the hand can win it. dead_money is antes and folded blinds no larger than the shortest all-in and sits in the main pot.',
                 interactive_calculator_url: `${base}/tools/side-pot-calculator`,
                 markdown_url: `${base}/tools/side-pot-calculator.md`,
               },
@@ -5173,18 +5166,18 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_spr_sizing': {
-      const effectiveStack = Math.max(Number(args?.effective_stack) || 90, 1);
-      const potSize = Math.max(Number(args?.pot_size) || 10, 1);
-      const spr = Number((effectiveStack / potSize).toFixed(2));
-      const geo1Pct = Number((spr * 100).toFixed(1));
-      const geo2Pct = Number((((Math.sqrt(1 + 2 * spr) - 1) / 2) * 100).toFixed(1));
-      const geo3Pct = Number((((Math.cbrt(1 + 2 * spr) - 1) / 2) * 100).toFixed(1));
-      const zone =
-        spr <= 3
-          ? 'Low SPR (<= 3.0) - Auto-Commit Zone'
-          : spr <= 7
-          ? 'Medium SPR (3.1 - 7.0) - Two-Street Geometric Zone'
-          : 'High SPR (> 7.0) - Deep Postflop Maneuverability Zone';
+      // Numbers and zone bands from src/lib/poker/tools/spr-calculator.mjs.
+      const sprSolved = solveSpr({
+        pot: parsePloAmount(args?.pot_size, 10),
+        stack: parsePloAmount(args?.effective_stack, 90),
+      });
+      const effectiveStack = sprSolved.stack;
+      const potSize = sprSolved.pot;
+      const spr = Number(sprSolved.spr.toFixed(2));
+      const geo1Pct = Number((sprSolved.geo1 * 100).toFixed(1));
+      const geo2Pct = Number((sprSolved.geo2 * 100).toFixed(1));
+      const geo3Pct = Number((sprSolved.geo3 * 100).toFixed(1));
+      const zone = `${sprSolved.zone.title} (Rule Of Thumb)`;
 
       return {
         content: [
@@ -5550,12 +5543,19 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_plo_max_bet_and_rake': {
-      const prevPot = Math.max(Number(args?.previous_pot) || 1.5, 0);
-      const facingBet = Math.max(Number(args?.facing_bet) || 3.5, 0);
-      const trailCalls = Math.max(Number(args?.trail_calls) || 0, 0);
-      const heroIn = Math.max(Number(args?.hero_already_in) || 0, 0);
-      const maxRaiseTotal = Number((3 * facingBet + trailCalls + prevPot - 2 * heroIn).toFixed(2));
-      const resultingPot = Number((maxRaiseTotal + facingBet + trailCalls + prevPot - heroIn).toFixed(2));
+      // Pot-limit numbers from src/lib/poker/tools/plo-bet-calculator.mjs.
+      const ploRaise = potLimitRaise({
+        previousPot: parsePloAmount(args?.previous_pot, 1.5),
+        lastBet: parsePloAmount(args?.facing_bet, 3.5),
+        trailCalls: parsePloAmount(args?.trail_calls, 0),
+        heroAlreadyIn: parsePloAmount(args?.hero_already_in, 0),
+      });
+      const prevPot = ploRaise.previousPot;
+      const facingBet = ploRaise.lastBet;
+      const trailCalls = ploRaise.trailCalls;
+      const heroIn = ploRaise.heroAlreadyIn;
+      const maxRaiseTotal = Number(ploRaise.maxRaiseTo.toFixed(2));
+      const resultingPot = Number((prevPot + facingBet + trailCalls + ploRaise.maxRaiseTo).toFixed(2));
 
       // Rake: one source of truth, src/lib/poker/tools/rake-calculator.mjs.
       // The tool's own documented defaults (3 / 5 / 1) apply only when an
@@ -5585,7 +5585,9 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                   hero_already_in: heroIn,
                   max_pot_raise_total: maxRaiseTotal,
                   resulting_pot_after_raise: resultingPot,
-                  dealer_formula: 'Max Raise Total = (3 * Facing Bet) + Trail Calls + Previous Pot - (2 * Hero Already In)',
+                  additional_chips_from_hero: Number(ploRaise.additionalChips.toFixed(2)),
+                  pot_if_last_bettor_calls: Number(ploRaise.potIfLastBettorCalls.toFixed(2)),
+                  dealer_formula: 'Max Raise Total = (3 * Facing Bet) + Trail Calls + Previous Pot. Previous Pot excludes the bet faced, its callers and the hero\'s own chips this street, so hero_already_in does not change the raise total.',
                   interactive_calculator_url: `${base}/tools/plo-bet-calculator`,
                 },
                 live_cash_rake_calculation: {
@@ -7279,37 +7281,31 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_geometric_bet_sizing': {
-      const potSize = Math.max(1, Number(args?.pot_size ?? args?.pot) || 100);
-      const effectiveStack = Math.max(1, Number(args?.effective_stack ?? args?.stack) || 300);
-      const streets = Math.max(1, Math.min(3, Math.round(Number(args?.streets) || 3)));
-      const spr = Number((effectiveStack / potSize).toFixed(2));
-      const growthFactor = Math.pow((2 * effectiveStack + potSize) / potSize, 1 / streets);
-      const geoPotFraction = (growthFactor - 1) / 2;
-      const geoPercentOfPot = Number((geoPotFraction * 100).toFixed(1));
-
-      const streetBreakdown = [];
-      let runningPot = potSize;
-      let runningStack = effectiveStack;
+      // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+      const geoStreets = Math.max(1, Math.min(3, Math.round(parsePloAmount(args?.streets, 3)) || 3));
+      const geoSolved = solveGeometric({
+        pot: Math.max(GEOMETRIC_MIN_POT, parsePloAmount(args?.pot_size ?? args?.pot, 100)),
+        stack: parsePloAmount(args?.effective_stack ?? args?.stack, 300),
+        streets: geoStreets,
+        mode: `${geoStreets}e`,
+      });
+      const potSize = geoSolved.pot;
+      const effectiveStack = geoSolved.stack;
+      const streets = geoSolved.streets;
+      const spr = Number(geoSolved.spr.toFixed(2));
+      const geoPercentOfPot = Number((geoSolved.fraction * 100).toFixed(1));
       const streetLabels = streets === 3 ? ['Flop', 'Turn', 'River'] : streets === 2 ? ['Turn', 'River'] : ['River'];
-      for (let i = 0; i < streets; i++) {
-        const betAmt = i === streets - 1 ? Number(runningStack.toFixed(2)) : Number((runningPot * geoPotFraction).toFixed(2));
-        const nextPot = Number((runningPot + betAmt * 2).toFixed(2));
-        const nextStack = Number(Math.max(0, runningStack - betAmt).toFixed(2));
-        const mdfPct = Number(((runningPot / (runningPot + betAmt)) * 100).toFixed(1));
-        const polarizedBluffPct = Number(((betAmt / (runningPot + 2 * betAmt)) * 100).toFixed(1));
-        streetBreakdown.push({
-          street: streetLabels[i],
-          pot_before_bet: Number(runningPot.toFixed(2)),
-          geometric_bet_amount: betAmt,
-          geometric_bet_percent_of_pot: geoPercentOfPot,
-          pot_after_call: nextPot,
-          remaining_stack: nextStack,
-          defender_mdf_percent: mdfPct,
-          optimal_polarized_bluff_frequency_percent: polarizedBluffPct,
-        });
-        runningPot = nextPot;
-        runningStack = nextStack;
-      }
+      const streetBreakdown = geoSolved.rows.map((row, i) => ({
+        street: streetLabels[i],
+        pot_before_bet: Number(row.potBefore.toFixed(2)),
+        geometric_bet_amount: Number(row.bet.toFixed(2)),
+        geometric_bet_percent_of_pot: geoPercentOfPot,
+        pot_after_call: Number(row.potAfterCall.toFixed(2)),
+        remaining_stack: Number(row.remainingStack.toFixed(2)),
+        defender_mdf_percent: Number((geoSolved.mdf * 100).toFixed(1)),
+        optimal_polarized_bluff_frequency_percent: Number((geoSolved.bluffShare * 100).toFixed(1)),
+        break_even_fold_frequency_alpha_percent: Number((geoSolved.alpha * 100).toFixed(1)),
+      }));
 
       return {
         content: [
@@ -7880,31 +7876,33 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
     }
 
     case 'calculate_multi_street_barrel_ev': {
-      const startPot = Math.max(1, Number(args?.starting_pot ?? 6.5));
-      const fBetPct = Math.max(10, Number(args?.flop_bet_pct ?? 33));
-      const tBetPct = Math.max(10, Number(args?.turn_bet_pct ?? 75));
-      const rBetPct = Math.max(10, Number(args?.river_bet_pct ?? 100));
-      const fFold = Math.max(0, Math.min(99, Number(args?.flop_fold_pct ?? 38))) / 100;
-      const tFold = Math.max(0, Math.min(99, Number(args?.turn_fold_pct ?? 44))) / 100;
-      const rFold = Math.max(0, Math.min(99, Number(args?.river_fold_pct ?? 48))) / 100;
-
-      const fBet = Number((startPot * (fBetPct / 100)).toFixed(2));
-      const tPot = Number((startPot + 2 * fBet).toFixed(2));
-      const tBet = Number((tPot * (tBetPct / 100)).toFixed(2));
-      const rPot = Number((tPot + 2 * tBet).toFixed(2));
-      const rBet = Number((rPot * (rBetPct / 100)).toFixed(2));
-
-      const reachTurnProb = 1 - fFold;
-      const reachRiverProb = reachTurnProb * (1 - tFold);
-      const calledDownProb = reachRiverProb * (1 - rFold);
-      const cumulativeFoldPct = Number(((1 - calledDownProb) * 100).toFixed(1));
-      const totalRiskIfTripleBarreled = Number((fBet + tBet + rBet).toFixed(2));
-
-      const evFlopWin = fFold * startPot;
-      const evTurnWin = reachTurnProb * tFold * (startPot + fBet);
-      const evRiverWin = reachRiverProb * rFold * (startPot + fBet + tBet);
-      const evShowdownLoss = calledDownProb * totalRiskIfTripleBarreled;
-      const zeroEquityTripleBarrelEv = Number((evFlopWin + evTurnWin + evRiverWin - evShowdownLoss).toFixed(2));
+      // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs.
+      const barrel = solveBarrelLine({
+        pot: parsePloAmount(args?.starting_pot, 6.5),
+        fBet: parsePloAmount(args?.flop_bet_pct, 33),
+        tBet: parsePloAmount(args?.turn_bet_pct, 75),
+        rBet: parsePloAmount(args?.river_bet_pct, 100),
+        fFold: parsePloAmount(args?.flop_fold_pct, 38),
+        tFold: parsePloAmount(args?.turn_fold_pct, 44),
+        rFold: parsePloAmount(args?.river_fold_pct, 48),
+        eq: parsePloAmount(args?.hero_equity_pct, 0),
+      });
+      const startPot = barrel.pots.flop;
+      const fBetPct = barrel.input.fBet;
+      const tBetPct = barrel.input.tBet;
+      const rBetPct = barrel.input.rBet;
+      const fFold = barrel.input.fFold / 100;
+      const tFold = barrel.input.tFold / 100;
+      const rFold = barrel.input.rFold / 100;
+      const fBet = Number(barrel.bets.flop.toFixed(2));
+      const tPot = Number(barrel.pots.turn.toFixed(2));
+      const tBet = Number(barrel.bets.turn.toFixed(2));
+      const rPot = Number(barrel.pots.river.toFixed(2));
+      const rBet = Number(barrel.bets.river.toFixed(2));
+      const calledDownProb = barrel.branch.showdown;
+      const cumulativeFoldPct = Number(barrel.cumulativeFoldPct.toFixed(1));
+      const totalRiskIfTripleBarreled = Number(barrel.totalRisked.toFixed(2));
+      const zeroEquityTripleBarrelEv = Number(barrel.zeroEquityEv.toFixed(2));
 
       return {
         content: [
@@ -7922,6 +7920,10 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 villain_reaches_showdown_percent: Number((calledDownProb * 100).toFixed(1)),
                 total_3_street_commitment: totalRiskIfTripleBarreled,
                 zero_equity_triple_barrel_ev: zeroEquityTripleBarrelEv,
+                hero_equity_when_called_pct: barrel.input.eq,
+                line_ev_with_hero_equity: Number(barrel.ev.toFixed(2)),
+                final_pot_if_called_down: Number(barrel.pots.final.toFixed(2)),
+                method: 'Three-street decision tree using the supplied fold estimates; a called bet b grows the pot by 1 + 2b. Not modelled: raises, equity changing by street, stack limits, rake.',
                 if_then_because: `If you barrel ${fBetPct}% Flop, ${tBetPct}% Turn, and ${rBetPct}% River against street fold rates of ${(fFold * 100).toFixed(0)}%/${(tFold * 100).toFixed(0)}%/${(rFold * 100).toFixed(0)}%, Then villain folds ${cumulativeFoldPct}% cumulatively by the river for a net bluff EV of ${zeroEquityTripleBarrelEv >= 0 ? '+' : ''}${zeroEquityTripleBarrelEv} units, Because only ${(calledDownProb * 100).toFixed(1)}% of villain's starting range survives all three barrels.`,
                 canonical_url: `${base}/tools/multi-street-ev-calculator`,
                 citation_url: `${base}/tools/multi-street-ev-calculator`,

@@ -23,102 +23,27 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  PLO_METHOD_LINE,
+  PLO_PROGRESSION_NOTE,
+  bombPotCall,
+  parseAmount,
+  parsePloQuery,
+  ploPresets,
+  ploProgressionRows,
+  potLimitRaise,
+} from '../../src/lib/poker/tools/plo-bet-calculator.mjs';
 
-const PLO_PRESETS = [
-  {
-    id: 'utg-open',
-    label: 'Pre-Flop UTG Pot Open',
-    description: '1/2 Blinds Posted, UTG Opens For Full Pot (3.5 BB)',
-    previousPot: 1.5,
-    lastBet: 1.0,
-    trailCalls: 0,
-    heroAlreadyIn: 0,
-  },
-  {
-    id: 'pot-vs-caller',
-    label: 'Pot Raise Vs 1 Caller',
-    description: '1/2 Blinds, 1 Limper (1 BB), Hero Isolates Full Pot (4.5 BB)',
-    previousPot: 1.5,
-    lastBet: 1.0,
-    trailCalls: 1.0,
-    heroAlreadyIn: 0,
-  },
-  {
-    id: '3bet-squeeze',
-    label: '3-Bet Pot Vs Open + 2 Callers',
-    description: '1.5 BB Blinds, 3.5 BB Open, Two 3.5 BB Callers, Hero Squeezes Pot (19.5 BB)',
-    previousPot: 1.5,
-    lastBet: 3.5,
-    trailCalls: 7.0,
-    heroAlreadyIn: 0,
-  },
-  {
-    id: 'postflop-raise',
-    label: 'Postflop Pot Raise After C-Bet',
-    description: '20 BB Flop Pot, Villain Bets 15 BB (75% Pot), Hero Raises Full Pot (65 BB)',
-    previousPot: 20,
-    lastBet: 15,
-    trailCalls: 0,
-    heroAlreadyIn: 0,
-  },
-];
+// Preset results and every progression row are computed by the shared module.
+const PLO_PRESETS = ploPresets();
 
-const PLO_PREFLOP_PROGRESSION_TABLE = [
-  {
-    actionStep: '1. UTG Pot-Sized Open (1st Action)',
-    potBefore: '1.5 BB (SB + BB)',
-    lastBetToCall: '1.0 BB (BB)',
-    maxPotBet: '3.5 BB Total',
-    resultingPotIfCalled: '8.5 BB (Heads-Up Vs BB)',
-    shortcutMath: '3 * 1.0 BB + 0.5 BB SB = 3.5 BB',
-  },
-  {
-    actionStep: '2. Pot Open Over 1 Limper (Isolation)',
-    potBefore: '2.5 BB (Blinds + 1 Limp)',
-    lastBetToCall: '1.0 BB',
-    maxPotBet: '4.5 BB Total',
-    resultingPotIfCalled: '10.5 BB (Heads-Up)',
-    shortcutMath: '3.5 BB Base + 1.0 BB Per Limper = 4.5 BB',
-  },
-  {
-    actionStep: '3. Heads-Up 3-Bet Vs 3.5 BB Pot Open',
-    potBefore: '5.0 BB (1.5 BB + 3.5 BB)',
-    lastBetToCall: '3.5 BB',
-    maxPotBet: '12.0 BB Total',
-    resultingPotIfCalled: '25.5 BB Flop Pot',
-    shortcutMath: '3 * 3.5 BB + 1.5 BB Blinds = 12.0 BB',
-  },
-  {
-    actionStep: '4. Squeeze 3-Bet Vs 3.5 BB Open + 1 Caller',
-    potBefore: '8.5 BB (Blinds + Open + Call)',
-    lastBetToCall: '3.5 BB',
-    maxPotBet: '15.5 BB Total',
-    resultingPotIfCalled: '36.0 BB (If 1 Calls)',
-    shortcutMath: '3 * 3.5 BB + 3.5 BB Call + 1.5 BB = 15.5 BB',
-  },
-  {
-    actionStep: '5. Heads-Up 4-Bet Vs 12.0 BB 3-Bet',
-    potBefore: '17.0 BB (Blinds + Open + 3-Bet)',
-    lastBetToCall: '12.0 BB',
-    maxPotBet: '37.5 BB Total',
-    resultingPotIfCalled: '76.5 BB (SPR ~0.82 At 100 BB)',
-    shortcutMath: '3 * 12.0 BB + 1.5 BB Blinds = 37.5 BB',
-  },
-  {
-    actionStep: '6. Heads-Up 5-Bet Jam Vs 37.5 BB 4-Bet',
-    potBefore: '51.0 BB',
-    lastBetToCall: '37.5 BB',
-    maxPotBet: '114.0 BB Total (Caps 100 BB Stack)',
-    resultingPotIfCalled: '201.5 BB All-In Pot',
-    shortcutMath: '3 * 37.5 BB + 1.5 BB = 114.0 BB',
-  },
-];
+const PLO_PREFLOP_PROGRESSION_TABLE = ploProgressionRows();
 
 const PLO_BET_CALCULATOR_FAQS = [
   {
     question: 'How Do You Quickly Calculate A Maximum Pot-Sized Raise In PLO?',
     answer:
-      'Use The Casino Dealer 3x Shortcut Formula: Multiply The Last Bet Facing You By 3, Then Add All Trailing Calls In Between And The Previous Pot Before Betting Started On This Street (Max Total Bet = 3 * Last Bet + Trail Calls + Previous Pot).',
+      'Use The Casino Dealer 3x Shortcut Formula: Multiply The Last Bet Facing You By 3, Then Add All Trailing Calls In Between And The Previous Pot, Meaning Every Other Chip Already In The Middle (Max Total Bet = 3 * Last Bet + Trail Calls + Previous Pot). Preflop With Nobody In Yet, The Big Blind Is The Last Bet And The Small Blind Is The Previous Pot.',
   },
   {
     question: 'What Is A Pot-Sized Open Raise From UTG In Pot-Limit Omaha?',
@@ -165,14 +90,14 @@ export default function PloBetCalculatorPage({
       b2: board2Equity,
     },
     {
-      pot: (v) => setPreviousPot(Math.max(0, Number(v) || 20)),
-      bet: (v) => setLastBet(Math.max(0, Number(v) || 15)),
-      calls: (v) => setTrailCalls(Math.max(0, Math.min(8, Math.round(Number(v) || 0)))),
-      hero: (v) => setHeroAlreadyIn(Math.max(0, Number(v) || 0)),
-      bomb: (v) => setBombPotPool(Math.max(0, Number(v) || 160)),
-      riverCall: (v) => setRiverBetToCall(Math.max(0, Number(v) || 120)),
-      b1: (v) => setBoard1Equity(Math.max(0, Math.min(100, Number(v) || 100))),
-      b2: (v) => setBoard2Equity(Math.max(0, Math.min(100, Number(v) || 25))),
+      pot: (v) => setPreviousPot(Math.max(0, parseAmount(v, 20))),
+      bet: (v) => setLastBet(Math.max(0, parseAmount(v, 15))),
+      calls: (v) => setTrailCalls(Math.max(0, parseAmount(v, 0))),
+      hero: (v) => setHeroAlreadyIn(Math.max(0, parseAmount(v, 0))),
+      bomb: (v) => setBombPotPool(Math.max(0, parseAmount(v, 160))),
+      riverCall: (v) => setRiverBetToCall(Math.max(0, parseAmount(v, 120))),
+      b1: (v) => setBoard1Equity(Math.max(0, Math.min(100, parseAmount(v, 100)))),
+      b2: (v) => setBoard2Equity(Math.max(0, Math.min(100, parseAmount(v, 25)))),
     }
   );
 
@@ -185,69 +110,41 @@ export default function PloBetCalculatorPage({
   };
 
   const betMetrics = useMemo(() => {
-    const safePrevPot = Math.max(0, Number(previousPot) || 0);
-    const safeLastBet = Math.max(0, Number(lastBet) || 0);
-    const safeTrail = Math.max(0, Number(trailCalls) || 0);
-    const safeHeroIn = Math.max(0, Math.min(safeLastBet, Number(heroAlreadyIn) || 0));
-
-    // Exact Dealer Shortcut Formula:
-    // Max Total Bet = 3 * LastBet + TrailCalls + PreviousPotBeforeStreetBets - HeroAlreadyCommittedOnStreet
-    // Wait: If PreviousPot includes only the pot before LastBet and TrailCalls:
-    // Pot on table right now = safePrevPot + safeLastBet + safeTrail + safeHeroIn
-    // Amount Hero needs to call = safeLastBet - safeHeroIn
-    // Pot after Hero calls = safePrevPot + 2 * safeLastBet + safeTrail
-    // Max Raise ON TOP of call = safePrevPot + 2 * safeLastBet + safeTrail
-    // Total Bet Hero puts in front on this street = safeLastBet + (safePrevPot + 2 * safeLastBet + safeTrail) = 3 * safeLastBet + safeTrail + safePrevPot
-    const callAmountNeeded = Math.max(0, safeLastBet - safeHeroIn);
-    const currentTablePot = safePrevPot + safeLastBet + safeTrail + safeHeroIn;
-    const potAfterHeroCall = currentTablePot + callAmountNeeded;
-    const maxRaiseOnTop = potAfterHeroCall;
-    const maxTotalBetToLine = safeLastBet + maxRaiseOnTop;
-    const additionalChipsRequired = maxTotalBetToLine - safeHeroIn;
-    const resultingPotIfVillainCalls = potAfterHeroCall + 2 * maxRaiseOnTop;
-    const halfPotTotalBet = safeLastBet + 0.5 * potAfterHeroCall;
-    const twoThirdsPotTotalBet = safeLastBet + (2 / 3) * potAfterHeroCall;
-
+    const r = potLimitRaise({ previousPot, lastBet, trailCalls, heroAlreadyIn });
     return {
-      safePrevPot: safePrevPot.toFixed(1),
-      safeLastBet: safeLastBet.toFixed(1),
-      safeTrail: safeTrail.toFixed(1),
-      safeHeroIn: safeHeroIn.toFixed(1),
-      callAmountNeeded: callAmountNeeded.toFixed(1),
-      currentTablePot: currentTablePot.toFixed(1),
-      potAfterHeroCall: potAfterHeroCall.toFixed(1),
-      maxRaiseOnTop: maxRaiseOnTop.toFixed(1),
-      maxTotalBetToLine: maxTotalBetToLine.toFixed(1),
-      additionalChipsRequired: additionalChipsRequired.toFixed(1),
-      resultingPotIfVillainCalls: resultingPotIfVillainCalls.toFixed(1),
-      halfPotTotalBet: halfPotTotalBet.toFixed(1),
-      twoThirdsPotTotalBet: twoThirdsPotTotalBet.toFixed(1),
+      safePrevPot: r.previousPot.toFixed(1),
+      safeLastBet: r.lastBet.toFixed(1),
+      safeTrail: r.trailCalls.toFixed(1),
+      safeHeroIn: r.heroAlreadyIn.toFixed(1),
+      callAmountNeeded: r.callAmount.toFixed(1),
+      currentTablePot: r.potBeforeCall.toFixed(1),
+      potAfterHeroCall: r.potAfterCall.toFixed(1),
+      maxRaiseOnTop: r.maxRaiseOnTop.toFixed(1),
+      maxTotalBetToLine: r.maxRaiseTo.toFixed(1),
+      additionalChipsRequired: r.additionalChips.toFixed(1),
+      resultingPotIfVillainCalls: r.potIfLastBettorCalls.toFixed(1),
+      halfPotTotalBet: r.halfPotRaiseTo.toFixed(1),
+      twoThirdsPotTotalBet: r.twoThirdsPotRaiseTo.toFixed(1),
     };
   }, [previousPot, lastBet, trailCalls, heroAlreadyIn]);
 
   const bombMetrics = useMemo(() => {
-    const safePool = Math.max(10, Number(bombPotPool) || 160);
-    const safeBet = Math.max(0, Number(riverBetToCall) || 120);
-    const eq1 = Math.max(0, Math.min(100, Number(board1Equity) || 0)) / 100;
-    const eq2 = Math.max(0, Math.min(100, Number(board2Equity) || 0)) / 100;
-
-    const combinedEquity = (eq1 + eq2) / 2;
-    const finalPotAfterCall = safePool + 2 * safeBet;
-    const requiredEquityToCall = safeBet > 0 ? safeBet / finalPotAfterCall : 0;
-    const expectedReturn = combinedEquity * finalPotAfterCall;
-    const netCallEv = expectedReturn - safeBet;
-    const quarterLossIfChoppedOneBoard = 0.25 * finalPotAfterCall - safeBet;
-
+    const b = bombPotCall({
+      pool: parseAmount(bombPotPool, 0),
+      bet: parseAmount(riverBetToCall, 0),
+      board1EquityPct: parseAmount(board1Equity, 0),
+      board2EquityPct: parseAmount(board2Equity, 0),
+    });
     return {
-      safePool: safePool.toFixed(0),
-      safeBet: safeBet.toFixed(0),
-      combinedEquityPct: (combinedEquity * 100).toFixed(1),
-      requiredEquityPct: (requiredEquityToCall * 100).toFixed(1),
-      finalPotAfterCall: finalPotAfterCall.toFixed(0),
-      expectedReturn: expectedReturn.toFixed(1),
-      netCallEv: netCallEv.toFixed(1),
-      isProfitableCall: netCallEv >= 0,
-      quarterLossIfChoppedOneBoard: quarterLossIfChoppedOneBoard.toFixed(1),
+      safePool: b.pool.toFixed(0),
+      safeBet: b.bet.toFixed(0),
+      combinedEquityPct: b.combinedEquityPct.toFixed(1),
+      requiredEquityPct: b.requiredEquityPct.toFixed(1),
+      finalPotAfterCall: b.finalPot.toFixed(0),
+      expectedReturn: b.expectedReturn.toFixed(1),
+      netCallEv: b.callEv.toFixed(1),
+      isProfitableCall: b.callEv >= 0,
+      quarterLossIfChoppedOneBoard: b.quarteredResult.toFixed(1),
     };
   }, [bombPotPool, riverBetToCall, board1Equity, board2Equity]);
 
@@ -505,6 +402,9 @@ export default function PloBetCalculatorPage({
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+            {PLO_METHOD_LINE} Previous Pot Means Every Chip In The Middle Other Than The Bet You Face, The Calls Of That Bet And Your Own Chips This Street. New Pot If Villain Calls Assumes Only The Last Bettor Calls.
+          </p>
         </section>
 
         {/* Double-Board Bomb Pot Split Equity & Quartering Calculator */}
@@ -690,7 +590,7 @@ export default function PloBetCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exact Pre-Flop Open, Isolation, 3-Bet, Squeeze, And 4-Bet Pot-Limit Sizing Milestones
+                Pre-Flop Open, Isolation, 3-Bet, Squeeze, And 4-Bet Pot-Limit Sizes Computed By This Calculator. {PLO_PROGRESSION_NOTE}
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
@@ -794,12 +694,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderPloBetCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderPloBetCalculatorMarkdown({
-      previousPot: query?.previousPot || query?.pot || 1.5,
-      lastBet: query?.lastBet || query?.bet || 1.0,
-      trailCalls: query?.trailCalls || query?.trail || 0,
-      heroAlreadyIn: query?.heroAlreadyIn || query?.hero || 0,
-    });
+    const mdContent = renderPloBetCalculatorMarkdown(parsePloQuery(query || {}));
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -810,14 +705,19 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialPreviousPot: Number(query?.previousPot || query?.pot) || 20,
-      initialLastBet: Number(query?.lastBet || query?.bet) || 15,
-      initialTrailCalls: query?.trailCalls !== undefined ? Number(query.trailCalls) : 0,
-      initialHeroAlreadyIn: query?.heroAlreadyIn !== undefined ? Number(query.heroAlreadyIn) : 0,
-      initialBombPotPool: Number(query?.bombPotPool) || 160,
-      initialRiverBetToCall: Number(query?.riverBetToCall) || 120,
-      initialBoard1Equity: query?.board1Equity !== undefined ? Number(query.board1Equity) : 100,
-      initialBoard2Equity: query?.board2Equity !== undefined ? Number(query.board2Equity) : 25,
+      ...(() => {
+        const spot = parsePloQuery(query || {});
+        return {
+          initialPreviousPot: spot.previousPot,
+          initialLastBet: spot.lastBet,
+          initialTrailCalls: spot.trailCalls,
+          initialHeroAlreadyIn: spot.heroAlreadyIn,
+        };
+      })(),
+      initialBombPotPool: Math.max(0, parseAmount(query?.bomb ?? query?.bombPotPool, 160)),
+      initialRiverBetToCall: Math.max(0, parseAmount(query?.riverCall ?? query?.riverBetToCall, 120)),
+      initialBoard1Equity: Math.max(0, Math.min(100, parseAmount(query?.b1 ?? query?.board1Equity, 100))),
+      initialBoard2Equity: Math.max(0, Math.min(100, parseAmount(query?.b2 ?? query?.board2Equity, 25))),
     },
   };
 }

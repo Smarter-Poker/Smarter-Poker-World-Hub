@@ -24,6 +24,14 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  GEOMETRIC_DEFAULTS,
+  GEOMETRIC_METHOD_LINE,
+  GEOMETRIC_MIN_POT,
+  GEOMETRIC_MODES,
+  parseAmount,
+  solveGeometric,
+} from '../../src/lib/poker/tools/geometric-bet-calculator.mjs';
 
 const GEOMETRIC_PRESETS = [
   {
@@ -95,9 +103,9 @@ export default function GeometricBetCalculatorPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.pot !== undefined) setPotSize(Math.max(0.5, Number(q.pot) || 6.5));
-    if (q.stack !== undefined) setEffectiveStack(Math.max(1, Number(q.stack) || 97));
-    if (q.mode === '3e' || q.mode === '2e' || q.mode === 'check_2e') setStreetMode(q.mode);
+    if (q.pot !== undefined) setPotSize(Math.max(GEOMETRIC_MIN_POT, parseAmount(q.pot, GEOMETRIC_DEFAULTS.pot)));
+    if (q.stack !== undefined) setEffectiveStack(Math.max(0, parseAmount(q.stack, GEOMETRIC_DEFAULTS.stack)));
+    if (GEOMETRIC_MODES.includes(q.mode)) setStreetMode(q.mode);
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -128,79 +136,29 @@ export default function GeometricBetCalculatorPage() {
   };
 
   const metrics = useMemo(() => {
-    const P = Math.max(0.5, Number(potSize) || 6.5);
-    const S = Math.max(1, Number(effectiveStack) || 97);
-    const spr = S / P;
-    const n = streetMode === '3e' ? 3 : 2;
-
-    const targetFinalPot = P + 2 * S;
-    const g = (Math.pow(targetFinalPot / P, 1 / n) - 1) / 2;
-    const gPct = g * 100;
-    const mdfPerStreetPct = (1 / (1 + g)) * 100;
-    const alphaBluffFreqPct = (g / (1 + g)) * 100;
-
-    const streetNames =
-      streetMode === '3e'
-        ? ['Flop (1st Barrel)', 'Turn (2nd Barrel)', 'River (All-In Barrel)']
-        : streetMode === 'check_2e'
-        ? ['Flop Check (0% Bet)', 'Turn (1st Geometric Barrel)', 'River (All-In Geometric Barrel)']
-        : ['Turn (1st Geometric Barrel)', 'River (All-In Geometric Barrel)'];
-
-    const rows = [];
-    let curPot = P;
-    let curStack = S;
-
-    streetNames.forEach((name, idx) => {
-      if (streetMode === 'check_2e' && idx === 0) {
-        rows.push({
-          street: name,
-          potBefore: curPot.toFixed(1),
-          betPct: '0.0%',
-          betAmt: '0.0',
-          potAfterCall: curPot.toFixed(1),
-          remainingStack: curStack.toFixed(1),
-        });
-        return;
-      }
-      const isLast = idx === streetNames.length - 1;
-      const rawBet = isLast ? curStack : curPot * g;
-      const betAmt = Math.min(curStack, rawBet);
-      const nextPot = curPot + 2 * betAmt;
-      const nextStack = Math.max(0, curStack - betAmt);
-      rows.push({
-        street: name,
-        potBefore: curPot.toFixed(1),
-        betPct: `${gPct.toFixed(1)}%`,
-        betAmt: betAmt.toFixed(1),
-        potAfterCall: nextPot.toFixed(1),
-        remainingStack: nextStack.toFixed(1),
-      });
-      curPot = nextPot;
-      curStack = nextStack;
-    });
-
-    // Comparison against standard 33% Flop / 75% Turn / River Jam
-    const stdFlopBet = Math.min(S, P * 0.33);
-    const potTurn = P + 2 * stdFlopBet;
-    const remTurn = Math.max(0, S - stdFlopBet);
-    const stdTurnBet = Math.min(remTurn, potTurn * 0.75);
-    const potRiver = potTurn + 2 * stdTurnBet;
-    const remRiver = Math.max(0, remTurn - stdTurnBet);
-    const stdRiverPct = potRiver > 0 ? (remRiver / potRiver) * 100 : 0;
-
+    const r = solveGeometric({ pot: potSize, stack: effectiveStack, mode: streetMode });
+    const gPct = r.fraction * 100;
     return {
-      P,
-      S,
-      n,
-      spr: spr.toFixed(2),
+      P: r.pot,
+      S: r.stack,
+      n: r.streets,
+      spr: r.spr.toFixed(2),
       gPct: gPct.toFixed(1),
-      mdfPerStreetPct: mdfPerStreetPct.toFixed(1),
-      alphaBluffFreqPct: alphaBluffFreqPct.toFixed(1),
-      rows,
-      stdFlopBet: stdFlopBet.toFixed(1),
-      stdTurnBet: stdTurnBet.toFixed(1),
-      stdRiverBet: remRiver.toFixed(1),
-      stdRiverPct: stdRiverPct.toFixed(0),
+      mdfPerStreetPct: (r.mdf * 100).toFixed(1),
+      alphaPct: (r.alpha * 100).toFixed(1),
+      bluffSharePct: (r.bluffShare * 100).toFixed(1),
+      rows: r.rows.map((row) => ({
+        street: row.street,
+        potBefore: row.potBefore.toFixed(1),
+        betPct: `${(row.betFraction * 100).toFixed(1)}%`,
+        betAmt: row.bet.toFixed(1),
+        potAfterCall: row.potAfterCall.toFixed(1),
+        remainingStack: row.remainingStack.toFixed(1),
+      })),
+      stdFlopBet: r.standardLine.flopBet.toFixed(1),
+      stdTurnBet: r.standardLine.turnBet.toFixed(1),
+      stdRiverBet: r.standardLine.riverBet.toFixed(1),
+      stdRiverPct: (r.standardLine.riverBetFractionOfPot * 100).toFixed(0),
     };
   }, [potSize, effectiveStack, streetMode]);
 
@@ -236,14 +194,14 @@ export default function GeometricBetCalculatorPage() {
           },
           {
             name: 'Review Exact Geometric Percentage And Street-By-Street Bet Plan',
-            text: 'Apply The Constant Pot Percentage G, Required Villain MDF, And Balanced Bluff Frequency On Each Street.',
+            text: 'Apply The Constant Pot Percentage G, Required Villain MDF, Balanced Bluff Share And Break-Even Fold Frequency For That Bet Size.',
           },
         ],
       },
     });
   }, [pageDesc]);
 
-  const summaryText = `Pot ${metrics.P}BB, Stack ${metrics.S}BB (SPR ${metrics.spr}): ${metrics.n}-Street Geometric Sizing = ${metrics.gPct}% Of Pot Per Street | Villain MDF Per Street = ${metrics.mdfPerStreetPct}% | Balanced Bluff Ratio = ${metrics.alphaBluffFreqPct}%`;
+  const summaryText = `Pot ${metrics.P}BB, Stack ${metrics.S}BB (SPR ${metrics.spr}): ${metrics.n}-Street Geometric Sizing = ${metrics.gPct}% Of Pot Per Street | Villain MDF Per Street = ${metrics.mdfPerStreetPct}% | Balanced Bluff Share Of Betting Range = ${metrics.bluffSharePct}% | Break-Even Fold Frequency (Alpha) = ${metrics.alphaPct}%`;
 
   return (
     <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -407,7 +365,7 @@ export default function GeometricBetCalculatorPage() {
                 {metrics.mdfPerStreetPct}% MDF
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Balanced Bluff Frequency (Alpha): {metrics.alphaBluffFreqPct}%
+                Balanced Bluff Share Of Betting Range: {metrics.bluffSharePct}% · Break-Even Fold Frequency (Alpha): {metrics.alphaPct}%
               </div>
             </div>
 
@@ -427,7 +385,7 @@ export default function GeometricBetCalculatorPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Street-By-Street Geometric Pot Growth And Remaining Stack Progression
+                Street-By-Street Geometric Pot Growth And Remaining Stack Progression. {GEOMETRIC_METHOD_LINE}
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>

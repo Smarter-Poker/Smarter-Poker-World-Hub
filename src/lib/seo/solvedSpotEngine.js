@@ -57,6 +57,13 @@ import { solveMRatio } from '../poker/tools/m-ratio-calculator.mjs';
 import { buildBlindSchedule, describeFinish } from '../poker/tools/blind-structure-calculator.mjs';
 import { parseBubbleFactorQuery, solveBubbleFactorTable } from '../poker/tools/bubble-factor-calculator.mjs';
 
+// calculator-audit D1
+import { solveSidePotQuery } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parsePloQuery } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveGeometric, parseGeometricQuery, GEOMETRIC_MIN_POT } from '../poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr, SPR_MIN_POT } from '../poker/tools/spr-calculator.mjs';
+import { solveBarrelLine, BARREL_MIN_POT } from '../poker/tools/multi-street-ev-calculator.mjs';
+
 export const TOOL_OG_PRESETS = Object.freeze({
   'pot-odds-calculator': {
     tool: 'pot-odds-calculator',
@@ -756,19 +763,20 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 4. SPR & Geometric Bet Sizing Calculator
   if (key === 'spr-calculator' || key === 'spr') {
-    const pot = clampNum(q.pot, 1, 10000000, null);
-    const stack = clampNum(q.stack, 1, 10000000, null);
+    const pot = clampNum(q.pot, SPR_MIN_POT, 10000000, null);
+    const stack = clampNum(q.stack ?? q.effectiveStack, 0, 10000000, null);
     if (pot !== null && stack !== null) {
-      const spr = stack / pot;
-      const geo2 = ((Math.pow(1 + 2 * spr, 1 / 2) - 1) / 2) * 100;
-      const geo3 = ((Math.pow(1 + 2 * spr, 1 / 3) - 1) / 2) * 100;
+      // Numbers from src/lib/poker/tools/spr-calculator.mjs.
+      const r = solveSpr({ pot, stack });
+      const geo2 = r.geo2 * 100;
+      const geo3 = r.geo3 * 100;
       return {
         hasValidatedSpot: true,
         tool: 'spr-calculator',
-        statLabel: `SOLVED SPR ($${Math.round(stack)} STACK / $${Math.round(pot)} POT)`,
-        statValue: `${spr.toFixed(2)} SPR • ${geo3.toFixed(1)}% 3-St Geo`,
-        summaryText: `Effective Stack $${Math.round(stack)} Into $${Math.round(pot)} Pot = ${spr.toFixed(2)} SPR: 3-Street Geometric Sizing ${geo3.toFixed(1)}% Pot ($${Math.round(pot * (geo3 / 100))} Flop Bet), 2-Street Geometric Sizing ${geo2.toFixed(1)}% Pot.`,
-        normalizedQuery: { pot: Math.round(pot), stack: Math.round(stack) },
+        statLabel: `SOLVED SPR (${r.stack} STACK / ${r.pot} POT)`,
+        statValue: `${r.spr.toFixed(2)} SPR • ${geo3.toFixed(1)}% 3-St Geo`,
+        summaryText: `Effective Stack ${r.stack} Into ${r.pot} Pot = ${r.spr.toFixed(2)} SPR: 3-Street Geometric Sizing ${geo3.toFixed(1)}% Pot (${r.threeStreet.flopBet.toFixed(1)} Flop Bet), 2-Street Geometric Sizing ${geo2.toFixed(1)}% Pot.`,
+        normalizedQuery: { pot: r.pot, stack: r.stack },
       };
     }
   }
@@ -801,19 +809,25 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 6. PLO Max Bet Calculator
   if (key === 'plo-bet-calculator' || key === 'plo') {
-    const pot = clampNum(q.pot, 1, 10000000, null);
-    const bet = clampNum(q.bet ?? q.call, 0, 10000000, null);
+    const pot = clampNum(q.pot ?? q.previousPot, 0, 10000000, null);
+    const bet = clampNum(q.bet ?? q.lastBet ?? q.call, 0, 10000000, null);
     if (pot !== null && bet !== null) {
-      const trail = clampNum(q.trail ?? q.dead, 0, 10000000, 0);
-      const maxBet = 3 * bet + trail + pot;
-      const resultingPot = pot + bet + trail + maxBet;
+      // Numbers from src/lib/poker/tools/plo-bet-calculator.mjs. The page
+      // writes trail calls as `calls` and the hero's chips as `hero`.
+      const r = potLimitRaise(parsePloQuery(q));
+      const n = (v) => Number(v.toFixed(2));
       return {
         hasValidatedSpot: true,
         tool: 'plo-bet-calculator',
-        statLabel: `SOLVED PLO 3X+POT ($${Math.round(pot)} POT / $${Math.round(bet)} BET)`,
-        statValue: `Max Bet $${Math.round(maxBet)} (Pot $${Math.round(resultingPot)})`,
-        summaryText: `PLO 3x Shortcut: 3 x $${Math.round(bet)} Last Bet + $${Math.round(trail)} Trail Calls + $${Math.round(pot)} Previous Pot = $${Math.round(maxBet)} Max Pot Raise (Resulting Pot $${Math.round(resultingPot)}).`,
-        normalizedQuery: { pot: Math.round(pot), bet: Math.round(bet), trail: Math.round(trail) },
+        statLabel: `SOLVED PLO POT RAISE (${n(r.previousPot)} POT / ${n(r.lastBet)} BET)`,
+        statValue: `Max Raise To ${n(r.maxRaiseTo)} (Pot ${n(r.potIfLastBettorCalls)} If Called)`,
+        summaryText: `PLO 3x Shortcut: 3 x ${n(r.lastBet)} Last Bet + ${n(r.trailCalls)} Trail Calls + ${n(r.previousPot)} Previous Pot = ${n(r.maxRaiseTo)} Max Pot Raise Total (${n(r.additionalChips)} More From The Raiser, Pot ${n(r.potIfLastBettorCalls)} If The Last Bettor Calls).`,
+        normalizedQuery: {
+          pot: n(r.previousPot),
+          bet: n(r.lastBet),
+          ...(r.trailCalls > 0 ? { calls: n(r.trailCalls) } : {}),
+          ...(r.heroAlreadyIn > 0 ? { hero: n(r.heroAlreadyIn) } : {}),
+        },
       };
     }
   }
@@ -1264,23 +1278,25 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
   // 26. Multi-Way Side Pot Calculator
   if (key === 'side-pot-calculator' || key === 'side-pot') {
     if (q.stacks) {
-      const stacks = String(q.stacks)
-        .split(',')
-        .map((v) => clampNum(v, 10, 1000000000, null))
-        .filter((v) => v !== null)
-        .slice(0, 9);
-      if (stacks.length >= 2) {
-        const dead = Math.round(clampNum(q.deadMoney ?? q.dead, 0, 100000000, 0));
-        const totalPot = stacks.reduce((a, b) => a + b, 0) + dead;
-        const uniqueLevels = [...new Set(stacks)].sort((a, b) => a - b);
-        const mainPot = uniqueLevels[0] * stacks.length + dead;
+      const entered = String(q.stacks).split(',').filter((v) => Number(v) > 0);
+      if (entered.length >= 2) {
+        // Numbers from src/lib/poker/tools/side-pot-calculator.mjs.
+        const r = solveSidePotQuery({ stacks: q.stacks, deadMoney: q.deadMoney ?? q.dead, folded: q.folded });
+        const n = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const mainPot = r.pots[0] ? r.pots[0].amount : 0;
+        const foldedNote = r.folded.length ? `, Folded Seats: ${r.folded.join(' / ')}` : '';
+        const uncalledNote = r.uncalledReturn ? `, ${n(r.uncalledReturn.amount)} Returned Uncalled To ${r.uncalledReturn.player}` : '';
         return {
           hasValidatedSpot: true,
           tool: 'side-pot-calculator',
-          statLabel: `SOLVED ${stacks.length}-WAY SIDE POTS (${totalPot.toLocaleString('en-US')} TOTAL)`,
-          statValue: `Main Pot ${mainPot.toLocaleString('en-US')} • ${Math.max(0, uniqueLevels.length - 1)} Side Pot(s)`,
-          summaryText: `${stacks.length}-Way All-In Side Pot Breakdown (Stacks: ${stacks.join(' / ')}, Dead Money: ${dead}): Main Pot ${mainPot.toLocaleString('en-US')}, Total Pot ${totalPot.toLocaleString('en-US')}.`,
-          normalizedQuery: { stacks: stacks.join(','), ...(dead > 0 ? { deadMoney: dead } : {}) },
+          statLabel: `SOLVED ${r.stacks.length}-WAY SIDE POTS (${n(r.totalCommitted)} COMMITTED)`,
+          statValue: `Main Pot ${n(mainPot)} • ${r.sidePotCount} Side Pot(s)`,
+          summaryText: `${r.stacks.length}-Way Side Pot Breakdown (Chips In: ${r.stacks.join(' / ')}${foldedNote}, Antes And Folded Blinds: ${n(r.deadMoney)}): ${r.pots.map((pot) => `${pot.label} ${n(pot.amount)}`).join(', ')}${uncalledNote}. Total In Pots ${n(r.totalInPots)}.`,
+          normalizedQuery: {
+            stacks: r.stacks.join(','),
+            ...(r.deadMoney > 0 ? { deadMoney: r.deadMoney } : {}),
+            ...(r.folded.length ? { folded: r.folded.join(',') } : {}),
+          },
         };
       }
     }
@@ -1382,21 +1398,22 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 31. Geometric Bet Sizing Calculator
   if (key === 'geometric-bet-calculator' || key === 'geometric') {
-    const pot = clampNum(q.pot, 0.5, 10000000, null);
-    const stack = clampNum(q.stack, 1, 10000000, null);
+    const pot = clampNum(q.pot, GEOMETRIC_MIN_POT, 10000000, null);
+    const stack = clampNum(q.stack, 0, 10000000, null);
     if (pot !== null && stack !== null) {
-      const mode = ['3e', '2e', 'check_2e'].includes(String(q.mode)) ? String(q.mode) : '3e';
-      const streets = mode === '3e' ? 3 : 2;
-      const spr = stack / pot;
-      const pct = ((Math.pow(1 + 2 * spr, 1 / streets) - 1) / 2) * 100;
-      const firstBet = +(pot * (pct / 100)).toFixed(1);
+      // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs.
+      const parsed = parseGeometricQuery({ pot, stack, mode: q.mode, streets: q.streets });
+      const r = solveGeometric(parsed);
+      const streets = r.streets;
+      const pct = r.fraction * 100;
+      const firstBet = +r.firstBet.toFixed(1);
       return {
         hasValidatedSpot: true,
         tool: 'geometric-bet-calculator',
         statLabel: `SOLVED ${streets}-STREET GEOMETRIC (${stack} STACK / ${pot} POT)`,
         statValue: `${pct.toFixed(1)}% Pot Per Street (${firstBet} Bet 1)`,
-        summaryText: `${streets}-Street Geometric Sizing (${stack} Effective Stack Into ${pot} Pot, ${spr.toFixed(2)} SPR): Bet ${pct.toFixed(1)}% Pot On Each Street (${firstBet} First Bet).`,
-        normalizedQuery: { pot, stack, mode },
+        summaryText: `${streets}-Street Geometric Sizing (${stack} Effective Stack Into ${pot} Pot, ${r.spr.toFixed(2)} SPR): Bet ${pct.toFixed(1)}% Pot On Each Street (${firstBet} First Bet). Defender MDF ${(r.mdf * 100).toFixed(1)}%, Balanced Bluff Share Of Betting Range ${(r.bluffShare * 100).toFixed(1)}%.`,
+        normalizedQuery: { pot, stack, mode: parsed.mode },
       };
     }
   }
@@ -1719,29 +1736,21 @@ export function computeValidatedSolvedSpot(toolKey = '', rawQuery = {}) {
 
   // 45. Multi-Street Barrel EV Solver
   if (key === 'multi-street-ev-calculator' || key === 'multi-street-ev') {
-    const pot = clampNum(q.pot, 1, 1000000, null);
-    const fBet = clampNum(q.fBet, 10, 300, null);
+    const pot = clampNum(q.pot, BARREL_MIN_POT, 1000000, null);
+    const fBet = clampNum(q.fBet ?? q.f1, 0, 300, null);
     if (pot !== null && fBet !== null) {
-      const fFold = clampNum(q.fFold, 0, 95, 32);
-      const tBet = clampNum(q.tBet, 10, 300, 75);
-      const tFold = clampNum(q.tFold, 0, 95, 42);
-      const rBet = clampNum(q.rBet, 10, 400, 120);
-      const rFold = clampNum(q.rFold, 0, 95, 48);
-      const eq = clampNum(q.eq, 0, 100, 0);
-      const cumFold = (1 - (1 - fFold / 100) * (1 - tFold / 100) * (1 - rFold / 100)) * 100;
-      const flopBetAmt = pot * (fBet / 100);
-      const turnPot = pot + 2 * flopBetAmt;
-      const turnBetAmt = turnPot * (tBet / 100);
-      const riverPot = turnPot + 2 * turnBetAmt;
-      const riverBetAmt = riverPot * (rBet / 100);
-      const totalRisk = flopBetAmt + turnBetAmt + riverBetAmt;
+      // Numbers from src/lib/poker/tools/multi-street-ev-calculator.mjs,
+      // with the page's own defaults for anything the link leaves out.
+      const r = solveBarrelLine(q);
+      const i = r.input;
+      const evText = `${r.ev >= 0 ? '+' : ''}${r.ev.toFixed(2)} BB`;
       return {
         hasValidatedSpot: true,
         tool: 'multi-street-ev-calculator',
-        statLabel: `SOLVED TRIPLE-BARREL (${fBet}% / ${tBet}% / ${rBet}% POT)`,
-        statValue: `${cumFold.toFixed(1)}% Cumul Fold • ${totalRisk.toFixed(1)} BB Total Risk`,
-        summaryText: `Triple-Barrel Geometry (Starting Pot ${pot} BB, Sizings ${fBet}%/${tBet}%/${rBet}%, Street Folds ${fFold}%/${tFold}%/${rFold}%): Cumulative Fold Equity ${cumFold.toFixed(1)}%, Total 3-Street Risk ${totalRisk.toFixed(1)} BB.`,
-        normalizedQuery: { pot, fBet: Math.round(fBet), fFold: Math.round(fFold), tBet: Math.round(tBet), tFold: Math.round(tFold), rBet: Math.round(rBet), rFold: Math.round(rFold), eq },
+        statLabel: `SOLVED TRIPLE-BARREL (${i.fBet}% / ${i.tBet}% / ${i.rBet}% POT)`,
+        statValue: `${r.cumulativeFoldPct.toFixed(1)}% Cumul Fold • ${r.totalRisked.toFixed(1)} BB Total Risk`,
+        summaryText: `Triple-Barrel Line (Starting Pot ${i.pot} BB, Sizings ${i.fBet}%/${i.tBet}%/${i.rBet}%, Your Street Fold Estimates ${i.fFold}%/${i.tFold}%/${i.rFold}%, ${i.eq}% Equity When Called): Cumulative Fold Equity ${r.cumulativeFoldPct.toFixed(1)}%, Total 3-Street Risk ${r.totalRisked.toFixed(1)} BB, Line EV ${evText}.`,
+        normalizedQuery: { pot: i.pot, fBet: i.fBet, fFold: i.fFold, tBet: i.tBet, tFold: i.tFold, rBet: i.rBet, rFold: i.rFold, eq: i.eq },
       };
     }
   }
