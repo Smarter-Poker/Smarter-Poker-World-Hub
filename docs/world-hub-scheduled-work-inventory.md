@@ -90,6 +90,8 @@ oversight; each is deliberate and recorded:
   records it as "retained as manual-only, database-atomic recovery; not
   scheduled", and `__tests__/trivia-pvp-containment.test.mjs` asserts it is
   absent from the Vercel crons, so scheduling it would fail the build.
+  Overdue v2 matches are settled hourly by `trivia-pool-guard` through
+  `trivia_expire_stale_sessions_v1` (2026-12-17), so this route stays a manual tool.
 - **`trivia-tournament-tick`** is future lifecycle with its public gate off, and
   is likewise pinned as unscheduled by `__tests__/trivia-tournament-containment.test.mjs`.
 
