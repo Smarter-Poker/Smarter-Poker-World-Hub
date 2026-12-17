@@ -135,9 +135,9 @@ const INTERACTIVE_TOOLS = [
     name: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
     mdHref: '/tools/payout-calculator.md',
-    badge: 'TDA Prize Pool',
+    badge: 'Prize Pool',
     summary:
-      'Generates Official TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Payout Structures With Bubble Factor Estimates.',
+      'Computes Tournament Prize Pools And Estimated Payout Distributions (Smarter.Poker Default Payout Curve, Not An Official Standard) Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Structures With An Exact Equal-Stack ICM Money Bubble Factor.',
     formula: 'Net Prize Pool = Entries * (Buy_In - Fee) + Rebuys * Buy_In + Added_Money',
   },
   {
@@ -335,8 +335,8 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/late-reg-calculator.md',
     badge: 'Late-Reg ICM Boost',
     summary:
-      'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Entering A Tournament At 15BB To 30BB With 40% To 60% Of The Field Already Eliminated.',
-    formula: 'Late-Reg ICM Entry Value = Net_Buy_In * (Field_Remaining_Fraction)^(-0.235)',
+      'Prices A Late-Registration Starting Stack With Exact Malmuth-Harville ICM Against Equal Opponent Stacks And A Stated Payout Ladder, Compared With Its Level 1 Value.',
+    formula: 'Late-Reg Stack Value = Sum Over Paid Places Of P(Hero Finishes K-th) * Payout_K (Malmuth-Harville, Equal Opponent Stacks)',
   },
   {
     name: 'Poker Winrate Confidence-Interval & Sample Size Calculator',

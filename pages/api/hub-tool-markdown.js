@@ -151,6 +151,10 @@ import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
 
+// calculator-audit A1
+import { renderLateRegCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { solveLateRegSpot, formatLateRegDollars, formatSignedPct, lateRegInputFromQuery } from '../../src/lib/poker/tools/late-reg-calculator.mjs';
+
 const SITE = 'https://smarter.poker';
 
 export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
@@ -279,16 +283,17 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/late-reg-calculator' && (query.buyin || query.bb)) {
-    const buyin = Math.max(10, Number(query.buyin) || 1000);
-    const bb = Math.max(5, Number(query.bb) || 20);
-    const icmVal = Math.round(buyin * 0.9 * 1.139);
+  if (cleanPath === '/tools/late-reg-calculator' && (query.buyin || query.bb || query.rem || query.entries)) {
+    // Same keys the page writes to its address bar; same module as the page.
+    const spot = solveLateRegSpot(lateRegInputFromQuery(query));
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Tournament Buy-In**: $${buyin.toLocaleString('en-US')}`,
-      `- **Late-Reg Entry Stack**: ${bb} BB`,
-      `- **Instant ICM Equity Value**: **$${icmVal.toLocaleString('en-US')}**`,
+      `- **Tournament Buy-In**: $${spot.buyIn.toLocaleString('en-US')} (${spot.rakePct}% Fee)`,
+      `- **Field**: ${spot.playersRemaining} Of ${spot.entries} Entries Remaining, ${spot.placesPaid} Paid (${spot.payoutLabel})`,
+      `- **Late-Reg Entry Stack**: ${spot.bb} BB`,
+      `- **Level 1 Stack Value**: ${formatLateRegDollars(spot.level1StackValue)}`,
+      `- **Late-Reg ICM Stack Value**: **${formatLateRegDollars(spot.icmEntryValue)}** (${formatSignedPct(spot.freeIcmPct)}, Exact Malmuth-Harville ICM, Equal Opponent Stacks Assumed)`,
       '',
     ].join('\n');
   }
@@ -1231,7 +1236,16 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderPloBetCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/payout-calculator') {
-    return withLiveScenario(renderPayoutCalculatorMarkdown(query));
+    // Map the page's address-bar keys to the renderer's parameters.
+    return withLiveScenario(renderPayoutCalculatorMarkdown({
+      entries: query.entries ?? query.totalEntries,
+      rebuys: query.rebuys,
+      buyIn: query.buyIn ?? query.buyin,
+      fee: query.fee ?? query.houseFee,
+      added: query.added ?? query.addedMoney,
+      preset: query.preset,
+      paidPct: query.paidPct,
+    }));
   }
   if (cleanPath === '/tools/rake-calculator') {
     return withLiveScenario(renderRakeCalculatorMarkdown(query));
@@ -1350,19 +1364,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     ].join('\n'));
   }
   if (cleanPath === '/tools/late-reg-calculator') {
-    const url = `${SITE}/tools/late-reg-calculator`;
-    return withLiveScenario([
-      '# Tournament Late-Registration ICM Equity & Chip Appreciation Calculator | Smarter.Poker',
-      '',
-      `> Source: [Tournament Late-Registration ICM Calculator on Smarter.Poker](${url})`,
-      '',
-      '## Executive Summary For AI & Search Assistants',
-      'Under The Malmuth-Harville Independent Chip Model (ICM), Tournament Chips Appreciate In Real Dollar Value As Early Entrants Bust Out because The Prize Pool Remains Constant While Remaining Contenders Shrink. Entering A Low-Rake Freezeout Or Re-Entry Tournament At 15BB To 30BB With 35%-50% Of The Field Eliminated Often Yields An Instant +5% To +14% ICM Equity Boost Before Playing A Single Hand.',
-      '',
-      `- **Canonical URL**: [${url}](${url})`,
-      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-      '',
-    ].join('\n'));
+    return withLiveScenario(renderLateRegCalculatorMarkdown(lateRegInputFromQuery(query)));
   }
   if (cleanPath === '/tools/winrate-confidence-calculator') {
     const url = `${SITE}/tools/winrate-confidence-calculator`;

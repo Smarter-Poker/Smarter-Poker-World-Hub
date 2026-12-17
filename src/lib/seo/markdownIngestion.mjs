@@ -84,6 +84,10 @@ import {
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
 
+// calculator-audit A1
+import { PAYOUT_CURVE_NAME, PAYOUT_MODEL_LINE, buildPayoutStructure, formatPayoutBubbleFactor, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
+import { LATE_REG_MODEL_LINE, LATE_REG_PROJECTION_LINE, formatLateRegDollars, formatSignedPct, lateRegReferenceLadder, lateRegSummarySentence, solveLateRegSpot } from '../poker/tools/late-reg-calculator.mjs';
+
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
 }
@@ -2421,7 +2425,7 @@ export function renderToolsDirectoryMarkdown() {
     '| Tournament Blind Structure & Chip Distribution Generator | https://smarter.poker/tools/blind-structure-calculator | https://smarter.poker/tools/blind-structure-calculator.md | Custom Tournament Clock Schedule, Big Blind Ante Progression & Starting Chip Breakdown |',
     '| Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator | https://smarter.poker/tools/spr-calculator | https://smarter.poker/tools/spr-calculator.md | Exact Effective SPR Zone Classification & 1/2/3-Street Geometric All-In Bet Sizing |',
     '| Pot-Limit Omaha (PLO) Max Bet & Bomb Pot Calculator | https://smarter.poker/tools/plo-bet-calculator | https://smarter.poker/tools/plo-bet-calculator.md | Dealer 3x + Trail Pot-Limit Max Raise Solver & Double-Board Bomb Pot Split Equity |',
-    '| Tournament Payout & Prize Pool Distribution Calculator | https://smarter.poker/tools/payout-calculator | https://smarter.poker/tools/payout-calculator.md | TDA-Compliant Tournament Prize Pool Payouts & Money Bubble ICM Factors |',
+    '| Tournament Payout & Prize Pool Distribution Calculator | https://smarter.poker/tools/payout-calculator | https://smarter.poker/tools/payout-calculator.md | Prize Pool Formula, Smarter.Poker Default Payout Curve (A House Estimate) & Exact Equal-Stack ICM Money Bubble Factor |',
     '| Live Cash Game Rake & Time-Charge Calculator | https://smarter.poker/tools/rake-calculator | https://smarter.poker/tools/rake-calculator.md | Percentage Pot Drop Rake Vs Timed Seat Collection In $/Hr And BB/100 |',
     '| GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator | https://smarter.poker/tools/3bet-calculator | https://smarter.poker/tools/3bet-calculator.md | Optimal IP/OOP 3-Bet, Multiway Squeeze, And 4-Bet Sizing With Villain MDF |',
     '| Final Table Deal & ICM Chop Calculator | https://smarter.poker/tools/chop-calculator | https://smarter.poker/tools/chop-calculator.md | Exact Malmuth-Harville ICM Chop Vs Chip Chop Vs Save-Amount Deal Comparison |',
@@ -2444,7 +2448,7 @@ export function renderToolsDirectoryMarkdown() {
     '| 10-Question GTO & Live Poker IQ Diagnostic Test | https://smarter.poker/tools/poker-iq-test | https://smarter.poker/tools/poker-iq-test.md | 100-To-200 Poker IQ Assessment Across Pot Odds, ICM, PKO, Textures & TDA Floor Rules |',
     '| 60-Second GTO Poker Leak Finder Diagnostic | https://smarter.poker/tools/gto-leak-finder | https://smarter.poker/tools/gto-leak-finder.md | 5-Hand 100BB Cash & MTT ICM Diagnostic Measuring GTO Accuracy, BB/100 Leak Rate & Custom Drill Plan |',
     '| PLO4 & PLO5 Straight Wrap Outs & Nut Equity Calculator | https://smarter.poker/tools/plo-outs-calculator | https://smarter.poker/tools/plo-outs-calculator.md | 13, 16, 17 & 20-Out Omaha Wraps, Nut Vs Dirty Outs & Hypergeometric Turn/River Equity |',
-    '| Tournament Late-Registration ICM & Equity Boost Calculator | https://smarter.poker/tools/late-reg-calculator | https://smarter.poker/tools/late-reg-calculator.md | Instant ICM Chip Appreciation Entering At 15BB-30BB Vs Level 1 & Overlay Advantage |',
+    '| Tournament Late-Registration ICM & Equity Boost Calculator | https://smarter.poker/tools/late-reg-calculator | https://smarter.poker/tools/late-reg-calculator.md | Exact Malmuth-Harville Value Of A Late-Registration Starting Stack Vs Level 1 (Equal Opponent Stacks) |',
     '| Poker Winrate Confidence Interval (70%/95%/99%) Calculator | https://smarter.poker/tools/winrate-confidence-calculator | https://smarter.poker/tools/winrate-confidence-calculator.md | 70%, 95% & 99% BB/100 Confidence Bands, True Loss Probability & Proof-Of-Win Sample Math |',
     '| Poker Festival & Vegas Trip Expense Overhead Calculator | https://smarter.poker/tools/poker-trip-planner | https://smarter.poker/tools/poker-trip-planner.md | Flights, Hotel, Per-Diem Expense Rake % & Tournament Series Breakeven Target |',
     '| Live Poker Tournament Shot Clock & Time-Bank Timer | https://smarter.poker/tools/shot-clock | https://smarter.poker/tools/shot-clock.md | 15s/20s/30s Action Countdown, Time-Bank Card Extensions & Printable Time-Bank Cards |',
@@ -2704,18 +2708,31 @@ export function renderPloBetCalculatorMarkdown({
 }
 
 /**
- * Format Tournament Payout & Prize Pool Distribution Calculator (/tools/payout-calculator) as Markdown
+ * Format Tournament Payout & Prize Pool Distribution Calculator (/tools/payout-calculator) as Markdown.
+ * Every figure comes from src/lib/poker/tools/payout-calculator.mjs for the
+ * inputs given; nothing in the table is typed in.
  */
-export function renderPayoutCalculatorMarkdown({
-  entries = 100,
-  buyIn = 100,
-  paidPct = 15,
-} = {}) {
-  const safeEntries = Math.max(2, Number(entries) || 100);
-  const safeBuyIn = Math.max(1, Number(buyIn) || 100);
-  const safePaidPct = Math.min(30, Math.max(5, Number(paidPct) || 15));
-  const netPrizePool = safeEntries * safeBuyIn;
-  const spotsPaid = Math.max(1, Math.round((safeEntries * safePaidPct) / 100));
+export function renderPayoutCalculatorMarkdown({ entries, rebuys, buyIn, fee, added, preset, paidPct } = {}) {
+  const st = buildPayoutStructure({ entries, rebuys, buyIn, fee, added, preset, paidPct });
+  const SHOWN = 15;
+  const ordinal = (n) => {
+    const v = n % 100;
+    const suffix = v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+    return `${n}${suffix}`;
+  };
+  const tableRows = st.rows.slice(0, SHOWN).map((row, idx) => {
+    const next = st.rows[idx + 1];
+    const jump = next ? `+${formatPayoutDollars(row.payout - next.payout)} Over ${ordinal(next.place)}` : 'Min-Cash';
+    return `| ${ordinal(row.place)} Place | ${row.sharePct.toFixed(2)}% | ${formatPayoutDollars(row.payout)} | ${row.buyInMultiple.toFixed(2)}x Buy-In | ${jump} |`;
+  });
+  if (st.rows.length > SHOWN) {
+    const rest = st.rows.slice(SHOWN);
+    const restTotal = rest.reduce((sum, row) => sum + row.payout, 0);
+    tableRows.push(
+      `| ${ordinal(SHOWN + 1)} To ${ordinal(st.placesPaid)} Place (${rest.length} Places) | ${((restTotal / st.prizePool) * 100).toFixed(2)}% In Total | ${formatPayoutDollars(restTotal)} In Total | Down To ${st.minCashMultiple.toFixed(2)}x Buy-In | Min-Cash ${formatPayoutDollars(st.minCash)} |`
+    );
+  }
+  const bf = formatPayoutBubbleFactor(st.moneyBubble.bubbleFactor);
 
   return [
     '# Poker Tournament Payout & Prize Pool Distribution Calculator',
@@ -2723,22 +2740,60 @@ export function renderPayoutCalculatorMarkdown({
     '> Source: [Tournament Payout Calculator on Smarter.Poker](https://smarter.poker/tools/payout-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A ${safeEntries}-Entry Poker Tournament At $${safeBuyIn} Net Buy-In Generates A $${netPrizePool.toLocaleString('en-US')} Prize Pool Paying The Top ${spotsPaid} Finishers (${safePaidPct}% ITM). Standard WSOP/TDA Power-Law Payout Curves Allocate Approximately 1.7x To 2.0x The Buy-In For A Min-Cash And 22% To 30% Of The Total Prize Pool To 1st Place.`,
+    `A ${st.entries}-Entry Poker Tournament At A $${st.buyIn} Buy-In ($${st.fee} Fee Per Entry, ${st.rebuys} Rebuys Or Add-Ons, ${formatPayoutDollars(st.added)} Added) Generates A ${formatPayoutDollars(st.prizePool)} Prize Pool. The ${PAYOUT_CURVE_NAME} (${st.presetLabel}) Pays The Top ${st.placesPaid} Finishers (${st.paidPct.toFixed(1)}% Of Entries): ${formatPayoutDollars(st.firstPrize)} (${st.firstSharePct.toFixed(1)}%) To 1st Place And A ${formatPayoutDollars(st.minCash)} Min-Cash (${st.minCashMultiple.toFixed(2)}x Buy-In).`,
     '',
-    '## Benchmark 100-Runner Final Table Payout Distribution ($10,000 Prize Pool, 15 Paid)',
-    '| Finish Place | Payout Share % | Cash Prize ($10,000 Pool) | Buy-In Multiples ($100) | Next Pay Jump |',
+    `- **Prize Pool Formula**: Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money = ${st.entries} x ($${st.buyIn} - $${st.fee}) + ${st.rebuys} x $${st.buyIn} + ${formatPayoutDollars(st.added)} = **${formatPayoutDollars(st.prizePool)}**`,
+    `- **House Fee Retained**: ${formatPayoutDollars(st.houseFeeRetained)}`,
+    `- **Money Bubble Factor (Equal Stacks)**: ${bf ? `${bf}x` : 'No Call Gains Equity'} By Exact Malmuth-Harville ICM With ${st.moneyBubble.playersLeft} Equal Stacks Left And ${st.placesPaid} Paid; An All-In Call For Your Whole Stack Needs ${st.moneyBubble.requiredEquityPct.toFixed(1)}% Equity. Leaves Out Uneven Stacks, Blinds And Skill.`,
+    `- **${PAYOUT_MODEL_LINE}**`,
+    '',
+    `## Computed Payout Distribution (${formatPayoutDollars(st.prizePool)} Prize Pool, ${st.placesPaid} Paid)`,
+    `| Finish Place | Payout Share % | Cash Prize | Buy-In Multiples ($${st.buyIn}) | Next Pay Jump |`,
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 1st Place | 27.50% | $2,750 | 27.5x Buy-In | +$950 Over 2nd |',
-    '| 2nd Place | 18.00% | $1,800 | 18.0x Buy-In | +$550 Over 3rd |',
-    '| 3rd Place | 12.50% | $1,250 | 12.5x Buy-In | +$350 Over 4th |',
-    '| 4th Place | 9.00% | $900 | 9.0x Buy-In | +$200 Over 5th |',
-    '| 5th Place | 7.00% | $700 | 7.0x Buy-In | +$150 Over 6th |',
-    '| 6th Place | 5.50% | $550 | 5.5x Buy-In | +$120 Over 7th |',
-    '| 7th Place | 4.30% | $430 | 4.3x Buy-In | +$90 Over 8th |',
-    '| 8th Place | 3.40% | $340 | 3.4x Buy-In | +$70 Over 9th |',
-    '| 9th Place | 2.70% | $270 | 2.7x Buy-In | +$90 Over 10th |',
-    '| 10th-12th Place | 1.80% Each | $180 Each | 1.8x Buy-In | +$25 Over 13th-15th |',
-    '| 13th-15th Place (Min-Cash) | 1.57% Each | $157 Each | 1.57x Buy-In | Bubble Factor Peak |',
+    ...tableRows,
+    '',
+    `All ${st.placesPaid} Payouts Sum To Exactly ${formatPayoutDollars(st.prizePool)} (Largest-Remainder Rounding To The Nearest $${st.roundingUnit}).`,
+    '',
+  ].join('\n');
+}
+
+/**
+ * Format Tournament Late-Registration Calculator (/tools/late-reg-calculator)
+ * as Markdown. Every figure comes from
+ * src/lib/poker/tools/late-reg-calculator.mjs for the inputs given.
+ */
+export function renderLateRegCalculatorMarkdown({ buyIn, rakePct, entries, remPct, bb, roiPct, keepPct, payout } = {}) {
+  const input = { buyIn, rakePct, entries, remPct, bb, roiPct, keepPct, payout };
+  const spot = solveLateRegSpot(input);
+  const url = 'https://smarter.poker/tools/late-reg-calculator';
+  const ladder = lateRegReferenceLadder(input).map(
+    (row) =>
+      `| ${row.remPct}% (${row.playersRemaining} Of ${row.entries}) | ${formatSignedPct(row.freeIcmPct)} | ${formatLateRegDollars(row.icmEntryValue)} | ${row.breakEvenEdgeLateRegPct === null ? 'N/A' : `${row.breakEvenEdgeLateRegPct.toFixed(1)}%`} | ${row.feeRecoveredPct === null ? 'No Fee' : `${row.feeRecoveredPct.toFixed(1)}%`} |`
+  );
+  return [
+    '# Tournament Late-Registration ICM Equity & Chip Appreciation Calculator | Smarter.Poker',
+    '',
+    `> Source: [Tournament Late-Registration ICM Calculator on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    `${lateRegSummarySentence(spot)} The Gain Exists Because The Prize Pool Holds Every Entry While Only Survivors Can Win It, And ICM Values A Short Stack At More Than Its Share Of The Chips. It Is Modest, Depends On The Payout Ladder (Zero Under Winner-Take-All) And Changes When The Remaining Stacks Are Uneven.`,
+    '',
+    `- **Level 1 Stack Value**: ${formatLateRegDollars(spot.level1StackValue)} (Prize Pool ${formatLateRegDollars(spot.prizePool)} / ${spot.entries} Entries)`,
+    `- **Late-Reg ICM Stack Value**: **${formatLateRegDollars(spot.icmEntryValue)}** (${formatSignedPct(spot.freeIcmPct)}, ${spot.icmMultiplier.toFixed(3)}x)`,
+    `- **Stacks Assumed**: Hero 1 Starting Stack (${spot.bb} BB); Each Of ${spot.playersRemaining - 1} Opponents ${spot.opponentStackStarts.toFixed(2)} Starting Stacks (${spot.opponentStackBb.toFixed(1)} BB)`,
+    `- **Payout Ladder**: ${spot.payoutLabel}, ${spot.placesPaid} Places Paid; Chance Of Cashing ${spot.cashProbabilityPct.toFixed(1)}%`,
+    `- **Break-Even Edge Over The Field**: ${spot.breakEvenEdgeLateRegPct === null ? 'N/A' : `${spot.breakEvenEdgeLateRegPct.toFixed(1)}%`} Late, ${spot.breakEvenEdgeLevel1Pct === null ? 'N/A' : `${spot.breakEvenEdgeLevel1Pct.toFixed(1)}%`} At Level 1 ((Buy-In - Stack Value) / Stack Value)`,
+    `- **Projected Net EV (Estimate From Your Inputs)**: Level 1 ${formatLateRegDollars(spot.level1NetEv)} At ${spot.roiPct}% ROI; Late-Reg ${formatLateRegDollars(spot.lateRegNetEv)} Keeping ${spot.keepPct}% Of That Skill Edge`,
+    `- **${LATE_REG_MODEL_LINE}**`,
+    `- **${LATE_REG_PROJECTION_LINE}**`,
+    '',
+    '## Stack Value By Share Of Field Remaining (Computed For These Inputs)',
+    '| Field Remaining | ICM Equity Boost | Stack Value | Break-Even Edge | Share Of Fee Recovered |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...ladder,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }

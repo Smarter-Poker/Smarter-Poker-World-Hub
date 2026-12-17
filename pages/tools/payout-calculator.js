@@ -3,8 +3,13 @@
  *  POKER TOURNAMENT PAYOUT & PRIZE POOL DISTRIBUTION CALCULATOR
  *  (/tools/payout-calculator)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Interactive TDA-standard tournament prize pool and payout structure calculator
- * at /tools/payout-calculator.
+ * Interactive tournament prize pool and payout structure calculator at
+ * /tools/payout-calculator.
+ *
+ * Every number comes from src/lib/poker/tools/payout-calculator.mjs: one prize
+ * pool formula, the Smarter.Poker Default Payout Curve (a house estimate of a
+ * typical structure, not an official standard) rounded so the places sum to
+ * the pool exactly, and an exact equal-stack ICM money bubble factor.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -22,98 +27,43 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  PAYOUT_CURVE_NAME,
+  PAYOUT_DEFAULTS,
+  PAYOUT_MODEL_LINE,
+  PAYOUT_STRUCTURE_PRESETS,
+  buildPayoutStructure,
+  formatPayoutBubbleFactor,
+  formatPayoutDollars,
+  payoutFieldBenchmarks,
+  resolvePayoutPreset,
+  toNumber,
+} from '../../src/lib/poker/tools/payout-calculator.mjs';
 
-const PAYOUT_STRUCTURE_PRESETS = [
-  {
-    id: 'top-15-tda',
-    label: 'Top 15% Standard TDA',
-    itmRatio: 0.15,
-    exponent: 1.42,
-    description: 'Official Tournament Directors Association Standard Paying 15% Of Field With ~1.8x Min-Cash',
-  },
-  {
-    id: 'top-10-heavy',
-    label: 'Top 10% Heavy Top',
-    itmRatio: 0.10,
-    exponent: 1.65,
-    description: 'Old-School Top-Heavy Championship Structure Concentrating 30% To 40% At 1st Place',
-  },
-  {
-    id: 'top-20-flat',
-    label: 'Top 20% Flat Club/Home Game',
-    itmRatio: 0.20,
-    exponent: 1.18,
-    description: 'Player-Friendly Social Club And Home Game Structure Rewarding 1 In 5 Entries',
-  },
-  {
-    id: 'wta-hu',
-    label: 'Winner-Take-All / Heads-Up',
-    itmRatio: 0.01,
-    exponent: 2.0,
-    description: '100% Prize Pool Awarded To 1st Place (Heads-Up Shootout Or Bounty Sit-And-Go)',
-  },
-];
-
-const TDA_FIELD_BENCHMARK_TABLE = [
-  {
-    fieldSize: '8 To 10 Entries (Single Table SNG)',
-    standardPlacesPaid: '2 Or 3 Places',
-    firstPlaceShare: '50.0% (3 Paid) Or 65.0% (2 Paid)',
-    minCashMultiple: '2.0x Buy-In (20.0% Of Pool)',
-    bubbleFactorNote: 'Extreme Bubble Factor (~1.75x) At 4-Handed Play',
-  },
-  {
-    fieldSize: '18 To 27 Entries (2 To 3 Tables)',
-    standardPlacesPaid: '3 To 4 Places',
-    firstPlaceShare: '42.0% To 45.0%',
-    minCashMultiple: '1.8x To 2.2x Buy-In',
-    bubbleFactorNote: 'Final Table Simultaneous Money Bubble Dynamics',
-  },
-  {
-    fieldSize: '40 To 60 Entries (Club Nightly MTT)',
-    standardPlacesPaid: '6 To 9 Places (15%)',
-    firstPlaceShare: '31.0% To 34.0%',
-    minCashMultiple: '1.75x To 1.90x Buy-In',
-    bubbleFactorNote: 'Entire Final Table Reaches The Money',
-  },
-  {
-    fieldSize: '100 Entries (Weekend Deepstack)',
-    standardPlacesPaid: '15 Places (15%)',
-    firstPlaceShare: '26.5%',
-    minCashMultiple: '1.70x Buy-In',
-    bubbleFactorNote: 'Pay Jumps Accelerate Rapidly From 9th To 1st',
-  },
-  {
-    fieldSize: '250 Entries (Regional Series Event)',
-    standardPlacesPaid: '38 Places (15%)',
-    firstPlaceShare: '22.0%',
-    minCashMultiple: '1.65x Buy-In',
-    bubbleFactorNote: 'Two Full Pay-Tier Steps Before Final Table',
-  },
-  {
-    fieldSize: '1,000+ Entries (Major Championship)',
-    standardPlacesPaid: '150 Places (15%)',
-    firstPlaceShare: '16.5% To 18.5%',
-    minCashMultiple: '1.60x To 2.00x Buy-In',
-    bubbleFactorNote: 'Flat Early Tiers Followed By Exponential Final Table Escalation',
-  },
-];
+// Reference numbers quoted in the copy below are computed from the same module
+// as the calculator, at a $100 buy-in with no fee, rebuys or added money.
+const REFERENCE_FIELDS = payoutFieldBenchmarks(PAYOUT_DEFAULTS.preset);
+const REF_100 = REFERENCE_FIELDS.find((r) => r.entries === 100);
+const REF_9 = REFERENCE_FIELDS.find((r) => r.entries === 9);
+const REF_1000 = REFERENCE_FIELDS.find((r) => r.entries === 1000);
+const REF_100_FLAT = payoutFieldBenchmarks('top-20-flat').find((r) => r.entries === 100);
+const REF_100_HEAVY = payoutFieldBenchmarks('top-10-heavy').find((r) => r.entries === 100);
 
 const PAYOUT_CALCULATOR_FAQS = [
   {
     question: 'What Percentage Of The Field Should Get Paid In A Poker Tournament?',
     answer:
-      'Under Modern Tournament Directors Association (TDA) Standards, Between 12% And 15% Of Total Tournament Entries Receive A Cash Payout, With A Minimum Cash Equal To Roughly 1.6x To 2.0x The Initial Buy-In.',
+      'There Is No Single Official Figure: Each Venue Or Site Publishes Its Own Payout Sheet. Paying Roughly 10% To 20% Of Entries Is Common. This Calculator Offers House Curves Paying 10%, 15% Or 20% Of Entries As Estimates Of A Typical Structure, Not As An Official Standard.',
   },
   {
     question: 'How Much Should First Place Win In A Poker Tournament?',
     answer:
-      'First Place Typically Receives 50% Of The Prize Pool In A 9-Player Single-Table Sit-And-Go, 30% To 35% In A 50-Entry Club Tournament, 25% In A 100-Entry Event, And 16% To 20% In Large 500+ Entry Multi-Table Tournaments.',
+      `It Depends On The Payout Sheet. On The ${PAYOUT_CURVE_NAME} At A $100 Buy-In With No Fee, 1st Place Receives ${REF_9.firstSharePct.toFixed(1)}% Of The Pool With 9 Entries (${REF_9.placesPaid} Paid), ${REF_100.firstSharePct.toFixed(1)}% With 100 Entries (${REF_100.placesPaid} Paid) And ${REF_1000.firstSharePct.toFixed(1)}% With 1,000 Entries (${REF_1000.placesPaid} Paid). These Are House Estimates, Not Published Standards.`,
   },
   {
     question: 'How Does The Payout Structure Affect ICM Bubble Factor?',
     answer:
-      'Flatter Payout Structures (Top 20% Paid) Increase Money-Bubble Survival Pressure Because Min-Cashes Are Easier To Lock Up, Whereas Top-Heavy Structures (Top 10% Paid) Reduce Early ICM Distortion And Reward Aggressive Chip Accumulation For First Place.',
+      `Measured By Exact ICM With Equal Stacks And One More Player Left Than Places Paid, A 100-Entry $100 Tournament Has A Money Bubble Factor Of ${formatPayoutBubbleFactor(REF_100_HEAVY.moneyBubble.bubbleFactor)}x On The Top 10% Curve, ${formatPayoutBubbleFactor(REF_100.moneyBubble.bubbleFactor)}x On The Top 15% Curve And ${formatPayoutBubbleFactor(REF_100_FLAT.moneyBubble.bubbleFactor)}x On The Top 20% Curve. A Factor Above 1x Means A Call For Your Whole Stack Needs More Than 50% Equity.`,
   },
 ];
 
@@ -123,7 +73,7 @@ export default function PayoutCalculatorPage({
   initialBuyIn = 100,
   initialHouseFee = 15,
   initialAddedMoney = 500,
-  initialPresetId = 'top-15-tda',
+  initialPresetId = PAYOUT_DEFAULTS.preset,
 }) {
   const [totalEntries, setTotalEntries] = useState(initialEntries);
   const [rebuysAddOns, setRebuysAddOns] = useState(initialRebuysAddOns);
@@ -137,17 +87,17 @@ export default function PayoutCalculatorPage({
     {
       id: 'sng-9max',
       label: '9-Max Single-Table SNG ($50)',
-      values: { entries: 9, rebuys: 0, buyIn: 50, fee: 5, added: 0, preset: 'top-15-tda' },
+      values: { entries: 9, rebuys: 0, buyIn: 50, fee: 5, added: 0, preset: 'top-15' },
     },
     {
       id: 'club-nightly',
       label: '45-Entry Nightly Club MTT ($100)',
-      values: { entries: 45, rebuys: 15, buyIn: 100, fee: 15, added: 500, preset: 'top-15-tda' },
+      values: { entries: 45, rebuys: 15, buyIn: 100, fee: 15, added: 500, preset: 'top-15' },
     },
     {
       id: 'weekend-deep',
       label: '150-Entry Weekend Deepstack ($250)',
-      values: { entries: 150, rebuys: 40, buyIn: 250, fee: 35, added: 1500, preset: 'top-15-tda' },
+      values: { entries: 150, rebuys: 40, buyIn: 250, fee: 35, added: 1500, preset: 'top-15' },
     },
     {
       id: 'home-flat',
@@ -176,98 +126,60 @@ export default function PayoutCalculatorPage({
       preset: presetId,
     },
     {
-      entries: (v) => setTotalEntries(Math.max(2, Math.min(5000, Math.round(Number(v) || 45)))),
-      rebuys: (v) => setRebuysAddOns(Math.max(0, Math.min(5000, Math.round(Number(v) || 0)))),
-      buyIn: (v) => setBuyIn(Math.max(1, Number(v) || 100)),
-      fee: (v) => setHouseFee(Math.max(0, Number(v) || 0)),
-      added: (v) => setAddedMoney(Math.max(0, Number(v) || 0)),
+      entries: (v) => setTotalEntries(Math.max(2, Math.min(5000, Math.round(toNumber(v, PAYOUT_DEFAULTS.entries))))),
+      rebuys: (v) => setRebuysAddOns(Math.max(0, Math.min(5000, Math.round(toNumber(v, 0))))),
+      buyIn: (v) => setBuyIn(Math.max(1, toNumber(v, PAYOUT_DEFAULTS.buyIn))),
+      fee: (v) => setHouseFee(Math.max(0, toNumber(v, 0))),
+      added: (v) => setAddedMoney(Math.max(0, toNumber(v, 0))),
       preset: (v) => {
-        if (PAYOUT_STRUCTURE_PRESETS.some((p) => p.id === String(v))) {
-          setPresetId(String(v));
-        }
+        const found = resolvePayoutPreset(v);
+        if (found) setPresetId(found.id);
       },
     }
   );
 
+  // All math lives in src/lib/poker/tools/payout-calculator.mjs. An empty
+  // field falls back to the default; a typed 0 stays 0.
   const payoutData = useMemo(() => {
-    const safeEntries = Math.max(2, Math.min(5000, Math.round(Number(totalEntries) || 45)));
-    const safeRebuys = Math.max(0, Math.min(5000, Math.round(Number(rebuysAddOns) || 0)));
-    const safeBuyIn = Math.max(1, Number(buyIn) || 100);
-    const safeFee = Math.max(0, Math.min(safeBuyIn * 0.5, Number(houseFee) || 0));
-    const safeAdded = Math.max(0, Number(addedMoney) || 0);
-
-    const netContributionPerBuyIn = Math.max(1, safeBuyIn - safeFee);
-    const totalBuyInUnits = safeEntries + safeRebuys;
-    const grossCollected = totalBuyInUnits * safeBuyIn;
-    const totalHouseRake = safeEntries * safeFee;
-    const netPrizePool = safeEntries * netContributionPerBuyIn + safeRebuys * safeBuyIn + safeAdded;
-
-    const activePreset =
-      PAYOUT_STRUCTURE_PRESETS.find((p) => p.id === presetId) || PAYOUT_STRUCTURE_PRESETS[0];
-
-    const placesPaid =
-      activePreset.id === 'wta-hu'
-        ? 1
-        : Math.max(2, Math.min(safeEntries, Math.round(safeEntries * activePreset.itmRatio)));
-
-    // Power-law inverse rank weight distribution
-    const weights = [];
-    let weightSum = 0;
-    for (let rank = 1; rank <= placesPaid; rank += 1) {
-      const w = 1 / Math.pow(rank, activePreset.exponent * 0.72);
-      weights.push(w);
-      weightSum += w;
-    }
-
-    const rawRows = weights.map((w, idx) => {
-      const share = w / weightSum;
-      const rawDollars = netPrizePool * share;
-      const roundedDollars = placesPaid === 1 ? netPrizePool : Math.max(safeBuyIn, Math.round(rawDollars / 5) * 5);
-      return {
-        place: idx + 1,
-        sharePct: (share * 100).toFixed(2),
-        payoutDollars: roundedDollars,
-        buyInMultiple: (roundedDollars / safeBuyIn).toFixed(2),
-      };
+    const structure = buildPayoutStructure({
+      entries: Math.min(5000, toNumber(totalEntries, PAYOUT_DEFAULTS.entries)),
+      rebuys: Math.min(5000, toNumber(rebuysAddOns, 0)),
+      buyIn: toNumber(buyIn, PAYOUT_DEFAULTS.buyIn),
+      fee: toNumber(houseFee, 0),
+      added: toNumber(addedMoney, 0),
+      preset: presetId,
     });
-
-    // Adjust 1st place so sum equals exact netPrizePool
-    if (rawRows.length > 1) {
-      const sumOthers = rawRows.slice(1).reduce((acc, r) => acc + r.payoutDollars, 0);
-      const exactFirst = Math.max(rawRows[1].payoutDollars + 5, netPrizePool - sumOthers);
-      rawRows[0].payoutDollars = exactFirst;
-      rawRows[0].sharePct = ((exactFirst / netPrizePool) * 100).toFixed(2);
-      rawRows[0].buyInMultiple = (exactFirst / safeBuyIn).toFixed(2);
-    }
-
-    const firstPrize = rawRows[0]?.payoutDollars || netPrizePool;
-    const minCashPrize = rawRows[rawRows.length - 1]?.payoutDollars || netPrizePool;
-    const bubbleFactorEstimate =
-      placesPaid === 1 ? 1.0 : Number((1 + (minCashPrize / Math.max(1, netPrizePool)) * 2.4).toFixed(2));
-
     return {
-      safeEntries,
-      safeRebuys,
-      safeBuyIn,
-      safeFee,
-      safeAdded,
-      grossCollected,
-      totalHouseRake,
-      netPrizePool,
-      placesPaid,
-      activePreset,
-      firstPrize,
-      minCashPrize,
-      bubbleFactorEstimate,
-      rows: rawRows,
+      safeEntries: structure.entries,
+      safeRebuys: structure.rebuys,
+      safeBuyIn: structure.buyIn,
+      safeFee: structure.fee,
+      safeAdded: structure.added,
+      grossCollected: structure.grossCollected,
+      totalHouseRake: structure.houseFeeRetained,
+      netPrizePool: structure.prizePool,
+      placesPaid: structure.placesPaid,
+      activePreset: { id: structure.presetId, label: structure.presetLabel, description: structure.presetDescription },
+      firstPrize: structure.firstPrize,
+      minCashPrize: structure.minCash,
+      moneyBubble: structure.moneyBubble,
+      rows: structure.rows.map((row) => ({
+        place: row.place,
+        sharePct: row.sharePct.toFixed(2),
+        payoutDollars: row.payout,
+        buyInMultiple: row.buyInMultiple.toFixed(2),
+      })),
     };
   }, [totalEntries, rebuysAddOns, buyIn, houseFee, addedMoney, presetId]);
+
+  const benchmarkRows = useMemo(() => payoutFieldBenchmarks(presetId), [presetId]);
+  const bubbleFactorText = formatPayoutBubbleFactor(payoutData.moneyBubble.bubbleFactor);
 
   const canonicalPath = '/tools/payout-calculator';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'Poker Tournament Payout & Prize Pool Calculator';
   const pageDesc =
-    'Calculate TDA-Standard Poker Tournament Prize Pool Distributions, Places Paid, Rebuy And Add-On Pools, Min-Cash Multiples, And Final Table Payouts Instantly.';
+    'Calculate Poker Tournament Prize Pools, Places Paid, Rebuy And Add-On Pools, Min-Cash Multiples And A Place-By-Place Payout Estimate That Always Sums To The Pool.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -283,7 +195,7 @@ export default function PayoutCalculatorPage({
       ],
       faqs: PAYOUT_CALCULATOR_FAQS,
       howTo: {
-        name: 'How To Generate A TDA Poker Tournament Payout Structure',
+        name: 'How To Generate A Poker Tournament Payout Structure',
         description: pageDesc,
         steps: [
           {
@@ -292,11 +204,11 @@ export default function PayoutCalculatorPage({
           },
           {
             name: 'Select Your Payout Structure Curve Preset',
-            text: 'Choose Between Top 10% Heavy Top, Top 15% Standard TDA, Top 20% Flat Club/Home Game, Or Winner-Take-All.',
+            text: 'Choose Between Top 10% Heavy Top, Top 15% Default Curve, Top 20% Flat Club/Home Game, Or Winner-Take-All.',
           },
           {
-            name: 'Publish Exact Place-By-Place Dollar Payouts',
-            text: 'Copy The Rounded Dollar And Percentage Payout Schedule For Your Tournament Clock.',
+            name: 'Review Place-By-Place Dollar Payouts',
+            text: 'Copy The Rounded Dollar And Percentage Payout Schedule; The Places Always Add Up To The Prize Pool Exactly.',
           },
         ],
       },
@@ -326,13 +238,13 @@ export default function PayoutCalculatorPage({
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> Standard Tournament Directors Association (TDA) Payout Schedules Reward <strong>15% Of Total Entrants</strong> With A Minimum Cash Between <strong>1.6x And 2.0x The Initial Buy-In</strong>, Scaling Smoothly Via A Power-Law Curve So Every Elimination Jump Increases Net Dollar Equity.
+          <strong>Direct Answer:</strong> A Tournament Prize Pool Is <strong>Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money</strong>. This Tool Splits It With The <strong>{PAYOUT_CURVE_NAME}</strong>, A House Estimate Of A Typical Structure (Not An Official Standard): At 100 Entries And A $100 Buy-In It Pays {REF_100.placesPaid} Places, {REF_100.firstSharePct.toFixed(1)}% To 1st And A {REF_100.minCashMultiple.toFixed(2)}x Min-Cash. A Real Event Uses Its Own Published Payout Sheet.
         </p>
 
         <CalculatorShareAndPresets
           toolTitle="Poker Tournament Payout Calculator"
           toolPath={canonicalPath}
-          summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = $${payoutData.netPrizePool.toLocaleString('en-US')} | ${payoutData.placesPaid} Places Paid | 1st Place = $${payoutData.firstPrize.toLocaleString('en-US')} | Min-Cash = $${payoutData.minCashPrize.toLocaleString('en-US')}`}
+          summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = ${formatPayoutDollars(payoutData.netPrizePool)} | ${payoutData.placesPaid} Places Paid | 1st Place = ${formatPayoutDollars(payoutData.firstPrize)} | Min-Cash = ${formatPayoutDollars(payoutData.minCashPrize)} (${PAYOUT_CURVE_NAME}, An Estimate)`}
           presets={PAYOUT_SCENARIO_PRESETS}
           onSelectPreset={handleSelectScenario}
           activePresetId={activeScenarioId}
@@ -350,7 +262,7 @@ export default function PayoutCalculatorPage({
           }}
         >
           <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
-            Interactive TDA Prize Pool &amp; Payout Schedule Builder
+            Interactive Prize Pool &amp; Payout Schedule Builder
           </h2>
 
           {/* Structure Preset Buttons */}
@@ -508,10 +420,10 @@ export default function PayoutCalculatorPage({
                 Net Tournament Prize Pool
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                ${payoutData.netPrizePool.toLocaleString('en-US')}
+                {formatPayoutDollars(payoutData.netPrizePool)}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                House Fee Retained: ${payoutData.totalHouseRake.toLocaleString('en-US')}
+                House Fee Retained: {formatPayoutDollars(payoutData.totalHouseRake)}
               </div>
             </div>
 
@@ -520,7 +432,7 @@ export default function PayoutCalculatorPage({
                 1st Place Championship Prize
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                ${payoutData.firstPrize.toLocaleString('en-US')}
+                {formatPayoutDollars(payoutData.firstPrize)}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
                 {payoutData.rows[0]?.sharePct}% Of Total Prize Pool
@@ -535,22 +447,26 @@ export default function PayoutCalculatorPage({
                 {payoutData.placesPaid} Places
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Min-Cash: ${payoutData.minCashPrize.toLocaleString('en-US')}
+                Min-Cash: {formatPayoutDollars(payoutData.minCashPrize)}
               </div>
             </div>
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Money Bubble ICM Factor
+                Money Bubble Factor (Equal Stacks)
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {payoutData.bubbleFactorEstimate}x
+                {bubbleFactorText ? `${bubbleFactorText}x` : 'No Call'}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Required Risk Premium On Bubble
+                Exact ICM, {payoutData.moneyBubble.playersLeft} Equal Stacks Left, All-In Call Needs {payoutData.moneyBubble.requiredEquityPct.toFixed(1)}% Equity
               </div>
             </div>
           </div>
+
+          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '0 0 16px 0' }}>
+            {PAYOUT_MODEL_LINE} Prize Pool = Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money. The Bubble Factor Is Exact Malmuth-Harville ICM For Equal Stacks With One More Player Left Than Places Paid; It Leaves Out Uneven Stacks, Blinds And Skill.
+          </p>
 
           {/* Generated Payout Schedule Table */}
           <div style={{ overflowX: 'auto' }}>
@@ -574,7 +490,7 @@ export default function PayoutCalculatorPage({
                     </td>
                     <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.sharePct}%</td>
                     <td style={{ padding: '10px 14px', fontWeight: 700, color: '#34d399' }}>
-                      ${row.payoutDollars.toLocaleString('en-US')}
+                      {formatPayoutDollars(row.payoutDollars)}
                     </td>
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 600 }}>{row.buyInMultiple}x Buy-In</td>
                   </tr>
@@ -592,7 +508,7 @@ export default function PayoutCalculatorPage({
             title="Save This Tournament Payout Structure Free"
             description="Store Net Prize Pools, Places Paid & Top-Heavy Payout Curves In Your Free Cloud Account."
             ctaLabel="Save Payout Plan Free"
-            summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ ${payoutData.safeBuyIn}: Net Prize Pool = ${payoutData.netPrizePool.toLocaleString('en-US')} | ${payoutData.placesPaid} Places Paid | 1st Place = ${payoutData.firstPrize.toLocaleString('en-US')} | Min-Cash = ${payoutData.minCashPrize.toLocaleString('en-US')}`}
+            summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = ${formatPayoutDollars(payoutData.netPrizePool)} | ${payoutData.placesPaid} Places Paid | 1st Place = ${formatPayoutDollars(payoutData.firstPrize)} | Min-Cash = ${formatPayoutDollars(payoutData.minCashPrize)}`}
             redirectPath={canonicalPath}
           />
           <SmarterAccountUnlockGate
@@ -602,15 +518,15 @@ export default function PayoutCalculatorPage({
           />
         </div>
 
-        {/* Reference Table: TDA Field Size Payout Benchmarks */}
+        {/* Reference Table: generated from the payout module, never typed in */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            TDA Tournament Payout Structure Benchmarks By Field Size
+            Payout Structure Benchmarks By Field Size
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Standard Places Paid, First-Place Shares, And ICM Bubble Characteristics Across Tournament Field Sizes
+                Computed By This Calculator For The Selected Curve ({payoutData.activePreset.label}) At A $100 Buy-In With No Fee, Rebuys Or Added Money. House Estimates, Not An Official Standard.
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
@@ -618,17 +534,17 @@ export default function PayoutCalculatorPage({
                   <th scope="col" style={{ padding: '10px 14px' }}>Places Paid</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>1st Place Share</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Min-Cash Multiple</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ICM &amp; Bubble Dynamics</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Money Bubble Factor (Equal Stacks, Exact ICM)</th>
                 </tr>
               </thead>
               <tbody>
-                {TDA_FIELD_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.fieldSize} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.fieldSize}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.standardPlacesPaid}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.firstPlaceShare}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.minCashMultiple}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.bubbleFactorNote}</td>
+                {benchmarkRows.map((row) => (
+                  <tr key={row.entries} style={{ borderBottom: '1px solid #1e293b' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.entries.toLocaleString('en-US')} Entries</td>
+                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.placesPaid} {row.placesPaid === 1 ? 'Place' : 'Places'}</td>
+                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.firstSharePct.toFixed(1)}%</td>
+                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.minCashMultiple.toFixed(2)}x Buy-In</td>
+                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{formatPayoutBubbleFactor(row.moneyBubble.bubbleFactor)}x ({row.moneyBubble.requiredEquityPct.toFixed(1)}% Equity To Call)</td>
                   </tr>
                 ))}
               </tbody>
@@ -664,7 +580,7 @@ export default function PayoutCalculatorPage({
           compact
           eyebrow="Free Smarter.Poker Account"
           title="Save Tournament Payout Tables & Track MTT Cashes Free"
-          description="Bookmark TDA Prize Pool Structures, Log Live Results, And Unlock 107 Free GTO Training Games."
+          description="Bookmark Prize Pool Structures, Log Live Results, And Unlock 107 Free GTO Training Games."
           primaryLabel="Create Free Account"
           primaryHref="/auth/signup?redirect=/tools/payout-calculator&src=payout-calc"
           secondaryLabel="Sign In"
@@ -677,9 +593,9 @@ export default function PayoutCalculatorPage({
           title="Poker Tournament Payout & Prize Pool Distribution Calculator"
           canonicalUrl={canonicalUrl}
           badgeType="gto"
-          badgeLabel="TDA Payout Solver"
+          badgeLabel="Payout Curve Estimate"
           badgeValue="Tournament Prize Pool Distribution"
-          summary="Interactive TDA-Standard Poker Tournament Prize Pool And Payout Structure Calculator With ICM Bubble Factor Estimates."
+          summary="Interactive Poker Tournament Prize Pool And Payout Structure Calculator Using The Smarter.Poker Default Payout Curve (A House Estimate) With An Exact Equal-Stack ICM Money Bubble Factor."
           slug="payout-calculator"
         />
 
@@ -703,10 +619,16 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderPayoutCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
+    // Same keys the page writes to the address bar (older links used
+    // totalEntries, houseFee and addedMoney).
     const mdContent = renderPayoutCalculatorMarkdown({
-      entries: query?.entries || query?.totalEntries || 100,
-      buyIn: query?.buyIn || 100,
-      paidPct: query?.paidPct || 15,
+      entries: query?.entries ?? query?.totalEntries,
+      rebuys: query?.rebuys,
+      buyIn: query?.buyIn ?? query?.buyin,
+      fee: query?.fee ?? query?.houseFee,
+      added: query?.added ?? query?.addedMoney,
+      preset: query?.preset,
+      paidPct: query?.paidPct,
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -718,12 +640,12 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialEntries: Number(query?.entries || query?.totalEntries) || 45,
-      initialRebuysAddOns: query?.rebuys !== undefined ? Number(query.rebuys) : 15,
-      initialBuyIn: Number(query?.buyIn) || 100,
-      initialHouseFee: query?.houseFee !== undefined ? Number(query.houseFee) : 15,
-      initialAddedMoney: query?.addedMoney !== undefined ? Number(query.addedMoney) : 500,
-      initialPresetId: String(query?.preset || 'top-15-tda'),
+      initialEntries: toNumber(query?.entries ?? query?.totalEntries, PAYOUT_DEFAULTS.entries),
+      initialRebuysAddOns: toNumber(query?.rebuys, PAYOUT_DEFAULTS.rebuys),
+      initialBuyIn: toNumber(query?.buyIn ?? query?.buyin, PAYOUT_DEFAULTS.buyIn),
+      initialHouseFee: toNumber(query?.fee ?? query?.houseFee, PAYOUT_DEFAULTS.fee),
+      initialAddedMoney: toNumber(query?.added ?? query?.addedMoney, PAYOUT_DEFAULTS.added),
+      initialPresetId: (resolvePayoutPreset(query?.preset) || resolvePayoutPreset(PAYOUT_DEFAULTS.preset)).id,
     },
   };
 }
