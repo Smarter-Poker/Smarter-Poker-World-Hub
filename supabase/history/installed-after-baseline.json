@@ -1635,36 +1635,6 @@
       "installedName": "home_game_desk_api"
     },
     {
-      "path": "supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql",
-      "sha256": "2cf81c31977d9c7cbbac329638fcd6e51350df0149b27f3d45e6977e0e22b49b",
-      "installedVersion": "20261217020356",
-      "installedName": "trivia_pvp_runback_storage"
-    },
-    {
-      "path": "supabase/migrations/20261217015000_trivia_pvp_runbacks.sql",
-      "sha256": "6628d430eab3484b95a932aa3639c7dc58a8fbb2a6bd0bfb730c5a829b462e3b",
-      "installedVersion": "20261217020401",
-      "installedName": "trivia_pvp_runbacks"
-    },
-    {
-      "path": "supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql",
-      "sha256": "cc26e929e907d5d10c75049fca119d4072d9df03f7566905d9e351911fe8340a",
-      "installedVersion": "20261217020406",
-      "installedName": "trivia_pvp_blind_solver"
-    },
-    {
-      "path": "supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql",
-      "sha256": "a51ed956870fc166f059919dfeeb5af2cc609349b9043b993bbe8f25c014c0c0",
-      "installedVersion": "20261217020411",
-      "installedName": "trivia_pvp_blind_planner"
-    },
-    {
-      "path": "supabase/migrations/20261217021400_trivia_revision_evidence.sql",
-      "sha256": "5e3e8923fadb0dbb4c2288f2a997cda9524b2e5dd1e6d4cf494271acd450bc56",
-      "installedVersion": "20261217020415",
-      "installedName": "trivia_revision_evidence"
-    },
-    {
       "path": "supabase/migrations/20261217031000_home_game_match_actions.sql",
       "sha256": "d1959bd11261cb3a20f4d1e46549c8b3966c6b38726e30f6e52de696a9932315",
       "installedVersion": "20261217023549",
@@ -1711,6 +1681,42 @@
       "sha256": "485ab7af645e50c1159c7f2ebc7ad4ccce10278cdf60f2c42c817b49dcd0a461",
       "installedVersion": "20261217023711",
       "installedName": "home_game_continuity"
+    },
+    {
+      "path": "supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql",
+      "sha256": "2cf81c31977d9c7cbbac329638fcd6e51350df0149b27f3d45e6977e0e22b49b",
+      "installedVersion": "20261217020356",
+      "installedName": "trivia_pvp_runback_storage"
+    },
+    {
+      "path": "supabase/migrations/20261217015000_trivia_pvp_runbacks.sql",
+      "sha256": "6628d430eab3484b95a932aa3639c7dc58a8fbb2a6bd0bfb730c5a829b462e3b",
+      "installedVersion": "20261217020401",
+      "installedName": "trivia_pvp_runbacks"
+    },
+    {
+      "path": "supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql",
+      "sha256": "cc26e929e907d5d10c75049fca119d4072d9df03f7566905d9e351911fe8340a",
+      "installedVersion": "20261217020406",
+      "installedName": "trivia_pvp_blind_solver"
+    },
+    {
+      "path": "supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql",
+      "sha256": "a51ed956870fc166f059919dfeeb5af2cc609349b9043b993bbe8f25c014c0c0",
+      "installedVersion": "20261217020411",
+      "installedName": "trivia_pvp_blind_planner"
+    },
+    {
+      "path": "supabase/migrations/20261217021400_trivia_revision_evidence.sql",
+      "sha256": "5e3e8923fadb0dbb4c2288f2a997cda9524b2e5dd1e6d4cf494271acd450bc56",
+      "installedVersion": "20261217020415",
+      "installedName": "trivia_revision_evidence"
+    },
+    {
+      "path": "supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql",
+      "sha256": "c175af3534371a0be8a221cdfff0e090410a456afd75e40eb2c4c19c18518db9",
+      "installedVersion": "20261217031121",
+      "installedName": "trivia_runback_transaction_budget"
     }
   ]
 }

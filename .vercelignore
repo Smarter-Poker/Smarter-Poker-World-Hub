@@ -431,14 +431,6 @@ _legacy_sql/
 /supabase/migrations/20261217021200_home_game_desk.sql
 /supabase/migrations/20261217021201_home_game_desk_api.sql
 
-# SQL and local-only database qualifications for confirmed PvP series.
-/supabase/migrations/20261217015000_trivia_pvp_runbacks.sql
-/supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql
-/supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql
-/scripts/trivia/pvp-runback-replica/
-/supabase/migrations/20261217021400_trivia_revision_evidence.sql
-/docs/trivia/revision-review-20261217.tsv
-/supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql
 /supabase/migrations/20261217031000_home_game_match_actions.sql
 /supabase/migrations/20261217031100_home_game_floor.sql
 /supabase/migrations/20261217031110_home_game_private_album.sql
@@ -447,3 +439,13 @@ _legacy_sql/
 /supabase/migrations/20261217031301_home_game_trust.sql
 /supabase/migrations/20261217031302_home_game_continuity.sql
 /supabase/migrations/20261217031303_home_game_quality.sql
+
+# SQL and local-only database qualifications for confirmed PvP series.
+/supabase/migrations/20261217015000_trivia_pvp_runbacks.sql
+/supabase/migrations/20261217020406_trivia_pvp_blind_solver.sql
+/supabase/migrations/20261217020411_trivia_pvp_blind_planner.sql
+/scripts/trivia/pvp-runback-replica/
+/supabase/migrations/20261217021400_trivia_revision_evidence.sql
+/docs/trivia/revision-review-20261217.tsv
+/supabase/migrations/20261217014900_trivia_pvp_runback_storage.sql
+/supabase/migrations/20261217031200_trivia_runback_transaction_budget.sql
