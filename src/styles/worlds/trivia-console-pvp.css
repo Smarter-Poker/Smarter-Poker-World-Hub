@@ -781,3 +781,17 @@
     [data-pvp-board=playing] .pvp-center strong {display:none}
     .trivia-pvp-layout--play:has(.pvp-board) {gap:6px}
 }
+
+/* Long receipt IDs and actions must wrap inside the result grid. */
+.trivia-pvp-layout--result .trivia-pvp-main,
+.trivia-pvp-layout--result .trivia-pvp-side {
+    grid-template-columns: minmax(0, 1fr);
+}
+.trivia-pvp-layout--result .trivia-pvp-main > *,
+.trivia-pvp-layout--result .trivia-pvp-side > *,
+.pvp-panel[data-pvp-runback] {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}

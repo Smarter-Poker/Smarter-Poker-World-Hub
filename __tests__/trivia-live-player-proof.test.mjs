@@ -101,3 +101,15 @@ test('live PvP verifies the same settlement after reload and scans each rendered
     assert.match(proof, /For 10 Diamonds\$/);
     assert.equal(proof.match(/await join\.first\(\)\.click\(\)/g)?.length, 1);
 });
+
+test('review-only mode cannot enter a match and counts every played row even without mixed outcomes',()=>{
+    const start=proof.indexOf("if (requested === 'review_latest')");
+    const end=proof.indexOf('const restore =',start);
+    assert(start>0 && end>start && end<proof.indexOf('await join.first().click()'));
+    const block=proof.slice(start,end);
+    assert.match(block,/await checkMatchHistory\(page, null, null\);[\s\S]*return;/);
+    assert.doesNotMatch(block,/\.click\(|fetch\(/);
+    assert.match(proof,/assert.equal\(await reviewed.count\(\), score.total\)/);
+    assert.match(proof,/score.correct > 0 && score.correct < score.total \? 1 : 0/);
+    assert.match(proof,/if \(taps !== null\) assert.equal\(report.reviewedScore.total,taps\)/);
+});

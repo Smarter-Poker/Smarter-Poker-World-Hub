@@ -182,7 +182,15 @@ async function checkMatchHistory(page, prior = null, taps = 20) {
     const screenName = (await page.locator('[data-pvp-opponent-name="result"]').innerText()).trim();
     const board = page.locator('[data-pvp-board="result"]');
     await board.waitFor();
+    const bounds = await page.locator('.trivia-pvp-layout--result .trivia-pvp-data-row dd').evaluateAll(nodes =>
+        nodes.filter(n=>n.getClientRects().length).map(n=>n.getBoundingClientRect().right));
+    assert(bounds.length >= 5 && bounds.every(right=>right<=page.viewportSize().width+1),'Receipt amounts must fit at phone width');
     const stats = await board.innerText();
+    const own = (await board.locator('.pvp-seat b').first().innerText()).match(/(\d+)\s*\/\s*(\d+)/);
+    assert(own, 'Missing settled score');
+    report.reviewedScore={correct:Number(own[1]),total:Number(own[2])};
+    assert(report.reviewedScore.total>=1 && report.reviewedScore.total<=20);
+    if (taps !== null) assert.equal(report.reviewedScore.total,taps);
     assert.equal((stats.match(/% Correct/gi) || []).length, 2, 'Both settled accuracies');
     assert(!/NaN|Pending|No Recorded Time/i.test(stats), 'Score or elapsed time missing');
     await page.locator('[data-pvp-season="ready"]').waitFor();
@@ -222,12 +230,19 @@ async function checkMatchHistory(page, prior = null, taps = 20) {
     await history.getByRole('status').filter({hasText:/Matches .* Diamonds/i}).waitFor();
     if (!await row.locator('details').first().evaluate(el => el.open)) await row.locator('summary').first().click();
     await row.getByRole('button', {name:'Review Questions',exact:true}).click();
-    await page.getByRole('group',{name:'Filter Reviewed Questions'}).waitFor();
+    // The filter only exists for a mixture of right and wrong answers.
+    // Single-question sudden death must still have exactly one review row.
+    const reviewed = page.locator('article').filter({has:page.locator('.trivia-question-report-trigger')});
+    await reviewed.first().waitFor();
+    const score = report.reviewedScore;
+    assert.equal(await reviewed.count(), score.total);
+    const filters = page.getByRole('group',{name:'Filter Reviewed Questions'});
+    assert.equal(await filters.count(),score.correct > 0 && score.correct < score.total ? 1 : 0);
     await page.locator('.trivia-question-report-trigger').first().click();
     await page.locator('.trivia-question-report-reasons').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.trivia-question-report-reasons').waitFor({state:'hidden'});
-    await page.getByRole('group',{name:'Filter Reviewed Questions'}).waitFor();
+    await reviewed.first().waitFor();
     await page.keyboard.press('Escape');
     await history.getByRole('button',{name:'Clear',exact:true}).click();
     await row.first().waitFor({state:'attached'});
@@ -238,6 +253,14 @@ async function checkMatchHistory(page, prior = null, taps = 20) {
         assert(audit.samples > 0);
         assert.deepEqual(audit.findings, [], 'Unexpected player type in public copy');
     }
+    assert(versus.trim() === 'Vs ' + screenName, 'History name differs from the score label');
+    if (taps === null) {
+        assert.equal(report.initialState,'result');
+        assert(report.matchLabels.states.includes('result'));
+        assert.equal(report.matchLabels.questions,0);
+        pass('Restored settled score matches the exact number of reviewed questions');
+        return;
+    }
     for (const state of (prior ? ['playing', 'result'] : ['idle', 'searching', 'playing', 'result'])) {
         assert(report.matchLabels.states.includes(state), 'Missing state ' + state);
     }
@@ -246,7 +269,6 @@ async function checkMatchHistory(page, prior = null, taps = 20) {
     assert(screenName && !/^(player|opponent|unknown)$/i.test(screenName), 'Result lacks a screen name');
     assert.equal(names.length, taps);
     assert(names.every(name => name === screenName), 'Screen name changed during gameplay');
-    assert(versus.trim() === 'Vs ' + screenName, 'History name differs from the score label');
     pass('Same non-placeholder screen name on every question, score and reopened match');
     pass('Player labels checked throughout matchmaking, all questions, settlement and history');
     return {screenName,reference:reference.trim()};
@@ -267,6 +289,13 @@ async function playPvp(page, crashes) {
         pass('Restored result and latest history entry share a non-placeholder name');
     }
     const requested = process.env.TRIVIA_RUNBACK || 'none';
+    if (requested === 'review_latest') {
+        assert.equal(report.initialState,'result');
+        report.games = [];
+        await checkMatchHistory(page, null, null);
+        assert.deepEqual(crashes, []);
+        return;
+    }
     const restore = requested.startsWith('restored_');
     const format = requested.replace(/^restored_/, '');
     const limits = { none:0, rematch:1, best_of_three:3, best_of_five:5, sudden_death:1 };
