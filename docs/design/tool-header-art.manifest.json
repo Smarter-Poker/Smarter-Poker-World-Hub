@@ -1,0 +1,829 @@
+{
+  "generator": "scripts/design/tool-header-scenes.py",
+  "model": "Tongyi-MAI/Z-Image-Turbo",
+  "model_licence": "Apache-2.0",
+  "runner": "mflux 0.19.2 (MIT), Apple M3 Ultra, 9 steps, no quantisation",
+  "scenes": {
+    "3bet-calculator": {
+      "bytes": 56026,
+      "file": "tool-3bet-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00056,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "ba4701dc1128b3b3d03c7d960b14931c7a5851e1a1d740e630448e6133c68ed9",
+      "seed": 5101,
+      "sha256": "df7b84e562bb6438392d30eb5fb8b87d0a50b802a1870a30897fdda9a95207a5"
+    },
+    "blind-structure-calculator": {
+      "bytes": 36226,
+      "file": "tool-blind-structure-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "d6c414a346bdd1d7fe7820b14681ca514c5af3303e5bfad8a121409f9c01b5b8",
+      "seed": 5202,
+      "sha256": "e2379c33bb7c52fb079fe00cf4a9a0304a6adb8d663efbb0941df5411468e024"
+    },
+    "blind-vs-blind-calculator": {
+      "bytes": 40988,
+      "file": "tool-blind-vs-blind-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00021,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "ee50d27ee17862d25d18092d84d8bb034cbb32008fff3560acd8588bc87a8db3",
+      "seed": 5101,
+      "sha256": "b7937894f047dde9a2168e3047340ebe8ddd3f924b27a1e4d70d05cc20b2ab34"
+    },
+    "board-texture-analyzer": {
+      "bytes": 36064,
+      "file": "tool-board-texture-analyzer-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 3e-05,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "a2cc4b1902cd1269e14df2e883d9f4dcd4b1d03a8c2147ae83b080ff3fabf40e",
+      "seed": 5101,
+      "sha256": "7133c15d2dc2ae7feef536ca8ef8c0d030f23a9ac84e3542d7bf7e5f931f0063"
+    },
+    "bubble-factor-calculator": {
+      "bytes": 51402,
+      "file": "tool-bubble-factor-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "e6d5b446849388ce76ac79e191c9115cfa30165749bd9c464dd0b9da5d8773cd",
+      "seed": 5101,
+      "sha256": "6a9eb7337f0b9b44a9cce7a0c02fc8e13387bf04b81571a0316e649f5009b157"
+    },
+    "chop-calculator": {
+      "bytes": 65780,
+      "file": "tool-chop-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00151,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "1db9cce503eac0f91563b151e037872335ab34c8b71beebb2f4371345c94c94e",
+      "seed": 5101,
+      "sha256": "7443780e7d812e14212270494a8220c8ebab460f80da1318c9178732a7fff2f5"
+    },
+    "embeds": {
+      "bytes": 31850,
+      "file": "tool-embeds-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "6dce8f7e59667225128519f1bfce835c2579bd2313d279fff88c640fbc5d793c",
+      "seed": 5101,
+      "sha256": "9689230d1e5009ddb8cfed89920e58216045b3e2010e11736c0176b65892c572"
+    },
+    "format-quiz": {
+      "bytes": 30842,
+      "file": "tool-format-quiz-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "835a609d78cefcbeaa3ec86897a604ee4664788e7980011fd1b3d9450e03bb82",
+      "seed": 5101,
+      "sha256": "fb037a08d181f66889fd066e291240492d36dd620f940895b4a8d5759333a537"
+    },
+    "heads-up-push-fold-calculator": {
+      "bytes": 29486,
+      "file": "tool-heads-up-push-fold-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00024,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "3587304eb1fa8ab68fabcafa9c96526b2c7b75d0c16b4bf88ba6b4c1c9c16a07",
+      "seed": 5101,
+      "sha256": "8b596195de2417ebfd2b0f0f11e4e5b70107ada60d0c0af4e206b07ec341a566"
+    },
+    "home-game-kit": {
+      "bytes": 64396,
+      "file": "tool-home-game-kit-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "835233b60c9265a3403204bec080a747b7a83a4cd4a3330ed994874657e23cad",
+      "seed": 5101,
+      "sha256": "1e6248039467bcc0bde0869577bcae38b1b6c6cb77cbb01625053de1621afe11"
+    },
+    "iso-calculator": {
+      "bytes": 26698,
+      "file": "tool-iso-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00071,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "900d1962834883cad0841dab018acc9113d2e8dec26c400301a52dee34428443",
+      "seed": 5101,
+      "sha256": "76b44d48c21b99b1e05ae6a04fadacfce0a4dc9ee94c6394e69924c5001720cc"
+    },
+    "late-reg-calculator": {
+      "bytes": 19142,
+      "file": "tool-late-reg-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0003,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "10ba7f9998523a9a2c85766c8ef977913aa3fb63b9ff872b8ad6e7d02d4ad3ef",
+      "seed": 5101,
+      "sha256": "039591af670e0a611d90d2fa3a810f6103b350574d84a14b51bd408e3686d051"
+    },
+    "m-ratio-calculator": {
+      "bytes": 32692,
+      "file": "tool-m-ratio-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 9e-05,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "5d69fb49c47fb6aac511611d2031a80ad9c1b3046288fad2d4740393cd54db4e",
+      "seed": 5101,
+      "sha256": "ea4be794a8ca2447cbf1755524f5dc8bbfd8d7a0c20f76b5b96bed8ad781e88c"
+    },
+    "mixed-game-placards": {
+      "bytes": 39770,
+      "file": "tool-mixed-game-placards-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0003,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "2a463e1d59eebf3d4bd2c4ce8a47d7151bf7b4b53d7e32b32eff41cddc6336be",
+      "seed": 5101,
+      "sha256": "56da9a1520480e135cbfaed5dc5ae2760d577e17e2754d151d3fe086f839b592"
+    },
+    "mtt-grind-planner": {
+      "bytes": 45588,
+      "file": "tool-mtt-grind-planner-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0005,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "540d214683637218a8693cd449b78e0a7ec1ed757d34b28cf5a2fc17c816a692",
+      "seed": 5202,
+      "sha256": "379dc7280f1f987aff49d6ae796b167b6414a1371b0a5617eee0841e97fd694f"
+    },
+    "multiway-all-in-calculator": {
+      "bytes": 40332,
+      "file": "tool-multiway-all-in-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00027,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "0df4fcbc27c7d969c0ddaa78d83ececd55cd8d7bcb07b46ecc8c396fb22b42e7",
+      "seed": 5101,
+      "sha256": "382993ca2e6bff0f1018c9c7853edcd57e4e4117b8587195eedac9a5c2b06bec"
+    },
+    "mystery-bounty-tracker": {
+      "bytes": 34754,
+      "file": "tool-mystery-bounty-tracker-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00033,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "5c6d2ff8b471790ec73f7c57418e1e26ad72748c453ebe9073c55d8a1d90a452",
+      "seed": 5101,
+      "sha256": "649e087ebc0a81ddb1765e9b32a4db36ec11f225575ec38d1704d9100c899913"
+    },
+    "outs-calculator": {
+      "bytes": 45330,
+      "file": "tool-outs-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00071,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "7f9ee7fbbf50b1dbd257ad5619e38c0c1c912675345e1e572374f40296e29f19",
+      "seed": 5303,
+      "sha256": "f34d79b8afa754ab9dcf43b14f81389288bfbe57147ecfe577ecbdb21be492b9"
+    },
+    "payout-calculator": {
+      "bytes": 49546,
+      "file": "tool-payout-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00044,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "02c797cd3edf58ae5bf9358c201c8326571fd4f35f88cd3b8d13610bf459f80d",
+      "seed": 5101,
+      "sha256": "a0d1db99ec729bce5b9dc428c3524d9b765f69719c5d5b9116c099c6c0b4e6ed"
+    },
+    "plo-bet-calculator": {
+      "bytes": 58686,
+      "file": "tool-plo-bet-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 3e-05,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "74ae522e3d13ba9a892d3e8dce6d635fe804d2b20d2a63ba0795aed04a9bdb75",
+      "seed": 5101,
+      "sha256": "239aaa391433597d20403ff3197317899a993956f0f9f6d7ed81d7216cb7ea30"
+    },
+    "plo-matchup": {
+      "bytes": 36642,
+      "file": "tool-plo-matchup-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "3095efd1d3bf018588c91b5735bd36fae8b8194461d5d994f69175c7845ddff4",
+      "seed": 5505,
+      "sha256": "4290ca789ae8569da631f5b561a3ec7bf14da488043f9809da146d12d2b63325"
+    },
+    "plo-outs-calculator": {
+      "bytes": 44098,
+      "file": "tool-plo-outs-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "3871f5c65de0be8bed48264269e31757b5d7f04b30f518562033117e51d8c195",
+      "seed": 5101,
+      "sha256": "04f1eba8c3a5b349b5c4a231fd336a119a4e0d76820523b74169541817ad6b3f"
+    },
+    "poker-iq-test": {
+      "bytes": 46408,
+      "file": "tool-poker-iq-test-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00027,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "d7fb1f1d53e8d7065d77fbb43f72b566874dcde53dde58e632509f74b7483d15",
+      "seed": 5101,
+      "sha256": "b8de170a092824f568c484b2310aa963f6b41a84ec186444595c67dd1d89c548"
+    },
+    "poker-winrate-calculator": {
+      "bytes": 36750,
+      "file": "tool-poker-winrate-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "b1d2d6f44d1a338a79e0e00b55a6e922fa5b5b635ba790a7de5328ee57f2dd6a",
+      "seed": 5202,
+      "sha256": "204bcbb26508794388f6455d421c6658d2f1280d99aebcfeabfdfdb3d147bbcd"
+    },
+    "pot-odds-calculator": {
+      "bytes": 74044,
+      "file": "tool-pot-odds-calculator-scene.webp",
+      "painted": "1536x720",
+      "palette": {
+        "baby_blue": 0.00124,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "3b55a6b3264483a88fd41b3b981213a976d75c14a5b5bab90981f4fd266a0b21",
+      "seed": 5101,
+      "sha256": "06174e94838f36a6cc08c086e0f410e9538a5ec35a1a2bea802a7c54b4652d86"
+    },
+    "promo-ev-calculator": {
+      "bytes": 40784,
+      "file": "tool-promo-ev-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00015,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "045950af00312123fc9fa304b6c3fad422f1ee502d66637840f26a384fbaeea3",
+      "seed": 5101,
+      "sha256": "c19d22a50e53b488b7e23335a5610df9daafa3171e6845607682c8eaedd0d069"
+    },
+    "push-fold-calculator": {
+      "bytes": 43486,
+      "file": "tool-push-fold-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00027,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "c8de705bbb6db72c7ed64a451f46717831654701b0b54447b6f36cdd6c06a33c",
+      "seed": 5202,
+      "sha256": "c6f1ded4d517e6ec4b5823798d0958b738bfe5ee821fe75f2cebf6c1a49a8993"
+    },
+    "push-fold-spot": {
+      "bytes": 24126,
+      "file": "tool-push-fold-spot-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00039,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "830b81db20c034d19df5733daf324d2e6e32075ff6e7917d3c629cb98e2f7965",
+      "seed": 5101,
+      "sha256": "689a5ee07ee85750b9eadad80c4f9b042051278ee2a0cbd6c7a7174f1d63e6f0"
+    },
+    "satellite-calculator": {
+      "bytes": 43202,
+      "file": "tool-satellite-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00024,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "fdd6d678f681143f044cb059ec6278351775a2d2293bd688c4885b84fc162663",
+      "seed": 5101,
+      "sha256": "512deef30df41dbfa5865d88108574ee829c16154655cb4cebce30f9ab7dde2c"
+    },
+    "session-planner": {
+      "bytes": 57094,
+      "file": "tool-session-planner-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00024,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "6bb123ab099f3ae7db1eb738b1dc3dfba420c1feb4debeeaed31c5b8f4540186",
+      "seed": 5101,
+      "sha256": "5c125e80f13480e0a90e104fb346f9022bebe1b81a6237c9c7c8513a9d896f13"
+    },
+    "shot-clock": {
+      "bytes": 45234,
+      "file": "tool-shot-clock-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00062,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "0626566836b1dc60b2ecbf46b003db142794eee974cc50443f2e695c68741543",
+      "seed": 5101,
+      "sha256": "66bcb59c3038065009f61e5661650638c93dfb36e57adca8ae22974163f86cc6"
+    },
+    "shot-taking-calculator": {
+      "bytes": 30630,
+      "file": "tool-shot-taking-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00015,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "c7ff4a476081f596cd9c18cda3ef17ecef1e1899c4886dedaed445128bf8ab08",
+      "seed": 5101,
+      "sha256": "543de32712d14b85041e3087fa7fc2b0e581c537ef1c8e6a8ef38d1e9bea4347"
+    },
+    "side-pot-calculator": {
+      "bytes": 52900,
+      "file": "tool-side-pot-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "6e2674688af52a04e3a8aecd5f01322fde59d3ffa64970f44ba7daca4424adae",
+      "seed": 5101,
+      "sha256": "cff3d52a0ae959e4b5086ab43ac17f5a72caf72199116373d38728221502bf5d"
+    },
+    "straddle-calculator": {
+      "bytes": 39168,
+      "file": "tool-straddle-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.0003,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "8f42aa0e21620e4cd1f657473ef06a339c92c9a9fb4889901a7819cb856f2e23",
+      "seed": 5101,
+      "sha256": "175332c9c0c07118635464fa9527ef98dc00734c30dfcd9fa7eb968272a360f5"
+    },
+    "table-selection-calculator": {
+      "bytes": 32678,
+      "file": "tool-table-selection-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00012,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "d68a1edc7064e93dd6a07f1f04564dca69af2d65be94afff27b98da4348ce015",
+      "seed": 5303,
+      "sha256": "f955e5178c1f5f408009b7647dff5a5db40474f69f02b54194d8f15f5f8cfe0c"
+    },
+    "tools": {
+      "bytes": 49778,
+      "file": "tool-tools-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00018,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "767c41f463a2df88f85094f076a0958ba2ecd16d9b947ec404424ac20a5d40c6",
+      "seed": 5202,
+      "sha256": "4d1150949ae4922ab1db7916cf61fefb7fbc9bf02d5995ce3c96db97b401f706"
+    },
+    "variance-calculator": {
+      "bytes": 53390,
+      "file": "tool-variance-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 9e-05,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "816e8974089f473f771a16557f2cc5694a3a621b28011ae61a68f77f314176d5",
+      "seed": 5101,
+      "sha256": "9abff5d1eed1f74818437aa51c920b964d0ea581e2ab18630294ba5afaefe3a9"
+    },
+    "who-wins-calculator": {
+      "bytes": 49864,
+      "file": "tool-who-wins-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 0.00065,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "c194beccf9d09be2f88fc90909b7f9aea23d5a1f52ac1ed53251ccaaaf22740a",
+      "seed": 5101,
+      "sha256": "43cba92412540058b91cf7361a2fa16049e5af97a7e318f34ead02486c8060d2"
+    },
+    "winrate-confidence-calculator": {
+      "bytes": 40654,
+      "file": "tool-winrate-confidence-calculator-scene.webp",
+      "painted": "1280x592",
+      "palette": {
+        "baby_blue": 6e-05,
+        "green_yellow": 0.0
+      },
+      "prompt_sha256": "9cbeff864decb53e6d9d95e47982b0cfb9e1955a30318c122aba595c5be16656",
+      "seed": 5101,
+      "sha256": "7d8b7f12fe07bc5ff56703d724becbfe3ea0d7c55ebc9e55c4d921d1d156a4a7"
+    }
+  },
+  "seals": {
+    "3bet-calculator": {
+      "bytes": 4164,
+      "file": "tool-3bet-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "3fce38530959b96215f658226805a9efeeb5a8ad35d9183c553c3b1ca1bfbfa4"
+    },
+    "blind-structure-calculator": {
+      "bytes": 4354,
+      "file": "tool-blind-structure-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00225,
+        "green_yellow": 0.0
+      },
+      "sha256": "dff3ceea9cb68bccff5914e4c58b8a8baefe687298dfdaa0d80f44c05ac6dd1b"
+    },
+    "blind-vs-blind-calculator": {
+      "bytes": 8360,
+      "file": "tool-blind-vs-blind-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00524,
+        "green_yellow": 0.0
+      },
+      "sha256": "953a628f398cef049644f41404f56ff880fe9b0935f7c0d3df23b7bba7c96331"
+    },
+    "board-texture-analyzer": {
+      "bytes": 5414,
+      "file": "tool-board-texture-analyzer-seal.webp",
+      "palette": {
+        "baby_blue": 0.00273,
+        "green_yellow": 0.0
+      },
+      "sha256": "6a7dc97ef43d674053a5e923827f62ac80f44b28f87ec0aec379f00bc80c6643"
+    },
+    "bubble-factor-calculator": {
+      "bytes": 8258,
+      "file": "tool-bubble-factor-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00018,
+        "green_yellow": 0.0
+      },
+      "sha256": "7716771ef515c64e778013d7544bb45c3d228bf935b0a697ba95299370eb2a94"
+    },
+    "chop-calculator": {
+      "bytes": 8496,
+      "file": "tool-chop-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 6e-05,
+        "green_yellow": 0.0
+      },
+      "sha256": "71f2b8de12fd085435ddceee1c81b6ef0b656a19e20026211624c0188e329230"
+    },
+    "embeds": {
+      "bytes": 6346,
+      "file": "tool-embeds-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "928480ae6ed6557907cf5199110f3fcec7e593d3b9e644c525c232901af99e8e"
+    },
+    "format-quiz": {
+      "bytes": 4884,
+      "file": "tool-format-quiz-seal.webp",
+      "palette": {
+        "baby_blue": 0.00027,
+        "green_yellow": 0.0
+      },
+      "sha256": "6f5ccc03da07681f683636171e453b4ae8047be165a00159214f55079e0113e1"
+    },
+    "heads-up-push-fold-calculator": {
+      "bytes": 5072,
+      "file": "tool-heads-up-push-fold-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "9737f79969cb544ac6637756470b6011e46428bfba6d101b080e9c04ddb46eca"
+    },
+    "home-game-kit": {
+      "bytes": 9738,
+      "file": "tool-home-game-kit-seal.webp",
+      "palette": {
+        "baby_blue": 0.00296,
+        "green_yellow": 0.0
+      },
+      "sha256": "2ff7b36f0ac280c47fb5a43da20a677bdcb2b69c16218beb46d10990167e5b8f"
+    },
+    "iso-calculator": {
+      "bytes": 6452,
+      "file": "tool-iso-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00276,
+        "green_yellow": 0.0
+      },
+      "sha256": "64ce27da18fed7a95dde7b83ee10c74af7f0fe10e028eb51e87351350d2feaf3"
+    },
+    "late-reg-calculator": {
+      "bytes": 6026,
+      "file": "tool-late-reg-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00495,
+        "green_yellow": 0.0
+      },
+      "sha256": "41d2f24252df97f712507194bf8734c7b99e787b383577002f834717c1334b1e"
+    },
+    "m-ratio-calculator": {
+      "bytes": 9032,
+      "file": "tool-m-ratio-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00436,
+        "green_yellow": 0.0
+      },
+      "sha256": "1af947bff11c706bf195b364e45d9551eb136853eb088258a844b3ed5d6a7393"
+    },
+    "mixed-game-placards": {
+      "bytes": 5312,
+      "file": "tool-mixed-game-placards-seal.webp",
+      "palette": {
+        "baby_blue": 0.00554,
+        "green_yellow": 0.0
+      },
+      "sha256": "0923edadada3d6b264ecacac8c05c40fdd59ab720405ec6ae3758e1ec6e06a36"
+    },
+    "mtt-grind-planner": {
+      "bytes": 6746,
+      "file": "tool-mtt-grind-planner-seal.webp",
+      "palette": {
+        "baby_blue": 0.00898,
+        "green_yellow": 0.0
+      },
+      "sha256": "debe4840fa9af9e55a04b862fed845277b833b9a943281c0bf70d386ab357c90"
+    },
+    "multiway-all-in-calculator": {
+      "bytes": 5300,
+      "file": "tool-multiway-all-in-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00347,
+        "green_yellow": 0.0
+      },
+      "sha256": "81723450d922ccc5fe319e5a87fd5363495c4f60943a36ad1cea26eb64e6defe"
+    },
+    "mystery-bounty-tracker": {
+      "bytes": 6820,
+      "file": "tool-mystery-bounty-tracker-seal.webp",
+      "palette": {
+        "baby_blue": 0.00329,
+        "green_yellow": 0.0
+      },
+      "sha256": "25563d5f49a0a0fb7d6d16467227068192355624c1f4940c736541f822c5a678"
+    },
+    "outs-calculator": {
+      "bytes": 7566,
+      "file": "tool-outs-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00172,
+        "green_yellow": 0.0
+      },
+      "sha256": "7114be9cd5626c46cf275a6a63097ef60c64189eae8b2b36aa69478dacc608f2"
+    },
+    "payout-calculator": {
+      "bytes": 4620,
+      "file": "tool-payout-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00406,
+        "green_yellow": 0.0
+      },
+      "sha256": "64507cdfbbb408f4d7cedd81ed4f04db66a8db334ed48100567564092eedd002"
+    },
+    "plo-bet-calculator": {
+      "bytes": 3780,
+      "file": "tool-plo-bet-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00169,
+        "green_yellow": 0.0
+      },
+      "sha256": "33d3f7e65897d6195bb0a4d7f5486ff764345ee310b199e6a8bd7cd51bf630a5"
+    },
+    "plo-matchup": {
+      "bytes": 5352,
+      "file": "tool-plo-matchup-seal.webp",
+      "palette": {
+        "baby_blue": 0.0008,
+        "green_yellow": 0.0
+      },
+      "sha256": "a2445f275eca8d66d29f152a5edb213616dfbcc31411ef03c4c41c082960f51b"
+    },
+    "plo-outs-calculator": {
+      "bytes": 5878,
+      "file": "tool-plo-outs-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00341,
+        "green_yellow": 0.0
+      },
+      "sha256": "4c79a8caf14893032e0f8f641ac3d53de92c437f8d311660f7174f3aeb791a95"
+    },
+    "poker-iq-test": {
+      "bytes": 9856,
+      "file": "tool-poker-iq-test-seal.webp",
+      "palette": {
+        "baby_blue": 0.00498,
+        "green_yellow": 0.0
+      },
+      "sha256": "2f75c23cd3def6346e74146733af1ac07cdc2a8640423c3593f66cb49464b72c"
+    },
+    "poker-winrate-calculator": {
+      "bytes": 5270,
+      "file": "tool-poker-winrate-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00459,
+        "green_yellow": 0.0
+      },
+      "sha256": "099145721eb1014bd2809dc67805fba3539a22d9e110c5724b1e404c06e2ebac"
+    },
+    "pot-odds-calculator": {
+      "bytes": 3916,
+      "file": "tool-pot-odds-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "25fbc072367aeddfdcf0633c9d1fec5db1b26110b3a2f5ddb1c91df9f9a823ec"
+    },
+    "promo-ev-calculator": {
+      "bytes": 8784,
+      "file": "tool-promo-ev-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0032,
+        "green_yellow": 0.0
+      },
+      "sha256": "d0d06cc3e709e01f2350d28ed9c67508742739017a3d980ab659fe3ac8622791"
+    },
+    "push-fold-calculator": {
+      "bytes": 5614,
+      "file": "tool-push-fold-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00012,
+        "green_yellow": 0.0
+      },
+      "sha256": "b4a017a191d6e68e3850f548e97bf06cbd2f4a1d0394a6d8fcf49c2743af1636"
+    },
+    "push-fold-spot": {
+      "bytes": 7874,
+      "file": "tool-push-fold-spot-seal.webp",
+      "palette": {
+        "baby_blue": 0.00154,
+        "green_yellow": 0.0
+      },
+      "sha256": "f93ffcdcb525c267916663bdcb4f501da0787d4cae28b832b6deab00560ddfea"
+    },
+    "satellite-calculator": {
+      "bytes": 6522,
+      "file": "tool-satellite-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00136,
+        "green_yellow": 0.0
+      },
+      "sha256": "a329b600711b83d5a19ee157082d16c1af1fba2ee98fa5a70c84aa88efa67211"
+    },
+    "session-planner": {
+      "bytes": 8362,
+      "file": "tool-session-planner-seal.webp",
+      "palette": {
+        "baby_blue": 0.00572,
+        "green_yellow": 0.0
+      },
+      "sha256": "ed674632fe53ac5ed8950538bf2ea0ab2c1ff4cd99fbd113cdc7ae4329efce34"
+    },
+    "shot-clock": {
+      "bytes": 8298,
+      "file": "tool-shot-clock-seal.webp",
+      "palette": {
+        "baby_blue": 0.00361,
+        "green_yellow": 0.0
+      },
+      "sha256": "db6134a38960dcb170f517c139bc5dba896f4db62b5dc7e9ecafe0a057147a66"
+    },
+    "shot-taking-calculator": {
+      "bytes": 8282,
+      "file": "tool-shot-taking-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "f14887883421c21700250be5da0836a3eed95422e07042c209efb401ce38e205"
+    },
+    "side-pot-calculator": {
+      "bytes": 4890,
+      "file": "tool-side-pot-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0008,
+        "green_yellow": 0.0
+      },
+      "sha256": "d8babdab34fe632e91c8cdca458748f8ca8f251a287da753a44a69b2b8ea77b7"
+    },
+    "straddle-calculator": {
+      "bytes": 8140,
+      "file": "tool-straddle-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00439,
+        "green_yellow": 0.0
+      },
+      "sha256": "801a0900d4ef4c8844568c0bc2a039a8211b2d221affb083fedc2395c458379f"
+    },
+    "table-selection-calculator": {
+      "bytes": 10514,
+      "file": "tool-table-selection-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00439,
+        "green_yellow": 0.0
+      },
+      "sha256": "80814c21e728907ce5dfdaf99801b4a89ceaa87c86d0904af4d1e623ff7a976b"
+    },
+    "tools": {
+      "bytes": 7766,
+      "file": "tool-tools-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "4e121a8b3b409a0dcb37d66bfb2bd9260d83e7e8be51ebd173e399ee4c6dc27a"
+    },
+    "variance-calculator": {
+      "bytes": 6058,
+      "file": "tool-variance-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00204,
+        "green_yellow": 0.0
+      },
+      "sha256": "2393b9b49766e78c22b61c005ee1537ee7fb6bdcedf9af5d7f26284db84eb83c"
+    },
+    "who-wins-calculator": {
+      "bytes": 7254,
+      "file": "tool-who-wins-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.0,
+        "green_yellow": 0.0
+      },
+      "sha256": "50983b4468fe230ac5d2754a1e04fc36c670a8a91ff723cafc931e1add2faf5b"
+    },
+    "winrate-confidence-calculator": {
+      "bytes": 6294,
+      "file": "tool-winrate-confidence-calculator-seal.webp",
+      "palette": {
+        "baby_blue": 0.00415,
+        "green_yellow": 0.0
+      },
+      "sha256": "a2cc2b21220725b6f251cbf28478f326dd4be4f748cc826a852aed83bcb035a9"
+    }
+  }
+}

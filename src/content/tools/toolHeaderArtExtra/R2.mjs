@@ -14,8 +14,8 @@ const entry = (art, fit, shortTitle) => Object.freeze({ art, fit, shortTitle });
 export default {
   // Two hands compared head to head: the hand-comparison art is its subject.
   'odds-matchup': entry('training-hand-comparison', 'specific', 'Hand Vs Hand Odds'),
-  // Short-stack tournament spot: the same stand-in as the push/fold calculator.
-  'push-fold-spot': entry('training-category-mtt', 'stand-in', 'Push Fold Spot'),
-  // Omaha hand against hand: nearest pair is the multiway postflop scene.
-  'plo-matchup': entry('training-multiway-postflop', 'stand-in', 'PLO Matchup'),
+  // Short-stack tournament spot: one seat marked on an empty table.
+  'push-fold-spot': entry('tool-push-fold-spot', 'specific', 'Push Fold Spot'),
+  // Omaha hand against hand: four cards facing four cards.
+  'plo-matchup': entry('tool-plo-matchup', 'specific', 'PLO Matchup'),
 };

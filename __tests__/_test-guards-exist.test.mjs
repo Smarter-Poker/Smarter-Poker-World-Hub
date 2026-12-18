@@ -1150,6 +1150,7 @@ import './tool-pages-smarterdesign-rollout-R4.law.test.mjs';
 import './tool-pages-smarterdesign-rollout-R5.law.test.mjs';
 import './embed-mode-has-one-reader.law.test.mjs';
 import './tool-pages-smarterdesign-everywhere.law.test.mjs';
+import './tool-header-art-is-its-own.law.test.mjs';
 import './tool-pages-smarterdesign-rollout-R1.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
