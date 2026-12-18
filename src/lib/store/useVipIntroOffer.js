@@ -122,8 +122,8 @@ export function useVipIntroOffer(accountId, { enabled = true } = {}) {
   const current = state.accountId === accountId;
   const eligible = current ? state.eligible : null;
   const reason = current && eligible === false ? state.reason : null;
-  /* The phone verification welcome offer for this account (free VIP month +
-     welcome diamonds). Only an explicit server `eligible: true` counts. */
+  /* The phone verification offer for this account (500 Diamonds, never VIP,
+     since 2026-12-17). Only an explicit server `eligible: true` counts. */
   const phoneOffer = current ? state.phoneOffer : NO_PHONE_OFFER;
   const menuOffer = current ? state.menuOffer : null;
   const checkoutOpensAt = current ? state.checkoutOpensAt : null;

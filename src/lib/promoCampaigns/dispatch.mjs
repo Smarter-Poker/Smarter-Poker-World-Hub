@@ -54,12 +54,12 @@ export const DEFAULT_SITE_URL = 'https://smarter.poker';
 export const DEFAULT_POSTAL_ADDRESS = 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453';
 
 export const DEFAULT_PROMO_DRAFT = {
-    subject: 'Get A Free VIP Month On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
-    headline: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
-    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 1 month of VIP free, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
-    ctaLabel: 'Claim Your Free VIP Month',
+    subject: 'Get 500 Free Diamonds On Smarter.Poker, Or $1 VIP With 500 Diamonds + 25 Chips',
+    headline: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+    body: 'Train with GTO poker tools, discover live poker games near you, and take a seat in Club Arena on Smarter.Poker.\n\nCreate your free account through this exclusive promotion and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Club Code 25450), once per account with a verified phone.',
+    ctaLabel: 'Claim Your 500 Free Diamonds',
     ctaUrl: 'https://smarter.poker/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450',
-    smsBody: 'Smarter.Poker: Free VIP month on phone verify, or $1 VIP with 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: 500 free Diamonds on phone verify, or $1 VIP: 500 Diamonds + 25 Chips (Kings Club 25450): https://smarter.poker/go/promo Reply STOP to opt out.',
     postalAddress: DEFAULT_POSTAL_ADDRESS,
     channels: 'both',
     scope: 'non_accounts',

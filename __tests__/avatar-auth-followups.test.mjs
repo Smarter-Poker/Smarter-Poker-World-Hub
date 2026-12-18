@@ -137,7 +137,7 @@ test('explicit refresh completion cannot cross A to B to A identity generations'
     assert.equal(h.value.user.user_metadata.stale, undefined);
   } finally { h.close(); }
 });
-test('bounded profile initialization preserves POST payload and earned welcome behavior', async () => {
+test('bounded profile initialization preserves POST payload and never opens the 30-Day VIP Card popup', async () => {
   const h = harness();
   try {
     await h.event('INITIAL_SESSION', A);
@@ -145,7 +145,10 @@ test('bounded profile initialization preserves POST payload and earned welcome b
     assert.equal(request.options.method, 'POST');
     assert.equal(JSON.parse(request.options.body).user_id, A.id);
     await h.reply(index(h, 'ensure-profile'), { created: true, welcomePackage: { granted: true, diamonds: 500 } });
-    assert.equal(h.value.showWelcomeModal, true);
+    // Until 2026-12-17 a granted package opened the welcome popup, whose art is a
+    // free 30-Day VIP Card. VIP is only ever bought (Dan: "$1 VIP ONLY COVERS
+    // EVERYTHING"), so it stays closed whatever ensure-profile reports.
+    assert.equal(h.value.showWelcomeModal, false);
     await h.reply(index(h, 'check-status'), { isVip: false });
     assert.deepEqual(h.proofs, [{ id: A.id, vip: false }]);
   } finally { h.close(); }

@@ -39,6 +39,10 @@ on:
         type: choice
         default: none
         options: [none, rematch, best_of_three, best_of_five, sudden_death, restored_sudden_death, restored_best_of_three, restored_best_of_five, restored_rematch, review_latest]
+      update_world_menu_references:
+        description: Regenerate The World Menu Reference Images (uploads world-menu-references)
+        type: boolean
+        default: false
       expected_revision:
         description: Exact Published Video Library Revision
         type: string
@@ -891,10 +895,32 @@ jobs:
         # while WebKit hydrates the same route can starve screenshot stability on
         # the shared production server, even though both browser contracts pass
         # independently. Keep this cross-browser visual gate deterministic.
-        run: npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
+        #
+        # THE REFERENCES ARE REGENERATED HERE, NEVER BY HAND (2026-12-17). They
+        # were recorded once, on 2026-09-05, and every approved drawer change
+        # after that drifted under the tolerance unseen (and hid the Training
+        # skin leak of 2026-11-27). After an approved drawer change, dispatch
+        # this workflow on the branch with update_world_menu_references: the
+        # run rewrites every reference on this runner, proves the whole
+        # contract against them, and uploads them as the world-menu-references
+        # artifact to commit with the change. Never loosen the tolerance.
+        run: |
+          if [ "$UPDATE_WORLD_MENU_REFERENCES" = "true" ]; then
+            npx playwright test e2e/022-world-menu-visual.spec.ts --project=world-menu-visual --workers=1 --update-snapshots=all
+          fi
+          npx playwright test e2e/022-world-menu-visual.spec.ts e2e/023-world-menu-webkit.spec.ts --project=world-menu-visual --project=world-menu-webkit --workers=1
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          UPDATE_WORLD_MENU_REFERENCES: ${{ github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+
+      - name: Upload regenerated World menu references
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.update_world_menu_references }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-references
+          path: e2e/022-world-menu-visual.spec.ts-snapshots/
+          retention-days: 14
 
       # A drawer that changes on purpose (2026-12-17: the Sign Up For VIP row
       # joined every World drawer and the Training reference went red on main

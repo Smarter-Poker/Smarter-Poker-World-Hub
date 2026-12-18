@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOCATION_KEY, nearbyDiscoverUrl, nearbyOpenSeats, savedLocation } from '../../lib/home-games/openSeatsNearby.mjs';
 import styles from './HomeGameLineup.module.css';
+import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 
 // Nearby games with an open seat, from the public discovery API. Location
 // follows the Home Games directory exactly: a fix that directory saved on this
 // device is reused silently, and the browser is asked only when the player
 // taps Use My Location. Without a location, or when the request fails, this is
 // just a Find More Games link.
-export default function OpenSeatsNearby({ exclude = [] }) {
+// Paused by staff (hg_feature_switches open_seats_nearby): nothing is fetched or shown.
+export default function OpenSeatsNearby(props) {
+  const switches = useHomeFeatureSwitches();
+  return switches.open_seats_nearby ? <OpenSeatsNearbyList {...props} /> : null;
+}
+
+function OpenSeatsNearbyList({ exclude = [] }) {
   const [groups, setGroups] = useState(null);
   const [status, setStatus] = useState('idle');
   const request = useRef(0);

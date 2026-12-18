@@ -1120,13 +1120,17 @@ import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
+import './the-world-menu-references-follow-the-approved-drawer.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
+import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
+import './calculator-surfaces-state-their-method.law.test.mjs';
 import './calculator-audit-C1.law.test.mjs';
+import './board-texture-guides-match-the-analyzer.law.test.mjs';
 import './calculator-audit-A1.law.test.mjs';
 import './calculator-audit-A2.law.test.mjs';
 import './calculator-audit-B2.law.test.mjs';
@@ -1136,7 +1140,17 @@ import './calculator-audit-E1.law.test.mjs';
 import './calculator-audit-E2.law.test.mjs';
 import './calculator-audit-F1.law.test.mjs';
 import './calculator-audit-F2.law.test.mjs';
+import './tax-figures-have-one-source.law.test.mjs';
+import './matchup-prose-numbers-are-computed.law.test.mjs';
 import './tool-pages-state-their-method.law.test.mjs';
+import './tool-pages-smarterdesign-shell.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R2.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R3.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R4.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R5.law.test.mjs';
+import './embed-mode-has-one-reader.law.test.mjs';
+import './tool-pages-smarterdesign-everywhere.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R1.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';
@@ -1266,6 +1280,7 @@ import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
 // 2026-12-17: the live PvP proof plays only as its isolated password-less fixture.
 import './trivia-pvp-proof-uses-an-isolated-player.law.test.mjs';
+import './vip-menu-check-uses-an-isolated-non-member.law.test.mjs';
 import './trivia-pvp-horse-knowledge.law.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-daily-seat-ticket.test.mjs';
@@ -1651,7 +1666,12 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+// 2026-12-17: phone verification pays 500 Diamonds once, never a VIP month; no surface advertises a phone VIP month.
+import './phone-verification-pays-diamonds-not-vip.law.test.mjs';
 import './vip-promo-enhancements.law.test.mjs';
+// 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): VIP is only ever bought; no promotion, promo code,
+// bonus, referral or profile write grants VIP, and no copy advertises free VIP.
+import './vip-is-only-ever-bought.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

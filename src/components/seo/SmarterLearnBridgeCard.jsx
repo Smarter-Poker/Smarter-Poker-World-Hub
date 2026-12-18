@@ -118,11 +118,11 @@ export default function SmarterLearnBridgeCard({
       redirectPath: safePath,
       eyebrow: bridge.primaryTool.eyebrow,
       title: `Save ${bridge.label} & Practice Free`,
-      subtitle: 'Create Your Free Smarter.Poker Account To Save This Study Guide To Cloud, Launch Matched Solvers & Claim A Free VIP Month On Phone Verify.',
+      subtitle: 'Create Your Free Smarter.Poker Account To Save This Study Guide To Cloud, Launch Matched Solvers & Claim A 500 Free Diamonds On Phone Verify.',
       benefits: [
         `Cloud-Synced Study Deck & Saved Notes For ${bridge.label}`,
         'Instant Access To 50 Free Poker Calculators & 13x13 GTO Matrices',
-        '107 Interactive GTO Training Games + Free 30-Day VIP On Phone Verify',
+        '107 Interactive GTO Training Games + 500 Free Diamonds On Phone Verify',
       ],
     });
   };

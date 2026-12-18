@@ -1,0 +1,158 @@
+/* #SMARTERDESIGN parts for the postflop and live cash tool pages (rollout
+   batch R5): side pot, board texture, straddle, multiway all-in, SPR, rake,
+   iso, 3-bet, multi-street EV, bluff catching and geometric bet sizing.
+   Everything else on those pages is the shell's .sd-* vocabulary
+   (ToolPageShell.module.css, styles/tools-smarterdesign.css); these are the
+   few controls the pilot pages did not have: input cards (one per player or
+   flop card), a console checkbox, suit inks, a copy-link state and the
+   hand-grid frequency scale. Local classes only, shipped with these pages.
+   Rims: chrome-stat (cards), chrome-row (checkbox). Inks: white, silver, ice;
+   green and red only where the number is a real gain or loss, and the four
+   suit inks of the four-colour deck.
+   Law: __tests__/tool-pages-smarterdesign-rollout-R5.law.test.mjs */
+
+/* Input cards: one steel sub-panel per player, flop card or seat. */
+.cards {
+  display: grid;
+  /* 300px keeps a rank and a suit picker side by side with their full
+     labels ("Diamonds" plus its symbol) inside one card. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.card {
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+}
+.card > * { margin: 0; }
+.cardAccent > * { max-width: 560px; }
+.cardAccent {
+  /* The shared setting (dead money, scenario) gets its own full row. */
+  grid-column: 1 / -1;
+  background:
+    radial-gradient(120% 90% at 50% -20%, #12406f 0%, transparent 65%),
+    linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.cardTitle {
+  color: #86daff;
+  font: 700 0.95rem/1.2 var(--sd-type, sans-serif);
+  letter-spacing: 0.01em;
+}
+.cardRemove {
+  flex: 0 0 auto;
+  font-size: 0.84rem;
+  padding-inline: 12px;
+}
+.pair {
+  display: grid;
+  /* The suit picker carries the longer label ("Diamonds" plus its symbol). */
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 8px;
+}
+
+/* Console checkbox: a 44px row, the box drawn on the chrome-row rim. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #bdd0e2;
+  font: 600 0.86rem/1.3 var(--font-inter, Inter), sans-serif;
+  cursor: pointer;
+}
+.check input[type='checkbox'] {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  /* The site-wide phone rule gives every input min-height 44px; here the
+     whole 44px label row is the touch target, so the box stays square. */
+  min-height: 0;
+  margin: 0;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: linear-gradient(180deg, #02070d, #0a1a2b);
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.check input[type='checkbox']:checked {
+  background: linear-gradient(180deg, #1981ec, #0c55c0 40%, #07377e);
+}
+.check input[type='checkbox']:checked::after {
+  content: '\2713';
+  color: #fff;
+  font: 800 0.86rem/1 var(--font-inter, Inter), sans-serif;
+}
+.check input[type='checkbox']:focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }
+
+/* Four-colour deck suit inks on the suit pickers and the card titles. */
+.suitS { color: #86daff; }
+.suitH { color: #ff8a93; }
+.suitD { color: #6fb6ff; }
+.suitC { color: #4dc660; }
+.pair select.suitS { color: #86daff; }
+.pair select.suitH { color: #ff8a93; }
+.pair select.suitD { color: #6fb6ff; }
+.pair select.suitC { color: #4dc660; }
+
+/* Shareable scenario link: the done state carries a check mark as well as
+   the green ink, so it never relies on colour alone. */
+.copied::before { content: '\2713'; margin-right: 6px; color: #4dc660; }
+
+/* A small console sub-heading above a preset row. */
+.subhead {
+  margin: 0;
+  color: #bdd0e2;
+  font: 700 0.9rem/1.2 var(--sd-type, sans-serif);
+  letter-spacing: 0.02em;
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 8px;
+}
+.presets > button { font-size: 0.88rem; }
+
+/* The search shortcut that sat beside the old breadcrumb, now a console row
+   inside the intro panel. */
+.searchRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.searchRow > a { display: inline-flex; align-items: center; justify-content: center; font-size: 0.88rem; padding-inline: 14px; }
+
+/* A guidance or callout block that reads as words, inside a metric tile. */
+.callout { display: block; color: #bdd0e2; font-size: 0.9rem; line-height: 1.55; }
+.calloutTitle { display: block; margin-bottom: 4px; color: #86daff; font: 700 0.95rem/1.25 var(--sd-type, sans-serif); }
+
+/* Real gains and losses (EV sign) only. */
+.gain { color: #4dc660 !important; }
+.loss { color: #ff8a93 !important; }
+
+/* Hand grid with frequency steps: none, part, most, all. The pilot's
+   .sd-hand-cell.is-active is the full cobalt; these are the two lighter
+   cobalt steps for mixed frequencies, each named in the legend. */
+.mixLow { border-color: #2a5d93 !important; background: linear-gradient(180deg, #10315a, #0a2242) !important; color: #cfe6ff !important; }
+.mixHigh { border-color: #3d84d6 !important; background: linear-gradient(180deg, #1457a8, #0b3c7c) !important; color: #fff !important; }
+.legendLow { border-color: #2a5d93 !important; background: #10315a !important; }
+.legendHigh { border-color: #3d84d6 !important; background: #1457a8 !important; }
+
+/* A short worked progression (bet, into pot) inside a metric tile. */
+.steps { margin: 0; padding-left: 18px; color: #bdd0e2; font-size: 0.88rem; line-height: 1.75; font-variant-numeric: tabular-nums; }
+.steps strong { color: #f2f7ff; }
+
+/* A placeholder reads as a hint, never as an entered value. */
+.fields input::placeholder { color: #9fbacc; opacity: 0.7; font-weight: 500; }

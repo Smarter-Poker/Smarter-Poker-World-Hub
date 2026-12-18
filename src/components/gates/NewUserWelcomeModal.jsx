@@ -12,6 +12,12 @@
  * overlays positioned with percentage-based coordinates so they stay
  * aligned on every screen size.
  * ═══════════════════════════════════════════════════════════════════════
+ * December 17, 2026 — NEVER OPENED. The art announces a free 30-Day VIP Card
+ * and VIP is only ever bought (Dan: "$1 VIP ONLY COVERS EVERYTHING").
+ * AvatarContext no longer sets showWelcomeModal, so this stays closed; the
+ * component remains only because its mounts are shared with the World Hub.
+ * Do not reopen it on this art (__tests__/vip-is-only-ever-bought.law.test.mjs).
+ * ═══════════════════════════════════════════════════════════════════════
  */
 
 import { useState, useEffect } from 'react';
@@ -65,7 +71,7 @@ export default function NewUserWelcomeModal({ isOpen, onClose, userName }) {
                     {/* The official Welcome To Smarter.Poker image */}
                     <img
                         src="/images/welcome-popup.jpg"
-                        alt="Welcome To Smarter.Poker - 30-Day VIP Card"
+                        alt="Welcome To Smarter.Poker"
                         style={s.heroImage}
                         draggable={false}
                     />
@@ -86,7 +92,7 @@ export default function NewUserWelcomeModal({ isOpen, onClose, userName }) {
                         className="welcome-hotspot"
                         onClick={handleVIP}
                         style={{ ...s.hotspot, ...s.vipHotspot }}
-                        aria-label="View Your 30-Day VIP Card"
+                        aria-label="View VIP Membership"
                         title="Go to VIP Card"
                     />
 

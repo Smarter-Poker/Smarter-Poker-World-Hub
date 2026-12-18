@@ -7,6 +7,8 @@ import SEOHead, { schemas } from '../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { DEAD_TOOL_REPLACEMENTS } from '../../src/lib/seo/backlinkCatalog.mjs';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta';
@@ -1484,6 +1486,9 @@ function WebmasterEmbedPortal() {
     },
   ];
 
+  const embedsLead =
+    'Add Interactive, Responsive Poker Calculators And GTO Charts To Your Website, Poker Forum, Or Strategy Blog. All Widgets Are Completely Free To Use With Canonical Attribution.';
+
   return (
     <>
       <SEOHead
@@ -1495,1182 +1500,604 @@ function WebmasterEmbedPortal() {
         markdownUrl="https://smarter.poker/tools/embeds.md"
       />
 
-      <div style={{ minHeight: '100vh', background: '#0a0a14', color: '#fff', paddingBottom: '60px' }}>
-        <UniversalHeader pageDepth={1} />
+      <UniversalHeader pageDepth={1} />
 
-        <main style={{ maxWidth: '1000px', margin: '0 auto', padding: '40px 20px' }}>
-          <header style={{ textAlign: 'center', marginBottom: '48px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 14px', borderRadius: '0px', background: 'rgba(78, 156, 255, 0.1)', border: '1px solid rgba(78, 156, 255, 0.25)', color: '#60a5fa', fontSize: '0.85rem', fontWeight: 600, marginBottom: '16px' }}>
-              <Code size={14} /> Webmaster Distribution Portal
-            </div>
-            <h1 style={{ fontSize: '2.4rem', fontWeight: 800, margin: '0 0 16px 0', letterSpacing: '-0.02em' }}>
-              Free Embeddable Poker Tools For Webmasters
-            </h1>
-            <p style={{ fontSize: '1.1rem', color: 'rgba(255, 255, 255, 0.75)', maxWidth: '720px', margin: '0 auto', lineHeight: 1.6 }}>
-              Add Interactive, Responsive Poker Calculators And GTO Charts To Your Website, Poker Forum, Or Strategy Blog. All Widgets Are Completely Free To Use With Canonical Attribution.
+      <ToolPageShell
+        slug="embeds"
+        crumb="Free Poker Widgets & Embeds"
+        heading="Free Embeddable Poker Tools For Webmasters"
+        helpAnswer={embedsLead}
+        faqs={EMBEDS_FAQS}
+        intro={(
+          <>
+            <p className={r1.eyebrow + ' ' + r1.withIcon}>
+              <Code size={16} aria-hidden="true" /> Webmaster Distribution Portal
             </p>
-          </header>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', marginBottom: '40px' }}>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '0px', padding: '24px' }}>
-              <Zap size={24} style={{ color: '#38bdf8', marginBottom: '12px' }} />
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 8px 0' }}>Zero Configuration Required</h3>
-              <p style={{ margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
-                Copy The HTML Snippet Directly Into Your WordPress Post, Ghost Blog, Or Custom CMS. Works Seamlessly Without External Script Dependencies.
+            <p className="sd-tool-lead">{embedsLead}</p>
+            <div className={r1.featureGrid}>
+              <div className={r1.feature}>
+                <Zap size={22} aria-hidden="true" className={r1.featureIcon} />
+                <h3 className={r1.featureTitle}>Zero Configuration Required</h3>
+                <p className={r1.featureText}>
+                  Copy The HTML Snippet Directly Into Your WordPress Post, Ghost Blog, Or Custom CMS. Works Seamlessly Without External Script Dependencies.
+                </p>
+              </div>
+              <div className={r1.feature}>
+                <ShieldCheck size={22} aria-hidden="true" className={r1.featureIcon} />
+                <h3 className={r1.featureTitle}>{'Mobile-Optimized & Responsive'}</h3>
+                <p className={r1.featureText}>
+                  Each Calculator Dynamically Adapts To Desktop, Tablet, And Smartphone Screens With Lightning-Fast Sub-50ms Touch Response Times.
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      >
+        {/* Featured 1-Click Embeddable Poker Widget Builder */}
+        <section
+          aria-labelledby="featured-widget-builder-heading"
+          data-testid="featured-embed-widget-builder"
+          className="sd-panel sd-tool-panel"
+        >
+          <div className="sd-tool-panel-head">
+            <div className={r1.headCopy}>
+              <p className={r1.eyebrow}>
+                1-Click Webmaster Embed Builder
               </p>
-            </div>
-            <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '0px', padding: '24px' }}>
-              <ShieldCheck size={24} style={{ color: '#34d399', marginBottom: '12px' }} />
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 8px 0' }}>Mobile-Optimized & Responsive</h3>
-              <p style={{ margin: 0, fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.5 }}>
-                Each Calculator Dynamically Adapts To Desktop, Tablet, And Smartphone Screens With Lightning-Fast Sub-50ms Touch Response Times.
-              </p>
-            </div>
-          </div>
-
-          {/* Featured 1-Click Embeddable Poker Widget Builder */}
-          <section
-            aria-labelledby="featured-widget-builder-heading"
-            data-testid="featured-embed-widget-builder"
-            style={{
-              background: '#0b1120',
-              border: '1px solid #1e3a5f',
-              borderRadius: '0px',
-              padding: '24px',
-              marginBottom: '40px',
-              boxSizing: 'border-box',
-              maxWidth: '100%',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-              <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '4px' }}>
-                  1-Click Webmaster Embed Builder
-                </div>
-                <h2 id="featured-widget-builder-heading" style={{ fontSize: '1.45rem', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
-                  Featured 1-Click Widget Builder
-                </h2>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }} role="group" aria-label="Select Embed Height">
-                {[560, 680, 800].map((px) => (
-                  <button
-                    key={px}
-                    type="button"
-                    onClick={() => setFeaturedHeight(px)}
-                    style={{
-                      minHeight: '44px',
-                      padding: '8px 12px',
-                      borderRadius: '0px',
-                      border: featuredHeight === px ? '1px solid #38bdf8' : '1px solid #1e3a5f',
-                      background: featuredHeight === px ? 'rgba(56, 189, 248, 0.18)' : '#07101f',
-                      color: featuredHeight === px ? '#86daff' : '#cbd5e1',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {`${px}px Height`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <p style={{ margin: '0 0 18px 0', fontSize: '0.94rem', color: '#cbd5e1', lineHeight: 1.55 }}>
-              Pick One Of Our Top Three Embeddable Poker Widgets Below And Copy The Attribution-Ready Responsive HTML Iframe Snippet In One Click.
-            </p>
-
-            <div id="poker-room-schedule-badge" style={{ marginBottom: '20px' }}>
-              <SmarterScheduleEmbedBox
-                embedUrl={roomScheduleEmbedUrl}
-                label={
-                  venueParam
-                    ? `Verified Live Schedule Widget For Venue #${venueParam}`
-                    : 'Verified Live Poker Room Schedule Widget (For Casinos & Card Rooms)'
-                }
-                iframeTitle="Verified Live Schedule On Smarter.Poker"
-                description="Paste This Zero-Cookie Iframe On Any Poker Room Website Or Home-Game Page To Display Live Verified Schedules Automatically. Append ?venue=ID To Preview Your Exact Room."
-              />
-            </div>
-
-            <SmarterScheduleAlertBar
-              variant="tool"
-              label="Free Poker Widgets & Embeds"
-              redirectPath="/tools/embeds"
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '18px' }}>
-              {FEATURED_EMBED_WIDGETS.map((item) => {
-                const isSelected = activeFeaturedWidget.widgetSlug === item.widgetSlug;
-                return (
-                  <button
-                    key={item.widgetSlug}
-                    type="button"
-                    onClick={() => {
-                      setFeaturedSlug(item.widgetSlug);
-                      setFeaturedHeight(item.height);
-                      setCopiedId(null);
-                    }}
-                    aria-pressed={isSelected}
-                    style={{
-                      textAlign: 'left',
-                      minHeight: '44px',
-                      padding: '14px',
-                      borderRadius: '0px',
-                      border: isSelected ? '1px solid #38bdf8' : '1px solid #1e3a5f',
-                      background: isSelected ? 'rgba(37, 99, 235, 0.2)' : '#07101f',
-                      color: '#f8fafc',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: isSelected ? '#86daff' : '#f8fafc' }}>
-                      {item.title}
-                    </span>
-                    <span style={{ fontSize: '0.8rem', color: '#94a3b8', lineHeight: 1.4 }}>
-                      {item.tagline}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <textarea
-              readOnly
-              value={featuredSnippet}
-              aria-label={`Copy-Ready HTML Embed Snippet For ${activeFeaturedWidget.title}`}
-              style={{
-                width: '100%',
-                minHeight: '108px',
-                background: '#050a14',
-                border: '1px solid #1e3a5f',
-                borderRadius: '0px',
-                padding: '12px',
-                color: '#86daff',
-                fontFamily: 'monospace',
-                fontSize: '0.82rem',
-                lineHeight: 1.5,
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                marginBottom: '12px',
-              }}
-            />
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <button
-                type="button"
-                data-testid="copy-embed-snippet-btn"
-                onClick={handleCopyFeaturedSnippet}
-                style={{
-                  minHeight: '44px',
-                  padding: '10px 18px',
-                  borderRadius: '0px',
-                  border: featuredCopied ? '1px solid #10b981' : '1px solid #38bdf8',
-                  background: featuredCopied ? '#059669' : '#2563eb',
-                  color: '#ffffff',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                }}
-              >
-                {featuredCopied ? (
-                  <>
-                    <Check size={15} /> Copied HTML Embed Code!
-                  </>
-                ) : (
-                  <>
-                    <Copy size={15} /> Copy HTML Embed Code
-                  </>
-                )}
-              </button>
-              <Link
-                href={`/tools/${activeFeaturedWidget.widgetSlug}`}
-                style={{
-                  minHeight: '44px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.86rem',
-                  fontWeight: 600,
-                  color: '#38bdf8',
-                  textDecoration: 'none',
-                }}
-              >
-                Preview Full Tool Page <ExternalLink size={14} />
-              </Link>
-            </div>
-          </section>
-
-          <section aria-labelledby="available-widgets-heading">
-            <h2 id="available-widgets-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '16px' }}>
-              Available Embeddable Widgets
-            </h2>
-
-            {/* Partner Attribution & Multi-Format Configuration Bar */}
-            <div
-              style={{
-                background: 'rgba(56, 189, 248, 0.04)',
-                border: '1px solid rgba(56, 189, 248, 0.22)',
-                borderRadius: '0px',
-                padding: '20px',
-                marginBottom: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-              }}
-            >
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ flex: '1 1 260px' }}>
-                  <label
-                    htmlFor="partner-domain-input"
-                    style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#38bdf8', marginBottom: '6px' }}
-                  >
-                    Optional Partner Domain For Referral Attribution (UTM Source)
-                  </label>
-                  <input
-                    id="partner-domain-input"
-                    type="text"
-                    value={partnerDomain}
-                    onChange={(e) => setPartnerDomain(e.target.value)}
-                    placeholder="Enter Your Domain Or Club Name"
-                    style={{
-                      width: '100%',
-                      padding: '9px 12px',
-                      borderRadius: '0px',
-                      background: '#06060c',
-                      border: '1px solid rgba(255, 255, 255, 0.16)',
-                      color: '#f8fafc',
-                      fontSize: '0.88rem',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>
-                    Embed Snippet Format
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {[
-                      { id: 'iframe', label: 'HTML5 Iframe' },
-                      { id: 'sdk', label: '1-Line JS SDK' },
-                      { id: 'react', label: 'React / Next.js' },
-                      { id: 'oembed', label: 'OEmbed 1.0 URL' },
-                      { id: 'markdown', label: 'Markdown / Substack' },
-                      { id: 'bbcode', label: 'Forum BBCode' },
-                    ].map((fmt) => (
-                      <button
-                        key={fmt.id}
-                        type="button"
-                        onClick={() => setEmbedFormat(fmt.id)}
-                        style={{
-                          padding: '7px 12px',
-                          borderRadius: '0px',
-                          border: embedFormat === fmt.id ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.12)',
-                          background: embedFormat === fmt.id ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.03)',
-                          color: embedFormat === fmt.id ? '#38bdf8' : '#cbd5e1',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {fmt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {[
-                  { id: 'all', label: `All Widgets (${WIDGETS.length})` },
-                  { id: 'equity', label: `Equity & Preflop (${WIDGETS.filter((w) => (WIDGET_CATEGORY_MAP[w.id] || 'equity') === 'equity').length})` },
-                  { id: 'tournament', label: `Tournament & ICM (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'tournament').length})` },
-                  { id: 'cash', label: `Cash Game & Rake (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'cash').length})` },
-                  { id: 'bankroll', label: `Bankroll, Tax & Home Game (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'bankroll').length})` },
-                ].map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '0px',
-                      border: selectedCategory === cat.id ? '1px solid #60a5fa' : '1px solid rgba(255, 255, 255, 0.1)',
-                      background: selectedCategory === cat.id ? 'rgba(96, 165, 250, 0.16)' : 'transparent',
-                      color: selectedCategory === cat.id ? '#93c5fd' : '#94a3b8',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-              {visibleWidgets.map((widget) => {
-                const code = getEmbedCode(widget);
-                const isCopied = copiedId === widget.id;
-
-                return (
-                  <article
-                    key={widget.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '0px',
-                      padding: '28px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-                      <h3 style={{ fontSize: '1.35rem', fontWeight: 700, margin: 0 }}>{widget.title}</h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewWidgetId(previewWidgetId === widget.id ? null : widget.id)}
-                          style={{
-                            padding: '5px 11px',
-                            borderRadius: '0px',
-                            border: '1px solid rgba(56, 189, 248, 0.35)',
-                            background: previewWidgetId === widget.id ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.08)',
-                            color: '#7dd3fc',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {previewWidgetId === widget.id ? 'Hide Inline Preview' : 'Test Inline Preview'}
-                        </button>
-                        <Link
-                          href={widget.landerUrl}
-                          target="_blank"
-                          rel="noopener"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', color: '#60a5fa', textDecoration: 'none' }}
-                        >
-                          Open Full Tool <ExternalLink size={14} />
-                        </Link>
-                      </div>
-                    </div>
-
-                    <p style={{ fontSize: '0.95rem', color: 'rgba(255, 255, 255, 0.75)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
-                      {widget.description}
-                    </p>
-
-                    {previewWidgetId === widget.id && (
-                      <div style={{ marginBottom: '16px', borderRadius: '0px', overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.28)', background: '#050811' }}>
-                        <iframe
-                          src={widget.embedUrl}
-                          width="100%"
-                          height={widget.height}
-                          style={{ border: 0, display: 'block', maxWidth: '100%' }}
-                          loading="lazy"
-                          title={`Live Preview: ${widget.title}`}
-                        />
-                      </div>
-                    )}
-
-                    <div style={{ position: 'relative' }}>
-                      <textarea
-                        readOnly
-                        value={code}
-                        aria-label={`HTML Embed Code for ${widget.title}`}
-                        style={{
-                          width: '100%',
-                          height: '90px',
-                          background: '#06060c',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '0px',
-                          padding: '12px',
-                          color: '#86daff',
-                          fontFamily: 'monospace',
-                          fontSize: '0.85rem',
-                          resize: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(widget)}
-                        style={{
-                          position: 'absolute',
-                          top: '10px',
-                          right: '10px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: isCopied ? '#059669' : '#2563eb',
-                          color: '#fff',
-                          border: 0,
-                          borderRadius: '0px',
-                          padding: '6px 12px',
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check size={14} /> Copied!
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={14} /> Copy Embed Code
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          <div style={{ marginTop: '36px' }}>
-            <SmarterAccountUnlockGate
-              variant="calculator-pro"
-              context="tools-embeds"
-              redirectPath="/tools/embeds"
-            />
-          </div>
-
-          {/* Verified Partner & Venue SVG Backlink Badges */}
-          <section aria-labelledby="partner-badges-heading" style={{ marginTop: '48px' }}>
-            <h2 id="partner-badges-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '12px' }}>
-              Verified Partner, Venue & Media Attribution Badges
-            </h2>
-            <p style={{ fontSize: '0.96rem', color: 'rgba(255, 255, 255, 0.72)', lineHeight: 1.6, marginBottom: '24px' }}>
-              Card Rooms, Club Operators, Strategy Bloggers, And Journalists Can Embed These Lightweight Dynamic SVG Badges On Their Websites, Footers, Or GitHub Readmes With Direct Canonical Attribution.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {partnerBadges.map((badge) => {
-                const badgeSnippet = `<a href="${badge.targetUrl}" target="_blank" rel="noopener" title="${badge.altText}"><img src="${badge.badgeUrl}" alt="${badge.altText}" height="28" /></a>`;
-                const isBadgeCopied = copiedId === badge.id;
-                return (
-                  <article
-                    key={badge.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(56, 189, 248, 0.18)',
-                      borderRadius: '0px',
-                      padding: '22px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '10px' }}>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>{badge.title}</h3>
-                      <img src={badge.badgeUrl} alt={badge.altText} height="28" style={{ display: 'block' }} />
-                    </div>
-                    <p style={{ fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.72)', margin: '0 0 12px 0' }}>
-                      {badge.description}
-                    </p>
-                    <div style={{ position: 'relative' }}>
-                      <textarea
-                        readOnly
-                        value={badgeSnippet}
-                        aria-label={`HTML Badge Embed Code for ${badge.title}`}
-                        style={{
-                          width: '100%',
-                          height: '64px',
-                          background: '#06060c',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '0px',
-                          padding: '10px',
-                          color: '#7dd3fc',
-                          fontFamily: 'monospace',
-                          fontSize: '0.82rem',
-                          resize: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => copySnippet(badge.id, badgeSnippet)}
-                        style={{
-                          position: 'absolute',
-                          top: '10px',
-                          right: '10px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: isBadgeCopied ? '#059669' : '#1f6feb',
-                          color: '#fff',
-                          border: 0,
-                          borderRadius: '0px',
-                          padding: '6px 12px',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {isBadgeCopied ? (
-                          <>
-                            <Check size={14} /> Copied!
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={14} /> Copy Badge HTML
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Twitch, YouTube & Kick Streamer Chatbot Commands */}
-          <section aria-labelledby="streamer-commands-heading" style={{ marginTop: '48px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
-              <h2 id="streamer-commands-heading" style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0 }}>
-                44 Twitch, YouTube &amp; Kick Streamer Chatbot Commands (Nightbot / StreamElements)
+              <h2 id="featured-widget-builder-heading" className="sd-section-title">
+                Featured 1-Click Widget Builder
               </h2>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {[
-                  { id: 'nightbot', label: 'Nightbot' },
-                  { id: 'streamelements', label: 'StreamElements' },
-                  { id: 'fossabot', label: 'Fossabot' },
-                ].map((plat) => (
-                  <button
-                    key={plat.id}
-                    type="button"
-                    onClick={() => setBotPlatform(plat.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '0px',
-                      border: botPlatform === plat.id ? '1px solid #38bdf8' : '1px solid rgba(148, 184, 224, 0.28)',
-                      background: botPlatform === plat.id ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.03)',
-                      color: botPlatform === plat.id ? '#ffffff' : '#94a3b8',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {plat.label}
-                  </button>
-                ))}
-              </div>
             </div>
-            <p style={{ fontSize: '0.96rem', color: 'rgba(255, 255, 255, 0.72)', lineHeight: 1.6, marginBottom: '24px' }}>
-              Add All 44 Instant Live Poker Equity, Pot Odds, ICM Bubble Factors, Final Table Chop, Variance, Draw Outs, US Poker Tax, Staking Markup, Limper Isolation, Series Survival Guides, Flop Board Texture, Harrington M-Ratio, Straddle &amp; Bomb Pot EV, Satellite Bubble Factor, Bad Beat Jackpot EV, Seat Position Ranges, Poker Math Formulas, GTO IQ Test, PLO Max Bet Math, Omaha Straight Wraps (!Wrap), Late-Registration ICM (!Latereg), Winrate Confidence Intervals (!Confidence), Festival Trip Overhead (!Trip), Geometric 2e/3e Sizing (!Geo), Live Table Selection (!Table), Player Archetype Exploits (!Exploit), International Poker Destinations (!Intl), Multiway All-In EV (!3way), Mystery Bounty Pool (!Mystery), Pairwise Bubble Factors (!Bf), River Bluff-Catching (!Bluffcatch), Triple-Barrel EV (!Barrel), Heads-Up Nash (!HU), Blind-Vs-Blind (!Bvb), Bankroll Shot-Taking (!Shot), Equations Encyclopedia (!Formula), Travel Corridors (!Corridor), And Official TDA Floor Rulings Commands Directly To Your Stream Chat. Viewers Type The Command In Chat And Receive An Instant Sub-380-Character Mathematical Answer With Canonical Attribution.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '16px' }}>
-              {STREAM_CHAT_COMMANDS.map((cmdItem) => {
-                const isCmdCopied = copiedId === cmdItem.id;
-                const botSyntax = getBotSyntax(cmdItem);
-                return (
-                  <article
-                    key={cmdItem.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(148, 184, 224, 0.28)',
-                      borderRadius: '0px',
-                      padding: '20px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '4px 10px',
-                          borderRadius: '0px',
-                          background: 'rgba(56, 189, 248, 0.14)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: '#38bdf8',
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          fontSize: '0.92rem',
-                        }}
-                      >
-                        {cmdItem.command}
-                      </span>
-                      <Link
-                        href={cmdItem.toolUrl}
-                        style={{ fontSize: '0.8rem', color: '#60a5fa', textDecoration: 'none', fontWeight: 600 }}
-                      >
-                        Open Tool &rarr;
-                      </Link>
-                    </div>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 10px 0', color: '#f8fafc' }}>
-                      {cmdItem.title}
-                    </h3>
-                    <div style={{ position: 'relative' }}>
-                      <textarea
-                        readOnly
-                        value={botSyntax}
-                        aria-label={`Nightbot Command Syntax for ${cmdItem.command}`}
-                        style={{
-                          width: '100%',
-                          height: '58px',
-                          background: '#06060c',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          borderRadius: '0px',
-                          padding: '8px 10px',
-                          color: '#e2e8f0',
-                          fontFamily: 'monospace',
-                          fontSize: '0.78rem',
-                          resize: 'none',
-                          boxSizing: 'border-box',
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => copySnippet(cmdItem.id, botSyntax)}
-                        style={{
-                          marginTop: '8px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: isCmdCopied ? '#059669' : '#1d4ed8',
-                          color: '#fff',
-                          border: 0,
-                          borderRadius: '0px',
-                          padding: '6px 12px',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {isCmdCopied ? (
-                          <>
-                            <Check size={13} /> Copied Nightbot Syntax!
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={13} /> Copy Nightbot Command
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 12-Item Dead-Tool Replacement & Webmaster Migration Matrix */}
-          <section aria-labelledby="dead-tool-replacements-heading" style={{ marginTop: '48px' }}>
-            <h2 id="dead-tool-replacements-heading" style={{ fontSize: '1.6rem', fontWeight: 700, marginBottom: '12px' }}>
-              Poker Tool Alternatives For Publishers
-            </h2>
-            <p style={{ fontSize: '0.96rem', color: 'rgba(255, 255, 255, 0.72)', lineHeight: 1.6, marginBottom: '24px' }}>
-              Check Your Existing Link First. Compare The Resource Below With What Your Readers Need Before Copying Its HTML Link.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
-              {DEAD_TOOL_REPLACEMENTS.map((item) => {
-                const anchorHtml = `<a href="${item.replacementUrl}" target="_blank" rel="noopener">${escapeHtml(item.recommendedAnchorText)}</a>`;
-                const copyKey = `dead-${item.id}`;
-                const isDeadCopied = copiedId === copyKey;
-                return (
-                  <article
-                    key={item.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid rgba(148, 184, 224, 0.28)',
-                      borderRadius: '0px',
-                      padding: '20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                        <span
-                          style={{
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: '0px',
-                            background: 'rgba(56, 189, 248, 0.14)',
-                            color: '#38bdf8',
-                          }}
-                        >
-                          {item.category}
-                        </span>
-                        <Link
-                          href={item.replacementUrl}
-                          style={{ fontSize: '0.8rem', color: '#60a5fa', textDecoration: 'none', fontWeight: 600 }}
-                        >
-                          Live Tool &rarr;
-                        </Link>
-                      </div>
-                      <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 6px 0', color: '#f8fafc' }}>
-                        {item.legacyToolName}
-                      </h3>
-                      <p style={{ fontSize: '0.84rem', color: 'rgba(255, 255, 255, 0.65)', margin: 0, lineHeight: 1.5 }}>
-                        {item.status}
-                        {' '}
-                        <a href={item.replacementUrl} style={{ color: '#9bdcff' }}>{item.recommendedAnchorText}</a>
-                      </p>
-                    </div>
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => copySnippet(copyKey, anchorHtml)}
-                        style={{
-                          width: '100%',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px',
-                          background: isDeadCopied ? '#059669' : 'rgba(56, 189, 248, 0.14)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: isDeadCopied ? '#fff' : '#38bdf8',
-                          borderRadius: '0px',
-                          padding: '7px 12px',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {isDeadCopied ? (
-                          <>
-                            <Check size={13} /> Copied Replacement Link!
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={13} /> Copy Replacement HTML Link
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Open Datasets, JSON Feed & Syndication APIs */}
-          <section
-            aria-labelledby="syndication-apis-heading"
-            style={{
-              marginTop: '48px',
-              padding: '24px',
-              background: 'rgba(16, 185, 129, 0.04)',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
-              borderRadius: '0px',
-            }}
-          >
-            <h2 id="syndication-apis-heading" style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 10px 0', color: '#34d399' }}>
-              Open Datasets, JSON Feed 1.1 & Multilingual Syndication APIs
-            </h2>
-            <p style={{ fontSize: '0.92rem', color: 'rgba(255, 255, 255, 0.78)', lineHeight: 1.55, margin: '0 0 16px 0' }}>
-              Developers, Academic Researchers, And International Poker Portals Can Ingest Smarter.Poker Citations, Structured Datasets, Zenodo/DataCite Metadata, And Localized Embeds In 7 Languages Directly Via REST Or MCP:
-            </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              <a
-                href="/api/datasets/catalog"
-                style={{
-                  padding: '8px 14px',
-                  background: '#064e3b',
-                  border: '1px solid #10b981',
-                  borderRadius: '0px',
-                  color: '#ecfdf5',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Open Dataset Catalog API
-              </a>
-              <a
-                href="/api/datasets/catalog?format=cff"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '0px',
-                  color: '#bae6fd',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Academic Citation File Format Manifest
-              </a>
-              <a
-                href="/api/feeds/research"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '0px',
-                  color: '#bae6fd',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Research & Calculator JSON Feed 1.1
-              </a>
-              <a
-                href="/api/seo/outreach-generator"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '0px',
-                  color: '#e2e8f0',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Multilingual Outreach & Snippet Generator API
-              </a>
-              <a
-                href="/api/ai/backlink-opportunities"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid rgba(148, 184, 224, 0.35)',
-                  borderRadius: '0px',
-                  color: '#38bdf8',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                AI Backlink & Citation Catalog API
-              </a>
-              <a
-                href="/api/seo/oembed?mode=catalog"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '0px',
-                  color: '#bae6fd',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                OEmbed 1.0 & Partner Manifest API
-              </a>
-              <a
-                href="/embed-sdk.js"
-                style={{
-                  padding: '8px 14px',
-                  background: '#0f172a',
-                  border: '1px solid #10b981',
-                  borderRadius: '0px',
-                  color: '#a7f3d0',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                One-Line JS Widget SDK
-              </a>
-            </div>
-          </section>
-          {/* Frequently Asked Questions */}
-          <section
-            aria-label="Frequently Asked Questions"
-            style={{
-              marginTop: '40px',
-              padding: '24px',
-              background: '#0d1117',
-              border: '1px solid #30363d',
-              borderRadius: '0px',
-            }}
-          >
-            <h2
-              style={{
-                fontSize: '1.25rem',
-                fontWeight: 700,
-                color: '#f0f6fc',
-                margin: '0 0 16px 0',
-              }}
-            >
-              Frequently Asked Questions
-            </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {EMBEDS_FAQS.map((faq, idx) => (
-                <details
-                  key={idx}
-                  style={{
-                    background: '#161b22',
-                    border: '1px solid #30363d',
-                    borderRadius: '0px',
-                    padding: '12px 16px',
-                    color: '#f0f6fc',
-                  }}
+            <div className={r1.chipRow} role="group" aria-label="Select Embed Height">
+              {[560, 680, 800].map((px) => (
+                <button
+                  key={px}
+                  type="button"
+                  aria-pressed={featuredHeight === px}
+                  onClick={() => setFeaturedHeight(px)}
+                  className="sd-button"
                 >
-                  <summary
-                    style={{
-                      fontWeight: 600,
-                      fontSize: '0.95rem',
-                      cursor: 'pointer',
-                      color: '#58a6ff',
-                      outline: 'none',
-                    }}
-                  >
-                    {faq.question}
-                  </summary>
-                  <p
-                    style={{
-                      margin: '10px 0 0',
-                      fontSize: '0.88rem',
-                      lineHeight: 1.6,
-                      color: '#8b949e',
-                    }}
-                  >
-                    {faq.answer}
-                  </p>
-                </details>
+                  {`${px}px Height`}
+                </button>
               ))}
             </div>
-          </section>
+          </div>
 
-          {/* Related Free Poker Ecosystem Hubs */}
-          <section
-            aria-label="Related Free Poker Tools And Freerolls"
-            style={{
-              marginTop: '40px',
-              padding: '24px',
-              background: '#0d1117',
-              border: '1px solid #30363d',
-              borderRadius: '0px',
-            }}
-          >
-            <h2
-              style={{
-                fontSize: '1.25rem',
-                fontWeight: 700,
-                color: '#f0f6fc',
-                margin: '0 0 16px 0',
-              }}
+          <p className="sd-tool-readout">
+            Pick One Of Our Top Three Embeddable Poker Widgets Below And Copy The Attribution-Ready Responsive HTML Iframe Snippet In One Click.
+          </p>
+
+          <div id="poker-room-schedule-badge" className={r1.stack}>
+            <SmarterScheduleEmbedBox
+              embedUrl={roomScheduleEmbedUrl}
+              label={
+                venueParam
+                  ? `Verified Live Schedule Widget For Venue #${venueParam}`
+                  : 'Verified Live Poker Room Schedule Widget (For Casinos & Card Rooms)'
+              }
+              iframeTitle="Verified Live Schedule On Smarter.Poker"
+              description="Paste This Zero-Cookie Iframe On Any Poker Room Website Or Home-Game Page To Display Live Verified Schedules Automatically. Append ?venue=ID To Preview Your Exact Room."
+            />
+          </div>
+
+          <SmarterScheduleAlertBar
+            variant="tool"
+            label="Free Poker Widgets & Embeds"
+            redirectPath="/tools/embeds"
+          />
+
+          <div className={r1.pickGrid}>
+            {FEATURED_EMBED_WIDGETS.map((item) => {
+              const isSelected = activeFeaturedWidget.widgetSlug === item.widgetSlug;
+              return (
+                <button
+                  key={item.widgetSlug}
+                  type="button"
+                  onClick={() => {
+                    setFeaturedSlug(item.widgetSlug);
+                    setFeaturedHeight(item.height);
+                    setCopiedId(null);
+                  }}
+                  aria-pressed={isSelected}
+                  className={'sd-button ' + r1.pick}
+                >
+                  <span className={r1.pickTitle}>
+                    {item.title}
+                  </span>
+                  <span className={r1.pickText}>
+                    {item.tagline}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <textarea
+            readOnly
+            value={featuredSnippet}
+            aria-label={`Copy-Ready HTML Embed Snippet For ${activeFeaturedWidget.title}`}
+            className={r1.code + ' ' + r1.codeTall}
+          />
+
+          <div className={r1.builderActions}>
+            <button
+              type="button"
+              data-testid="copy-embed-snippet-btn"
+              onClick={handleCopyFeaturedSnippet}
+              className={'sd-button sd-primary ' + r1.iconButton}
+              data-state={featuredCopied ? 'done' : undefined}
             >
-              Related Free Poker Ecosystem Hubs
-            </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-              <Link
-                href="/tools"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(56, 189, 248, 0.14)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                  borderRadius: '0px',
-                  color: '#38bdf8',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                Explore All 52 Free Poker Calculators
-              </Link>
-              <Link
-                href="/compare"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(88, 166, 255, 0.12)',
-                  border: '1px solid rgba(88, 166, 255, 0.3)',
-                  borderRadius: '0px',
-                  color: '#58a6ff',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                Compare Free Poker Tools Vs. Paid Software
-              </Link>
-              <Link
-                href="/freerolls"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(0, 230, 118, 0.12)',
-                  border: '1px solid rgba(0, 230, 118, 0.3)',
-                  borderRadius: '0px',
-                  color: '#00e676',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                Play Five Free Daily Poker Tournaments
-              </Link>
-              <Link
-                href="/rules"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                30 Official TDA &amp; Cash Rules
-              </Link>
-              <Link
-                href="/games"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                15 Poker Variants &amp; Mixed Games
-              </Link>
-              <Link
-                href="/learn/poker-hand-rankings"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Poker Hand Rankings Cheat Sheet
-              </Link>
-              <Link
-                href="/poker-rooms/guides"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                12 US Regional Poker Market Guides
-              </Link>
-              <Link
-                href="/research"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                15 Poker Research Pages
-              </Link>
-              <Link
-                href="/tools/poker-odds-calculator"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Poker Odds Calculator
-              </Link>
-              <Link
-                href="/tools/icm-calculator"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  borderRadius: '0px',
-                  color: '#f0f6fc',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                Tournament ICM Calculator
-              </Link>
-              <Link
-                href="/embed/poker-academy-spot"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  padding: '8px 14px',
-                  background: 'rgba(56, 189, 248, 0.12)',
-                  border: '1px solid rgba(56, 189, 248, 0.4)',
-                  borderRadius: '0px',
-                  color: '#bae6fd',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                }}
-              >
-                Free Poker Academy 3-Spot Widget
-              </Link>
+              {featuredCopied ? (
+                <>
+                  <Check size={15} /> Copied HTML Embed Code!
+                </>
+              ) : (
+                <>
+                  <Copy size={15} /> Copy HTML Embed Code
+                </>
+              )}
+            </button>
+            <Link
+              href={`/tools/${activeFeaturedWidget.widgetSlug}`}
+              className={'sd-button ' + r1.iconButton}
+            >
+              Preview Full Tool Page <ExternalLink size={14} />
+            </Link>
+          </div>
+        </section>
+
+        <section aria-labelledby="available-widgets-heading" className="sd-panel sd-tool-panel">
+          <h2 id="available-widgets-heading" className="sd-section-title">
+            Available Embeddable Widgets
+          </h2>
+
+          {/* Partner Attribution & Multi-Format Configuration Bar */}
+          <div className={r1.config}>
+            <div className={r1.configRow}>
+              <div className={'sd-field ' + r1.configField}>
+                <label htmlFor="partner-domain-input" className="sd-field-label">
+                  Optional Partner Domain For Referral Attribution (UTM Source)
+                </label>
+                <input
+                  id="partner-domain-input"
+                  className="sd-input"
+                  type="text"
+                  value={partnerDomain}
+                  onChange={(e) => setPartnerDomain(e.target.value)}
+                  placeholder="Enter Your Domain Or Club Name"
+                />
+              </div>
+              <div className={'sd-field ' + r1.configField}>
+                <span className="sd-field-label">
+                  Embed Snippet Format
+                </span>
+                <div className={r1.chipRow} role="group" aria-label="Embed Snippet Format">
+                  {[
+                    { id: 'iframe', label: 'HTML5 Iframe' },
+                    { id: 'sdk', label: '1-Line JS SDK' },
+                    { id: 'react', label: 'React / Next.js' },
+                    { id: 'oembed', label: 'OEmbed 1.0 URL' },
+                    { id: 'markdown', label: 'Markdown / Substack' },
+                    { id: 'bbcode', label: 'Forum BBCode' },
+                  ].map((fmt) => (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      aria-pressed={embedFormat === fmt.id}
+                      onClick={() => setEmbedFormat(fmt.id)}
+                      className="sd-button"
+                    >
+                      {fmt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          </section>
 
-          <SmarterConversionCta
-            compact
-            eyebrow="Free Smarter.Poker Account"
-            title="Unlock All 52 Poker Calculators, 107 GTO Drills & Live Room Data"
-            description={`Create A Free Smarter.Poker Account To Save Custom Calculator Presets, Track Bankroll Sessions, And Access ${roomLabel} Poker Rooms.`}
-            primaryLabel="Create Free Account"
-            primaryHref="/auth/signup?redirect=/tools/embeds&src=tools-embeds"
-            secondaryLabel="Sign In"
-            secondaryHref="/auth/login?redirect=/tools/embeds"
-          />
+            <div className={r1.chipRow} role="group" aria-label="Widget Category">
+              {[
+                { id: 'all', label: `All Widgets (${WIDGETS.length})` },
+                { id: 'equity', label: `Equity & Preflop (${WIDGETS.filter((w) => (WIDGET_CATEGORY_MAP[w.id] || 'equity') === 'equity').length})` },
+                { id: 'tournament', label: `Tournament & ICM (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'tournament').length})` },
+                { id: 'cash', label: `Cash Game & Rake (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'cash').length})` },
+                { id: 'bankroll', label: `Bankroll, Tax & Home Game (${WIDGETS.filter((w) => WIDGET_CATEGORY_MAP[w.id] === 'bankroll').length})` },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={selectedCategory === cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className="sd-button"
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <CitationBacklinkBox
-            title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
-            canonicalUrl="https://smarter.poker/tools/embeds"
-            badgeType="gto"
-            badgeLabel="Embed Widgets Portal"
-            badgeValue="51 Widgets + 16 Badges + 44 Bot Commands"
-            summary="Free Responsive Iframe Widgets, 1-Line JS SDK, 16 SVG Attribution Badges, And 44 Nightbot And StreamElements Chatbot Commands For Poker Webmasters And Streamers."
-            slug="poker-embeds-and-widgets"
-          />
+          <div className={r1.widgetList}>
+            {visibleWidgets.map((widget) => {
+              const code = getEmbedCode(widget);
+              const isCopied = copiedId === widget.id;
 
-          <AiPromptLauncher
-            title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
-            canonicalUrl="https://smarter.poker/tools/embeds"
-            markdownUrl="https://smarter.poker/tools/embeds.md"
-          />
-        </main>
-      </div>
+              return (
+                <article key={widget.id} className={r1.item}>
+                  <div className={r1.itemHead}>
+                    <h3 className={r1.itemTitle}>{widget.title}</h3>
+                    <div className={r1.itemActions}>
+                      <button
+                        type="button"
+                        aria-pressed={previewWidgetId === widget.id}
+                        onClick={() => setPreviewWidgetId(previewWidgetId === widget.id ? null : widget.id)}
+                        className="sd-button"
+                      >
+                        {previewWidgetId === widget.id ? 'Hide Inline Preview' : 'Test Inline Preview'}
+                      </button>
+                      <Link
+                        href={widget.landerUrl}
+                        target="_blank"
+                        rel="noopener"
+                        className={'sd-button ' + r1.iconButton}
+                      >
+                        Open Full Tool <ExternalLink size={14} />
+                      </Link>
+                    </div>
+                  </div>
+
+                  <p className={r1.itemText}>
+                    {widget.description}
+                  </p>
+
+                  {previewWidgetId === widget.id && (
+                    <div className={r1.preview}>
+                      <iframe
+                        src={widget.embedUrl}
+                        width="100%"
+                        height={widget.height}
+                        className={r1.previewFrame}
+                        loading="lazy"
+                        title={`Live Preview: ${widget.title}`}
+                      />
+                    </div>
+                  )}
+
+                  <div className={r1.codeBlock}>
+                    <textarea
+                      readOnly
+                      value={code}
+                      aria-label={`HTML Embed Code for ${widget.title}`}
+                      className={r1.code}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(widget)}
+                      className={'sd-button sd-primary ' + r1.iconButton}
+                      data-state={isCopied ? 'done' : undefined}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check size={14} /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} /> Copy Embed Code
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-embeds"
+          redirectPath="/tools/embeds"
+        />
+
+        {/* Verified Partner & Venue SVG Backlink Badges */}
+        <section aria-labelledby="partner-badges-heading" className="sd-panel sd-tool-panel">
+          <h2 id="partner-badges-heading" className="sd-section-title">
+            {'Verified Partner, Venue & Media Attribution Badges'}
+          </h2>
+          <p className="sd-tool-readout">
+            Card Rooms, Club Operators, Strategy Bloggers, And Journalists Can Embed These Lightweight Dynamic SVG Badges On Their Websites, Footers, Or GitHub Readmes With Direct Canonical Attribution.
+          </p>
+          <div className={r1.widgetList}>
+            {partnerBadges.map((badge) => {
+              const badgeSnippet = `<a href="${badge.targetUrl}" target="_blank" rel="noopener" title="${badge.altText}"><img src="${badge.badgeUrl}" alt="${badge.altText}" height="28" /></a>`;
+              const isBadgeCopied = copiedId === badge.id;
+              return (
+                <article key={badge.id} className={r1.item}>
+                  <div className={r1.itemHead}>
+                    <h3 className={r1.itemTitle}>{badge.title}</h3>
+                    <img src={badge.badgeUrl} alt={badge.altText} height="28" className={r1.badgeImage} />
+                  </div>
+                  <p className={r1.itemText}>
+                    {badge.description}
+                  </p>
+                  <div className={r1.codeBlock}>
+                    <textarea
+                      readOnly
+                      value={badgeSnippet}
+                      aria-label={`HTML Badge Embed Code for ${badge.title}`}
+                      className={r1.code + ' ' + r1.codeShort}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => copySnippet(badge.id, badgeSnippet)}
+                      className={'sd-button sd-primary ' + r1.iconButton}
+                      data-state={isBadgeCopied ? 'done' : undefined}
+                    >
+                      {isBadgeCopied ? (
+                        <>
+                          <Check size={14} /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} /> Copy Badge HTML
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Twitch, YouTube & Kick Streamer Chatbot Commands */}
+        <section aria-labelledby="streamer-commands-heading" className="sd-panel sd-tool-panel">
+          <div className="sd-tool-panel-head">
+            <h2 id="streamer-commands-heading" className="sd-section-title">
+              44 Twitch, YouTube &amp; Kick Streamer Chatbot Commands (Nightbot / StreamElements)
+            </h2>
+            <div className={r1.chipRow} role="group" aria-label="Chatbot Platform">
+              {[
+                { id: 'nightbot', label: 'Nightbot' },
+                { id: 'streamelements', label: 'StreamElements' },
+                { id: 'fossabot', label: 'Fossabot' },
+              ].map((plat) => (
+                <button
+                  key={plat.id}
+                  type="button"
+                  aria-pressed={botPlatform === plat.id}
+                  onClick={() => setBotPlatform(plat.id)}
+                  className="sd-button"
+                >
+                  {plat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="sd-tool-readout">
+            Add All 44 Instant Live Poker Equity, Pot Odds, ICM Bubble Factors, Final Table Chop, Variance, Draw Outs, US Poker Tax, Staking Markup, Limper Isolation, Series Survival Guides, Flop Board Texture, Harrington M-Ratio, Straddle &amp; Bomb Pot EV, Satellite Bubble Factor, Bad Beat Jackpot EV, Seat Position Ranges, Poker Math Formulas, GTO IQ Test, PLO Max Bet Math, Omaha Straight Wraps (!Wrap), Late-Registration ICM (!Latereg), Winrate Confidence Intervals (!Confidence), Festival Trip Overhead (!Trip), Geometric 2e/3e Sizing (!Geo), Live Table Selection (!Table), Player Archetype Exploits (!Exploit), International Poker Destinations (!Intl), Multiway All-In EV (!3way), Mystery Bounty Pool (!Mystery), Pairwise Bubble Factors (!Bf), River Bluff-Catching (!Bluffcatch), Triple-Barrel EV (!Barrel), Heads-Up Nash (!HU), Blind-Vs-Blind (!Bvb), Bankroll Shot-Taking (!Shot), Equations Encyclopedia (!Formula), Travel Corridors (!Corridor), And Official TDA Floor Rulings Commands Directly To Your Stream Chat. Viewers Type The Command In Chat And Receive An Instant Sub-380-Character Mathematical Answer With Canonical Attribution.
+          </p>
+          <div className={r1.cardGrid}>
+            {STREAM_CHAT_COMMANDS.map((cmdItem) => {
+              const isCmdCopied = copiedId === cmdItem.id;
+              const botSyntax = getBotSyntax(cmdItem);
+              return (
+                <article key={cmdItem.id} className={r1.item}>
+                  <div className={r1.itemHead}>
+                    <span className={r1.command}>
+                      {cmdItem.command}
+                    </span>
+                    <Link href={cmdItem.toolUrl} className={r1.inlineLink}>
+                      Open Tool &rarr;
+                    </Link>
+                  </div>
+                  <h3 className={r1.itemTitle + ' ' + r1.itemTitleSmall}>
+                    {cmdItem.title}
+                  </h3>
+                  <div className={r1.codeBlock}>
+                    <textarea
+                      readOnly
+                      value={botSyntax}
+                      aria-label={`Nightbot Command Syntax for ${cmdItem.command}`}
+                      className={r1.code + ' ' + r1.codeShort}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => copySnippet(cmdItem.id, botSyntax)}
+                      className={'sd-button ' + r1.iconButton}
+                      data-state={isCmdCopied ? 'done' : undefined}
+                    >
+                      {isCmdCopied ? (
+                        <>
+                          <Check size={13} /> Copied Nightbot Syntax!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={13} /> Copy Nightbot Command
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 12-Item Dead-Tool Replacement & Webmaster Migration Matrix */}
+        <section aria-labelledby="dead-tool-replacements-heading" className="sd-panel sd-tool-panel">
+          <h2 id="dead-tool-replacements-heading" className="sd-section-title">
+            Poker Tool Alternatives For Publishers
+          </h2>
+          <p className="sd-tool-readout">
+            Check Your Existing Link First. Compare The Resource Below With What Your Readers Need Before Copying Its HTML Link.
+          </p>
+          <div className={r1.cardGrid}>
+            {DEAD_TOOL_REPLACEMENTS.map((item) => {
+              const anchorHtml = `<a href="${item.replacementUrl}" target="_blank" rel="noopener">${escapeHtml(item.recommendedAnchorText)}</a>`;
+              const copyKey = `dead-${item.id}`;
+              const isDeadCopied = copiedId === copyKey;
+              return (
+                <article key={item.id} className={r1.item + ' ' + r1.itemSpread}>
+                  <div className={r1.itemBody}>
+                    <div className={r1.itemHead}>
+                      <span className={r1.tag}>
+                        {item.category}
+                      </span>
+                      <Link href={item.replacementUrl} className={r1.inlineLink}>
+                        Live Tool &rarr;
+                      </Link>
+                    </div>
+                    <h3 className={r1.itemTitle + ' ' + r1.itemTitleSmall}>
+                      {item.legacyToolName}
+                    </h3>
+                    <p className={r1.itemText}>
+                      {item.status}
+                      {' '}
+                      <a href={item.replacementUrl} className={r1.inlineLink}>{item.recommendedAnchorText}</a>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copySnippet(copyKey, anchorHtml)}
+                    className={'sd-button ' + r1.iconButton}
+                    data-state={isDeadCopied ? 'done' : undefined}
+                  >
+                    {isDeadCopied ? (
+                      <>
+                        <Check size={13} /> Copied Replacement Link!
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={13} /> Copy Replacement HTML Link
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Open Datasets, JSON Feed & Syndication APIs */}
+        <section aria-labelledby="syndication-apis-heading" className="sd-panel sd-tool-related">
+          <h2 id="syndication-apis-heading" className="sd-section-title">
+            {'Open Datasets, JSON Feed 1.1 & Multilingual Syndication APIs'}
+          </h2>
+          <p className="sd-tool-readout">
+            Developers, Academic Researchers, And International Poker Portals Can Ingest Smarter.Poker Citations, Structured Datasets, Zenodo/DataCite Metadata, And Localized Embeds In 7 Languages Directly Via REST Or MCP:
+          </p>
+          <div className="sd-tool-links">
+            <a href="/api/datasets/catalog" className="sd-button sd-primary">
+              Open Dataset Catalog API
+            </a>
+            <a href="/api/datasets/catalog?format=cff" className="sd-button">
+              Academic Citation File Format Manifest
+            </a>
+            <a href="/api/feeds/research" className="sd-button">
+              {'Research & Calculator JSON Feed 1.1'}
+            </a>
+            <a href="/api/seo/outreach-generator" className="sd-button">
+              {'Multilingual Outreach & Snippet Generator API'}
+            </a>
+            <a href="/api/ai/backlink-opportunities" className="sd-button">
+              {'AI Backlink & Citation Catalog API'}
+            </a>
+            <a href="/api/seo/oembed?mode=catalog" className="sd-button">
+              {'OEmbed 1.0 & Partner Manifest API'}
+            </a>
+            <a href="/embed-sdk.js" className="sd-button">
+              One-Line JS Widget SDK
+            </a>
+          </div>
+        </section>
+
+        {/* Frequently Asked Questions */}
+        <section aria-label="Frequently Asked Questions" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            Frequently Asked Questions
+          </h2>
+          <div className={r1.faqList}>
+            {EMBEDS_FAQS.map((faq, idx) => (
+              <details key={idx} className={r1.faq}>
+                <summary className={r1.faqQuestion}>
+                  {faq.question}
+                </summary>
+                <p className={r1.faqAnswer}>
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {/* Related Free Poker Ecosystem Hubs */}
+        <section aria-label="Related Free Poker Tools And Freerolls" className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
+            Related Free Poker Ecosystem Hubs
+          </h2>
+          <div className="sd-tool-links">
+            <Link href="/tools" className="sd-button sd-primary">
+              Explore All 52 Free Poker Calculators
+            </Link>
+            <Link href="/compare" className="sd-button">
+              Compare Free Poker Tools Vs. Paid Software
+            </Link>
+            <Link href="/freerolls" className="sd-button">
+              Play Five Free Daily Poker Tournaments
+            </Link>
+            <Link href="/rules" className="sd-button">
+              30 Official TDA &amp; Cash Rules
+            </Link>
+            <Link href="/games" className="sd-button">
+              15 Poker Variants &amp; Mixed Games
+            </Link>
+            <Link href="/learn/poker-hand-rankings" className="sd-button">
+              Poker Hand Rankings Cheat Sheet
+            </Link>
+            <Link href="/poker-rooms/guides" className="sd-button">
+              12 US Regional Poker Market Guides
+            </Link>
+            <Link href="/research" className="sd-button">
+              15 Poker Research Pages
+            </Link>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
+              Poker Odds Calculator
+            </Link>
+            <Link href="/tools/icm-calculator" className="sd-button">
+              Tournament ICM Calculator
+            </Link>
+            <Link href="/embed/poker-academy-spot" className="sd-button">
+              Free Poker Academy 3-Spot Widget
+            </Link>
+          </div>
+        </section>
+
+        <SmarterConversionCta
+          compact
+          eyebrow="Free Smarter.Poker Account"
+          title="Unlock All 52 Poker Calculators, 107 GTO Drills & Live Room Data"
+          description={`Create A Free Smarter.Poker Account To Save Custom Calculator Presets, Track Bankroll Sessions, And Access ${roomLabel} Poker Rooms.`}
+          primaryLabel="Create Free Account"
+          primaryHref="/auth/signup?redirect=/tools/embeds&src=tools-embeds"
+          secondaryLabel="Sign In"
+          secondaryHref="/auth/login?redirect=/tools/embeds"
+        />
+
+        <CitationBacklinkBox
+          title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
+          canonicalUrl="https://smarter.poker/tools/embeds"
+          badgeType="gto"
+          badgeLabel="Embed Widgets Portal"
+          badgeValue="51 Widgets + 16 Badges + 44 Bot Commands"
+          summary="Free Responsive Iframe Widgets, 1-Line JS SDK, 16 SVG Attribution Badges, And 44 Nightbot And StreamElements Chatbot Commands For Poker Webmasters And Streamers."
+          slug="poker-embeds-and-widgets"
+        />
+
+        <AiPromptLauncher
+          title="Smarter.Poker Free Embeddable Poker Calculators & Streamer Bot API"
+          canonicalUrl="https://smarter.poker/tools/embeds"
+          markdownUrl="https://smarter.poker/tools/embeds.md"
+        />
+      </ToolPageShell>
     </>
   );
 }

@@ -9,7 +9,6 @@ import supabase from '../lib/supabase';
 import { getUserAvatar, setPresetAvatar, generateCustomAvatar } from '../services/avatar-service';
 import { getAuthUser } from '../lib/authUtils';
 import { listenBroadcast, broadcastSync } from '../lib/broadcastSync';
-import { busEmit } from '../engine/EventBus';
 import { useProfileRealtime } from '../hooks/useProfileRealtime';
 import { writeVipProof, readVipProof, clearVipProof } from '../lib/gates/vipCache';
 import { invalidateHeaderStats } from '../lib/headerStats';
@@ -173,30 +172,15 @@ export function AvatarProvider({ children, automaticPlayerWrites = true }) {
                         sessionStorage.setItem(ensureKey, String(Date.now()));
                     }
                 } catch (_) { /* SSR / private-mode Safari */ }
-                // THE WELCOME PACKAGE IS EARNED BY PHONE VERIFICATION (2026-10-07).
-                // The "500 Diamonds + 30-Day VIP Card" popup is only true once the
-                // package was actually granted; a brand-new unverified player is
-                // shown /hub/verify-phone instead, and its success screen is the
-                // welcome. ensure-profile says which case this is.
-                // VIP SIGNUP PROMO (2026-12-14): the popup's art promises "500
-                // Diamonds In Your Account", which phone verification no longer
-                // pays (the $1 VIP signup does), so it opens only for a package
-                // that really carried diamonds. ensure-profile reports 0 now.
-                if ((data.created || data.isBrandNew) && data.welcomePackage?.granted === true
-                    && Number(data.welcomePackage?.diamonds || 0) > 0) {
-                    console.debug('[ANTIGRAVITY] Profile was missing or brand new - checking welcome modal for:', data.profile?.username);
-
-                    // NEW USER WELCOME PACKAGE: Trigger welcome modal
-                    // Only show once per user via localStorage flag
-                    const welcomeKey = `sp-welcome-shown-${user.id}`;
-                    if (!localStorage.getItem(welcomeKey)) {
-                        setShowWelcomeModal(true);
-                        // Dispatch VIP bus event so header updates immediately
-                        window.dispatchEvent(new CustomEvent('vip-status-changed', { detail: { vipGranted: true } }));
-                        // BUS EVENT: Hydrate diamond balance across the UI immediately
-                        busEmit.diamondsEarned(0, 'Welcome Package Hydration');
-                    }
-                }
+                // THE WELCOME POPUP NO LONGER OPENS (2026-12-17). Its art
+                // (public/images/welcome-popup.jpg) is a "500 Diamonds + 30-Day
+                // VIP Card" announcement, and nothing grants VIP for free any
+                // more (Dan: "$1 VIP ONLY COVERS EVERYTHING"). It used to open
+                // after ensure-profile reported a granted package and dispatch
+                // vip-status-changed { vipGranted: true }, telling the header a
+                // VIP card had been granted. A new player's welcome is the
+                // /hub/verify-phone success screen (500 Diamonds, no VIP).
+                // Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
             } catch (err) {
                 if (err.name === 'AbortError' || err.name === 'TimeoutError') {
                     console.warn('[ANTIGRAVITY] ensure-profile timed out (non-blocking)');

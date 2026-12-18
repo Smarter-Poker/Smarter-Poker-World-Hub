@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -32,6 +34,7 @@ import {
   MULTIWAY_METHOD_LINE_MANUAL,
 } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Presets carry hole cards; equities are computed from them by exact enumeration.
 const MULTIWAY_PRESETS = [
@@ -211,10 +214,16 @@ export default function MultiwayAllInCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `3-Way All-In (Stacks ${p1}/${p2}/${p3} BB, Dead ${dead} BB): Main Pot ${metrics.mainPot} BB | Side Pot 1 ${metrics.sidePot1} BB | P1 Net EV ${metrics.playerResults[0].netProfitEv} BB | P2 Net EV ${metrics.playerResults[1].netProfitEv} BB | P3 Net EV ${metrics.playerResults[2].netProfitEv} BB`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In A Multiway All-In With Unequal Stacks, Total Expected Value Equals <strong>Main Pot Equity Share + Conditional Side Pot Equity Share - Effective Risked Stack</strong>. A Medium Or Deep Stack Can Lose The Main Pot To A Short Stack Holding Aces Yet Still Realize Massive Net Positive EV By Winning Side Pot 1 Against The Third Player.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -222,170 +231,118 @@ export default function MultiwayAllInCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="multiway-all-in-calculator"
+        crumb="Multiway All-In EV Calculator"
+        heading="Multiway All-In Pre-Flop Equity, Side Pot & Net EV Calculator"
+        helpAnswer={directAnswer}
+        faqs={MULTIWAY_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Multiway All-In EV Calculator</span>
-          </nav>
+          <CalculatorShareAndPresets
+            toolTitle="Multiway All-In EV Calculator"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={MULTIWAY_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Multiway All-In Pre-Flop Equity, Side Pot &amp; Net EV Calculator
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> In A Multiway All-In With Unequal Stacks, Total Expected Value Equals <strong>Main Pot Equity Share + Conditional Side Pot Equity Share - Effective Risked Stack</strong>. A Medium Or Deep Stack Can Lose The Main Pot To A Short Stack Holding Aces Yet Still Realize Massive Net Positive EV By Winning Side Pot 1 Against The Third Player.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="Multiway All-In EV Calculator"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={MULTIWAY_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
-        )}
-
-        <section
-          aria-label="Interactive Multiway All-In Side Pot And Net EV Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section aria-label="Interactive Multiway All-In Side Pot And Net EV Solver" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Configure Multiway Stacks, Hand Equities &amp; Dead Money
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Player 1 Stack (BB Or $)', val: p1, set: setP1, step: 5, color: '#25c8ff' },
-              { label: 'Player 1 Hole Cards (E.G. As Ah)', val: h1, set: setH1, text: true, color: '#34d399' },
-              { label: 'Player 2 Stack (BB Or $)', val: p2, set: setP2, step: 5, color: '#25c8ff' },
-              { label: 'Player 2 Hole Cards', val: h2, set: setH2, text: true, color: '#34d399' },
-              { label: 'Player 3 Stack (BB Or $)', val: p3, set: setP3, step: 5, color: '#25c8ff' },
-              { label: 'Player 3 Hole Cards', val: h3, set: setH3, text: true, color: '#34d399' },
-              { label: 'Dead Blinds & Antes In Pot', val: dead, set: setDead, step: 0.5, color: '#38bdf8' },
+              { label: 'Player 1 Stack (BB Or $)', val: p1, set: setP1, step: 5 },
+              { label: 'Player 1 Hole Cards (E.G. As Ah)', val: h1, set: setH1, text: true },
+              { label: 'Player 2 Stack (BB Or $)', val: p2, set: setP2, step: 5 },
+              { label: 'Player 2 Hole Cards', val: h2, set: setH2, text: true },
+              { label: 'Player 3 Stack (BB Or $)', val: p3, set: setP3, step: 5 },
+              { label: 'Player 3 Hole Cards', val: h3, set: setH3, text: true },
+              { label: 'Dead Blinds & Antes In Pot', val: dead, set: setDead, step: 0.5 },
               ...(metrics.mode === 'manual'
                 ? [
-                    { label: 'Player 1 Main Pot Equity (%)', val: eq1, set: setEq1, step: 0.5, color: '#34d399' },
-                    { label: 'Player 2 Main Pot Equity (%)', val: eq2, set: setEq2, step: 0.5, color: '#34d399' },
-                    { label: 'Player 3 Main Pot Equity (%)', val: eq3, set: setEq3, step: 0.5, color: '#34d399' },
-                    { label: `Side Pot 1 Equity For ${metrics.sideEligibleLabel || 'The Middle Stack'} (%)`, val: side, set: setSide, step: 0.5, color: '#38bdf8' },
+                    { label: 'Player 1 Main Pot Equity (%)', val: eq1, set: setEq1, step: 0.5 },
+                    { label: 'Player 2 Main Pot Equity (%)', val: eq2, set: setEq2, step: 0.5 },
+                    { label: 'Player 3 Main Pot Equity (%)', val: eq3, set: setEq3, step: 0.5 },
+                    { label: `Side Pot 1 Equity For ${metrics.sideEligibleLabel || 'The Middle Stack'} (%)`, val: side, set: setSide, step: 0.5 },
                   ]
                 : []),
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type={inp.text ? 'text' : 'number'}
-                    step={inp.text ? undefined : inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type={inp.text ? 'text' : 'number'}
+                  inputMode={inp.text ? undefined : 'decimal'}
+                  step={inp.text ? undefined : inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
           {metrics.error && (
-            <p role="alert" style={{ fontSize: 14, fontWeight: 700, color: '#f87171', margin: '0 0 16px 0' }}>
+            <p role="alert" className={'sd-tool-notice ' + r5.loss}>
               {metrics.error}
             </p>
           )}
-          <p style={{ fontSize: 13, color: '#cbd5e1', margin: '0 0 16px 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-readout">
             {metrics.mode === 'exact'
               ? `Exact: All ${metrics.boards.toLocaleString('en-US')} Remaining Boards Dealt Once. Clear All Three Hands To Type Equities Instead.`
               : 'Manual Equities: Type Main Pot Equities And A Separate Side Pot Equity, Or Enter Hole Cards For An Exact Answer.'}
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                3-Way Main Pot (Plus Dead Money)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.mainPot} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Contested By All 3 Active Stacks
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">3-Way Main Pot (Plus Dead Money)</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.mainPot}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Contested By All 3 Active Stacks</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Heads-Up Side Pot 1
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.sidePot1} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Total Contested Pot: {metrics.totalContestedPot} BB
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Heads-Up Side Pot 1</span>
+              <span className="sd-metric-value">{metrics.sidePot1}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Total Contested Pot: {metrics.totalContestedPot} BB</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Uncalled Over-Stack Return
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.uncalledReturn} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Returned Immediately To {metrics.uncalledOwner}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Uncalled Over-Stack Return</span>
+              <span className="sd-metric-value">{metrics.uncalledReturn}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Returned Immediately To {metrics.uncalledOwner}</span>
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Per-Player Main Pot EV, Side Pot 1 EV, Effective Risk, And Net Profit Breakdown
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Player</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Risked Stack</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Main Pot Equity %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Main Pot EV</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Side Pot 1 EV</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Total Gross EV</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Net Profit EV</th>
+                <tr>
+                  <th scope="col">Player</th>
+                  <th scope="col">Risked Stack</th>
+                  <th scope="col">Main Pot Equity %</th>
+                  <th scope="col">Main Pot EV</th>
+                  <th scope="col">Side Pot 1 EV</th>
+                  <th scope="col">Total Gross EV</th>
+                  <th scope="col">Net Profit EV</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.playerResults.map((r) => (
-                  <tr key={r.label} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{r.label}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{r.effectiveRisked} BB</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{r.normEqPct}{r.normEqPct === 'Not Entered' ? '' : '%'}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{r.mainShareEv}{r.mainShareEv === 'Not Entered' ? '' : ' BB'}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{r.sideShareEv}{r.sideShareEv === 'Not Entered' ? '' : ' BB'}{r.sideEqPct ? ` (${r.sideEqPct}% Of Side Pot)` : ''}</td>
-                    <td style={{ padding: '10px 14px', color: '#f8fafc', fontWeight: 700 }}>{r.grossReturnEv}{r.known ? ' BB' : ''}</td>
-                    <td style={{ padding: '10px 14px', color: !r.known ? '#94a3b8' : r.isPositive ? '#34d399' : '#f87171', fontWeight: 800 }}>
+                  <tr key={r.label}>
+                    <td className="sd-cell-head" data-label="Player">{r.label}</td>
+                    <td data-label="Risked Stack">{r.effectiveRisked} BB</td>
+                    <td className="sd-cell-emphasis" data-label="Main Pot Equity %">{r.normEqPct}{r.normEqPct === 'Not Entered' ? '' : '%'}</td>
+                    <td data-label="Main Pot EV">{r.mainShareEv}{r.mainShareEv === 'Not Entered' ? '' : ' BB'}</td>
+                    <td className="sd-cell-value" data-label="Side Pot 1 EV">{r.sideShareEv}{r.sideShareEv === 'Not Entered' ? '' : ' BB'}{r.sideEqPct ? ` (${r.sideEqPct}% Of Side Pot)` : ''}</td>
+                    <td className="sd-cell-value" data-label="Total Gross EV">{r.grossReturnEv}{r.known ? ' BB' : ''}</td>
+                    <td className={'sd-cell-value' + (!r.known ? '' : r.isPositive ? ' ' + r5.gain : ' ' + r5.loss)} data-label="Net Profit EV">
                       {r.isPositive ? '+' : ''}{r.netProfitEv}{r.known ? ' BB' : ''}
                     </td>
                   </tr>
@@ -393,13 +350,13 @@ export default function MultiwayAllInCalculatorPage({
               </tbody>
             </table>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {metrics.mode === 'exact' ? MULTIWAY_METHOD_LINE_EXACT : MULTIWAY_METHOD_LINE_MANUAL}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="multiway-all-in-calculator"
               toolName="Multiway All-In EV Calculator"
@@ -415,35 +372,35 @@ export default function MultiwayAllInCalculatorPage({
               context="tools-multiway-all-in-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Canonical 3-Way Pre-Flop All-In Equity &amp; Side Pot Benchmarks
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact 3-Way All-In Equities And Side Pot Equity, Every Board Enumerated For The Listed Suits
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>3-Way Matchup</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hand 1 Equity</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hand 2 Equity</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hand 3 Equity</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Side Pot Dynamic</th>
+                <tr>
+                  <th scope="col">3-Way Matchup</th>
+                  <th scope="col">Hand 1 Equity</th>
+                  <th scope="col">Hand 2 Equity</th>
+                  <th scope="col">Hand 3 Equity</th>
+                  <th scope="col">Side Pot Dynamic</th>
                 </tr>
               </thead>
               <tbody>
                 {MULTIWAY_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.matchup} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.matchup}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.p1Eq}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.p2Eq}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.p3Eq}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.sidePotDynamic}</td>
+                  <tr key={row.matchup}>
+                    <td className="sd-cell-head" data-label="3-Way Matchup">{row.matchup}</td>
+                    <td className="sd-cell-emphasis" data-label="Hand 1 Equity">{row.p1Eq}</td>
+                    <td className="sd-cell-value" data-label="Hand 2 Equity">{row.p2Eq}</td>
+                    <td className="sd-cell-value" data-label="Hand 3 Equity">{row.p3Eq}</td>
+                    <td data-label="Side Pot Dynamic">{row.sidePotDynamic}</td>
                   </tr>
                 ))}
               </tbody>
@@ -451,21 +408,21 @@ export default function MultiwayAllInCalculatorPage({
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Equity &amp; Side Pot Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/side-pot-calculator" className="sd-button sd-primary">
               9-Player Side Pot Calculator
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
               Multiway Hand Equity Simulator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -505,8 +462,8 @@ export default function MultiwayAllInCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

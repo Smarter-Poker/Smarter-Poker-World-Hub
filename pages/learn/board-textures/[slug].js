@@ -3,11 +3,12 @@
  *  INDIVIDUAL FLOP BOARD TEXTURE STRATEGY PAGE (/learn/board-textures/[slug])
  * ═══════════════════════════════════════════════════════════════════════════════
  * Static detail page for each of the 12 canonical No-Limit Hold'em flop board
- * textures with IP vs OOP range advantage, nut advantage, GTO C-bet frequency,
- * optimal sizing (33%, 50%, 75%, Check), check-raise frequency, turn barrel
- * cards, and 1-click button to test that exact board in /tools/board-texture-analyzer.
+ * textures with qualitative range and nut advantage, the c-bet guideline the
+ * analyzer gives the example board (labelled BOARD_TEXTURE_GUIDELINE_LABEL,
+ * never typed in here), check-raise tendencies, turn barrel cards, and a
+ * 1-click button to test that exact board in /tools/board-texture-analyzer.
  *
- * House style: Title Case, zero em dashes.
+ * House style: Title Case, no em or en dashes.
  */
 
 import React, { useState } from 'react';
@@ -24,6 +25,7 @@ import {
   BOARD_TEXTURES_AS_OF,
   BOARD_TEXTURES_BASE_PATH,
   BOARD_TEXTURES_URL,
+  BOARD_TEXTURE_GUIDES_METHOD_LINE,
   findBoardTexture,
   boardTexturePath,
 } from '../../../src/content/learn/boardTextures';
@@ -52,8 +54,8 @@ export async function getStaticProps({ params }) {
         exampleBoard: b.exampleBoard,
         name: b.name,
         category: b.category,
-        gtoCbetFreq: b.gtoCbetFreq,
-        optimalCbetSize: b.optimalCbetSize,
+        cbetFrequency: b.cbetFrequency,
+        cbetSize: b.cbetSize,
       })),
     },
   };
@@ -65,9 +67,9 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const analyzerHref = `/tools/board-texture-analyzer?board=${encodeURIComponent(texture.analyzerQuery)}`;
 
-  const boardAssumptions = '100BB Single-Raised Pot (BTN Raiser vs BB Defender); 5% Capped Rake GTO Solver Equilibrium; 1,755 Isomorphic Flop Subsets';
-  const discordFactSheet = `[Smarter.Poker Flop Board Texture Fact Sheet: ${texture.name} (${texture.exampleBoard})] C-Bet Freq: ${texture.gtoCbetFreq} | Optimal Sizing: ${texture.optimalCbetSize} | Defender XR: ${texture.checkRaiseFreq} | Assumptions: ${boardAssumptions} | Guide: ${canonicalUrl}`;
-  const redditFactSheet = `**${texture.name} (${texture.exampleBoard}) - GTO Flop Board Texture Fact Sheet**\n- **GTO C-Bet Frequency:** ${texture.gtoCbetFreq}\n- **Optimal C-Bet Sizing:** ${texture.optimalCbetSize}\n- **Defender Check-Raise %:** ${texture.checkRaiseFreq}\n- **Range & Nut Advantage:** ${texture.rangeAdvantage}\n- **Solver Assumptions:** ${boardAssumptions}\n- *Source: [Smarter.Poker ${texture.code} Board Texture Guide](${canonicalUrl})*`;
+  const boardAssumptions = `100BB Single-Raised Pot (BTN Raiser Vs BB Defender); C-Bet Mix Is The Analyzer's ${texture.cbetGuidelineLabel}, Keyed On Board Class`;
+  const discordFactSheet = `[Smarter.Poker Flop Board Texture Fact Sheet: ${texture.name} (${texture.exampleBoard})] C-Bet Guideline: ${texture.cbetFrequency} | Size: ${texture.cbetSize} | Defender Check-Raise: ${texture.defenderCheckRaise} | Assumptions: ${boardAssumptions} | Guide: ${canonicalUrl}`;
+  const redditFactSheet = `**${texture.name} (${texture.exampleBoard}): Flop Board Texture Fact Sheet**\n- **C-Bet Guideline:** ${texture.cbetGuideline}\n- **C-Bet Size:** ${texture.cbetSize}\n- **Defender Check-Raise:** ${texture.defenderCheckRaise}\n- **Range Advantage:** ${texture.rangeAdvantage}\n- **Assumptions:** ${boardAssumptions}\n- *Source: [Smarter.Poker ${texture.code} Board Texture Guide](${canonicalUrl})*`;
 
   const handleCopyFactSheet = async (type, text) => {
     try {
@@ -171,27 +173,31 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
           <h1 style={styles.h1}>{texture.h1}</h1>
 
           <p style={styles.lead}>
-            <strong>Direct Solver Summary:</strong> {texture.summary}
+            <strong>Summary:</strong> {texture.summary}
           </p>
 
           <div style={styles.metricsGrid}>
             <div style={styles.metricCard}>
-              <div style={styles.metricLabel}>GTO C-Bet Frequency</div>
-              <div style={styles.metricValueCyan}>{texture.gtoCbetFreq}</div>
+              <div style={styles.metricLabel}>C-Bet Guideline</div>
+              <div style={styles.metricValueCyan}>{texture.cbetFrequency}</div>
             </div>
             <div style={styles.metricCard}>
-              <div style={styles.metricLabel}>Optimal C-Bet Sizing</div>
-              <div style={styles.metricValueEmerald}>{texture.optimalCbetSize}</div>
+              <div style={styles.metricLabel}>C-Bet Size</div>
+              <div style={styles.metricValueEmerald}>{texture.cbetSize}</div>
             </div>
             <div style={styles.metricCard}>
-              <div style={styles.metricLabel}>Defender Check-Raise %</div>
-              <div style={styles.metricValueCyan}>{texture.checkRaiseFreq}</div>
+              <div style={styles.metricLabel}>Defender Check-Raise</div>
+              <div style={styles.metricValueCyan}>{texture.defenderCheckRaise}</div>
             </div>
             <div style={styles.metricCard}>
-              <div style={styles.metricLabel}>Range / Nut Advantage</div>
+              <div style={styles.metricLabel}>Range Advantage</div>
               <div style={styles.metricValueText}>{texture.rangeAdvantage}</div>
             </div>
           </div>
+
+          <p style={styles.lead}>
+            <strong>{texture.cbetGuidelineLabel}:</strong> {texture.cbetGuideline}. {BOARD_TEXTURE_GUIDES_METHOD_LINE}
+          </p>
 
           <div style={styles.quickCrossLinks}>
             <Link href={analyzerHref} style={styles.crossBtnCyan}>
@@ -201,7 +207,7 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
               Simulate Equity On {texture.code}
             </Link>
             <Link href="/tools/geometric-bet-calculator" style={styles.crossBtnOutline}>
-              Geometric 3-Street Bet Solver
+              Geometric 3-Street Bet Calculator
             </Link>
             <Link href={BOARD_TEXTURES_BASE_PATH} style={styles.crossBtnOutline}>
               All 12 Flop Textures
@@ -245,14 +251,14 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
         </section>
 
         {/* IP vs OOP Strategy */}
-        <section aria-label="In Position And Out Of Position Solver Playbooks" style={styles.sectionPlate}>
+        <section aria-label="In Position And Out Of Position Playbooks" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
             In-Position Raiser Vs. Out-Of-Position Big Blind Defender Playbook ({texture.exampleBoard})
           </h2>
           <div style={styles.twoColGrid}>
             <div style={styles.colBox}>
               <div style={styles.tagCyan}>IN-POSITION PREFLOP RAISER (IP)</div>
-              <h3 style={styles.h3}>GTO C-Bet Frequency &amp; Sizing Rules</h3>
+              <h3 style={styles.h3}>C-Bet Frequency &amp; Sizing Advice</h3>
               <ul style={styles.bulletList}>
                 {(texture.ipStrategy || []).map((item) => (
                   <li key={item} style={styles.bulletItem}>
@@ -277,7 +283,7 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
         </section>
 
         {/* Turn Barrelling Rules & Interactive Analyzer Launch */}
-        <section aria-label="Turn Barrel Strategy And Interactive Solver" style={styles.sectionPlate}>
+        <section aria-label="Turn Barrel Strategy And Interactive Analyzer" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
             Turn Double-Barrel Rules &amp; Equity Shifts On {texture.name}
           </h2>
@@ -307,7 +313,7 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
                 </span>
                 <span style={styles.peerName}>{b.name}</span>
                 <span style={styles.peerStats}>
-                  C-Bet: {b.gtoCbetFreq} | Size: {b.optimalCbetSize}
+                  C-Bet: {b.cbetFrequency}
                 </span>
               </Link>
             ))}
@@ -321,9 +327,9 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
         />
         <AcademyContextualBridge topic="board-textures" />
         <SmarterAccountUnlockGate
-          variant="solver-matrix"
+          variant="study-deck"
           context={`learn-board-texture-${texture.slug}`}
-          title={`Unlock Full ${texture.name} C-Bet Frequencies & Turn Barrel Trees Free`}
+          title={`Save The ${texture.name} Guide & Drill Its C-Bet Spots Free`}
           redirectPath={canonicalPath}
         />
 
@@ -346,9 +352,9 @@ export default function BoardTextureDetailPage({ texture, allTextures = [] }) {
         <CitationBacklinkBox
           title={texture.h1}
           canonicalUrl={canonicalUrl}
-          badgeType="gto"
+          badgeType="research"
           badgeLabel={texture.exampleBoard}
-          badgeValue={`C-Bet ${texture.gtoCbetFreq}`}
+          badgeValue={`C-Bet Guideline ${texture.cbetFrequency}`}
           summary={texture.summary}
           publishedYear="2026"
           slug={`board-texture-${texture.slug}`}

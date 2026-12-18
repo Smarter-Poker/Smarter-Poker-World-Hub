@@ -7,6 +7,16 @@
  * membership). If they haven't used the free one, they should be prompted to
  * do that first, or skip and sign up."
  *
+ * PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
+ *   "eliminate the 'verify your phone number' for one month free vip, that
+ *    doesn't exist anymore, its $1 VIP Only."
+ *   "no don't retire it completly, they can still get 500 diamonds for
+ *    verifying there phone number... make that the promo and thing to do to
+ *    get more phone number validations."
+ * History: 2026-11-27 to 2026-12-14 the step offered the free VIP month and
+ * 500 Diamonds; 2026-12-14 to 2026-12-17 the VIP month only. The step now
+ * offers 500 Diamonds once per account and never a VIP month.
+ *
  * Pins: the eligibility decision mirrors what verify-otp pays, unknown is
  * never eligible, every VIP / Diamond prompt shows the phone step first, Skip
  * reveals the existing prompt, and the verify page returns the member to
@@ -35,27 +45,31 @@ const NOW = new Date('2026-11-27T12:00:00Z');
 const unverified = { phone_verified: false, is_vip: false, vip_tier: null, vip_expires_at: null, created_at: '2026-11-01T00:00:00Z' };
 const facts = (over = {}) => ({ profile: unverified, email: 'p@example.com', disposable: false, paid: { paid: false }, now: NOW, ...over });
 
-// VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month
-// only. The 500 Diamonds and 25 chips belong to the paid $1 VIP signup.
-test('an unverified non-VIP account is offered the free VIP month only, no diamonds', () => {
-  assert.equal(PHONE_WELCOME_DIAMONDS, 0);
-  assert.deepEqual(decidePhoneWelcomeOffer(facts()), { eligible: true, reason: null, vipDays: 30, diamonds: 0 });
+// Dan, 2026-12-17: phone verification pays 500 Diamonds once, never VIP.
+test('an unverified account is offered 500 Diamonds and no VIP month', () => {
+  assert.equal(PHONE_WELCOME_DIAMONDS, 500);
+  assert.equal(PHONE_WELCOME_VIP_DAYS, 0);
+  assert.deepEqual(decidePhoneWelcomeOffer(facts()), { eligible: true, reason: null, vipDays: 0, diamonds: 500 });
 });
 
-test('an account already paid the welcome diamonds is still offered the free month, without the diamonds', () => {
-  assert.deepEqual(decidePhoneWelcomeOffer(facts({ paid: { paid: true, reason: 'paid_at_birth' } })), { eligible: true, reason: null, vipDays: 30, diamonds: 0 });
+test('an account the welcome ledger already paid is not offered the Diamonds again', () => {
+  assert.deepEqual(decidePhoneWelcomeOffer(facts({ paid: { paid: true, reason: 'paid_at_birth' } })), { eligible: false, reason: 'already_claimed' });
+  assert.deepEqual(decidePhoneWelcomeOffer(facts({ paid: { paid: true, reason: 'recorded' } })), { eligible: false, reason: 'already_claimed' });
 });
 
-test('verified, VIP, lifetime and temporary-email accounts are not offered it', () => {
+test('verified and temporary-email accounts are not offered it', () => {
   assert.equal(decidePhoneWelcomeOffer(facts({ profile: { ...unverified, phone_verified: true } })).reason, 'already_verified');
-  assert.equal(decidePhoneWelcomeOffer(facts({ profile: { ...unverified, is_vip: true, vip_expires_at: '2026-12-20T00:00:00Z' } })).reason, 'vip_active');
-  assert.equal(decidePhoneWelcomeOffer(facts({ profile: { ...unverified, is_vip: true, vip_tier: 'lifetime' } })).reason, 'lifetime');
   assert.equal(decidePhoneWelcomeOffer(facts({ disposable: true })).reason, 'disposable_email');
 });
 
-test('a lapsed VIP card does not block the offer (verify-otp grants the month again)', () => {
-  const lapsed = { ...unverified, is_vip: true, vip_tier: 'monthly', vip_expires_at: '2026-11-01T00:00:00Z' };
-  assert.equal(decidePhoneWelcomeOffer(facts({ profile: lapsed })).eligible, true);
+test('VIP status does not matter: the phone grants no VIP, so VIP and lifetime members are offered the Diamonds too', () => {
+  for (const profile of [
+    { ...unverified, is_vip: true, vip_expires_at: '2026-12-20T00:00:00Z' },
+    { ...unverified, is_vip: true, vip_tier: 'lifetime' },
+    { ...unverified, is_vip: true, vip_tier: 'monthly', vip_expires_at: '2026-11-01T00:00:00Z' },
+  ]) {
+    assert.deepEqual(decidePhoneWelcomeOffer(facts({ profile })), { eligible: true, reason: null, vipDays: 0, diamonds: 500 });
+  }
 });
 
 test('anything unknown fails closed: never eligible', () => {
@@ -73,15 +87,15 @@ test('anything unknown fails closed: never eligible', () => {
 });
 
 test('the client reads only an explicit eligible answer from a successful response', () => {
-  const body = { success: true, phoneOffer: { eligible: true, reason: null, vipDays: 30, diamonds: 500 } };
-  // A stale route that still reports diamonds is read as the VIP month only.
-  assert.deepEqual(parsePhoneWelcomeOffer(true, body), { eligible: true, reason: null, vipDays: 30, diamonds: 0 });
+  const body = { success: true, phoneOffer: { eligible: true, reason: null, vipDays: 30, diamonds: 0 } };
+  // A stale route that still reports a VIP month is read as 500 Diamonds, no VIP.
+  assert.deepEqual(parsePhoneWelcomeOffer(true, body), { eligible: true, reason: null, vipDays: 0, diamonds: 500 });
   assert.equal(parsePhoneWelcomeOffer(false, body).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, { success: false, phoneOffer: body.phoneOffer }).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, { success: true }).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, { success: true, phoneOffer: { eligible: 'yes' } }).eligible, false);
   assert.equal(parsePhoneWelcomeOffer(true, null).eligible, false);
-  assert.equal(parsePhoneWelcomeOffer(true, { success: true, phoneOffer: { eligible: true, diamonds: -5 } }).diamonds, 0);
+  assert.equal(parsePhoneWelcomeOffer(true, { success: true, phoneOffer: { eligible: true, diamonds: -5 } }).diamonds, 500);
 });
 
 test('the return path is a same-origin hub path only', () => {
@@ -95,17 +109,19 @@ test('the return path is a same-origin hub path only', () => {
   assert.equal(phoneVerifyHref('https://evil.example'), PHONE_VERIFY_PATH);
 });
 
-test('the words are Title Case with no em dash, and the diamonds line appears only when owed', () => {
-  const owed = phoneOfferCopy({ vipDays: 30, diamonds: 500 });
-  assert.equal(owed.title, 'Claim Your Free VIP Month');
-  assert.equal(owed.amount, 'Free');
-  assert.equal(owed.unit, 'First Month');
-  assert.equal(owed.bonus, '+500 Diamonds');
+test('the words are Title Case with no em dash, and promise 500 Diamonds, never a VIP month', () => {
+  const owed = phoneOfferCopy({ diamonds: 500 });
+  assert.equal(owed.title, 'Verify Your Phone For 500 Free Diamonds');
+  assert.equal(owed.amount, '500');
+  assert.equal(owed.unit, 'Diamonds');
+  assert.equal(owed.bonus, null);
   assert.equal(owed.cta, 'Verify Phone Number');
   assert.equal(owed.skip, 'Skip');
-  assert.equal(phoneOfferCopy({ vipDays: 30, diamonds: 0 }).bonus, null);
+  assert.deepEqual(phoneOfferCopy({ vipDays: 30, diamonds: 0 }), owed, 'a stale offer shape still says 500 Diamonds');
+  for (const key of ['tag', 'title', 'copy', 'amount', 'unit', 'note']) assert.doesNotMatch(owed[key], /VIP|Month/, key);
   for (const value of Object.values(owed).filter(Boolean)) {
-    assert.ok(!value.includes('—'), value);
+    assert.ok(!value.includes('\u2014'), value);
+
     for (const word of value.split(/\s+/)) {
       if (/^[a-z]/.test(word)) assert.fail(`not Title Case: "${word}" in "${value}"`);
     }
@@ -124,10 +140,10 @@ test('Skip is remembered per account for the session only', () => {
 
 test('the figures match what verify-otp actually pays', async () => {
   const otp = await read('pages/api/sms/verify-otp.js');
-  assert.match(otp, new RegExp(`PHONE_VIP_TRIAL_DAYS\\s*=\\s*${PHONE_WELCOME_VIP_DAYS}\\b`));
-  assert.match(otp, /firstVerification = profile\?\.phone_verified !== true/);
-  // No welcome diamonds are minted on phone verification any more.
-  assert.doesNotMatch(otp, /rpc\(\s*['"](award_diamonds_v2|fn_ca_mint)['"]/);
+  assert.match(otp, new RegExp(`PHONE_VERIFY_DIAMONDS = ${PHONE_WELCOME_DIAMONDS};`));
+  assert.match(otp, /firstVerification = profile\.phone_verified !== true/);
+  assert.match(otp, /welcomePackageAlreadyPaid\(supabase, authedUserId, profile\.created_at\)/, 'the route and the offer read the same ledger');
+  assert.doesNotMatch(otp, /PHONE_VIP_TRIAL_DAYS|updateFields\.is_vip/);
 });
 
 test('the membership status route publishes phoneOffer from the shared decision', async () => {

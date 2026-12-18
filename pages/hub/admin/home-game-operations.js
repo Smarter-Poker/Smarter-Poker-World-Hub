@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
 import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
 
 const C = {
@@ -43,13 +44,13 @@ const fmtTime = (iso) => {
 export default function HomeGameOperationsAdmin() {
   const [state, setState] = useState({ status: 0, loading: true, report: null, at: null });
 
-  const load = useCallback(async (resolve = null) => {
+  const load = useCallback(async (post = null) => {
     const token = readLocalAccessToken();
     if (!token) { setState({ status: 401, loading: false, report: null, at: null }); return; }
     setState((prev) => ({ ...prev, loading: true }));
     try {
       const response = await fetch('/api/admin/pnm-search-gaps?home=1', {
-        ...(resolve ? { method: 'POST', body: JSON.stringify({ resolve }) } : {}),
+        ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
@@ -76,7 +77,19 @@ export default function HomeGameOperationsAdmin() {
 
   function resolveCase(id) {
     if (!window.confirm('Mark This Report Resolved After Follow-Up?')) return;
-    load(id);
+    load({ resolve: id });
+  }
+
+  // Pause or resume one Home Games feature (hg_feature_switches). A pause
+  // needs a reason, which the database records with the admin's id.
+  function setSwitch(key, enabled) {
+    const label = FEATURE_SWITCHES[key];
+    let reason = null;
+    if (!enabled) {
+      reason = window.prompt(`Why Pause ${label}? Players Will Not See It Until It Is Resumed.`);
+      if (!reason || reason.trim().length < 3) return;
+    } else if (!window.confirm(`Resume ${label}?`)) return;
+    load({ switch: { key, enabled, reason } });
   }
 
   const { report } = state;
@@ -136,6 +149,22 @@ export default function HomeGameOperationsAdmin() {
               );
             })}
           </ol>
+        </section>
+        <section aria-label="Feature Switches" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Feature Switches</h2>
+          {!Array.isArray(report.switches) && <p role="alert" style={{ color: C.red, fontSize: 14 }}>Feature Switches Unavailable.</p>}
+          {Array.isArray(report.switches) && Object.keys(FEATURE_SWITCHES).map((key) => {
+            const row = report.switches.find((r) => r.key === key) || { key, enabled: true };
+            return (
+              <div key={key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${C.border}` }}>
+                <span style={{ flex: '1 1 200px', fontSize: 14 }}>
+                  {FEATURE_SWITCHES[key]} · <strong style={{ color: row.enabled ? C.cyan : C.red }}>{row.enabled ? 'On' : 'Paused'}</strong>
+                  {!row.enabled && row.reason ? <span style={{ display: 'block', color: C.dim, fontSize: 13, overflowWrap: 'anywhere' }}>{row.reason} · {fmtTime(row.updated_at)} Central</span> : null}
+                </span>
+                <button type="button" disabled={state.loading} onClick={() => setSwitch(key, !row.enabled)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${row.enabled ? C.red : C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>{row.enabled ? 'Pause' : 'Resume'}</button>
+              </div>
+            );
+          })}
         </section>
         <section aria-label="Open Support Reports" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Open Support Reports</h2>

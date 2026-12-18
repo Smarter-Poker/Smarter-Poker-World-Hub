@@ -67,7 +67,8 @@ const ALLOWED_PROPERTY_VALUES = Object.freeze({
         'paid',
         'verified',
     ]),
-    opponent_kind: Object.freeze(['human', 'smarter_horse', 'unknown']),
+    // No opponent kind (ledger 190): the browser never learns which opponent
+    // is a horse, so it has nothing to report. Operators read it server-side.
     settlement_kind: Object.freeze(['payout', 'refund', 'void', 'zero_payout']),
     ref: ALLOWED_TRIVIA_REFS,
 });

@@ -24,11 +24,11 @@
  *    recordRewardApplied writes what was granted on the redemption row; once
  *    it is there, the release refuses, so a paid redemption is never undone.
  *
- * 2. THE VIP DATE. /api/promo/redeem-promo-code set vip_expires_at to "now
- *    plus N days" and /api/promo/redeem did the same for a free trial, which
- *    SHORTENED a longer membership (and turned a lifetime one, stored as
- *    is_vip with no expiry, into N days). grantVipUntil only ever moves the
- *    date later, and the UPDATE itself carries that condition.
+ * 2. NO VIP. Until 2026-12-10 the routes wrote "now plus N days" over a
+ *    member's VIP expiry; grantVipUntil then only ever moved it later. Since
+ *    2026-12-17 a promo code grants no VIP at all (VIP is only ever bought),
+ *    so grantVipUntil is gone and VIP reward types are refused, see
+ *    promoRewardGrantsVip below.
  */
 
 /** The refusals fn_promo_code_claim answers with; anything else is an error. */
@@ -114,75 +114,20 @@ export async function recordRewardApplied(db, redemptionId, reward) {
 }
 
 /**
- * Make the account VIP until at least `until` (a Date). Never moves an
- * existing expiry earlier, and leaves a membership with no expiry (lifetime)
- * exactly as it is.
- *   { ok: true, expiresAt: <ISO string or null for no expiry>, extended: boolean }
- *   { ok: false, error }
- * `extendDays` adds the days to the later of now and the current
- * expiry (the Settings page's "extend" behaviour) instead of using `until`.
+ * Promo codes never grant VIP (Dan, 2026-12-17, verbatim: "$1 VIP ONLY COVERS
+ * EVERYTHING"). VIP is only ever bought: the $1 first month, the $10 comeback
+ * and $20 monthly Card subscription, the paid Diamond and gift terms and
+ * Lifetime. These reward types used to write is_vip / vip_expires_at through
+ * grantVipUntil (deleted with this change): `vip_days` (VIP30), `vip_trial`,
+ * `free_trial` and `lifetime_commander_club_vip` (TODDERFORLIFE). A code that
+ * still carries one is refused and its claim given back, so nothing is spent
+ * and no VIP is written. A member who already holds VIP keeps it untouched.
+ * Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
  */
-export async function grantVipUntil(db, userId, { until = null, extendDays = null, now = new Date() } = {}) {
-    const { data: profile, error: readError } = await db
-        .from('profiles')
-        .select('is_vip, vip_expires_at')
-        .eq('id', userId)
-        .maybeSingle();
-    if (readError) return { ok: false, error: readError };
-    if (!profile) return { ok: false, error: new Error(`VIP grant found no profile for user ${userId}`) };
+export const VIP_PROMO_REWARD_TYPES = Object.freeze(['vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip']);
 
-    // VIP with no expiry is a lifetime membership. A dated grant adds nothing
-    // to it and must not put a date on it.
-    if (profile.is_vip === true && !profile.vip_expires_at) {
-        return { ok: true, expiresAt: null, extended: false };
-    }
+export const VIP_IS_ONLY_BOUGHT_MESSAGE = 'Promo Codes No Longer Include VIP. VIP Is Only Available As A Membership You Join, Starting At $1 For The First Month.';
 
-    const currentMs = profile.vip_expires_at ? new Date(profile.vip_expires_at).getTime() : NaN;
-    const hasCurrent = Number.isFinite(currentMs);
-    let candidateMs;
-    if (Number.isFinite(extendDays)) {
-        const startMs = hasCurrent && currentMs > now.getTime() ? currentMs : now.getTime();
-        candidateMs = startMs + extendDays * 24 * 60 * 60 * 1000;
-    } else {
-        candidateMs = until instanceof Date ? until.getTime() : NaN;
-    }
-    if (!Number.isFinite(candidateMs)) return { ok: false, error: new Error('VIP grant has no valid end date') };
-
-    if (hasCurrent && currentMs >= candidateMs) {
-        // Already VIP for longer than this grant. Keep the date; make sure the
-        // flag agrees with it.
-        if (profile.is_vip !== true && currentMs > now.getTime()) {
-            const { error } = await db.from('profiles').update({ is_vip: true }).eq('id', userId).select('id');
-            if (error) return { ok: false, error };
-        }
-        return { ok: true, expiresAt: new Date(currentMs).toISOString(), extended: false };
-    }
-
-    const candidateIso = new Date(candidateMs).toISOString();
-    // The condition is in the UPDATE: only a row whose expiry is earlier than
-    // the new date (or that has no membership at all) is written. A longer
-    // membership that landed since the read above is not overwritten.
-    const { data: rows, error } = await db
-        .from('profiles')
-        .update({ is_vip: true, vip_expires_at: candidateIso })
-        .eq('id', userId)
-        .or(`vip_expires_at.lt.${candidateIso},and(vip_expires_at.is.null,is_vip.is.false),and(vip_expires_at.is.null,is_vip.is.null)`)
-        .select('id');
-    if (error) return { ok: false, error };
-    if (Array.isArray(rows) && rows.length === 1) return { ok: true, expiresAt: candidateIso, extended: true };
-
-    // Zero rows: a longer or lifetime membership arrived in between. That is
-    // a success for the player (they are VIP for at least this long); a
-    // profile that is simply not VIP for that long is a failure.
-    const { data: after, error: afterError } = await db
-        .from('profiles')
-        .select('is_vip, vip_expires_at')
-        .eq('id', userId)
-        .maybeSingle();
-    if (afterError) return { ok: false, error: afterError };
-    const afterMs = after?.vip_expires_at ? new Date(after.vip_expires_at).getTime() : NaN;
-    if (after?.is_vip === true && (!after.vip_expires_at || afterMs >= candidateMs)) {
-        return { ok: true, expiresAt: after.vip_expires_at || null, extended: false };
-    }
-    return { ok: false, error: new Error(`VIP grant matched zero rows for user ${userId}`) };
+export function promoRewardGrantsVip(rewardType) {
+    return VIP_PROMO_REWARD_TYPES.includes(String(rewardType || ''));
 }

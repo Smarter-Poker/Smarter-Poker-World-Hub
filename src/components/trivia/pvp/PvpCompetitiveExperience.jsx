@@ -42,7 +42,6 @@ import {
     formatPvpTimestamp,
     isActivePvpState,
     isAuthoritativePvpQuote,
-    isPvpHorseOpponent,
     pvpDecisionSummary,
     pvpErrorCopy,
     pvpOutcomeInk,
@@ -764,10 +763,7 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                         opponent: {
                                             id: card.opponentId,
                                             displayName: card.opponentName,
-                                            isHorse: card.isHorse,
                                         },
-                                        matchType: card.isHorse ? 'human_horse' : 'human_human',
-                                        isHorse: card.isHorse,
                                     })}
                                 >
                                     {card.lastStake
@@ -799,10 +795,7 @@ function PvpRivalryCards({ cards, onRematch, source = 'history', matchesScanned 
                                                 opponent: {
                                                     id: card.opponentId,
                                                     displayName: card.opponentName,
-                                                    isHorse: card.isHorse,
                                                 },
-                                                matchType: card.isHorse ? 'human_horse' : 'human_human',
-                                                isHorse: card.isHorse,
                                             });
                                         }}
                                     >
@@ -855,7 +848,6 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                     <ol className="trivia-pvp-history-list">
                         {items.map((item, index) => {
                             const itemNumber = offset + index + 1;
-                            const isHorse = isPvpHorseOpponent(item);
                             const opponentLabel = opponentDisplayName(item.opponent);
                             const opponentKey = resolvePvpOpponentKey(item);
                             const h2h = opponentKey ? cards.find(c=>c.opponentKey===opponentKey) : null;
@@ -912,8 +904,6 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
                                                     matchId: item.matchId || item.id || null,
                                                     stake: item.stake,
                                                     opponent: item.opponent,
-                                                    matchType: isHorse ? 'human_horse' : 'human_human',
-                                                    isHorse,
                                                 })}
                                             >
                                                 {'Rematch'}
@@ -1560,7 +1550,6 @@ export default function PvpCompetitiveExperience({
                 source: 'pvp',
                 action: 'open_play',
                 state: 'playing',
-                opponent_kind: match.opponent?.isHorse ? 'smarter_horse' : 'human',
             });
         } catch (error) {
             if (error?.name === 'AbortError') return;
@@ -1597,7 +1586,6 @@ export default function PvpCompetitiveExperience({
         journeyTrackerRef.current.track('pvp', 'commitment', {
             source: 'pvp',
             state: dto.state === 'dealing' ? 'matched' : dto.state,
-            opponent_kind: dto.match.opponent?.isHorse ? 'smarter_horse' : 'human',
         });
     }, [dto?.match, dto?.state]);
 
@@ -1617,10 +1605,9 @@ export default function PvpCompetitiveExperience({
         journeyTrackerRef.current.track('pvp', 'verified_settlement_receipt', {
             source: 'pvp',
             state: 'verified',
-            opponent_kind: dto.match?.opponent?.isHorse ? 'smarter_horse' : 'human',
             settlement_kind: settlementKind,
         });
-    }, [dto?.match?.opponent?.isHorse, dto?.result, dto?.state]);
+    }, [dto?.result, dto?.state]);
 
     useEffect(() => {
         const settlementReference = dto?.state === 'result' ? dto?.result?.settlementReference : null;
@@ -2699,7 +2686,6 @@ export default function PvpCompetitiveExperience({
             </div>
         );
     } else if (effectiveState === 'result') {
-        const settledIsHorse = isPvpHorseOpponent(match);
         const settledOpponentKey = resolvePvpOpponentKey(match);
         const settledH2h = settledOpponentKey ? rivalryCards.find(c=>c.opponentKey===settledOpponentKey) : null;
         title = pvpOutcomeLabel(result);
@@ -2791,8 +2777,6 @@ export default function PvpCompetitiveExperience({
                                             matchId: match?.id || effectiveShareMatch?.id || result?.matchId || null,
                                             stake: result.stake,
                                             opponent: match?.opponent,
-                                            matchType: settledIsHorse ? 'human_horse' : 'human_human',
-                                            isHorse: settledIsHorse,
                                         })}
                                     >
                                         {`Rematch (${formatDiamonds(result.stake)} Diamonds)`}

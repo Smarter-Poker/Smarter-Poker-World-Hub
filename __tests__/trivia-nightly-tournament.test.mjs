@@ -43,8 +43,11 @@ test('pagination is explicit and bounded (no silent row caps)', () => {
     assert.equal(buildNightlyRpc('field', { tournamentId: T, limit: '201' }, null).error, 'invalid_request');
     assert.equal(buildNightlyRpc('bracket', { tournamentId: T, round: 9, limit: 256 }, null).args.p_round, 9);
     assert.equal(buildNightlyRpc('bracket', { tournamentId: T, round: 10 }, null).error, 'invalid_request');
-    assert.equal(buildNightlyRpc('results', { tournamentId: T, kind: 'horse' }, null).args.p_kind, 'horse');
-    assert.equal(buildNightlyRpc('results', { tournamentId: T, kind: 'robot' }, null).args.p_kind, null);
+    // Ledger 190: no browser can filter a field or results by player kind.
+    for (const kind of ['horse', 'human', 'robot']) {
+        assert.equal(buildNightlyRpc('results', { tournamentId: T, kind }, null).args.p_kind, null);
+        assert.equal(buildNightlyRpc('field', { tournamentId: T, kind }, null).args.p_kind, null);
+    }
 });
 
 test('play accepts intent only: no client timing, grades or scores', () => {
@@ -101,7 +104,7 @@ test('every nightly response is projected through an action-specific nested allo
     const bracket = projectNightlyDto('bracket', { success: true, items: [{
         matchupId: Q, secret: 'drop', seats: [{ displayName: 'Clover', participantKind: 'horse', answerKey: 2 }],
     }] });
-    assert.deepEqual(bracket.items[0].seats[0], { displayName: 'Clover', participantKind: 'horse' });
+    assert.deepEqual(bracket.items[0].seats[0], { displayName: 'Clover' });
 
     const answer = projectNightlyDto('play', { success: true, recorded: true, sequence: 4 });
     assert.equal(answer.sequence, 4, 'answer acknowledgements preserve their scalar play sequence');

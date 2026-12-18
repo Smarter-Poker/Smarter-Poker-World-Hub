@@ -198,3 +198,635 @@ export const HAND_MATCHUP_COUNTS = Object.freeze({
   "tools:tt-vs-aqs": {"game":"nlhe","a":"10s,10h","b":"Ad,Qd","boards":1712304,"winA":921207,"winB":784923,"tie":6174,"method":"exact"},
   "tools:tt-vs-kqs": {"game":"nlhe","a":"10s,10h","b":"Kd,Qd","boards":1712304,"winA":913866,"winB":792100,"tie":6338,"method":"exact"},
 });
+
+/**
+ * Exact secondary facts quoted in matchup prose, per registry key and fact
+ * name (src/lib/poker/tools/matchupFacts.mjs). 'spec' is the declaration the
+ * numbers were computed from; freq facts store num / den, equity facts store
+ * board counts. A prose token whose declaration no longer matches 'spec'
+ * renders as unresolved.
+ */
+export const HAND_MATCHUP_FACTS = Object.freeze({
+  "learn:22-vs-ako": {
+    "jj8": {"spec":{"kind":"board","board":"Jd,Jc,8h","value":"eqA"},"game":"holdem","a":"22","b":"AKo","boards":71280,"winA":41976,"winB":28656,"tie":648},
+    "k82": {"spec":{"kind":"board","board":"Kd,8c,2h","value":"eqA"},"game":"holdem","a":"22","b":"AKo","boards":26730,"winA":26217,"winB":513,"tie":0},
+    "q95": {"spec":{"kind":"board","board":"Qd,9c,5h","value":"eqA"},"game":"holdem","a":"22","b":"AKo","boards":71280,"winA":51120,"winB":20160,"tie":0},
+    "vsAks": {"spec":{"kind":"cards","a":"22","b":"AKs","value":"eqA"},"game":"holdem","a":"22","b":"AKo","boards":41095296,"winA":20458116,"winB":20370432,"tie":266748},
+  },
+  "learn:55-vs-kts": {
+    "b432": {"spec":{"kind":"board","board":"4d,3c,2h","value":"eqA"},"game":"holdem","a":"55","b":"KTs","boards":23760,"winA":18147,"winB":5247,"tie":366},
+    "dBlock": {"spec":{"kind":"cards","a":"5d,5h","b":"Kd,10d","value":"eqA"},"game":"holdem","a":"55","b":"KTs","boards":1712304,"winA":849878,"winB":851760,"tie":10666},
+    "k52": {"spec":{"kind":"board","board":"Kd,5c,2h","value":"eqA"},"game":"holdem","a":"55","b":"KTs","boards":8910,"winA":8550,"winB":360,"tie":0},
+    "kto": {"spec":{"kind":"cards","a":"55","b":"KTo","value":"eqB"},"game":"holdem","a":"55","b":"KTs","boards":123285888,"winA":64073412,"winB":58520736,"tie":691740},
+    "qj3": {"spec":{"kind":"board","board":"Qd,Jc,3s","value":"eqB","a":"5s,5c","b":"Kh,10h"},"game":"holdem","a":"55","b":"KTs","boards":990,"winA":468,"winB":522,"tie":0},
+    "qj3fd": {"spec":{"kind":"board","board":"Qh,Jh,3c","value":"eqB","a":"5s,5c","b":"Kh,10h"},"game":"holdem","a":"55","b":"KTs","boards":990,"winA":286,"winB":704,"tie":0},
+  },
+  "learn:66-vs-ako": {
+    "b642": {"spec":{"kind":"board","board":"6d,4c,2h","value":"eqA"},"game":"holdem","a":"66","b":"AKo","boards":35640,"winA":35064,"winB":0,"tie":576},
+    "j93": {"spec":{"kind":"board","board":"Jd,9c,3h","value":"eqA"},"game":"holdem","a":"66","b":"AKo","boards":71280,"winA":52416,"winB":18864,"tie":0},
+    "k63": {"spec":{"kind":"board","board":"Kd,6c,3h","value":"eqA"},"game":"holdem","a":"66","b":"AKo","boards":26730,"winA":26298,"winB":432,"tie":0},
+    "qqtt": {"spec":{"kind":"board","board":"Qd,Qc,10h,10s","value":"winB"},"game":"holdem","a":"66","b":"AKo","boards":3168,"winA":144,"winB":2736,"tie":288},
+    "vsAks": {"spec":{"kind":"cards","a":"66","b":"AKs","value":"eqA"},"game":"holdem","a":"66","b":"AKo","boards":41095296,"winA":21410664,"winB":19515456,"tie":169176},
+  },
+  "learn:77-vs-aks": {
+    "a93": {"spec":{"kind":"board","board":"Ad,9d,3c","value":"eqB"},"game":"holdem","a":"77","b":"AKs","boards":17820,"winA":1947,"winB":15873,"tie":0},
+    "b765": {"spec":{"kind":"board","board":"7d,6c,5h","value":"eqA"},"game":"holdem","a":"77","b":"AKs","boards":11880,"winA":11079,"winB":252,"tie":549},
+    "qq4": {"spec":{"kind":"board","board":"Qd,Qc,4h","value":"eqA"},"game":"holdem","a":"77","b":"AKs","boards":23760,"winA":16434,"winB":7254,"tie":72},
+  },
+  "learn:88-vs-ako": {
+    "b742": {"spec":{"kind":"board","board":"7d,4c,2h","value":"eqA"},"game":"holdem","a":"88","b":"AKo","boards":71280,"winA":53064,"winB":18216,"tie":0},
+    "b862": {"spec":{"kind":"board","board":"8d,6c,2h","value":"eqA"},"game":"holdem","a":"88","b":"AKo","boards":35640,"winA":35640,"winB":0,"tie":0},
+    "eightFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"8"}},"game":"holdem","a":"88","b":"AKo","num":152352,"den":1245312},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9TJQKA"}},"game":"holdem","a":"88","b":"AKo","num":1058112,"den":1245312},
+    "qt3": {"spec":{"kind":"board","board":"Qd,10c,3h","value":"eqA"},"game":"holdem","a":"88","b":"AKo","boards":71280,"winA":43056,"winB":28224,"tie":0},
+    "vsAks": {"spec":{"kind":"cards","a":"88","b":"AKs","value":"eqB"},"game":"holdem","a":"88","b":"AKo","boards":41095296,"winA":21483552,"winB":19448580,"tie":163164},
+  },
+  "learn:99-vs-aks": {
+    "b852": {"spec":{"kind":"board","board":"8d,5c,2h","value":"eqA"},"game":"holdem","a":"99","b":"AKs","boards":23760,"winA":16995,"winB":6765,"tie":0},
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"99","b":"AKs","num":50784,"den":415104},
+    "qjt": {"spec":{"kind":"board","board":"Qd,Jc,10h","value":"eqB"},"game":"holdem","a":"99","b":"AKs","boards":23760,"winA":672,"winB":22872,"tie":216},
+    "setFd": {"spec":{"kind":"board","board":"9d,7d,3c","value":"eqA","a":"9s,9h","b":"Ad,Kd"},"game":"holdem","a":"99","b":"AKs","boards":990,"winA":746,"winB":244,"tie":0},
+    "setOff": {"spec":{"kind":"board","board":"9d,7d,3c","value":"eqA","a":"9s,9h","b":"Ac,Kc"},"game":"holdem","a":"99","b":"AKs","boards":990,"winA":962,"winB":28,"tie":0},
+  },
+  "learn:aa-vs-72o": {
+    "a6o": {"spec":{"kind":"cards","a":"AA","b":"A6o","value":"eqB"},"game":"holdem","a":"AA","b":"72o","boards":61642944,"winA":57382164,"winB":3676596,"tie":584184},
+    "a7o": {"spec":{"kind":"cards","a":"AA","b":"A7o","value":"eqA"},"game":"holdem","a":"AA","b":"72o","boards":61642944,"winA":57118116,"winB":3677424,"tie":847404},
+    "a94": {"spec":{"kind":"board","board":"Ad,9c,4h","value":"eqA"},"game":"holdem","a":"AA","b":"72o","boards":35640,"winA":35064,"winB":576,"tie":0},
+    "b72j": {"spec":{"kind":"board","board":"7d,2c,Jh","value":"eqB"},"game":"holdem","a":"AA","b":"72o","boards":41580,"winA":10584,"winB":30996,"tie":0},
+    "tt8": {"spec":{"kind":"board","board":"10d,10c,8h","value":"eqA"},"game":"holdem","a":"AA","b":"72o","boards":71280,"winA":68544,"winB":2736,"tie":0},
+  },
+  "learn:aa-vs-aks": {
+    "a72": {"spec":{"kind":"board","board":"Ad,7c,2h","value":"eqA"},"game":"holdem","a":"AA","b":"AKs","boards":2970,"winA":2898,"winB":72,"tie":0},
+    "j83": {"spec":{"kind":"board","board":"Jh,8h,3c","value":"eqB","a":"As,Ac","b":"Ah,Kh"},"game":"holdem","a":"AA","b":"AKs","boards":990,"winA":621,"winB":369,"tie":0},
+    "k94": {"spec":{"kind":"board","board":"Kd,9c,4h","value":"eqA"},"game":"holdem","a":"AA","b":"AKs","boards":8910,"winA":7875,"winB":1035,"tie":0},
+  },
+  "learn:aa-vs-jts": {
+    "a83": {"spec":{"kind":"board","board":"Ad,8c,3h","value":"eqA"},"game":"holdem","a":"AA","b":"JTs","boards":11880,"winA":11079,"winB":801,"tie":0},
+    "jt4": {"spec":{"kind":"board","board":"Jd,10c,4h","value":"eqB"},"game":"holdem","a":"AA","b":"JTs","boards":11880,"winA":3183,"winB":8697,"tie":0},
+    "q92": {"spec":{"kind":"board","board":"Qd,9d,2c","value":"eqB","a":"As,Ah","b":"Jd,10d"},"game":"holdem","a":"AA","b":"JTs","boards":990,"winA":433,"winB":557,"tie":0},
+  },
+  "learn:aa-vs-kk": {
+    "a94": {"spec":{"kind":"board","board":"Ad,9c,4h","value":"eqA"},"game":"holdem","a":"AA","b":"KK","boards":17820,"winA":17802,"winB":18,"tie":0},
+    "b876": {"spec":{"kind":"board","board":"8d,7d,6c","value":"eqA"},"game":"holdem","a":"AA","b":"KK","boards":35640,"winA":30681,"winB":3312,"tie":1647},
+    "k83": {"spec":{"kind":"board","board":"Kd,8c,3h","value":"eqA"},"game":"holdem","a":"AA","b":"KK","boards":17820,"winA":1530,"winB":16290,"tie":0},
+    "kingFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"K"}},"game":"holdem","a":"AA","b":"KK","num":76176,"den":622656},
+  },
+  "learn:ako-vs-aqs": {
+    "a94": {"spec":{"kind":"board","board":"Ad,9c,4h","value":"eqA"},"game":"holdem","a":"AKo","b":"AQs","boards":17820,"winA":14940,"winB":2664,"tie":216},
+    "j72": {"spec":{"kind":"board","board":"Jh,7h,2c","value":"eqB","a":"As,Kc","b":"Ah,Qh"},"game":"holdem","a":"AKo","b":"AQs","boards":990,"winA":516,"winB":453,"tie":21},
+    "kBlock": {"spec":{"kind":"cards","a":"As,Kh","b":"Ah,Qh","value":"eqA"},"game":"holdem","a":"AKo","b":"AQs","boards":1712304,"winA":1175402,"winB":459607,"tie":77295},
+    "kq5": {"spec":{"kind":"board","board":"Kd,Qc,5h","value":"eqA"},"game":"holdem","a":"AKo","b":"AQs","boards":19800,"winA":17275,"winB":2218,"tie":307},
+  },
+  "learn:aks-vs-aqo": {
+    "a83": {"spec":{"kind":"board","board":"Ad,8c,3h","value":"eqA"},"game":"holdem","a":"AKs","b":"AQo","boards":17820,"winA":15516,"winB":2088,"tie":216},
+    "kj4": {"spec":{"kind":"board","board":"Kd,Jc,4h","value":"eqA"},"game":"holdem","a":"AKs","b":"AQo","boards":26730,"winA":22215,"winB":4203,"tie":312},
+    "q72": {"spec":{"kind":"board","board":"Qd,7c,2h","value":"eqB"},"game":"holdem","a":"AKs","b":"AQo","boards":26730,"winA":4571,"winB":22159,"tie":0},
+  },
+  "learn:aks-vs-jts": {
+    "akq": {"spec":{"kind":"board","board":"Ad,Kc,Qh","value":"eqB"},"game":"holdem","a":"AKs","b":"JTs","boards":7920,"winA":1540,"winB":6311,"tie":69},
+    "k73": {"spec":{"kind":"board","board":"Kd,7c,3h","value":"eqA"},"game":"holdem","a":"AKs","b":"JTs","boards":11880,"winA":10907,"winB":973,"tie":0},
+    "q92": {"spec":{"kind":"board","board":"Qd,9c,2h","value":"eqB"},"game":"holdem","a":"AKs","b":"JTs","boards":15840,"winA":8341,"winB":7499,"tie":0},
+    "sameSuit": {"spec":{"kind":"cards","a":"As,Ks","b":"Js,10s","value":"eqA"},"game":"holdem","a":"AKs","b":"JTs","boards":1712304,"winA":1095260,"winB":607045,"tie":9999},
+  },
+  "learn:aks-vs-qq": {
+    "akRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"AK"}},"game":"holdem","a":"AKs","b":"QQ","num":20679264,"den":41095296},
+    "at4": {"spec":{"kind":"board","board":"Ad,10c,4h","value":"eqA"},"game":"holdem","a":"AKs","b":"QQ","boards":17820,"winA":16224,"winB":1596,"tie":0},
+    "b852": {"spec":{"kind":"board","board":"8d,5c,2h","value":"eqA"},"game":"holdem","a":"AKs","b":"QQ","boards":23760,"winA":6765,"winB":16995,"tie":0},
+    "j83": {"spec":{"kind":"board","board":"Jh,8h,3c","value":"eqA","a":"Ah,Kh","b":"Qs,Qd"},"game":"holdem","a":"AKs","b":"QQ","boards":990,"winA":539,"winB":451,"tie":0},
+  },
+  "learn:aqs-vs-jj": {
+    "a83": {"spec":{"kind":"board","board":"Ad,8c,3h","value":"eqA"},"game":"holdem","a":"AQs","b":"JJ","boards":17820,"winA":16302,"winB":1518,"tie":0},
+    "aqo": {"spec":{"kind":"cards","a":"AQo","b":"JJ","value":"eqA"},"game":"holdem","a":"AQs","b":"JJ","boards":123285888,"winA":52861320,"winB":69931440,"tie":493128},
+    "b962": {"spec":{"kind":"board","board":"9d,6c,2h","value":"eqA"},"game":"holdem","a":"AQs","b":"JJ","boards":23760,"winA":6399,"winB":17361,"tie":0},
+    "kt4": {"spec":{"kind":"board","board":"Kh,10h,4c","value":"eqA","a":"Ah,Qh","b":"Js,Jd"},"game":"holdem","a":"AQs","b":"JJ","boards":990,"winA":555,"winB":435,"tie":0},
+    "pairOrDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"ranks":"AQ"},{"suitOf":"A","min":2,"max":2}]}},"game":"holdem","a":"AQs","b":"JJ","num":177324,"den":415104},
+  },
+  "learn:jj-vs-ako": {
+    "a84": {"spec":{"kind":"board","board":"Ad,8c,4h","value":"eqA"},"game":"holdem","a":"JJ","b":"AKo","boards":53460,"winA":4698,"winB":48762,"tie":0},
+    "dBlock": {"spec":{"kind":"cards","a":"Jd,Jh","b":"Ad,Kc","value":"eqA"},"game":"holdem","a":"JJ","b":"AKo","boards":1712304,"winA":969997,"winB":735349,"tie":6958},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AKQ"}},"game":"holdem","a":"JJ","b":"AKo","num":637920,"den":1245312},
+    "q62": {"spec":{"kind":"board","board":"Qd,6c,2h","value":"eqA"},"game":"holdem","a":"JJ","b":"AKo","boards":71280,"winA":53640,"winB":17640,"tie":0},
+    "t73": {"spec":{"kind":"board","board":"10d,7c,3h","value":"eqA"},"game":"holdem","a":"JJ","b":"AKo","boards":71280,"winA":53640,"winB":17640,"tie":0},
+  },
+  "learn:jj-vs-tt": {
+    "b962": {"spec":{"kind":"board","board":"9d,6c,2h","value":"eqA"},"game":"holdem","a":"JJ","b":"TT","boards":35640,"winA":32076,"winB":3564,"tie":0},
+    "q84": {"spec":{"kind":"board","board":"Qd,8c,4h","value":"eqA"},"game":"holdem","a":"JJ","b":"TT","boards":35640,"winA":32652,"winB":2988,"tie":0},
+    "t73": {"spec":{"kind":"board","board":"10d,7c,3h","value":"eqB"},"game":"holdem","a":"JJ","b":"TT","boards":17820,"winA":1818,"winB":16002,"tie":0},
+    "tenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"T"}},"game":"holdem","a":"JJ","b":"TT","num":76176,"den":622656},
+  },
+  "learn:kk-vs-aks": {
+    "aceRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"A"}},"game":"holdem","a":"KK","b":"AKs","num":5886540,"den":20547648},
+    "at4": {"spec":{"kind":"board","board":"Ad,10c,4h","value":"eqB"},"game":"holdem","a":"KK","b":"AKs","boards":8910,"winA":378,"winB":8394,"tie":138},
+    "b963": {"spec":{"kind":"board","board":"9d,6c,3h","value":"eqA"},"game":"holdem","a":"KK","b":"AKs","boards":11880,"winA":9963,"winB":1917,"tie":0},
+    "k82": {"spec":{"kind":"board","board":"Kd,8c,2h","value":"eqA"},"game":"holdem","a":"KK","b":"AKs","boards":2970,"winA":2889,"winB":81,"tie":0},
+  },
+  "learn:kk-vs-qq": {
+    "a82": {"spec":{"kind":"board","board":"Ad,8c,2h","value":"eqA"},"game":"holdem","a":"KK","b":"QQ","boards":35640,"winA":32652,"winB":2988,"tie":0},
+    "j73": {"spec":{"kind":"board","board":"Jd,7c,3h","value":"eqA"},"game":"holdem","a":"KK","b":"QQ","boards":35640,"winA":32652,"winB":2988,"tie":0},
+    "q94": {"spec":{"kind":"board","board":"Qd,9c,4h","value":"eqB"},"game":"holdem","a":"KK","b":"QQ","boards":17820,"winA":1818,"winB":16002,"tie":0},
+  },
+  "learn:kqs-vs-ajo": {
+    "a72": {"spec":{"kind":"board","board":"Ad,7c,2h","value":"eqB"},"game":"holdem","a":"KQs","b":"AJo","boards":35640,"winA":2030,"winB":33610,"tie":0},
+    "jt3": {"spec":{"kind":"board","board":"Jd,10c,3h","value":"eqA"},"game":"holdem","a":"KQs","b":"AJo","boards":35640,"winA":17410,"winB":18230,"tie":0},
+    "k84": {"spec":{"kind":"board","board":"Kd,8c,4h","value":"eqA"},"game":"holdem","a":"KQs","b":"AJo","boards":35640,"winA":31152,"winB":4488,"tie":0},
+    "kqo": {"spec":{"kind":"cards","a":"KQo","b":"AJo","value":"eqA"},"game":"holdem","a":"KQs","b":"AJo","boards":246571776,"winA":98639280,"winB":146778948,"tie":1153548},
+    "noHit": {"spec":{"kind":"freq","street":"river","event":{"ranks":"AKQJ","max":0}},"game":"holdem","a":"KQs","b":"AJo","num":18095616,"den":82190592},
+  },
+  "learn:qq-vs-ako": {
+    "a73": {"spec":{"kind":"board","board":"Ad,7c,3h","value":"eqB"},"game":"holdem","a":"QQ","b":"AKo","boards":53460,"winA":4698,"winB":48762,"tie":0},
+    "jt4": {"spec":{"kind":"board","board":"Jd,10c,4h","value":"eqA"},"game":"holdem","a":"QQ","b":"AKo","boards":71280,"winA":50832,"winB":20448,"tie":0},
+    "t62": {"spec":{"kind":"board","board":"10d,6c,2h","value":"eqA"},"game":"holdem","a":"QQ","b":"AKo","boards":71280,"winA":53640,"winB":17640,"tie":0},
+  },
+  "learn:qq-vs-aks": {
+    "a83": {"spec":{"kind":"board","board":"Ad,8c,3h","value":"eqA"},"game":"holdem","a":"QQ","b":"AKs","boards":17820,"winA":1518,"winB":16302,"tie":0},
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"QQ","b":"AKs","num":139584,"den":415104},
+    "j62": {"spec":{"kind":"board","board":"Jd,6c,2h","value":"eqA"},"game":"holdem","a":"QQ","b":"AKs","boards":23760,"winA":17178,"winB":6582,"tie":0},
+    "q94": {"spec":{"kind":"board","board":"Qh,9h,4d","value":"eqA","a":"Qs,Qc","b":"Ah,Kh"},"game":"holdem","a":"QQ","b":"AKs","boards":990,"winA":737,"winB":253,"tie":0},
+  },
+  "learn:qq-vs-jj": {
+    "j63": {"spec":{"kind":"board","board":"Jd,6c,3h","value":"eqB"},"game":"holdem","a":"QQ","b":"JJ","boards":17820,"winA":1530,"winB":16290,"tie":0},
+    "k72": {"spec":{"kind":"board","board":"Kd,7c,2h","value":"eqA"},"game":"holdem","a":"QQ","b":"JJ","boards":35640,"winA":32652,"winB":2988,"tie":0},
+    "t84": {"spec":{"kind":"board","board":"10d,8c,4h","value":"eqA"},"game":"holdem","a":"QQ","b":"JJ","boards":35640,"winA":32076,"winB":3564,"tie":0},
+  },
+  "learn:tt-vs-aks": {
+    "b852": {"spec":{"kind":"board","board":"8d,5c,2h","value":"eqA"},"game":"holdem","a":"TT","b":"AKs","boards":23760,"winA":16995,"winB":6765,"tie":0},
+    "dBlock": {"spec":{"kind":"cards","a":"10d,10h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"TT","b":"AKs","boards":1712304,"winA":924763,"winB":779838,"tie":7703},
+    "qj4": {"spec":{"kind":"board","board":"Qd,Jd,4c","value":"eqB"},"game":"holdem","a":"TT","b":"AKs","boards":23760,"winA":15060,"winB":8700,"tie":0},
+    "t73": {"spec":{"kind":"board","board":"10d,7c,3h","value":"eqA"},"game":"holdem","a":"TT","b":"AKs","boards":11880,"winA":11445,"winB":435,"tie":0},
+  },
+  "learn:tt-vs-aqo": {
+    "a73": {"spec":{"kind":"board","board":"Ad,7c,3h","value":"eqA"},"game":"holdem","a":"TT","b":"AQo","boards":53460,"winA":4698,"winB":48762,"tie":0},
+    "b962": {"spec":{"kind":"board","board":"9d,6c,2h","value":"eqA"},"game":"holdem","a":"TT","b":"AQo","boards":71280,"winA":54216,"winB":17064,"tie":0},
+    "kj4": {"spec":{"kind":"board","board":"Kd,Jc,4h","value":"eqA"},"game":"holdem","a":"TT","b":"AQo","boards":71280,"winA":50184,"winB":21096,"tie":0},
+    "vsAqs": {"spec":{"kind":"cards","a":"TT","b":"AQs","value":"eqA"},"game":"holdem","a":"TT","b":"AQo","boards":41095296,"winA":22166196,"winB":18763728,"tie":165372},
+  },
+  "tools:22-vs-aks": {
+    "dBlock": {"spec":{"kind":"cards","a":"2d,2h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"2s,2h","b":"Ad,Kd","boards":1712304,"winA":855521,"winB":845329,"tie":11454},
+  },
+  "tools:33-vs-aks": {
+    "dBlock": {"spec":{"kind":"cards","a":"3d,3h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"3s,3h","b":"Ad,Kd","boards":1712304,"winA":867712,"winB":834095,"tie":10497},
+    "vsAko": {"spec":{"kind":"cards","a":"3s,3h","b":"Ad,Kc","value":"eqA"},"game":"holdem","a":"3s,3h","b":"Ad,Kd","boards":1712304,"winA":916435,"winB":787263,"tie":8606},
+  },
+  "tools:44-vs-ako": {
+    "afterAK": {"spec":{"kind":"eqGiven","event":{"ranks":"AK"},"value":"eqA"},"game":"holdem","a":"4s,4h","b":"Ad,Kc","boards":5757840,"winA":1118640,"winB":4629288,"tie":9912},
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"4s,4h","b":"Ad,Kc","num":5816,"den":17296},
+  },
+  "tools:54s-vs-aa": {
+    "shared": {"spec":{"kind":"cards","a":"5d,4d","b":"Ad,Ah","value":"eqA"},"game":"holdem","a":"5d,4d","b":"As,Ah","boards":1712304,"winA":347463,"winB":1356406,"tie":8435},
+  },
+  "tools:55-vs-ako": {
+    "missAK": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK","max":0}},"game":"holdem","a":"5s,5h","b":"Ad,Kc","num":11480,"den":17296},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"5s,5h","b":"Ad,Kc","boards":11365200,"winA":8258724,"winB":3049710,"tie":56766},
+  },
+  "tools:55-vs-aks": {
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"5s,5h","b":"Ad,Kd","boards":11365200,"winA":7729403,"winB":3575376,"tie":60421},
+  },
+  "tools:66-vs-55": {
+    "sixFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"6"}},"game":"holdem","a":"6s,6h","b":"5d,5c","num":2116,"den":17296},
+  },
+  "tools:66-vs-ako": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"6s,6h","b":"Ad,Kc","num":5816,"den":17296},
+    "b942": {"spec":{"kind":"board","board":"9c,4h,2s","value":"eqA"},"game":"holdem","a":"6s,6h","b":"Ad,Kc","boards":990,"winA":753,"winB":237,"tie":0},
+  },
+  "tools:66-vs-aks": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"6"},"value":"eqA"},"game":"holdem","a":"6s,6h","b":"Ad,Kd","boards":2094840,"winA":1890141,"winB":188889,"tie":15810},
+    "sixFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"6"}},"game":"holdem","a":"6s,6h","b":"Ad,Kd","num":2116,"den":17296},
+  },
+  "tools:66-vs-aqs": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"6"},"value":"eqB"},"game":"holdem","a":"6s,6h","b":"Ad,Qd","boards":2094840,"winA":1887579,"winB":191451,"tie":15810},
+    "dBlock": {"spec":{"kind":"cards","a":"6d,6h","b":"Ad,Qd","value":"eqA"},"game":"holdem","a":"6s,6h","b":"Ad,Qd","boards":1712304,"winA":889570,"winB":815096,"tie":7638},
+    "sixFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"6"}},"game":"holdem","a":"6s,6h","b":"Ad,Qd","num":2116,"den":17296},
+  },
+  "tools:76s-vs-aa": {
+    "b852": {"spec":{"kind":"board","board":"8d,5d,2c","value":"eqA"},"game":"holdem","a":"7d,6d","b":"As,Ah","boards":990,"winA":557,"winB":433,"tie":0},
+    "b954": {"spec":{"kind":"board","board":"9d,5c,4d","value":"eqA"},"game":"holdem","a":"7d,6d","b":"As,Ah","boards":990,"winA":557,"winB":433,"tie":0},
+    "shared": {"spec":{"kind":"cards","a":"7d,6d","b":"As,Ad","value":"eqA"},"game":"holdem","a":"7d,6d","b":"As,Ah","boards":1712304,"winA":371831,"winB":1333573,"tie":6900},
+  },
+  "tools:76s-vs-kk": {
+    "drawOrTwoPair": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"suitOf":"A","min":2,"max":2},{"made":"A","atLeast":"twoPair"}]}},"game":"holdem","a":"7d,6d","b":"Ks,Kh","num":3472,"den":17296},
+  },
+  "tools:77-vs-66": {
+    "sevenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"7"}},"game":"holdem","a":"7s,7h","b":"6d,6c","num":2116,"den":17296},
+    "sixFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"6"}},"game":"holdem","a":"7s,7h","b":"6d,6c","num":2116,"den":17296},
+  },
+  "tools:77-vs-ajs": {
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"89TJQKA"}},"game":"holdem","a":"7s,7h","b":"Ad,Jd","num":15756,"den":17296},
+  },
+  "tools:77-vs-ako": {
+    "afterAK": {"spec":{"kind":"eqGiven","event":{"ranks":"AK"},"value":"eqB"},"game":"holdem","a":"7s,7h","b":"Ad,Kc","boards":5757840,"winA":1106034,"winB":4642134,"tie":9672},
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"7s,7h","b":"Ad,Kc","num":5816,"den":17296},
+  },
+  "tools:77-vs-aks": {
+    "dBlock": {"spec":{"kind":"cards","a":"7d,7h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"7s,7h","b":"Ad,Kd","boards":1712304,"winA":895267,"winB":809660,"tie":7377},
+  },
+  "tools:87s-vs-qq": {
+    "b962": {"spec":{"kind":"board","board":"9d,6d,2c","value":"eqA"},"game":"holdem","a":"8d,7d","b":"Qs,Qh","boards":990,"winA":557,"winB":433,"tie":0},
+    "drawOrTwoPair": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"suitOf":"A","min":2,"max":2},{"made":"A","atLeast":"twoPair"}]}},"game":"holdem","a":"8d,7d","b":"Qs,Qh","num":3472,"den":17296},
+  },
+  "tools:88-vs-77": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"7"},"value":"eqB"},"game":"holdem","a":"8s,8h","b":"7d,7c","boards":2094840,"winA":470808,"winB":1618080,"tie":5952},
+    "sevenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"7"}},"game":"holdem","a":"8s,8h","b":"7d,7c","num":2116,"den":17296},
+  },
+  "tools:88-vs-ako": {
+    "eightFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"8"}},"game":"holdem","a":"8s,8h","b":"Ad,Kc","num":2116,"den":17296},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9TJQKA"}},"game":"holdem","a":"8s,8h","b":"Ad,Kc","num":14696,"den":17296},
+  },
+  "tools:88-vs-aks": {
+    "akOrDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"ranks":"AK"},{"suitOf":"B","min":2}]}},"game":"holdem","a":"8s,8h","b":"Ad,Kd","num":7686,"den":17296},
+    "dBlock": {"spec":{"kind":"cards","a":"8d,8h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"8s,8h","b":"Ad,Kd","boards":1712304,"winA":897979,"winB":806758,"tie":7567},
+  },
+  "tools:88-vs-aqo": {
+    "kjEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"KJ"},{"ranks":"AQ","max":0}]},"value":"eqA"},"game":"holdem","a":"8s,8h","b":"Ad,Qc","boards":5441040,"winA":3824505,"winB":1609938,"tie":6597},
+  },
+  "tools:88-vs-aqs": {
+    "b742": {"spec":{"kind":"board","board":"7c,4h,2s","value":"eqA"},"game":"holdem","a":"8s,8h","b":"Ad,Qd","boards":990,"winA":737,"winB":253,"tie":0},
+    "dBlock": {"spec":{"kind":"cards","a":"8d,8h","b":"Ad,Qd","value":"eqA"},"game":"holdem","a":"8s,8h","b":"Ad,Qd","boards":1712304,"winA":899947,"winB":804886,"tie":7471},
+  },
+  "tools:88-vs-kqs": {
+    "dBlock": {"spec":{"kind":"cards","a":"8d,8h","b":"Kd,Qd","value":"eqA"},"game":"holdem","a":"8s,8h","b":"Kd,Qd","boards":1712304,"winA":876948,"winB":827201,"tie":8155},
+    "lowEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"KQ","max":0},{"suitOf":"B","max":0}]},"value":"eqA"},"game":"holdem","a":"8s,8h","b":"Kd,Qd","boards":4450050,"winA":3252861,"winB":1171679,"tie":25510},
+    "vs66": {"spec":{"kind":"cards","a":"6s,6h","b":"Kd,Qd","value":"eqB"},"game":"holdem","a":"8s,8h","b":"Kd,Qd","boards":1712304,"winA":865226,"winB":839867,"tie":7211},
+  },
+  "tools:98s-vs-aa": {
+    "b762": {"spec":{"kind":"board","board":"7d,6d,2c","value":"eqA"},"game":"holdem","a":"9d,8d","b":"As,Ah","boards":990,"winA":557,"winB":433,"tie":0},
+    "bt73": {"spec":{"kind":"board","board":"10d,7c,3d","value":"eqA"},"game":"holdem","a":"9d,8d","b":"As,Ah","boards":990,"winA":557,"winB":433,"tie":0},
+    "shared": {"spec":{"kind":"cards","a":"9d,8d","b":"Ad,Ah","value":"eqA"},"game":"holdem","a":"9d,8d","b":"As,Ah","boards":1712304,"winA":364750,"winB":1340884,"tie":6670},
+  },
+  "tools:98s-vs-kk": {
+    "a72": {"spec":{"kind":"board","board":"Ac,7h,2s","value":"eqB"},"game":"holdem","a":"9d,8d","b":"Ks,Kh","boards":990,"winA":63,"winB":927,"tie":0},
+    "k72": {"spec":{"kind":"board","board":"Kc,7h,2s","value":"eqB"},"game":"holdem","a":"9d,8d","b":"Ks,Kh","boards":990,"winA":48,"winB":942,"tie":0},
+  },
+  "tools:99-vs-88": {
+    "lowEq": {"spec":{"kind":"eqGiven","event":{"ranks":"89TJQKA","max":0},"value":"eqA"},"game":"holdem","a":"9s,9h","b":"8d,8c","boards":2003760,"winA":1736352,"winB":252396,"tie":15012},
+    "setOverSet": {"spec":{"kind":"freq","street":"flop","event":{"all":[{"ranks":"9"},{"ranks":"8"}]}},"game":"holdem","a":"9s,9h","b":"8d,8c","num":180,"den":17296},
+  },
+  "tools:99-vs-ajs": {
+    "ajFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AJ"}},"game":"holdem","a":"9s,9h","b":"Ad,Jd","num":5816,"den":17296},
+    "ajOrDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"ranks":"AJ"},{"suitOf":"B","min":2}]}},"game":"holdem","a":"9s,9h","b":"Ad,Jd","num":7686,"den":17296},
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"9s,9h","b":"Ad,Jd","num":2035,"den":17296},
+  },
+  "tools:99-vs-ako": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"9s,9h","b":"Ad,Kc","num":5816,"den":17296},
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"9s,9h","b":"Ad,Kc","num":2116,"den":17296},
+  },
+  "tools:99-vs-aks": {
+    "akOrDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"ranks":"AK"},{"suitOf":"B","min":2}]}},"game":"holdem","a":"9s,9h","b":"Ad,Kd","num":7686,"den":17296},
+    "dBlock": {"spec":{"kind":"cards","a":"9d,9h","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"9s,9h","b":"Ad,Kd","boards":1712304,"winA":899601,"winB":804936,"tie":7767},
+  },
+  "tools:99-vs-aqo": {
+    "aqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AQ"}},"game":"holdem","a":"9s,9h","b":"Ad,Qc","num":5816,"den":17296},
+    "aqRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"AQ"}},"game":"holdem","a":"9s,9h","b":"Ad,Qc","num":861636,"den":1712304},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AQ","max":0},"value":"eqA"},"game":"holdem","a":"9s,9h","b":"Ad,Qc","boards":11365200,"winA":8409616,"winB":2915126,"tie":40458},
+  },
+  "tools:99-vs-aqs": {
+    "b852": {"spec":{"kind":"board","board":"8c,5h,2s","value":"eqA"},"game":"holdem","a":"9s,9h","b":"Ad,Qd","boards":990,"winA":737,"winB":253,"tie":0},
+  },
+  "tools:a3s-vs-random": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"As,3s","b":"","num":2145,"den":19600},
+  },
+  "tools:a5s-vs-kk": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ad,5d","b":"Ks,Kh","num":3106,"den":17296},
+    "aqo": {"spec":{"kind":"cards","a":"Ad,Qc","b":"Ks,Kh","value":"eqA"},"game":"holdem","a":"Ad,5d","b":"Ks,Kh","boards":1712304,"winA":483206,"winB":1223243,"tie":5855},
+  },
+  "tools:a9s-vs-kqs": {
+    "kqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"holdem","a":"As,9s","b":"Kh,Qh","num":5816,"den":17296},
+    "sameSuit": {"spec":{"kind":"cards","a":"As,9s","b":"Ks,Qs","value":"eqA"},"game":"holdem","a":"As,9s","b":"Kh,Qh","boards":1712304,"winA":1012459,"winB":689766,"tie":10079},
+  },
+  "tools:a9s-vs-random": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"As,9s","b":"","num":2145,"den":19600},
+  },
+  "tools:aa-double-suited-vs-kk-double-suited-plo4": {
+    "kk72r": {"spec":{"kind":"cards","a":"As,Ah,Js,10h","b":"Kd,Kc,7h,2s","value":"eqB"},"game":"omaha","a":"As,Ah,Js,10h","b":"Kd,Kc,Qd,Jc","boards":1086008,"winA":873260,"winB":212748,"tie":0},
+    "sharedSuits": {"spec":{"kind":"cards","a":"Ad,Ac,Jd,10c","b":"Kd,Kc,Qd,Jc","value":"eqA"},"game":"omaha","a":"As,Ah,Js,10h","b":"Kd,Kc,Qd,Jc","boards":1086008,"winA":813286,"winB":271498,"tie":1224},
+  },
+  "tools:aa-vs-72o": {
+    "a2o": {"spec":{"kind":"cards","a":"As,Ah","b":"Ad,2c","value":"eqB"},"game":"holdem","a":"As,Ah","b":"7d,2c","boards":1712304,"winA":1574571,"winB":114553,"tie":23180},
+    "a3o": {"spec":{"kind":"cards","a":"As,Ah","b":"Ad,3c","value":"eqB"},"game":"holdem","a":"As,Ah","b":"7d,2c","boards":1712304,"winA":1567311,"winB":122375,"tie":22618},
+    "twoPairPlus": {"spec":{"kind":"freq","street":"flop","event":{"made":"B","atLeast":"twoPair"}},"game":"holdem","a":"As,Ah","b":"7d,2c","num":1056,"den":17296},
+  },
+  "tools:aa-vs-88": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"8"},"value":"eqB"},"game":"holdem","a":"As,Ah","b":"8d,8c","boards":2094840,"winA":396516,"winB":1683864,"tie":14460},
+    "eightFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"8"}},"game":"holdem","a":"As,Ah","b":"8d,8c","num":2116,"den":17296},
+    "noEightEq": {"spec":{"kind":"eqGiven","event":{"ranks":"8","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"8d,8c","boards":15028200,"winA":13246364,"winB":1752596,"tie":29240},
+  },
+  "tools:aa-vs-99": {
+    "b962": {"spec":{"kind":"board","board":"9h,6c,2d","value":"eqA"},"game":"holdem","a":"As,Ah","b":"9d,9c","boards":990,"winA":85,"winB":905,"tie":0},
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"As,Ah","b":"9d,9c","num":2116,"den":17296},
+    "noNineEq": {"spec":{"kind":"eqGiven","event":{"ranks":"9","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"9d,9c","boards":15028200,"winA":13312752,"winB":1678576,"tie":36872},
+  },
+  "tools:aa-vs-ajs": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"As,Ah","b":"Ad,Jd","num":2035,"den":17296},
+    "j72": {"spec":{"kind":"board","board":"Jc,7h,2s","value":"eqA"},"game":"holdem","a":"As,Ah","b":"Ad,Jd","boards":990,"winA":905,"winB":85,"tie":0},
+  },
+  "tools:aa-vs-aks": {
+    "k83": {"spec":{"kind":"board","board":"Kh,8c,3s","value":"eqA"},"game":"holdem","a":"As,Ah","b":"Ad,Kd","boards":990,"winA":905,"winB":85,"tie":0},
+  },
+  "tools:aa-vs-aqs": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"As,Ah","b":"Ad,Qd","num":2035,"den":17296},
+    "q83": {"spec":{"kind":"board","board":"Qc,8h,3s","value":"eqA"},"game":"holdem","a":"As,Ah","b":"Ad,Qd","boards":990,"winA":905,"winB":85,"tie":0},
+  },
+  "tools:aa-vs-jj": {
+    "jackFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"J"}},"game":"holdem","a":"As,Ah","b":"Jd,Jc","num":2116,"den":17296},
+    "noJackEq": {"spec":{"kind":"eqGiven","event":{"ranks":"J","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"Jd,Jc","boards":15028200,"winA":13342170,"winB":1637562,"tie":48468},
+  },
+  "tools:aa-vs-jts": {
+    "b982": {"spec":{"kind":"board","board":"9d,8d,2c","value":"eqB"},"game":"holdem","a":"As,Ah","b":"Jd,10d","boards":990,"winA":433,"winB":557,"tie":0},
+    "bq93": {"spec":{"kind":"board","board":"Qd,9h,3d","value":"eqB"},"game":"holdem","a":"As,Ah","b":"Jd,10d","boards":990,"winA":433,"winB":557,"tie":0},
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"As,Ah","b":"Jd,10d","num":2035,"den":17296},
+    "sharedSuit": {"spec":{"kind":"cards","a":"As,Ad","b":"Jd,10d","value":"eqB"},"game":"holdem","a":"As,Ah","b":"Jd,10d","boards":1712304,"winA":1355912,"winB":349220,"tie":7172},
+    "twoPairPlus": {"spec":{"kind":"freq","street":"flop","event":{"made":"B","atLeast":"twoPair"}},"game":"holdem","a":"As,Ah","b":"Jd,10d","num":1441,"den":17296},
+  },
+  "tools:aa-vs-kk": {
+    "aaAfterKing": {"spec":{"kind":"eqGiven","event":{"ranks":"K"},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"Ks,Kh","boards":2094840,"winA":361452,"winB":1725924,"tie":7464},
+    "kingFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"K"}},"game":"holdem","a":"As,Ah","b":"Ks,Kh","num":2116,"den":17296},
+    "noSetEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"Ks,Kh","boards":13111560,"winA":11860352,"winB":1174472,"tie":76736},
+  },
+  "tools:aa-vs-kk-short-deck": {
+    "kingFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"K"}},"game":"short_deck","a":"As,Ah","b":"Ks,Kh","num":900,"den":4960},
+  },
+  "tools:aa-vs-qq": {
+    "noQueenEq": {"spec":{"kind":"eqGiven","event":{"ranks":"Q","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"Qd,Qc","boards":15028200,"winA":13408558,"winB":1563462,"tie":56180},
+    "qqWinsAfterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"Q"},"value":"winB"},"game":"holdem","a":"As,Ah","b":"Qd,Qc","boards":2094840,"winA":407682,"winB":1682778,"tie":4380},
+    "queenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"Q"}},"game":"holdem","a":"As,Ah","b":"Qd,Qc","num":2116,"den":17296},
+  },
+  "tools:aa-vs-tt": {
+    "noTenEq": {"spec":{"kind":"eqGiven","event":{"ranks":"T","max":0},"value":"eqA"},"game":"holdem","a":"As,Ah","b":"10d,10c","boards":15028200,"winA":13275782,"winB":1711662,"tie":40756},
+    "tenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"T"}},"game":"holdem","a":"As,Ah","b":"10d,10c","num":2116,"den":17296},
+  },
+  "tools:aa87-vs-kktt-plo4": {
+    "oneSuit": {"spec":{"kind":"cards","a":"Ad,Ah,8d,7h","b":"Kd,Kc,10d,10c","value":"eqA"},"game":"omaha","a":"As,Ah,8s,7h","b":"Kd,Kc,10d,10c","boards":1086008,"winA":692114,"winB":393894,"tie":0},
+    "setFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KT"}},"game":"omaha","a":"As,Ah,8s,7h","b":"Kd,Kc,10d,10c","num":3364,"den":13244},
+  },
+  "tools:aa98-vs-kkqj-plo4": {
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Ac,9d,8c","b":"Kd,Kc,Qd,Jc","value":"eqA"},"game":"omaha","a":"As,Ah,9s,8h","b":"Kd,Kc,Qd,Jc","boards":1086008,"winA":773729,"winB":312279,"tie":0},
+  },
+  "tools:aajt-vs-kkqq-plo4": {
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Ac,Jd,10c","b":"Kd,Kc,Qd,Qc","value":"eqA"},"game":"omaha","a":"As,Ah,Js,10h","b":"Kd,Kc,Qd,Qc","boards":1086008,"winA":757380,"winB":328556,"tie":72},
+    "setFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"omaha","a":"As,Ah,Js,10h","b":"Kd,Kc,Qd,Qc","num":3364,"den":13244},
+  },
+  "tools:aakk-vs-jt98-plo4": {
+    "aa72r": {"spec":{"kind":"cards","a":"As,Ah,7d,2c","b":"Jd,10c,9d,8c","value":"eqB"},"game":"omaha","a":"As,Ah,Ks,Kh","b":"Jd,10c,9d,8c","boards":1086008,"winA":543428,"winB":542580,"tie":0},
+    "rainbow": {"spec":{"kind":"cards","a":"As,Ah,Kd,Kc","b":"Jd,10c,9d,8c","value":"eqA"},"game":"omaha","a":"As,Ah,Ks,Kh","b":"Jd,10c,9d,8c","boards":1086008,"winA":607805,"winB":478071,"tie":132},
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Ac,Kd,Kc","b":"Jd,10c,9d,8c","value":"eqA"},"game":"omaha","a":"As,Ah,Ks,Kh","b":"Jd,10c,9d,8c","boards":1086008,"winA":721069,"winB":364795,"tie":144},
+  },
+  "tools:aakk-vs-qqjj-plo4": {
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Ac,Kd,Kc","b":"Qd,Qc,Jd,Jc","value":"eqA"},"game":"omaha","a":"As,Ah,Ks,Kh","b":"Qd,Qc,Jd,Jc","boards":1086008,"winA":772590,"winB":313354,"tie":64},
+    "setFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"QJ"}},"game":"omaha","a":"As,Ah,Ks,Kh","b":"Qd,Qc,Jd,Jc","num":3364,"den":13244},
+  },
+  "tools:aakk-vs-random-plo4": {
+    "holdemAA": {"spec":{"kind":"cards","a":"As,Ah","b":"","value":"eqA","game":"holdem"},"game":"omaha","a":"As,Ah,Ks,Kh","b":"","boards":2097572400,"winA":1781508418,"winB":304661670,"tie":11402312},
+  },
+  "tools:aakkq-vs-qqjjt-plo5": {
+    "unblocked": {"spec":{"kind":"cards","a":"As,Ah,Ks,Kh,9s","b":"Qd,Qc,Jd,Jc,10d","value":"eqB"},"game":"omaha","a":"As,Ah,Ks,Kh,Qs","b":"Qd,Qc,Jd,Jc,10d","boards":850668,"winA":511610,"winB":339022,"tie":36},
+  },
+  "tools:aakq-vs-jt98-plo4": {
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Ac,Kd,Qc","b":"Jd,10c,9d,8c","value":"eqA"},"game":"omaha","a":"As,Ah,Ks,Qh","b":"Jd,10c,9d,8c","boards":1086008,"winA":700375,"winB":385471,"tie":162},
+  },
+  "tools:ajs-vs-kqo": {
+    "ajo": {"spec":{"kind":"cards","a":"As,Jc","b":"Kh,Qd","value":"eqA"},"game":"holdem","a":"As,Js","b":"Kh,Qd","boards":1712304,"winA":1018521,"winB":687131,"tie":6652},
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"As,Js","b":"Kh,Qd","num":2035,"den":17296},
+    "kqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"holdem","a":"As,Js","b":"Kh,Qd","num":5816,"den":17296},
+  },
+  "tools:ak-vs-qq-short-deck": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"short_deck","a":"As,Kh","b":"Qd,Qc","num":2360,"den":4960},
+    "akRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"AK"}},"game":"short_deck","a":"As,Kh","b":"Qd,Qc","num":135596,"den":201376},
+  },
+  "tools:ako-vs-kqo": {
+    "kqs": {"spec":{"kind":"cards","a":"As,Kh","b":"Kd,Qd","value":"eqB"},"game":"holdem","a":"As,Kh","b":"Kd,Qc","boards":1712304,"winA":1187084,"winB":506067,"tie":19153},
+  },
+  "tools:ako-vs-qq": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"As,Kh","b":"Qd,Qc","num":5816,"den":17296},
+    "akTurn": {"spec":{"kind":"freq","street":"turn","event":{"ranks":"AK"}},"game":"holdem","a":"As,Kh","b":"Qd,Qc","num":82650,"den":194580},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"As,Kh","b":"Qd,Qc","boards":11365200,"winA":2670082,"winB":8643598,"tie":51520},
+  },
+  "tools:akqj-vs-jt98-plo4": {
+    "sameSuits": {"spec":{"kind":"cards","a":"Ad,Kc,Qd,Jc","b":"Jd,10c,9d,8c","value":"eqA"},"game":"omaha","a":"As,Kh,Qs,Jh","b":"Jd,10c,9d,8c","boards":1086008,"winA":682238,"winB":401223,"tie":2547},
+  },
+  "tools:aks-vs-76s": {
+    "missAK": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK","max":0}},"game":"holdem","a":"As,Ks","b":"7h,6h","num":11480,"den":17296},
+  },
+  "tools:aks-vs-ajs": {
+    "aceEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"KJ","max":0}]},"value":"eqB"},"game":"holdem","a":"As,Ks","b":"Ad,Jd","boards":1584000,"winA":1298354,"winB":239622,"tie":46024},
+  },
+  "tools:aks-vs-aqs": {
+    "a83": {"spec":{"kind":"board","board":"Ac,8d,3s","value":"eqB"},"game":"holdem","a":"As,Ks","b":"Ah,Qh","boards":990,"winA":867,"winB":111,"tie":12},
+  },
+  "tools:aks-vs-jts": {
+    "jtFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"JT"}},"game":"holdem","a":"As,Ks","b":"Jh,10h","num":5816,"den":17296},
+    "sameSuit": {"spec":{"kind":"cards","a":"As,Ks","b":"Js,10s","value":"eqA"},"game":"holdem","a":"As,Ks","b":"Jh,10h","boards":1712304,"winA":1095260,"winB":607045,"tie":9999},
+  },
+  "tools:aks-vs-kqo": {
+    "k72": {"spec":{"kind":"board","board":"Kh,7c,2d","value":"eqB"},"game":"holdem","a":"As,Ks","b":"Kd,Qc","boards":990,"winA":858,"winB":120,"tie":12},
+  },
+  "tools:aqo-vs-ajo": {
+    "aceEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"QJ","max":0}]},"value":"eqB"},"game":"holdem","a":"As,Qh","b":"Ad,Jc","boards":1584000,"winA":1239439,"winB":218523,"tie":126038},
+  },
+  "tools:aqs-vs-ajs": {
+    "jackRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"J"}},"game":"holdem","a":"As,Qs","b":"Ad,Jd","num":490545,"den":1712304},
+  },
+  "tools:aqs-vs-kjs": {
+    "sameSuit": {"spec":{"kind":"cards","a":"As,Qs","b":"Ks,Js","value":"eqA"},"game":"holdem","a":"As,Qs","b":"Kh,Jh","boards":1712304,"winA":1092504,"winB":609473,"tie":10327},
+  },
+  "tools:aqs-vs-qjs": {
+    "q72": {"spec":{"kind":"board","board":"Qh,7c,2s","value":"eqB"},"game":"holdem","a":"As,Qs","b":"Qd,Jd","boards":990,"winA":867,"winB":111,"tie":12},
+  },
+  "tools:ats-vs-kjs": {
+    "kjFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KJ"}},"game":"holdem","a":"As,10s","b":"Kh,Jh","num":5816,"den":17296},
+    "sameSuit": {"spec":{"kind":"cards","a":"As,10s","b":"Ks,Js","value":"eqA"},"game":"holdem","a":"As,10s","b":"Kh,Jh","boards":1712304,"winA":1041633,"winB":660672,"tie":9999},
+  },
+  "tools:jj-vs-88": {
+    "bothEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"J"},{"ranks":"8"}]},"value":"eqB"},"game":"holdem","a":"Js,Jh","b":"8d,8c","boards":178200,"winA":165272,"winB":11440,"tie":1488},
+  },
+  "tools:jj-vs-99": {
+    "overEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AKQ"},"value":"eqA"},"game":"holdem","a":"Js,Jh","b":"9d,9c","boards":10054440,"winA":8343028,"winB":1685268,"tie":26144},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AKQ"}},"game":"holdem","a":"Js,Jh","b":"9d,9c","num":10156,"den":17296},
+  },
+  "tools:jj-vs-a5s": {
+    "b972": {"spec":{"kind":"board","board":"9c,7h,2s","value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,5d","boards":990,"winA":832,"winB":158,"tie":0},
+    "dBlock": {"spec":{"kind":"cards","a":"Jd,Jh","b":"Ad,5d","value":"eqB"},"game":"holdem","a":"Js,Jh","b":"Ad,5d","boards":1712304,"winA":1142851,"winB":561675,"tie":7778},
+  },
+  "tools:jj-vs-ako": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"Js,Jh","b":"Ad,Kc","num":5816,"den":17296},
+    "noAKEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Kc","boards":11365200,"winA":8651826,"winB":2664514,"tie":48860},
+  },
+  "tools:jj-vs-aks": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"Js,Jh","b":"Ad,Kd","num":5816,"den":17296},
+    "b852": {"spec":{"kind":"board","board":"8c,5h,2s","value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Kd","boards":990,"winA":737,"winB":253,"tie":0},
+    "jdBlock": {"spec":{"kind":"cards","a":"Jd,Jh","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Kd","boards":1712304,"winA":924221,"winB":780176,"tie":7907},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AKQ"}},"game":"holdem","a":"Js,Jh","b":"Ad,Kd","num":8860,"den":17296},
+  },
+  "tools:jj-vs-aqo": {
+    "aqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AQ"}},"game":"holdem","a":"Js,Jh","b":"Ad,Qc","num":5816,"den":17296},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AQ","max":0},"value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Qc","boards":11365200,"winA":8640410,"winB":2679278,"tie":45512},
+  },
+  "tools:jj-vs-aqs": {
+    "aqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AQ"}},"game":"holdem","a":"Js,Jh","b":"Ad,Qd","num":5816,"den":17296},
+    "b852": {"spec":{"kind":"board","board":"8c,5h,2s","value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Qd","boards":990,"winA":737,"winB":253,"tie":0},
+    "dBlock": {"spec":{"kind":"cards","a":"Jd,Jh","b":"Ad,Qd","value":"eqA"},"game":"holdem","a":"Js,Jh","b":"Ad,Qd","boards":1712304,"winA":925434,"winB":779059,"tie":7811},
+    "jackFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"J"}},"game":"holdem","a":"Js,Jh","b":"Ad,Qd","num":2116,"den":17296},
+  },
+  "tools:jj-vs-tt": {
+    "setOverSet": {"spec":{"kind":"freq","street":"flop","event":{"all":[{"ranks":"J"},{"ranks":"T"}]}},"game":"holdem","a":"Js,Jh","b":"10d,10c","num":180,"den":17296},
+  },
+  "tools:jts-vs-qq": {
+    "drawOrTwoPair": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"suitOf":"A","min":2,"max":2},{"made":"A","atLeast":"twoPair"}]}},"game":"holdem","a":"Jd,10d","b":"Qs,Qh","num":3382,"den":17296},
+  },
+  "tools:k5s-vs-random": {
+    "flush": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":3}},"game":"holdem","a":"Ks,5s","b":"","num":165,"den":19600},
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"Ks,5s","b":"","num":2145,"den":19600},
+    "offsuit": {"spec":{"kind":"cards","a":"Ks,5h","b":"","value":"eqA"},"game":"holdem","a":"Ks,5s","b":"","boards":2097572400,"winA":1075088026,"winB":936062067,"tie":86422307},
+  },
+  "tools:k7s-vs-random": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"Ks,7s","b":"","num":2145,"den":19600},
+    "pairFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"K7"}},"game":"holdem","a":"Ks,7s","b":"","num":6356,"den":19600},
+  },
+  "tools:k9s-vs-qts": {
+    "sameSuit": {"spec":{"kind":"cards","a":"Ks,9s","b":"Qs,10s","value":"eqA"},"game":"holdem","a":"Ks,9s","b":"Qh,10h","boards":1712304,"winA":1005166,"winB":693576,"tie":13562},
+  },
+  "tools:kjs-vs-qts": {
+    "sameSuit": {"spec":{"kind":"cards","a":"Ks,Js","b":"Qs,10s","value":"eqA"},"game":"holdem","a":"Ks,Js","b":"Qh,10h","boards":1712304,"winA":1087459,"winB":611063,"tie":13782},
+  },
+  "tools:kk-vs-88": {
+    "aceEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"K8","max":0}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"8d,8c","boards":3330360,"winA":2961660,"winB":359044,"tie":9656},
+    "eightFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"8"}},"game":"holdem","a":"Ks,Kh","b":"8d,8c","num":2116,"den":17296},
+  },
+  "tools:kk-vs-99": {
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"Ks,Kh","b":"9d,9c","num":2116,"den":17296},
+  },
+  "tools:kk-vs-ajs": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Jd","num":3106,"den":17296},
+    "aceRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Jd","num":490545,"den":1712304},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A","max":0},{"suitOf":"B","max":1}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"Ad,Jd","boards":6109290,"winA":4943652,"winB":1144923,"tie":20715},
+  },
+  "tools:kk-vs-ako": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Kc","num":3106,"den":17296},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"Ad,Kc","boards":13111560,"winA":10713102,"winB":2310824,"tie":87634},
+  },
+  "tools:kk-vs-aks": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Kd","num":3106,"den":17296},
+    "aceRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Kd","num":490545,"den":1712304},
+  },
+  "tools:kk-vs-aqs": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Qd","num":3106,"den":17296},
+    "aceRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Ad,Qd","num":490545,"den":1712304},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A","max":0},{"suitOf":"B","max":1}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"Ad,Qd","boards":6109290,"winA":4970952,"winB":1116501,"tie":21837},
+  },
+  "tools:kk-vs-jj": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"Jd,Jc","num":4052,"den":17296},
+    "aceFlopEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"KJ","max":0}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"Jd,Jc","boards":3330360,"winA":2972644,"winB":349276,"tie":8440},
+    "jackFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"J"}},"game":"holdem","a":"Ks,Kh","b":"Jd,Jc","num":2116,"den":17296},
+  },
+  "tools:kk-vs-qq": {
+    "aceFlopEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"KQ","max":0}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"Qd,Qc","boards":3330360,"winA":2978308,"winB":343612,"tie":8440},
+    "kingFlopEq": {"spec":{"kind":"eqGiven","event":{"ranks":"K"},"value":"eqB"},"game":"holdem","a":"Ks,Kh","b":"Qd,Qc","boards":2094840,"winA":1977528,"winB":114204,"tie":3108},
+    "queenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"Q"}},"game":"holdem","a":"Ks,Kh","b":"Qd,Qc","num":2116,"den":17296},
+    "queenRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"Q"}},"game":"holdem","a":"Ks,Kh","b":"Qd,Qc","num":341550,"den":1712304},
+  },
+  "tools:kk-vs-tt": {
+    "a72": {"spec":{"kind":"board","board":"Ac,7h,2s","value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"10d,10c","boards":990,"winA":907,"winB":83,"tie":0},
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Ks,Kh","b":"10d,10c","num":4052,"den":17296},
+    "aceFlopEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A"},{"ranks":"KT","max":0}]},"value":"eqA"},"game":"holdem","a":"Ks,Kh","b":"10d,10c","boards":3330360,"winA":2966980,"winB":354940,"tie":8440},
+    "tenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"T"}},"game":"holdem","a":"Ks,Kh","b":"10d,10c","num":2116,"den":17296},
+  },
+  "tools:kkqq-vs-jt98-plo4": {
+    "setFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"omaha","a":"Ks,Kh,Qs,Qh","b":"Jd,10c,9d,8c","num":3364,"den":13244},
+  },
+  "tools:kqs-vs-jj": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"A","min":2,"max":2}},"game":"holdem","a":"Kd,Qd","b":"Js,Jh","num":2035,"den":17296},
+    "kqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"holdem","a":"Kd,Qd","b":"Js,Jh","num":5816,"den":17296},
+  },
+  "tools:kqs-vs-kjs": {
+    "k72": {"spec":{"kind":"board","board":"Kh,7c,2s","value":"eqB"},"game":"holdem","a":"Ks,Qs","b":"Kd,Jd","boards":990,"winA":844,"winB":111,"tie":35},
+  },
+  "tools:q8o-vs-random": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"suitOf":"A","min":3,"max":3},{"suitOf":"A2","min":3,"max":3}]}},"game":"holdem","a":"Qs,8h","b":"","num":440,"den":19600},
+    "pairFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"Q8"}},"game":"holdem","a":"Qs,8h","b":"","num":6356,"den":19600},
+  },
+  "tools:q9o-vs-random": {
+    "suited": {"spec":{"kind":"cards","a":"Qs,9s","b":"","value":"eqA"},"game":"holdem","a":"Qs,9h","b":"","boards":2097572400,"winA":1179313858,"winB":857784464,"tie":60474078},
+  },
+  "tools:qjs-vs-tt": {
+    "qjFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"QJ"}},"game":"holdem","a":"Qd,Jd","b":"10s,10h","num":5816,"den":17296},
+  },
+  "tools:qq-vs-88": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"8"},"value":"eqB"},"game":"holdem","a":"Qs,Qh","b":"8d,8c","boards":2094840,"winA":415338,"winB":1669338,"tie":10164},
+    "eightFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"8"}},"game":"holdem","a":"Qs,Qh","b":"8d,8c","num":2116,"den":17296},
+    "eightRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"8"}},"game":"holdem","a":"Qs,Qh","b":"8d,8c","num":341550,"den":1712304},
+  },
+  "tools:qq-vs-99": {
+    "afterSet": {"spec":{"kind":"eqGiven","event":{"ranks":"9"},"value":"eqB"},"game":"holdem","a":"Qs,Qh","b":"9d,9c","boards":2094840,"winA":429348,"winB":1656732,"tie":8760},
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"Qs,Qh","b":"9d,9c","num":2116,"den":17296},
+  },
+  "tools:qq-vs-a5s": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Qs,Qh","b":"Ad,5d","num":3106,"den":17296},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"A","max":0},{"suitOf":"B","max":1}]},"value":"eqA"},"game":"holdem","a":"Qs,Qh","b":"Ad,5d","boards":6109290,"winA":4849971,"winB":1238970,"tie":20349},
+  },
+  "tools:qq-vs-ajs": {
+    "aceFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"A"}},"game":"holdem","a":"Qs,Qh","b":"Ad,Jd","num":3106,"den":17296},
+    "dBlock": {"spec":{"kind":"cards","a":"Qd,Qh","b":"Ad,Jd","value":"eqA"},"game":"holdem","a":"Qs,Qh","b":"Ad,Jd","boards":1712304,"winA":1165438,"winB":539066,"tie":7800},
+  },
+  "tools:qq-vs-ako": {
+    "noAK": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK","max":0}},"game":"holdem","a":"Qs,Qh","b":"Ad,Kc","num":11480,"den":17296},
+    "noAKEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AK","max":0},"value":"eqA"},"game":"holdem","a":"Qs,Qh","b":"Ad,Kc","boards":11365200,"winA":8643598,"winB":2670082,"tie":51520},
+  },
+  "tools:qq-vs-aks": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"Qs,Qh","b":"Ad,Kd","num":5816,"den":17296},
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"Qs,Qh","b":"Ad,Kd","num":2035,"den":17296},
+    "qdBlock": {"spec":{"kind":"cards","a":"Qd,Qh","b":"Ad,Kd","value":"eqA"},"game":"holdem","a":"Qs,Qh","b":"Ad,Kd","boards":1712304,"winA":922599,"winB":781594,"tie":8111},
+    "queenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"Q"}},"game":"holdem","a":"Qs,Qh","b":"Ad,Kd","num":2116,"den":17296},
+  },
+  "tools:qq-vs-jj": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"Qs,Qh","b":"Jd,Jc","num":7416,"den":17296},
+    "setOverSet": {"spec":{"kind":"freq","street":"flop","event":{"all":[{"ranks":"Q"},{"ranks":"J"}]}},"game":"holdem","a":"Qs,Qh","b":"Jd,Jc","num":180,"den":17296},
+  },
+  "tools:qq-vs-jts-short-deck": {
+    "shared": {"spec":{"kind":"cards","a":"Qd,Qh","b":"Jd,10d","value":"eqB"},"game":"short_deck","a":"Qs,Qh","b":"Jd,10d","boards":201376,"winA":143603,"winB":56375,"tie":1398},
+  },
+  "tools:qq-vs-tt": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"Qs,Qh","b":"10d,10c","num":7416,"den":17296},
+    "tenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"T"}},"game":"holdem","a":"Qs,Qh","b":"10d,10c","num":2116,"den":17296},
+    "tenRiver": {"spec":{"kind":"freq","street":"river","event":{"ranks":"T"}},"game":"holdem","a":"Qs,Qh","b":"10d,10c","num":341550,"den":1712304},
+  },
+  "tools:qqtt-vs-akj9-plo4": {
+    "setFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"QT"}},"game":"omaha","a":"Qs,Qh,10s,10h","b":"Ad,Kc,Jd,9c","num":3364,"den":13244},
+  },
+  "tools:t9s-vs-aa": {
+    "drawOrTwoPair": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"suitOf":"A","min":2,"max":2},{"made":"A","atLeast":"twoPair"}]}},"game":"holdem","a":"10d,9d","b":"As,Ah","num":3472,"den":17296},
+    "shared": {"spec":{"kind":"cards","a":"10d,9d","b":"Ad,Ah","value":"eqA"},"game":"holdem","a":"10d,9d","b":"As,Ah","boards":1712304,"winA":367143,"winB":1338249,"tie":6912},
+  },
+  "tools:tt-vs-88": {
+    "ak4": {"spec":{"kind":"board","board":"Ac,Kd,4s","value":"eqA"},"game":"holdem","a":"10s,10h","b":"8d,8c","boards":990,"winA":907,"winB":83,"tie":0},
+    "qj3": {"spec":{"kind":"board","board":"Qc,Jd,3s","value":"eqA"},"game":"holdem","a":"10s,10h","b":"8d,8c","boards":990,"winA":907,"winB":83,"tie":0},
+  },
+  "tools:tt-vs-99": {
+    "nineFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"9"}},"game":"holdem","a":"10s,10h","b":"9d,9c","num":2116,"den":17296},
+    "overFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AKQJ"}},"game":"holdem","a":"10s,10h","b":"9d,9c","num":12336,"den":17296},
+  },
+  "tools:tt-vs-ajo": {
+    "ajFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AJ"}},"game":"holdem","a":"10s,10h","b":"Ad,Jc","num":5816,"den":17296},
+    "lowEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AKQJ","max":0},"value":"eqA"},"game":"holdem","a":"10s,10h","b":"Ad,Jc","boards":5924160,"winA":4562015,"winB":1327998,"tie":34147},
+  },
+  "tools:tt-vs-ajs": {
+    "ajFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AJ"}},"game":"holdem","a":"10s,10h","b":"Ad,Jd","num":5816,"den":17296},
+    "missEq": {"spec":{"kind":"eqGiven","event":{"all":[{"ranks":"AJ","max":0},{"suitOf":"B","max":1}]},"value":"eqA"},"game":"holdem","a":"10s,10h","b":"Ad,Jd","boards":5063850,"winA":3737044,"winB":1309663,"tie":17143},
+  },
+  "tools:tt-vs-ako": {
+    "akFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AK"}},"game":"holdem","a":"10s,10h","b":"Ad,Kc","num":5816,"den":17296},
+  },
+  "tools:tt-vs-aks": {
+    "akOrDraw": {"spec":{"kind":"freq","street":"flop","event":{"any":[{"ranks":"AK"},{"suitOf":"B","min":2}]}},"game":"holdem","a":"10s,10h","b":"Ad,Kd","num":7686,"den":17296},
+    "tenFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"T"}},"game":"holdem","a":"10s,10h","b":"Ad,Kd","num":2116,"den":17296},
+  },
+  "tools:tt-vs-aqo": {
+    "aqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AQ"}},"game":"holdem","a":"10s,10h","b":"Ad,Qc","num":5816,"den":17296},
+    "lowEq": {"spec":{"kind":"eqGiven","event":{"ranks":"AKQ","max":0},"value":"eqA"},"game":"holdem","a":"10s,10h","b":"Ad,Qc","boards":8351640,"winA":6402347,"winB":1908927,"tie":40366},
+  },
+  "tools:tt-vs-aqs": {
+    "aqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"AQ"}},"game":"holdem","a":"10s,10h","b":"Ad,Qd","num":5816,"den":17296},
+    "dBlock": {"spec":{"kind":"cards","a":"10d,10h","b":"Ad,Qd","value":"eqA"},"game":"holdem","a":"10s,10h","b":"Ad,Qd","boards":1712304,"winA":925976,"winB":778721,"tie":7607},
+  },
+  "tools:tt-vs-kqs": {
+    "flushDraw": {"spec":{"kind":"freq","street":"flop","event":{"suitOf":"B","min":2,"max":2}},"game":"holdem","a":"10s,10h","b":"Kd,Qd","num":2035,"den":17296},
+    "kqFlop": {"spec":{"kind":"freq","street":"flop","event":{"ranks":"KQ"}},"game":"holdem","a":"10s,10h","b":"Kd,Qd","num":5816,"den":17296},
+  },
+});

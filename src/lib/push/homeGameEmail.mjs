@@ -11,6 +11,7 @@
 // receipts (src/lib/email/weeklyRakeback.mjs). The Idempotency-Key is the
 // notification id, so a retry inside the provider's window cannot mail twice.
 import { sendEmail } from '../dailyDigest/delivery.mjs';
+import { featureOn } from '../home-games/featureSwitches.mjs';
 
 const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -42,6 +43,9 @@ export function failureCode(error) {
 }
 
 export async function deliverHomeGameAlertEmails(db, send = sendEmail) {
+  // Paused (hg_feature_switches): nothing is claimed, so nothing queues. On
+  // resume, only alerts from the claim's own two-hour window are considered.
+  if (!(await featureOn(db, 'alert_email_fallback'))) return { sent: 0, unconfirmed: 0, paused: true };
   const { data, error } = await db.rpc('hg_claim_alert_emails');
   if (error || !Array.isArray(data)) throw new Error('Home Game alert email lookup failed');
   const results = await Promise.all(data.map(async (row) => {

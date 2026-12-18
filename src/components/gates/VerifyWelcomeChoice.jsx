@@ -13,8 +13,9 @@ import styles from './VerifyWelcomeChoice.module.css';
  * Three whole-card choices on #SmarterDesign (crown at the top, one-line
  * title, chrome rims, cobalt for the paid offer, Title Case live lettering).
  * Presentation only: the page decides what each choice does, and the server
- * decides again what is paid (verify-otp pays the VIP month only; the Stripe
- * webhook pays the $1 signup's 500 Diamonds and 25 chips).
+ * decides again what is paid (verify-otp pays the 500 phone Diamonds and no
+ * VIP since Dan's 2026-12-17 ruling; the Stripe webhook pays the $1 signup's
+ * own 500 Diamonds and 25 chips).
  *
  * `introState` is the account's monthly price answer from vipIntroPrompt.mjs:
  * 'intro' or 'verify' show the $1 offer; 'regular' (not eligible, or not
@@ -41,8 +42,8 @@ export function welcomeChoiceCopy(introState) {
             },
         phone: {
             title: 'Verify Phone Only',
-            line: '1 Month Of VIP Free',
-            note: 'No Card Needed. No Diamonds Or Chips.',
+            line: `${P.phoneDiamonds} Free Diamonds`,
+            note: 'No Card Needed. Once Per Account. No VIP Or Chips.',
         },
         skip: {
             title: 'Skip For Now',

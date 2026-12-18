@@ -7,9 +7,10 @@
  * signed in.
  *
  * Horses are players (CLAUDE.md 10.5): they are rated by the same settled
- * matches and rank on the same board. Only an explicit includeHorses=false
- * narrows the view to human accounts; an absent or any other value keeps
- * every player.
+ * matches and rank on the same board. There is no way to ask for a board
+ * without them (ledger 190): a "people only" view, diffed against the full
+ * one, would name every horse, so any includeHorses value is ignored and the
+ * response never says who is who.
  */
 
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -36,10 +37,6 @@ function serviceClient() {
     if (!url || !key) return null;
     if (!cachedClient) cachedClient = createClient(url, key, { auth: { persistSession: false } });
     return cachedClient;
-}
-
-function includeHorsesFromQuery(raw) {
-    return String(raw ?? '').trim().toLowerCase() !== 'false';
 }
 
 function parseLimit(raw) {
@@ -103,7 +100,6 @@ export default async function handler(req, res) {
     try {
         const limit = parseLimit(req.query?.limit);
         const offset = parseOffset(req.query?.offset);
-        const includeHorses = includeHorsesFromQuery(req.query?.includeHorses);
 
         let viewerId = null;
         if (hasAuthContext) {
@@ -120,7 +116,7 @@ export default async function handler(req, res) {
         if (typeof sb.rpc === 'function') {
             try {
                 const { data: rpcData, error: rpcErr } = await sb.rpc('trivia_pvp_ratings_leaderboard_v1', {
-                    p_include_horses: includeHorses,
+                    p_include_horses: true,
                     p_limit: limit,
                     p_offset: offset,
                     p_viewer_id: viewerId || null,
@@ -209,7 +205,7 @@ export default async function handler(req, res) {
                 const profileResults = await Promise.all(
                     chunks.map((chunk) => sb
                         .from('profiles')
-                        .select('id, display_name, username, is_horse, status')
+                        .select('id, display_name, username, status')
                         .in('id', chunk)),
                 );
                 for (const { data: profiles, error: profilesErr } of profileResults) {
@@ -231,7 +227,6 @@ export default async function handler(req, res) {
                 if (!profile) return false;
                 if (String(profile.status || '').toLowerCase() === 'deleted') return false;
                 if (/^deleted-/i.test(String(profile.username || ''))) return false;
-                if (!includeHorses && profile?.is_horse === true) return false;
                 return true;
             });
 
@@ -297,7 +292,7 @@ export default async function handler(req, res) {
                                         const higherProfRes = await Promise.all(
                                             higherChunks.map((chunk) => sb
                                                 .from('profiles')
-                                                .select('id, display_name, username, is_horse, status')
+                                                .select('id, display_name, username, status')
                                                 .in('id', chunk)),
                                         );
                                         for (const resChunk of higherProfRes) {
@@ -319,7 +314,6 @@ export default async function handler(req, res) {
                                             if (!prof) continue;
                                             if (String(prof.status || '').toLowerCase() === 'deleted') continue;
                                             if (/^deleted-/i.test(String(prof.username || ''))) continue;
-                                            if (!includeHorses && prof.is_horse === true) continue;
                                             eligibleAbove += 1;
                                         }
                                         computedRank = eligibleAbove + 1;
@@ -355,7 +349,6 @@ export default async function handler(req, res) {
         return res.status(200).json({
             success: true,
             generatedAt: new Date().toISOString(),
-            scope: includeHorses ? 'all' : 'human',
             limit,
             offset,
             totalRated,

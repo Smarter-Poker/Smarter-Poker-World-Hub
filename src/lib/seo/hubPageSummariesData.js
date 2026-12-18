@@ -6,6 +6,7 @@
 // the .md routes state the live figure, a browser render the snapshot.
 import { currentRoomLabel } from '../venueClaims.mjs';
 import { WEEKLY_TOURNAMENT_LABEL } from '../research/tournamentDirectoryFacts.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_LOSS_RULE_SHORT } from '../poker/tools/poker-tax-calculator.mjs';
 export const HUB_PAGE_SUMMARIES = {
   hub: {
     heading: 'The Smarter Poker World Hub',
@@ -1148,9 +1149,9 @@ export const HUB_PAGE_SUMMARIES = {
   'learn-poker-as-a-business': {
     heading: 'About The Poker As A Business And Professional Operations Guide',
     lead:
-      'The Poker As A Business Guide Provides A Complete Financial And Operational Blueprint For Serious And Professional Players: Segregating Risk Capital From Living Reserves, Qualifying For IRS Schedule C Filing Versus Schedule A Session Accounting, Navigating The 2026 OBBBA Loss Cap, Managing Staking Contracts, And Controlling Festival Travel Overhead. Free Pro Guide.',
+      `The Poker As A Business Guide Provides A Complete Financial And Operational Blueprint For Serious And Professional Players: Segregating Risk Capital From Living Reserves, Qualifying For IRS Schedule C Filing Versus Schedule A Session Accounting, Navigating The ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} OBBBA Loss Rule (${POKER_TAX_LOSS_RULE_SHORT}), Managing Staking Contracts, And Controlling Festival Travel Overhead. Free Pro Guide.`,
     links: [
-      { name: 'US Poker Tax Calculator', href: '/tools/poker-tax-calculator', text: 'Compare Schedule A Session Caps Against Schedule C Pro Filing.' },
+      { name: 'US Poker Tax Calculator', href: '/tools/poker-tax-calculator', text: `Compare Schedule A Session Caps Against Schedule C Pro Filing Under The ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}% Loss Rule.` },
       { name: 'Poker Trip Expense Planner', href: '/tools/poker-trip-planner', text: 'Calculate Travel Overhead Rake On Festival Buy-Ins.' },
       { name: 'Bankroll Manager', href: '/hub/bankroll-manager', text: 'Log Every Cash And Tournament Session With Receipt Exports.' },
     ],
@@ -1387,7 +1388,7 @@ export const HUB_PAGE_SUMMARIES = {
     metrics: [
       { label: 'Blind Clock', value: 'Level Timer With Big Blind Ante' },
       { label: 'Prize Pool', value: 'Buy-Ins, Rebuys And Add-Ons Counted' },
-      { label: 'Payouts', value: 'Automatic Top-3 Or Top-4 Splits' },
+      { label: 'Payouts', value: 'Places Paid Fit The Field Size' },
     ],
     links: [
       { name: 'Home Game Chip Set Calculator', href: '/tools/home-game-kit', text: 'Calculate Optimal 300/500/1000 Chip Denominations And Tubes.' },

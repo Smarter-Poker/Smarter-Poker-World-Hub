@@ -248,7 +248,7 @@ export default async function handler(req, res) {
 
             const { data: priorMatch, error: matchErr } = await client
                 .from('trivia_pvp_matches')
-                .select('id, player1_id, player2_id, stake_amount, status, match_kind, horse_side')
+                .select('id, player1_id, player2_id, stake_amount, status')
                 .eq('id', matchId)
                 .maybeSingle();
 

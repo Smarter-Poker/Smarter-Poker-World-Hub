@@ -119,17 +119,18 @@ function sanitizeTicket(t) {
         searchExpiresAt: str(t.search_expires_at),
         endedAt: str(t.ended_at),
         endReason: str(t.end_reason),
-        matchKind: str(t.match_kind),
         firstMatchFree: t.first_match_free === true,
     };
 }
 
+/**
+ * Every opponent, horse or person, leaves here in one identical shape (ledger
+ * 190). The database still sends `kind`, `is_horse` and a house `label`; none
+ * of them is read, so nothing that names a horse can reach a browser.
+ */
 function sanitizeOpponent(o) {
-    const isHorse = o.is_horse === true || o.kind === 'horse';
     const displayName = opponentDisplayName({ display_name: str(o.display_name) });
     return {
-        kind: isHorse ? 'horse' : 'human',
-        isHorse,
         label: displayName,
         displayName,
         opponentKey: isPvpOpponentKey(o.opponent_key) ? o.opponent_key : null,
@@ -142,7 +143,6 @@ function sanitizeMatch(m) {
     const o = m.opponent && typeof m.opponent === 'object' ? m.opponent : {};
     return {
         id: uuid(m.id),
-        kind: str(m.kind),
         status: str(m.status),
         stake: int(m.stake),
         rulesVersion: str(m.rules_version_id),
@@ -290,12 +290,10 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
             netWin: int(quote?.netWin),
         })).filter((quote) => PVP_V2_STAKES.includes(quote.stake)),
         questionCount: int(d.questionCount),
-        humanFirst: d.humanFirst === true,
         horseWaitSeconds: {
             min: int(d.horseWaitSeconds?.min),
             max: int(d.horseWaitSeconds?.max),
         },
-        horseLabel: 'House Player',
         cancellation: d.cancellation === 'search_only_before_match' ? d.cancellation : null,
         tie: d.tie === 'stake_refund' ? d.tie : null,
         // First Match Free: the server decides eligibility; the client only displays it.

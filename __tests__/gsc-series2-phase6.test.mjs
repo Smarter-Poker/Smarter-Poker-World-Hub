@@ -76,7 +76,8 @@ describe('GSC / AEO Series 2 - Phase 6: Growth & Distribution Engines', () => {
     );
 
     // Recognizes embed mode query
-    assert.match(pokerToolsSrc, /router\.query\?\.embed === 'true'/);
+    // 2026-12-18: read through the one shared reader (accepts ?embed=1 and ?embed=true).
+    assert.match(pokerToolsSrc, /isEmbedQuery\(router\.query\?\.embed\)/);
 
     // Contains Embed Widget trigger
     assert.match(pokerToolsSrc, /setShowEmbedModal\(true\)/);
