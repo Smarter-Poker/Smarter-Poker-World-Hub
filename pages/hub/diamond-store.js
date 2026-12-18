@@ -1479,6 +1479,14 @@ export default function DiamondStorePage({
               payment_status: receipt.paymentStatus,
               verification_attempts: attempt + 1,
             });
+            /* A verified Card VIP payment tells every open tab at once, as the
+               diamond VIP purchase always has, so a Sign Up For VIP row in
+               another tab (Club Arena included) hides now, not at its next
+               refresh (2026-12-17). */
+            if (receipt.type === 'subscription' || receipt.type === 'vip_lifetime') {
+              broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+              try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
+            }
             return;
           }
           if (status === 'failed') {
