@@ -26,6 +26,7 @@
  *  Current publication is rechecked on every request.
  */
 
+import { readVerifiedHosts } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from '../../../../src/lib/home-games/listingOptions.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -105,7 +106,7 @@ export default async function handler(req, res) {
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', ['GET']);
-      return res.status(405).json({ success: false, error: 'Method not allowed' });
+      return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
 
     res.setHeader('Cache-Control', 'private, no-store');
@@ -275,7 +276,7 @@ export default async function handler(req, res) {
     let escapedSearch = null;
     if (search != null) {
       if (typeof search !== 'string' || search.length > 200) {
-        return res.status(400).json({ success: false, error: 'search too long (max 200 chars)' });
+        return res.status(400).json({ success: false, error: 'Search Too Long (Max 200 Chars)' });
       }
       if (search.trim().length > 0) {
         escapedSearch = escapeIlike(search.trim());
@@ -341,7 +342,7 @@ export default async function handler(req, res) {
         groups.push(...pageRows);
         if (pageRows.length < INTERNAL_PAGE_SIZE) break;
         if (start + INTERNAL_PAGE_SIZE >= MAX_GPS_CANDIDATES) {
-          throw new Error('Home Games radius search exceeded its safe candidate bound');
+          throw new Error('Home Games Radius Search Exceeded Its Safe Candidate Bound');
         }
       }
     } else {
@@ -441,7 +442,7 @@ export default async function handler(req, res) {
       .order('start_time', { ascending: true })
       .order('id', { ascending: true })
       .range(start, end)) : { rows: [], complete: true, error: null };
-    if (upcomingResult.error || !upcomingResult.complete) throw upcomingResult.error || new Error('Incomplete upcoming schedule');
+    if (upcomingResult.error || !upcomingResult.complete) throw upcomingResult.error || new Error('Incomplete Upcoming Schedule');
 
     const nextByGroupId = {};
     upcomingResult.rows.forEach((g) => {
@@ -449,6 +450,8 @@ export default async function handler(req, res) {
     });
     const nextGames = await addPublicHomeGameSeatCounts(supabase, Object.values(nextByGroupId));
     for (const game of nextGames) nextByGroupId[game.group_id] = game;
+
+    const verifiedHosts = await readVerifiedHosts(supabase, groupIds);
 
     // ── 4. Shape response. Use social_page slug for canonical URL when present;
     //      fall back to club_code so the card never has a null href.
@@ -523,6 +526,7 @@ export default async function handler(req, res) {
         typical_day: g.typical_day || null,
         typical_time: g.typical_time || null,
         page_verified: page?.is_verified === true,
+        host_verified: verifiedHosts.has(String(g.id)),
         amenities,
         host_confirmed: current,
         new_players_welcome: current && listing?.accepting === true && !amenities.some(k => k === 'invite' || k === 'invite_only'),

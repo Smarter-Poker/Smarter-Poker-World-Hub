@@ -543,6 +543,28 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      # Home Games with several signed-in phones on one game, a phone that
+      # loses its signal, and every page at 320 pixels, in Chromium and WebKit.
+      # The seats live in one in-memory room (e2e/fixtures/homeGamesRoom.ts):
+      # no account, no secret and no production traffic. No retries: a seat
+      # that shows up on the second try is the defect this looks for.
+      - name: Verify Home Games live seats, offline recovery and 320-pixel layout
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/home-games-live-seats.spec.ts e2e/home-games-320.spec.ts --project=home-games-chromium --project=home-games-webkit --workers=2 --retries=0
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      - name: Retain Home Games browser failure evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-games-browser-failures
+          path: test-results/**/*home-games*/**
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Trivia owns the new release evidence in this shared production-build
       # job. Run it as soon as the server is ready so unrelated World/footer
       # failures cannot skip or delay the scoped Phase 11 certification.

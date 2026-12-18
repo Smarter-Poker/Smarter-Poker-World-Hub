@@ -14,6 +14,7 @@
  * - /public/data/us-mask-outer.json
  */
 
+import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
 import React, { useRef, useState, useEffect, useId, useMemo, useCallback } from 'react';
 import { haversineMiles, radiusToZoom } from './pnm-utils';
 import MapPreferenceChooser from './MapPreferenceChooser';
@@ -158,8 +159,8 @@ export class MapErrorBoundary extends React.Component {
 // ─── Main Map Component ───
 export default function VenueMap({
   venues,
-  userLocation,
-  centerLocation,
+  userLocation: requestedUserLocation,
+  centerLocation: requestedCenterLocation,
   fullHeight = false,
   onVenueClick,
   hideLegend = false,
@@ -176,6 +177,9 @@ export default function VenueMap({
   allowFullscreen = true,
   onSearchBounds = null,
 }) {
+  // A state-only location has no coordinates: it filters the list, it is never a pin.
+  const userLocation = mapPoint(requestedUserLocation);
+  const centerLocation = mapPoint(requestedCenterLocation);
   const normalizedUniformColor = typeof uniformColor === 'string' && /^#[0-9a-f]{6}$/i.test(uniformColor.trim())
     ? uniformColor.trim()
     : null;
@@ -784,7 +788,7 @@ export default function VenueMap({
       return;
     }
     const center = centerLocation || userLocation;
-    if (!center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lng))) return;
+    if (!center) return;
     if (!Number.isFinite(Number(radiusMiles)) || Number(radiusMiles) <= 0) return;
     
     const zoom = radiusToZoom(radiusMiles);

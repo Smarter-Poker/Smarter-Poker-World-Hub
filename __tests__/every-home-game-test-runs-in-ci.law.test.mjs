@@ -45,3 +45,20 @@ test('every Home Games test file is named by a workflow', () => {
   const missing = homeGameTests.filter((name) => !workflows.includes('__tests__/' + name));
   assert.deepEqual(missing, [], 'add each of these to a `node --test` step in .github/workflows/build-safety-gate.yml');
 });
+
+// The same trap for browser specs: playwright.config.ts gives a spec a
+// project, but it runs only where a workflow names it (or a project by its
+// 0* pattern, which is how 040-home-games-narrow-layout runs).
+test('every Home Games browser spec runs in a workflow, in Chromium and WebKit, and skips nothing', () => {
+  const specs = readdirSync(new URL('e2e/', root)).filter((name) => /^home-games?-.*\.spec\.ts$/.test(name));
+  assert.ok(specs.length >= 2, `found ${specs.length}`);
+  const commands = workflows.split('\n').filter((line) => /^\s*run: npx playwright test /.test(line));
+  for (const name of specs) {
+    const command = commands.find((line) => line.includes('e2e/' + name));
+    assert.ok(command, `${name} is named by a playwright step`);
+    assert.match(command, /--project=home-games-chromium --project=home-games-webkit/);
+    const source = readFileSync(new URL('e2e/' + name, root), 'utf8');
+    assert.doesNotMatch(source, /\btest\.(?:skip|fixme|only)\b|waitForTimeout/, `${name} has no skip and no fixed wait`);
+  }
+  assert.match(readFileSync(new URL('playwright.config.ts', root), 'utf8'), /name: 'home-games-webkit',\s*testMatch: \/home-games-\(live-seats\|320\)/);
+});

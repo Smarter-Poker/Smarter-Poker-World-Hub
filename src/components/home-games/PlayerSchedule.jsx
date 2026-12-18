@@ -45,7 +45,7 @@ export default function PlayerSchedule({events,groups,userId,dashboard=false,foc
             <a className="cmd-btn" href={links.outlook} target="_blank" rel="noreferrer">Outlook</a></>}
         </div>
         {dashboard && planner===e.id && <HomePlanner groupId={e.group_id} initialGame={e.id}/>}
-        {userId && selected===e.id && <HomeGameLineup groupId={e.group_id} userId={userId} eventId={e.id} arrival={focus?.id===e.id && focus.action==='eta'} embedded />}
+        {userId && selected===e.id && <HomeGameLineup groupId={e.group_id} userId={userId} eventId={e.id} area={[group?.city ?? e.city, group?.state ?? e.state].filter(Boolean).join(', ')} arrival={focus?.id===e.id && focus.action==='eta'} embedded />}
       </article>;
     })}
   </section>;

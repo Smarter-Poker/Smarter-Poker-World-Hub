@@ -99,7 +99,7 @@ export default function HostRosterPickerModal({
       );
       setRoster(Array.isArray(body?.data) ? body.data : []);
     } catch (err) {
-      setError(err.message || 'Could not load roster.');
+      setError(err.message || 'Could Not Load Roster.');
     } finally {
       setLoading(false);
     }
@@ -111,7 +111,7 @@ export default function HostRosterPickerModal({
   const submitNewMember = useCallback(async () => {
     const display = newName.trim();
     if (!display) {
-      toast.error('Enter a name');
+      toast.error('Enter A Name');
       return;
     }
     setSaving(true);
@@ -125,7 +125,7 @@ export default function HostRosterPickerModal({
         })
       });
       const newId = body?.memberId;
-      toast.success(`${display} added to the roster`);
+      toast.success(`${display} Added To The Roster`);
       setAddingMember(false);
       setNewName('');
       setNewPhone('');
@@ -135,7 +135,7 @@ export default function HostRosterPickerModal({
         await seatMember(newId);
       }
     } catch (err) {
-      toast.error(err.message || 'Could not add member');
+      toast.error(err.message || 'Could Not Add Member');
     } finally {
       setSaving(false);
     }
@@ -144,7 +144,7 @@ export default function HostRosterPickerModal({
   // ──────────────────────────── seat a member ───────────────────────────
   const seatMember = useCallback(async (memberId) => {
     if (!selectedSeat) {
-      toast.error('Pick a seat first');
+      toast.error('Pick A Seat First');
       return;
     }
     if (!memberId) return;
@@ -164,7 +164,7 @@ export default function HostRosterPickerModal({
       onSeated?.();
       onClose?.();
     } catch (err) {
-      toast.error(err.message || 'Could not seat that member');
+      toast.error(err.message || 'Could Not Seat That Member');
     } finally {
       setSeatingMember(null);
     }
@@ -216,7 +216,7 @@ export default function HostRosterPickerModal({
             className="text-white/60 hover:text-white rounded-full p-1 -m-1"
             onClick={onClose}
             disabled={saving || Boolean(seatingMember)}
-            aria-label="Close seat member dialog"
+            aria-label="Close Seat Member Dialog"
           >
             <X className="w-5 h-5" />
           </button>
@@ -245,7 +245,7 @@ export default function HostRosterPickerModal({
                         ? 'bg-indigo-500 border-indigo-400 text-white'
                         : 'bg-white/5 border-white/20 text-white hover:bg-white/10'
                     ].join(' ')}
-                    aria-label={`Seat ${n}${occupied ? ' (occupied)' : ''}`}
+                    aria-label={`Seat ${n}${occupied ? ' (Occupied)' : ''}`}
                   >
                     {n}
                   </button>
@@ -268,8 +268,8 @@ export default function HostRosterPickerModal({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search roster…"
-              aria-label="Search roster"
+              placeholder="Search Roster…"
+              aria-label="Search Roster"
               className="w-full pl-9 pr-3 py-2 bg-black/30 border border-white/10 rounded-lg text-sm placeholder:text-white/30 focus:outline-none focus:border-indigo-400/60"
             />
           </div>
@@ -284,7 +284,7 @@ export default function HostRosterPickerModal({
             ].join(' ')}
           >
             <UserPlus className="w-4 h-4" />
-            {addingMember ? 'Cancel' : 'Add new'}
+            {addingMember ? 'Cancel' : 'Add New'}
           </button>
         </div>
 
@@ -327,7 +327,7 @@ export default function HostRosterPickerModal({
               className="w-full px-3 py-2 bg-indigo-500 hover:bg-indigo-400 disabled:bg-indigo-500/40 disabled:cursor-not-allowed rounded-md text-sm font-semibold flex items-center justify-center gap-1.5"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-              {selectedSeat ? 'Add & seat at ' + selectedSeat : 'Add to roster'}
+              {selectedSeat ? 'Add & Seat At ' + selectedSeat : 'Add To Roster'}
             </button>
           </div>
         )}
@@ -350,7 +350,7 @@ export default function HostRosterPickerModal({
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-8 text-sm text-white/50">
-            {search ? 'No matches.' : 'No approved members yet. Add someone new to get started.'}
+            {search ? 'No Matches.' : 'No Approved Members Yet. Add Someone New To Get Started.'}
           </div>
         ) : (
           <ul className="divide-y divide-white/5 border border-white/10 rounded-lg bg-black/20 overflow-hidden">
@@ -378,9 +378,9 @@ export default function HostRosterPickerModal({
                       )}
                     </div>
                     <div className="text-xs text-white/50 truncate">
-                      {m.phone || (m.user_id ? 'User' : 'No phone on file')}
+                      {m.phone || (m.user_id ? 'User' : 'No Phone On File')}
                       {typeof m.games_attended === 'number' && m.games_attended > 0
-                        ? ` · ${m.games_attended} game${m.games_attended === 1 ? '' : 's'}`
+                        ? ` · ${m.games_attended} Game${m.games_attended === 1 ? '' : 's'}`
                         : ''}
                     </div>
                   </div>

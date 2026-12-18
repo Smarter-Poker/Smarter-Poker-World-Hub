@@ -83,6 +83,12 @@ test('a paid monthly renewal earns the 20 promo chip award, once per invoice id'
   assert.equal(award.args.p_stripe_invoice_id, 'in_renew1');
 });
 
+test('a paid yearly renewal earns the same 20 promo chips the store promises', async () => {
+  const award = vipPromoAwardFor(outcome({ tier: 'yearly' }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
+  assert.equal(award.rpc, 'fn_sp_vip_renewal_promo_award');
+  assert.match(await read('pages/hub/diamond-store.js'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
+});
+
 test('nothing is earned by a failed, open, retrying, free or unprojected invoice', () => {
   const cases = [
     [outcome(), invoice({ status: 'open', paid: false })],
@@ -94,7 +100,8 @@ test('nothing is earned by a failed, open, retrying, free or unprojected invoice
     [outcome(), invoice({ billing_reason: 'subscription_update' })],
     [outcome({ projected: false }), invoice()],
     [undefined, invoice()],
-    [outcome({ tier: 'yearly' }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 })],
+    [outcome({ tier: 'yearly' }), invoice()],
+    [outcome({ tier: 'lifetime' }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 })],
     // A full-price first month is not the $1 signup offer.
     [outcome({ subscription: intro({ metadata: { vip_tier: 'monthly' } }) }), invoice({ amount_paid: 2000 })],
   ];

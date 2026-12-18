@@ -1,3 +1,5 @@
+import RateAttendees from './RateAttendees';
+import AddressViews from './AddressViews';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {getAccessToken} from '../../lib/authUtils';
@@ -9,6 +11,7 @@ import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-game
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
 import useHomeFeatureSwitches from './useHomeFeatureSwitches';
+import {isRefusal} from '../../lib/home-games/offlineQueue.mjs';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
 
 // The last few page errors travel with a host's support report (cleaned and
@@ -23,8 +26,8 @@ async function continuity(game,action='read',payload={}) {
 }
 
 async function desk(group,game,action='read',payload={}) {
-  const {data,error}=await supabase.rpc('hg_game_desk',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
-  if (error || !data?.ok) throw new Error('Not Confirmed');
+  const {data,error,status}=await supabase.rpc('hg_game_desk',{p_group:group,p_game:game||null,p_action:action,p_data:payload});
+  if (error || !data?.ok) throw Object.assign(new Error('Not Confirmed'),{lost:!!error&&!isRefusal({message:error.message,code:error.code,status})});
   return data;
 }
 
@@ -308,6 +311,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   const [planning,plan]=useState(false);
   const locked=useRef(false);
   const seq=useRef(0);
+  const kept=useRef(null);
   useEffect(()=>{
     const keep=e=>deskErrors.push(e?.error||e?.reason||e?.message);
     window.addEventListener('error',keep);window.addEventListener('unhandledrejection',keep);
@@ -315,7 +319,10 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
   },[]);
   const read=useCallback(async()=>{
     const token=++seq.current;
-    if(document.hidden||!navigator.onLine){setRow(null);return;}
+    if(document.hidden){setRow(null);return;}
+    // A host desk without a signal stays open on its last verified details:
+    // the lineup inside it takes check-ins and moves until the phone is back.
+    if(!navigator.onLine){setRow(kept.current?.game===gameId?kept.current.row:null);return;}
     try{
       const next=await desk(groupId,gameId);
       if(token!==seq.current) return;
@@ -324,9 +331,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         try{next.floor=await continuity(gameId);}
         catch{if(token===seq.current)tell('Timing Controls Unavailable. Refresh To Retry.');}
       }
-      if(token===seq.current&&!document.hidden&&navigator.onLine)setRow(next);
-    } catch {
-      if(token===seq.current){setRow(null);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
+      if(token===seq.current&&!document.hidden&&navigator.onLine){kept.current=manage&&next.staff?{game:gameId,row:next}:null;setRow(next);}
+    } catch(e) {
+      // No answer is not a refusal: a host keeps the desk, and the lineup keeps its waiting changes.
+      if(token===seq.current&&e.lost&&kept.current?.game===gameId){setRow(kept.current.row);return;}
+      if(token===seq.current){kept.current=null;setRow(null);setDraft(null);tell('Game Details Unavailable. Verify Access And Refresh.');}
     }
   },[groupId,gameId,manage]);
   useEffect(()=>{
@@ -360,7 +369,8 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
     target.focus({preventScroll:true});
   }
   async function act(action,payload={},form=null){
-    if(!row||locked.current||document.hidden||!navigator.onLine)return;
+    if(!row||locked.current||document.hidden)return;
+    if(!navigator.onLine){tell('This Change Needs A Connection.');return;}
     if(['layout','reschedule','remove','commit','publish','start','complete','cancel','help','season','award'].includes(action)&&
         !window.confirm(({layout:'Replace Physical Layout Settings On Matching Tables? Seats Will Stay In Place.',reschedule:'Change This Game Time And Notify Eligible Players?',commit:'Confirm Game And Notify Opted-In Members?',publish:'Publish This Recap To Members?',complete:'End This Game And Prepare A Recap?',start:'Start This Game?',cancel:'Cancel This Game And Notify Players?',help:'Submit This Issue To Support?',award:'Save These Noncash Points?',season:'Update The Season For This Group?'})[action]||'Remove This Item?'))return;
     locked.current=true;seq.current++;setBusy(true);tell('');
@@ -410,6 +420,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating}/>}
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
+        {canManage&&<AddressViews gameId={gameId} groupId={groupId}/>}
         {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/></div>}
         <Supplies row={row} act={act}/>
       </>}
@@ -417,6 +428,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         <strong>{PHASE_LABELS[gamePhase({game}).phase]}</strong>
         <h3>Game Recap</h3>
         {row.games.filter(g=>['scheduled','confirmed'].includes(g.status)&&g.scheduled_date>=game.scheduled_date).slice(0,1).map(g=><button key={g.id} type="button" onClick={()=>{setRow(null);pick(g.id);}}>Next Game · {g.title} · {g.scheduled_date}</button>)}<p>{row.recap||'Awaiting The Host Recap'}</p>
+        {canManage&&<RateAttendees game={game} userId={userId}/>}
         {canManage&&<>
           {row.published?<p>Published To Members</p>:<button type="button" onClick={()=>act('publish')}>Publish Recap To Members</button>}
           <button type="button" onClick={()=>announce('members','Thanks For Playing. Review The Recap And Leave Feedback In Plan And Chat.')}>Review Feedback Request</button>

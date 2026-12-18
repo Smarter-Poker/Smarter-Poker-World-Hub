@@ -503,7 +503,7 @@ test('native post creation forwards the original canonical contract without manu
   const failed = await runNative({ userId: 'viewer', forward: async () => { calls += 1; throw new Error('Acknowledgment lost'); } }, 'POST', body);
   assert.equal(failed.statusCode, 502);
   assert.equal(calls, 1);
-  assert.match(failed.body.error, /unconfirmed/);
+  assert.match(failed.body.error, /Unconfirmed/);
 });
 
 test('actual moderation continuation retains rows on failure, advances empty slices, deduplicates and guards concurrent loads', async () => {

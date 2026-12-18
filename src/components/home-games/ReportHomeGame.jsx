@@ -64,7 +64,7 @@ export default function ReportHomeGame({ groupId, target = 'listing', label }) {
             style={{ minHeight: 44, borderRadius: 10, border: 'none', background: '#1877F2', color: '#fff', fontWeight: 600, fontSize: 15, opacity: busy || !topic ? 0.6 : 1 }}>
             {busy ? 'Sending...' : 'Send Report'}
           </button>
-          {result && <p role="status" style={{ margin: 0, fontSize: 14, color: result.ok ? '#34D399' : '#F87171' }}>{result.text}</p>}
+          {result && <p role="status" style={{ margin: 0, fontSize: 14, color: result.ok ? '#86DAFF' : '#F87171' }}>{result.text}</p>}
         </form>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
 import { useState, useEffect, useRef, useId, useMemo, useCallback } from 'react';
 import { radiusToZoom } from './pnm-utils';
 import {
@@ -79,7 +80,9 @@ const LOGO_PIN_CSS = `
 }
 `;
 
-export default function VenueMapPanel({ venues = [], userLocation, onVenueSelect, radiusMiles, enableViewportSearch = false, viewportState }) {
+export default function VenueMapPanel({ venues = [], userLocation: requestedUserLocation, onVenueSelect, radiusMiles, enableViewportSearch = false, viewportState }) {
+  // A state-only location has no coordinates: it filters the list, it is never a pin.
+  const userLocation = mapPoint(requestedUserLocation);
   const [viewportVenues, setViewportVenues] = useState(null);
   const activeVenues = viewportVenues || venues;
   const mapRef = useRef(null);
