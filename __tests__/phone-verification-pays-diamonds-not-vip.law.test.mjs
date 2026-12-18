@@ -35,6 +35,10 @@
  *   2. ensure-profile grants no VIP at birth, phone or not.
  *   3. No page, component, library, email, help answer or public file
  *      advertises a free VIP month (or 30 days of VIP) for verifying a phone.
+ *   4. Nothing pays the phone_verified catalog action through
+ *      award_diamonds_v2 (app code or SQL), so the catalog's 500 (migration
+ *      20261218013911, kept in step for the drift check) can never pay on top
+ *      of the Mint's 500.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
@@ -139,4 +143,43 @@ test('the shared offer terms and copy promise 500 Diamonds and no VIP', async ()
   // The $1 signup's own 500 Diamonds and 25 chips are unchanged and separate.
   assert.equal(promo.VIP_SIGNUP_PROMO.diamonds, 500);
   assert.equal(promo.VIP_SIGNUP_PROMO.chips, 25);
+});
+
+/* The catalog action phone_verified shows 500 to match what the Mint pays
+ * (migration 20261218013911 keeps the catalog in step for
+ * scripts/check-reward-catalog-drift.mjs). Nothing may also pay it through
+ * award_diamonds_v2, or a verification would be paid 500 twice. */
+test('no source file pays the phone_verified catalog action through award_diamonds_v2', async () => {
+  const hits = [];
+  const sources = [];
+  for (const top of ['pages', 'src', 'scripts', 'lib']) {
+    try { walk(join(root, top), sources); } catch { /* directory absent */ }
+  }
+  for (const file of sources) {
+    if (!/\.(js|jsx|mjs|cjs|ts|tsx)$/.test(file)) continue;
+    const rel = relative(root, file);
+    if (rel === 'src/config/diamondRewards.js') continue; // the display catalog itself
+    const text = code(readFileSync(file, 'utf8'));
+    if (!/phone_verified['"`]/.test(text)) continue;
+    if (/award_diamonds_v2|awardDiamonds|p_action_key|actionKey/.test(text)) hits.push(rel);
+  }
+  assert.deepEqual(hits, [], 'the 500 phone Diamonds are paid by the Mint in verify-otp only');
+  const otp = code(read('pages/api/sms/verify-otp.js'));
+  assert.doesNotMatch(otp, /award_diamonds_v2|p_action_key/);
+  const claim = code(read('pages/api/rewards/claim.js'));
+  assert.match(claim, /if \(reward\.serverOnly\)/, 'the generic claim door still refuses server-only actions');
+  const { REWARDS } = await import('../src/config/diamondRewards.js');
+  assert.equal(REWARDS.phone_verified.serverOnly, true);
+  assert.equal(REWARDS.phone_verified.diamonds, 500);
+});
+
+test('no installed-function migration pays phone_verified through award_diamonds_v2', () => {
+  const dir = join(root, 'supabase/migrations');
+  const offenders = readdirSync(dir)
+    .filter((f) => /^\d{14}_.*\.sql$/.test(f))
+    .filter((f) => {
+      const sql = readFileSync(join(dir, f), 'utf8').replace(/--[^\n]*/g, '');
+      return /award_diamonds_v2\s*\([^;]*'phone_verified'/s.test(sql);
+    });
+  assert.deepEqual(offenders, []);
 });
