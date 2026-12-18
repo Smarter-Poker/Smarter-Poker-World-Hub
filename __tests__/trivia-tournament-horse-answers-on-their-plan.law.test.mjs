@@ -68,3 +68,16 @@ test('the PostgreSQL proof runs against the installed migration in CI', () => {
         assert.ok(proof.includes(name), name);
     }
 });
+
+test('a tick is bounded in time, isolates each seat and never scans the actions table (ledger 192)', () => {
+    const tick = migrations.filter((name) => name.endsWith('_trivia_tournament_tick_always_commits.sql'));
+    assert.equal(tick.length, 1);
+    const later = read(`supabase/migrations/${tick[0]}`).replace(/--.*$/gm, '');
+    assert.match(later, /FROM public\.trivia_tournament_seats st\s+JOIN public\.trivia_tournament_horse_actions a\s+ON a\.matchup_id = st\.matchup_id AND a\.seat_no = st\.seat_no/);
+    assert.equal((later.match(/clock_timestamp\(\) > v_tick_began \+ interval ''(8|12) seconds''/g) || []).length, 3);
+    assert.match(later, /''step'', ''prepare_horse_seat''/);
+    assert.match(later, /''step'', ''drive_horse_seat''/);
+    const run = read('scripts/trivia/pvp-runback-replica/run.sh');
+    assert.match(run, /_trivia_tournament_tick_always_commits\.sql/);
+    assert.match(run, /-f "\$suite\/tournament-tick\.sql"/);
+});
