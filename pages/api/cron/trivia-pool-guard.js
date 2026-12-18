@@ -58,6 +58,9 @@ import { recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs'
 import { phase3HealthFailureEvent } from '../../../src/lib/trivia/phase3Engine.mjs';
 import { settleOverdueSoloRuns } from '../../../src/lib/trivia/soloRunSettlement';
 import { runMoneyWatch } from '../../../src/lib/trivia/moneyWatch.mjs';
+import { announceHorseAcceptances } from '../../../src/lib/trivia/friendChallengeAcceptance.mjs';
+import { notifyTriviaChallengeAccepted } from '../../../src/lib/trivia/challengeNotifications.mjs';
+import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
 
 /** Operational inbox source for Trivia question/session domain alerts (Phase 3). */
 export const TRIVIA_QUESTIONS_ALERT_SOURCE = 'worldhub.trivia-questions';
@@ -81,6 +84,13 @@ export async function runPhase3Health(supabase, record = recordOperationalAlerts
         out.soloDeadlineSettlement = await settleOverdue(supabase);
         const { data: sweep, error: sweepErr } = await supabase.rpc('trivia_expire_stale_sessions_v1', { p_limit: 500 });
         out.sweep = sweepErr ? { error: sweepErr.message } : sweep;
+        // The sweep may have performed a challenged horse's acceptance; announce
+        // each one once, exactly as a person's acceptance is announced (ledger 188).
+        out.horse_acceptances_announced = await announceHorseAcceptances(supabase, {}, {
+            emit: emitTriviaRealtimeBroadcasts,
+            notifyAccepted: notifyTriviaChallengeAccepted,
+            report: (error) => reportApiError(error, { route: 'trivia-pool-guard', operation: 'announce_horse_acceptances' }),
+        });
         const { data: health, error: healthErr } = await supabase.rpc('trivia_question_health_v1', { p_record: true });
         if (healthErr || !health || health.success !== true) {
             const reason = String(healthErr?.message || 'health_failed').slice(0, 200);
