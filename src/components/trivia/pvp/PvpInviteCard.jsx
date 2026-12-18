@@ -67,6 +67,11 @@ export default function PvpInviteCard({ pvpEnabled = false, authState = 'loading
                     {view.badge ? <span className={styles.badge} data-pvp-free-badge="true">{view.badge}</span> : null}
                 </div>
                 <p className={styles.facts}>{view.facts.join(' / ')}</p>
+                {view.phoneLink ? (
+                    <Link href={view.phoneLink.href} prefetch={false} className={styles.phoneLink} data-pvp-verify-phone="true">
+                        {view.phoneLink.label}
+                    </Link>
+                ) : null}
             </div>
             <Link href={view.href} prefetch={false} className={styles.action} data-pvp-entry-cta="true">
                 {view.cta}
