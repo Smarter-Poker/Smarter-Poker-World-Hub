@@ -13,11 +13,12 @@
 // Per-state counts are getters reading the current read (src/lib/venueClaims.mjs),
 // so a server render states the live figure and a browser render the snapshot.
 import { currentStateRoomLabel } from '../../lib/venueClaims.mjs';
-import { POKER_TAX_W2G_SHORT_TAG } from '../../lib/poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_W2G_SHORT_TAG, POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT } from '../../lib/poker/tools/poker-tax-calculator.mjs';
 
 // The federal poker W-2G threshold for 2026 is not settled; the wording comes
 // from the verified tax module (TX2, 2026-12-17), never a typed dollar figure.
 const W2G_TAG = POKER_TAX_W2G_SHORT_TAG;
+const W2G_WITHHOLDING = POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT;
 
 export const CORRIDORS_AS_OF = '2026-11-24';
 export const CORRIDORS_BASE_PATH = '/poker-rooms/corridors';
@@ -46,7 +47,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 165,
         driveMinutes: 185,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 Promotional / Bad Beat Drop',
-        taxWithholding: `4.25% NC State Tax + 24% Federal W-2G On Net Tournament Wins ${W2G_TAG}`,
+        taxWithholding: `4.25% NC State Tax + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: '$1/$2 & $2/$5 NLH, $2/$5 PLO, Four Annual WSOP Circuit Stops',
       },
       {
@@ -64,7 +65,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 346,
         driveMinutes: 310,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 High-Hand / Jackpot Drop',
-        taxWithholding: `0.0% Florida State Income Tax (24% Federal W-2G Only ${W2G_TAG})`,
+        taxWithholding: `0.0% Florida State Income Tax (${W2G_WITHHOLDING} ${W2G_TAG})`,
         typicalGames: '$1/$2, $2/$5, $5/$10 NLH, $2/$5 & $5/$5 PLO, WPT Tour Stops',
       },
       {
@@ -106,7 +107,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 78,
         driveMinutes: 90,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 Bad Beat / High-Hand Drop ($8-$9 Timed Collection At $5/$10+)',
-        taxWithholding: `3.07% Flat Pennsylvania State Tax + 24% Federal W-2G On Net Tournament Wins ${W2G_TAG}`,
+        taxWithholding: `3.07% Flat Pennsylvania State Tax + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: 'Premier $1/$3, $2/$5, $5/$10, $10/$10 NLH, $2/$2 To $10/$25 PLO, Big Stax Series',
       },
       {
@@ -184,7 +185,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 86,
         driveMinutes: 85,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 Jackpot Drop',
-        taxWithholding: `Oklahoma Non-Resident Gaming Tax Reference + 24% Federal W-2G ${W2G_TAG}`,
+        taxWithholding: `Oklahoma Non-Resident Gaming Tax Reference + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: '$1/$2, $2/$5, $5/$10 NLH, $2/$5 PLO',
       },
     ],
@@ -217,7 +218,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 17,
         driveMinutes: 25,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 Bad Beat / High-Hand Drop',
-        taxWithholding: `4.95% Flat Illinois State Tax + 24% Federal W-2G On Net Tournament Wins ${W2G_TAG}`,
+        taxWithholding: `4.95% Flat Illinois State Tax + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: 'Peak Chicagoland Cash Volume, $1/$3, $2/$5, $5/$10 NLH, $2/$2 & $5/$5 PLO',
       },
       {
@@ -226,7 +227,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 21,
         driveMinutes: 26,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 Promotional Jackpot Drop',
-        taxWithholding: `3.05% Flat Indiana State Tax + 24% Federal W-2G ${W2G_TAG}`,
+        taxWithholding: `3.05% Flat Indiana State Tax + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: '$1/$2 & $2/$5 NLH, Deep PLO, Historic WSOP Circuit Midwest Stop',
       },
       {
@@ -277,7 +278,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 34,
         driveMinutes: 38,
         rakeModel: '10% Pot Rake Up To $6-$7 Cap + $1-$2 Bad Beat / High-Hand Drop',
-        taxWithholding: '0.0% New Hampshire State Tax On Earned/Gambling Winnings (24% Federal W-2G Only)',
+        taxWithholding: `0.0% New Hampshire State Tax On Earned/Gambling Winnings (${W2G_WITHHOLDING})`,
         typicalGames: 'Daily Deepstack Tournaments, $1/$2 & $2/$5 NLH, $1/$2 & $2/$5 PLO',
       },
       {
@@ -329,7 +330,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 14,
         driveMinutes: 20,
         rakeModel: '10% Pot Rake Up To $5-$6 Cap + $2 Monte Carlo / Bad Beat Jackpot Drop',
-        taxWithholding: '0.0% Washington State Income Tax (24% Federal W-2G Only)',
+        taxWithholding: `0.0% Washington State Income Tax (${W2G_WITHHOLDING})`,
         typicalGames: '$1/$3 & $3/$5 Spread-Limit Hold\'em ($300-$400 Max Single Bet By WA Law), Omaha, High-Hand Promos',
       },
       {
@@ -380,7 +381,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 4.8,
         driveMinutes: 14,
         rakeModel: '10% Pot Rake Up To $5-$6 Cap | $0.00 Promotional Drop',
-        taxWithholding: `0.0% Nevada State Tax (24% Federal W-2G On Net Tournament Wins ${W2G_TAG})`,
+        taxWithholding: `0.0% Nevada State Tax (${W2G_WITHHOLDING} ${W2G_TAG})`,
         typicalGames: '$1/$3 ($500 Cap), $2/$5 ($1,500 Cap), $5/$10+ NLH & PLO, Wynn Millions & Summer Classic',
       },
       {
@@ -440,7 +441,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 9,
         driveMinutes: 18,
         rakeModel: 'Flat $6-$7 Per-Flop Collection Drop + $1 Jackpot Drop ($0 Pre-Flop If No Flop)',
-        taxWithholding: `Up To 13.3% California Resident State Income Tax Reference (24% Federal W-2G ${W2G_TAG})`,
+        taxWithholding: `Up To 13.3% California Resident State Income Tax Reference (${W2G_WITHHOLDING} ${W2G_TAG})`,
         typicalGames: '10-18 Mins From LAX, $2/$3, $5/$5, $5/$10 NLH, Hustler Casino Live Stream Venue',
       },
       {
@@ -449,7 +450,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 23,
         driveMinutes: 35,
         rakeModel: 'Flat $6-$7 Per-Flop Collection Drop + $1 Jackpot Drop',
-        taxWithholding: 'California State Tax Reference + 24% Federal W-2G On Qualifying Tournament Payouts',
+        taxWithholding: `California State Tax Reference + ${W2G_WITHHOLDING}`,
         typicalGames: '24/7 $5/$5, $5/$10, $10/$20 NLH, Limit Hold\'em, Stud, Omaha, LAPC Host',
       },
       {
@@ -491,7 +492,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 7.2,
         driveMinutes: 13,
         rakeModel: '10% Pot Rake Up To $6 Cap + $2 High-Hand / Promotional Drop',
-        taxWithholding: `0.0% Florida State Income Tax (24% Federal W-2G On Net Tournament Wins ${W2G_TAG})`,
+        taxWithholding: `0.0% Florida State Income Tax (${W2G_WITHHOLDING} ${W2G_TAG})`,
         typicalGames: '4 Major Annual WPT Festivals, $1/$2 To $25/$50 NLH & PLO',
       },
       {
@@ -551,7 +552,7 @@ export const POKER_TRAVEL_CORRIDORS = [
         distanceMiles: 1.2,
         driveMinutes: 5,
         rakeModel: 'Flat $6-$7 Per-Flop Collection Drop + $1 Jackpot Drop',
-        taxWithholding: `California State Tax Reference + 24% Federal W-2G On Net Tournament Wins ${W2G_TAG}`,
+        taxWithholding: `California State Tax Reference + ${W2G_WITHHOLDING} ${W2G_TAG}`,
         typicalGames: 'Three-Blind $2/$3/$5 ($1,000 Cap) & $5/$5/$10 NLH, $20/$40-$80/$160 Limit, WPT Bay 101 Shooting Star',
       },
       {

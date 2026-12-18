@@ -134,6 +134,17 @@ export const POKER_TAX_W2G_RULE_LINE =
   `Casinos Report A Poker Tournament Win Net Of The Buy-In On Form W-2G Once It Passes The Reporting Threshold. The ${FIG.taxYear} Poker Figure Is To Be Confirmed: A ${usd0(FIG.w2gGeneralMinimumThresholdDollars)} General Minimum Took Effect For ${FIG.taxYear} Payments, And It Is Not Settled Whether Poker Tournaments Stay At ${usd0(FIG.w2gTournamentNetThresholdDollars)}.`;
 
 /** The loss rule as a short table cell. */
+/**
+ * Federal withholding on a poker tournament win, in one phrase for labels.
+ * IRS Instructions for Forms W-2G and 5754 (Rev. January 2026): when the payer
+ * files Form W-2G for a poker tournament winner, regular gambling withholding
+ * does not apply; backup withholding at 24% applies to the full win only when
+ * the winner gives no taxpayer ID. Labels that said "24% Federal W-2G On Net
+ * Tournament Wins" read as regular withholding on every win, which is wrong.
+ */
+export const POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT =
+  `Federal Form W-2G, ${Math.round(FIG.backupWithholdingRate * 100)}% Backup Withholding Only If No Taxpayer ID Is Given`;
+
 export const POKER_TAX_LOSS_RULE_SHORT =
   `${LOSS_SHARE_PCT} Of Losses Deductible, Never More Than Winnings`;
 
