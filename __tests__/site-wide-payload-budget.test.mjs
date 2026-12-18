@@ -80,7 +80,13 @@ test('_app CSS stays inside its byte budget', () => {
   // headroom is for ordinary site-wide work; a whole world stylesheet does not
   // fit in it. If a genuinely site-wide sheet needs more, raise this with the
   // measurement in the same PR - do not move a world's CSS back to fit.
-  const BUDGET = 1_450_000;
+  // 2026-12-18: raised from 1,450,000 to 1,460,000. Measured 1,450,459 bytes
+  // after the #SmarterDesign tools rollout (PR design/tools-smarterdesign):
+  // styles/tools-smarterdesign.css is 13,688 bytes and site-wide by nature,
+  // because the FAQ, unlock gate and save bar it styles render on hub, learn
+  // and directory pages as well as /tools. Its page-only rules already live in
+  // CSS modules (ToolPageShell, ToolPagesR1-R5, SmarterMobileStickyCta).
+  const BUDGET = 1_460_000;
   const total = appCssImports.reduce((sum, rel) => sum + size(rel), 0);
   assert.ok(total <= BUDGET, `pages/_app.js imports ${total} bytes of CSS (budget ${BUDGET})`);
 });
