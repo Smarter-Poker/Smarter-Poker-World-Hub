@@ -1921,6 +1921,12 @@
       "sha256": "212c3d453a6a44e713e3b00d8600d54b176f062e0ea944c586fe564e42a270a9",
       "installedVersion": "20261218014317",
       "installedName": "trivia_friend_challenge_horse_answers_service_role_revoked"
+    },
+    {
+      "path": "supabase/migrations/20261218030340_trivia_tournament_resolve_never_drives.sql",
+      "sha256": "633ffc5711cd395ee6c829face5e52e3c61bca7b6c625f8eadef2b4d54d8efd6",
+      "installedVersion": "20261218030340",
+      "installedName": "trivia_tournament_resolve_never_drives"
     }
   ]
 }
