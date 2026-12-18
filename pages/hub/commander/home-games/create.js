@@ -559,7 +559,7 @@ function SetupWizard({owner}) {
       }
       if (!token) {
         setError(
-          'Could not retrieve authentication token. Open DevTools console for details, then try again.'
+          'Could Not Retrieve Authentication Token. Open DevTools Console For Details, Then Try Again.'
         );
         console.error('[home-games-create] BOTH token paths returned null. Auth state:', {
           hasAuthenticatedUser: !!authUser,
@@ -730,7 +730,7 @@ function SetupWizard({owner}) {
         else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
         else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
         if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
-        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request failed (${res.status})`);
+        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request Failed (${res.status})`);
       }
       let data;
       try {
@@ -872,11 +872,11 @@ function SetupWizard({owner}) {
                       if (!from) return null;
                       const label =
                         from === 'social_pages'
-                          ? 'via Social Pages'
+                          ? 'Via Social Pages'
                           : from === 'poker_near_me'
-                            ? 'via Poker Near Me'
+                            ? 'Via Poker Near Me'
                             : from === 'club_commander'
-                              ? 'via Club Commander'
+                              ? 'Via Club Commander'
                               : null;
                       if (!label) return null;
                       return (
@@ -914,8 +914,8 @@ function SetupWizard({owner}) {
                   <p className="text-sm text-[#A9BDD1] mt-1">
                     You Already host{' '}
                     {existingGroupCount === 1
-                      ? '1 home group'
-                      : `${existingGroupCount} home groups`}
+                      ? '1 Home Group'
+                      : `${existingGroupCount} Home Groups`}
                     . This 3-Step Form Will Create An Additional Group With Its Own Location,
                     Schedule, And Members.{' '}
                     <button
@@ -1077,7 +1077,7 @@ function SetupWizard({owner}) {
                   <p className="text-xs text-[#9FB3C8] mt-2">
                     {formData.tables_count === 1
                       ? 'Single Table - Pick The Game Type And Stakes Below.'
-                      : `Running ${formData.tables_count} tables - set the game type and stakes for each table below.`}
+                      : `Running ${formData.tables_count} Tables - Set The Game Type And Stakes For Each Table Below.`}
                   </p>
                   {formData.tables_count > 1 && (
                     <p className="text-[10px] text-[#9FB3C8]/70 mt-1 italic">

@@ -46,7 +46,7 @@ export async function exportRoster(db, group) {
   const { data, error } = await db.rpc('hg_host_roster_export', { p_group: group });
   if (error) throw error;
   // A shape this cannot read is an error, never an empty file.
-  if (!Array.isArray(data?.members)) throw new Error('Unreadable roster');
+  if (!Array.isArray(data?.members)) throw new Error('Unreadable Roster');
   return rowsToCsv(data.members);
 }
 

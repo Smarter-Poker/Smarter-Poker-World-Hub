@@ -87,21 +87,21 @@ async function copyPublicUrl(value) {
   input.select();
   const copied = document.execCommand('copy');
   document.body.removeChild(input);
-  if (!copied) throw new Error('Copy is not supported in this browser');
+  if (!copied) throw new Error('Copy Is Not Supported In This Browser');
 }
 
 async function sharePublicHomeGame({ title, text, url }) {
   if (navigator.share) {
     try {
       await navigator.share({ title, text, url });
-      return 'Share sheet opened';
+      return 'Share Sheet Opened';
     } catch (error) {
       if (error?.name === 'AbortError') return '';
       // Fall through to a clipboard copy if native sharing is unavailable.
     }
   }
   await copyPublicUrl(url);
-  return 'Public link copied';
+  return 'Public Link Copied';
 }
 
 function UpcomingGameCard({ game }) {
@@ -178,8 +178,8 @@ function UpcomingGameCard({ game }) {
             {game.buyin_min != null && (
               <span className="flex items-center gap-1">
                 {isTournament
-                  ? `${game.buyin_min === 0 ? 'Free' : `$${Number(game.buyin_min).toLocaleString()}`} buy-in`
-                  : `$${game.buyin_min}${game.buyin_max && game.buyin_max !== game.buyin_min ? `-$${game.buyin_max}` : ''} buy-in`}
+                  ? `${game.buyin_min === 0 ? 'Free' : `$${Number(game.buyin_min).toLocaleString()}`} Buy-In`
+                  : `$${game.buyin_min}${game.buyin_max && game.buyin_max !== game.buyin_min ? `-$${game.buyin_max}` : ''} Buy-In`}
               </span>
             )}
             {isTournament && game.starting_stack != null && (
@@ -202,7 +202,7 @@ function UpcomingGameCard({ game }) {
               </div>
               <span className="text-sm text-[#6B7280]">
                 {game.rsvp_yes || 0} Going
-                {game.rsvp_maybe > 0 && ` | ${game.rsvp_maybe} maybe`}
+                {game.rsvp_maybe > 0 && ` | ${game.rsvp_maybe} Maybe`}
               </span>
             </div>
             <span className={`text-sm font-medium ${
@@ -211,8 +211,8 @@ function UpcomingGameCard({ game }) {
                 : spotsLeft > 0 ? 'text-[#86DAFF]' : 'text-[#EF4444]'
             }`}>
               {spotsLeft == null
-                ? 'Open registration'
-                : spotsLeft > 0 ? `${spotsLeft} spots left` : 'Full'}
+                ? 'Open Registration'
+                : spotsLeft > 0 ? `${spotsLeft} Spots Left` : 'Full'}
             </span>
           </div>
         </div>
@@ -404,9 +404,9 @@ export default function HomeGamePage() {
         const res = await fetch(`/api/public/home-game/${encodeURIComponent(code)}`, {
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        if (!res.ok) throw new Error(`Request Failed (${res.status})`);
         const data = await res.json();
-        if (!data.success || !data.data?.group) throw new Error(data.error || 'Home game not found');
+        if (!data.success || !data.data?.group) throw new Error(data.error || 'Home Game Not Found');
         if (cancelled) return;
         const claim=new URLSearchParams(window.location.hash.slice(1)).get('claim');
         if (data.data.group?.id && /^[a-f0-9-]{36}$/i.test(claim||'')) {
@@ -457,7 +457,7 @@ export default function HomeGamePage() {
             signal: controller.signal,
           }
         );
-        if (!postsRes.ok) throw new Error(`Request failed (${postsRes.status})`);
+        if (!postsRes.ok) throw new Error(`Request Failed (${postsRes.status})`);
         const postsData = await postsRes.json();
         if (!cancelled) setPosts(postsData.success ? (postsData.data?.posts || []) : []);
       } catch (error) {
@@ -490,23 +490,23 @@ export default function HomeGamePage() {
     try {
       const result = await sharePublicHomeGame({
         title: `${group?.name || 'Home Game'} | Smarter.Poker`,
-        text: group?.tagline || group?.description || 'View this poker home game on Smarter.Poker.',
+        text: group?.tagline || group?.description || 'View This Poker Home Game On Smarter.Poker.',
         url: getPublicUrl(),
       });
       if (result) setShareStatus(result);
     } catch (error) {
       console.warn('[home-game] share failed:', error?.message || error);
-      setShareStatus('Unable to share this link on this device');
+      setShareStatus('Unable To Share This Link On This Device');
     }
   }
 
   async function handleCopy() {
     try {
       await copyPublicUrl(getPublicUrl());
-      setShareStatus('Public link copied');
+      setShareStatus('Public Link Copied');
     } catch (error) {
       console.warn('[home-game] copy failed:', error?.message || error);
-      setShareStatus('Unable to copy this link on this device');
+      setShareStatus('Unable To Copy This Link On This Device');
     }
   }
 
@@ -573,13 +573,13 @@ export default function HomeGamePage() {
                 label: 'Try Again',
                 ink: 'silver',
                 onClick: () => setReloadToken((n) => n + 1),
-                'aria-label': 'Try loading this home game again',
+                'aria-label': 'Try Loading This Home Game Again',
               },
               primary: {
                 label: 'Browse Games',
                 ink: 'blue',
                 onClick: () => router.push('/hub/home-games'),
-                'aria-label': 'Browse home games',
+                'aria-label': 'Browse Home Games',
               },
             }}
           >
@@ -612,13 +612,13 @@ export default function HomeGamePage() {
                 label: 'Browse Games',
                 ink: 'silver',
                 onClick: () => router.push('/hub/home-games'),
-                'aria-label': 'Browse home games',
+                'aria-label': 'Browse Home Games',
               },
               primary: {
                 label: 'Near Me',
                 ink: 'blue',
                 onClick: () => router.push('/hub/home-games/near-me'),
-                'aria-label': 'Find home games near me',
+                'aria-label': 'Find Home Games Near Me',
               },
             }}
           >
@@ -635,7 +635,7 @@ export default function HomeGamePage() {
     <>
       <SEOHead
         title={`${group.name} - Home Game`}
-        description={group.description || `${group.name} - Home game group in ${group.city}, ${group.state}. Join the group on Smarter.Poker.`}
+        description={group.description || `${group.name} - Home Game Group In ${group.city}, ${group.state}. Join The Group On Smarter.Poker.`}
         canonical={`/home-game/${group.club_code || code}`}
         ogImage={group.cover_photo_url || undefined}
         /*
@@ -658,9 +658,9 @@ export default function HomeGamePage() {
             kind="home_game"
             eyebrow="Private Game Network"
             title={group.name}
-            description={group.description || group.tagline || `A player-led poker community${group.city ? ` in ${group.city}, ${group.state}` : ''}.`}
+            description={group.description || group.tagline || `A Player-Led Poker Community${group.city ? ` In ${group.city}, ${group.state}` : ''}.`}
             image={group.cover_photo_url || group.profile_photo_url}
-            imageAlt={`${group.name} home game`}
+            imageAlt={`${group.name} Home Game`}
             breadcrumbs={[
               { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
               { label: 'Home Games', href: '/hub/home-games/near-me' },
@@ -758,7 +758,7 @@ export default function HomeGamePage() {
                       className="px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors flex items-center gap-2"
                     >
                       <UserPlus className="w-5 h-5" />
-                      {group.requires_approval ? 'Request to Join' : 'Join Group'}
+                      {group.requires_approval ? 'Request To Join' : 'Join Group'}
                     </button>
                   )}
                   <button
@@ -962,9 +962,9 @@ export default function HomeGamePage() {
                   ) : (
                     <p className="text-[#6B7280]">
                       {group.name} Is A Home Game Group
-                      {group.city && ` based in ${group.city}, ${group.state}`}.
-                      {group.frequency && ` Games are typically held ${FREQUENCY_LABELS[group.frequency]?.toLowerCase()}`}
-                      {group.typical_day && ` on ${group.typical_day}s`}.
+                      {group.city && ` Based In ${group.city}, ${group.state}`}.
+                      {group.frequency && ` Games Are Typically Held ${FREQUENCY_LABELS[group.frequency]?.toLowerCase()}`}
+                      {group.typical_day && ` On ${group.typical_day}s`}.
                     </p>
                   )}
 
@@ -984,7 +984,7 @@ export default function HomeGamePage() {
                         {group.is_private ? (
                           <>
                             <Lock className="w-4 h-4" />
-                            Private - {group.requires_approval ? 'Approval required to join' : 'Members only'}
+                            Private - {group.requires_approval ? 'Approval Required To Join' : 'Members Only'}
                           </>
                         ) : (
                           <>

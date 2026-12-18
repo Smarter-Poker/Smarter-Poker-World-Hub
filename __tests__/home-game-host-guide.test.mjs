@@ -8,9 +8,9 @@ test('the guide covers every topic hosts ask about and states the rules plainly'
   const ids = HOST_GUIDE_SECTIONS.map((s) => s.id);
   for (const id of ['start', 'seats', 'alerts', 'rules', 'money', 'law', 'safety', 'after']) assert.ok(ids.includes(id), id);
   const text = JSON.stringify(HOST_GUIDE_SECTIONS) + JSON.stringify(HOST_GUIDE_FAQ);
-  assert.match(text, /may not take a rake/);
-  assert.match(text, /not legal advice/);
-  assert.match(text, /call 911 first/);
+  assert.match(text, /May Not Take A Rake/);
+  assert.match(text, /Not Legal Advice/);
+  assert.match(text, /Call 911 First/);
   assert.doesNotMatch(text, /[\u2013\u2014]/);
 });
 

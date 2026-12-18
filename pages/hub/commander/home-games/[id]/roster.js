@@ -131,7 +131,7 @@ export default function HomeGameRosterPage() {
   async function handleRemove(memberId) {
     const normalizedMemberId = normalizeMemberId(memberId);
     if (!normalizedMemberId) {
-      toast.error('This roster entry cannot be removed until its membership ID is available.');
+      toast.error('This Roster Entry Cannot Be Removed Until Its Membership ID Is Available.');
       return;
     }
     try {
@@ -156,7 +156,7 @@ export default function HomeGameRosterPage() {
   function requestRemove(memberId, displayName) {
     const normalizedMemberId = normalizeMemberId(memberId);
     if (!normalizedMemberId) {
-      toast.error('This roster entry cannot be removed until its membership ID is available.');
+      toast.error('This Roster Entry Cannot Be Removed Until Its Membership ID Is Available.');
       return;
     }
     setRemoveTarget({

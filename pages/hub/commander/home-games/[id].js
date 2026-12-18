@@ -147,7 +147,7 @@ function MemberCard({ member, isHost, onMessage }) {
       </div>
       <div className="flex-1">
         <p className="font-medium text-white">{member.profiles?.display_name || 'Member'}</p>
-        <p className="text-sm text-[#9FB3C8]">{member.role || 'player'}</p>
+        <p className="text-sm text-[#9FB3C8]">{member.role || 'Player'}</p>
       </div>
       {isHost && (
         <span className="px-2 py-1 bg-[#22D3EE]/10 text-[#22D3EE] text-xs font-medium rounded mr-2">
@@ -385,7 +385,7 @@ export default function HomeGameDetailPage() {
           recentPast.map(event =>
             fetch(`/api/commander/home-games/events/${event.id}/reviews`)
               .then(res => {
-                if (!res.ok) throw new Error(`Request failed (${res.status})`);
+                if (!res.ok) throw new Error(`Request Failed (${res.status})`);
                 return res.json();
               })
           )
@@ -473,7 +473,7 @@ export default function HomeGameDetailPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const serverMsg = trustErrorMessage(data) || data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
-        throw new Error(serverMsg || `Couldn't join - please try again (${res.status})`);
+        throw new Error(serverMsg || `Couldn't Join - Please Try Again (${res.status})`);
       }
       const outcome = homeGameJoinOutcome(data);
       if (outcome.state === 'joined' || outcome.state === 'pending') toast.success(outcome.message);
@@ -483,7 +483,7 @@ export default function HomeGameDetailPage() {
       });
     } catch (error) {
       console.warn('Join failed:', error);
-      toast.error(error?.message || 'Your request could not be confirmed. Review your membership before retrying.');
+      toast.error(error?.message || 'Your Request Could Not Be Confirmed. Review Your Membership Before Retrying.');
     } finally {
       setJoining(false);
     }
@@ -526,7 +526,7 @@ export default function HomeGameDetailPage() {
         body: JSON.stringify(rsvpPayload)
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
 
       // Use the ACTUAL response returned by the server - the DB trigger
@@ -543,8 +543,8 @@ export default function HomeGameDetailPage() {
           // B14: game is full - player was auto-waitlisted
           const waitlistPos = data.rsvp?.waitlist_position || '';
           toast(waitlistPos
-            ? `You're #${waitlistPos} on the waitlist - the game is full`
-            : "You're on the waitlist - the game is full",
+            ? `You're #${waitlistPos} On The Waitlist - The Game Is Full`
+            : "You're On The Waitlist - The Game Is Full",
             { icon: '⏳' }
           );
         }
@@ -622,7 +622,7 @@ export default function HomeGameDetailPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } else {
-      toast.error(`Couldn't copy. Code: ${code}`);
+      toast.error(`Couldn't Copy. Code: ${code}`);
     }
   }
 
@@ -639,7 +639,7 @@ export default function HomeGameDetailPage() {
     setReportText('');
     setReportReason('other');
     setReportError(reportOperations.current.get(post.id).unknown
-      ? 'This report has an unconfirmed outcome. Review with the host before sending another report.' : '');
+      ? 'This Report Has An Unconfirmed Outcome. Review With The Host Before Sending Another Report.' : '');
   }
 
   async function submitPostReport() {
@@ -664,11 +664,11 @@ export default function HomeGameDetailPage() {
         setReportError(typeof data.error === 'string' ? data.error : 'This Report Was Not Accepted.');
       } else {
         operation.unknown = true;
-        setReportError('Report submission could not be confirmed. Review with the host before sending another report.');
+        setReportError('Report Submission Could Not Be Confirmed. Review With The Host Before Sending Another Report.');
       }
     } catch (_error) {
       operation.unknown = true;
-      setReportError('Report submission could not be confirmed. Review with the host before sending another report.');
+      setReportError('Report Submission Could Not Be Confirmed. Review With The Host Before Sending Another Report.');
     } finally {
       reportInFlight.current = false;
       setReportBusy(false);
@@ -881,7 +881,7 @@ export default function HomeGameDetailPage() {
                   p_reason: 'Cancelled by host from group detail page',
                 });
                 if (cancelErr) throw cancelErr;
-                toast.success(`"${t.name}" cancelled`);
+                toast.success(`"${t.name}" Cancelled`);
                 fetchGroup();
               } catch (ex) {
                 toast.error(ex?.message || 'Failed To Cancel Tournament');
@@ -1000,7 +1000,7 @@ export default function HomeGameDetailPage() {
                         });
                         const data = await res.json().catch(() => ({}));
                         if (!res.ok || data.error) {
-                          const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't post (${res.status})`;
+                          const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Post (${res.status})`;
                           throw new Error(msg);
                         }
                         setNewPost('');
@@ -1078,7 +1078,7 @@ export default function HomeGameDetailPage() {
                     }
                     if (!res.ok) {
                       const errData = await res.json().catch(() => ({}));
-                      const msg = errData?.error?.message || (typeof errData?.error === 'string' ? errData.error : '') || `Couldn't submit review (${res.status})`;
+                      const msg = errData?.error?.message || (typeof errData?.error === 'string' ? errData.error : '') || `Couldn't Submit Review (${res.status})`;
                       throw new Error(msg);
                     }
                     const data = await res.json();

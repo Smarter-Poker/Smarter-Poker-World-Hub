@@ -333,7 +333,7 @@ export default function SettingsTab({
                 </a>
                 <button
                   onClick={() => {
-                    const txt = encodeURIComponent(`Join us at ${group?.name || 'our poker home game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
+                    const txt = encodeURIComponent(`Join Us At ${group?.name || 'Our Poker Home Game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
                     window.open(`https://twitter.com/intent/tweet?text=${txt}`, '_blank', 'noopener');
                   }}
                   className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"
@@ -342,7 +342,7 @@ export default function SettingsTab({
                 </button>
                 <button
                   onClick={() => {
-                    const txt = encodeURIComponent(`Join us at ${group?.name || 'our poker home game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
+                    const txt = encodeURIComponent(`Join Us At ${group?.name || 'Our Poker Home Game'}: https://smarter.poker/hub/home-games/${pageSlug}`);
                     window.open(`https://wa.me/?text=${txt}`, '_blank', 'noopener');
                   }}
                   className="cmd-btn cmd-btn-secondary px-4 py-2 inline-flex items-center gap-2"

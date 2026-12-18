@@ -67,13 +67,23 @@ test('the copy scan reads toasts, dialogs, attributes, ternaries and templates, 
     ['" Registered"', '" To The Table?"', '"Close It"', '"Hide Me"', '"Seat Taken"', '"Start Table"'].sort());
   const good = "<a title=\"https://smarter.poker/hub/x\" className=\"flex items-center\" data-state={x ? 'open' : 'shut'}>{n} Game{n === 1 ? '' : 's'}{'Co-Host'}{'iPhone'}{a === 'left out' && 'Yes'}</a>";
   assert.deepEqual(copyProblems('x', good), []);
+  assert.equal(copyProblems('x', "const LABELS = { late: 'Running late now' }; function words() { return 'Try again soon'; }").length, 2, 'sentences kept in maps and returned from functions');
+  const data = "if (e.message === 'Claim unavailable') go(); db.from('t').select('id, name of it'); const url = 'See https://smarter.poker/tools/side-pot Now'; console.log('not shown here');";
+  assert.deepEqual(copyProblems('x', data), [], 'compared, queried and logged strings, and addresses inside a sentence');
 });
 
-test('every word the host console, table and picker can say starts with a capital', () => {
-  const files = [...COMPONENTS.filter((f) => /\.(?:jsx?|mjs)$/.test(f)), 'pages/hub/commander/home-games/[id]/manage.js',
-    'src/lib/home-games/rpcErrors.mjs', 'src/lib/home-games/joinOutcome.mjs'];
-  assert.ok(files.length > 45);
-  assert.deepEqual(files.flatMap((f) => copyProblems(f, read(f))), []);
+// Never shown: server-only errors, a draft wired to nothing, place names used
+// as keys, and the two column names the roster import looks for.
+const NOT_SHOWN = ['geoDirectoryServer.mjs', 'publicScheduleServer.mjs', 'seatNotificationId.mjs', 'stateRules.mjs', 'locationUtils.js',
+  'seatAccessibility.mjs'].map((f) => 'src/lib/home-games/' + f);
+const IMPORT_COLUMNS = /rosterImport\.mjs:\d+: "(?:full|display|player|first|last) name"/;
+
+test('every word on every Home Games page, component and message starts with a capital', () => {
+  const API = ['pages/api/home-games', 'pages/api/commander/home-games', 'pages/api/public/home-games', 'pages/api/live/room-camera.js'].flatMap(walk);
+  const files = [...COMPONENTS, ...PAGES, ...API, ...walk('src/lib/home-games')].filter((f) => /\.(?:jsx?|mjs)$/.test(f) && !NOT_SHOWN.includes(f));
+  for (const page of ['pages/hub/home-games/[slug].js', 'pages/home-game/[code].js', 'pages/room-live.js', 'pages/hub/home-games/in/[state]/[city].js']) assert.ok(files.includes(page), page);
+  assert.ok(files.length > 120, 'the Home Games files were found: ' + files.length);
+  assert.deepEqual(files.flatMap((f) => copyProblems(f, read(f))).filter((p) => !IMPORT_COLUMNS.test(p)), []);
 });
 
 test('the repository title-case check covers these files', () => {

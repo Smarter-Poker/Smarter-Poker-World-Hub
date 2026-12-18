@@ -5,7 +5,7 @@ import { mapRefusal } from './dbRefusal.mjs';
 
 export function mapRpcError(err) {
   const code = err?.code || '';
-  const raw  = (err?.message || err?.details || 'Internal error').toString();
+  const raw  = (err?.message || err?.details || 'Internal Error').toString();
   const errName = raw.trim().split(/\s+/)[0] || raw;
 
   if (code === '23505') {

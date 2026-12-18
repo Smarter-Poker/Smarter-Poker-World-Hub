@@ -282,7 +282,7 @@ function ModerationTab({ group, token }) {
     try {
       const d = await apiFetch(`/api/commander/home-games/groups/${group.id}/posts?moderation=1&limit=50&offset=${offset}`, token);
       if (generation !== loadGeneration.current) return;
-      if (!Array.isArray(d.reports) || !Number.isInteger(d.next_offset) || d.next_offset < offset || (d.has_more === true && d.next_offset <= offset)) throw new Error('Moderation queue continuation unavailable. Please retry.');
+      if (!Array.isArray(d.reports) || !Number.isInteger(d.next_offset) || d.next_offset < offset || (d.has_more === true && d.next_offset <= offset)) throw new Error('Moderation Queue Continuation Unavailable. Please Retry.');
       setReports(prev => [...new Map((append ? [...prev, ...d.reports] : d.reports).map(report => [report.id, report])).values()]);
       nextOffset.current = d.next_offset;
       setHasMore(d.has_more === true);
@@ -314,14 +314,14 @@ function ModerationTab({ group, token }) {
         body: { report_id: postId, action: 'hide' },
       });
       setReports(prev => prev.map(r => r.id === postId ? { ...r, is_hidden: true } : r));
-      setActionNotice('Content hidden. The report remains pending review.');
+      setActionNotice('Content Hidden. The Report Remains Pending Review.');
     } catch (e) {
       // REPORT_ALREADY_RESOLVED: another moderator already actioned this report (409)
       const msg = e.message || '';
       if (msg.includes('ESCALATION_REQUIRED') || msg.includes('409') || msg.includes('already')) {
-        setActionNotice('This report has already been actioned by another moderator. The queue has been refreshed.');
+        setActionNotice('This Report Has Already Been Actioned By Another Moderator. The Queue Has Been Refreshed.');
       } else {
-        setActionNotice(msg || 'Failed to hide post. Please try again.');
+        setActionNotice(msg || 'Failed To Hide Post. Please Try Again.');
       }
       // Refresh the list to reflect current server state
       load();
@@ -367,7 +367,7 @@ function ModerationTab({ group, token }) {
       ) : (
         reports.map(r => (
           <div key={r.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 3, padding: 16, marginBottom: 10 }}>
-            <div style={{ fontSize: 13, color: C.text, marginBottom: 8 }}>{r.content || r.text || '(no text)'}</div>
+            <div style={{ fontSize: 13, color: C.text, marginBottom: 8 }}>{r.content || r.text || '(No Text)'}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 12, color: C.textMuted }}>{r.author_display || r.author_name}</span>
               <span style={{ flex: 1 }} />
@@ -472,12 +472,12 @@ export default function HomeGameDashboard() {
           const pubRes = await fetch(`/api/public/home-games/${encodeURIComponent(slug)}`);
           const pubJson = await pubRes.json().catch(() => ({}));
           groupId = pubJson?.data?.group?.id || null;
-          if (!groupId) throw new Error('Group not found');
+          if (!groupId) throw new Error('Group Not Found');
         }
 
         const d = await apiFetch(`/api/commander/home-games/groups/${groupId}`, token);
         const g = d.group || d;
-        if (!g?.id) throw new Error('Group not found');
+        if (!g?.id) throw new Error('Group Not Found');
 
         // Role check — the canonical membership table is commander_home_members
         // (see the same BUG-FIX note in ../[slug].js). The old query hit the
@@ -509,7 +509,7 @@ export default function HomeGameDashboard() {
         setGroup({ ...g, userRole: role });
         setLoading(false);
       } catch (e) {
-        setErr(e.message || 'Failed to load group');
+        setErr(e.message || 'Failed To Load Group');
         setLoading(false);
       }
     })();
@@ -566,13 +566,13 @@ export default function HomeGameDashboard() {
               label: 'My Clubs',
               ink: 'silver',
               onClick: () => router.push('/hub/my-clubs'),
-              'aria-label': 'Go to my clubs',
+              'aria-label': 'Go To My Clubs',
             },
             primary: {
               label: 'Public Page',
               ink: 'blue',
               onClick: () => router.push(`/hub/home-games/${slug}`),
-              'aria-label': 'Open the public page for this home game',
+              'aria-label': 'Open The Public Page For This Home Game',
             },
           }}
         >

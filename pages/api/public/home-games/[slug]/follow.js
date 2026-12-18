@@ -43,7 +43,7 @@ function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
         const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not configured');
+        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY Not Configured');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -102,23 +102,23 @@ export default async function handler(req, res) {
 
         if (!['GET', 'POST', 'DELETE'].includes(method)) {
             res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
-            return res.status(405).json({ success: false, error: 'Method not allowed' });
+            return res.status(405).json({ success: false, error: 'Method Not Allowed' });
         }
 
         const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
         const slug = safeQ(req.query.slug);
         if (!slug || typeof slug !== 'string') {
-            return res.status(400).json({ success: false, error: 'slug required' });
+            return res.status(400).json({ success: false, error: 'Slug Required' });
         }
 
         const page = await resolvePage(slug);
         if (!page) {
-            return res.status(404).json({ success: false, error: 'Home game not found' });
+            return res.status(404).json({ success: false, error: 'Home Game Not Found' });
         }
 
         const user = await resolveUser(req);
         if (!user) {
-            return res.status(401).json({ success: false, error: 'Authentication required' });
+            return res.status(401).json({ success: false, error: 'Authentication Required' });
         }
 
         const supabase = getSupabase();
@@ -148,7 +148,7 @@ export default async function handler(req, res) {
             // catches the real unlisted case without blocking rows where the
             // column happens to be NULL. Same 404 the page itself would give.
             if (page.is_public === false) {
-                return res.status(404).json({ success: false, error: 'Home game not found' });
+                return res.status(404).json({ success: false, error: 'Home Game Not Found' });
             }
 
             // A player the host banned or declined, and a group that is no
@@ -157,7 +157,7 @@ export default async function handler(req, res) {
             // it wrote an approved follow for anyone who was signed in.
             const homeContext = await homeGameFollowContext(supabase, page, user.id);
             if (homeContext.homeGame && (!homeContext.active || homeContext.denied)) {
-                return res.status(403).json({ success: false, error: 'This Home Game is not accepting your follow request' });
+                return res.status(403).json({ success: false, error: 'This Home Game Is Not Accepting Your Follow Request' });
             }
 
             // F6b: a Home Game follow waits for the host, exactly as
@@ -283,7 +283,7 @@ export default async function handler(req, res) {
         console.warn('[public/home-games/slug/follow]', err);
         if (!res.headersSent) {
             // Internal error text is logged above, never returned to the caller.
-            return res.status(500).json({ success: false, error: 'Internal server error' });
+            return res.status(500).json({ success: false, error: 'Internal Server Error' });
         }
     }
 }
@@ -336,14 +336,14 @@ async function dispatchFollowNotification(supabase, { page, follower_user_id, pe
         // legal or first name is owner-only (OWNER_ONLY_PROFILE_COLUMNS).
         const followerName = profile?.display_name || profile?.username || 'Someone';
 
-        const gameName = groupRow?.name || page.name || 'your home game';
+        const gameName = groupRow?.name || page.name || 'Your Home Game';
         const manageUrl = `https://smarter.poker/hub/home-games/${encodeURIComponent(page.slug)}`;
         const titleText = pending
             ? `${followerName} Wants To Follow ${gameName}`
-            : `${followerName} is now following ${gameName}`;
+            : `${followerName} Is Now Following ${gameName}`;
         const bodyText = pending
-            ? `Approve or decline the request in Commander.`
-            : `Tap to view your home game page.`;
+            ? `Approve Or Decline The Request In Commander.`
+            : `Tap To View Your Home Game Page.`;
         const metadata = {
             follower_id: String(follower_user_id),
             follower_name: followerName,

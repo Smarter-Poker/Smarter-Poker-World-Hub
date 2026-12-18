@@ -9,7 +9,7 @@ export function summarizeAddressViews(rows, approvedIds = null) {
   const people = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     const at = Date.parse(row?.viewedAt);
-    if (!row?.viewer || !Number.isFinite(at)) throw new Error('Unreadable address log');
+    if (!row?.viewer || !Number.isFinite(at)) throw new Error('Unreadable Address Log');
     const prior = people.get(row.viewer);
     if (!prior) people.set(row.viewer, { key: row.viewer, name: row.name || 'Account Removed', last: at, views: 1, approved: approvedIds ? approvedIds.has(row.viewer) : null });
     else { prior.views += 1; prior.last = Math.max(prior.last, at); }
@@ -20,7 +20,7 @@ export function summarizeAddressViews(rows, approvedIds = null) {
 export async function readAddressViews(db, { game, group }) {
   const log = await db.rpc('hg_address_view_log', { p_game: game });
   if (log.error) throw log.error;
-  if (!Array.isArray(log.data)) throw new Error('Unreadable address log');
+  if (!Array.isArray(log.data)) throw new Error('Unreadable Address Log');
   const viewers = [...new Set(log.data.map((r) => r.viewer))];
   if (!viewers.length) return [];
   const members = group

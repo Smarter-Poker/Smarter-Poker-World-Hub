@@ -117,7 +117,7 @@ async function countVisibleGamesByState(supabase, codes) {
     .order('id', { ascending: true })
     .range(from, to));
   if (pageResult.error || !pageResult.complete) {
-    throw pageResult.error || new Error('Neighbor home game query was incomplete');
+    throw pageResult.error || new Error('Neighbor Home Game Query Was Incomplete');
   }
   const nPages = pageResult.rows;
   if (nPages.length === 0) return counts;
@@ -131,7 +131,7 @@ async function countVisibleGamesByState(supabase, codes) {
     { chunkSize: GROUP_ID_CHUNK },
   );
   if (groupResult.error || !groupResult.complete) {
-    throw groupResult.error || new Error('Neighbor home game group query was incomplete');
+    throw groupResult.error || new Error('Neighbor Home Game Group Query Was Incomplete');
   }
   const groupMap = Object.fromEntries(groupResult.rows.map(g => [String(g.id), g]));
 
@@ -320,8 +320,8 @@ export async function getServerSideProps({ params, req, res, query }) {
     const md = renderHomeGamesDirectoryMarkdown({
       title: `Poker Home Games In ${stateName}`,
       description: games.length > 0
-        ? `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${stateName} across ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}.`
-        : `Find or host a poker home game in ${stateName} on Smarter.Poker.`,
+        ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName} Across ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}.`
+        : `Find Or Host A Poker Home Game In ${stateName} On Smarter.Poker.`,
       canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}`,
       cities: cities.map(c => ({ ...c, href: `/hub/home-games/in/${stateSlug}/${c.slug}` })),
       games: games.map(g => ({ ...g, state: code })),
@@ -358,7 +358,7 @@ function formatFrequency(g) {
   const freq = g.frequency.toLowerCase();
   const day = g.typical_day ? g.typical_day[0].toUpperCase() + g.typical_day.slice(1).toLowerCase() + 's' : null;
   if (freq === 'weekly' && day) return `${day}`;
-  if (freq === 'monthly' && day) return `Monthly on ${day}`;
+  if (freq === 'monthly' && day) return `Monthly On ${day}`;
   return freq[0].toUpperCase() + freq.slice(1);
 }
 
@@ -447,10 +447,10 @@ export default function HomeGamesByState({
     `Poker Home Games In ${stateName}`,
   ]);
   const pageDescription = directoryUnavailable
-    ? `The Poker Home Games directory for ${stateName} is temporarily unavailable. Please try again shortly.`
+    ? `The Poker Home Games Directory For ${stateName} Is Temporarily Unavailable. Please Try Again Shortly.`
     : games.length > 0
-    ? `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${stateName}. Find weekly cash games, tournaments, and friendly home games across ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}.`
-    : `Be the first to host a poker home game in ${stateName}. List your game 100% free and get discovered by local players.`;
+    ? `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Across ${cities.length} ${cities.length === 1 ? 'City' : 'Cities'}.`
+    : `Be The First To Host A Poker Home Game In ${stateName}. List Your Game 100% Free And Get Discovered By Local Players.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}`;
   const stateFaqs = [
@@ -605,9 +605,9 @@ export default function HomeGamesByState({
               ) : games.length > 0 ? (
                 <>
                   <span className="text-white font-semibold">{games.length}</span> active{' '}
-                  {games.length === 1 ? 'game' : 'games'} across{' '}
+                  {games.length === 1 ? 'Game' : 'Games'} across{' '}
                   <span className="text-white font-semibold">{cities.length}</span>{' '}
-                  {cities.length === 1 ? 'city' : 'cities'}. Click Any Card For Game Details, Schedule, And
+                  {cities.length === 1 ? 'City' : 'Cities'}. Click Any Card For Game Details, Schedule, And
                   How To Request A Seat.
                 </>
               ) : (
@@ -696,7 +696,7 @@ export default function HomeGamesByState({
                   alphabetical head on every state page. */}
               <div className="rounded-xl bg-[#132240]/60 border border-[#1E293B] p-4">
                 <h2 className="text-xs uppercase tracking-wider text-[#94A3B8] mb-3">
-                  {neighborStates.length > 0 ? 'Nearby states' : 'Other states'}
+                  {neighborStates.length > 0 ? 'Nearby States' : 'Other States'}
                 </h2>
                 <ul className="space-y-1.5 text-sm">
                   {neighborStates.map(n => (

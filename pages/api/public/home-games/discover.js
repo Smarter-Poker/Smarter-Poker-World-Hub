@@ -106,7 +106,7 @@ export default async function handler(req, res) {
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', ['GET']);
-      return res.status(405).json({ success: false, error: 'Method not allowed' });
+      return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
 
     res.setHeader('Cache-Control', 'private, no-store');
@@ -276,7 +276,7 @@ export default async function handler(req, res) {
     let escapedSearch = null;
     if (search != null) {
       if (typeof search !== 'string' || search.length > 200) {
-        return res.status(400).json({ success: false, error: 'search too long (max 200 chars)' });
+        return res.status(400).json({ success: false, error: 'Search Too Long (Max 200 Chars)' });
       }
       if (search.trim().length > 0) {
         escapedSearch = escapeIlike(search.trim());
@@ -342,7 +342,7 @@ export default async function handler(req, res) {
         groups.push(...pageRows);
         if (pageRows.length < INTERNAL_PAGE_SIZE) break;
         if (start + INTERNAL_PAGE_SIZE >= MAX_GPS_CANDIDATES) {
-          throw new Error('Home Games radius search exceeded its safe candidate bound');
+          throw new Error('Home Games Radius Search Exceeded Its Safe Candidate Bound');
         }
       }
     } else {
@@ -442,7 +442,7 @@ export default async function handler(req, res) {
       .order('start_time', { ascending: true })
       .order('id', { ascending: true })
       .range(start, end)) : { rows: [], complete: true, error: null };
-    if (upcomingResult.error || !upcomingResult.complete) throw upcomingResult.error || new Error('Incomplete upcoming schedule');
+    if (upcomingResult.error || !upcomingResult.complete) throw upcomingResult.error || new Error('Incomplete Upcoming Schedule');
 
     const nextByGroupId = {};
     upcomingResult.rows.forEach((g) => {

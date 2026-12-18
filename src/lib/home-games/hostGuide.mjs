@@ -4,54 +4,54 @@
 // words. Nothing here is legal advice; the law section says so.
 export const HOST_GUIDE_PATH = '/hub/home-games/host-guide';
 export const HOST_GUIDE_TITLE = 'Home Game Host Guide';
-export const HOST_GUIDE_DESCRIPTION = 'How to host a home poker game on Smarter.Poker: setting up your group, seats and alerts, house rules, the no-rake rule, Verified Host and game-night safety.';
+export const HOST_GUIDE_DESCRIPTION = 'How To Host A Home Poker Game On Smarter.Poker: Setting Up Your Group, Seats And Alerts, House Rules, The No-Rake Rule, Verified Host And Game-Night Safety.';
 
 export const HOST_GUIDE_SECTIONS = Object.freeze([
   { id: 'start', heading: 'Start Your Group', points: [
-    'Create your group, choose your usual game and stakes, and accept the Home Game Host Terms.',
-    'Keep it private and invite players with a link, or list it in Poker Near Me so nearby players can ask to join.',
-    'Public listings need a verified phone number. Players then see a Verified Host badge. Your number is never shown.',
+    'Create Your Group, Choose Your Usual Game And Stakes, And Accept The Home Game Host Terms.',
+    'Keep It Private And Invite Players With A Link, Or List It In Poker Near Me So Nearby Players Can Ask To Join.',
+    'Public Listings Need A Verified Phone Number. Players Then See A Verified Host Badge. Your Number Is Never Shown.',
   ] },
   { id: 'seats', heading: 'Seats, Replies And The Waiting List', points: [
-    'Schedule a game and players reply Coming, Maybe or Not Coming, then lock up a numbered seat.',
-    'When the table is full, new players join the waiting list and are offered a seat in order when one opens.',
-    'On game night you mark players here, move seats and open a second table from the game desk. It keeps working without a signal and sends your changes when you reconnect.',
+    'Schedule A Game And Players Reply Coming, Maybe Or Not Coming, Then Lock Up A Numbered Seat.',
+    'When The Table Is Full, New Players Join The Waiting List And Are Offered A Seat In Order When One Opens.',
+    'On Game Night You Mark Players Here, Move Seats And Open A Second Table From The Game Desk. It Keeps Working Without A Signal And Sends Your Changes When You Reconnect.',
   ] },
   { id: 'alerts', heading: 'Alerts', points: [
-    'Players get push alerts for confirmations, seat offers, changes and cancellations.',
-    'A player with no working device gets an email for urgent changes only, such as a cancellation.',
-    'Each player gets at most six non-urgent alerts a day across all their groups, so they keep alerts on.',
+    'Players Get Push Alerts For Confirmations, Seat Offers, Changes And Cancellations.',
+    'A Player With No Working Device Gets An Email For Urgent Changes Only, Such As A Cancellation.',
+    'Each Player Gets At Most Six Non-Urgent Alerts A Day Across All Their Groups, So They Keep Alerts On.',
   ] },
   { id: 'rules', heading: 'House Rules', points: [
-    'Write your house rules once. They are pinned on your schedule and shown when a player reserves a seat.',
-    'Cover buy-ins, rebuys, start time, late arrivals, guests and conduct. Clear rules prevent most disputes.',
+    'Write Your House Rules Once. They Are Pinned On Your Schedule And Shown When A Player Reserves A Seat.',
+    'Cover Buy-Ins, Rebuys, Start Time, Late Arrivals, Guests And Conduct. Clear Rules Prevent Most Disputes.',
   ] },
   { id: 'money', heading: 'The No-Rake Rule', points: [
-    'You may not take a rake, house cut, seat fee, time charge or any other payment for hosting.',
-    'Every chip in play belongs to the players. Smarter.Poker never holds, collects or settles money for home games.',
-    'Listings that offer a rake or fee are refused automatically.',
+    'You May Not Take A Rake, House Cut, Seat Fee, Time Charge Or Any Other Payment For Hosting.',
+    'Every Chip In Play Belongs To The Players. Smarter.Poker Never Holds, Collects Or Settles Money For Home Games.',
+    'Listings That Offer A Rake Or Fee Are Refused Automatically.',
   ] },
   { id: 'law', heading: 'Follow Local Law', points: [
-    'Home game laws differ by state and city. You are responsible for knowing the law where you host.',
-    'Every player must be at least 21, or the legal age for poker where you play, whichever is higher.',
-    'This guide is general information, not legal advice.',
+    'Home Game Laws Differ By State And City. You Are Responsible For Knowing The Law Where You Host.',
+    'Every Player Must Be At Least 21, Or The Legal Age For Poker Where You Play, Whichever Is Higher.',
+    'This Guide Is General Information, Not Legal Advice.',
   ] },
   { id: 'safety', heading: 'Game-Night Safety', points: [
-    'The exact address is shown only to players you approve, and you can see who has opened it.',
-    'Players can share the game time and general area with someone they trust, and can report a problem during the night straight to our safety team.',
-    'If someone looks underage, flag them from your member list. They cannot join other games until our team reviews it.',
-    'In an emergency, call 911 first.',
+    'The Exact Address Is Shown Only To Players You Approve, And You Can See Who Has Opened It.',
+    'Players Can Share The Game Time And General Area With Someone They Trust, And Can Report A Problem During The Night Straight To Our Safety Team.',
+    'If Someone Looks Underage, Flag Them From Your Member List. They Cannot Join Other Games Until Our Team Reviews It.',
+    'In An Emergency, Call 911 First.',
   ] },
   { id: 'after', heading: 'After The Game', points: [
-    'Publish a recap, rate your players and let them rate the night. Only hosts see the totals.',
-    'If you step away, transfer the group to a co-host so your regular game keeps running.',
-    'Export your roster at any time. Players can download their own Home Games data.',
+    'Publish A Recap, Rate Your Players And Let Them Rate The Night. Only Hosts See The Totals.',
+    'If You Step Away, Transfer The Group To A Co-Host So Your Regular Game Keeps Running.',
+    'Export Your Roster At Any Time. Players Can Download Their Own Home Games Data.',
   ] },
 ]);
 
 export const HOST_GUIDE_FAQ = Object.freeze([
-  ['Can I charge players to host?', 'No. Hosts may not take a rake, house cut, seat fee or any other payment for hosting.'],
-  ['Do players see my address?', 'Only players you approve see the exact address, and you can see who has opened it.'],
-  ['Why do I need to verify my phone?', 'A verified phone is required to list a game publicly. Players see a Verified Host badge; your number is never shown.'],
-  ['What if I lose signal during the game?', 'The game desk keeps working from your phone and sends your changes when you reconnect.'],
+  ['Can I Charge Players To Host?', 'No. Hosts May Not Take A Rake, House Cut, Seat Fee Or Any Other Payment For Hosting.'],
+  ['Do Players See My Address?', 'Only Players You Approve See The Exact Address, And You Can See Who Has Opened It.'],
+  ['Why Do I Need To Verify My Phone?', 'A Verified Phone Is Required To List A Game Publicly. Players See A Verified Host Badge; Your Number Is Never Shown.'],
+  ['What If I Lose Signal During The Game?', 'The Game Desk Keeps Working From Your Phone And Sends Your Changes When You Reconnect.'],
 ]);

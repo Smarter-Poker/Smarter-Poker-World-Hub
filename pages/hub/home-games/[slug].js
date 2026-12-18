@@ -294,7 +294,7 @@ function buildJsonLd(data) {
         // search engines can parse for "[buy-in] [structure] tournament"
         // intent. Falls back to the simple title for cash games.
         about: g.format === 'tournament'
-          ? `Live poker tournament${g.structure ? ` (${g.structure})` : ''}${g.buyin_min != null ? ` - $${g.buyin_min} buy-in` : ''}`
+          ? `Live Poker Tournament${g.structure ? ` (${g.structure})` : ''}${g.buyin_min != null ? ` - $${g.buyin_min} buy-in` : ''}`
           : undefined,
       };
     });
@@ -415,7 +415,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
     rememberPokerPlace({
       href,
       title: trackedPage.name,
-      subtitle: [trackedPage.city, trackedPage.state].filter(Boolean).join(', ') || 'Home game community',
+      subtitle: [trackedPage.city, trackedPage.state].filter(Boolean).join(', ') || 'Home Game Community',
       kind: 'home_game',
     });
     capturePokerNearMeEvent('deep_route_viewed', {
@@ -549,7 +549,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       });
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok || !json.success) {
-        throw new Error(json.error || 'Follow action failed');
+        throw new Error(json.error || 'Follow Action Failed');
       }
       // The server's answer is authoritative for the state and the count.
       if (typeof json.is_following === 'boolean') setIsFollowing(json.is_following);
@@ -557,7 +557,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (typeof json.follower_count === 'number') setFollowerCount(json.follower_count);
     } catch (err) {
       console.warn('[App] Handled exception:', err?.message || err);
-      toast.error('Failed to update follow status. Resyncing state...');
+      toast.error('Failed To Update Follow Status. Resyncing State...');
       // Authoritative state resynchronization
       try {
         const token = await getAccessToken();
@@ -574,7 +574,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         }
       } catch (resyncError) {
         console.warn('Follow-state resync failed:', resyncError);
-        toast.error('Follow status could not be confirmed. Refresh this page before retrying.');
+        toast.error('Follow Status Could Not Be Confirmed. Refresh This Page Before Retrying.');
       }
     } finally {
       setFollowBusy(false);
@@ -605,7 +605,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await resp.json().catch(() => ({}));
-      if (!resp.ok || !json.success) throw new Error(json.error || 'Vouch action failed');
+      if (!resp.ok || !json.success) throw new Error(json.error || 'Vouch Action Failed');
       if (typeof json.vouch_count === 'number') setVouchCount(json.vouch_count);
       // Refresh vouchers list for the modal
       const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
@@ -615,7 +615,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       }
     } catch (err) {
       console.warn('Vouch error:', err);
-      toast.error('Network error. Resyncing state...');
+      toast.error('Network Error. Resyncing State...');
       try {
         const listResp = await fetch(`/api/public/home-games/${encodedSlug}/vouch`, { headers: { Authorization: `Bearer ${token}` } });
         if (listResp.ok) {
@@ -626,7 +626,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         }
       } catch (resyncError) {
         console.warn('Vouch-state resync failed:', resyncError);
-        toast.error('Vouch status could not be confirmed. Refresh this page before retrying.');
+        toast.error('Vouch Status Could Not Be Confirmed. Refresh This Page Before Retrying.');
       }
     } finally {
       setVouchBusy(false);
@@ -666,7 +666,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
     // rejects — a guaranteed failure dressed as a fallback.
     const codeToUse = grp?.club_code || '';
     if (!codeToUse) {
-      toast.error('Cannot join: group code unavailable.');
+      toast.error('Cannot Join: Group Code Unavailable.');
       joinLockRef.current = false;
       return;
     }
@@ -693,7 +693,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
       const resData = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error((trustErrorCode(resData) === 'FEATURE_PAUSED' ? pausedMessage('joins') : trustErrorMessage(resData)) || resData.error || 'Failed to join group');
+        throw new Error((trustErrorCode(resData) === 'FEATURE_PAUSED' ? pausedMessage('joins') : trustErrorMessage(resData)) || resData.error || 'Failed To Join Group');
       }
 
       // audit 2026-08-14: read BOTH response shapes — the commander proxy
@@ -713,7 +713,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       }
     } catch (err) {
       console.warn('Join Group error:', err);
-      toast.error(err.message || 'Failed to join group.');
+      toast.error(err.message || 'Failed To Join Group.');
     } finally {
       setJoinBusy(false);
       joinLockRef.current = false;
@@ -914,7 +914,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   if (serverError || !data) {
     return (
       <>
-        <SEOHead title="Home Game - Temporarily Unavailable" description="We couldn't load this page right now." noindex={true} />
+        <SEOHead title="Home Game - Temporarily Unavailable" description="We Couldn't Load This Page Right Now." noindex={true} />
         <div className="hgs-page">
           <UniversalHeader onMenuClick={() => setMenuOpen(true)} pageDepth={2} />
           <PokerNearMeFamilyNav />
@@ -939,13 +939,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
                   label: 'Try Again',
                   ink: 'silver',
                   onClick: () => router.reload(),
-                  'aria-label': 'Reload this home game page',
+                  'aria-label': 'Reload This Home Game Page',
                 },
                 primary: {
                   label: 'Near Me',
                   ink: 'blue',
                   onClick: () => router.push('/hub/home-games/near-me'),
-                  'aria-label': 'Find home games near me',
+                  'aria-label': 'Find Home Games Near Me',
                 },
               }}
             >
@@ -1015,7 +1015,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          content: `Check out ${page.name} - a poker home game${page.city ? ` in ${page.city}, ${page.state}` : ''}! ${shareUrl}`,
+          content: `Check Out ${page.name} - A Poker Home Game${page.city ? ` In ${page.city}, ${page.state}` : ''}! ${shareUrl}`,
           content_type: 'text',
           visibility: 'public',
           metadata: {
@@ -1034,11 +1034,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
         // Was a silent no-op on every non-2xx (expired session, validation,
         // 5xx) — the button simply did nothing and the user kept tapping it.
         const json = await res.json().catch(() => ({}));
-        toast.error(json.error || 'Could not post to your feed.');
+        toast.error(json.error || 'Could Not Post To Your Feed.');
       }
     } catch (err) {
       console.warn('Share to feed error:', err);
-      toast.error('Could not post to your feed.');
+      toast.error('Could Not Post To Your Feed.');
     }
   };
 
@@ -1099,11 +1099,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (res.ok && json.success) {
         setFriendState('pending');
       } else if (!res.ok) {
-        toast.error(json.error || 'Could not send friend request.');
+        toast.error(json.error || 'Could Not Send Friend Request.');
       }
     } catch (err) {
       console.warn('Add friend error:', err);
-      toast.error('Could not send friend request. Resyncing state...');
+      toast.error('Could Not Send Friend Request. Resyncing State...');
       try {
         const res = await fetch(
           `/api/friends?action=status&targetUserId=${encodeURIComponent(host.id)}`,
@@ -1118,7 +1118,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
         }
       } catch (resyncError) {
         console.warn('Friend-state resync failed:', resyncError);
-        toast.error('Friend status could not be confirmed. Refresh this page before retrying.');
+        toast.error('Friend Status Could Not Be Confirmed. Refresh This Page Before Retrying.');
       }
     } finally {
       setFriendBusy(false);
@@ -1178,7 +1178,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
       );
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Could not send your seat request.');
+        throw new Error(json.error || 'Could Not Send Your Seat Request.');
       }
       const response = json.data?.rsvp?.response || 'yes';
       const membership = json.data?.membership?.status || 'pending';
@@ -1188,12 +1188,12 @@ export default function PublicHomeGamePage({ data, serverError }) {
       if (membership && membership !== 'active') setMemberStatus(membership);
       toast.success(
         response === 'waitlist'
-          ? 'You are on the waitlist. The host has been notified.'
-          : 'Seat request sent. The host has been notified.'
+          ? 'You Are On The Waitlist. The Host Has Been Notified.'
+          : 'Seat Request Sent. The Host Has Been Notified.'
       );
     } catch (err) {
       console.warn('Seat request error:', err);
-      toast.error(err.message || 'Could not send your seat request.');
+      toast.error(err.message || 'Could Not Send Your Seat Request.');
     } finally {
       seatRequestLockRef.current = false;
       setSeatRequestBusy(false);
@@ -1283,9 +1283,9 @@ export default function PublicHomeGamePage({ data, serverError }) {
         <DeepRouteSignalDeck
           eyebrow="Private Game Network"
           title={page.name}
-          description={group.description || page.description || `A player-led poker community${page.city ? ` in ${page.city}, ${page.state}` : ''}.`}
+          description={group.description || page.description || `A Player-Led Poker Community${page.city ? ` In ${page.city}, ${page.state}` : ''}.`}
           image={page.cover_url || page.avatar_url}
-          imageAlt={page.name + ' home game'}
+          imageAlt={page.name + ' Home Game'}
           kind="home_game"
           breadcrumbs={[
             { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
@@ -1294,20 +1294,20 @@ export default function PublicHomeGamePage({ data, serverError }) {
             ...(page.state && page.city ? [{ label: page.city, href: `/hub/home-games/in/${stateCodeToSlug(page.state)}/${cityTitleToSlug(page.city)}` }] : []),
             { label: page.name },
           ]}
-          status={upcoming_games.length > 0 ? `${upcoming_games.length} upcoming ${upcoming_games.length === 1 ? 'game' : 'games'}` : 'Community profile available'}
+          status={upcoming_games.length > 0 ? `${upcoming_games.length} Upcoming ${upcoming_games.length === 1 ? 'game' : 'games'}` : 'Community Profile Available'}
           statusTone={upcoming_games.length > 0 ? 'live' : 'neutral'}
           freshness={{ label: 'Current Public Community Record' }}
           metrics={[
-            { label: 'Location', value: page.city ? `${page.city}, ${page.state}` : 'Location shared by host' },
+            { label: 'Location', value: page.city ? `${page.city}, ${page.state}` : 'Location Shared By Host' },
             { label: 'Members', value: group.member_count || 0 },
             { label: 'Followers', value: followerCount },
             { label: 'Games Hosted', value: group.games_hosted || 0 },
-            { label: 'Cadence', value: FREQUENCY_LABELS[group.frequency] || group.frequency || 'Host scheduled' },
+            { label: 'Cadence', value: FREQUENCY_LABELS[group.frequency] || group.frequency || 'Host Scheduled' },
           ]}
           actions={(
             <>
               <button type="button" className={isFollowing || followPending ? 'is-active' : ''} onClick={handleFollowToggle} disabled={followBusy}>
-                {isFollowing ? 'Following' : followPending ? 'Requested' : 'Follow game'}
+                {isFollowing ? 'Following' : followPending ? 'Requested' : 'Follow Game'}
               </button>
               <button type="button" onClick={handleShare}>Share Profile</button>
             </>
@@ -1329,7 +1329,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
             <VerifiedHostBadge row={group} size="large" />
             <p className="hgs-meta">
               {page.city ? `${page.city}, ${page.state}` : 'Private Home Game'}
-              {host?.display_name ? ` · Hosted by ${host.display_name}` : ''}
+              {host?.display_name ? ` · Hosted By ${host.display_name}` : ''}
             </p>
             <div className="hgs-stats">
               <span><strong>{group.member_count}</strong> Members</span>
@@ -1377,7 +1377,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 className={memberStatus === 'active' || memberStatus === 'approved' ? 'hgs-ghost-btn' : 'hgs-primary-btn'}
                 onClick={handleJoinGroup}
                 disabled={joinBusy || memberStatus === 'active' || memberStatus === 'approved' || memberStatus === 'pending'}
-                title={memberStatus === 'pending' ? 'Request pending' : ''}
+                title={memberStatus === 'pending' ? 'Request Pending' : ''}
               >
                 {joinBusy ? tr('Requesting...') :
                  memberStatus === 'pending' ? tr('Request Pending') :
@@ -1406,7 +1406,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 className="hgs-ghost-btn"
                 onClick={handleAddFriend}
                 disabled={friendBusy || friendState !== 'none'}
-                title={friendState === 'friends' ? 'Already Friends' : friendState === 'pending' ? 'Request Sent' : `Add ${host.display_name || 'Host'} as Friend`}
+                title={friendState === 'friends' ? 'Already Friends' : friendState === 'pending' ? 'Request Sent' : `Add ${host.display_name || 'Host'} As Friend`}
               >
                 {friendState === 'friends' ? '✓ Friends' : friendState === 'pending' ? 'Request Sent' : friendBusy ? '…' : 'Add Friend'}
               </button>
@@ -1416,7 +1416,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               onClick={handleFollowToggle}
               disabled={followBusy}
               aria-pressed={isFollowing || followPending}
-              aria-label={isFollowing ? 'Unfollow this home game' : followPending ? 'Withdraw your follow request' : 'Follow this home game'}
+              aria-label={isFollowing ? 'Unfollow This Home Game' : followPending ? 'Withdraw Your Follow Request' : 'Follow This Home Game'}
             >
               {followBusy ? '…' : (isFollowing ? '✓ Following' : followPending ? '✓ Requested' : '+ Follow')}
             </button>
@@ -1426,7 +1426,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               onClick={handleVouchToggle}
               disabled={vouchBusy}
               aria-pressed={hasVouched}
-              title={hasVouched ? 'Remove your vouch' : 'Vouch for this game'}
+              title={hasVouched ? 'Remove Your Vouch' : 'Vouch For This Game'}
             >
               {vouchBusy ? '…' : (
                 <>
@@ -1543,7 +1543,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                         <button
                           className="hgs-game-rsvp"
                           onClick={() => openRequestSeat(g)}
-                          aria-label={`Pick a seat at ${g.title || 'this game'}`}
+                          aria-label={`Pick A Seat At ${g.title || 'This Game'}`}
                         >
                           Pick A Seat
                         </button>
@@ -1628,7 +1628,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     if (!totalMax) return null;
                     // num_tables: count configured cash-game tables from settings (fallback: 1)
                     const numTables = group.settings?.tables?.length || 1;
-                    const detail = numTables > 1 ? ` (across ${numTables} tables)` : '';
+                    const detail = numTables > 1 ? ` (Across ${numTables} Tables)` : '';
                     return <div><dt>Max Players</dt><dd>{totalMax}{detail}</dd></div>;
                 })()}
                 {group.contact_phone && (
@@ -1762,13 +1762,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 >
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                   <div>
-                    <div>{sharePosted ? '✓ Posted to Feed!' : 'Post to Smarter.Poker Feed'}</div>
+                    <div>{sharePosted ? '✓ Posted To Feed!' : 'Post To Smarter.Poker Feed'}</div>
                     <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 400 }}>Share With The Community</div>
                   </div>
                 </button>
                 {/* Twitter/X */}
                 <a
-                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${page.name} - a poker home game! `)}&url=${encodeURIComponent(shareUrl)}`}
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check Out ${page.name} - A Poker Home Game! `)}&url=${encodeURIComponent(shareUrl)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '10px', padding: '12px 16px', color: '#e2e8f0', textDecoration: 'none', fontSize: '14px', fontWeight: '600' }}
@@ -1821,7 +1821,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               <div className="hgs-seat-header">
                 <div>
                   <h2 id="hgs-seat-title" className="hgs-seat-title">
-                    {seatEvent.title || `${GAME_TYPE_LABELS[seatEvent.game_type] || ''} ${seatEvent.stakes || ''}`.trim() || 'Pick a seat'}
+                    {seatEvent.title || `${GAME_TYPE_LABELS[seatEvent.game_type] || ''} ${seatEvent.stakes || ''}`.trim() || 'Pick A Seat'}
                   </h2>
                   <p className="hgs-seat-sub">
                     {formatDate(seatEvent.scheduled_date)}
@@ -1855,13 +1855,13 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 <div className="hgs-seat-request">
                   <p className="hgs-seat-request-lead">
                     {seatRequestResult.response === 'waitlist'
-                      ? 'You are on the waitlist for this game.'
-                      : 'Your seat request has been sent.'}
+                      ? 'You Are On The Waitlist For This Game.'
+                      : 'Your Seat Request Has Been Sent.'}
                   </p>
                   <p className="hgs-seat-request-note">
                     {seatRequestResult.membership === 'active'
-                      ? 'The host has been notified and will confirm your seat.'
-                      : 'The host has been notified. Once they approve you, the live seat list opens up here.'}
+                      ? 'The Host Has Been Notified And Will Confirm Your Seat.'
+                      : 'The Host Has Been Notified. Once They Approve You, The Live Seat List Opens Up Here.'}
                   </p>
                   <button type="button" className="hgs-ghost-btn hgs-full" onClick={closeRequestSeat}>
                     Done
@@ -1871,8 +1871,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 <div className="hgs-seat-request">
                   <p className="hgs-seat-request-lead">
                     {memberStatus === 'pending'
-                      ? 'Your membership is awaiting host approval.'
-                      : 'The live seat list is for members of this home game.'}
+                      ? 'Your Membership Is Awaiting Host Approval.'
+                      : 'The Live Seat List Is For Members Of This Home Game.'}
                   </p>
                   <p className="hgs-seat-request-note">
                     Request A Seat And The Host Gets Your Request Straight Away. They&apos;Ll
@@ -1936,7 +1936,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     onClick={submitSeatRequest}
                     disabled={seatRequestBusy}
                   >
-                    {seatRequestBusy ? 'Sending…' : 'Request a Seat'}
+                    {seatRequestBusy ? 'Sending…' : 'Request A Seat'}
                   </button>
                 </div>
               )}

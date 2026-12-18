@@ -37,7 +37,7 @@ export async function readFeatureSwitches(db) {
 }
 
 export async function featureOn(db, key) {
-  if (!Object.hasOwn(FEATURE_SWITCHES, key)) throw new Error(`Unknown Home Games switch: ${key}`);
+  if (!Object.hasOwn(FEATURE_SWITCHES, key)) throw new Error(`Unknown Home Games Switch: ${key}`);
   return (await readFeatureSwitches(db)).switches[key];
 }
 

@@ -184,7 +184,7 @@ export async function getServerSideProps({ params, req, res, query }) {
     const { renderHomeGamesDirectoryMarkdown } = await import('../../../../../src/lib/seo/markdownIngestion.mjs');
     const md = renderHomeGamesDirectoryMarkdown({
       title: `Poker Home Games In ${cityTitle}, ${stateCode}`,
-      description: `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${cityTitle}, ${stateName}.`,
+      description: `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}.`,
       canonicalUrl: `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`,
       games: games.map(g => ({ ...g, city: cityTitle, state: stateCode })),
     });
@@ -220,7 +220,7 @@ function formatFrequency(g) {
   const freq = g.frequency.toLowerCase();
   const day = g.typical_day ? g.typical_day[0].toUpperCase() + g.typical_day.slice(1).toLowerCase() + 's' : null;
   if (freq === 'weekly' && day) return day;
-  if (freq === 'monthly' && day) return `Monthly on ${day}`;
+  if (freq === 'monthly' && day) return `Monthly On ${day}`;
   return freq[0].toUpperCase() + freq.slice(1);
 }
 
@@ -303,8 +303,8 @@ export default function HomeGamesByCity({
     `Poker Home Games In ${cityTitle}, ${stateCode}`,
   ]);
   const pageDescription = directoryUnavailable
-    ? `The Poker Home Games directory for ${cityTitle}, ${stateCode} is temporarily unavailable. Please try again shortly.`
-    : `Browse ${games.length} active poker home game${games.length === 1 ? '' : 's'} in ${cityTitle}, ${stateName}. Find weekly cash games, tournaments, and friendly home games near you.`;
+    ? `The Poker Home Games Directory For ${cityTitle}, ${stateCode} Is Temporarily Unavailable. Please Try Again Shortly.`
+    : `Browse ${games.length} Active Poker Home Game${games.length === 1 ? '' : 's'} In ${cityTitle}, ${stateName}. Find Weekly Cash Games, Tournaments, And Friendly Home Games Near You.`;
 
   const canonical = `https://smarter.poker/hub/home-games/in/${stateSlug}/${citySlug}`;
   const cityFaqs = [
@@ -461,7 +461,7 @@ export default function HomeGamesByCity({
               ) : (
                 <>
                   <span className="text-white font-semibold">{games.length}</span> active{' '}
-                  {games.length === 1 ? 'game' : 'games'} In {cityTitle}. Click Any Card For Schedule, Stakes, And
+                  {games.length === 1 ? 'Game' : 'Games'} In {cityTitle}. Click Any Card For Schedule, Stakes, And
                   How To Request A Seat.
                 </>
               )}

@@ -44,7 +44,27 @@ export function visibleCopy(file, source) {
     if (ts.isCallExpression(n) && n.expression.getText(sf) === 'tr') return say(n.arguments[0]);
     if (ts.isObjectLiteralExpression(n)) n.properties.forEach((p) => ts.isPropertyAssignment(p) && KEYS.test(p.name.getText(sf).replace(/['"]/g, '')) && say(p.initializer));
   };
+  // Everything else that reads as a sentence. A string that is compared, sent,
+  // logged, queried or used as a class is data, not copy.
+  const DATA_CALL = /^(?:console\.\w+|JSON\.stringify|require|import)$|\.(?:select|rpc|or|order|from|on|eq|in|querySelector\w*|closest|join|split|test|match|includes|setHeader|startsWith|endsWith|getContext)$/;
+  const COMPARES = [K.EqualsEqualsToken, K.EqualsEqualsEqualsToken, K.ExclamationEqualsToken, K.ExclamationEqualsEqualsToken];
+  const CLASSES = /\b(?:flex|grid|max-w|min-w|w-\d|h-\d|text-|bg-|border-|rounded|disabled:|hover:|sd-|pnc-)|rgba?\(|#[0-9a-f]{3}|\dpx|\d(?:vw|vh|fr|%) |^px |^\s*id,\s|s-maxage|no-store|:\s*[\w#-]+;|^[a-z_]+(?:, ?[a-z_]+)+$/; // the last form is a column list
+  const prose = (n) => {
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n) || ts.isTypeNode(n)) return;
+    if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && !ATTRIBUTES.test(n.name.getText(sf))) return;
+    if (ts.isJsxAttribute(n) && /^(?:className|style)$/.test(n.name.getText(sf))) return;
+    if (ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'style') return;
+    if (ts.isCallExpression(n) && DATA_CALL.test(n.expression.getText(sf))) return;
+    if (ts.isBinaryExpression(n) && COMPARES.includes(n.operatorToken.kind)) return;
+    if (ts.isPropertyAssignment(n) && ts.isStringLiteral(n.name)) { prose(n.initializer); return; }
+    if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+      if (!out.has(n.getStart(sf)) && (/[A-Za-z]{2,},? +[A-Za-z]/.test(n.text) || (!ts.isStringLiteralLike(n) && /^ [a-z]+ ?$|^ ?[a-z]+ $/.test(n.text))) && !CLASSES.test(n.text)) within(() => add(n, ts.isTemplateMiddle(n) || ts.isTemplateTail(n) ? '}' : '', n.text, ts.isTemplateHead(n) || ts.isTemplateMiddle(n) ? '{' : ''));
+      return;
+    }
+    ts.forEachChild(n, prose);
+  };
   const visit = (n) => {
+    if (ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'style') return;
     if (ts.isJsxExpression(n) && n.expression && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent))) within(() => say(n.expression));
     if (ts.isJsxAttribute(n) && n.initializer && ATTRIBUTES.test(n.name.getText(sf))) say(ts.isJsxExpression(n.initializer) ? n.initializer.expression : n.initializer);
     if (ts.isPropertyAssignment(n) && KEYS.test(n.name.getText(sf).replace(/['"]/g, ''))) say(n.initializer);
@@ -58,23 +78,27 @@ export function visibleCopy(file, source) {
     ts.forEachChild(n, visit);
   };
   visit(sf);
+  inline = false;
   const follow = (n) => {
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && shown.has(n.name.text) && n.initializer) within(() => say(n.initializer));
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && shown.has(n.name.text) && n.initializer) say(n.initializer); // not inline: a lone lower-case word may be a status value
     ts.forEachChild(n, follow);
   };
   for (let size = -1; size !== shown.size;) { size = shown.size; follow(sf); }
+  prose(sf);
   return [...out.values()];
 }
 
 // titleCaseText with the Home Games spellings: Co-Host is not the CO acronym,
 // iPhone keeps its name, and an accent does not start a new word.
-const cased = (text) => titleCaseText(text).replace(/\bCO-/g, 'Co-').replace(/\bIPhone/g, 'iPhone').replace(/(?<=[\u00C0-\u024F])[A-Z]/g, (c) => c.toLowerCase());
+const cased = (text) => text.split(/(https?:\/\/[^\s)]+|\b[a-z]+(?:_[a-z]+)+\b)/).map((part, i) => (i % 2 ? part : spell(part))).join('');
+const spell = (text) => titleCaseText(text).replace(/\bCO-/g, 'Co-').replace(/\bIPhone/g, 'iPhone').replace(/(?<=[\u00C0-\u024F])[A-Z]/g, (c) => c.toLowerCase());
 
 // {n}s and x{count} are one word cut by an expression, so a suffix and a
 // one-letter prefix stay as written. Everything else starts with a capital.
 export function properCase({ before, text, after, inline }) {
   if (!/[A-Za-z]/.test(text) || (text.length === 1 && !before && !after)) return text;
   if (/^(?:https?:|\/|#|\?)/.test(text)) return text;
+  if (before && /^ mi$/.test(text)) return text; // a unit, spelled as formatDistance spells it
   if (!inline && !before && !after && NOT_COPY.test(text.trim())) return text;
   let out = cased(text);
   const head = before && text.match(/^['’]?[A-Za-z][A-Za-z0-9'’]*/);

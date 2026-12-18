@@ -12,12 +12,12 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (!METHODS.includes(req.method)) {
     res.setHeader('Allow', METHODS);
-    return res.status(405).json({ success: false, error: 'Method not allowed' });
+    return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
   const id = req.query.id;
   if (typeof id !== 'string' || !GROUP_PATH.test(id)) {
-    return res.status(400).json({ success: false, error: 'Valid group identifier required' });
+    return res.status(400).json({ success: false, error: 'Valid Group Identifier Required' });
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     return res.send(body);
   } catch (error) {
     console.warn('[home-games group proxy] upstream unavailable:', error?.name || 'Error');
-    return res.status(502).json({ success: false, error: 'Home game service unavailable' });
+    return res.status(502).json({ success: false, error: 'Home Game Service Unavailable' });
   } finally {
     clearTimeout(timeout);
   }

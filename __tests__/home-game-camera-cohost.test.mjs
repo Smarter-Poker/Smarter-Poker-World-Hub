@@ -43,7 +43,7 @@ test('the route gates every camera control on access.host and keeps the owner ab
   const src = readFileSync(new URL('../pages/api/live/room-camera.js', import.meta.url), 'utf8');
   assert.match(src, /action === 'stop' && !access\.host/);
   assert.match(src, /publish && \(!access\.host \|\| consent !== true\)/);
-  assert.match(src, /if \(!access\.host\) return res\.status\(403\)\.json\(\{ error: 'Host access required\.' \}\)/);
+  assert.match(src, /if \(!access\.host\) return res\.status\(403\)\.json\(\{ error: 'Host Access Required\.' \}\)/);
   assert.equal((src.match(/allowedViewers\(db, scope, secret, [a-z]+, user\.id, access\.ownerId\)/g) || []).length, 2);
 });
 

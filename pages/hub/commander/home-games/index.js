@@ -232,7 +232,7 @@ export default function PlayerHomeGamesHub() {
         signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       if (!Array.isArray(data.groups)) throw new Error('Invalid Directory Response');
       if (!signal.aborted) {
