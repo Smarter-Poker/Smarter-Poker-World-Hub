@@ -9,7 +9,8 @@
  * dependency) chosen for what the page does. The script refuses duplicates so
  * no two headers share an emblem, and it never touches the hand-made seals
  * (icm, preflop-charts, training-goals, training-leaderboard) or the Bankroll
- * family.
+ * family. The `tool-*` entries are the /tools calculator pages, which use the
+ * same emblem style (guard: __tests__/tool-header-art-is-its-own.law.test.mjs).
  *
  *   node scripts/design/render-training-seals.mjs            # all
  *   node scripts/design/render-training-seals.mjs slug ...   # some
@@ -112,6 +113,47 @@ export const SEAL_ICONS = {
   'preflop-leaderboard': 'award',
   'preflop-achievements': 'badge-check',
   'preflop-tutorial': 'school',
+  // /tools pages (src/content/tools/toolHeaderArt.mjs): one emblem per page,
+  // paired with its own scene from scripts/design/tool-header-scenes.py.
+  'tool-satellite-calculator': 'ticket',
+  'tool-late-reg-calculator': 'door-open',
+  'tool-payout-calculator': 'chart-bar-decreasing',
+  'tool-chop-calculator': 'handshake',
+  'tool-bubble-factor-calculator': 'bubbles',
+  'tool-m-ratio-calculator': 'orbit',
+  'tool-blind-structure-calculator': 'signal',
+  'tool-push-fold-calculator': 'arrow-big-up-dash',
+  'tool-heads-up-push-fold-calculator': 'arrow-right-left',
+  'tool-blind-vs-blind-calculator': 'blend',
+  'tool-mystery-bounty-tracker': 'gift',
+  'tool-3bet-calculator': 'tally-3',
+  'tool-iso-calculator': 'focus',
+  'tool-outs-calculator': 'diamond-plus',
+  'tool-plo-outs-calculator': 'grid-2x2-plus',
+  'tool-who-wins-calculator': 'gavel',
+  'tool-multiway-all-in-calculator': 'merge',
+  'tool-pot-odds-calculator': 'divide',
+  'tool-board-texture-analyzer': 'scan-line',
+  'tool-side-pot-calculator': 'split',
+  'tool-plo-bet-calculator': 'chart-no-axes-column-increasing',
+  'tool-straddle-calculator': 'circle-plus',
+  'tool-variance-calculator': 'activity',
+  'tool-winrate-confidence-calculator': 'chart-candlestick',
+  'tool-poker-winrate-calculator': 'chart-area',
+  'tool-shot-taking-calculator': 'rocket',
+  'tool-promo-ev-calculator': 'badge-percent',
+  'tool-session-planner': 'calendar-clock',
+  'tool-table-selection-calculator': 'radar',
+  'tool-mtt-grind-planner': 'calendar-range',
+  'tool-home-game-kit': 'package-open',
+  'tool-shot-clock': 'alarm-clock',
+  'tool-mixed-game-placards': 'gallery-horizontal-end',
+  'tool-tools': 'wrench',
+  'tool-embeds': 'code-xml',
+  'tool-format-quiz': 'signpost',
+  'tool-poker-iq-test': 'brain-cog',
+  'tool-push-fold-spot': 'map-pin',
+  'tool-plo-matchup': 'square-split-horizontal',
 };
 
 function iconNode(name) {

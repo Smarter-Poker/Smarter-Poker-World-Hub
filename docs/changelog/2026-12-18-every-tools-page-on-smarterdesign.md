@@ -37,8 +37,6 @@ tilde became "About", one all-caps line became Title Case).
 
 ## Still owed
 
-- Header art: of 58 art entries, 19 show their page's own subject and 39
-  borrow the closest existing pair (`fit: 'stand-in'` in
-  `src/content/tools/toolHeaderArt.mjs` and `toolHeaderArtExtra/`). Each
-  stand-in should get its own painted seal and scene.
+- Header art: done on 2026-12-18. All 58 entries show their page's own
+  subject and no stand-ins remain; see `2026-12-18-tool-header-art.md`.
 - `HubPageSummary` (121 pages, most outside /tools) is still the flat style.

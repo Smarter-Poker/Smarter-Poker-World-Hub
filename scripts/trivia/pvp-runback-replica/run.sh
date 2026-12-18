@@ -61,7 +61,11 @@ timing="${PVP_TIMING_MIGRATION-supabase/migrations/20261217230747_trivia_tournam
 # Resolution never drives (ledger 187), on top of the timing migration.
 resolve_fix="${PVP_RESOLVE_FIX_MIGRATION-supabase/migrations/20261218030340_trivia_tournament_resolve_never_drives.sql}"
 [[ -z "$resolve_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$resolve_fix" | "${db[@]}"
+# The scheduler tick at production size (ledger 192): shipped tick, then the fix.
+tick_fix="${PVP_TICK_MIGRATION-$(ls supabase/migrations/*_trivia_tournament_tick_always_commits.sql)}"
+[[ -z "$tick_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$tick_fix" | "${db[@]}"
 "${db[@]}" -f "$suite/tournament.sql"
+"${db[@]}" -f "$suite/tournament-tick.sql"
 # A friend challenge can target a horse (ledger 187): the shipped friend-challenge
 # functions, then the migration, then the parity and acceptance qualification.
 # The replica's base bodies are the repository's; production identity is pinned
