@@ -470,19 +470,19 @@ export default function HomeGamesByCity({
               <Link
                 href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
                 onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {cityTitle} →
               </Link>
               <Link
                 href={`/hub/home-games/in/${stateSlug}`}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 All {stateName} Games
               </Link>
               <Link
                 href={`/hub/poker-near-me/in/${stateSlug}/${citySlug}`}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Live Poker Rooms In {cityTitle} →
               </Link>
@@ -501,7 +501,7 @@ export default function HomeGamesByCity({
             </div>
           </header>
 
-          <section aria-label="Home games" role={directoryUnavailable ? 'status' : undefined}>
+          <section aria-label="Home Games" role={directoryUnavailable ? 'status' : undefined}>
             {directoryUnavailable ? (
               <div className="p-8 rounded-xl border border-dashed border-[#334155] bg-[#132240]/40 text-center">
                 <h2 className="text-white font-semibold">Directory Data Could Not Be Verified</h2>

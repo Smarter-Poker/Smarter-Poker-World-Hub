@@ -160,7 +160,7 @@ function OverviewTab({ group, token, slug }) {
     },
   ];
   if (typeof group?.post_count === 'number') {
-    statTiles.push({ label: 'Posts', value: group.post_count, color: '#8b5cf6' });
+    statTiles.push({ label: 'Posts', value: group.post_count, color: '#86daff' });
   }
 
   return (
@@ -641,7 +641,7 @@ export default function HomeGameDashboard() {
           </div>
 
           {/* Tab Bar */}
-          <div className="hgd-tabs" role="tablist" aria-label="Host dashboard sections">
+          <div className="hgd-tabs" role="tablist" aria-label="Host Dashboard Sections">
             {TABS.map((t, i) => (
               <button
                 key={t}

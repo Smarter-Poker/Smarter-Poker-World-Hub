@@ -270,7 +270,7 @@ export default function PlayerHomeGamesHub() {
         {message && (
           <div className={`fixed top-0 left-0 right-0 z-50 py-3 px-4 text-center font-bold uppercase tracking-wide ${
             message.type === 'success'
-              ? 'bg-[#10B981]/20 border-b-2 border-[#10B981] text-[#10B981]'
+              ? 'bg-[#86DAFF]/20 border-b-2 border-[#86DAFF] text-[#86DAFF]'
               : 'bg-[#EF4444]/20 border-b-2 border-[#EF4444] text-[#EF4444]'
           }`}>
             {message.text}
@@ -528,7 +528,7 @@ export default function PlayerHomeGamesHub() {
                 ref={joinDialog.initialFocusRef}
                 id="home-games-join-code"
                 type="text"
-                placeholder="Enter Code (e.g., ABC123)"
+                placeholder="Enter Code, Like ABC123"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 className="cmd-input text-center text-lg font-mono tracking-wider"

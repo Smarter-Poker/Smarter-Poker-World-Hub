@@ -95,7 +95,7 @@ test('an unavailable seat does nothing, a move names itself, and a busy or close
   const p = picker({ table, currentUserId: 'me', offers: [], onChange: (...a) => moves.push(a) });
   p.act(() => { p.seats()[1].props.onClick(); });
   assert.equal(p.view.root.findAll((n) => n.type === 'button' && n.props.children === 'Cancel').length, 0);
-  p.act(() => { p.view.root.findByProps({ title: 'Change seat' }).props.onClick(); });
+  p.act(() => { p.view.root.findByProps({ title: 'Change Seat' }).props.onClick(); });
   assert.equal(p.seats()[4].props['aria-label'], 'Seat 5, Open, Select To Move Here');
   p.act(() => { p.seats()[4].props.onClick(); });
   assert.deepEqual(moves, [['r1', 5]]);

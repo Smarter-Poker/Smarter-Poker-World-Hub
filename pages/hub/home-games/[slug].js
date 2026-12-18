@@ -724,7 +724,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   function getReputationBadge(quality, vitality) {
     const score = (quality || 0) * 0.6 + (vitality || 0) * 8; // weighted blend
     if (score >= 80) return { label: 'Elite Host', color: '#bfe6ff', bg: 'rgba(191,230,255,.12)', border: 'rgba(191,230,255,.3)' };
-    if (score >= 55) return { label: 'Trusted Host', color: '#34d399', bg: 'rgba(52,211,153,.12)', border: 'rgba(52,211,153,.3)' };
+    if (score >= 55) return { label: 'Trusted Host', color: '#86DAFF', bg: 'rgba(134,218,255,.12)', border: 'rgba(134,218,255,.3)' };
     if (score >= 30) return { label: 'Active Host', color: '#22d3ee', bg: 'rgba(34,211,238,.12)', border: 'rgba(34,211,238,.3)' };
     if (score >= 10) return { label: 'New Host', color: '#94a3b8', bg: 'rgba(148,163,184,.08)', border: 'rgba(148,163,184,.2)' };
     return null; // don't show badge until there's any score
@@ -933,7 +933,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
               titleAs="h1"
               titleId="hgs-server-error-title"
               pill="Retry"
-              pillInk="gold"
+              pillInk="blue"
               plates={{
                 secondary: {
                   label: 'Try Again',
@@ -1339,7 +1339,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 <button
                   className="hgs-vouch-count-btn"
                   onClick={() => setVouchersModalOpen(true)}
-                  title="See who vouched for this game"
+                  title="See Who Vouched For This Game"
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style={{flexShrink:0}}><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
                   <strong>{vouchCount}</strong> {vouchCount === 1 ? 'Player' : 'Players'} Vouched
@@ -1689,7 +1689,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
             className="hgs-seat-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-label="Players who vouched"
+            aria-label="Players Who Vouched"
             onClick={(e) => { if (e.target === e.currentTarget) setVouchersModalOpen(false); }}
           >
             <div className="hgs-vouchers-modal" ref={modalRef} tabIndex={-1}>
@@ -1746,7 +1746,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
             className="hgs-seat-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-label="Share this home game"
+            aria-label="Share This Home Game"
             onClick={(e) => { if (e.target === e.currentTarget) setShareModalOpen(false); }}
           >
             <div className="hgs-vouchers-modal" style={{ maxWidth: '380px' }} ref={modalRef} tabIndex={-1}>
@@ -1928,7 +1928,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                     onChange={(e) => setSeatRequestNote(e.target.value.slice(0, 500))}
                     maxLength={500}
                     rows={3}
-                    placeholder="Anything the host should know?"
+                    placeholder="Anything The Host Should Know?"
                   />
                   <button
                     type="button"

@@ -39,11 +39,11 @@ import {
 // a colored pill identifying the format. Centralized here so the same
 // palette can be reused if tournaments are surfaced on other cards.
 const TOURNAMENT_STRUCTURE_LABELS = {
-  turbo:    { label: 'Turbo',    color: '#F97316' },
+  turbo:    { label: 'Turbo',    color: '#BDD0E2' },
   standard: { label: 'Standard', color: '#1877F2' },
-  deep:     { label: 'Deep',     color: '#A78BFA' },
-  bounty:   { label: 'Bounty',   color: '#EF4444' },
-  rebuy:    { label: 'Rebuy',    color: '#10B981' },
+  deep:     { label: 'Deep',     color: '#1981EC' },
+  bounty:   { label: 'Bounty',   color: '#74DFFF' },
+  rebuy:    { label: 'Rebuy',    color: '#86DAFF' },
 };
 
 const GAME_TYPE_LABELS = {
@@ -208,7 +208,7 @@ function UpcomingGameCard({ game }) {
             <span className={`text-sm font-medium ${
               spotsLeft == null
                 ? 'text-[#6B7280]'
-                : spotsLeft > 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+                : spotsLeft > 0 ? 'text-[#86DAFF]' : 'text-[#EF4444]'
             }`}>
               {spotsLeft == null
                 ? 'Open registration'
@@ -228,8 +228,8 @@ function PostCard({ post, discussionHref, onShare }) {
     <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
       {/* Post Header */}
       <div className="p-4 flex items-center gap-3">
-        <div className="w-10 h-10 bg-[#10B981]/10 rounded-full flex items-center justify-center">
-          <Home className="w-5 h-5 text-[#10B981]" />
+        <div className="w-10 h-10 bg-[#86DAFF]/10 rounded-full flex items-center justify-center">
+          <Home className="w-5 h-5 text-[#86DAFF]" />
         </div>
         <div className="flex-1">
           <p className="font-semibold text-[#1F2937]">Group Post</p>
@@ -243,7 +243,7 @@ function PostCard({ post, discussionHref, onShare }) {
           </p>
         </div>
         {post.is_pinned && (
-          <span className="px-2 py-1 bg-[#10B981]/10 text-[#10B981] text-xs font-medium rounded">
+          <span className="px-2 py-1 bg-[#86DAFF]/10 text-[#86DAFF] text-xs font-medium rounded">
             Pinned
           </span>
         )}
@@ -282,7 +282,7 @@ function PostCard({ post, discussionHref, onShare }) {
           type="button"
           disabled
           aria-disabled="true"
-          title="Likes are read-only on this public page"
+          title="Likes Are Read-Only On This Public Page"
           className="home-game-code-page__readonly-action flex-1 flex items-center justify-center gap-2 py-2 text-[#6B7280] rounded-lg"
         >
           <ThumbsUp className="w-5 h-5" />
@@ -709,8 +709,8 @@ export default function HomeGamePage() {
                   {group.profile_photo_url ? (
                     <img src={group.profile_photo_url} alt="" className="w-full h-full object-cover rounded-lg" loading="lazy" />
                   ) : (
-                    <div className="w-full h-full bg-[#10B981]/10 rounded-lg flex items-center justify-center">
-                      <Home className="w-12 h-12 text-[#10B981]" />
+                    <div className="w-full h-full bg-[#86DAFF]/10 rounded-lg flex items-center justify-center">
+                      <Home className="w-12 h-12 text-[#86DAFF]" />
                     </div>
                   )}
                 </div>
@@ -722,7 +722,7 @@ export default function HomeGamePage() {
                     {group.is_private ? (
                       <Lock className="w-5 h-5 text-[#6B7280]" />
                     ) : (
-                      <Unlock className="w-5 h-5 text-[#10B981]" />
+                      <Unlock className="w-5 h-5 text-[#86DAFF]" />
                     )}
                   </div>
                   {group.tagline && (
@@ -747,7 +747,7 @@ export default function HomeGamePage() {
                   {isMember ? (
                     <Link
                       href={`/hub/commander/home-games/${group.id}`}
-                      className="px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors"
+                      className="px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors"
                     >
                       Open Group
                     </Link>
@@ -755,7 +755,7 @@ export default function HomeGamePage() {
                     <button
                       type="button"
                       onClick={handleJoinRequest}
-                      className="px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors flex items-center gap-2"
+                      className="px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors flex items-center gap-2"
                     >
                       <UserPlus className="w-5 h-5" />
                       {group.requires_approval ? 'Request to Join' : 'Join Group'}
@@ -790,7 +790,7 @@ export default function HomeGamePage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-t border-[#E5E7EB] overflow-x-auto" role="tablist" aria-label="Home game sections" aria-orientation="horizontal">
+            <div className="flex border-t border-[#E5E7EB] overflow-x-auto" role="tablist" aria-label="Home Game Sections" aria-orientation="horizontal">
               {PUBLIC_TABS.map((tab, index) => (
                 <button
                   key={tab.id}
@@ -802,7 +802,7 @@ export default function HomeGamePage() {
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === tab.id
-                    ? 'border-[#10B981] text-[#10B981]'
+                    ? 'border-[#86DAFF] text-[#86DAFF]'
                     : 'border-transparent text-[#6B7280] hover:text-[#1F2937]'
                     }`}
                 >
@@ -885,11 +885,11 @@ export default function HomeGamePage() {
               <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
                 <h3 className="font-semibold text-[#1F2937] mb-3">Host</h3>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#10B981]/10 rounded-full flex items-center justify-center">
+                  <div className="w-10 h-10 bg-[#86DAFF]/10 rounded-full flex items-center justify-center">
                     {group.host_avatar ? (
                       <img src={group.host_avatar} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{ borderRadius: '50%' }} />
                     ) : (
-                      <Users className="w-5 h-5 text-[#10B981]" />
+                      <Users className="w-5 h-5 text-[#86DAFF]" />
                     )}
                   </div>
                   <div>
@@ -933,7 +933,7 @@ export default function HomeGamePage() {
                       <button
                         type="button"
                         onClick={handleJoinRequest}
-                        className="mt-4 px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors"
+                        className="mt-4 px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors"
                       >
                         Request To Join
                       </button>
@@ -1028,7 +1028,7 @@ export default function HomeGamePage() {
                       {isMember ? (
                         <Link
                           href={`/hub/commander/home-games/${group.id}`}
-                          className="mt-4 inline-flex items-center px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg"
+                          className="mt-4 inline-flex items-center px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg"
                         >
                           Open Private Discussion
                         </Link>
@@ -1036,7 +1036,7 @@ export default function HomeGamePage() {
                         <button
                           type="button"
                           onClick={handleJoinRequest}
-                          className="mt-4 px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg"
+                          className="mt-4 px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg"
                         >
                           {group.requires_approval ? 'Request To Join' : 'Join Group'}
                         </button>
@@ -1067,7 +1067,7 @@ export default function HomeGamePage() {
 
         {/* Footer */}
         <footer className="max-w-4xl mx-auto px-4 py-6 text-center text-sm text-[#6B7280]">
-          <p>Powered By <a href="https://smarter.poker" className="text-[#10B981]">Smarter Poker</a></p>
+          <p>Powered By <a href="https://smarter.poker" className="text-[#86DAFF]">Smarter Poker</a></p>
         </footer>
       </div>
     </>

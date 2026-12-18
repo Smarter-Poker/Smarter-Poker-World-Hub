@@ -241,20 +241,20 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/hub/home-games"
-                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Browse All Home Games
               </Link>
               <Link
                 href="/hub/poker-near-me/in"
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Casino Poker Rooms By State →
               </Link>
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
                 onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host Your Own →
               </Link>
@@ -263,7 +263,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
 
           {/* States grid */}
           {states.length > 0 ? (
-            <section aria-label="States with home games">
+            <section aria-label="States With Home Games">
               <h2 className="text-sm uppercase tracking-wider text-[#94A3B8] mb-4">
                 Active States ({states.length})
               </h2>

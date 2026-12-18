@@ -1021,7 +1021,7 @@ function SetupWizard({owner}) {
               </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-[#10B981]" />
+                  <DollarSign className="w-5 h-5 text-[#86DAFF]" />
                   Game Setup
                 </h2>
 
@@ -1309,7 +1309,7 @@ function SetupWizard({owner}) {
                     )}
                   </button>
                 ) : (
-                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#10B981]/40 flex items-center gap-3">
+                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#86DAFF]/40 flex items-center gap-3">
                     <img
                       src={formData.profile_photo_url}
                       alt="Group Logo Preview"
@@ -1322,7 +1322,7 @@ function SetupWizard({owner}) {
                       }}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#10B981] flex items-center gap-1.5">
+                      <p className="text-sm font-medium text-[#86DAFF] flex items-center gap-1.5">
                         <Check className="w-4 h-4" />
                         Logo Uploaded
                       </p>
@@ -1960,8 +1960,8 @@ function SetupWizard({owner}) {
           {step === RESULT_STEP && !createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Creation Not Confirmed</h2>
                 <p className="text-[#9FB3C8] mt-1">
@@ -1983,8 +1983,8 @@ function SetupWizard({owner}) {
           {step === RESULT_STEP && createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Group Created</h2>
                 <div className="flex flex-wrap gap-2 my-3">
@@ -2064,7 +2064,7 @@ function SetupWizard({owner}) {
                             width: `${pct}%`,
                             background:
                               pct === 100
-                                ? 'linear-gradient(90deg, #10B981, #22D3EE)'
+                                ? 'linear-gradient(90deg, #86DAFF, #22D3EE)'
                                 : 'linear-gradient(90deg, #5AA9FF, #C4B5FD)',
                           }}
                         />
@@ -2076,7 +2076,7 @@ function SetupWizard({owner}) {
                             key={idx}
                             className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
                               item.done
-                                ? 'bg-[#10B981]/10'
+                                ? 'bg-[#86DAFF]/10'
                                 : 'bg-[#0D192E] hover:bg-[#132240] cursor-pointer'
                             }`}
                             onClick={() => {
@@ -2089,12 +2089,12 @@ function SetupWizard({owner}) {
                             }}
                           >
                             {item.done ? (
-                              <Check className="w-4 h-4 text-[#10B981]" />
+                              <Check className="w-4 h-4 text-[#86DAFF]" />
                             ) : (
                               <item.icon className="w-4 h-4 text-[#9FB3C8]" />
                             )}
                             <span
-                              className={`text-sm ${item.done ? 'text-[#10B981] line-through' : 'text-white'}`}
+                              className={`text-sm ${item.done ? 'text-[#86DAFF] line-through' : 'text-white'}`}
                             >
                               {item.label}
                             </span>

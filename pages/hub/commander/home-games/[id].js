@@ -76,7 +76,7 @@ function EventCard({ event, onRsvp, userRsvp }) {
               >
                 Cancel
               </button>
-              <div className="flex-1 h-10 bg-[#10B981]/10 text-[#10B981] font-medium rounded-lg flex items-center justify-center gap-2">
+              <div className="flex-1 h-10 bg-[#86DAFF]/10 text-[#86DAFF] font-medium rounded-lg flex items-center justify-center gap-2">
                 <Check className="w-4 h-4" />
                 Going
               </div>
@@ -852,9 +852,9 @@ export default function HomeGameDetailPage() {
             )}
 
             {isMember && !isHost && (
-              <div className="flex items-center gap-2 p-3 bg-[#10B981]/10 rounded-lg">
-                <Check className="w-5 h-5 text-[#10B981]" />
-                <span className="text-[#10B981] font-medium">You Are A Member</span>
+              <div className="flex items-center gap-2 p-3 bg-[#86DAFF]/10 rounded-lg">
+                <Check className="w-5 h-5 text-[#86DAFF]" />
+                <span className="text-[#86DAFF] font-medium">You Are A Member</span>
               </div>
             )}
             {currentUserId && !isHost && (
@@ -1277,7 +1277,7 @@ export default function HomeGameDetailPage() {
                   aria-label={copied ? 'Club Code Copied' : 'Copy Club Code'}
                 >
                   {copied ? (
-                    <Check className="w-5 h-5 text-[#10B981]" />
+                    <Check className="w-5 h-5 text-[#86DAFF]" />
                   ) : (
                     <Copy className="w-5 h-5 text-[#9FB3C8]" />
                   )}

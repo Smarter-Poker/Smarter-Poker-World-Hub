@@ -30,7 +30,7 @@ export default function FinancesTab({
         }
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       if (data.success) {
         busEmit.dataMutated('home-games');
@@ -63,7 +63,7 @@ export default function FinancesTab({
         body: JSON.stringify({ reason: 'Host initiated refund' })
       });
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       if (data.success) {
         busEmit.dataMutated('home-games');
@@ -86,8 +86,8 @@ export default function FinancesTab({
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-white">Escrow Balance</h3>
           <div className="flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-[#10B981]" />
-            <span className="text-2xl font-bold text-[#10B981]">${totalHeld.toFixed(2)}</span>
+            <Wallet className="w-5 h-5 text-[#86DAFF]" />
+            <span className="text-2xl font-bold text-[#86DAFF]">${totalHeld.toFixed(2)}</span>
           </div>
         </div>
         <p className="text-sm text-[#9FB3C8]">
@@ -103,7 +103,7 @@ export default function FinancesTab({
           </div>
           <div className="divide-y divide-[#445E77]">
             {pendingEscrow.map((transaction) => (
-              <div key={transaction.id} className="p-4 flex items-center justify-between">
+              <div key={transaction.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-[#22D3EE]/10 flex items-center justify-center">
                     <ArrowDownLeft className="w-5 h-5 text-[#22D3EE]" />
@@ -124,13 +124,13 @@ export default function FinancesTab({
                       onClick={() => requestAction({
                         eyebrow: 'Escrow Control',
                         title: `Release $${transaction.amount}?`,
-                        message: `Release these funds to ${transaction.player_name || 'the player'}? The server will process this as an idempotent financial action.`,
+                        message: `Release These Funds To ${transaction.player_name || 'The Player'}? The server will process this as an idempotent financial action.`,
                         confirmLabel: 'Release Funds',
                         destructive: false,
                         action: () => handleReleaseEscrow(transaction),
                       })}
                       disabled={processingEscrow === transaction.id}
-                      className="px-3 py-1.5 bg-[#10B981] text-white text-sm font-medium rounded-lg hover:bg-[#059669] transition-colors disabled:opacity-50"
+                      className="px-3 py-1.5 bg-[#0C55C0] text-white text-sm font-medium rounded-lg hover:bg-[#1981EC] transition-colors disabled:opacity-50"
                     >
                       {processingEscrow === transaction.id ? (
                         <RefreshCw className="w-4 h-4 animate-spin" />
@@ -142,7 +142,7 @@ export default function FinancesTab({
                       onClick={() => requestAction({
                         eyebrow: 'Escrow Control',
                         title: `Refund $${transaction.amount}?`,
-                        message: `Return these funds to ${transaction.player_name || 'the player'}? The server will process this as an idempotent financial action.`,
+                        message: `Return These Funds To ${transaction.player_name || 'The Player'}? The server will process this as an idempotent financial action.`,
                         confirmLabel: 'Refund Funds',
                         destructive: true,
                         action: () => handleRefundEscrow(transaction),
@@ -176,17 +176,17 @@ export default function FinancesTab({
         ) : (
           <div className="divide-y divide-[#445E77]">
             {completedEscrow.map((transaction) => (
-              <div key={transaction.id} className="p-4 flex items-center justify-between">
+              <div key={transaction.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
                     transaction.status === 'released'
-                      ? 'bg-[#10B981]/10'
-                      : 'bg-[#EF4444]/10'
+                      ? 'bg-[#86DAFF]/10'
+                      : 'bg-[#BDD0E2]/10'
                   }`}>
                     {transaction.status === 'released' ? (
-                      <ArrowUpRight className="w-5 h-5 text-[#10B981]" />
+                      <ArrowUpRight className="w-5 h-5 text-[#86DAFF]" />
                     ) : (
-                      <ArrowDownLeft className="w-5 h-5 text-[#EF4444]" />
+                      <ArrowDownLeft className="w-5 h-5 text-[#BDD0E2]" />
                     )}
                   </div>
                   <div>
@@ -199,7 +199,7 @@ export default function FinancesTab({
                   </div>
                 </div>
                 <span className={`font-semibold ${
-                  transaction.status === 'released' ? 'text-[#10B981]' : 'text-[#EF4444]'
+                  transaction.status === 'released' ? 'text-[#86DAFF]' : 'text-[#BDD0E2]'
                 }`}>
                   {transaction.status === 'released' ? '+' : '-'}${transaction.amount}
                 </span>

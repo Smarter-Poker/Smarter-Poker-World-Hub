@@ -122,12 +122,12 @@ export default function SeatGridTable({
         <div className="bg-[#132240] border border-[#22D3EE]/40 rounded-lg p-5 max-w-sm w-full m-4 shadow-2xl">
           <div className="text-white font-semibold mb-3">
             {pendingSeat.offerGuest
-              ? `Seat ${pendingSeat.seatNumber} - bring a +1?`
+              ? `Seat ${pendingSeat.seatNumber} - Bring A +1?`
               : `Lock Up Seat ${pendingSeat.seatNumber}?`}
           </div>
           <p className="text-sm text-[#94A3B8] mb-4">
             {pendingSeat.offerGuest
-              ? 'You already have a seat. Claim this one for your +1?'
+              ? 'You Already Have A Seat. Claim This One For Your +1?'
               : `${table.game_type?.toUpperCase() || 'NLH'} · ${table.stakes || 'Stakes TBD'}`}
           </p>
           <div className="flex gap-2">
@@ -141,7 +141,7 @@ export default function SeatGridTable({
             >
               {busy === `seat:${pendingSeat.seatNumber}`
                 ? <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-                : (pendingSeat.offerGuest ? 'Claim for Guest' : 'Lock it up')}
+                : (pendingSeat.offerGuest ? 'Claim For Guest' : 'Lock It Up')}
             </button>
             <button
               className="flex-1 h-11 rounded-lg bg-[#1E2A47] text-white hover:bg-[#2A3852]"
@@ -207,7 +207,7 @@ export default function SeatGridTable({
                 onClick={() => setChangeMode(ownSelfRes.id)}
                 disabled={!!busy}
                 className="text-[#94A3B8] hover:text-[#22D3EE] flex items-center gap-1"
-                title="Change seat"
+                title="Change Seat"
               >
                 <ArrowLeftRight className="w-4 h-4" />
               </button>
@@ -215,7 +215,7 @@ export default function SeatGridTable({
                 onClick={() => onRelease(ownSelfRes.id)}
                 disabled={busy === ownSelfRes.id}
                 className="text-[#94A3B8] hover:text-[#EF4444] flex items-center gap-1"
-                title="Release seat"
+                title="Release Seat"
               >
                 {busy === ownSelfRes.id
                   ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -233,7 +233,7 @@ export default function SeatGridTable({
                 onClick={() => onRelease(ownGuestRes.id)}
                 disabled={busy === ownGuestRes.id}
                 className="text-[#94A3B8] hover:text-[#EF4444]"
-                title="Release guest seat"
+                title="Release Guest Seat"
               >
                 {busy === ownGuestRes.id
                   ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -288,7 +288,7 @@ export default function SeatGridTable({
                        hover:bg-[#67E8F9] disabled:opacity-50 transition
                        flex items-center justify-center gap-2"
           >
-            {busy === `start:${table.id}` ? 'Starting…' : 'Start table'}
+            {busy === `start:${table.id}` ? 'Starting…' : 'Start Table'}
           </button>
           <p className="mt-1 text-[11px] text-[#94A3B8] text-center">
             Seats Everyone Currently Reserved. This Cannot Be Undone.

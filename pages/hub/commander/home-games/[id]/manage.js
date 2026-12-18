@@ -297,7 +297,7 @@ export default function ManageHomeGamePage() {
               <button
                 type="button"
                 onClick={() => router.push(`/hub/commander/home-games/${id}`)}
-                aria-label={`Back to ${group?.name || 'home game'}`}
+                aria-label={`Back To ${group?.name || 'Home Game'}`}
                 className="cmd-btn cmd-btn-secondary px-4 h-11"
               >
                 View The Group
@@ -379,12 +379,12 @@ export default function ManageHomeGamePage() {
                   <Icon className="w-4 h-4" />
                   {label}
                   {tabId === 'members' && pendingMembers.length > 0 && (
-                    <span className="px-1.5 py-0.5 bg-[#EF4444] text-white text-xs rounded-full">
+                    <span className="px-1.5 py-0.5 bg-[#1981EC] text-white text-xs rounded-full">
                       {pendingMembers.length}
                     </span>
                   )}
                   {badge && (
-                    <span className="px-1.5 py-0.5 bg-[#10B981] text-white text-xs rounded-full">
+                    <span className="px-1.5 py-0.5 bg-[#0C55C0] text-white text-xs rounded-full">
                       {badge}
                     </span>
                   )}

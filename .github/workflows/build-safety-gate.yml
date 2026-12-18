@@ -356,6 +356,7 @@ jobs:
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
           __tests__/home-game-one-table.law.test.mjs
+          __tests__/home-game-owner-palette-and-title-case.law.test.mjs
           __tests__/home-game-my-invitations.test.mjs
           __tests__/home-game-operations-journey.test.mjs
           __tests__/home-game-seat-accessibility.test.mjs

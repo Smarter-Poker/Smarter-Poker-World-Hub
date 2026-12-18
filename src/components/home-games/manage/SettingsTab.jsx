@@ -36,7 +36,7 @@ export default function SettingsTab({
       // Parse the response body once and check both error paths
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't delete group (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Group (${res.status})`;
         throw new Error(msg);
       }
       if (data.success) {
@@ -74,7 +74,7 @@ export default function SettingsTab({
       // other source of truth.
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't update settings (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update Settings (${res.status})`;
         throw new Error(msg);
       }
       if (data.group) {
@@ -265,7 +265,7 @@ export default function SettingsTab({
                 setCopySuccess(true);
                 setTimeout(() => setCopySuccess(false), 2000);
               } else {
-                toast.error(`Couldn't copy. Code: ${code}`);
+                toast.error(`Couldn't Copy. Code: ${code}`);
               }
             }}
             className="cmd-btn cmd-btn-primary px-4 py-3"
@@ -274,7 +274,7 @@ export default function SettingsTab({
           </button>
         </div>
         {copySuccess && (
-          <p className="text-sm text-[#10B981] mt-2 font-medium">Invite Code Copied To Clipboard</p>
+          <p className="text-sm text-[#86DAFF] mt-2 font-medium">Invite Code Copied To Clipboard</p>
         )}
         <p className="text-sm text-[#9FB3C8] mt-2">Share This Code With Players You Want To Invite</p>
       </div>
@@ -289,8 +289,8 @@ export default function SettingsTab({
                 Share This URL Anywhere - Players Can View Your Game, RSVP, And Follow For Updates Without An Account.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 whitespace-nowrap">
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-[#86DAFF]/15 text-[#86DAFF] border border-[#86DAFF]/30 whitespace-nowrap">
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#86DAFF', display: 'inline-block' }} />
               LIVE
             </span>
           </div>
@@ -309,7 +309,7 @@ export default function SettingsTab({
                       setPageUrlCopied(true);
                       setTimeout(() => setPageUrlCopied(false), 2000);
                     } else {
-                      toast.error(`Couldn't copy. URL: ${url}`);
+                      toast.error(`Couldn't Copy. URL: ${url}`);
                     }
                   }}
                   className="cmd-btn cmd-btn-primary px-4 py-3 whitespace-nowrap"
@@ -378,7 +378,7 @@ export default function SettingsTab({
           onClick={() => requestAction({
             eyebrow: 'Danger Zone',
             title: 'Delete This Group?',
-            message: 'All scheduled games and member data will be permanently removed. This action cannot be undone.',
+            message: 'All Scheduled Games And Member Data Will Be Permanently Removed. This Action Cannot Be Undone.',
             confirmLabel: 'Delete Group',
             destructive: true,
             action: handleDeleteGroup,

@@ -18,7 +18,7 @@ export default function TournamentsTab({ tournaments, currentUserId, setTourname
           <p className="text-sm text-[#9FB3C8] mt-0.5">
             {tournaments.filter((t) => t.status === 'scheduled').length} Upcoming
             {tournaments.filter((t) => t.status === 'cancelled').length > 0 &&
-              ` · ${tournaments.filter((t) => t.status === 'cancelled').length} cancelled`}
+              ` · ${tournaments.filter((t) => t.status === 'cancelled').length} Cancelled`}
           </p>
         </div>
         <button
@@ -60,7 +60,7 @@ export default function TournamentsTab({ tournaments, currentUserId, setTourname
                 p_reason: 'Cancelled by host from manage page',
               });
               if (cancelErr) throw cancelErr;
-              toast.success(`"${t.name}" cancelled`);
+              toast.success(`"${t.name}" Cancelled`);
               // Refresh via fetchData (Realtime should also fire, but
               // explicit refetch avoids any race on the toast → render).
               fetchData();

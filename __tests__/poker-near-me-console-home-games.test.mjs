@@ -984,7 +984,7 @@ test('both host composers share a receipt-safe audience contract', async t => {
   });
   const attempt = {};
   const draft = {groupId:'group', message:' Game night ', token:'test', audience:'members', push:false};
-  await assert.rejects(sendAnnouncement(draft,attempt), /unconfirmed/);
+  await assert.rejects(sendAnnouncement(draft,attempt), /Unconfirmed/);
   assert.deepEqual(await sendAnnouncement(draft,attempt), result);
   assert.equal(calls[0].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
   assert.equal(calls[0].url,'/api/commander/home-games/groups/group/broadcast');
@@ -992,7 +992,7 @@ test('both host composers share a receipt-safe audience contract', async t => {
   await sendAnnouncement({...draft,audience:'followers',push:true},attempt);
   assert.notEqual(calls[2].headers['X-Idempotency-Key'],calls[1].headers['X-Idempotency-Key']);
   assert.deepEqual(JSON.parse(calls[2].body),{title:'Announcement',body:'Game night',include_members:false,include_followers:true,push:true});
-  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /unconfirmed/);
+  await assert.rejects(sendAnnouncement({...draft,audience:'both'},attempt), /Unconfirmed/);
   assert.equal(JSON.parse(calls[3].body).include_members,true);
   assert.equal(JSON.parse(calls[3].body).include_followers,true);
 });

@@ -621,13 +621,13 @@ export default function HomeGamesByState({
               <Link
                 href={`https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate`}
                 onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host In {stateName} →
               </Link>
               <Link
                 href={`/hub/poker-near-me/in/${stateSlug}`}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Live Poker Rooms In {stateName} →
               </Link>
@@ -636,7 +636,7 @@ export default function HomeGamesByState({
 
           <div className="grid lg:grid-cols-[1fr_280px] gap-8">
             {/* Games grid */}
-            <section aria-label="Home games">
+            <section aria-label="Home Games">
               {games.length > 0 ? (
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {games.map(g => (
@@ -668,7 +668,7 @@ export default function HomeGamesByState({
             </section>
 
             {/* Side nav */}
-            <aside aria-label="Cities in state" className="space-y-6">
+            <aside aria-label="Cities In State" className="space-y-6">
               {cities.length > 0 && (
                 <div className="rounded-xl bg-[#132240]/60 border border-[#1E293B] p-4">
                   <h2 className="text-xs uppercase tracking-wider text-[#94A3B8] mb-3">

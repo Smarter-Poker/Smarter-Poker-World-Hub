@@ -10,7 +10,7 @@ import { startDirectMessage } from './requests';
 
 function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId }) {
   const isPending = member.status === 'pending';
-  const memberName = member.profiles?.display_name || 'member';
+  const memberName = member.profiles?.display_name || 'Member';
 
   return (
     <div className="flex items-center gap-3 p-4 border-b border-[#445E77] last:border-b-0">
@@ -58,7 +58,7 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId
             type="button"
             onClick={() => onApprove?.(member)}
             aria-label={`Approve ${memberName}`}
-            className="p-2 bg-[#10B981] text-white rounded-lg hover:bg-[#059669] transition-colors"
+            className="p-2 bg-[#0C55C0] text-white rounded-lg hover:bg-[#1981EC] transition-colors"
           >
             <Check className="w-4 h-4" />
           </button>
@@ -108,7 +108,7 @@ export default function MembersTab({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't approve member (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Approve Member (${res.status})`;
         throw new Error(msg);
       }
       busEmit.dataMutated('home-games');
@@ -140,7 +140,7 @@ export default function MembersTab({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't remove member (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Remove Member (${res.status})`;
         throw new Error(msg);
       }
       busEmit.dataMutated('home-games');
@@ -171,7 +171,7 @@ export default function MembersTab({
               onRemove={(member) => requestAction({
                 eyebrow: 'Roster Control',
                 title: `Remove ${member.profiles?.display_name || 'This Member'}?`,
-                message: 'This player will lose access to the group until they join again.',
+                message: 'This Player Will Lose Access To The Group Until They Join Again.',
                 confirmLabel: 'Remove Member',
                 destructive: true,
                 action: () => handleRemoveMember(member),
@@ -198,7 +198,7 @@ export default function MembersTab({
             onRemove={(member) => requestAction({
               eyebrow: 'Roster Control',
               title: `Remove ${member.profiles?.display_name || 'This Member'}?`,
-              message: 'This player will lose access to the group until they join again.',
+              message: 'This Player Will Lose Access To The Group Until They Join Again.',
               confirmLabel: 'Remove Member',
               destructive: true,
               action: () => handleRemoveMember(member),

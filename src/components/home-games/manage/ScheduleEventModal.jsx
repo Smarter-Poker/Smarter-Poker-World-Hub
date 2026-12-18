@@ -101,7 +101,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
         idemKeyRef.current = makeIdemKey();
       }
 
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       if (data.success || data.event) {
         onSubmit?.(data.event);
@@ -110,7 +110,7 @@ export default function ScheduleEventModal({ isOpen, onClose, onSubmit, group, e
         // B13: surface PAST_SCHEDULED_DATE from the DB trigger
         const errMsg = data.error?.message || data.error || '';
         if (errMsg.includes('PAST_SCHEDULED_DATE') || errMsg.includes('past')) {
-          toast.error('Cannot schedule a game in the past - please choose a future date');
+          toast.error('Cannot Schedule A Game In The Past - Please Choose A Future Date');
         } else {
           toast.error(errMsg || 'Failed To Schedule Game');
         }

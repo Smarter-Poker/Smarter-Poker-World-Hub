@@ -74,11 +74,11 @@ function normalizeTournament(t) {
 }
 
 const STRUCTURE_LABELS = {
-  turbo:    { label: 'Turbo',    color: '#F97316' },
+  turbo:    { label: 'Turbo',    color: '#BDD0E2' },
   standard: { label: 'Standard', color: '#22D3EE' },
-  deep:     { label: 'Deep',     color: '#A78BFA' },
-  bounty:   { label: 'Bounty',   color: '#EF4444' },
-  rebuy:    { label: 'Rebuy',    color: '#10B981' },
+  deep:     { label: 'Deep',     color: '#1981EC' },
+  bounty:   { label: 'Bounty',   color: '#74DFFF' },
+  rebuy:    { label: 'Rebuy',    color: '#86DAFF' },
 };
 
 function formatDate(iso) {
@@ -133,11 +133,11 @@ function StructurePill({ structure }) {
 function StatusBadge({ status }) {
   const map = {
     scheduled:   { label: 'Scheduled',   color: '#22D3EE' },
-    confirmed:   { label: 'Confirmed',   color: '#10B981' },
-    in_progress: { label: 'Live',        color: '#EF4444' },
+    confirmed:   { label: 'Confirmed',   color: '#86DAFF' },
+    in_progress: { label: 'Live',        color: '#74DFFF' },
     completed:   { label: 'Completed',   color: '#64748B' },
-    cancelled:   { label: 'Cancelled',   color: '#F97316' },
-    draft:       { label: 'Draft',       color: '#A78BFA' },
+    cancelled:   { label: 'Cancelled',   color: '#F87171' },
+    draft:       { label: 'Draft',       color: '#9FBACC' },
   };
   const meta = map[status] || map.scheduled;
   return (
@@ -156,7 +156,7 @@ function TournamentCard({ tournament, mode, onEdit, onCancel, onView, hostHref }
   const [cancelPromptOpen, setCancelPromptOpen] = useState(false);
   const isHost = mode === 'host';
   const isCancelled = t.status === 'cancelled';
-  const capDisplay = t.entries_cap ? `${t.rsvp_yes} / ${t.entries_cap}` : `${t.rsvp_yes} registered`;
+  const capDisplay = t.entries_cap ? `${t.rsvp_yes} / ${t.entries_cap}` : `${t.rsvp_yes} Registered`;
 
   return (
     <div
@@ -263,9 +263,9 @@ function TournamentCard({ tournament, mode, onEdit, onCancel, onView, hostHref }
 
       <CasinoActionDialog
         open={cancelPromptOpen}
-        eyebrow="Tournament control"
+        eyebrow="Tournament Control"
         title={`Cancel ${t.name}?`}
-        message="This will cancel the tournament and notify any players who RSVP'd."
+        message="This Will Cancel The Tournament And Notify Any Players Who RSVP'd."
         confirmLabel="Cancel Tournament"
         destructive
         busy={busy}

@@ -23,7 +23,7 @@ export default function EventsTab({
       const res = await fetch(`/api/commander/home-games/events/${eventId}/rsvp`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok) throw new Error(`Request Failed (${res.status})`);
       const data = await res.json();
       setEventRsvps(data.rsvps || data.data?.rsvps || []);
     } catch (err) {
@@ -32,7 +32,7 @@ export default function EventsTab({
       // bug-hunt-zero/B-MGR-5: an empty RSVP list could mean "no RSVPs yet"
       // OR "load failed". Without a toast the host can't tell which, so
       // they might think nobody's coming when really the request 500'd.
-      toast.error(err && err.message ? `Couldn't load RSVPs: ${err.message}` : 'Failed To Load RSVPs');
+      toast.error(err && err.message ? `Couldn't Load RSVPs: ${err.message}` : 'Failed To Load RSVPs');
     } finally {
       setRsvpLoading(false);
     }
@@ -54,7 +54,7 @@ export default function EventsTab({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) {
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't update RSVP (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Update RSVP (${res.status})`;
         throw new Error(msg);
       }
       if (expandedEventId) loadEventRsvps(expandedEventId);
@@ -78,7 +78,7 @@ export default function EventsTab({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't delete event (${res.status})`;
+        const msg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || `Couldn't Delete Event (${res.status})`;
         throw new Error(msg);
       }
       toast.success('Event Deleted');
@@ -119,7 +119,7 @@ export default function EventsTab({
             key={event.id}
             className="cmd-panel p-4"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold text-white">
                   {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
@@ -159,12 +159,12 @@ export default function EventsTab({
                   onClick={() => requestAction({
                     eyebrow: 'Schedule Control',
                     title: 'Delete This Scheduled Game?',
-                    message: 'The event and its current RSVP view will be removed. This action cannot be undone.',
+                    message: 'The Event And Its Current RSVP View Will Be Removed. This Action Cannot Be Undone.',
                     confirmLabel: 'Delete Game',
                     destructive: true,
                     action: () => handleDeleteEvent(event),
                   })}
-                  aria-label={`Delete game scheduled for ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                  aria-label={`Delete Game Scheduled For ${eventDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`}
                   className="p-2 text-[#EF4444] hover:bg-[#EF4444]/10 rounded-lg transition-colors"
                 >
                   <Trash2 className="w-5 h-5" />

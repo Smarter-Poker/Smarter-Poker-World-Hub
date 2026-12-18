@@ -661,8 +661,8 @@ test('Commander Home Games icon actions expose names and explicit button behavio
   assert.match(manage, /aria-label=\{`Approve \$\{memberName\}`\}/);
   assert.match(manage, /aria-label=\{`Decline \$\{memberName\}`\}/);
   assert.match(manage, /aria-label=\{`Remove \$\{memberName\}`\}/);
-  assert.match(manage, /aria-label=\{`Back to \$\{group\?\.name \|\| 'home game'\}`\}/);
-  assert.match(manage, /aria-label=\{`Delete game scheduled for \$\{eventDate\.toLocaleDateString/);
+  assert.match(manage, /aria-label=\{`Back To \$\{group\?\.name \|\| 'Home Game'\}`\}/);
+  assert.match(manage, /aria-label=\{`Delete Game Scheduled For \$\{eventDate\.toLocaleDateString/);
 });
 
 test('PNM mobile controls wrap inside the 390px viewport and retain readable labels', () => {

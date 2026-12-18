@@ -24,11 +24,11 @@ export default function AudienceTab({ saves }) {
               const profile = saveItem.profiles || {};
               return (
                 <div key={saveItem.id} className="flex items-center gap-3 p-4">
-                  <div className="w-10 h-10 rounded-full bg-[#EF4444]/10 flex items-center justify-center overflow-hidden">
+                  <div className="w-10 h-10 rounded-full bg-[#22D3EE]/10 flex items-center justify-center overflow-hidden">
                     {profile.avatar_url ? (
                       <img src={profile.avatar_url} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" />
                     ) : (
-                      <Heart className="w-5 h-5 text-[#EF4444]" />
+                      <Heart className="w-5 h-5 text-[#22D3EE]" />
                     )}
                   </div>
                   <div className="flex-1">
