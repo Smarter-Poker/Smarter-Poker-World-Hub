@@ -1,5 +1,6 @@
 // Flag underage, transfer group, roster export, my data (2026-12-18).
 import assert from 'node:assert/strict';
+import { readManageConsole } from './helpers/home-game-manage-source.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { csvCell, exportRoster, fileName, flagUnderage, myDataExport, rowsToCsv, transferCandidates, transferGroup } from '../src/lib/home-games/hostTools.mjs';
@@ -39,7 +40,7 @@ test('files get a safe dated name', () => {
 });
 
 test('the tools are wired where hosts and players find them', () => {
-  const manage = readFileSync(new URL('../pages/hub/commander/home-games/[id]/manage.js', import.meta.url), 'utf8');
+  const manage = readManageConsole();
   assert.match(manage, /<ExportRoster groupId=\{id\}/);
   assert.match(manage, /\{isGroupOwner && <TransferGroup /);
   assert.match(manage, /flagGroupId=\{isGroupStaff \? id : undefined\}/);

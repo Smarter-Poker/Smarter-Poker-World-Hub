@@ -20,17 +20,16 @@ test('every state has a distinct non-colour mark', () => {
   for (const state of ['Open', 'Held', 'Empty', 'Reserved', 'En Route', 'Late', 'Here', 'Playing', 'Break']) assert.ok(SEAT_STATE_MARK[state], state);
 });
 
-test('the visual table uses the names, keeps every seat focusable and shows a text mark', () => {
-  const src = read('src/components/home-games/HomeGameLineup.jsx');
-  const table = src.slice(src.indexOf('function VisualTable'), src.indexOf('function HostTextSettings'));
+test('the shared table uses the names, keeps every seat focusable and shows a text mark', () => {
+  const table = read('src/components/home-games/HomePokerTable.jsx');
   assert.match(table, /aria-label=\{text\}/);
   assert.match(table, /const text = seatAccessibleName\(/);
   assert.match(table, /aria-disabled=\{!actionable\}/);
   assert.doesNotMatch(table, /\sdisabled=\{/, 'a disabled seat leaves the tab order');
-  assert.match(table, /onClick=\{\(\) => \{ if \(actionable\) claim\(n\); \}\}/);
+  assert.match(table, /onClick=\{\(\) => \{ if \(actionable\) onSelect\(n\); \}\}/);
   assert.match(table, /SEAT_STATE_MARK\[state\]/);
-  assert.match(table, /role="group" aria-label=\{'Table ' \+ table\.number/);
-  const css = read('src/components/home-games/HomeGameLineup.module.css');
+  assert.match(table, /role="group" aria-label=\{'Table ' \+ number/);
+  const css = read('src/components/home-games/HomePokerTable.module.css');
   assert.doesNotMatch(css, /\.chair:not\(:disabled\)/);
   assert.match(css, /\.chair:focus-visible/);
   assert.match(css, /\.chair\[data-state=Open\] \{ border-style:dashed/);

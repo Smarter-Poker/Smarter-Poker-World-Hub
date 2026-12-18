@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { MANAGE_PAGE, manageParts, readManageConsole } from './helpers/home-game-manage-source.mjs';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 
@@ -518,9 +519,10 @@ test('Poker Near Me and Home Games actions never fall back to browser-native dia
     'pages/hub/home-games/[slug]/dashboard.js',
     'pages/hub/venues/[id].js',
     'src/components/poker-near-me/RoadTripPlanner.jsx',
+    ...manageParts(),
     'src/components/home-games/HomeGamesSeatReservation.jsx',
     'src/components/home-games/TournamentList.jsx',
-    'pages/hub/commander/home-games/[id]/manage.js',
+    MANAGE_PAGE,
     'pages/hub/commander/home-games/[id]/roster.js',
   ];
   const nativeDialogCall = /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/;
@@ -628,7 +630,7 @@ test('Home Games data-entry overlays share complete keyboard dialog behavior', (
   const overlays = [
     ['pages/hub/commander/home-games/index.js', 2],
     ['pages/hub/commander/home-games/[id].js', 2],
-    ['pages/hub/commander/home-games/[id]/manage.js', 1],
+    ['src/components/home-games/manage/ScheduleEventModal.jsx', 1],
     ['src/components/home-games/HostCreateTableModal.jsx', 1],
     ['src/components/home-games/HostRosterPickerModal.jsx', 1],
     ['src/components/home-games/TournamentEditModal.jsx', 1],
@@ -654,7 +656,7 @@ test('Home Games data-entry overlays share complete keyboard dialog behavior', (
 });
 
 test('Commander Home Games icon actions expose names and explicit button behavior', () => {
-  const manage = read('pages/hub/commander/home-games/[id]/manage.js');
+  const manage = readManageConsole();
   assert.match(manage, /aria-label=\{`Message \$\{memberName\}`\}/);
   assert.match(manage, /aria-label=\{`Approve \$\{memberName\}`\}/);
   assert.match(manage, /aria-label=\{`Decline \$\{memberName\}`\}/);

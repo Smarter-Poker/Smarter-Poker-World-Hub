@@ -1,0 +1,44 @@
+/* The one Home Games poker table (HomePokerTable.jsx). Keep every seat rule here. */
+.room { background-color:#0b1930; background-position:center; border-radius:16px }
+.felt { position:relative; display:grid; place-items:center; margin:auto; max-width:358px; height:400px; background-position:center; background-size:100% 100%; background-repeat:no-repeat }
+.stakes { text-align:center; max-width:40%; font-weight:bold; background:#00152cc9; color:#fff; padding:6px 10px; border-radius:12px }
+.chair {
+  position:absolute; transform:translate(-50%,-50%); width:min(24%,60px); height:60px;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  border-radius:18px; border:1px solid #91b4d8; font-size:12px; line-height:16px; padding:2px;
+  background:linear-gradient(#304e70,#0b1d33); color:white; box-shadow:inset 0 1px #fff7,0 4px 8px #0006;
+}
+.chair b { display:flex; align-items:center; gap:3px; font-size:15px }
+.chair img { border-radius:50%; object-fit:cover }
+.chair small { color:#c4eaff; font-size:11px }
+.chair span { display:block; width:100%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.chair:not([aria-disabled=true]) { cursor:pointer; background:linear-gradient(#1554af,#052869) }
+.chair[data-favorite=true],.chair:not([aria-disabled=true]):hover { outline:2px solid #c0f4ff }
+.chair:focus-visible { outline:3px solid #ffffff; outline-offset:2px; z-index:2 }
+/* Non-colour cues: an open seat has a dashed rim, your own seat a double rim. */
+.chair[data-state=Open] { border-style:dashed; border-width:2px }
+.chair[data-own=true] { border-style:double; border-width:3px }
+.chair i[data-mark] { position:absolute; bottom:-6px; right:-4px; font-style:normal; font-size:10px; line-height:14px; min-width:14px; border-radius:7px; background:#031426; color:#ffffff; border:1px solid #c4eaff }
+.chair[data-state=Playing],.chair[data-state=Here] { border-color:#93e8ff; background:#0b4562 }
+.chair[data-own=true] { background:#195cca; border-color:white }
+.felt { --seat-radius:164px; --chair-half:30px; isolation:isolate; container-type:inline-size }
+.surface { position:absolute; z-index:-1; inset:0; background-size:100% 100%; background-repeat:no-repeat }
+.felt[data-shape=rectangle] .surface,.felt[data-shape=round] .surface {
+  inset:24px; border:5px solid #6486a9; border-radius:28px; background-color:#073862;
+  box-shadow:inset 0 0 0 6px #061832,inset 0 0 28px #000a,0 2px 10px #000a;
+  background-size:155% 155%; background-position:center;
+}
+.felt[data-shape=round] { height:358px; --seat-radius:146px }
+.felt[data-shape=round] .surface { border-radius:50%; aspect-ratio:1; margin:auto }
+.chair .dealer,.chair .access {
+  position:absolute; top:-5px; right:-4px; width:18px; height:18px; border-radius:50%;
+  font:bold 13px/18px sans-serif; background:white; color:#05234a; box-shadow:0 1px 4px #001
+}
+.chair .access { left:-4px; right:auto; color:white; background:#1257b3; border:1px solid white }
+@container (max-width:269px) { .chair { width:21%; font-size:11px } }
+@container (max-width:212px) {
+  .chair { width:44px }
+  .felt[data-shape] .chair { --seat-radius:150px; --chair-half:22px }
+}
+.felt[data-turned=true] { height:400px; --seat-radius:168px }
+.felt[data-turned=true] .chair { --seat-radius:168px }

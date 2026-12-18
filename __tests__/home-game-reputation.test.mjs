@@ -1,5 +1,6 @@
 // Post-game ratings and reputation (2026-12-18).
 import assert from 'node:assert/strict';
+import { readManageConsole } from './helpers/home-game-manage-source.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { attendeesToRate, rate, ratingOpen, reputationLine, reputationSummary } from '../src/lib/home-games/reputation.mjs';
@@ -36,7 +37,7 @@ test('a host rates each seated account once, never guests or themself', () => {
 });
 
 test('hosts see reputation on join requests; players rate the host after a past game', () => {
-  const manage = readFileSync(new URL('../pages/hub/commander/home-games/[id]/manage.js', import.meta.url), 'utf8');
+  const manage = readManageConsole();
   assert.match(manage, /\{isPending && member\.user_id && <ReputationChip userId=\{member\.user_id\} \/>\}/);
   const nights = readFileSync(new URL('../pages/hub/my-poker-nights.js', import.meta.url), 'utf8');
   assert.match(nights, /e\.arrived && e\.host_id && e\.host_id!==userId && ratingOpen\(e\) && <RateGame/);

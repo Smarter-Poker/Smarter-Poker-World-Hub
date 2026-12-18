@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { MANAGE_DIR, MANAGE_PAGE, manageFiles } from './helpers/home-game-manage-source.mjs';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -175,6 +176,9 @@ function allCalls() {
   return out;
 }
 
+// The manage page's tabs and dialogs are separate files, and they are this one
+// caller in the contract (the JSON is byte-identical to Commander's).
+const asCaller = (file) => (file.startsWith(MANAGE_DIR) ? MANAGE_PAGE : file);
 const byId = new Map(contract.routes.map((r) => [r.id, r]));
 const calls = allCalls();
 
@@ -216,7 +220,7 @@ test('no call site sends a literal body field outside the contract', () => {
 });
 
 test('every caller the contract names still calls its route', () => {
-  const seen = new Set(calls.flatMap((c) => c.routes.map((id) => `${id}|${c.file}`)));
+  const seen = new Set(calls.flatMap((c) => c.routes.map((id) => `${id}|${asCaller(c.file)}`)));
   const stale = [];
   for (const r of contract.routes) for (const file of r.callers) if (!seen.has(`${r.id}|${file}`)) stale.push(`${file} -> ${r.id}`);
   assert.deepEqual(stale, []);
@@ -228,7 +232,7 @@ test('every caller the contract names still calls its route', () => {
 test('the request and response fields the contract lists are named by a caller', () => {
   const absent = [];
   for (const r of contract.routes) {
-    const text = [...r.callers, ...(r.payload_sources || [])].map((f) => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
+    const text = [...r.callers, ...(r.payload_sources || [])].flatMap((f) => (f === MANAGE_PAGE ? manageFiles() : [f])).map((f) => readFileSync(path.join(repoRoot, f), 'utf8')).join('\n');
     const named = (field) => new RegExp(`(^|[^\\w$])${field.replace(/[$]/g, '\\$')}([^\\w$]|$)`).test(text);
     // A body built elsewhere (a form payload variable, a shared form) is checked here by name.
     for (const field of Object.keys(r.body)) if (!named(field)) absent.push(`${r.id} request ${field}`);

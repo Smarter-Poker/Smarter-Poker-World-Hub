@@ -5,7 +5,6 @@ import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
 import {calendarFile} from '../../lib/home-games/playerSchedule.mjs';
 import { PlayerTicket, HostCommand, policies } from './GameNightControls';
-import { getClubArenaTheme, ARENA_BACKGROUND_SIZE, ARENA_BACKGROUND_REPEAT } from '../../lib/clubArenaTheme';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import HomeAlertPreferences from './HomeAlertPreferences';
 import GameNightSafety from './GameNightSafety';
@@ -14,7 +13,7 @@ import HomeGamesSeatReservation, { claimLineupSeat } from './HomeGamesSeatReserv
 import { personalText } from './sendAnnouncement.mjs';
 import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
 import styles from './HomeGameLineup.module.css';
-import { seatAccessibleName, SEAT_STATE_MARK } from '../../lib/home-games/seatAccessibility.mjs';
+import HomePokerTable from './HomePokerTable';
 
 // One broadcast channel per room, even when an event is open in a dialog
 // over the social page. Closing that dialog must leave the page subscribed.
@@ -574,9 +573,8 @@ function remaining(value,now) {
 }
 
 function VisualTable({table,claim,preferred,placement,now,personal,compact}) {
-  const {shape='oval',dealer,accessible=[]}=table.layout || {};
+  const {dealer,accessible=[]}=table.layout || {};
   const adjacent=n=>personal && table.seats.some(s=>s.friend && [1,table.capacity-1].includes(Math.abs(s.seat-n)));
-  const theme = getClubArenaTheme();
   const running = table.status === 'running';
   const places = slots(table).map(n => {
     const seat = table.seats.find(s => s.seat === n);
@@ -601,37 +599,10 @@ function VisualTable({table,claim,preferred,placement,now,personal,compact}) {
         {claim && state==='Open' && <button type="button" aria-label={'Lock Seat '+n} onClick={()=>claim(n)}>Lock</button>}
       </li>)}
     </ol> : <>
-    <div className={styles.room} style={{backgroundImage:theme.backgroundLayers,backgroundSize:ARENA_BACKGROUND_SIZE,backgroundRepeat:ARENA_BACKGROUND_REPEAT}}>
-      <div className={styles.felt} data-shape={shape} role="group" aria-label={'Table ' + table.number + ' Seats, In Order Around The Table'}
-        data-turned={table.capacity===10 && table.layout?.rotation%180===90}>
-        <div className={styles.surface} aria-hidden="true" style={{backgroundImage:'url(' + theme.feltUrl + ')'}} />
-        <span className={styles.stakes}>{table.gameType?.toUpperCase()}<br/>{table.stakes}</span>
-        {places.map(({n,seat,state,name}) => {
-          const angle = (n-1)*2*Math.PI/table.capacity+(table.layout?.rotation||0)*Math.PI/180;
-          const stretch=shape==='rectangle' ? 1/Math.max(Math.abs(Math.sin(angle)),Math.abs(Math.cos(angle))) : 1;
-          const x=Math.sin(angle)*stretch;
-          const y=Math.cos(angle)*stretch;
-          const avatar = seat?.avatar;
-          const highlight=personal && state==='Open' && ((placement?.accessible && accessible.includes(n)) || (placement?.friends && adjacent(n)));
-          const actionable = Boolean(claim) && state === 'Open';
-          const text = seatAccessibleName({ seat: n, state, name, mine: !!seat?.mine, dealer: dealer===n,
-            accessible: accessible.includes(n), friend: personal && !!seat?.friend, actionable });
-          // aria-disabled, not disabled: every seat stays in the tab order, in
-          // seat order around the table, and announces its state.
-          return <button type="button" key={n} className={styles.chair} aria-label={text}
-            data-state={state} data-own={!!seat?.mine} data-favorite={n === preferred || !!highlight}
-            title={text} aria-disabled={!actionable} onClick={() => { if (actionable) claim(n); }}
-            style={{left:'calc(50% + '+x*50+'% - '+x+' * var(--chair-half))',top:'calc(50% - '+y+' * var(--seat-radius))'}}>
-            {dealer===n && <i className={styles.dealer} style={{background:theme.dealerButton?.bg,color:theme.dealerButton?.color}}>D</i>}
-            {accessible.includes(n) && <i className={styles.access} aria-hidden="true">&#9855;&#65038;</i>}
-            <b>{n}{avatar && /^(https:\/\/|\/(?!\/))/.test(avatar)
-              ? <img src={avatar} width="20" height="20" alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</b>
-            {name && <span>{name.split(' ')[0]}</span>}<small>{state}</small>
-            <i data-mark aria-hidden="true">{SEAT_STATE_MARK[state] || '?'}</i>
-          </button>;
-        })}
-      </div>
-    </div>
+    <HomePokerTable number={table.number} gameType={table.gameType} stakes={table.stakes} layout={table.layout}
+      onSelect={claim} places={places.map(({n,seat,state,name}) => ({n,state,name,avatar:seat?.avatar,mine:!!seat?.mine,
+        friend:personal && !!seat?.friend, actionable:Boolean(claim) && state === 'Open',
+        favorite:n === preferred || (personal && state==='Open' && ((placement?.accessible && accessible.includes(n)) || (placement?.friends && adjacent(n))))}))} />
     <ol>{places.filter(p => p.seat).map(({n,seat,state,name}) =>
       <li key={n} data-own={!!seat.mine}><span>Seat {n}</span><strong>{name}{personal && seat.friend ? ' · Friend' : ''}</strong>
         <span>{state}

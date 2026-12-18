@@ -324,7 +324,7 @@ export default function HomeGamesSeatReservation({
 
   if (error) {
     return (
-      <div className="rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 flex items-start gap-3">
+      <div className="rounded-lg border border-[#86daff]/30 bg-[#132240] p-4 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#86daff] mt-0.5" />
         <div className="flex-1">
           <div className="text-[#86daff] font-medium">Can't Show The Seat List</div>
@@ -363,6 +363,7 @@ export default function HomeGamesSeatReservation({
           key={table.id}
           table={table}
           offers={lineupTables.find(item => item.id === table.id)?.offers || []}
+          layout={lineupTables.find(item => item.id === table.id)?.layout}
           currentUserId={currentUserId}
           isHost={isHost}
           busy={busy}
