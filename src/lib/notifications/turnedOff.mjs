@@ -79,9 +79,9 @@ export function isHiddenAsTurnedOff(row, turnedOffKeys) {
  * type IS NULL rows stay visible: SQL `type NOT IN (...)` alone is UNKNOWN for
  * them.
  *
- * An owner operations alert answers to its ops_<kind> switch, not to the
- * `system` switch, so when `system` is off those rows are kept here and
- * judged by opsAlertOrFilter instead.
+ * An owner operations alert answers to its ops_<kind> switch, not to its
+ * type's switch, so rows of a type hidden only because its switch is off are
+ * kept here when they are owner alerts, and judged by opsAlertOrFilter.
  */
 export function visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenTypes = []) {
     const base = String(baseOrFilter || '').match(/type\.not\.in\.\(([^)]*)\)/)?.[1]?.split(',').filter(Boolean) || [];
@@ -89,8 +89,9 @@ export function visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenType
     const hidden = [...new Set([...base, ...extraHiddenTypes, ...fromKeys])]
         .filter((t) => /^[a-z0-9_]+$/.test(t));
     if (hidden.length === 0) return baseOrFilter;
-    const opsExemption = fromKeys.includes('system') && !base.includes('system') && !extraHiddenTypes.includes('system')
-        ? `,and(type.eq.system,data->>source.eq.${OPS_ALERT_SOURCE})`
+    const switchOnly = fromKeys.filter((t) => !base.includes(t) && !extraHiddenTypes.includes(t) && /^[a-z0-9_]+$/.test(t));
+    const opsExemption = switchOnly.length > 0
+        ? `,and(type.in.(${switchOnly.join(',')}),data->>source.eq.${OPS_ALERT_SOURCE})`
         : '';
     return `type.is.null,type.not.in.(${hidden.join(',')})${opsExemption}`;
 }
@@ -106,7 +107,7 @@ export function visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenType
 export function opsAlertOrFilter(turnedOffKeys) {
     const kinds = [...(turnedOffKeys || [])].filter((k) => OPS_PREF_KEY_RE.test(k)).map((k) => k.slice(4)).sort();
     if (kinds.length === 0) return null;
-    return `type.is.null,type.neq.system,data->>source.is.null,data->>source.neq.${OPS_ALERT_SOURCE},data->>kind.is.null,data->>kind.not.in.(${kinds.join(',')})`;
+    return `data->>source.is.null,data->>source.neq.${OPS_ALERT_SOURCE},data->>kind.is.null,data->>kind.not.in.(${kinds.join(',')})`;
 }
 
 /**

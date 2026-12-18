@@ -497,21 +497,22 @@ export function phonePushOff(prefs, key) {
 }
 
 /**
- * Owner operations alerts carry their own switch per alert kind (type
- * 'system', data.source 'owner-real-alert', data.kind ^[a-z0-9_]{1,40}$ ->
- * key `ops_<kind>`), the twin of public.fn_notification_row_pref_key.
+ * Owner operations alerts carry their own switch per alert kind
+ * (data.source 'owner-real-alert' and data.kind ^[a-z0-9_]{1,40}$ -> key
+ * `ops_<kind>`, whatever the row's type; in practice the type is 'system').
+ * The twin of public.fn_notification_row_pref_key, which checks only the
+ * source and the kind.
  */
 export const OPS_ALERT_SOURCE = 'owner-real-alert';
 export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
 export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
 
 export function notificationRowPrefKey(type, data) {
-    const t = typeof type === 'string' ? type.trim() : type;
-    if (t === 'system' && data && typeof data === 'object'
+    if (data && typeof data === 'object'
         && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
         return `ops_${data.kind}`;
     }
-    return eventToTypeKey(t);
+    return eventToTypeKey(type);
 }
 
 /**

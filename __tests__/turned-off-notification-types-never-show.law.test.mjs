@@ -41,22 +41,13 @@ const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // snapshot from its migration in the same PR that changes this map.
 const SNAPSHOT = JSON.parse(read('__tests__/fixtures/fn-notification-type-pref-key.snapshot.json')).map;
 
-// Types World Hub knows and the database function does not yet. A row of one
-// of these is NOT stored turned off by the database trigger, so World Hub's
-// own type filter is what hides it. Each must be added to Club Arena's
-// src/lib/notificationTypeMute.ts and fn_notification_type_pref_key; remove it
-// from here in the PR that refreshes the snapshot. This list may only shrink.
-const KNOWN_WORLD_HUB_ONLY = {
-    home_game_late: 'home_game_rsvp',
-    home_game_live: 'live',
-    home_game_new_followed: 'home_game_new',
-    home_game_seat: 'home_game_rsvp',
-    home_game_table: 'home_group_announcement',
-    home_game_waitlist_promoted: 'home_game_rsvp',
-    trivia_challenge_accepted: 'trivia_challenges',
-    trivia_challenge_received: 'trivia_challenges',
-    trivia_challenges: 'trivia_challenges',
-};
+// Types World Hub knows and the database function does not. Empty since Club
+// Arena 20261218051241 added the nine that were missing (the home_game_*
+// aliases and the Trivia challenge types). A row of a type named here would
+// NOT be stored turned off by the database trigger, so a new World Hub type
+// must be added to Club Arena's notificationTypeMute.ts and
+// fn_notification_type_pref_key, and the snapshot refreshed, in step.
+const KNOWN_WORLD_HUB_ONLY = {};
 
 test('every type the database function maps resolves to the same key in World Hub', () => {
     const wh = notificationTypePrefKeyMap();
@@ -86,18 +77,7 @@ test('diagnostic events have no switch on either side', () => {
 
 // A faithful evaluator of the PostgREST `or` operands these routes send.
 function orMatches(row, filter) {
-    const parts = filter.match(/[^,()]+(?:\([^)]*\))?/g);
-    return parts.some((part) => {
-        let m;
-        if (part === 'type.is.null') return row.type == null;
-        if (part === 'type.not.is.null') return row.type != null;
-        if ((m = part.match(/^type\.not\.in\.\((.*)\)$/))) return row.type != null && !m[1].split(',').includes(row.type);
-        const text = row.data == null || row.data.turned_off === undefined ? null : String(row.data.turned_off);
-        if (part === 'data->>turned_off.is.null') return text === null;
-        // SQL `<>` with NULL is UNKNOWN: the row is not matched by this operand.
-        if (part === 'data->>turned_off.neq.true') return text !== null && text !== 'true';
-        throw new Error(`unexpected filter operand ${part}`);
-    });
+    return orMatchesWithOps(row, filter);
 }
 
 test('the turned-off data filter keeps rows with null data, no key or false, and drops only true', () => {
@@ -334,7 +314,9 @@ test('owner operations alerts answer to ops_<kind>; anything else to its type ke
     assert.equal(notificationRowPrefKey('system', { source: 'owner-real-alert', kind: 'x'.repeat(41) }), 'system');
     assert.equal(notificationRowPrefKey('system', { source: 'other', kind: 'db_cpu' }), 'system');
     assert.equal(notificationRowPrefKey('system', null), 'system');
-    assert.equal(notificationRowPrefKey('daily_challenge', { source: 'owner-real-alert', kind: 'db_cpu' }), 'daily_challenge');
+    // The database checks the source and the kind, not the type.
+    assert.equal(notificationRowPrefKey('daily_challenge', { source: 'owner-real-alert', kind: 'db_cpu' }), 'ops_db_cpu');
+    assert.equal(notificationRowPrefKey(null, { source: 'owner-real-alert', kind: 'db_cpu' }), 'ops_db_cpu');
     assert.equal(notificationRowPrefKey('admin_test', null), null);
 });
 
@@ -400,7 +382,7 @@ test('the SQL filters hide owner alerts by their ops switch and keep them when o
 
 // orMatches extended with the operands the ops filters use.
 function orMatchesWithOps(row, filter) {
-    const parts = filter.match(/and\([^)]*\)|[^,()]+(?:\([^)]*\))?/g);
+    const parts = filter.match(/and\((?:[^()]|\([^)]*\))*\)|[^,()]+(?:\([^)]*\))?/g);
     const field = (path) => {
         if (path === 'type') return row.type ?? null;
         const k = path.replace(/^data->>/, '');
@@ -408,12 +390,13 @@ function orMatchesWithOps(row, filter) {
     };
     const one = (part) => {
         let m;
-        if ((m = part.match(/^and\((.*)\)$/))) return m[1].split(',').every(one);
+        if ((m = part.match(/^and\((.*)\)$/))) return m[1].match(/[^,()]+(?:\([^)]*\))?/g).every(one);
         if ((m = part.match(/^(type|data->>\w+)\.is\.null$/))) return field(m[1]) === null;
         if ((m = part.match(/^(type|data->>\w+)\.not\.is\.null$/))) return field(m[1]) !== null;
         if ((m = part.match(/^(type|data->>\w+)\.eq\.(.+)$/))) return field(m[1]) !== null && field(m[1]) === m[2];
         if ((m = part.match(/^(type|data->>\w+)\.neq\.(.+)$/))) return field(m[1]) !== null && field(m[1]) !== m[2];
         if ((m = part.match(/^(type|data->>\w+)\.not\.in\.\((.*)\)$/))) return field(m[1]) !== null && !m[2].split(',').includes(field(m[1]));
+        if ((m = part.match(/^(type|data->>\w+)\.in\.\((.*)\)$/))) return field(m[1]) !== null && m[2].split(',').includes(field(m[1]));
         throw new Error(`unexpected operand ${part}`);
     };
     return parts.some(one);
