@@ -129,7 +129,19 @@ test('the diamond cost shown matches the server formula (100 per dollar)', () =>
 
 test('an existing member is told so before being invited to pay again', () => {
   assert.match(STORE, /You Are Already A VIP Member/, 'no already-VIP state is rendered');
-  assert.match(STORE, /\{isVip && !vipProduct\?\.gift && \(/, 'isVip must gate that banner');
+  // A member who never took the $1 signup is offered it instead (Dan,
+  // 2026-12-17); every other member still gets the already-VIP banner.
+  assert.match(
+    STORE,
+    /\{isVip && !\(vipTier !== 'lifetime' && vipIntro\.display\) && !vipProduct\?\.gift && \(/,
+    'isVip must gate that banner'
+  );
+  assert.match(
+    STORE,
+    /\{isVip && vipTier !== 'lifetime' && vipIntro\.display && !vipProduct\?\.gift && \(/,
+    'a member the server confirmed for the $1 signup must be offered it'
+  );
+  assert.match(STORE, /VIP_SIGNUP_PROMO_COPY\.renewalDisclosure/, 'the $20 renewal and what it includes must be stated before paying');
   assert.match(STORE, /vipExpiresAt/, 'the expiry must be shown, not just the boolean');
 });
 

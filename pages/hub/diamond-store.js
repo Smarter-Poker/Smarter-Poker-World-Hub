@@ -38,6 +38,7 @@ import {
 } from '../../src/lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../src/lib/store/checkoutAuthorization';
 import { useVipIntroOffer } from '../../src/lib/store/useVipIntroOffer';
+import { VIP_SIGNUP_PROMO_COPY } from '../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_INTRO_OFFER } from '../../src/lib/store/vipIntroOffer.mjs';
 import { vipCheckoutAnalytics } from '../../src/lib/store/vipCheckoutAnalytics.mjs';
 import {
@@ -3787,7 +3788,26 @@ export default function DiamondStorePage({
                     </div>
                   </section>
 
-                  {isVip && !vipProduct?.gift && (
+                  {/* A member who has never taken the $1 signup (a free month from
+                      phone verification is not a signup) is offered it here, not
+                      told they are already a member (Dan, 2026-12-17). It adds no
+                      VIP time; the membership month restarts on the signup day. */}
+                  {isVip && vipTier !== 'lifetime' && vipIntro.display && !vipProduct?.gift && (
+                    <section className={vipStyles.memberStatus} aria-label="Your $1 VIP Signup" data-vip-member-offer="intro">
+                      <div>
+                        <strong>{VIP_SIGNUP_PROMO_COPY.activeMemberTitle}</strong>
+                        <p>{vipExpiresAt
+                          ? `Your Free VIP Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. `
+                          : ''}{VIP_SIGNUP_PROMO_COPY.activeMemberLine}</p>
+                        <p>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure}</p>
+                      </div>
+                      <a href={vipProduct && vipProduct.plan !== 'monthly' ? vipProductPath('monthly') : '#vip-plans'}
+                        className={`${vipStyles.action} ${vipStyles.primaryAction}`}
+                        onClick={() => { if (!vipProduct) setSelectedVIP('vip-monthly'); }}>{VIP_SIGNUP_PROMO_COPY.activeMemberCta}</a>
+                    </section>
+                  )}
+
+                  {isVip && !(vipTier !== 'lifetime' && vipIntro.display) && !vipProduct?.gift && (
                     <section className={vipStyles.memberStatus} aria-label="Your VIP Membership">
                       <div>
                         <strong>You Are Already A VIP Member{vipTier ? `: ${marketplaceCopy(vipTier)}` : ''}</strong>
@@ -3836,7 +3856,7 @@ export default function DiamondStorePage({
                             : selectedVIPPlan.oneTime
                               ? { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: 'One Payment' }
                               : { amount: `$${formatStoreUsd(selectedVIPPlan.price)}`, unit: '/Year' })}
-                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. Then $${formatStoreUsd(selectedVIPPlan.price)} Every Month. Cancel Anytime.` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
+                          note={selectedVIPPlan.oneTime ? 'One Payment. No Renewal.' : selectedVipIntro ? `$1 Today For Your First Month With 500 Diamonds And 25 Chips. ${VIP_SIGNUP_PROMO_COPY.renewalDisclosure}` : `Renews Every ${selectedVIPPlan.interval === 'year' ? 'Year' : 'Month'}. Cancel Anytime.`}
                         />
                         {selectedVIP === 'vip-yearly' && VIP_MEMBERSHIP.yearly.savings > 0 && (
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
