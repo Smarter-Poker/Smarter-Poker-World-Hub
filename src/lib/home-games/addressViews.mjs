@@ -1,18 +1,30 @@
 // Who has seen a game's address (2026-12-18). hg_address_view_log(p_game)
-// returns, for the game's host only, one row per view. This shapes it for the
-// desk: the latest view per person first, with a count, so a host can answer
-// "someone I did not approve showed up". Pinned by __tests__/home-game-address-views.test.mjs.
-export function summarizeAddressViews(rows) {
+// returns, for the group's host and co-hosts, one row per viewer per day:
+// { viewer, name, source, viewedAt }. This shapes it for the desk: the latest
+// view per person first, with a count, so a host can answer "someone I did not
+// approve showed up". `approvedIds` are the group's approved members; without
+// it nobody is marked either way. Pinned by home-game-address-views.test.mjs
+// and, against the real function, home-game-round3-postgres.test.mjs.
+export function summarizeAddressViews(rows, approvedIds = null) {
   const people = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
-    const at = Date.parse(row?.viewed_at || row?.at || row?.created_at);
-    if (!Number.isFinite(at)) continue;
-    const key = row.viewer || row.user_id || row.viewer_id || row.name || row.display_name || 'unknown';
-    const name = row.name || row.display_name || row.viewer_name || 'Unknown Viewer';
-    const approved = row.approved ?? row.member ?? null;
-    const prior = people.get(key);
-    if (!prior) people.set(key, { key, name, last: at, views: 1, approved });
+    const at = Date.parse(row?.viewedAt);
+    if (!row?.viewer || !Number.isFinite(at)) throw new Error('Unreadable address log');
+    const prior = people.get(row.viewer);
+    if (!prior) people.set(row.viewer, { key: row.viewer, name: row.name || 'Account Removed', last: at, views: 1, approved: approvedIds ? approvedIds.has(row.viewer) : null });
     else { prior.views += 1; prior.last = Math.max(prior.last, at); }
   }
   return [...people.values()].sort((a, b) => b.last - a.last);
+}
+
+export async function readAddressViews(db, { game, group }) {
+  const log = await db.rpc('hg_address_view_log', { p_game: game });
+  if (log.error) throw log.error;
+  if (!Array.isArray(log.data)) throw new Error('Unreadable address log');
+  const viewers = [...new Set(log.data.map((r) => r.viewer))];
+  if (!viewers.length) return [];
+  const members = group
+    ? await db.from('commander_home_members').select('user_id').eq('group_id', group).eq('status', 'approved').in('user_id', viewers)
+    : { error: true };
+  return summarizeAddressViews(log.data, members.error ? null : new Set(members.data.map((m) => m.user_id)));
 }

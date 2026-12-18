@@ -12,6 +12,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { summarizeAddressViews } from '../src/lib/home-games/addressViews.mjs';
+import { exportRoster, transferCandidates } from '../src/lib/home-games/hostTools.mjs';
+import { reputationSummary } from '../src/lib/home-games/reputation.mjs';
 import { scratchRoot, postgresEnv } from './helpers/postgres-scratch.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -168,6 +171,16 @@ test('Home Games round three holds on PostgreSQL 17', async () => {
     assert.ok(roster.members.some((m) => m.name === 'Player' && m.gamesAttended === 2 && m.noShows === 1));
     assert.ok(!/phone|email/i.test(JSON.stringify(roster)), 'no contact details in a roster export');
     refuses(P, `SELECT public.hg_host_roster_export('${G1}')`, 'NOT_ALLOWED');
+
+    // The screens' own readers understand what the database really returns
+    // (2026-12-18: the address log and the roster export were both read under
+    // other names, so one said nobody had looked and the other saved no rows).
+    assert.deepEqual(summarizeAddressViews(json(C, `SELECT public.hg_address_view_log('${GM}')`), new Set([P])).map((r) => [r.key, r.approved]).sort(), [[P, true], [S, false]].sort());
+    const csv = await exportRoster({ rpc: async () => ({ data: roster, error: null }) }, G1);
+    assert.match(csv, /^name,|,name,/); assert.equal(csv.trim().split('\r\n').length, roster.members.length + 1);
+    assert.deepEqual(reputationSummary(json(H, `SELECT public.hg_reputation('${P}')`)), { up: 1, down: 0, noShows: 1, games: 2 });
+    const rosterRows = JSON.parse(query(`SELECT jsonb_agg(m) FROM public.commander_home_members m WHERE group_id='${G1}'`));
+    assert.deepEqual(transferCandidates(rosterRows, H).map((m) => m.user_id), [C], 'the choices offered are the ones the database accepts');
 
     // 9. Hand-over: only to an approved co-host; staff may do it too.
     refuses(P, `SELECT public.hg_transfer_group('${G1}','${C}')`, 'OWNER_REQUIRED');

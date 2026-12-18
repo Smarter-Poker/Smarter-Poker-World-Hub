@@ -11,8 +11,9 @@ test('each tool calls its RPC with the contract parameters', async () => {
   assert.deepEqual(d.calls[0], ['hg_flag_underage', { p_group: 'g', p_user: 'u', p_note: 'looked young' }]);
   d = db(); await transferGroup(d, { group: 'g', to: 'u2' });
   assert.deepEqual(d.calls[0], ['hg_transfer_group', { p_group: 'g', p_to_user: 'u2' }]);
-  d = db([{ name: 'Ann', games: 3 }]); assert.equal(await exportRoster(d, 'g'), 'name,games\r\nAnn,3\r\n');
+  d = db({ members: [{ name: 'Ann', games: 3 }] }); assert.equal(await exportRoster(d, 'g'), 'name,games\r\nAnn,3\r\n');
   assert.deepEqual(d.calls[0], ['hg_host_roster_export', { p_group: 'g' }]);
+  await assert.rejects(exportRoster(db({ people: [] }), 'g'), /Unreadable/, 'an unknown shape is never an empty file');
   d = db({ groups: [] }); assert.match(await myDataExport(d), /"groups"/);
   assert.deepEqual(d.calls[0], ['hg_my_data_export', undefined]);
 });
@@ -27,11 +28,13 @@ test('a spreadsheet never runs a cell as a formula', () => {
 test('only approved co-hosts can receive a group, never the owner', () => {
   const members = [
     { user_id: 'o', role: 'owner', status: 'approved' },
-    { user_id: 'c', role: 'co_host', status: 'approved' },
-    { user_id: 'p', role: 'co_host', status: 'pending' },
+    { user_id: 'c', role: 'admin', status: 'approved' },
+    { user_id: 'p', role: 'admin', status: 'pending' },
+    { user_id: 'h', role: 'member', can_host: true, status: 'approved' },
+    { user_id: 'b', role: 'admin', status: 'approved', banned_at: '2026-01-01' },
     { user_id: 'm', role: 'member', status: 'approved' },
   ];
-  assert.deepEqual(transferCandidates(members, 'o').map((m) => m.user_id), ['c']);
+  assert.deepEqual(transferCandidates(members, 'o').map((m) => m.user_id), ['c', 'h']);
 });
 
 test('files get a safe dated name', () => {

@@ -38,7 +38,7 @@ export default function GameNightSafety({ game, area, locale = 'en', db = supaba
     <p className={styles.safetyNote}>{tr('In An Emergency, Call 911 First.')}</p>
     {state === 'copied' && <p role="status">Copied. Paste It To Someone You Trust.</p>}
     {state === 'share-failed' && <p role="alert">Sharing Is Not Available On This Device.</p>}
-    {state === 'sent' && <p role="status">{tr('Your Report Reached Our Safety Team. We Will Follow Up.')}</p>}
+    {state === 'sent' && <p role="status">{tr('Your Report Was Sent To Our Team. If Anyone Is In Danger, Call 911 Now.')}</p>}
     {open && <form onSubmit={send} className={styles.safetyForm}>
       <fieldset>
         <legend>{tr('What Is Wrong?')}</legend>
@@ -47,7 +47,7 @@ export default function GameNightSafety({ game, area, locale = 'en', db = supaba
         </label>)}
       </fieldset>
       <label>{tr('Anything We Should Know')} <textarea maxLength={SAFETY_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <button type="submit" disabled={!kind || state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send To The Safety Team'}</button>
+      <button type="submit" disabled={!kind || state === 'sending'}>{tr(state === 'sending' ? 'Sending' : 'Send Report')}</button>
       {state && !['copied', 'sent', 'sending', 'share-failed'].includes(state) && <p role="alert">{state}</p>}
     </form>}
   </section>;

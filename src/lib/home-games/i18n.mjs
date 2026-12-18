@@ -42,8 +42,9 @@ export const ES = Object.freeze({
   'Emergency At The Game': 'Emergencia En El Juego',
   'Something Else Is Wrong': 'Otro Problema',
   'Anything We Should Know': 'Algo Que Debamos Saber',
-  'Send To The Safety Team': 'Enviar Al Equipo De Seguridad',
-  'Your Report Reached Our Safety Team. We Will Follow Up.': 'Tu Reporte Llegó A Nuestro Equipo De Seguridad. Te Contactaremos.',
+  Sending: 'Enviando',
+  'Send Report': 'Enviar Reporte',
+  'Your Report Was Sent To Our Team. If Anyone Is In Danger, Call 911 Now.': 'Tu Reporte Fue Enviado A Nuestro Equipo. Si Alguien Está En Peligro, Llama Al 911 Ahora.',
   // Alerts shown in the page
   'Home Game Cancelled': 'Juego En Casa Cancelado',
   'Seat Confirmed': 'Asiento Confirmado',
