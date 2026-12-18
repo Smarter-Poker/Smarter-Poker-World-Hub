@@ -12,6 +12,7 @@ import { publicSources } from './authorityLinkGraph.mjs';
  * 4. Proprietary Card Room, Club Operator, & Creator Embed Loops
  */
 import { currentRoomLabel } from '../venueClaims.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES } from '../poker/tools/poker-tax-calculator.mjs';
 
 export const DEAD_TOOL_REPLACEMENTS = [
   {
@@ -292,7 +293,7 @@ export const JOURNALIST_PR_ANGLES = [
     researchUrl: 'https://smarter.poker/research/us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark',
     targetBeats: ['Tax & Accounting Press', 'Gaming Law', 'Financial Planning'],
     quotableStat:
-      'Smarter.Poker\'s W-2G reporting benchmark details the $5,000 net tournament sweepstakes/poker threshold and itemized session log requirements for recreational vs. professional filers.',
+      `Smarter.Poker's W-2G reporting benchmark explains the poker tournament reporting threshold (${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} figure to be confirmed against the IRS Form W-2G instructions), the ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}% loss deduction rule and itemized session log requirements for recreational vs. professional filers.`,
   },
   {
     id: 'pr-airport-poker',

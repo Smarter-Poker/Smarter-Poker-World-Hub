@@ -59,7 +59,7 @@ test('a current terms or age acceptance satisfies the onboarding gate; nothing e
     assert.match(fails(follow(fresh)) || '', /ONBOARDING_REQUIRED/, 'before the fix an age-confirmed new account is refused (the production defect)');
 
     file(migration);
-    assert.equal(query(`SELECT md5(pg_get_functiondef('public.fn_hg_require_onboarded_on_write()'::regprocedure))`), '5f531115981144d727cb2fb90796e230');
+    assert.equal(query(`SELECT md5(pg_get_functiondef('public.fn_hg_require_onboarded_on_write()'::regprocedure))`), '57225a669082512e642916c0f4f730f2');
     assert.equal(fails(follow(fresh)), null, 'a current age confirmation satisfies the gate');
     const host = '22222222-2222-4222-8222-222222222222';
     query(`INSERT INTO public.hg_terms_acceptance VALUES ('${host}','host',1,now())`);

@@ -21,10 +21,13 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerIqTestMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const IQ_QUESTIONS = [
   {
@@ -328,10 +331,16 @@ export default function PokerIqTestPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Benchmark Your Quantitative Poker Mastery On A <strong>100 To 200 Poker IQ Scale</strong> Across Ten Essential Domains: <strong>Pot Odds &amp; MDF, Positional RFI, Satellite ICM, PKO Bounties, Flop C-Bet Textures, Official TDA Rules, 3-Bet Sizing, SPR Commitment, Combinatorics, And Risk Of Ruin</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="GTO And Live Poker IQ Diagnostic Test"
         description="Test Your Quantitative Poker IQ On A 100 To 200 Scale Across 10 Curated Scenarios Covering Pot Odds, Position RFI, ICM, PKO Bounties, Board Textures, And TDA Rules."
@@ -339,95 +348,54 @@ export default function PokerIqTestPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Poker IQ Diagnostic Assessment</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Interactive 10-Question GTO &amp; Live Poker IQ Diagnostic Assessment
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="poker-iq-test"
+        crumb="Poker IQ Diagnostic Assessment"
+        heading="Interactive 10-Question GTO & Live Poker IQ Diagnostic Assessment"
+        helpAnswer={directAnswer}
+        faqs={IQ_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Benchmark Your Quantitative Poker Mastery On A <strong>100 To 200 Poker IQ Scale</strong> Across Ten Essential Domains: <strong>Pot Odds &amp; MDF, Positional RFI, Satellite ICM, PKO Bounties, Flop C-Bet Textures, Official TDA Rules, 3-Bet Sizing, SPR Commitment, Combinatorics, And Risk Of Ruin</strong>.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="GTO And Live Poker IQ Diagnostic Test"
-              toolPath={canonicalPath}
-              summaryText={`Quantitative Poker IQ Score: ${diagnosis.iqScore}/200 (${diagnosis.tierLabel} - ${diagnosis.correctCount}/10 Correct Domains)`}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className={'sd-button ' + r1.inlineAction}>
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
+        )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="GTO And Live Poker IQ Diagnostic Test"
+            toolPath={canonicalPath}
+            summaryText={`Quantitative Poker IQ Score: ${diagnosis.iqScore}/200 (${diagnosis.tierLabel} - ${diagnosis.correctCount}/10 Correct Domains)`}
+          />
         )}
 
         <section
           aria-label="Interactive Poker IQ Diagnostic Assessment"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Live Poker IQ Scoreboard &amp; 10-Domain Assessment
             </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div className={r1.actionGrid}>
               <button
                 type="button"
                 onClick={handleCopyScenarioLink}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedLink ? '#059669' : '#25c8ff',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                className="sd-button sd-primary"
+                data-state={copiedLink ? 'done' : undefined}
               >
                 {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
               </button>
               <button
                 type="button"
                 onClick={handleShareScore}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedShare ? '#059669' : '#020608',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="sd-button"
+                data-state={copiedShare ? 'done' : undefined}
               >
                 {copiedShare ? 'Copied Score To Clipboard!' : 'Share Score On X / Reddit / Discord'}
               </button>
@@ -436,18 +404,7 @@ export default function PokerIqTestPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="poker-iq-verified-card-link"
-                style={{
-                  padding: '8px 14px',
-                  background: '#081828',
-                  color: '#00d4ff',
-                  border: '1px solid rgba(0, 212, 255, 0.5)',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
+                className="sd-button"
               >
                 Open Verified Poker IQ Card
               </a>
@@ -455,49 +412,44 @@ export default function PokerIqTestPage() {
           </div>
 
           {/* Live Scoreboard Banner */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `2px solid ${diagnosis.tierColor}` }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics" aria-live="polite">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Computed Poker IQ Score
-              </div>
-              <div style={{ fontSize: 30, fontWeight: 800, color: diagnosis.tierColor, marginTop: 4 }}>
-                {diagnosis.iqScore} / 200 IQ
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis">
+                {diagnosis.iqScore}<span className="sd-metric-unit">/ 200 IQ</span>
+              </span>
+              <span className="sd-metric-note">
                 {diagnosis.correctCount} Of 10 Domains Correct
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Diagnostic Skill Tier
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#25c8ff', marginTop: 6 }}>
+              </span>
+              <span className="sd-metric-value sd-metric-status">
                 {diagnosis.tierLabel}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Scale: 100-120 Recreational | 125-145 Studying Reg | 150-175 Club Crusher | 180-200 Solver Master
-              </div>
+              </span>
             </div>
           </div>
 
           {/* 10 Questions */}
-          <div style={{ display: 'grid', gap: 16 }}>
+          <div className={r1.questionList}>
             {diagnosis.domainResults.map((item, qIdx) => (
               <div
                 key={item.id}
-                style={{
-                  background: '#020608',
-                  border: item.isCorrect ? '1px solid #1e293b' : '1px solid #f87171',
-                  borderRadius: '2px',
-                  padding: 16,
-                }}
+                className={r1.question + (item.isAnswered ? ' ' + (item.isCorrect ? r1.isRight : r1.isWrong) : '')}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#25c8ff', textTransform: 'uppercase' }}>
+                <div className={r1.questionHead}>
+                  <span className={r1.questionDomain}>
                     Question #{qIdx + 1}: {item.domain}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: !item.isAnswered ? '#94a3b8' : item.isCorrect ? '#34d399' : '#f87171' }}>
+                  <span className={r1.questionState}>
                     {!item.isAnswered
                       ? 'Select An Option Below'
                       : item.isCorrect
@@ -506,11 +458,11 @@ export default function PokerIqTestPage() {
                   </span>
                 </div>
 
-                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0', lineHeight: 1.45 }}>
+                <h3 className={r1.questionText}>
                   {item.question}
                 </h3>
 
-                <div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+                <div className={r1.options}>
                   {item.options.map((opt, optIdx) => {
                     const selected = item.chosenIdx === optIdx;
                     return (
@@ -519,18 +471,7 @@ export default function PokerIqTestPage() {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => handleSelectOption(qIdx, optIdx)}
-                        style={{
-                          textAlign: 'left',
-                          minHeight: 44,
-                          padding: '10px 12px',
-                          background: selected ? '#101a20' : '#020608',
-                          color: selected ? '#25c8ff' : '#cbd5e1',
-                          border: selected ? '1px solid #25c8ff' : '1px solid #334155',
-                          borderRadius: '2px',
-                          fontSize: 13,
-                          fontWeight: selected ? 700 : 500,
-                          cursor: 'pointer',
-                        }}
+                        className={'sd-button ' + r1.option}
                       >
                         {opt}
                       </button>
@@ -539,9 +480,9 @@ export default function PokerIqTestPage() {
                 </div>
 
                 {item.isAnswered && (
-                  <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5 }}>
+                  <div className={r1.proof}>
                     <strong>Solver Proof:</strong> {item.explanation}{' '}
-                    <Link href={item.toolHref} style={{ color: '#38bdf8', fontWeight: 700, textDecoration: 'none' }}>
+                    <Link href={item.toolHref} className={r1.inlineLink}>
                       Open {item.toolLabel}
                     </Link>
                   </div>
@@ -552,7 +493,7 @@ export default function PokerIqTestPage() {
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="poker-iq-test"
               toolName="Poker IQ Diagnostic Assessment"
@@ -568,25 +509,25 @@ export default function PokerIqTestPage() {
               context="tools-poker-iq-test"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Explore All Smarter.Poker Diagnostic &amp; GTO Study Hubs
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/format-quiz" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/format-quiz" className="sd-button sd-primary">
               Poker Format &amp; 7-Day Study Roadmap Quiz
             </Link>
-            <Link href="/learn" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/learn" className="sd-button">
               GTO Strategy Academy
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Range Matrix
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -624,8 +565,8 @@ export default function PokerIqTestPage() {
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

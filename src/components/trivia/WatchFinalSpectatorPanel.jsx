@@ -69,7 +69,6 @@ export default function WatchFinalSpectatorPanel({
                     key,
                     name: participantLabel(seat),
                     seed: seat.seed ?? null,
-                    isHouse: seat.participantKind === 'horse',
                 });
             }
         }

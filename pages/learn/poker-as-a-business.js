@@ -5,7 +5,8 @@
  * Authoritative educational reference covering Amateur (Schedule 1 / Schedule A)
  * vs. Professional Gambler (IRS Schedule C) status, Commissioner v. Groetzinger
  * 9-factor test, OBBBA 90% loss deduction cap impact, contemporaneously
- * maintained session logs, 2026 W-2G threshold ($2,000), International Tax
+ * maintained session logs, the 2026 W-2G threshold (poker figure to be
+ * confirmed; wording from the tax module), International Tax
  * Treaties (0% vs 30% FDAP), and LLC/S-Corp considerations.
  *
  * House style: Title Case, zero em dashes.
@@ -20,6 +21,23 @@ import AiPromptLauncher from '../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import AcademyContextualBridge from '../../src/components/seo/AcademyContextualBridge';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  POKER_TAX_ILLUSTRATIVE_FIGURES,
+  POKER_TAX_LOSS_RULE_LINE,
+  POKER_TAX_LOSS_RULE_SHORT,
+  POKER_TAX_W2G_CONFIRM_LINE,
+  POKER_TAX_W2G_RULE_LINE,
+  formatTaxDollars,
+  pokerTaxLossExample,
+} from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
+
+// Every tax figure on this page comes from the verified tax module, so the
+// worked examples are computed, never typed (TX2, 2026-12-17).
+const TAX_YEAR = POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear;
+const LOSS_SHARE_PCT = `${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}%`;
+const GENERAL_W2G_MIN = formatTaxDollars(POKER_TAX_ILLUSTRATIVE_FIGURES.w2gGeneralMinimumThresholdDollars);
+const BREAK_EVEN_EXAMPLE = pokerTaxLossExample(200000, 200000);
+const GRINDER_EXAMPLE = pokerTaxLossExample(300000, 250000);
 
 const GROETZINGER_CRITERIA = [
   {
@@ -57,7 +75,7 @@ const INTERNATIONAL_TREATY_ROWS = [
   },
   {
     country: 'Non-Treaty Countries (Brazil, Argentina, China, Australia, Etc.)',
-    usWithholding: 'Mandatory 30% Flat FDAP Withholding On Net Tournament Payouts Over $5,000 Under IRC Section 1441',
+    usWithholding: 'Mandatory 30% Flat FDAP Withholding On US Gambling Winnings, Including Tournament Payouts, Under IRC Section 1441',
     localTreatment: '30% Withheld At The US Casino Cage Unless Recoverable Via Non-Resident Form 1040-NR Where Permitted.',
   },
 ];
@@ -74,11 +92,11 @@ const SESSION_LOG_FIELDS = [
 const BUSINESS_FAQS = [
   {
     q: 'How Does The OBBBA 90% Gambling Loss Deduction Cap Affect Poker Players In 2026?',
-    a: 'Under The One Big Beautiful Bill Act (OBBBA) Amendment To IRC Section 165(d), Deductible Gambling Losses (Plus Schedule C Travel And Business Expenses For Pros) Are Capped At 90% Of Gross Gambling Winnings Rather Than 100%. This Means Even A Break-Even High-Volume Player With $200,000 In Gross Winning Sessions And $200,000 In Gross Losing Sessions Faces $20,000 In Phantom Taxable Income. Use Our Poker Tax Calculator To Model Your Exact Net Liability.',
+    a: `Under The One Big Beautiful Bill Act (OBBBA) Amendment To IRC Section 165(D), Only ${LOSS_SHARE_PCT} Of Gambling Losses (Plus Schedule C Travel And Business Expenses For Pros) Are Deductible, And The Deduction Still Cannot Exceed Gambling Winnings. A Break-Even Player With ${formatTaxDollars(BREAK_EVEN_EXAMPLE.wins)} In Gross Winning Sessions And ${formatTaxDollars(BREAK_EVEN_EXAMPLE.losses)} In Gross Losing Sessions Deducts ${formatTaxDollars(BREAK_EVEN_EXAMPLE.deductible)} (${LOSS_SHARE_PCT} Of ${formatTaxDollars(BREAK_EVEN_EXAMPLE.losses)}) And Faces ${formatTaxDollars(BREAK_EVEN_EXAMPLE.taxable)} In Phantom Taxable Income. Use Our Poker Tax Calculator To Model Your Exact Net Liability.`,
   },
   {
-    q: 'What Is The New IRS Form W-2G Reporting Threshold For Poker Tournaments In 2026?',
-    a: 'Beginning In Tax Year 2026, The IRS Form W-2G Reporting Threshold Increased To $2,000 (Indexed For Inflation Under OBBBA Rules), Replacing The Legacy Thresholds, Though Poker Tournament Net Payouts Over $5,000 Still Trigger Mandatory W-2G Reporting And Backup/Treaty Withholding Verification.',
+    q: `What Is The IRS Form W-2G Reporting Threshold For Poker Tournaments In ${TAX_YEAR}?`,
+    a: `${POKER_TAX_W2G_RULE_LINE} ${POKER_TAX_W2G_CONFIRM_LINE}`,
   },
   {
     q: 'Can I Form An LLC Or S-Corp To Avoid Self-Employment Tax On My Table Winnings?',
@@ -101,7 +119,7 @@ export default function PokerAsABusinessPage() {
       headline: 'Professional Poker Career, Tax Law, Schedule C & Business Entity Guide (2026)',
       name: 'Professional Poker Tax And Career Guide',
       description:
-        'Complete Guide To Professional Vs. Amateur Poker Taxes: IRS Schedule C Vs. Schedule 1, Commissioner v. Groetzinger, OBBBA 90% Loss Cap, $2,000 W-2G Threshold, And Staking.',
+        'Complete Guide To Professional Vs. Amateur Poker Taxes: IRS Schedule C Vs. Schedule 1, Commissioner v. Groetzinger, OBBBA 90% Loss Rule, 2026 W-2G Reporting Rules, And Staking.',
       url: canonicalUrl,
       inLanguage: 'en-US',
       datePublished: '2026-11-24',
@@ -141,7 +159,7 @@ export default function PokerAsABusinessPage() {
     <div style={styles.page}>
       <SEOHead
         title="Professional Poker Tax And Career Guide"
-        description="Pro Vs. Amateur Poker Taxes Guide: IRS Schedule C Vs. Schedule 1, Groetzinger Standard, OBBBA 90% Loss Cap, $2,000 W-2G Threshold, And Staking Rules."
+        description="Pro Vs. Amateur Poker Taxes Guide: IRS Schedule C Vs. Schedule 1, Groetzinger Standard, OBBBA 90% Loss Rule, 2026 W-2G Reporting Rules, And Staking Rules."
         canonical={canonicalPath}
         jsonLd={jsonLd}
       />
@@ -223,8 +241,8 @@ export default function PokerAsABusinessPage() {
                 </tr>
                 <tr style={styles.trBody}>
                   <td style={styles.tdTitle}>2026 OBBBA IRC Section 165(D) 90% Loss Cap</td>
-                  <td style={styles.td}>Losses Capped At 90% Of Gross Winning Sessions</td>
-                  <td style={styles.td}>Combined Losses + Business Expenses Capped At 90% Of Winnings</td>
+                  <td style={styles.td}>{POKER_TAX_LOSS_RULE_SHORT}</td>
+                  <td style={styles.td}>{LOSS_SHARE_PCT} Of Losses Plus Business Expenses Deductible, Never More Than Winnings</td>
                 </tr>
                 <tr style={styles.trBody}>
                   <td style={styles.tdTitle}>Travel, Hotel, Flights &amp; Coaching Deductions</td>
@@ -260,25 +278,25 @@ export default function PokerAsABusinessPage() {
           </div>
         </section>
 
-        {/* OBBBA 90% Loss Cap & 2026 W-2G ($2,000) Rules */}
+        {/* OBBBA 90% Loss Rule & 2026 W-2G Rules (figures from the tax module) */}
         <section aria-label="OBBBA 90 Percent Cap And 2026 W-2G Threshold" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
-            2026 OBBBA 90% Loss Deduction Cap &amp; Updated $2,000 W-2G Reporting Rules
+            2026 OBBBA 90% Loss Deduction Rule &amp; Updated W-2G Reporting Rules
           </h2>
           <div style={styles.twoColGrid}>
             <div style={styles.colBox}>
               <div style={styles.tagEmerald}>IRC SECTION 165(D) 90% LOSS CAP</div>
               <h3 style={styles.h3}>How The 90% Loss Deduction Cap Impacts High-Volume Grinders</h3>
               <p style={styles.bodyText}>
-                Under The One Big Beautiful Bill Act (OBBBA) Revision To Internal Revenue Code Section 165(D), Taxpayers May Only Deduct Up To <strong>90% Of Their Gambling Losses</strong> Against Gross Gambling Winnings. Because The IRS Taxes Poker On A <strong>Session-By-Session Basis</strong> Rather Than Year-End Net Profit, High-Volume Tournament And Cash Players Who Accumulate $300,000 In Gross Winning Sessions And $250,000 In Gross Losing Sessions Can Only Deduct $225,000 (90% Of $250,000), Paying Tax On $75,000 Despite Only Netting $50,000 In Real Cash.
+                Under The One Big Beautiful Bill Act (OBBBA) Revision To Internal Revenue Code Section 165(D), Taxpayers May Only Deduct <strong>{LOSS_SHARE_PCT} Of Their Gambling Losses</strong>, Never More Than Gross Gambling Winnings. Because The IRS Taxes Poker On A <strong>Session-By-Session Basis</strong> Rather Than Year-End Net Profit, High-Volume Tournament And Cash Players Who Accumulate {formatTaxDollars(GRINDER_EXAMPLE.wins)} In Gross Winning Sessions And {formatTaxDollars(GRINDER_EXAMPLE.losses)} In Gross Losing Sessions Can Only Deduct {formatTaxDollars(GRINDER_EXAMPLE.deductible)} ({LOSS_SHARE_PCT} Of {formatTaxDollars(GRINDER_EXAMPLE.losses)}), Paying Tax On {formatTaxDollars(GRINDER_EXAMPLE.taxable)} Despite Only Netting {formatTaxDollars(GRINDER_EXAMPLE.cashNet)} In Real Cash. {POKER_TAX_LOSS_RULE_LINE}
               </p>
             </div>
 
             <div style={styles.colBox}>
               <div style={styles.tagCyan}>2026 W-2G &amp; FORM 1099-K / 1099-MISC</div>
-              <h3 style={styles.h3}>$2,000 W-2G Reporting Threshold &amp; Staking Form 1099 Rules</h3>
+              <h3 style={styles.h3}>{TAX_YEAR} W-2G Reporting Threshold &amp; Staking Form 1099 Rules</h3>
               <p style={styles.bodyText}>
-                For Tax Year 2026, The General IRS Form W-2G Reporting Threshold Is Modernized To <strong>$2,000</strong> (Indexed For Inflation), While Poker Tournament Net Winnings Exceeding $5,000 (Payout Minus Buy-In) Trigger Mandatory Casino Form W-2G Issuance. When Selling Action Or Backing Players In Tournaments, Issue <strong>Form 1099-MISC</strong> Or Execute Written CO-Ownership Staking Agreements Before Event Registration So You Are Not Taxed On 100% Of A Form W-2G Payout When You Only Retained 50% Of The Action.
+                For Tax Year {TAX_YEAR}, The General IRS Form W-2G Minimum Reporting Threshold Is <strong>{GENERAL_W2G_MIN}</strong>. {POKER_TAX_W2G_RULE_LINE} {POKER_TAX_W2G_CONFIRM_LINE} When Selling Action Or Backing Players In Tournaments, Issue <strong>Form 1099-MISC</strong> Or Execute Written CO-Ownership Staking Agreements Before Event Registration So You Are Not Taxed On 100% Of A Form W-2G Payout When You Only Retained 50% Of The Action.
               </p>
             </div>
           </div>

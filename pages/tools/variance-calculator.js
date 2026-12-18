@@ -21,6 +21,8 @@ import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAle
 import SmarterScheduleEmbedBox from '../../src/components/seo/SmarterScheduleEmbedBox';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderVarianceCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -32,6 +34,7 @@ import {
   solveVariance,
   varianceBenchmarkRows,
 } from '../../src/lib/poker/tools/variance-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const SD_FORMAT_PRESETS = [
   { id: 'nlhe-6max', label: 'NLHE 6-Max (85 BB/100)', sd: 85 },
@@ -190,10 +193,16 @@ export default function VarianceCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Poker Variance Scales With The <strong>Square Root Of Hand Volume</strong> While Expected Value Grows Linearly. Even A Strong <strong>4.5 BB/100 Winner In 6-Max NLHE (85 BB/100 SD)</strong> Faces A <strong>{EXAMPLE_LOSS_PCT}% Probability Of Being A Net Loser Over 50,000 Hands</strong> And Requires About <strong>{EXAMPLE_MIN_HANDS} Hands</strong> To Prove A Positive Winrate With 95% Statistical Confidence.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Variance & Downswing Simulator"
         description="Calculate Poker Winrate Confidence Intervals, Probability Of Loss, Standard Deviation Swings, And Expected Downswings Across Any Hand Sample."
@@ -201,21 +210,15 @@ export default function VarianceCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Variance &amp; Downswing Simulator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Variance &amp; Downswing Simulator
-        </h1>
-
+      <ToolPageShell
+        slug="variance-calculator"
+        crumb="Poker Variance & Downswing Simulator"
+        heading="Poker Variance & Downswing Simulator"
+        helpAnswer={directAnswer}
+        faqs={VARIANCE_CALCULATOR_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
           <>
             <SmarterScheduleAlertBar
@@ -223,9 +226,6 @@ export default function VarianceCalculatorPage({
               label="Poker Variance Simulator"
               redirectPath="/tools/variance-calculator"
             />
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Poker Variance Scales With The <strong>Square Root Of Hand Volume</strong> While Expected Value Grows Linearly. Even A Strong <strong>4.5 BB/100 Winner In 6-Max NLHE (85 BB/100 SD)</strong> Faces A <strong>{EXAMPLE_LOSS_PCT}% Probability Of Being A Net Loser Over 50,000 Hands</strong> And Requires About <strong>{EXAMPLE_MIN_HANDS} Hands</strong> To Prove A Positive Winrate With 95% Statistical Confidence.
-            </p>
             <CalculatorShareAndPresets
               toolTitle="Poker Variance And Downswing Simulator"
               toolPath={canonicalPath}
@@ -249,55 +249,33 @@ export default function VarianceCalculatorPage({
         {/* Interactive Simulator */}
         <section
           aria-label="Interactive Poker Variance Simulator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Confidence Interval &amp; Downswing Calculator
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
           {/* Standard Deviation Format Presets */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+          <div className="sd-calc-presets" role="group" aria-label="Standard Deviation Format Presets">
             {SD_FORMAT_PRESETS.map((preset) => {
               const active = Number(sd) === preset.sd;
               return (
                 <button
                   key={preset.id}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={active}
                   onClick={() => setSd(preset.sd)}
-                  style={{
-                    padding: '8px 14px',
-                    background: active ? '#25c8ff' : '#020608',
-                    border: active ? '1px solid #25c8ff' : '1px solid #334155',
-                    borderRadius: '2px',
-                    color: active ? '#020608' : '#e2e8f0',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   {preset.label}
                 </button>
@@ -306,216 +284,155 @@ export default function VarianceCalculatorPage({
           </div>
 
           {/* Inputs Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                True Winrate (BB/100)
-                <input
-                  type="number"
-                  step="0.5"
-                  min="-20"
-                  max="40"
-                  value={winrate}
-                  onChange={(e) => setWinrate(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">True Winrate (BB/100)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                step="0.5"
+                min="-20"
+                max="40"
+                value={winrate}
+                onChange={(e) => setWinrate(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Std Deviation (BB/100)
-                <input
-                  type="number"
-                  step="5"
-                  min="20"
-                  max="300"
-                  value={sd}
-                  onChange={(e) => setSd(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Std Deviation (BB/100)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                step="5"
+                min="20"
+                max="300"
+                value={sd}
+                onChange={(e) => setSd(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Hands Played
-                <input
-                  type="number"
-                  step="5000"
-                  min="1000"
-                  max="1000000"
-                  value={hands}
-                  onChange={(e) => setHands(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Total Hands Played</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                step="5000"
+                min="1000"
+                max="1000000"
+                value={hands}
+                onChange={(e) => setHands(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hands Per Hour (30-250)
-                <input
-                  type="number"
-                  step="5"
-                  min="20"
-                  max="500"
-                  value={handsPerHour}
-                  onChange={(e) => setHandsPerHour(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Hands Per Hour (30-250)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                step="5"
+                min="20"
+                max="500"
+                value={handsPerHour}
+                onChange={(e) => setHandsPerHour(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Big Blind Size ($)
-                <input
-                  type="number"
-                  step="1"
-                  min="0.1"
-                  value={bigBlind}
-                  onChange={(e) => setBigBlind(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Big Blind Size ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                step="1"
+                min="0.1"
+                value={bigBlind}
+                onChange={(e) => setBigBlind(e.target.value)}
+              />
+            </label>
           </div>
 
           {/* KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Expected Net EV (Mean)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.expectedEvBb.toLocaleString('en-US')} BB (${metrics.expectedEvDollars.toLocaleString('en-US')})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Sample Duration: ~{metrics.totalHours} Playing Hours
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Expected Net EV (Mean)</span>
+              <span className={'sd-metric-value ' + (metrics.expectedEvBb < 0 ? ink.loss : metrics.expectedEvBb > 0 ? ink.gain : '')}>
+                {metrics.expectedEvBb.toLocaleString('en-US')}<span className="sd-metric-unit">BB</span>
+              </span>
+              <span className="sd-metric-note">
+                (${metrics.expectedEvDollars.toLocaleString('en-US')}) Sample Duration: About {metrics.totalHours} Playing Hours
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Probability Of Running Below Zero
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.probLossPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Probability Of Running Below Zero</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.probLossPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
                 1-SD Sample Swing: +/-{metrics.totalStdDevBb.toLocaleString('en-US')} BB
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Minimum Hands For 95% Confidence
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.minHands95Conf ? `${metrics.minHands95Conf.toLocaleString('en-US')} Hands` : 'N/A (Non-Positive WR)'}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Minimum Hands For 95% Confidence</span>
+              <span className={'sd-metric-value' + (metrics.minHands95Conf ? '' : ' sd-metric-status')}>
+                {metrics.minHands95Conf ? <>{metrics.minHands95Conf.toLocaleString('en-US')}<span className="sd-metric-unit">Hands</span></> : 'N/A (Non-Positive WR)'}
+              </span>
+              <span className="sd-metric-note">
                 Formula: (1.96 * SD / WR)^2 * 100
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Chance Of Ever Dropping This Far Below Your Current Bankroll (100BB BI)
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', marginTop: 6 }}>
+              </span>
+              <span className="sd-metric-value sd-metric-status">
                 50% Chance: {metrics.downswing50PctBi} BI | 5% Chance: {metrics.downswing5PctBi} BI
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 10% Chance: {metrics.downswing10PctBi} Buy-Ins. {VARIANCE_DROP_NOTE} Uses {metrics.safeWr} BB/100 And {metrics.safeSd} BB/100 SD.
-              </div>
+              </span>
             </div>
           </div>
 
-          <p style={{ margin: '0 0 18px 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {VARIANCE_MODEL_NOTE}
           </p>
 
           {/* Confidence Intervals Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 12px', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Winrate Confidence Intervals Across {metrics.safeHands.toLocaleString('en-US')} Hands ({metrics.safeWr} BB/100 Mean, {metrics.safeSd} BB/100 SD)
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Confidence Interval Band</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Worst-Case Bound (BB)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Best-Case Bound (BB)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Dollar Swing Range ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Observed Winrate Range (BB/100)</th>
+                <tr>
+                  <th scope="col">Confidence Interval Band</th>
+                  <th scope="col">Worst-Case Bound (BB)</th>
+                  <th scope="col">Best-Case Bound (BB)</th>
+                  <th scope="col">Dollar Swing Range ($)</th>
+                  <th scope="col">Observed Winrate Range (BB/100)</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.bands.map((b) => (
-                  <tr key={b.label} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{b.label}</td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: b.lowBb >= 0 ? '#34d399' : '#f87171' }}>
+                  <tr key={b.label}>
+                    <td className="sd-cell-head" data-label="Confidence Interval Band">{b.label}</td>
+                    <td className={b.lowBb >= 0 ? ink.gain : ink.loss} data-label="Worst-Case Bound (BB)">
                       {b.lowBb.toLocaleString('en-US')} BB
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#34d399' }}>
+                    <td className={ink.gain} data-label="Best-Case Bound (BB)">
                       +{b.highBb.toLocaleString('en-US')} BB
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                    <td className="sd-cell-value" data-label="Dollar Swing Range ($)">
                       ${b.lowDollars.toLocaleString('en-US')} To ${b.highDollars.toLocaleString('en-US')}
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 600 }}>
+                    <td className="sd-cell-emphasis" data-label="Observed Winrate Range (BB/100)">
                       {b.lowWr} To +{b.highWr} BB/100
                     </td>
                   </tr>
@@ -526,7 +443,7 @@ export default function VarianceCalculatorPage({
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="variance-calculator"
               toolName="Poker Variance Simulator"
@@ -549,36 +466,36 @@ export default function VarianceCalculatorPage({
               description="Paste This Zero-Cookie Iframe On Any Poker Blog, Bankroll Guide, Or Club Site To Give Readers An Interactive Variance Simulator."
               height={580}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Standard Deviation &amp; Downswing Benchmarks By Poker Format
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Every Figure Is Computed From The Standard Deviation And Winrate Shown In Its Row. The Drop Column Is The Depth You Have A 5% Chance Of Ever Falling Below Your Current Bankroll.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Poker Format</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Assumed Std Dev And Winrate</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hands For 95% Confidence</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Drop Ever Reached With 5% Chance</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-Ins For 1% Risk Of Ruin</th>
+                <tr>
+                  <th scope="col">Poker Format</th>
+                  <th scope="col">Assumed Std Dev And Winrate</th>
+                  <th scope="col">Hands For 95% Confidence</th>
+                  <th scope="col">Drop Ever Reached With 5% Chance</th>
+                  <th scope="col">Buy-Ins For 1% Risk Of Ruin</th>
                 </tr>
               </thead>
               <tbody>
                 {VARIANCE_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.stdDev} BB/100 SD At {row.winrate.toFixed(1)} BB/100</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.handsFor95.toLocaleString('en-US')} Hands</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.drop5BuyIns.toFixed(1)} Buy-Ins</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.buyInsForOnePctRor} Buy-Ins</td>
+                  <tr key={row.format}>
+                    <td className="sd-cell-head" data-label="Poker Format">{row.format}</td>
+                    <td data-label="Assumed Std Dev And Winrate">{row.stdDev} BB/100 SD At {row.winrate.toFixed(1)} BB/100</td>
+                    <td className="sd-cell-value" data-label="Hands For 95% Confidence">{row.handsFor95.toLocaleString('en-US')} Hands</td>
+                    <td data-label="Drop Ever Reached With 5% Chance">{row.drop5BuyIns.toFixed(1)} Buy-Ins</td>
+                    <td className="sd-cell-emphasis" data-label="Buy-Ins For 1% Risk Of Ruin">{row.buyInsForOnePctRor} Buy-Ins</td>
                   </tr>
                 ))}
               </tbody>
@@ -587,24 +504,24 @@ export default function VarianceCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Bankroll, Winrate &amp; Staking Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/bankroll-calculator" className="sd-button sd-primary">
               Risk Of Ruin &amp; Bankroll Calculator
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-winrate-calculator" className="sd-button">
               BB/100 To $/Hr Winrate Converter
             </Link>
-            <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/staking-calculator" className="sd-button">
               Tournament Staking &amp; Markup Calculator
             </Link>
-            <Link href="/tools/format-quiz" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/format-quiz" className="sd-button">
               Poker Format Selector Quiz
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -642,8 +559,8 @@ export default function VarianceCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

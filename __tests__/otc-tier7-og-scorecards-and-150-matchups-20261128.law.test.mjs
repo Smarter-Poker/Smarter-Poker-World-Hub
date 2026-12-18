@@ -170,8 +170,13 @@ test('OTC TIER 7 LAW 2 — gto-leak-finder mounts leak-finder-share-card-btn wir
     if (name === 'next/router') return { useRouter: () => ({ isReady: true, query: {}, asPath: '/tools/gto-leak-finder' }) };
     if (name.includes('SEOHead')) return { __esModule: true, default: () => null, schemas: { organization: {} } };
     if (name.includes('hubPageSchema')) return { hubProductSchema: () => [] };
-    if (name.includes('SmarterQuickSignupSheet')) return { openQuickSignup: () => {} };
+    if (name.includes('SmarterQuickSignupSheet')) return { openQuickSignup: () => {}, buildSignupUrl: () => '/auth/signup' };
     if (name.includes('SmarterUnlockedWelcomeBanner')) return { SAVED_SPOTS_STORAGE_KEY: 'sp_saved_spots_v1' };
+    // #SMARTERDESIGN rollout R1: the page renders inside ToolPageShell; the stub
+    // renders its intro and body so the console below is still on the page.
+    if (name.includes('ToolPageShell')) {
+      return { __esModule: true, default: ({ intro, children }) => React.createElement(React.Fragment, null, intro, children) };
+    }
     if (name.includes('seoFunnelTelemetry')) {
       return { trackSeoFunnelEvent: (event, props) => funnelEvents.push({ event, props }) };
     }

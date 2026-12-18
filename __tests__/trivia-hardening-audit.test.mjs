@@ -146,19 +146,19 @@ test('tournamentPollDelay and tournamentConnectedPollDelay stay brisk near 8 PM 
 // ---------------------------------------------------------------------------
 test('formatPlayerCount never renders overflow ratios like 256 / 97 after full bracket fill', () => {
     assert.equal(
-        formatPlayerCount({ state: 'registration', humansEntered: 5, horsesEntered: 62, horseTarget: 97 }),
+        formatPlayerCount({ state: 'registration', playersEntered: 67 }),
         '67',
     );
     assert.equal(
-        formatPlayerCount({ state: 'registration', humansEntered: 0, horsesEntered: 256, horseTarget: 97 }),
+        formatPlayerCount({ state: 'registration', playersEntered: 256 }),
         '256',
     );
     assert.equal(
-        formatPlayerCount({ state: 'live', humansEntered: 0, horsesEntered: 256, horseTarget: 97 }),
+        formatPlayerCount({ state: 'live', playersEntered: 256 }),
         '256',
     );
     assert.equal(
-        formatPlayerCount({ state: 'settled', humansEntered: 0, horsesEntered: 250, horseTarget: 112 }),
+        formatPlayerCount({ state: 'settled', playersEntered: 250 }),
         '250',
     );
 

@@ -72,10 +72,13 @@ test('nightly schedule projection keeps only lobby-safe fields and selects the o
             entryFee: 25,
             rakePerEntry: 3,
             bracketCapacity: 256,
+            // The API projection already folded the per-kind counts (ledger 190);
+            // a stray one from an older server is dropped here too.
             horseTarget: 100,
             horsesEntered: 98,
             humansEntered: 71,
-            humanSeatsRemaining: 85,
+            playersEntered: 169,
+            seatsRemaining: 85,
             estimatedPrizePool: 3380,
             correctIndex: 2,
             viewer: {
@@ -92,8 +95,9 @@ test('nightly schedule projection keeps only lobby-safe fields and selects the o
     assert.equal(projected.serverTime, raw.serverTime);
     assert.equal(projected.instances.length, 1);
     assert.equal(featured.officialTimezone, 'America/Chicago');
-    assert.equal(featured.horsesEntered, 98);
-    assert.equal(featured.humansEntered, 71);
+    assert.equal(featured.playersEntered, 169);
+    assert.equal(featured.seatsRemaining, 85);
+    assert.equal('horsesEntered' in featured || 'humansEntered' in featured || 'horseTarget' in featured, false);
     assert.equal(featured.entryFee, 25);
     assert.equal(featured.rakePerEntry, 3);
     assert.equal(featured.viewer.entered, true);
@@ -102,6 +106,7 @@ test('nightly schedule projection keeps only lobby-safe fields and selects the o
 
     const text = JSON.stringify(projected);
     assert.doesNotMatch(text, /tournamentId|correctIndex|secret|entrantId|entryReference|private-reference/);
+    assert.doesNotMatch(text, /horse|human/i);
     assert.equal(sanitizeNightlySchedule({ ...raw, instances: [{ ...raw.instances[0], state: 'invented' }] }).instances.length, 0);
     assert.equal(sanitizeNightlySchedule({ success: true, serverTime: 'not-a-date', instances: [] }), null);
 });
@@ -141,11 +146,13 @@ test('PvP resume projection rejects legacy role labels and drops match internals
     assert.equal(projected.state, 'playing');
     assert.equal(projected.resumeAvailable, true);
     assert.deepEqual(projected.match.opponent, {
-        kind: 'horse',
         label: 'Player',
         displayName: 'Player',
     });
     assert.doesNotMatch(JSON.stringify(projected), /"id"|mySessionId|correctIndex|secret|Internal Horse Name/);
+    // Ledger 190: no kind, match kind or horse flag survives the resume projection.
+    assert.doesNotMatch(JSON.stringify(projected.match), /kind|isHorse/);
+    assert.equal('matchKind' in projected.ticket, false);
     assert.equal(sanitizePvpResume({ success: true, state: 'invented' }), null);
     assert.equal(sanitizePvpResume({ success: false, state: 'idle' }), null);
 });

@@ -24,6 +24,7 @@ import { academyCounts } from '../../../src/content/academy/publicCounts.mjs';
 import { OEMBED_CALCULATORS } from '../seo/oembed.js';
 import { RESEARCH_REPORTS, researchPath, RESEARCH_BASIS } from '../../../src/content/research/reports.js';
 import { POKER_TRAVEL_CORRIDORS, corridorGuidePath } from '../../../src/content/guides/corridors.js';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_RULE_LINE } from '../../../src/lib/poker/tools/poker-tax-calculator.mjs';
 
 const ADDITIONAL_TEN_CALCULATORS = [
   {
@@ -101,10 +102,10 @@ const ADDITIONAL_TEN_CALCULATORS = [
   {
     id: 'w2g-treaty-withholding-calculator',
     title: 'International Tax Treaty & IRS Form W-2G / W-8BEN Estimator',
-    description: 'Computes US federal 24% W-2G tournament withholding vs. 30% non-resident alien withholding and treaty exemptions.',
+    description: `Computes US federal ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.backupWithholdingRate * 100)}% backup withholding on a reportable W-2G tournament payout vs. 30% non-resident alien withholding and treaty exemptions.`,
     landerUrl: 'https://smarter.poker/tools/poker-tax-calculator',
-    formula: 'Net_Taxable_W2G_Trigger = Tournament_Payout - Entry_Buy_In > $5,000',
-    claim: 'US casinos issue IRS Form W-2G whenever net tournament profit exceeds $5,000; 21+ treaty nations qualify for 0% via W-8BEN.',
+    formula: 'Net_Taxable_W2G_Trigger = Tournament_Payout - Entry_Buy_In > W2G_Poker_Threshold (2026 Figure To Be Confirmed)',
+    claim: `${POKER_TAX_W2G_RULE_LINE} 21+ treaty nations qualify for 0% via W-8BEN.`,
   },
 ];
 

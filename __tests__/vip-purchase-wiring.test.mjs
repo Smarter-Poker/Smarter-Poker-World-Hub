@@ -204,8 +204,8 @@ test('VIP owns its surface and excludes unrelated marketplace navigation', () =>
 // Exercise the page's real event handler with isolated provider boundaries.
 // The API/Stripe lifecycle has separate executable marketplace tests; these
 // checks protect the UI-to-request-to-navigation connection reshaped here.
-function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = null } = {}) {
-  const requests = [], destinations = [], messages = [];
+function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = null, entry = null } = {}) {
+  const requests = [], destinations = [], messages = [], events = [];
   const accountId = 'vip-checkout-fixture';
   const processingRef = { current: false };
   const dependencies = {
@@ -225,7 +225,9 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
     setStoreProcessing: (value) => { processingRef.current = value; },
     getVerifiedCheckoutAuthorization: async () => ({ accessToken: 'isolated-test-token' }),
     getOrCreateCommerceRequestId: () => 'fixed-protected-request',
-    captureStoreEvent: () => {},
+    captureStoreEvent: (name, properties) => events.push([name, properties]),
+    // The Sign Up For VIP surface this tab came from (2026-12-17).
+    storedVipSignupEntry: () => entry,
     vipCheckoutAnalytics: VIP_ANALYTICS.vipCheckoutAnalytics,
     boundedCommerceFetch: async (url, init) => {
       requests.push({ url, ...init, body: JSON.parse(init.body) });
@@ -242,8 +244,19 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
   };
   const source = STORE.slice(STORE.indexOf('const startStripeCheckout = async'), STORE.indexOf('// Merchandise checkout lives'));
   const handler = new Function(...Object.keys(dependencies), `${source}; return startStripeCheckout;`)(...Object.values(dependencies));
-  return { handler, requests, destinations, messages, processingRef };
+  return { handler, requests, destinations, messages, processingRef, events };
 }
+
+test('the Sign Up For VIP surface a checkout came from rides on its started event (2026-12-17)', async () => {
+  const h = checkoutHarness({ entry: 'wh_menu' });
+  await h.handler({ id: 'vip-monthly', oneTime: false });
+  const started = h.events.find(([name]) => name === 'checkout_started');
+  assert.ok(started, 'checkout_started fired');
+  assert.equal(started[1].entry, 'wh_menu');
+  const plain = checkoutHarness();
+  await plain.handler({ id: 'vip-monthly', oneTime: false });
+  assert.equal(plain.events.find(([name]) => name === 'checkout_started')[1].entry, 'none');
+});
 
 test('each selected card plan reaches checkout with the correct server-owned plan and payment type', async () => {
   for (const [id, oneTime] of [['vip-monthly', false], ['vip-yearly', false], ['vip-lifetime', true]]) {

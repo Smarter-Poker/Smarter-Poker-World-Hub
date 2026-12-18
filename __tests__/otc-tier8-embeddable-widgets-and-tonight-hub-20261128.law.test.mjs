@@ -110,6 +110,12 @@ const EMBEDS_STUBS = {
   '../../src/lib/venueClaims.mjs': venueClaims,
   '../../src/lib/server/venueStats.mjs': { getVenueStatsProps: async () => ({}) },
   '../../src/lib/seo/seoFunnelTelemetry': { trackSeoFunnelEvent: () => {} },
+  // #SMARTERDESIGN rollout R1: the page renders inside ToolPageShell; the stub
+  // renders its intro and body so the builder below is still on the page.
+  '../../src/components/tools/ToolPageShell': {
+    __esModule: true,
+    default: ({ intro, children }) => React.createElement(React.Fragment, null, intro, children),
+  },
 };
 
 const WEEKEND_STUBS = {

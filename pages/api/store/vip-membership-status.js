@@ -12,10 +12,15 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipIntroOfferPublicTerms } from '../../../src/lib/store/vipIntroOffer.mjs';
-import { resolveVipIntroOffer, readVipRunningTermBlocksCard } from '../../../src/lib/store/vipIntroEligibility';
+import {
+  resolveVipIntroOffer,
+  readVipRunningTermBlocksCard,
+  readVipRunningTermIsComplimentary,
+} from '../../../src/lib/store/vipIntroEligibility';
 import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
 import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
+import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -58,7 +63,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Authorization required' });
     }
 
-    const [profileResult, subscriptionResult] = await Promise.all([
+    const [profileResult, subscriptionResult, settlingResult] = await Promise.all([
       getSupabase()
         .from('profiles')
         .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
@@ -69,6 +74,18 @@ export default async function handler(req, res) {
         .select('tier, status, current_period_end, cancel_at_period_end, stripe_subscription_id, created_at')
         .eq('user_id', user.id)
         .in('status', ['active', 'trialing'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      /* A Card subscription that still blocks Checkout but serves no VIP: a
+         failed renewal (past_due, unpaid) or one still settling (incomplete,
+         paused). Read so the Sign Up For VIP row can send a failed renewal to
+         its card instead of to a checkout that refuses it (2026-12-17). */
+      getSupabase()
+        .from('vip_subscriptions')
+        .select('status, stripe_subscription_id, created_at')
+        .eq('user_id', user.id)
+        .in('status', ['past_due', 'unpaid', 'incomplete', 'paused'])
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -84,20 +101,24 @@ export default async function handler(req, res) {
     const subscriptionRef = String(subscription?.stripe_subscription_id || '');
     const isCardSubscription = subscriptionRef.startsWith('sub_');
     const isLifetime = profile?.vip_tier === 'lifetime';
-    /* Whether Card checkout would refuse because a term is running: the same
-       rule as the checkout claim (readVipRunningTermBlocksCard). Asked only
-       for a running term that no Card subscription or Lifetime explains. */
-    const termBlocksCard =
-      !isLifetime && !isCardSubscription && entitlementIsActive(profile)
-        ? await readVipRunningTermBlocksCard(getSupabase(), user.id)
-        : null;
+    /* Whether Card checkout would refuse because a term is running: the
+       database function checkout itself calls
+       (vip_running_term_blocks_card_checkout). Asked only for a running term
+       that no Card subscription or Lifetime explains. */
+    const runningNonCardTerm = !isLifetime && !isCardSubscription && entitlementIsActive(profile);
+    const [termBlocksCard, termIsComplimentary] = runningNonCardTerm
+      ? await Promise.all([
+          readVipRunningTermBlocksCard(getSupabase(), user.id),
+          readVipRunningTermIsComplimentary(getSupabase(), user.id),
+        ])
+      : [null, null];
     /* A running term with no paid record anywhere is a free month (phone
        verification, a promotional grant). It was reported as a Diamond pass,
        so the Manage page and Settings told a free-month member their VIP was
        "Paid With Diamonds". Only a positive answer makes it complimentary;
        unknown keeps the old wording. */
     const isComplimentary =
-      termBlocksCard === false && !subscriptionRef.startsWith('diamond_');
+      termIsComplimentary === true && !subscriptionRef.startsWith('diamond_');
     const isDiamondPass = !isComplimentary && (subscriptionRef.startsWith('diamond_') || (
       entitlementIsActive(profile) && !isCardSubscription && !isLifetime
     ));
@@ -112,10 +133,9 @@ export default async function handler(req, res) {
          offer_off | already_subscribed | vip_term_running | verify_contact | lifetime
          (unknown:) eligibility_unknown | term_unknown | contact_unknown | switch_unknown
        `checkoutOpensAt` is set only while Card checkout would actually refuse
-       (VIP_ENTITLEMENT_ACTIVE): a running term paid on another rail
-       (Diamonds, a gift). A free month does not block Card checkout
-       (migration 20261127074620), so it never sets this. Same rule as the
-       checkout claim, through readVipRunningTermBlocksCard. */
+       (VIP_ENTITLEMENT_ACTIVE): Lifetime, or a running term on an account that
+       already subscribed. A member who never subscribed is never refused
+       (migration 20261218023611). Same database rule as the checkout claim. */
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);
@@ -133,8 +153,8 @@ export default async function handler(req, res) {
           : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt = termBlocksCard === true ? profile.vip_expires_at : null;
 
-    /* The phone verification welcome offer (free VIP month + welcome
-       diamonds), shown BEFORE any VIP or Diamond prompt to an account that
+    /* The phone verification offer (500 Diamonds, never VIP, since
+       2026-12-17), shown BEFORE any VIP or Diamond prompt to an account that
        has not claimed it (Dan, 2026-11-27). Mirrors what verify-otp pays.
        Fails closed: unknown is `eligible: false`, so the existing prompt
        shows and nothing stands in front of a purchase. Additive field. */
@@ -145,9 +165,28 @@ export default async function handler(req, res) {
       phoneOffer = { eligible: false, reason: 'unknown' };
     }
 
+    /* What the Sign Up For VIP row says (2026-12-17): one decision from the
+       same records and the same intro/comeback answers Checkout charges
+       from, read by both menus. See src/lib/store/vipMenuOffer.mjs. */
+    const settlingRow = settlingResult.error ? null : settlingResult.data || null;
+    const settlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
+      ? settlingRow.status
+      : null;
+    const menuOffer = resolveVipMenuOffer({
+          isLifetime,
+          activeCardStatus: isCardSubscription ? subscription?.status || null : null,
+          otherCardStatus: settlingCardStatus,
+          subscriptionsUnread: Boolean(subscriptionResult.error || settlingResult.error),
+          entitlementActive: !isLifetime && !isCardSubscription && entitlementIsActive(profile),
+          entitlementEndsAt: profile?.vip_expires_at || null,
+          introDecision,
+          comebackDecision,
+        });
+
     return res.status(200).json({
       success: true,
       phoneOffer,
+      menuOffer,
       introOffer: {
         ...vipIntroOfferPublicTerms(),
         eligible: introDecision.eligible,
@@ -180,6 +219,8 @@ export default async function handler(req, res) {
         canSwitch: !isLifetime && isCardSubscription && !cancelAtPeriodEnd && ['monthly', 'yearly'].includes(tier),
         canCancel: !isLifetime && isCardSubscription && !cancelAtPeriodEnd,
         partial: Boolean(subscriptionResult.error),
+        // A Card renewal failed and VIP is off until it is paid (2026-12-17).
+        renewalFailed: menuOffer.state === 'update_card',
       },
     });
   } catch (error) {

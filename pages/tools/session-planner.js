@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSessionPlannerMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -34,6 +36,7 @@ import {
   sessionPlan,
   sessionBenchmarkRows,
 } from '../../src/lib/poker/tools/session-planner.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const STAKES = SESSION_STAKES;
 
@@ -215,10 +218,22 @@ export default function SessionPlannerPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>. A Session Stop-Loss Of <strong>2.5 To 3.0 Buy-Ins</strong> And A Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> Are Common Rules Of Thumb, Not Computed Guarantees.
+    </p>
+  );
+  // Green and red only for a real gain or loss.
+  const signInk = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n === 0) return '';
+    return n < 0 ? ink.loss : ink.gain;
+  };
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Live Cash Game Session And Hourly Planner"
         description="Plan Your Live Cash Game Sessions With Gross And Net Hourly Winrates, Casino Comps, A-Game Stop-Loss Limits, Annual Income Projections, And Bankroll Requirements."
@@ -226,224 +241,160 @@ export default function SessionPlannerPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Live Cash Game Session Planner</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Cash Game Session, Stop-Loss &amp; Annual Hourly Planner
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="session-planner"
+        crumb="Live Cash Game Session Planner"
+        heading="Live Cash Game Session, Stop-Loss & Annual Hourly Planner"
+        helpAnswer={directAnswer}
+        faqs={SESSION_PLANNER_FAQS}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>. A Session Stop-Loss Of <strong>2.5 To 3.0 Buy-Ins</strong> And A Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> Are Common Rules Of Thumb, Not Computed Guarantees.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Live Cash Game Session And Hourly Planner"
-              toolPath={canonicalPath}
-              summaryText={`${metrics.stakeObj.label} (${metrics.safeBuyInBb}BB Buy-In, ${metrics.safeWrBbHr} BB/Hr): Net Hourly = $${metrics.netHourly}/Hr | Projected Annual Net = $${metrics.annualNet.toLocaleString('en-US')} | Stop-Loss = $${metrics.stopLossDollars}`}
-              presets={[
-                { id: 'wknd_1_3', label: 'Weekend $1/$3 Side Hustle (12 Hrs/Wk)', stake: '1/3', buyin: 100, wr: 9.5, hrs: 6, sess: 2 },
-                { id: 'pro_2_5', label: 'Full-Time $2/$5 Grinder (32 Hrs/Wk)', stake: '2/5', buyin: 100, wr: 9, hrs: 8, sess: 4 },
-                { id: 'deep_5_10', label: 'High-Action $5/$10 Pro (30 Hrs/Wk)', stake: '5/10', buyin: 150, wr: 7.5, hrs: 6, sess: 5 },
-              ]}
-              onSelectPreset={(p) => {
-                setStake(p.stake);
-                setBuyInBb(p.buyin);
-                setWinRateBbHr(p.wr);
-                setHoursPerSession(p.hrs);
-                setSessionsPerWeek(p.sess);
-              }}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
+        )}
+        embed={isEmbed}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Live Cash Game Session And Hourly Planner"
+            toolPath={canonicalPath}
+            summaryText={`${metrics.stakeObj.label} (${metrics.safeBuyInBb}BB Buy-In, ${metrics.safeWrBbHr} BB/Hr): Net Hourly = $${metrics.netHourly}/Hr | Projected Annual Net = $${metrics.annualNet.toLocaleString('en-US')} | Stop-Loss = $${metrics.stopLossDollars}`}
+            presets={[
+              { id: 'wknd_1_3', label: 'Weekend $1/$3 Side Hustle (12 Hrs/Wk)', stake: '1/3', buyin: 100, wr: 9.5, hrs: 6, sess: 2 },
+              { id: 'pro_2_5', label: 'Full-Time $2/$5 Grinder (32 Hrs/Wk)', stake: '2/5', buyin: 100, wr: 9, hrs: 8, sess: 4 },
+              { id: 'deep_5_10', label: 'High-Action $5/$10 Pro (30 Hrs/Wk)', stake: '5/10', buyin: 150, wr: 7.5, hrs: 6, sess: 5 },
+            ]}
+            onSelectPreset={(p) => {
+              setStake(p.stake);
+              setBuyInBb(p.buyin);
+              setWinRateBbHr(p.wr);
+              setHoursPerSession(p.hrs);
+              setSessionsPerWeek(p.sess);
+            }}
+          />
         )}
 
         <section
           aria-label="Interactive Live Cash Game Session Planner"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Session Net Hourly, Stop-Loss &amp; Bankroll Planner
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Live Cash Game Stake
-                <select
-                  value={stake}
-                  onChange={(e) => setStake(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {STAKES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Live Cash Game Stake</span>
+              <select
+                className="sd-select"
+                value={stake}
+                onChange={(e) => setStake(e.target.value)}
+              >
+                {STAKES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {[
-              { label: 'Buy-In Depth (BBs)', val: buyInBb, set: setBuyInBb, step: 10, color: '#f8fafc' },
-              { label: 'Expected Win Rate (BB/Hr)', val: winRateBbHr, set: setWinRateBbHr, step: 0.5, color: '#34d399' },
-              { label: 'Hours Per Session', val: hoursPerSession, set: setHoursPerSession, step: 1, color: '#f8fafc' },
-              { label: 'Sessions Per Week', val: sessionsPerWeek, set: setSessionsPerWeek, step: 1, color: '#f8fafc' },
-              { label: 'Weeks Played Per Year', val: weeksPerYear, set: setWeeksPerYear, step: 1, color: '#f8fafc' },
-              { label: 'Casino Comp Rate ($/Hr)', val: compRate, set: setCompRate, step: 0.5, color: '#38bdf8' },
-              { label: 'Tips & Expenses / Session ($)', val: expensesPerSession, set: setExpensesPerSession, step: 2, color: '#f87171' },
+              { label: 'Buy-In Depth (BBs)', val: buyInBb, set: setBuyInBb, step: 10 },
+              { label: 'Expected Win Rate (BB/Hr)', val: winRateBbHr, set: setWinRateBbHr, step: 0.5 },
+              { label: 'Hours Per Session', val: hoursPerSession, set: setHoursPerSession, step: 1 },
+              { label: 'Sessions Per Week', val: sessionsPerWeek, set: setSessionsPerWeek, step: 1 },
+              { label: 'Weeks Played Per Year', val: weeksPerYear, set: setWeeksPerYear, step: 1 },
+              { label: 'Casino Comp Rate ($/Hr)', val: compRate, set: setCompRate, step: 0.5 },
+              { label: 'Tips & Expenses / Session ($)', val: expensesPerSession, set: setExpensesPerSession, step: 2 },
             ].map((input) => (
-              <div key={input.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {input.label}
-                  <input
-                    type="number"
-                    min="0"
-                    step={input.step}
-                    value={input.val}
-                    onChange={(e) => input.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: input.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={input.label} className="sd-field">
+                <span className="sd-field-label">{input.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step={input.step}
+                  value={input.val}
+                  onChange={(e) => input.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Gross &amp; Net Hourly Win Rate
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                ${metrics.netHourly}/Hr Net
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Gross &amp; Net Hourly Win Rate</span>
+              <span className={'sd-metric-value ' + signInk(metrics.netHourly)}>
+                ${metrics.netHourly}<span className="sd-metric-unit">/Hr Net</span>
+              </span>
+              <span className="sd-metric-note">
                 Gross ${metrics.grossHourly}/Hr + ${metrics.safeComp}/Hr Comps - ${metrics.expensePerHour}/Hr Expenses
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Projected Monthly &amp; Annual Net
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                ${metrics.annualNet.toLocaleString('en-US')}/Yr
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Projected Monthly &amp; Annual Net</span>
+              <span className={'sd-metric-value ' + signInk(metrics.annualNet)}>
+                ${metrics.annualNet.toLocaleString('en-US')}<span className="sd-metric-unit">/Yr</span>
+              </span>
+              <span className="sd-metric-note">
                 ${metrics.monthlyNet.toLocaleString('en-US')}/Mo ({metrics.annualHours} Hrs/Yr)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Stop-Loss Limit (Rule Of Thumb)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Stop-Loss Limit (Rule Of Thumb)</span>
+              <span className={'sd-metric-value ' + ink.loss}>
                 -${metrics.stopLossDollars.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.stopLossBuyIns} Buy-Ins (${metrics.buyInDollars} Buy-In)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Bankroll Range (Rule Of Thumb, 20-35 Buy-Ins)
-              </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Bankroll Range (Rule Of Thumb, 20-35 Buy-Ins)</span>
+              <span className="sd-metric-value sd-emphasis sd-metric-status">
                 ${metrics.minBankroll.toLocaleString('en-US')} - ${metrics.proBankroll.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 20 Buy-Ins For Shot-Taking, 35 For Full-Time Play
-              </div>
+              </span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#25c8ff', marginBottom: 4 }}>
+          <div className="sd-metric">
+            <span className="sd-calc-subpanel-title">
               Optimal Session Duration &amp; Hydration / Break Milestones
-            </div>
-            <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.55 }}>
+            </span>
+            <p className="sd-tool-readout">
               For Your {metrics.safeHrs}-Hour Session Plan, Schedule <strong>{metrics.breakCount} Mandatory 10-Minute Table Walk &amp; Hydration Breaks</strong> (Every 120 Minutes On The Button Pass) And Quit Immediately If Your Stack Drops Below The <strong>-${metrics.stopLossDollars.toLocaleString('en-US')} A-Game Stop-Loss</strong>.
-            </div>
+            </p>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+          <p className="sd-tool-note">
             {SESSION_METHOD_LINE} {SESSION_STOP_LOSS_RULE.text}. {SESSION_BANKROLL_RULE.text}.
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="session-planner"
               toolName="Live Cash Session & Stop-Loss Planner"
@@ -459,36 +410,36 @@ export default function SessionPlannerPage({
               context="tools-session-planner"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Live Cash Game Stake, Stop-Loss &amp; Annual Income Benchmark Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Benchmark Win Rates (Inputs), With Stop-Loss, Bankroll Range And Annual Net Computed By This Planner At {BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hours/Year ({SESSION_DEFAULTS.hrs} Hrs × {SESSION_DEFAULTS.sess} Sessions × {SESSION_DEFAULTS.weeks} Weeks, ${SESSION_DEFAULTS.comp}/Hr Comps, ${SESSION_DEFAULTS.exp}/Session Expenses, {SESSION_DEFAULTS.buyInBb} BB Buy-In)
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Live Cash Stake</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Benchmark Win Rate (Input)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Stop-Loss (Rule Of Thumb)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Bankroll Range (Rule Of Thumb)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Annual Net ({BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hrs)</th>
+                <tr>
+                  <th scope="col">Live Cash Stake</th>
+                  <th scope="col">Benchmark Win Rate (Input)</th>
+                  <th scope="col">Stop-Loss (Rule Of Thumb)</th>
+                  <th scope="col">Bankroll Range (Rule Of Thumb)</th>
+                  <th scope="col">Annual Net ({BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hrs)</th>
                 </tr>
               </thead>
               <tbody>
                 {SESSION_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.stake} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.stake}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.targetWinrate}</td>
-                    <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.stopLoss}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bankrollRange}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.annualNet}</td>
+                  <tr key={row.stake}>
+                    <td className="sd-cell-head" data-label="Live Cash Stake">{row.stake}</td>
+                    <td className="sd-cell-value" data-label="Benchmark Win Rate (Input)">{row.targetWinrate}</td>
+                    <td className="sd-cell-value" data-label="Stop-Loss (Rule Of Thumb)">{row.stopLoss}</td>
+                    <td className="sd-cell-value" data-label="Bankroll Range (Rule Of Thumb)">{row.bankrollRange}</td>
+                    <td className="sd-cell-emphasis" data-label={`Annual Net (${BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hrs)`}>{row.annualNet}</td>
                   </tr>
                 ))}
               </tbody>
@@ -497,24 +448,24 @@ export default function SessionPlannerPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Bankroll &amp; Live Cash Game Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/bankroll-calculator" className="sd-button sd-primary">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-winrate-calculator" className="sd-button">
               Winrate (BB/100 To $/Hr) Calculator
             </Link>
-            <Link href="/tools/rake-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/rake-calculator" className="sd-button">
               Live Cash Game Rake Calculator
             </Link>
-            <Link href="/tools/poker-tax-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-tax-calculator" className="sd-button">
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -552,8 +503,8 @@ export default function SessionPlannerPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

@@ -333,7 +333,7 @@ test('Reddit welcome bonus eligibility and abuse prechecks enforce strict rules'
   );
 });
 
-test('grantRedditStartWelcomeBonus calls canonical VIP, Mint, and Promo Disburse and blocks duplicate normalized emails', async () => {
+test('grantRedditStartWelcomeBonus calls canonical Mint and Promo Disburse, grants no VIP, and blocks duplicate normalized emails', async () => {
   const grants = [];
   const rpcCalls = [];
   const profileUpdates = [];
@@ -461,8 +461,11 @@ test('grantRedditStartWelcomeBonus calls canonical VIP, Mint, and Promo Disburse
   assert.equal(rpcCalls[1].name, 'fn_ca_mint');
   assert.equal(rpcCalls[1].params.p_amount, 500);
   assert.equal(rpcCalls[1].params.p_op_id, 'signup:11111111-1111-4111-8111-111111111111');
-  assert.equal(profileUpdates[0].is_vip, true);
-  assert.equal(profileUpdates[0].vip_tier, 'monthly');
+  // The bonus grants no VIP since 2026-12-17 (Dan: "$1 VIP ONLY COVERS
+  // EVERYTHING"): no profile write at all, and the result reports 0 days.
+  assert.equal(REDDIT_START_VIP_DAYS, 0);
+  assert.equal(first.vipExpiresAt, null);
+  assert.deepEqual(profileUpdates, []);
 
   // Same user again -> idempotent replay, no second RPC
   const replay = await grantRedditStartWelcomeBonus(mockAdmin, {

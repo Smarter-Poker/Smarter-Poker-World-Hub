@@ -116,6 +116,10 @@ test('retired claims do not return in catalogue copy', () => {
     ['1BB-25BB Nash', 'the generated Nash table covers 1 to 20 big blinds'],
     ['GTO C-Bet Analyzer', 'the board texture c-bet mix is a stated rule of thumb, not solver output'],
     ['GTO C-Bet Frequency Analyzer', 'same'],
+    ['exact Monte Carlo', 'a sample is not exact; the odds tool says which it used'],
+    ['Settlement Ledger', 'the Home Game Director has no settlement ledger'],
+    ['Seat Draw & Ledger', 'the Home Game Director has no seat draw or ledger'],
+    ['Returns solver C-bet frequency', 'the board texture guides carry no solver output'],
   ];
   const targets = [];
   const walk = (rel) => {

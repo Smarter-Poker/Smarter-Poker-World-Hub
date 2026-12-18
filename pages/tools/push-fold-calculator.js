@@ -19,6 +19,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r2 from '../../src/components/tools/ToolPagesR2.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -138,8 +140,14 @@ export default function PushFoldCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      Short-Stack Push/Fold Strategy Covers Tournament Play Below About 15 Big Blinds. Enter Your Effective Stack, Seat, And Ante Structure To See The Pushing Range, The Big Blind Calling Range, And The Dead-Money Arithmetic. Small Blind Against Big Blind Is The Heads-Up Push Or Fold Nash Equilibrium. Every Other Seat Is An Approximate Chart From A Simplified Single-Caller Model, And Is Labelled That Way.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -147,23 +155,14 @@ export default function PushFoldCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools/poker-odds-calculator" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Push/Fold Short-Stack Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Push/Fold Short-Stack Chart Calculator
-        </h1>
-
-        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          Short-Stack Push/Fold Strategy Covers Tournament Play Below About 15 Big Blinds. Enter Your Effective Stack, Seat, And Ante Structure To See The Pushing Range, The Big Blind Calling Range, And The Dead-Money Arithmetic. Small Blind Against Big Blind Is The Heads-Up Push Or Fold Nash Equilibrium. Every Other Seat Is An Approximate Chart From A Simplified Single-Caller Model, And Is Labelled That Way.
-        </p>
-
+      <ToolPageShell
+        slug="push-fold-calculator"
+        crumb="Push/Fold Short-Stack Calculator"
+        heading="Poker Push/Fold Short-Stack Chart Calculator"
+        helpAnswer={directAnswer}
+        faqs={PUSH_FOLD_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Push/Fold Short-Stack Chart Calculator"
           toolPath={canonicalPath}
@@ -182,161 +181,144 @@ export default function PushFoldCalculatorPage({
         />
 
         {/* Interactive Calculator Grid */}
-        <section style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 20,
-          marginBottom: 36,
-        }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+        <section className="sd-tool-grid" aria-label="Push/Fold Calculator">
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               1. Short-Stack Spot Inputs (BB, Seat &amp; Antes)
             </h2>
 
-            <div style={{ marginBottom: 16 }}>
-              <label htmlFor="stack-bb-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Effective Stack Depth (1 To 20 Big Blinds)
+            <div className="sd-tool-fields">
+              <label className="sd-field" htmlFor="stack-bb-input">
+                <span className="sd-field-label">Effective Stack Depth (1 To 20 Big Blinds)</span>
+                <input
+                  id="stack-bb-input"
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="20"
+                  step="1"
+                  value={stackBb}
+                  onChange={(e) => setStackBb(e.target.value)}
+                />
               </label>
-              <input
-                id="stack-bb-input"
-                type="number"
-                min="1"
-                max="20"
-                step="1"
-                value={stackBb}
-                onChange={(e) => setStackBb(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
-              />
-            </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label htmlFor="position-select" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Unopened Table Position
+              <label className="sd-field" htmlFor="position-select">
+                <span className="sd-field-label">Unopened Table Position</span>
+                <select
+                  id="position-select"
+                  className="sd-select"
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                >
+                  <option value="UTG">Under The Gun (UTG)</option>
+                  <option value="MP">Middle Position (MP)</option>
+                  <option value="HJ">Hijack (HJ)</option>
+                  <option value="CO">Cutoff (CO)</option>
+                  <option value="BTN">Button (BTN)</option>
+                  <option value="SB">Small Blind (SB Vs BB)</option>
+                </select>
               </label>
-              <select
-                id="position-select"
-                value={position}
-                onChange={(e) => setPosition(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
-              >
-                <option value="UTG">Under The Gun (UTG)</option>
-                <option value="MP">Middle Position (MP)</option>
-                <option value="HJ">Hijack (HJ)</option>
-                <option value="CO">Cutoff (CO)</option>
-                <option value="BTN">Button (BTN)</option>
-                <option value="SB">Small Blind (SB Vs BB)</option>
-              </select>
-            </div>
 
-            <div>
-              <label htmlFor="ante-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Ante Structure
+              <label className="sd-field" htmlFor="ante-input">
+                <span className="sd-field-label">Ante Structure</span>
+                <select
+                  id="ante-input"
+                  className="sd-select"
+                  value={ante}
+                  onChange={(e) => setAnte(normalizeAnte(e.target.value, 'bba'))}
+                >
+                  <option value="bba">Big Blind Ante (1 BB Dead)</option>
+                  <option value="none">No Ante</option>
+                </select>
               </label>
-              <select
-                id="ante-input"
-                value={ante}
-                onChange={(e) => setAnte(normalizeAnte(e.target.value, 'bba'))}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
-              >
-                <option value="bba">Big Blind Ante (1 BB Dead)</option>
-                <option value="none">No Ante</option>
-              </select>
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               2. Push/Fold Output ({metrics.safeBb} BB At {metrics.posKey})
             </h2>
-            <p data-testid="push-fold-model-label" style={{ margin: '0 0 10px 0', fontSize: 13, fontWeight: 700, color: metrics.isNash ? '#34d399' : '#38bdf8' }}>
+            <p data-testid="push-fold-model-label" className={r2.eyebrow}>
               {metrics.modelLabel}
             </p>
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
-              <li><strong>{metrics.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.shovePctText}%</span> ({metrics.shoveCombos} Of 1,326 Combos)</li>
-              <li><strong>{metrics.isNash ? 'Big Blind Nash Call Frequency' : 'Approximate Big Blind Call Frequency'}:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.callPctText}%</span> ({metrics.playersBehind} {metrics.playersBehind === 1 ? 'Player' : 'Players'} Left To Act)</li>
-              <li><strong>Dead Money In Pot Before The Push:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.deadMoneyBbText} BB</span> (M-Ratio: {metrics.mRatioText})</li>
-              <li><strong>Risk-To-Reward Ratio:</strong> {metrics.riskRewardRatioText} : 1 ({metrics.foldEquityNeededIfZeroEq}% Zero-Equity Fold Threshold)</li>
-              <li><strong>{metrics.isNash ? 'Nash Push Range' : 'Approximate Push Range'}:</strong> <span style={{ color: '#f8fafc', fontWeight: 600 }}>{metrics.shoveRange}</span></li>
-              <li><strong>{metrics.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'}:</strong> <span style={{ color: '#f8fafc', fontWeight: 600 }}>{metrics.bbCallRange}</span></li>
-            </ul>
-            <p data-testid="push-fold-method-line" style={{ margin: '12px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              <div className="sd-metric">
+                <span className="sd-metric-label">{metrics.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}</span>
+                <span className="sd-metric-value sd-emphasis">{metrics.shovePctText}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">({metrics.shoveCombos} Of 1,326 Combos)</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">{metrics.isNash ? 'Big Blind Nash Call Frequency' : 'Approximate Big Blind Call Frequency'}</span>
+                <span className="sd-metric-value">{metrics.callPctText}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">({metrics.playersBehind} {metrics.playersBehind === 1 ? 'Player' : 'Players'} Left To Act)</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Dead Money In Pot Before The Push</span>
+                <span className="sd-metric-value">{metrics.deadMoneyBbText}<span className="sd-metric-unit">BB</span></span>
+                <span className="sd-metric-note">(M-Ratio: {metrics.mRatioText})</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Risk-To-Reward Ratio</span>
+                <span className="sd-metric-value">{metrics.riskRewardRatioText}<span className="sd-metric-unit">: 1</span></span>
+                <span className="sd-metric-note">({metrics.foldEquityNeededIfZeroEq}% Zero-Equity Fold Threshold)</span>
+              </div>
+            </div>
+            <p className="sd-tool-readout">
+              <strong>{metrics.isNash ? 'Nash Push Range' : 'Approximate Push Range'}:</strong> {metrics.shoveRange}
+            </p>
+            <p className="sd-tool-readout">
+              <strong>{metrics.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'}:</strong> {metrics.bbCallRange}
+            </p>
+            <p data-testid="push-fold-method-line" className="sd-tool-note">
               {metrics.methodLine} {PUSH_FOLD_NOT_MODELLED_LINE}
             </p>
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="push-fold-calculator"
-            toolName="Push/Fold Short-Stack Calculator"
-            eyebrow="Free Push/Fold Cloud Sync"
-            title="Save This Short-Stack Push/Fold Spot Free"
-            description="Sync 1 To 20 BB Push Ranges, Calling Ranges & M-Ratios Across Phone & Desktop."
-            ctaLabel="Save Push/Fold Spot Free"
-            summaryText={metrics.summary}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-push-fold-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="push-fold-calculator"
+          toolName="Push/Fold Short-Stack Calculator"
+          eyebrow="Free Push/Fold Cloud Sync"
+          title="Save This Short-Stack Push/Fold Spot Free"
+          description="Sync 1 To 20 BB Push Ranges, Calling Ranges & M-Ratios Across Phone & Desktop."
+          ctaLabel="Save Push/Fold Spot Free"
+          summaryText={metrics.summary}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-push-fold-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table 1: push frequency by seat and stack, generated from the module */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Push Percentages By Seat &amp; Stack Depth (Big Blind Ante)
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Small Blind Row: Heads-Up Push Or Fold Nash. All Other Rows: Approximate Single-Caller Chart, Not A Multi-Player Nash Solve.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat</th>
+                <tr>
+                  <th scope="col">Seat</th>
                   {REFERENCE_STACKS.map((stack) => (
-                    <th key={stack} scope="col" style={{ padding: '10px 14px' }}>{stack} BB Stack</th>
+                    <th key={stack} scope="col">{stack} BB Stack</th>
                   ))}
-                  <th scope="col" style={{ padding: '10px 14px' }}>Model</th>
+                  <th scope="col">Model</th>
                 </tr>
               </thead>
               <tbody>
                 {POSITION_SHOVE_TABLE.map((row) => (
-                  <tr key={row.position} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.positionLabel}</td>
+                  <tr key={row.position}>
+                    <td className="sd-cell-head" data-label="Seat">{row.positionLabel}</td>
                     {row.cells.map((cell) => (
-                      <td key={cell.stackBb} style={{ padding: '10px 14px', color: cell.stackBb === 10 ? '#34d399' : '#cbd5e1', fontWeight: cell.stackBb === 10 ? 700 : 400 }}>{cell.shovePct.toFixed(1)}%</td>
+                      <td key={cell.stackBb} className={cell.stackBb === 10 ? 'sd-cell-emphasis' : undefined} data-label={`${cell.stackBb} BB Stack`}>{cell.shovePct.toFixed(1)}%</td>
                     ))}
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.modelLabel}</td>
+                    <td data-label="Model">{row.modelLabel}</td>
                   </tr>
                 ))}
               </tbody>
@@ -345,62 +327,62 @@ export default function PushFoldCalculatorPage({
         </section>
 
         {/* Reference Table 2: the 10 BB ranges by seat, generated from the module */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             10 BB Push And Big Blind Call Ranges By Seat (Big Blind Ante)
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
                 The Same Ranges The Calculator Above Shows At 10 Big Blinds
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Model</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Push Range</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Big Blind Call Range</th>
+                <tr>
+                  <th scope="col">Seat</th>
+                  <th scope="col">Model</th>
+                  <th scope="col">Push Range</th>
+                  <th scope="col">Big Blind Call Range</th>
                 </tr>
               </thead>
               <tbody>
                 {TEN_BB_RANGES.map((item) => (
-                  <tr key={item.position} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{item.positionLabel}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{item.modelLabel}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399' }}>{item.shovePct.toFixed(1)}%: {item.shoveRange}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8' }}>{item.bbCallPct.toFixed(1)}%: {item.bbCallRange}</td>
+                  <tr key={item.position}>
+                    <td className="sd-cell-head" data-label="Seat">{item.positionLabel}</td>
+                    <td data-label="Model">{item.modelLabel}</td>
+                    <td className="sd-cell-emphasis" data-label="Push Range">{item.shovePct.toFixed(1)}%: {item.shoveRange}</td>
+                    <td className="sd-cell-value" data-label="Big Blind Call Range">{item.bbCallPct.toFixed(1)}%: {item.bbCallRange}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p style={{ margin: '10px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {PUSH_FOLD_SB_METHOD_LINE} {PUSH_FOLD_CHART_METHOD_LINE} {PUSH_FOLD_NOT_MODELLED_LINE}
           </p>
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Calculators &amp; Strategy Guides
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/poker-odds-calculator" className="sd-button sd-primary">
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Ranges
             </Link>
-            <Link href="/learn/hands" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/hands" className="sd-button">
               169 Starting Hand Guides
             </Link>
           </div>
@@ -434,8 +416,8 @@ export default function PushFoldCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

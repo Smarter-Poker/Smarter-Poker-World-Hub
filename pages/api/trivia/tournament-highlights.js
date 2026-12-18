@@ -6,7 +6,7 @@
  *   - Toughest Question Of The Night (lowest accuracy % with >= 5 answers)
  *   - Fastest Draw (lowest average tiebreak ms per correct across >= 3 wins)
  *   - Biggest Upset (largest underdog seed gap victory)
- *   - Double-Header player count (humans in both 1 PM Matinee and 8 PM Nightly)
+ *   - Double-Header player count (every player in both 1 PM Matinee and 8 PM Nightly)
  *
  * Strict server-only service client (never falls back to anon key; returns 503
  * if server credentials are absent).
@@ -16,6 +16,7 @@ import { serviceRoleKeyOrNull } from '../../../src/lib/server/serviceRoleKey.js'
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { isValidTriviaUuid } from '../../../src/lib/trivia/socialGrowthHelpers.mjs';
+import { sanitizeBiggestUpset, sanitizeFastestDraw } from '../../../src/lib/trivia/playerFacingProjections.mjs';
 
 let cachedServiceClient = null;
 function getSupabaseServiceClient() {
@@ -37,46 +38,6 @@ function isMissingRpcError(err) {
     return code === '42883'
         || code === 'PGRST202'
         || /Could not find the function|Unexpected rpc|does not exist/i.test(msg);
-}
-
-function sanitizeHighlightName(rawName, participantKind) {
-    const clean = typeof rawName === 'string'
-        ? rawName.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48)
-        : '';
-    if (participantKind === 'horse') {
-        if (!clean || /horse|^house player$/i.test(clean)) return 'Player';
-        return clean;
-    }
-    if (clean && !/\bhorse\b/i.test(clean)) return clean;
-    return 'Player';
-}
-
-function sanitizeFastestDraw(fastestDraw) {
-    if (!fastestDraw || typeof fastestDraw !== 'object' || Array.isArray(fastestDraw)) return null;
-    return {
-        ...fastestDraw,
-        displayName: sanitizeHighlightName(fastestDraw.displayName, fastestDraw.participantKind),
-    };
-}
-
-function sanitizeBiggestUpset(biggestUpset) {
-    if (!biggestUpset || typeof biggestUpset !== 'object' || Array.isArray(biggestUpset)) return null;
-    const sanitizedWinner = sanitizeHighlightName(
-        biggestUpset.winnerName ?? biggestUpset.displayName,
-        biggestUpset.winnerKind ?? biggestUpset.participantKind,
-    );
-    const sanitizedLoser = sanitizeHighlightName(
-        biggestUpset.loserName,
-        biggestUpset.loserKind,
-    );
-    return {
-        ...biggestUpset,
-        winnerName: sanitizedWinner,
-        loserName: sanitizedLoser,
-        ...(Object.prototype.hasOwnProperty.call(biggestUpset, 'displayName')
-            ? { displayName: sanitizeHighlightName(biggestUpset.displayName, biggestUpset.participantKind) }
-            : {}),
-    };
 }
 
 export default async function handler(req, res) {

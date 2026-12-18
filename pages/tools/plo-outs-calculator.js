@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r2 from '../../src/components/tools/ToolPagesR2.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -250,8 +252,14 @@ export default function PloOutsCalculatorPage() {
 
   const summaryText = `${metrics.currentWrapObj.label}: ${metrics.safeTotal} Total Outs (${metrics.safeNut} Nut Outs / ${metrics.dirtyOuts} Dirty Outs) | Turn Hit: ${metrics.turnOnlyPct}% | Flop-To-River Hit Probability: ${metrics.flopToRiverPct}% (Nut Outs Only ${metrics.nutFlopToRiverPct}%) | All-In Call Needs: ${metrics.requiredCallEquityPct}%`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In 4-Card Pot-Limit Omaha (PLO), You Hold 4 Hole Cards Plus 3 Flop Cards, Leaving Exactly <strong>45 Unseen Turn Cards</strong> And <strong>44 Unseen River Cards</strong>. A <strong>13-Out Classic Straight Wrap</strong> Hits By The River <strong>{HIT_13}%</strong> Of The Time, A <strong>17-Out Wrap</strong> Hits <strong>{HIT_17}%</strong>, And A <strong>20-Out Mega Wrap</strong> Hits <strong>{HIT_20}%</strong>. Hitting Is Not The Same As Winning: The Table Below Shows Exact Equity Against Top Set For Each Example Hand.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="PLO Wrap And Nut-Out Calculator"
         description={pageDesc}
@@ -259,40 +267,23 @@ export default function PloOutsCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>PLO Wrap &amp; Nut-Out Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          PLO Wrap, Redraw &amp; Nut-Out Probability Analyzer
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> In 4-Card Pot-Limit Omaha (PLO), You Hold 4 Hole Cards Plus 3 Flop Cards, Leaving Exactly <strong>45 Unseen Turn Cards</strong> And <strong>44 Unseen River Cards</strong>. A <strong>13-Out Classic Straight Wrap</strong> Hits By The River <strong>{HIT_13}%</strong> Of The Time, A <strong>17-Out Wrap</strong> Hits <strong>{HIT_17}%</strong>, And A <strong>20-Out Mega Wrap</strong> Hits <strong>{HIT_20}%</strong>. Hitting Is Not The Same As Winning: The Table Below Shows Exact Equity Against Top Set For Each Example Hand.
-        </p>
-
+      <ToolPageShell
+        slug="plo-outs-calculator"
+        crumb="PLO Wrap & Nut-Out Calculator"
+        heading="PLO Wrap, Redraw & Nut-Out Probability Analyzer"
+        helpAnswer={directAnswer}
+        faqs={PLO_OUTS_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="PLO Wrap And Nut-Out Calculator"
           toolPath={canonicalPath}
@@ -304,264 +295,186 @@ export default function PloOutsCalculatorPage() {
 
         <section
           aria-label="Interactive PLO Wrap & Nut-Out Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+          <h2 className="sd-section-title">
             Configure PLO Wrap Archetype, Nut Outs &amp; Pot Commitment
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ gridColumn: 'span 2' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                PLO Wrap Or Draw Archetype
-                <select
-                  value={wrapType}
-                  onChange={(e) => handleSelectWrapType(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {PLO_WRAP_TYPES.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Draw Outs (1 To 30)
-                <input
-                  type="number"
-                  min="1"
-                  max="30"
-                  value={totalOuts}
-                  onChange={(e) => setTotalOuts(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Clean Nut Outs (0 To Total)
-                <input
-                  type="number"
-                  min="0"
-                  max={totalOuts}
-                  value={nutOuts}
-                  onChange={(e) => setNutOuts(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Current Pot Before Bet ($)
-                <input
-                  type="number"
-                  min="1"
-                  step="10"
-                  value={potSize}
-                  onChange={(e) => setPotSize(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Opponent Bet Facing ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="10"
-                  value={betFacing}
-                  onChange={(e) => setBetFacing(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Turn-Only &amp; River-Only Hit %
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.turnOnlyPct}% / {metrics.riverOnlyPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.safeTotal} Outs Out Of 45 Turn / 44 River Cards
-              </div>
-            </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Flop-To-River Hit Probability
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.flopToRiverPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Counting Nut Outs Only: {metrics.nutFlopToRiverPct}%
-              </div>
-            </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Nut Outs Vs Non-Nut Dirty Outs
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.safeNut} Nut / {metrics.dirtyOuts} Dirty
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Example: {metrics.currentWrapObj.exampleHand}
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: '#020608',
-                padding: 16,
-                borderRadius: '2px',
-                border: `1px solid ${metrics.isProfitableFlopCall ? '#34d399' : '#f87171'}`,
-              }}
-            >
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Largest All-In Flop Call (Nut Outs Only)
-              </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: metrics.isProfitableFlopCall ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
+          <div className="sd-tool-fields">
+            <label className={'sd-field ' + r2.fullRow}>
+              <span className="sd-field-label">PLO Wrap Or Draw Archetype</span>
+              <select
+                className="sd-select"
+                value={wrapType}
+                onChange={(e) => handleSelectWrapType(e.target.value)}
               >
+                {PLO_WRAP_TYPES.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Total Draw Outs (1 To 30)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="30"
+                value={totalOuts}
+                onChange={(e) => setTotalOuts(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Clean Nut Outs (0 To Total)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max={totalOuts}
+                value={nutOuts}
+                onChange={(e) => setNutOuts(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Current Pot Before Bet ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                step="10"
+                value={potSize}
+                onChange={(e) => setPotSize(e.target.value)}
+              />
+            </label>
+
+            <label className="sd-field">
+              <span className="sd-field-label">Opponent Bet Facing ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="10"
+                value={betFacing}
+                onChange={(e) => setBetFacing(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
+                Turn-Only &amp; River-Only Hit %
+              </span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.turnOnlyPct}<span className="sd-metric-unit">%</span> / {metrics.riverOnlyPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
+                {metrics.safeTotal} Outs Out Of 45 Turn / 44 River Cards
+              </span>
+            </div>
+
+            <div className="sd-metric">
+              <span className="sd-metric-label">
+                Flop-To-River Hit Probability
+              </span>
+              <span className="sd-metric-value">
+                {metrics.flopToRiverPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
+                Counting Nut Outs Only: {metrics.nutFlopToRiverPct}%
+              </span>
+            </div>
+
+            <div className="sd-metric">
+              <span className="sd-metric-label">
+                Nut Outs Vs Non-Nut Dirty Outs
+              </span>
+              <span className="sd-metric-value">
+                {metrics.safeNut}<span className="sd-metric-unit">Nut</span> / {metrics.dirtyOuts}<span className="sd-metric-unit">Dirty</span>
+              </span>
+              <span className="sd-metric-note">
+                Example: {metrics.currentWrapObj.exampleHand}
+              </span>
+            </div>
+
+            <div className="sd-metric">
+              <span className="sd-metric-label">
+                Largest All-In Flop Call (Nut Outs Only)
+              </span>
+              <span className={'sd-metric-value ' + (metrics.isProfitableFlopCall ? r2.gain : r2.loss)}>
                 {metrics.maxCallOnNutOuts}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Call Needs {metrics.requiredCallEquityPct}%: {metrics.verdictLabel}. Counting Every Out: {metrics.maxCallOnAllOuts}
-              </div>
+              </span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#25c8ff', marginBottom: 4 }}>
+          <div className={r2.sub}>
+            <p className={r2.subTitle}>
               Enumerated Example ({metrics.currentWrapObj.label})
-            </div>
-            <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            </p>
+            <p>
               {metrics.currentWrapObj.tacticalNote}
-            </div>
+            </p>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {PLO_OUTS_METHOD_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="plo-outs-calculator"
-            toolName="PLO Wrap & Nut-Out Calculator"
-            eyebrow="Free PLO Draw Cloud Sync"
-            title="Save This PLO Wrap & Nut-Out Spot Free"
-            description="Store 13-Out To 20-Out PLO Wraps, Flush Combo Equities & Blocker-Adjusted Odds Free."
-            ctaLabel="Save PLO Wrap Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-plo-outs-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="plo-outs-calculator"
+          toolName="PLO Wrap & Nut-Out Calculator"
+          eyebrow="Free PLO Draw Cloud Sync"
+          title="Save This PLO Wrap & Nut-Out Spot Free"
+          description="Store 13-Out To 20-Out PLO Wraps, Flush Combo Equities & Blocker-Adjusted Odds Free."
+          ctaLabel="Save PLO Wrap Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-plo-outs-calculator"
+          redirectPath={canonicalPath}
+        />
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Pot-Limit Omaha Wrap &amp; Combo Draw Reference Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Hit Probabilities From The Hypergeometric Formula; Out Counts And Equity Enumerated From The Example Cards
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>PLO Draw Archetype</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Out Breakdown</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Turn Hit %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Flop-To-River %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Exact Flop Equity (820 Runouts)</th>
+                <tr>
+                  <th scope="col">PLO Draw Archetype</th>
+                  <th scope="col">Out Breakdown</th>
+                  <th scope="col">Turn Hit %</th>
+                  <th scope="col">Flop-To-River %</th>
+                  <th scope="col">Exact Flop Equity (820 Runouts)</th>
                 </tr>
               </thead>
               <tbody>
                 {PLO_WRAP_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.drawName} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.drawName}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.totalOuts}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.turnHit}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopToRiver}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.vsTopSetAction}</td>
+                  <tr key={row.drawName}>
+                    <td className="sd-cell-head" data-label="PLO Draw Archetype">{row.drawName}</td>
+                    <td className="sd-cell-value" data-label="Out Breakdown">{row.totalOuts}</td>
+                    <td className="sd-cell-value" data-label="Turn Hit %">{row.turnHit}</td>
+                    <td className="sd-cell-emphasis" data-label="Flop-To-River %">{row.flopToRiver}</td>
+                    <td data-label="Exact Flop Equity (820 Runouts)">{row.vsTopSetAction}</td>
                   </tr>
                 ))}
               </tbody>
@@ -569,21 +482,21 @@ export default function PloOutsCalculatorPage() {
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Pot-Limit Omaha Tools &amp; Variance Research
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/plo-bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/plo-bet-calculator" className="sd-button sd-primary">
               PLO Pot-Limit Bet Sizing Calculator
             </Link>
-            <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" className="sd-button">
               Study: PLO4 Vs PLO5 Vs PLO6 Equity &amp; Variance
             </Link>
-            <Link href="/games/pot-limit-omaha-plo4" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games/pot-limit-omaha-plo4" className="sd-button">
               Pot-Limit Omaha Strategy &amp; Rules Guide
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
               Multiway PLO4 / PLO5 / PLO6 Odds Calculator
             </Link>
           </div>
@@ -617,8 +530,8 @@ export default function PloOutsCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -302,8 +304,14 @@ function PokerTripPlannerPage() {
 
   const summaryText = `${metrics.safeDays}-Day Poker Trip: Total Travel Overhead = $${metrics.totalTripOverhead.toLocaleString('en-US')} | Planned Action = $${metrics.totalTournamentAction.toLocaleString('en-US')} (${metrics.effectiveExpenseRakeText} Expense Rake Of Total Action) | Projected Net Profit = $${metrics.projectedNetTripProfit.toLocaleString('en-US')} | Recommended Bankroll = $${metrics.recommendedTripBankroll.toLocaleString('en-US')}`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Flights, Hotels, And Daily Food Act As An Invisible <strong>Expense Rake</strong> On Your Live Tournament And Cash Game Schedule. Keep Total Travel Overhead Below <strong>15% To 20% Of Total Action (Buy-Ins Including Re-Entries)</strong> So Your Pre-Expense Skill ROI Remains Profitable After Travel Costs.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Trip And Series Budget Planner"
         description={pageDesc}
@@ -311,40 +319,23 @@ function PokerTripPlannerPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Trip &amp; Series Budget Planner</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Poker Trip &amp; Festival Budget Planner
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Flights, Hotels, And Daily Food Act As An Invisible <strong>Expense Rake</strong> On Your Live Tournament And Cash Game Schedule. Keep Total Travel Overhead Below <strong>15% To 20% Of Total Action (Buy-Ins Including Re-Entries)</strong> So Your Pre-Expense Skill ROI Remains Profitable After Travel Costs.
-        </p>
-
+      <ToolPageShell
+        slug="poker-trip-planner"
+        crumb="Poker Trip & Series Budget Planner"
+        heading="Live Poker Trip & Festival Budget Planner"
+        helpAnswer={directAnswer}
+        faqs={TRIP_PLANNER_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Trip And Series Budget Planner"
           toolPath={canonicalPath}
@@ -356,167 +347,126 @@ function PokerTripPlannerPage() {
 
         <section
           aria-label="Interactive Poker Trip Budget Planner"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+          <h2 className="sd-section-title">
             Enter Travel Costs, Tournament Buy-In Volume &amp; Cash Grind Hours
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Trip Duration (Days)', val: tripDays, set: setTripDays, step: 1, color: '#25c8ff' },
-              { label: 'Flight / Travel Cost ($)', val: flightCost, set: setFlightCost, step: 25, color: '#f8fafc' },
-              { label: 'Hotel Rate Per Night ($)', val: hotelPerNight, set: setHotelPerNight, step: 15, color: '#f8fafc' },
-              { label: 'Daily Food / Uber Per Diem ($)', val: dailyPerDiem, set: setDailyPerDiem, step: 10, color: '#f8fafc' },
-              { label: 'Base Tournament Buy-Ins ($)', val: plannedBuyInsTotal, set: setPlannedBuyInsTotal, step: 500, color: '#34d399' },
-              { label: 'Expected Bullets Multiplier (1.0-2.5x)', val: expectedBulletsMultiplier, set: setExpectedBulletsMultiplier, step: 0.05, color: '#38bdf8' },
-              { label: 'Expected Pre-Expense MTT ROI (%)', val: expectedRoiPct, set: setExpectedRoiPct, step: 1, color: '#34d399' },
-              { label: 'Side Cash Game Hours / Day', val: cashHoursPerDay, set: setCashHoursPerDay, step: 1, color: '#25c8ff' },
-              { label: 'Cash Game Hourly Rate ($/Hr)', val: cashHourlyRate, set: setCashHourlyRate, step: 5, color: '#34d399' },
+              { label: 'Trip Duration (Days)', val: tripDays, set: setTripDays, step: 1 },
+              { label: 'Flight / Travel Cost ($)', val: flightCost, set: setFlightCost, step: 25 },
+              { label: 'Hotel Rate Per Night ($)', val: hotelPerNight, set: setHotelPerNight, step: 15 },
+              { label: 'Daily Food / Uber Per Diem ($)', val: dailyPerDiem, set: setDailyPerDiem, step: 10 },
+              { label: 'Base Tournament Buy-Ins ($)', val: plannedBuyInsTotal, set: setPlannedBuyInsTotal, step: 500 },
+              { label: 'Expected Bullets Multiplier (1.0-2.5x)', val: expectedBulletsMultiplier, set: setExpectedBulletsMultiplier, step: 0.05 },
+              { label: 'Expected Pre-Expense MTT ROI (%)', val: expectedRoiPct, set: setExpectedRoiPct, step: 1 },
+              { label: 'Side Cash Game Hours / Day', val: cashHoursPerDay, set: setCashHoursPerDay, step: 1 },
+              { label: 'Cash Game Hourly Rate ($/Hr)', val: cashHourlyRate, set: setCashHourlyRate, step: 5 },
             ].map((item) => (
-              <div key={item.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {item.label}
-                  <input
-                    type="number"
-                    step={item.step}
-                    value={item.val}
-                    onChange={(e) => item.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: item.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={item.label} className="sd-field">
+                <span className="sd-field-label">{item.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  step={item.step}
+                  value={item.val}
+                  onChange={(e) => item.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Total Trip Travel Overhead
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Trip Travel Overhead</span>
+              <span className="sd-metric-value">
                 ${metrics.totalTripOverhead.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Expense Rake: {metrics.effectiveExpenseRakeText} {TRIP_RAKE_LABEL}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Minimum Gross Cash To Break Even
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Minimum Gross Cash To Break Even</span>
+              <span className="sd-metric-value sd-emphasis">
                 ${metrics.minGrossWinningsToBreakEven.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 ${metrics.totalTournamentAction.toLocaleString('en-US')} Total Action + ${metrics.totalTripOverhead.toLocaleString('en-US')} Overhead
-              </div>
+              </span>
             </div>
 
-            <div
-              style={{
-                background: '#020608',
-                padding: 16,
-                borderRadius: '2px',
-                border: `1px solid ${metrics.projectedNetTripProfit >= 0 ? '#34d399' : '#f87171'}`,
-              }}
-            >
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Projected Net Trip Profit
-              </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: metrics.projectedNetTripProfit >= 0 ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
+            <div className="sd-metric">
+              <span className="sd-metric-label">Projected Net Trip Profit</span>
+              <span className={'sd-metric-value ' + (metrics.projectedNetTripProfit >= 0 ? ink.gain : ink.loss)}>
                 {metrics.projectedNetTripProfit >= 0 ? '+' : ''}${metrics.projectedNetTripProfit.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Pre-Expense Gross EV: {metrics.totalGrossEvText}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Trip Bankroll To Bring (Rule Of Thumb)
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Trip Bankroll To Bring (Rule Of Thumb)</span>
+              <span className="sd-metric-value sd-emphasis">
                 ${metrics.recommendedTripBankroll.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Action + 15% Buffer + Overhead + Flat $3,000 If Cash Hours
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+          <p className="sd-tool-note">
             {TRIP_METHOD_LINE} {TRIP_BANKROLL_RULE.text}.
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="poker-trip-planner"
-            toolName="Poker Trip & Series Budget Planner"
-            eyebrow="Free Trip Budget Cloud Sync"
-            title="Save This Poker Trip & Series Budget Free"
-            description="Sync Buy-In Allocations, Travel Overhead & Required ROI Targets For Your Next Series Free."
-            ctaLabel="Save Trip Plan Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-poker-trip-planner"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="poker-trip-planner"
+          toolName="Poker Trip & Series Budget Planner"
+          eyebrow="Free Trip Budget Cloud Sync"
+          title="Save This Poker Trip & Series Budget Free"
+          description="Sync Buy-In Allocations, Travel Overhead & Required ROI Targets For Your Next Series Free."
+          ctaLabel="Save Trip Plan Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-poker-trip-planner"
+          redirectPath={canonicalPath}
+        />
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Live Poker Trip &amp; Festival Overhead Examples
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 The Four Preset Trips Above, Computed By This Planner. Expense Rake Is Overhead Divided By Total Action Including Re-Entry Bullets.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Trip Archetype</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Travel Overhead</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Total Action (Buy-Ins × Bullets)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Expense Rake / Overhead Per Cash Hour</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Note</th>
+                <tr>
+                  <th scope="col">Trip Archetype</th>
+                  <th scope="col">Travel Overhead</th>
+                  <th scope="col">Total Action (Buy-Ins × Bullets)</th>
+                  <th scope="col">Expense Rake / Overhead Per Cash Hour</th>
+                  <th scope="col">Note</th>
                 </tr>
               </thead>
               <tbody>
                 {TRIP_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.festivalType} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.festivalType}</td>
-                    <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.typicalOverhead}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.minSchedule}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.expenseRakeCap} / {row.overheadPerCashHour}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.guidance}</td>
+                  <tr key={row.festivalType}>
+                    <td className="sd-cell-head" data-label="Trip Archetype">{row.festivalType}</td>
+                    <td className="sd-cell-value" data-label="Travel Overhead">{row.typicalOverhead}</td>
+                    <td className="sd-cell-value" data-label="Total Action (Buy-Ins × Bullets)">{row.minSchedule}</td>
+                    <td className="sd-cell-emphasis" data-label="Expense Rake / Overhead Per Cash Hour">{row.expenseRakeCap} / {row.overheadPerCashHour}</td>
+                    <td data-label="Note">{row.guidance}</td>
                   </tr>
                 ))}
               </tbody>
@@ -552,8 +502,8 @@ function PokerTripPlannerPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

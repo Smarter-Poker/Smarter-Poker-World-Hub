@@ -1,0 +1,12 @@
+/* Result inks for the /tools calculator pages (#SMARTERDESIGN,
+   docs/SMARTERDESIGN.md): the standard keeps green and red for real gains,
+   losses and errors only, so a page marks a signed money or winrate value
+   with .gain or .loss and every other figure stays white, silver or ice.
+   The class is doubled so it outranks the single-class .sd-metric-value ink
+   on a metric tile. A table cell carries .gain or .loss instead of
+   .sd-cell-value (whose shell rule is more specific), so the weight is here.
+   Ships only with the pages that import it (the _app CSS budget,
+   __tests__/site-wide-payload-budget.test.mjs).
+   Law: __tests__/tool-pages-smarterdesign-rollout-R4.law.test.mjs */
+.gain.gain { color: var(--sd-green, #4dc660); font-weight: 700; }
+.loss.loss { color: var(--sd-red, #ff8a93); font-weight: 700; }

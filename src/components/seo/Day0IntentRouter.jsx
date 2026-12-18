@@ -37,7 +37,10 @@ export const DAY0_INTENT_TILES = Object.freeze([
 
 export const REFERRAL_MILESTONES = Object.freeze([
   { id: 'tier-1', friends: 1, label: '1 Friend: 500 Diamonds' },
-  { id: 'tier-3', friends: 3, label: '3 Friends: +30 Days VIP' },
+  /* Was '3 Friends: +30 Days VIP', a VIP reward nothing ever paid. VIP is
+     only ever bought (Dan, 2026-12-17: "$1 VIP ONLY COVERS EVERYTHING");
+     three qualified referrals pay 3 x 500 Diamonds (REFERRAL.referrer). */
+  { id: 'tier-3', friends: 3, label: '3 Friends: 1,500 Diamonds' },
   { id: 'tier-5', friends: 5, label: '5 Friends: Pro Badge' },
 ]);
 

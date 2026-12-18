@@ -67,7 +67,7 @@ test('Phase 4.3 — Post-signup unlock activation banner is mounted in _app.js w
   assert.match(bannerSrc, /sp_pending_unlock_v1/);
   assert.match(bannerSrc, /sp_just_unlocked_v1/);
   assert.match(bannerSrc, /trackSeoFunnelEvent/);
-  assert.match(bannerSrc, /Claim Your Free VIP Month/);
+  assert.match(bannerSrc, /Claim Your 500 Free Diamonds/);
   assert.match(bannerSrc, /Launch 107 GTO Games/);
   assert.doesNotMatch(
     bannerSrc,
