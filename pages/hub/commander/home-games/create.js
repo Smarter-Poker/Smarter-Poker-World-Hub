@@ -58,7 +58,7 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
-import { draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
+import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
@@ -88,10 +88,13 @@ const DAYS_OF_WEEK = [
 
 export default function CreateHomeGamePage() {
   // Key every stateful control and pending operation to the current account.
-  const [owner,setOwner]=useState(null);
+  // The form starts over only when a signed-in account leaves. Learning who
+  // the host is (nobody yet, then an account) keeps what they already typed.
+  const [{owner,form},setSession]=useState(FIRST_SESSION);
   useEffect(()=>{
     let active=true;
     let subscription;
+    const setOwner=next=>setSession(current=>nextSetupSession(current,next));
     const sync=()=>setOwner(getAuthUserId());
     sync();
     window.addEventListener('storage',sync);
@@ -107,7 +110,7 @@ export default function CreateHomeGamePage() {
       window.removeEventListener('pageshow',sync);
     };
   },[]);
-  return <SetupWizard key={owner || 'anonymous'} owner={owner}/>;
+  return <SetupWizard key={form} owner={owner}/>;
 }
 
 function SetupWizard({owner}) {
@@ -189,7 +192,7 @@ function SetupWizard({owner}) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [owner]);
 
   // Dan-fix/error-visibility (2026-05-11): when a submit fails on step 3
   // and the error message renders in the top of <main>, the user is
@@ -308,6 +311,14 @@ function SetupWizard({owner}) {
     return ()=>clearTimeout(timer);
   },[formData,step,ready,saved,submitting,createdGroup,owner]);
 
+  // A name typed before the page finished loading is in the box but not in the
+  // form yet. Take it, so Continue works without typing it again.
+  const nameRef=useRef(null);
+  useEffect(()=>{
+    const typed=nameRef.current?.value;
+    if (typed) setFormData(old=>old.name?old:{...old,name:typed});
+  },[]);
+
   function clearServerDraft() {
     import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_clear')).catch(()=>{});
   }
@@ -345,7 +356,9 @@ function SetupWizard({owner}) {
   function discardSetup() {
     if (submitting || !window.confirm('Discard This Local Setup Draft? This Does Not Delete Any Created Group.')) return;
     if (!storeSetup('clear')) return;
-    setFormData(blank.current);
+    // While an older draft is being offered, discarding it keeps whatever the
+    // host typed before the offer appeared.
+    if (!saved) setFormData(blank.current);
     submissionTokenRef.current=makeToken();
     clearServerDraft();
     setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);setTermsAgreed(false);
@@ -983,6 +996,7 @@ function SetupWizard({owner}) {
                   <label className="block text-sm font-medium text-white mb-2">Group Name *</label>
                   <input
                     type="text"
+                    ref={nameRef}
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
                     placeholder="Friday Night Poker Club"

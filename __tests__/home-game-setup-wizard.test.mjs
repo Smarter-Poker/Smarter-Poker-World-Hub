@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { WIZARD_STEPS, RESULT_STEP, serverDraftFields, chooseDraft, readSetup, writeSetup } from '../src/lib/home-games/createDraft.mjs';
+import { FIRST_SESSION, nextSetupSession, WIZARD_STEPS, RESULT_STEP, serverDraftFields, chooseDraft, readSetup, writeSetup } from '../src/lib/home-games/createDraft.mjs';
 
 const source = readFileSync(new URL('../pages/hub/commander/home-games/create.js', import.meta.url), 'utf8');
 const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -83,4 +83,17 @@ test('privacy lives on its own step and the description moved to Describe', () =
   assert.match(describe, /Group Logo/);
   const name = source.slice(source.indexOf('{step === 1 && !saved && ('), source.indexOf('{step === 2 && ('));
   assert.doesNotMatch(name, /description|Who Can Join/);
+});
+
+test('the form starts over only when a signed-in account leaves, never when the host becomes known', () => {
+  const known = nextSetupSession(FIRST_SESSION, 'a');
+  assert.deepEqual(known, { owner: 'a', form: FIRST_SESSION.form }, 'signing in keeps the form');
+  assert.equal(nextSetupSession(known, 'a'), known);
+  assert.equal(nextSetupSession(FIRST_SESSION, undefined), FIRST_SESSION);
+  const out = nextSetupSession(known, null);
+  assert.notEqual(out.form, known.form, 'signing out starts over');
+  assert.notEqual(nextSetupSession(known, 'b').form, known.form, 'another account starts over');
+  assert.equal(nextSetupSession(out, 'b').form, out.form);
+  assert.match(source, /<SetupWizard key=\{form\} owner=\{owner\}\/>/);
+  assert.doesNotMatch(source, /key=\{owner/);
 });
