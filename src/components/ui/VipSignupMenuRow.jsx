@@ -14,9 +14,13 @@
  * is about to end ("Keep Your VIP"). It never decides a price itself and it
  * starts no checkout of its own: every link lands on the page that does.
  *
- * WHO SEES IT. A member sees nothing (Notifications stays first). An answer
- * that has not arrived shows nothing, so a member is never flashed a sign-up
- * plate. The live VIP flag (realtime) hides it the moment a payment lands.
+ * WHO SEES IT. VIP access is not a VIP signup (Dan, 2026-12-17: "make sure
+ * if they have never signed up for the $1 vip it is never hidden"; CLAUDE.md
+ * 10.46): a member on a free month keeps the $1 row; a Card or Lifetime member
+ * sees nothing (Notifications stays first). An answer that has not arrived
+ * shows nothing, so a member is never flashed a sign-up plate, and a verified
+ * payment re-reads the answer in every open tab (vipMenuRowVisible,
+ * useVipMenuOffer).
  *
  * Club Arena carries the same row, words and look (its HamburgerMenu.tsx and
  * vipSignupMenuCopy.ts), from the same server answer.
@@ -55,8 +59,9 @@ export function vipVisitorKey() {
 }
 
 /**
- * Who the row is for: 'member' or 'unknown' (hide), 'visitor' or 'player'
- * (decide by the answer). Pure, so the rule is tested without a browser.
+ * Whose answer to read: 'member' (VIP access; the server says whether the $1
+ * signup is still theirs), 'player', 'visitor', or 'unknown' (nothing yet).
+ * Pure, so the rule is tested without a browser.
  */
 export function vipSignupMenuAudience({
   userId = null,
@@ -208,7 +213,6 @@ export function useVipSignupRow({ entry = 'wh_menu', open = true } = {}) {
     // still offers VIP to a non-member, with no price.
     offer = member.menuOffer || (member.loaded && isVip !== true ? { state: 'unknown' } : null);
   }
-  if (audience === 'member' && offer?.state !== 'term_ending') offer = null;
   const visible = audience === 'visitor' ? Boolean(offer) : vipMenuRowVisible(offer, liveVip);
   if (!visible) return null;
 
