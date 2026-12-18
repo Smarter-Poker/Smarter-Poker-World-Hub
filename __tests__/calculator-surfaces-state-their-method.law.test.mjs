@@ -100,7 +100,7 @@ test('a net EV prints its true sign', () => {
   assert.equal(formatSignedBb(-0.001), '0.00 BB');
   const widget = read('src/components/training/academy/AcademyInlineWidgets.jsx');
   assert.doesNotMatch(widget, /\+\{insights\.netEv100BB\}/);
-  assert.match(widget, /formatSignedBb\(insights\.netEv100BB\)/);
+  assert.match(widget, /formatSigned\(insights\.netEv100BB\)\} BB/);
 });
 
 test('MCP board texture guide returns every guideline field, never a silently dropped blank', async () => {
