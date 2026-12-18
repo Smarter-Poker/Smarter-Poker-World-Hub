@@ -906,6 +906,29 @@ GitHub's environment to execute:
   on the committed answers, never as a win for the leaver. Pinned by
   `__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs`.
 
+- `vip-menu-nightly-live-check.yml` — daily 14:23 UTC (08:23 Central
+  standard, 09:23 daylight), added 2026-12-17 on Dan's instruction "BUILD ALL
+  OF THESE" (item: a live check that keeps running). It opens both hamburger
+  menus (World Hub at /hub, Poker Arena at /hub/club-arena/) at 375px as the
+  isolated non-member fixture `vip-menu@probe.smarter.poker`
+  (`scripts/ci/vip-menu-qa-identity.mjs`: app_metadata marker, ordinary
+  non-admin, not a horse, never VIP, no password, signed in password-less by a
+  separate mint step that alone holds the service credential), and checks the
+  Sign Up For VIP row's place, words and destination against the server's
+  `menuOffer` (`scripts/qualification/vipMenuLive.mjs`). Every checkout,
+  billing-portal and other non-GET `/api/store/` request is aborted in the
+  browser, so it never pays. It opens or closes one `vip-menu-nightly` GitHub
+  issue naming one outcome (pass, row-missing, wrong-copy, wrong-destination,
+  site-down, secret-missing, sign-in-refused, could-not-tell; "could not tell"
+  is never a pass). Its time avoids the 23:45-04:15 Central freeze, the 4-6 AM
+  Central games-closed window, the :50-:03 UTC break, the 07:00 and 10:00
+  Central engine cutovers and the other two nightly checks. CI-side browser
+  work with no application logic, the same reason as the Academy check. It
+  never deploys, retries, repairs or certifies a release. Its manual
+  `identity_setup` input only creates the fixture if absent; it never funds,
+  credits or subscribes anything, and a scheduled run changes nothing. Pinned
+  by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
+
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:
 put the logic in a `pages/api/cron/` handler and schedule it via Open Claw
