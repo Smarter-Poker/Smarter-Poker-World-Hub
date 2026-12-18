@@ -5,7 +5,9 @@
 -- AUTHOR:      Claude (World Hub, PR "VIP is only ever bought")
 -- AFFECTS:     public.initialize_player_profile(uuid,text,text,text,text,text,text)
 --              public.heal_auth_integrity()
---              public.promo_codes (three rows; CHECK promo_codes_never_an_active_vip_reward)
+--              public.promo_codes (three rows, DML only; the CHECK that keeps VIP
+--              codes off ships in 20261218141800, because this file names
+--              live tables and production refuses table DDL beside them)
 -- IRREVERSIBLE: no (rollback below)
 --
 -- WHY:
@@ -56,8 +58,7 @@
 --     reward type; the profile VIP fingerprint is unchanged (nobody gained or
 --     lost a second of VIP inside this transaction).
 --
--- ROLLBACK: ALTER TABLE public.promo_codes DROP CONSTRAINT
---   promo_codes_never_an_active_vip_reward; re-create both functions from their 2026-12-18 bodies
+-- ROLLBACK: re-create both functions from their 2026-12-18 bodies
 --   (supabase/migrations history) and restore the three promo rows
 --   (VIP30 vip_days 30 active; TODDERFORLIFE active; WELCOME_BACK_3WK_202611
 --   vip_days 30 active). Rolling back re-opens free VIP; Dan's ruling forbids it.
@@ -71,13 +72,13 @@ SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
 
 SET LOCAL lock_timeout = '2s';
 
-CREATE TEMP TABLE _vip_fingerprint_before ON COMMIT DROP AS
-SELECT count(*) FILTER (WHERE COALESCE(is_vip, false))                        AS vip_rows,
-       count(*) FILTER (WHERE vip_expires_at IS NOT NULL)                     AS dated_rows,
-       COALESCE(sum(extract(epoch FROM vip_expires_at))::numeric, 0)          AS expiry_sum,
-       md5(COALESCE(string_agg(id::text || ':' || COALESCE(is_vip::text, '-') || ':' ||
-           COALESCE(vip_tier, '-') || ':' || COALESCE(vip_expires_at::text, '-'), ',' ORDER BY id), '')) AS digest
-  FROM public.profiles;
+-- The fingerprint is kept in a transaction-local setting, not a temporary
+-- table: production refuses table DDL in a message that names live tables.
+SELECT set_config('vip_only_bought.fingerprint_before',
+       (SELECT md5(COALESCE(string_agg(id::text || ':' || COALESCE(is_vip::text, '-') || ':' ||
+               COALESCE(vip_tier, '-') || ':' || COALESCE(vip_expires_at::text, '-'), ',' ORDER BY id), ''))
+          FROM public.profiles),
+       true);
 
 DO $$
 DECLARE
@@ -318,20 +319,11 @@ BEGIN
     END IF;
 END $$;
 
--- Hardening: the database itself refuses an active promo code whose reward
--- is VIP time, so no admin screen, script or later migration can bring one
--- back (the app refuses VIP reward types too: VIP_PROMO_REWARD_TYPES in
--- src/lib/promo/promoRedemption.js; the law test pins both lists equal).
-ALTER TABLE public.promo_codes
-    ADD CONSTRAINT promo_codes_never_an_active_vip_reward
-    CHECK (NOT (is_active AND reward_type IN ('vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip')));
-
 DO $$
 DECLARE
     v_def     text;
     v_n       integer;
-    v_before  record;
-    v_after   record;
+    v_digest  text;
 BEGIN
     SELECT pg_get_functiondef(p.oid) INTO v_def
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -351,23 +343,12 @@ BEGIN
     IF v_n <> 0 THEN
         RAISE EXCEPTION 'post-apply failed: % active promo codes still grant VIP', v_n;
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint
-                    WHERE conrelid = 'public.promo_codes'::regclass
-                      AND conname = 'promo_codes_never_an_active_vip_reward'
-                      AND convalidated) THEN
-        RAISE EXCEPTION 'post-apply failed: promo_codes_never_an_active_vip_reward is missing or not validated';
-    END IF;
 
-    SELECT * INTO v_before FROM _vip_fingerprint_before;
-    SELECT count(*) FILTER (WHERE COALESCE(is_vip, false)) AS vip_rows,
-           count(*) FILTER (WHERE vip_expires_at IS NOT NULL) AS dated_rows,
-           COALESCE(sum(extract(epoch FROM vip_expires_at))::numeric, 0) AS expiry_sum,
-           md5(COALESCE(string_agg(id::text || ':' || COALESCE(is_vip::text, '-') || ':' ||
-               COALESCE(vip_tier, '-') || ':' || COALESCE(vip_expires_at::text, '-'), ',' ORDER BY id), '')) AS digest
-      INTO v_after FROM public.profiles;
-    IF v_after.digest IS DISTINCT FROM v_before.digest THEN
-        RAISE EXCEPTION 'post-apply failed: a profile''s VIP changed inside this migration (% -> % VIP rows)',
-            v_before.vip_rows, v_after.vip_rows;
+    SELECT md5(COALESCE(string_agg(id::text || ':' || COALESCE(is_vip::text, '-') || ':' ||
+               COALESCE(vip_tier, '-') || ':' || COALESCE(vip_expires_at::text, '-'), ',' ORDER BY id), ''))
+      INTO v_digest FROM public.profiles;
+    IF v_digest IS DISTINCT FROM current_setting('vip_only_bought.fingerprint_before') THEN
+        RAISE EXCEPTION 'post-apply failed: a profile''s VIP changed inside this migration';
     END IF;
 END $$;
 

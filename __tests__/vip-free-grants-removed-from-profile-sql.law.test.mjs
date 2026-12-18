@@ -39,7 +39,8 @@ test('law: migration 20261218045322 removes the free 30-day VIP from profile cre
 
 test('law: the database refuses an active VIP promo code, with the same reward types the app refuses', async () => {
     const dir = 'supabase/migrations';
-    const file = fs.readdirSync(path.join(ROOT, dir)).find((f) => f.startsWith('20261218045322_'));
+    const file = fs.readdirSync(path.join(ROOT, dir)).find((f) => f.startsWith('20261218141800_'));
+    assert.ok(file, 'promo_codes_never_an_active_vip_reward must ship as a migration');
     const sql = read(`${dir}/${file}`);
     const m = sql.match(/ADD CONSTRAINT promo_codes_never_an_active_vip_reward\s+CHECK \(NOT \(is_active AND reward_type IN \(([^)]*)\)\)\)/);
     assert.ok(m, 'promo_codes must carry CHECK promo_codes_never_an_active_vip_reward');
@@ -47,4 +48,19 @@ test('law: the database refuses an active VIP promo code, with the same reward t
     const { VIP_PROMO_REWARD_TYPES } = await import('../src/lib/promo/promoRedemption.js');
     assert.deepEqual(dbTypes, [...VIP_PROMO_REWARD_TYPES].sort(),
         'the database constraint and VIP_PROMO_REWARD_TYPES must list the same VIP reward types; change both together');
+});
+
+// Why the CHECK is its own file: on 2026-12-18 14:13 UTC production refused the
+// combined migration ("live-table DDL refused: ALTER TABLE names public.profiles,
+// public.wallets"), because smarter_private.fn_ca_live_tables_refuse_manual_ddl
+// refuses table DDL in any message that names a live table, and the function
+// bodies name them. Nothing was applied. Both files must pass that guard.
+test('law: both VIP-only-bought migrations pass the live-table DDL guard', async () => {
+    const { liveNames } = await import('./home-game-migrations-pass-the-live-table-guard.law.test.mjs');
+    const dir = 'supabase/migrations';
+    for (const prefix of ['20261218045322_', '20261218141800_']) {
+        const file = fs.readdirSync(path.join(ROOT, dir)).find((f) => f.startsWith(prefix));
+        const r = liveNames(read(`${dir}/${file}`));
+        assert.ok(!(r.guarded && r.named.length), `${file} carries table DDL and names live tables (${r.named.join(', ')}); production refuses it`);
+    }
 });
