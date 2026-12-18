@@ -1,0 +1,150 @@
+name: VIP Menu Nightly Live Check
+
+# Once a day, opens BOTH hamburger menus on https://smarter.poker (World Hub at
+# /hub and Poker Arena at /hub/club-arena/) at 375px as a signed-in NON-member,
+# and checks the Sign Up For VIP row: that it is the top row, that its words
+# match what the server says this account should be offered
+# (menuOffer on /api/store/vip-membership-status), and that a tap lands where
+# the contract says (scripts/qualification/vipMenuLive.mjs). For the $1 offer
+# it also proves the purchase page starts checkout, then aborts that request
+# in the browser, so nothing is ever charged.
+#
+# Why it exists (Dan, 2026-12-17, "BUILD ALL OF THESE", item "a live check that
+# keeps running"): the row shipped after one hand check of the code. Nobody
+# could see it as a non-member, because no non-member account was safe to use.
+#
+# It plays only as the isolated fixture (scripts/ci/vip-menu-qa-identity.mjs):
+# vip-menu@probe.smarter.poker, marked in app_metadata, an ordinary non-admin
+# player, not a horse, never VIP, never paid, never funded. It has no password.
+# The mint step alone holds the service credential and signs it in
+# password-less; the proof step holds the publishable key and that session.
+#
+# The time, 14:23 UTC (08:23 Central standard, 09:23 daylight), sits outside
+# the 23:45-04:15 Central release schema freeze, the 4-6 AM Central
+# games-closed window, the :50-:03 UTC hourly break and the 07:00 and 10:00
+# Central engine cutovers, and away from the Academy (09:17 UTC) and Trivia PvP
+# (13:17 UTC) checks.
+#
+# A failure opens (or updates) one GitHub issue labelled vip-menu-nightly,
+# naming the outcome; the next passing run closes it. It never deploys,
+# retries, repairs or certifies a release.
+#
+# Why GitHub Actions and not Open Claw (CLAUDE.md 11.4): it drives a real
+# browser with Playwright against production and files GitHub issues, which is
+# CI-side work with no application logic, like the Academy and Trivia checks.
+#
+# identity_setup (manual only): creates the marked fixture without a password
+# if absent. It never credits, funds or subscribes anything. A scheduled run
+# never sets up or changes anything.
+
+on:
+  schedule:
+    - cron: '23 14 * * *'   # 08:23 Central standard time
+  workflow_dispatch:
+    inputs:
+      identity_setup:
+        description: Create the isolated non-member fixture (if absent) before the proof
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vip-menu-nightly-live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Check The Sign Up For VIP Row As An Isolated Non-Member
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Require main
+        run: test "$GITHUB_REF" = refs/heads/main
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Set up the isolated fixture (manual only)
+        if: github.event_name == 'workflow_dispatch' && inputs.identity_setup
+        env:
+          VIP_MENU_QA_SETUP: '1'
+          VIP_MENU_REPORT: ${{ runner.temp }}/vip-menu-nightly/vip-menu-live.json
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/vip-menu-qa-identity.mjs setup
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Mint a session for the isolated fixture
+        env:
+          VIP_MENU_REPORT: ${{ runner.temp }}/vip-menu-nightly/vip-menu-live.json
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/vip-menu-qa-identity.mjs mint-session "$RUNNER_TEMP/vip-menu-session.json"
+
+      - name: Check both menus on production
+        timeout-minutes: 12
+        env:
+          VIP_MENU_EVIDENCE_DIR: ${{ runner.temp }}/vip-menu-nightly
+          VIP_MENU_REPORT: ${{ runner.temp }}/vip-menu-nightly/vip-menu-live.json
+          VIP_MENU_SESSION_FILE: ${{ runner.temp }}/vip-menu-session.json
+          NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/qualification/vipMenuLive.mjs
+
+      - name: Keep the evidence, never sessions
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vip-menu-nightly-${{ github.run_id }}
+          path: ${{ runner.temp }}/vip-menu-nightly
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Raise or update the VIP menu alert
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT: ${{ runner.temp }}/vip-menu-nightly/vip-menu-live.json
+        run: |
+          gh label create vip-menu-nightly --color B60205 --description "Sign Up For VIP nightly live check is failing" 2>/dev/null || true
+          outcome="could-not-tell"
+          reason="The check stopped before it wrote a report (a setup or install step failed). This is not a pass."
+          if [ -s "$REPORT" ]; then
+            outcome=$(node -e 'const r=require(process.argv[1]);console.log(r.outcome||"could-not-tell")' "$REPORT")
+            reason=$(node -e 'const r=require(process.argv[1]);console.log(r.error||"no error recorded")' "$REPORT")
+          fi
+          title="Sign Up For VIP Nightly Check Is Failing: $outcome"
+          printf '## Sign Up For VIP Nightly Live Check Failed\n\nOutcome: **%s**\n\n%s\n\nIf the run names fixture-missing, dispatch this workflow with identity_setup.\n\nRun: %s\n' "$outcome" "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label vip-menu-nightly --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+            gh issue comment "$open" --body "Still failing ($outcome). Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --label vip-menu-nightly --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the VIP menu alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label vip-menu-nightly --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The Sign Up For VIP live check passes again: $RUN_URL"
+          done
