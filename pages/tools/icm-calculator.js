@@ -23,7 +23,8 @@ export async function getServerSideProps({ req, res, query }) {
         const { renderIcmCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
         const mdContent = renderIcmCalculatorMarkdown({
             stacks: query?.stacks || '',
-            payouts: query?.payouts || '',
+            payouts: query?.payouts || query?.prizes || '',
+            prizePool: query?.prizePool,
         });
         res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
         res.setHeader('Vary', 'Accept');

@@ -243,7 +243,7 @@ const TOOL_ITEMS = [
     {
         title: 'US Poker Tax, Form W-2G & Session Deduction Calculator',
         link: `${SITE_URL}/tools/poker-tax-calculator`,
-        description: 'Estimate IRS Form W-2G Tournament Thresholds ($5,000) And Recreational Vs Professional Session Tax Deductions.',
+        description: 'Estimate Tax Year 2026 Federal Poker Tax With The 90% Loss Deduction Rule, Form W-2G Tournament Reporting Checks, And Recreational Vs Professional Session Tax Deductions.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -444,9 +444,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+        title: 'Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
         link: `${SITE_URL}/tools/heads-up-push-fold-calculator`,
-        description: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+        description: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind Push And Big Blind Call Nash Equilibrium Charts.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -460,7 +460,7 @@ const TOOL_ITEMS = [
     {
         title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
         link: `${SITE_URL}/tools/shot-taking-calculator`,
-        description: 'Build A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+        description: 'Build A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Stick Probability.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -472,9 +472,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+        title: 'Home Game Tournament Director: Blind Clock, Prize Pool & Payouts',
         link: `${SITE_URL}/tools/home-game-director`,
-        description: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+        description: 'Run A Home Poker Tournament With A Full-Screen Blind Clock, A Rebuy And Add-On Prize Pool Counter, A Table Average M-Ratio Monitor And A Payout Splitter.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },

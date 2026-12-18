@@ -8,7 +8,7 @@
  *   - ICM pressure factor (how much ICM matters at this stack depth)
  *   - Risk premium calculation (how much less you should gamble)
  *   - Bubble factor computation
- *   - Nash push/fold ranges adjusted for ICM
+ *   - Rule-of-thumb push/fold ranges tightened by an ICM pressure score
  *   - cEV vs $EV comparison
  *
  * Engine #22 — Pure local computation, no API calls.
@@ -16,6 +16,30 @@
  */
 
 // ●● Malmuth-Harville ICM Model ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
+
+/** Most active players the exact bitmask enumeration handles. */
+export const ICM_EXACT_MAX_PLAYERS = 12;
+/** Trials the seeded sampler runs above ICM_EXACT_MAX_PLAYERS (an estimate, not exact). */
+export const ICM_MONTE_CARLO_TRIALS = 4000;
+
+/**
+ * Says how calculateICM will answer for these stacks, so a caller can label a
+ * sampled result as an estimate instead of presenting it as exact ICM.
+ * Equal stacks above the exact limit are solved by symmetry, which is exact.
+ *
+ * @param {number[]} stacks
+ * @returns {{ method: 'exact' | 'monte_carlo_estimate', trials: number | null, activePlayers: number }}
+ */
+export function describeICMMethod(stacks) {
+    const active = (Array.isArray(stacks) ? stacks : [])
+        .map(Number)
+        .filter((s) => Number.isFinite(s) && s > 0);
+    const allEqual = active.every((s) => Math.abs(s - active[0]) <= 1e-9);
+    if (active.length <= ICM_EXACT_MAX_PLAYERS || allEqual) {
+        return { method: 'exact', trials: null, activePlayers: active.length };
+    }
+    return { method: 'monte_carlo_estimate', trials: ICM_MONTE_CARLO_TRIALS, activePlayers: active.length };
+}
 
 /**
  * Deterministic 32-bit seeded PRNG (Mulberry32) for Monte-Carlo Malmuth-Harville
@@ -94,7 +118,7 @@ function calculateICMExactBitmaskDP(activeStacks, activeIndices, payouts, equiti
  *   If E_i ~ Exp(stack_i) independently, sorting by ascending E_i draws from
  *   the exact Malmuth-Harville finish-order distribution in O(k * paidSpots).
  */
-function calculateICMMonteCarlo(activeStacks, activeIndices, payouts, equities, trials = 4000) {
+function calculateICMMonteCarlo(activeStacks, activeIndices, payouts, equities, trials = ICM_MONTE_CARLO_TRIALS) {
     const k = activeStacks.length;
     const paidSpots = Math.min(payouts.length, k);
 
@@ -181,7 +205,7 @@ export function calculateICM(stacks, payouts) {
     }
     if (totalChips <= 0 || activeStacks.length === 0) return equities;
 
-    if (activeStacks.length <= 12) {
+    if (activeStacks.length <= ICM_EXACT_MAX_PLAYERS) {
         calculateICMExactBitmaskDP(activeStacks, activeIndices, payouts, equities);
     } else {
         calculateICMMonteCarlo(activeStacks, activeIndices, payouts, equities);
@@ -267,17 +291,25 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
         bustStacks[heroIdx] = Math.max(0, heroStack - transfer);
         bustStacks[loserIdx] = allStacks[loserIdx] + transfer;
     }
-    const bustEquity = heroIdx >= 0 && bustStacks[heroIdx] > 0 ? calculateICM(bustStacks, payouts)[heroIdx] : 0;
+    // A player who busts still collects the prize for the place they finish in:
+    // with k players holding chips, the next one out takes place k (payouts[k - 1]).
+    // Until 2026-12-17 a bust was valued at 0, which overstated the loss whenever
+    // every remaining player was already in the money.
+    const activeCount = allStacks.filter((s) => Number(s) > 0).length;
+    const bustPlacePrize = Number(payouts[activeCount - 1]) || 0;
+    const bustEquity = heroIdx >= 0 && bustStacks[heroIdx] > 0 ? calculateICM(bustStacks, payouts)[heroIdx] : bustPlacePrize;
     const gain = heroDoubledEq - heroCurrentEq;
     const loss = Math.max(0, heroCurrentEq - bustEquity);
 
     // Bubble factor: ratio of what we lose vs what we gain in an all-in
     const bubbleFactor = loss > 0 && gain > 0 ? loss / gain : 1.0;
 
-    // Risk premium: how much extra equity we need to call
-    const riskPremium = Math.max(0, (bubbleFactor - 1) / bubbleFactor);
+    // Risk premium: required equity BF / (BF + 1) minus the 50% a chip-EV coin flip needs
+    const riskPremium = Math.max(0, bubbleFactor / (bubbleFactor + 1) - 0.5);
 
-    // Overall pressure (0 = chip EV, 1 = extreme ICM)
+    // Overall pressure (0 = chip EV, 1 = extreme ICM). This 0-1 score is a
+    // hand-set rule of thumb from bubble distance and stack size, not an ICM
+    // output; the bubble factor and risk premium above are the computed figures.
     let pressure = 0;
     if (onBubble) pressure = 0.85;
     else if (nearBubble) pressure = 0.6;
@@ -303,7 +335,7 @@ export function calculateICMPressure(heroStack, allStacks, payouts, playersLeft)
 // ●● Push/Fold Ranges with ICM ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●
 
 /**
- * Standard push/fold hand values (approximate Nash equilibrium).
+ * Push/fold hand strength ordering (a hand-set ranking used for rule-of-thumb ranges).
  * Higher = stronger hand. Range from 0 (weakest) to 100 (strongest).
  */
 const PUSH_FOLD_VALUES = {
@@ -334,7 +366,7 @@ const PUSH_FOLD_VALUES = {
  * @returns {{ range: Object<string, boolean>, handCount: number, percentage: number }}
  */
 export function getICMPushRange(stackBB, icmPressure = 0) {
-    // Base push threshold based on stack size (Nash equilibrium)
+    // Base push threshold based on stack size (hand-set rule of thumb, not a solved Nash range)
     let threshold;
     if (stackBB <= 5) threshold = 30; // Push very wide with <5BB
     else if (stackBB <= 8) threshold = 45;

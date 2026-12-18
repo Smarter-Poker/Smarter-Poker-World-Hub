@@ -22,65 +22,33 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  THREE_BET_DEFAULTS,
+  THREE_BET_MODEL_LINE,
+  normalizePosition,
+  solveThreeBetSpot,
+  threeBetBenchmarkRows,
+  toNumber,
+} from '../../src/lib/poker/tools/3bet-calculator.mjs';
 
-const THREE_BET_BENCHMARK_TABLE = [
-  {
-    scenario: 'In-Position (IP) 3-Bet Vs 2.5 BB Open (100 BB)',
-    sizingRule: '3.0x Open Size (7.5 BB)',
-    potOddsOffered: '29.4% Equity Required',
-    villainMdf: '40.0% Continue (Call + 4-Bet)',
-    optimal4BetSize: '2.3x - 2.5x OOP 4-Bet (17.5 - 19.0 BB)',
-    valueToBluffRatio: '1 : 1.0 Polarized Or Merged Linear IP',
-  },
-  {
-    scenario: 'Out-Of-Position (OOP) SB/BB 3-Bet Vs 2.5 BB Open',
-    sizingRule: '4.0x Open Size (10.0 BB)',
-    potOddsOffered: '33.3% Equity Required',
-    villainMdf: '33.3% Continue',
-    optimal4BetSize: '2.1x - 2.2x IP 4-Bet (21.0 - 22.0 BB)',
-    valueToBluffRatio: '1.2 : 1 Value-Heavy Linear Or High-Card Blockers',
-  },
-  {
-    scenario: 'IP Squeeze Vs 2.5 BB Open + 1 Cold-Caller',
-    sizingRule: '4.0x Open (3.0x + 1.0x Caller = 10.0 BB)',
-    potOddsOffered: '31.9% Equity Required',
-    villainMdf: '36.4% Combined Continue',
-    optimal4BetSize: '2.3x OOP 4-Bet (23.0 BB)',
-    valueToBluffRatio: '1.3 : 1 Value-Weighted Due To Multiway Callers',
-  },
-  {
-    scenario: 'OOP Squeeze From Blinds Vs 2.5 BB Open + 1 Caller',
-    sizingRule: '5.0x Open (4.0x + 1.0x Caller = 12.5 BB)',
-    potOddsOffered: '35.7% Equity Required',
-    villainMdf: '31.0% Combined Continue',
-    optimal4BetSize: '2.15x IP 4-Bet (27.0 BB)',
-    valueToBluffRatio: '1.5 : 1 Value-Weighted High-Card Broadway Blockers',
-  },
-  {
-    scenario: 'Live Cash Game IP 3-Bet Vs 4.0 BB Open + 2 Callers',
-    sizingRule: '5.0x Open (3.0x + 2.0x Callers = 20.0 BB)',
-    potOddsOffered: '32.3% Equity Required',
-    villainMdf: '35.0% Continue',
-    optimal4BetSize: 'All-In Jam At 100 BB Or 45 BB Deepstack',
-    valueToBluffRatio: '2.0 : 1 Heavily Value-Driven Against Loose Live Pools',
-  },
-];
+// Generated from the shared module. Only the scenario inputs are written down.
+const THREE_BET_BENCHMARK_TABLE = threeBetBenchmarkRows();
 
 const THREE_BET_CALCULATOR_FAQS = [
   {
-    question: 'What Is The Standard GTO 3-Bet Size In Position Vs Out Of Position?',
+    question: 'What Is The Standard 3-Bet Size In Position Vs Out Of Position?',
     answer:
-      'At 100 Big Blinds Effective Depth, Solver-Approved GTO 3-Bet Sizing Is 3.0x The Open Size When In Position (For Example, 7.5 BB Against A 2.5 BB Open) And 4.0x The Open Size When Out Of Position In The Blinds (10.0 BB Against A 2.5 BB Open).',
+      'At 100 Big Blinds Effective Depth, The Standard Sizing Rule Is 3.0x The Open Size When In Position (For Example, 7.5 BB Against A 2.5 BB Open) And 4.0x The Open Size When Out Of Position In The Blinds (10.0 BB Against A 2.5 BB Open). This Is A Widely Used Convention, Not Solver Output.',
   },
   {
     question: 'How Much Should You Add To A 3-Bet Squeeze For Each Caller?',
     answer:
-      'Add 1.0x The Original Open Raise Size For Every Cold-Caller In Between, Plus An Extra 0.5x When Out Of Position Or Deeper Than 140 Big Blinds. Against A 2.5 BB Open And 1 Caller, Squeeze To 10.0 BB In Position (4x) Or 12.5 BB From The Blinds (5x).',
+      'Under The Standard Sizing Rule, Add 1.0x The Original Open Raise Size For Every Cold-Caller In Between, Plus An Extra 0.5x At 140 Big Blinds Or Deeper. Against A 2.5 BB Open And 1 Caller, Squeeze To 10.0 BB In Position (4x) Or 12.5 BB From The Blinds (5x).',
   },
   {
-    question: 'What Is The Optimal 4-Bet Size In 100BB No-Limit Hold\'em?',
+    question: 'What Is The Standard 4-Bet Size In 100BB No-Limit Hold\'em?',
     answer:
-      'When In Position Facing An Out-Of-Position 3-Bet, Optimal 4-Bet Sizing Is 2.1x To 2.2x The 3-Bet Size. When Out Of Position Facing An In-Position 3-Bet, Size Up To 2.4x To 2.5x The 3-Bet Size, Or Commit All-In Whenever A 4-Bet Exceeds 35% Of Your Effective Stack.',
+      'This Calculator Uses A Standard Sizing Rule: 2.15x The 3-Bet Size When In Position Facing An Out-Of-Position 3-Bet, 2.45x When Out Of Position Facing An In-Position 3-Bet, And All-In Whenever That 4-Bet Would Reach 36% Of The Effective Stack. It Is A Convention, Not Solver Output.',
   },
 ];
 
@@ -130,66 +98,38 @@ export default function ThreeBetCalculatorPage({
   useSolvedSpotUrlSync(
     { open: openSizeBb, callers: callersBetween, stack: effectiveStackBb, pos: position },
     {
-      open: (v) => setOpenSizeBb(Math.max(2.0, Math.min(15.0, Number(v) || 2.5))),
-      callers: (v) => setCallersBetween(Math.max(0, Math.min(7, Math.round(Number(v) || 0)))),
-      stack: (v) => setEffectiveStackBb(Math.max(15, Math.min(500, Number(v) || 100))),
-      pos: (v) => setPosition(String(v).toUpperCase() === 'OOP' ? 'OOP' : 'IP'),
+      open: (v) => setOpenSizeBb(Math.max(2.0, Math.min(15.0, toNumber(v, THREE_BET_DEFAULTS.open)))),
+      callers: (v) => setCallersBetween(Math.max(0, Math.min(7, Math.round(toNumber(v, THREE_BET_DEFAULTS.callers))))),
+      stack: (v) => setEffectiveStackBb(Math.max(15, Math.min(500, toNumber(v, THREE_BET_DEFAULTS.stack)))),
+      pos: (v) => setPosition(normalizePosition(v)),
     }
   );
 
   const metrics = useMemo(() => {
-    const safeOpen = Math.max(2.0, Math.min(15.0, Number(openSizeBb) || 2.5));
-    const safeCallers = Math.max(0, Math.min(7, Math.round(Number(callersBetween) || 0)));
-    const safeStack = Math.max(15, Math.min(500, Number(effectiveStackBb) || 100));
-    const isIp = position === 'IP';
-
-    // Deepstack multiplier adjustment (>130 BB adds +0.5x to deny implied odds)
-    const deepBonusMultiplier = safeStack >= 140 ? 0.5 : 0;
-    const baseMultiplier = (isIp ? 3.0 : 4.0) + safeCallers * 1.0 + deepBonusMultiplier;
-    const rawThreeBetBb = safeOpen * baseMultiplier;
-    const recommendedThreeBetBb = Math.min(safeStack, Math.round(rawThreeBetBb * 2) / 2);
-
-    // Dead money in pot before Hero 3-bets: 1.5 BB blinds + Open + Callers * Open
-    const blindsDeadBb = 1.5;
-    const potBeforeThreeBet = blindsDeadBb + safeOpen * (1 + safeCallers);
-    const callNeededByOpener = Math.max(0, recommendedThreeBetBb - safeOpen);
-    const potAfterOpenerCalls = potBeforeThreeBet + recommendedThreeBetBb + callNeededByOpener - safeOpen;
-    const potOddsOfferedPct = (callNeededByOpener / Math.max(1, potAfterOpenerCalls)) * 100;
-
-    // Villain Minimum Defense Frequency (1 - Risk / (Risk + Reward))
-    // Hero risks recommendedThreeBetBb to win potBeforeThreeBet
-    const heroRiskBb = recommendedThreeBetBb;
-    const villainFoldEquityBreakEvenPct = (heroRiskBb / (heroRiskBb + potBeforeThreeBet)) * 100;
-    const villainMdfPct = 100 - villainFoldEquityBreakEvenPct;
-
-    // Villain's Optimal 4-Bet Size (Villain is OOP when Hero is IP, and IP when Hero is OOP)
-    const villainIsIp = !isIp;
-    const fourBetMultiplier = villainIsIp ? 2.15 : 2.45;
-    const rawFourBetBb = recommendedThreeBetBb * fourBetMultiplier;
-    const optimalFourBetBb =
-      rawFourBetBb >= safeStack * 0.36
-        ? safeStack
-        : Math.round(rawFourBetBb * 2) / 2;
-
-    const flopPotIfCalled = recommendedThreeBetBb * 2 + blindsDeadBb + safeCallers * safeOpen;
-    const flopSprIfCalled = Math.max(0, (safeStack - recommendedThreeBetBb) / Math.max(1, flopPotIfCalled));
+    const spot = solveThreeBetSpot({
+      open: openSizeBb,
+      callers: callersBetween,
+      stack: effectiveStackBb,
+      pos: position,
+    });
 
     return {
-      safeOpen: safeOpen.toFixed(1),
-      safeCallers,
-      safeStack: safeStack.toFixed(0),
-      isIp,
-      baseMultiplier: baseMultiplier.toFixed(1),
-      recommendedThreeBetBb: recommendedThreeBetBb.toFixed(1),
-      callNeededByOpener: callNeededByOpener.toFixed(1),
-      potOddsOfferedPct: potOddsOfferedPct.toFixed(1),
-      villainFoldEquityBreakEvenPct: villainFoldEquityBreakEvenPct.toFixed(1),
-      villainMdfPct: villainMdfPct.toFixed(1),
-      optimalFourBetBb: optimalFourBetBb.toFixed(1),
-      isFourBetAllIn: optimalFourBetBb >= safeStack,
-      flopPotIfCalled: flopPotIfCalled.toFixed(1),
-      flopSprIfCalled: flopSprIfCalled.toFixed(2),
-      valueToBluffRatio: isIp ? '1.0 Value : 1.0 Bluff (50% Value)' : '1.3 Value : 1.0 Bluff (56.5% Value)',
+      safeOpen: spot.open.toFixed(1),
+      safeCallers: spot.callers,
+      safeStack: spot.stack.toFixed(0),
+      isIp: spot.isIp,
+      baseMultiplier: spot.ruleMultiplier.toFixed(1),
+      recommendedThreeBetBb: spot.threeBetBb.toFixed(1),
+      callNeededByOpener: spot.callNeededByOpener.toFixed(1),
+      potAfterOpenerCalls: spot.potAfterOpenerCalls.toFixed(1),
+      potOddsOfferedPct: spot.potOddsOfferedPct.toFixed(1),
+      villainFoldEquityBreakEvenPct: spot.breakEvenFoldEquityPct.toFixed(1),
+      villainMdfPct: spot.villainMdfPct.toFixed(1),
+      optimalFourBetBb: spot.fourBetBb.toFixed(1),
+      isFourBetAllIn: spot.isFourBetAllIn,
+      flopPotIfCalled: spot.flopPotIfCalled.toFixed(1),
+      flopSprIfCalled: spot.flopSprIfCalled.toFixed(2),
+      valueToBluffRatio: spot.valueToBluffGuideline,
     };
   }, [openSizeBb, callersBetween, effectiveStackBb, position]);
 
@@ -197,7 +137,7 @@ export default function ThreeBetCalculatorPage({
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
   const pageTitle = 'GTO 3-Bet, 4-Bet, Squeeze & MDF Sizing Calculator';
   const pageDesc =
-    'Calculate Optimal In-Position (IP) And Out-Of-Position (OOP) 3-Bet, Multiway Squeeze, And 4-Bet Sizes In Big Blinds With Minimum Defense Frequency (MDF) And Resulting Flop SPR.';
+    'Calculate Standard In-Position (IP) And Out-Of-Position (OOP) 3-Bet, Multiway Squeeze, And 4-Bet Sizes In Big Blinds With Minimum Defense Frequency (MDF) And Resulting Flop SPR.';
 
   const schema = useMemo(() => {
     return hubProductSchema({
@@ -213,7 +153,7 @@ export default function ThreeBetCalculatorPage({
       ],
       faqs: THREE_BET_CALCULATOR_FAQS,
       howTo: {
-        name: 'How To Calculate Optimal 3-Bet, Squeeze, And 4-Bet Sizes',
+        name: 'How To Calculate Standard 3-Bet, Squeeze, And 4-Bet Sizes',
         description: pageDesc,
         steps: [
           {
@@ -225,8 +165,8 @@ export default function ThreeBetCalculatorPage({
             text: 'Specify Whether You Will Act Last Postflop (IP) Or First From The Blinds (OOP).',
           },
           {
-            name: 'Read Recommended 3-Bet, Villain MDF, And 4-Bet Counter-Size',
-            text: 'Apply The Computed 3-Bet Size, Resulting Flop SPR, And Balanced Value-To-Bluff Ratio.',
+            name: 'Read The Standard Rule 3-Bet, Villain MDF, And 4-Bet Counter-Size',
+            text: 'Apply The Standard Rule 3-Bet Size, The Computed MDF And Flop SPR, And The Value-To-Bluff Guideline.',
           },
         ],
       },
@@ -256,13 +196,13 @@ export default function ThreeBetCalculatorPage({
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> At 100BB Stack Depth, Optimal GTO 3-Bet Sizing Is <strong>3.0x The Open Size In Position (IP)</strong> And <strong>4.0x The Open Size Out Of Position (OOP)</strong>, Adding <strong>+1.0x Per Cold-Caller</strong> For Multiway Squeezes. When Facing A 3-Bet, Optimal 4-Bet Sizing Is <strong>2.15x In Position</strong> And <strong>2.45x Out Of Position</strong>.
+          <strong>Direct Answer:</strong> At 100BB Stack Depth, The Standard 3-Bet Sizing Rule Is <strong>3.0x The Open Size In Position (IP)</strong> And <strong>4.0x The Open Size Out Of Position (OOP)</strong>, Adding <strong>+1.0x Per Cold-Caller</strong> For Multiway Squeezes. When Facing A 3-Bet, The Standard 4-Bet Rule Is <strong>2.15x In Position</strong> And <strong>2.45x Out Of Position</strong>. These Sizes Are A Convention; The Fold Equity, MDF, Pot Odds And SPR Shown For Them Are Exact Arithmetic.
         </p>
 
         <CalculatorShareAndPresets
           toolTitle="GTO 3-Bet, 4-Bet & Squeeze Sizing Calculator"
           toolPath={canonicalPath}
-          summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Recommended 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Optimal 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
+          summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Standard Rule 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Standard Rule 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
           presets={THREE_BET_PRESETS}
           onSelectPreset={handleSelectPreset}
           activePresetId={activePresetId}
@@ -280,7 +220,7 @@ export default function ThreeBetCalculatorPage({
           }}
         >
           <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
-            Interactive 3-Bet, Squeeze &amp; 4-Bet Sizing Solver
+            Interactive 3-Bet, Squeeze &amp; 4-Bet Sizing Calculator
           </h2>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 22 }}>
@@ -388,7 +328,7 @@ export default function ThreeBetCalculatorPage({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Optimal {metrics.safeCallers > 0 ? 'Squeeze' : '3-Bet'} Size ({metrics.baseMultiplier}x)
+                Standard Sizing Rule {metrics.safeCallers > 0 ? 'Squeeze' : '3-Bet'} ({metrics.baseMultiplier}x)
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
                 {metrics.recommendedThreeBetBb} BB
@@ -406,7 +346,7 @@ export default function ThreeBetCalculatorPage({
                 {metrics.potOddsOfferedPct}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Opener Calls {metrics.callNeededByOpener} BB More
+                Opener Calls {metrics.callNeededByOpener} BB Into A Final Pot Of {metrics.potAfterOpenerCalls} BB
               </div>
             </div>
 
@@ -424,16 +364,19 @@ export default function ThreeBetCalculatorPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Villain Optimal 4-Bet Size
+                Villain Standard Rule 4-Bet
               </div>
               <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
                 {metrics.optimalFourBetBb} BB
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.isFourBetAllIn ? 'All-In Commitment Threshold Reached' : metrics.valueToBluffRatio}
+                {metrics.isFourBetAllIn ? 'All-In: The Rule Size Reaches 36% Of The Stack' : `Guideline: ${metrics.valueToBluffRatio}`}
               </div>
             </div>
           </div>
+          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#94a3b8' }}>
+            {THREE_BET_MODEL_LINE}
+          </p>
         </section>
 
         <div style={{ marginBottom: 32 }}>
@@ -444,7 +387,7 @@ export default function ThreeBetCalculatorPage({
             title="Save This 3-Bet & Squeeze Sizing Spot Free"
             description="Sync 3-Bet Multipliers, Villain MDF Thresholds & Optimal 4-Bet Sizings Across Phone & Desktop."
             ctaLabel="Save 3-Bet Spot Free"
-            summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Recommended 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Optimal 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
+            summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Standard Rule 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Standard Rule 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
             redirectPath={canonicalPath}
           />
           <SmarterAccountUnlockGate
@@ -457,21 +400,21 @@ export default function ThreeBetCalculatorPage({
         {/* Reference Table */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            GTO 3-Bet, Squeeze &amp; 4-Bet Sizing Reference Matrix
+            3-Bet, Squeeze &amp; 4-Bet Sizing Reference Matrix
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Solver-Backed Preflop 3-Bet Multipliers, Pot Odds, Minimum Defense Frequencies, And 4-Bet Counters
+                Standard Sizing Rule Multipliers With Computed Pot Odds, Minimum Defense Frequencies, And 4-Bet Counters
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Preflop Configuration</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>GTO 3-Bet Rule</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Sizing Rule</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Pot Odds Offered</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Villain MDF</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Optimal 4-Bet Counter</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Value : Bluff Construction</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Rule 4-Bet Counter</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Value : Bluff Guideline</th>
                 </tr>
               </thead>
               <tbody>
@@ -481,8 +424,8 @@ export default function ThreeBetCalculatorPage({
                     <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.sizingRule}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.potOddsOffered}</td>
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.villainMdf}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.optimal4BetSize}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.valueToBluffRatio}</td>
+                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.fourBetCounter}</td>
+                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.valueToBluffGuideline}</td>
                   </tr>
                 ))}
               </tbody>
@@ -531,7 +474,7 @@ export default function ThreeBetCalculatorPage({
           title="GTO Preflop 3-Bet, Squeeze, 4-Bet & Minimum Defense Calculator"
           canonicalUrl={canonicalUrl}
           badgeType="gto"
-          badgeLabel="Preflop GTO Solver"
+          badgeLabel="Preflop Sizing Calculator"
           badgeValue="3-Bet, Squeeze & 4-Bet Sizing"
           summary="Interactive GTO Preflop 3-Bet, Multiway Squeeze, 4-Bet, And Minimum Defense Frequency (MDF) Calculator."
           slug="3bet-calculator"
@@ -558,8 +501,11 @@ export async function getServerSideProps({ req, res, query }) {
   if (isMarkdownRequested) {
     const { renderThreeBetCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
     const mdContent = renderThreeBetCalculatorMarkdown({
-      openSize: query?.openSize || query?.openSizeBb || 2.5,
-      threeBetSize: query?.threeBetSize || 8.0,
+      open: query?.open ?? query?.openSize ?? query?.openSizeBb,
+      callers: query?.callers,
+      pos: query?.pos ?? query?.position,
+      stack: query?.stack ?? query?.effectiveStackBb,
+      threeBetSize: query?.threeBetSize,
     });
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
@@ -571,10 +517,10 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialOpenSizeBb: Number(query?.openSize || query?.openSizeBb) || 2.5,
-      initialCallersBetween: query?.callers !== undefined ? Number(query.callers) : 0,
-      initialEffectiveStackBb: Number(query?.stack || query?.effectiveStackBb) || 100,
-      initialPosition: String(query?.position || 'IP').toUpperCase() === 'OOP' ? 'OOP' : 'IP',
+      initialOpenSizeBb: Math.max(2.0, Math.min(15.0, toNumber(query?.open ?? query?.openSize ?? query?.openSizeBb, THREE_BET_DEFAULTS.open))),
+      initialCallersBetween: Math.max(0, Math.min(7, Math.round(toNumber(query?.callers, THREE_BET_DEFAULTS.callers)))),
+      initialEffectiveStackBb: Math.max(15, Math.min(500, toNumber(query?.stack ?? query?.effectiveStackBb, THREE_BET_DEFAULTS.stack))),
+      initialPosition: normalizePosition(query?.pos ?? query?.position),
     },
   };
 }

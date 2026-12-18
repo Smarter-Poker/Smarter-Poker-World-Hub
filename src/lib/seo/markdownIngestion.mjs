@@ -83,6 +83,56 @@ import {
   currentStateRoomLabel,
   currentFloorByGameSlug,
 } from '../venueClaims.mjs';
+// calculator-audit B2
+import { BOUNTY_MODEL_LINE, bountyReferenceRows, solveBountySpot, toNumber as bountyToNumber } from '../poker/tools/bounty-calculator.mjs';
+import { THREE_BET_MODEL_LINE, THREE_BET_RULE_TEXT, solveThreeBetSpot, threeBetBenchmarkRows } from '../poker/tools/3bet-calculator.mjs';
+import { ISO_MODEL_LINE, ISO_RULE_TEXT, isoMarkdownTableLines, isoSizing } from '../poker/tools/iso-calculator.mjs';
+
+// calculator-audit A1
+import { PAYOUT_CURVE_NAME, PAYOUT_MODEL_LINE, buildPayoutStructure, formatPayoutBubbleFactor, formatPayoutDollars } from '../poker/tools/payout-calculator.mjs';
+import { LATE_REG_MODEL_LINE, LATE_REG_PROJECTION_LINE, formatLateRegDollars, formatSignedPct, lateRegReferenceLadder, lateRegSummarySentence, solveLateRegSpot } from '../poker/tools/late-reg-calculator.mjs';
+
+// calculator-audit D2
+import { RAKE_MODEL_LINE, RAKE_NOT_MODELLED_LINE, RAKE_REFERENCE_CAPTION, formatRakeDollars, formatRakeNumber, rakeReferenceRows, rakeShareBasisLabel, solveRakeSpot } from '../poker/tools/rake-calculator.mjs';
+import { STRADDLE_MODEL_LINE, STRADDLE_NOT_MODELLED_LINE, STRADDLE_REFERENCE_CAPTION, formatRatio as formatStraddleRatio, formatStraddleNumber, solveStraddleSpot, stealLineLabel, straddleReferenceRows } from '../poker/tools/straddle-calculator.mjs';
+
+// calculator-audit E1
+import { BANKROLL_MODEL_NOTE, bankrollBenchmarkMarkdownTable, solveBankroll } from '../poker/tools/bankroll-calculator.mjs';
+import { VARIANCE_DROP_NOTE, VARIANCE_MODEL_NOTE, solveVariance, varianceBenchmarkMarkdownTable } from '../poker/tools/variance-calculator.mjs';
+import { ANNUAL_PACE_HOURS, POKER_WINRATE_MODEL_NOTE, solvePokerWinrate, stakesBenchmarkMarkdownTable } from '../poker/tools/poker-winrate-calculator.mjs';
+import { MARKDOWN_TABLE_PACKAGE, STAKING_MODEL_NOTE, breakevenRoiPct, stakingMarkdownTable } from '../poker/tools/staking-calculator.mjs';
+
+// calculator-audit F1
+import { SESSION_DEFAULTS, SESSION_STOP_LOSS_RULE, SESSION_BANKROLL_RULE, SESSION_METHOD_LINE, sessionPlan, sessionBenchmarkRows, bigBlindFromStake } from '../poker/tools/session-planner.mjs';
+
+// calculator-audit F2
+import { HOME_GAME_DIRECTOR_MODEL_LINE, HOME_GAME_PAYOUT_RULES, computeHomeGameDirector, formatDirectorDollars } from '../poker/tools/home-game-director.mjs';
+import { CHIP_KIT_PRESET_IDS, CHIP_KIT_PRESETS, HAND_CLASS_KEYS, HOME_GAME_KIT_DEFAULTS, HOME_GAME_KIT_MODEL_LINE, chipTubeFormula, computeHomeGameKit, handClassCounts, handClassOdds, homeGameKitSummary } from '../poker/tools/home-game-kit.mjs';
+
+// calculator-audit A2
+import { ICM_METHOD_LINE, parseIcmQuery, solveIcm } from '../poker/tools/icm-calculator.mjs';
+import { CHOP_METHOD_LINE, SAVE_DEAL_DEFINITION, parseChopQuery, solveChop } from '../poker/tools/chop-calculator.mjs';
+import { M_RATIO_METHOD_LINE, solveMRatio, zoneReferenceRows } from '../poker/tools/m-ratio-calculator.mjs';
+import { BLIND_STRUCTURE_METHOD_LINE, buildBlindSchedule, describeColorUp, describeFinish, describeTargetFit } from '../poker/tools/blind-structure-calculator.mjs';
+
+// calculator-audit D1
+import { solveSidePotQuery, sidePotReferenceRows, SIDE_POT_METHOD_LINE } from '../poker/tools/side-pot-calculator.mjs';
+import { potLimitRaise, parsePloQuery, ploProgressionRows, bombPotCall, PLO_PROGRESSION_NOTE, PLO_METHOD_LINE } from '../poker/tools/plo-bet-calculator.mjs';
+import { solveSpr, parseSprQuery, sprReferenceRows, SPR_METHOD_LINE } from '../poker/tools/spr-calculator.mjs';
+
+// calculator-audit E2
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
+import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, describePromoEv, formatOneIn, formatPromoMoney, promoEvBenchmarkRows, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
+
+// calculator-audit C1
+import { solveOutsSpot, outsReferenceRows, OUTS_METHOD_LINE } from '../poker/tools/outs-calculator.mjs';
+import { exactMatchup, classMatchup, POKER_ODDS_METHOD_LINE } from '../poker/tools/poker-odds-calculator.mjs';
+import { solvePotOdds, betSizeRows, commonDrawRows, POT_ODDS_METHOD_LINE } from '../poker/tools/pot-odds-calculator.mjs';
+import { resolveHoldemShowdown, whoWinsReferenceRows, WHO_WINS_SCENARIOS, WHO_WINS_METHOD_LINE } from '../poker/tools/who-wins-calculator.mjs';
+import { analyzeFlop, boardTextureBenchmarkRows, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL, BOARD_TEXTURE_GUIDELINE_BASIS, BOARD_TEXTURE_METHOD_LINE } from '../poker/tools/board-texture-analyzer.mjs';
+
+// calculator-audit B1
+import { PUSH_FOLD_CHART_METHOD_LINE, PUSH_FOLD_NOT_MODELLED_LINE, PUSH_FOLD_SB_METHOD_LINE, pushFoldReferenceTable, solvePushFold } from '../poker/tools/push-fold-calculator.mjs';
 
 function clean(str) {
   return String(str || '').replace(/\s+/g, ' ').trim();
@@ -264,7 +314,7 @@ export function renderSeriesMarkdown(series, { venueName = '', dateRange = '', c
  * Format Poker Odds Calculator as clean structured Markdown for LLM ingestion
  * Supports parameterized query states (?pot=100&call=25 or ?hand1=AKs&hand2=QQ)
  */
-export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot = '', call = '' } = {}) {
+export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot = '', call = '', board = '' } = {}) {
   const url = 'https://smarter.poker/tools/poker-odds-calculator';
   const dynamicBlocks = [];
 
@@ -289,10 +339,22 @@ export function renderPokerOddsCalculatorMarkdown({ hand1 = '', hand2 = '', pot 
   const h1 = clean(hand1);
   const h2 = clean(hand2);
   if (h1 && h2) {
+    // Explicit cards are enumerated here; hand classes read the generated exact counts.
+    const boardText = clean(board);
+    const explicitCards = /^(?:(?:10|[2-9TJQKA])[shdc][\s,]*){2}$/i.test(h1) && /^(?:(?:10|[2-9TJQKA])[shdc][\s,]*){2}$/i.test(h2);
+    const oddsExact = explicitCards ? exactMatchup(h1, h2, boardText) : boardText ? null : classMatchup(`${h1}-vs-${h2}`);
     dynamicBlocks.push(
       `## Pre-Computed Matchup Analysis: ${h1} Vs ${h2}`,
       `- **Hand 1**: \`${h1}\``,
       `- **Hand 2**: \`${h2}\``,
+      ...(oddsExact
+        ? [
+            `- **Exact Equity**: ${h1} ${oddsExact.equityA.toFixed(2)}% Vs ${h2} ${oddsExact.equityB.toFixed(2)}%`,
+            `- **Win / Lose / Tie For Hand 1**: ${oddsExact.winA.toFixed(2)}% / ${oddsExact.winB.toFixed(2)}% / ${oddsExact.tie.toFixed(2)}%`,
+            `- **Boards Enumerated**: ${oddsExact.boards.toLocaleString('en-US')}${oddsExact.pairings > 1 ? ` (${oddsExact.pairings} Suit Pairings)` : ''}`,
+            `- ${POKER_ODDS_METHOD_LINE}`,
+          ]
+        : []),
       `- **Interactive Simulation Permalink**: \`https://smarter.poker/tools/poker-odds-calculator?hand1=${encodeURIComponent(h1)}&hand2=${encodeURIComponent(h2)}\``,
       ''
     );
@@ -414,59 +476,31 @@ export function renderPreflopRangesMarkdown({ position = 'UTG' } = {}) {
  * Format Tournament ICM Calculator as clean structured Markdown for LLM ingestion
  * Supports parameterized query states (?stacks=50000,30000,20000&payouts=500,300,200)
  */
-export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '' } = {}) {
+export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '', prizes = '', prizePool } = {}) {
   const url = 'https://smarter.poker/tools/icm-calculator';
   const dynamicBlocks = [];
 
-  const parsedStacks = String(stacks || '')
-    .split(',')
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isFinite(n) && n > 0);
-  const parsedPayouts = String(payouts || '')
-    .split(',')
-    .map((p) => Number(p.trim()))
-    .filter((n) => Number.isFinite(n) && n >= 0);
+  // The numbers come from the shared ICM module (the page, the share card and
+  // the MCP tool use the same one). The page's own share link sends payouts as
+  // percentages with a prizePool, which parseIcmQuery converts to dollars.
+  const parsed = parseIcmQuery({ stacks, payouts: payouts || prizes, prizePool, maxPlayers: 12 });
 
-  if (parsedStacks.length >= 2 && parsedPayouts.length >= 1) {
-    const totalChips = parsedStacks.reduce((a, b) => a + b, 0);
-    const totalPrize = parsedPayouts.reduce((a, b) => a + b, 0);
-    const n = parsedStacks.length;
-    const m = Math.min(parsedPayouts.length, n);
-    const equities = new Array(n).fill(0);
-
-    function recurse(remainingIndices, remainingChips, placeIdx, probAcc) {
-      if (placeIdx >= m || remainingIndices.length === 0 || remainingChips <= 0) return;
-      const prize = parsedPayouts[placeIdx];
-      for (let i = 0; i < remainingIndices.length; i++) {
-        const playerIdx = remainingIndices[i];
-        const stack = parsedStacks[playerIdx];
-        const pWinPlace = stack / remainingChips;
-        const pTotal = probAcc * pWinPlace;
-        if (prize > 0) equities[playerIdx] += pTotal * prize;
-        if (placeIdx + 1 < m) {
-          const nextIndices = remainingIndices.filter((_, idx) => idx !== i);
-          recurse(nextIndices, remainingChips - stack, placeIdx + 1, pTotal);
-        }
-      }
-    }
-    recurse(parsedStacks.map((_, idx) => idx), totalChips, 0, 1);
-
+  if (parsed.stacks.length >= 2 && parsed.payouts.some((p) => p > 0)) {
+    const solved = solveIcm({ stacks: parsed.stacks, payouts: parsed.payouts });
     dynamicBlocks.push(
       '## Pre-Computed Malmuth-Harville ICM Solution',
       '',
       '| Player | Chip Stack | Chip Share % | Chip EV ($) | ICM Equity ($EV) | ICM Share % |',
       '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      ...parsedStacks.map((st, idx) => {
-        const chipPct = ((st / totalChips) * 100).toFixed(1);
-        const chipEv = ((st / totalChips) * totalPrize).toFixed(2);
-        const icmEv = equities[idx].toFixed(2);
-        const icmPct = totalPrize > 0 ? ((equities[idx] / totalPrize) * 100).toFixed(1) : '0.0';
-        return `| Player ${idx + 1} | ${st.toLocaleString('en-US')} | ${chipPct}% | $${chipEv} | $${icmEv} | ${icmPct}% |`;
-      }),
+      ...solved.players.map(
+        (pl) =>
+          `| Player ${pl.seat} | ${pl.stack.toLocaleString('en-US')} | ${pl.chipSharePct.toFixed(1)}% | $${pl.chipEvDollars.toFixed(2)} | $${pl.icmDollars.toFixed(2)} | ${pl.icmSharePct.toFixed(1)}% |`,
+      ),
       '',
-      `- **Total Chips In Play**: ${totalChips.toLocaleString('en-US')}`,
-      `- **Total Prize Pool**: $${totalPrize.toLocaleString('en-US')}`,
-      `- **Deep-Link Citation URL**: \`https://smarter.poker/tools/icm-calculator?stacks=${parsedStacks.join(',')}&payouts=${parsedPayouts.join(',')}\``,
+      `- **Total Chips In Play**: ${solved.totalChips.toLocaleString('en-US')}`,
+      `- **Total Prize Pool (Places Actually Paid)**: $${solved.totalPrizePool.toLocaleString('en-US')}`,
+      `- **${ICM_METHOD_LINE}**`,
+      `- **Deep-Link Citation URL**: \`https://smarter.poker/tools/icm-calculator?stacks=${solved.stacks.join(',')}&payouts=${solved.payouts.filter((v) => v > 0).map((v) => Math.round(v * 100) / 100).join(',')}\``,
       ''
     );
   }
@@ -484,7 +518,7 @@ export function renderIcmCalculatorMarkdown({ stacks = '', payouts = '' } = {}) 
     '- **Diminishing Chip Value**: In Tournaments, Chips You Win Are Worth Less Than Chips You Lose.',
     '- **Risk Premium**: Calling An All-In Requires Substantially More Pot Equity Than In A Cash Game Due To Elimination Risk.',
     '- **Bubble Factor**: The Ratio Of Potential Dollar Loss To Dollar Gain, Reaching Peak Intensity On Direct Money Bubbles And Final Table Pay Jumps.',
-    '- **Chip Stacks Conversion**: Exact Multi-Place Payout Probability Distributions For Up To 10 Final Table Players.',
+    '- **Chip Stacks Conversion**: Exact Multi-Place Payout Probability Distributions For Up To 9 Final Table Players On The Page (12 In This Document).',
     '',
     '## Frequently Asked Questions',
     '',
@@ -2168,17 +2202,16 @@ export function renderEditorialStandardsMarkdown({ canonicalUrl = 'https://smart
 /**
  * Format Pot Odds, Required Equity & MDF Calculator (/tools/pot-odds-calculator) as clean structured Markdown
  */
-export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 } = {}) {
-  const safePot = Math.max(1, Number(pot) || 100);
-  const safeBet = Math.max(1, Number(bet) || 50);
-  const safeOuts = Math.max(0, Math.min(25, Number(outs) || 9));
-  const totalBefore = safePot + safeBet;
-  const finalPot = safePot + safeBet * 2;
-  const reqEquity = ((safeBet / finalPot) * 100).toFixed(1);
-  const ratio = (totalBefore / safeBet).toFixed(2);
-  const mdf = ((safePot / totalBefore) * 100).toFixed(1);
-  const turnHit = ((safeOuts / 47) * 100).toFixed(1);
-  const twoCardHit = ((1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100).toFixed(1);
+export function renderPotOddsCalculatorMarkdown({ pot = 100, bet, call, outs = 9 } = {}) {
+  const potSpot = solvePotOdds({ pot, bet: bet ?? call ?? 50, outs });
+  const safePot = potSpot.pot;
+  const safeBet = potSpot.bet;
+  const safeOuts = potSpot.outs;
+  const reqEquity = (potSpot.requiredEquity * 100).toFixed(1);
+  const ratio = potSpot.potOddsRatio.toFixed(2);
+  const mdf = (potSpot.mdf * 100).toFixed(1);
+  const turnHit = (potSpot.turnHit * 100).toFixed(1);
+  const twoCardHit = (potSpot.flopToRiver * 100).toFixed(1);
 
   return [
     '# Poker Pot Odds, Required Equity & Minimum Defense Frequency (MDF) Calculator',
@@ -2196,29 +2229,17 @@ export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 
     `- **Minimum Defense Frequency (MDF)**: ${mdf}%`,
     `- **Unseen Draw Outs Evaluated**: ${safeOuts} Outs (1-Card Equity: ${turnHit}% | 2-Card All-In Equity: ${twoCardHit}%)`,
     '',
-    '## GTO Bet Sizing Cheat Sheet: Pot Odds, Required Equity & MDF',
+    '## Bet Sizing Cheat Sheet: Pot Odds, Required Equity & MDF',
     '| Bet Size (% Of Pot) | Pot Odds Ratio | Required Equity | Minimum Defense Frequency (MDF) | Polarized River Bluff / Value Split |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 20% Pot (Block Bet) | 6.0 : 1 | 14.3% | 83.3% | 16.7% Bluffs / 83.3% Value |',
-    '| 25% Pot (Quarter Pot) | 5.0 : 1 | 16.7% | 80.0% | 20.0% Bluffs / 80.0% Value |',
-    '| 33% Pot (Third Pot) | 4.0 : 1 | 20.0% | 75.0% | 25.0% Bluffs / 75.0% Value |',
-    '| 50% Pot (Half Pot) | 3.0 : 1 | 25.0% | 66.7% | 33.3% Bluffs / 66.7% Value |',
-    '| 66% Pot (Two-Thirds Pot) | 2.5 : 1 | 28.6% | 60.0% | 40.0% Bluffs / 60.0% Value |',
-    '| 75% Pot (Three-Quarters Pot) | 2.33 : 1 | 30.0% | 57.1% | 42.9% Bluffs / 57.1% Value |',
-    '| 100% Pot (Full Pot) | 2.0 : 1 | 33.3% | 50.0% | 50.0% Bluffs / 50.0% Value |',
-    '| 150% Pot (1.5x Overbet) | 1.67 : 1 | 37.5% | 40.0% | 60.0% Bluffs / 40.0% Value |',
-    '| 200% Pot (2x Overbet) | 1.5 : 1 | 40.0% | 33.3% | 66.7% Bluffs / 33.3% Value |',
+    ...betSizeRows().map((row) => `| ${row.label} | ${row.ratio} | ${row.reqEquity} | ${row.mdf} | ${row.bluffRatio} |`),
+    '',
+    `- ${POT_ODDS_METHOD_LINE}`,
     '',
     '## Common Poker Draw Outs & Rule Of 4 And 2 Probabilities',
     '| Drawing Hand Type | Clean Outs | 1 Card (Flop To Turn) | 2 Cards (Flop To River All-In) | Rule Of 4 / Rule Of 2 |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| Open-Ended Straight + Flush Draw (Combo) | 15 Outs | 31.9% | 54.1% | 60% / 30% |',
-    '| Flush Draw + Gutshot Straight Draw | 12 Outs | 25.5% | 45.0% | 48% / 24% |',
-    '| Standard Nut Flush Draw | 9 Outs | 19.1% | 35.0% | 36% / 18% |',
-    '| Open-Ended Straight Draw (OESD) | 8 Outs | 17.0% | 31.5% | 32% / 16% |',
-    '| Two Overcards To Top Pair | 6 Outs | 12.8% | 24.1% | 24% / 12% |',
-    '| Gutshot Straight Draw (Inside Straight) | 4 Outs | 8.5% | 16.5% | 16% / 8% |',
-    '| Pocket Pair Drawing To Set | 2 Outs | 4.3% | 8.4% | 8% / 4% |',
+    ...commonDrawRows().map((row) => `| ${row.draw} | ${row.outs} Outs | ${row.flopTurn} | ${row.flopRiver} | ${row.rule42} |`),
     '',
   ].join('\n');
 }
@@ -2226,14 +2247,15 @@ export function renderPotOddsCalculatorMarkdown({ pot = 100, bet = 50, outs = 9 
 /**
  * Format Poker Bankroll Management & Risk of Ruin Calculator (/tools/bankroll-calculator) as clean structured Markdown
  */
-export function renderBankrollCalculatorMarkdown({ winrate = 5, stdDev = 85, buyIns = 30 } = {}) {
-  const wr = Math.max(0.5, Number(winrate) || 5);
-  const sd = Math.max(20, Number(stdDev) || 85);
-  const bi = Math.max(5, Number(buyIns) || 30);
-  const bankrollBb = bi * 100;
-  const rorPct = Math.min(100, Math.max(0.01, Math.exp((-2 * wr * bankrollBb) / (sd * sd)) * 100)).toFixed(2);
-  const buyInsOnePct = Math.ceil((4.60517 * sd * sd) / (2 * wr * 100));
-  const buyInsFivePct = Math.ceil((2.99573 * sd * sd) / (2 * wr * 100));
+export function renderBankrollCalculatorMarkdown(params = {}) {
+  // Accepts the page's URL keys (wr, sd, bi, dollars) and the older long
+  // names (winrate, stdDev, buyIns). Math: src/lib/poker/tools/bankroll-calculator.mjs.
+  const solved = solveBankroll(params);
+  const wr = solved.winrate;
+  const sd = solved.stdDev;
+  const bi = solved.buyIns;
+  const rorPct = solved.riskOfRuinDisplay;
+  const threshold = (n) => (n === null ? 'No Finite Bankroll (Winrate Is Not Positive)' : `${n} Buy-Ins`);
 
   return [
     '# Poker Bankroll Management & Risk Of Ruin (RoR) Calculator',
@@ -2241,58 +2263,67 @@ export function renderBankrollCalculatorMarkdown({ winrate = 5, stdDev = 85, buy
     '> Source: [Bankroll & Risk Of Ruin Calculator on Smarter.Poker](https://smarter.poker/tools/bankroll-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Risk Of Ruin (RoR) Quantifies The Mathematical Probability Of Depleting A Poker Bankroll Given True Winrate (BB/100), Standard Deviation (BB/100), And Total Buy-Ins: RoR = exp(-2 * Winrate * Bankroll / Variance). For A Player With A ${wr} BB/100 Winrate, ${sd} BB/100 Standard Deviation, And ${bi} Buy-Ins, Risk Of Ruin Is ${rorPct}%, Requiring ${buyInsOnePct} Buy-Ins For A <1% Professional Threshold.`,
+    `Risk Of Ruin (RoR) Quantifies The Mathematical Probability Of Depleting A Poker Bankroll Given True Winrate (BB/100), Standard Deviation (BB/100), And Total Buy-Ins: RoR = exp(-2 * Winrate * Bankroll / Variance). For A Player With A ${wr} BB/100 Winrate, ${sd} BB/100 Standard Deviation, And ${bi} Buy-Ins, Risk Of Ruin Is ${rorPct}%, With A 1% Risk Of Ruin Threshold Of ${threshold(solved.buyInsForOnePct)}.`,
     '',
     '## Live Bankroll Scenario Output',
     `- **True Winrate**: ${wr} BB/100`,
     `- **Standard Deviation**: ${sd} BB/100`,
-    `- **Current Bankroll Depth**: ${bi} Buy-Ins (${bankrollBb} BB)`,
+    `- **Current Bankroll Depth**: ${bi} Buy-Ins (${solved.bankrollBb} BB)`,
     `- **Exact Risk Of Ruin (RoR)**: ${rorPct}%`,
-    `- **Buy-Ins For 5% Risk Of Ruin**: ${buyInsFivePct} Buy-Ins`,
-    `- **Buy-Ins For 1% Risk Of Ruin**: ${buyInsOnePct} Buy-Ins`,
+    `- **Buy-Ins For 5% Risk Of Ruin**: ${threshold(solved.buyInsForFivePct)}`,
+    `- **Buy-Ins For 1% Risk Of Ruin**: ${threshold(solved.buyInsForOnePct)}`,
+    `- ${BANKROLL_MODEL_NOTE}`,
     '',
     '## Standard Deviation & Buy-In Requirements By Poker Format',
-    '| Poker Format & Structure | Typical Standard Deviation | Benchmark Winrate / ROI | Conservative (<1% RoR) | Shot-Taking (5% RoR) |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| 6-Max Online No-Limit Hold\'em (100BB) | 85 BB/100 | 4.0 BB/100 | 45 Buy-Ins | 25 Buy-Ins |',
-    '| Full-Ring Live $1/$3 & $2/$5 NLH (100BB) | 70 BB/100 | 8.0 BB/100 | 25 Buy-Ins | 15 Buy-Ins |',
-    '| 6-Max Pot-Limit Omaha (PLO4 100BB) | 135 BB/100 | 4.5 BB/100 | 90 Buy-Ins | 50 Buy-Ins |',
-    '| 5-Card Pot-Limit Omaha (PLO5 Deep) | 165 BB/100 | 5.0 BB/100 | 120 Buy-Ins | 70 Buy-Ins |',
-    '| Large-Field Multi-Table Tournaments (MTT) | 180% ROI SD | 20% ROI | 150 Buy-Ins | 100 Buy-Ins |',
-    '| Small-Field Daily Live Tournaments (<150 Entries) | 110% ROI SD | 30% ROI | 75 Buy-Ins | 50 Buy-Ins |',
+    'Each Row Is Computed By The Same Formula From The Winrate And Standard Deviation It States. Cash Games Only; Tournaments Are Not Modelled.',
+    '',
+    ...bankrollBenchmarkMarkdownTable(),
     '',
   ].join('\n');
 }
 
 /**
- * Format Tournament Short-Stack Push/Fold Equilibrium Calculator (/tools/push-fold-calculator) as clean structured Markdown
+ * Format Tournament Short-Stack Push/Fold Calculator (/tools/push-fold-calculator) as clean structured Markdown.
+ * Every figure is read from src/lib/poker/tools/push-fold-calculator.mjs: heads-up Nash for the small blind,
+ * an approximate single-caller chart for every other seat. `antePct` is the older name for `ante`.
  */
-export function renderPushFoldCalculatorMarkdown({ stackBb = 10, position = 'BTN' } = {}) {
-  const safeStack = Math.max(3, Math.min(25, Number(stackBb) || 10));
-  const pos = String(position || 'BTN').trim().toUpperCase();
+export function renderPushFoldCalculatorMarkdown({ stackBb, position, ante, antePct } = {}) {
+  const spot = solvePushFold({ stackBb, position, ante: ante ?? antePct });
+  const stacks = [8, 10, 12, 15, 20];
+  const table = pushFoldReferenceTable(stacks, spot.ante);
+  const pushWord = spot.isNash ? 'Nash Push' : 'Approximate Push';
+  const callWord = spot.isNash ? 'Big Blind Nash Call' : 'Approximate Big Blind Call';
 
   return [
-    '# Poker Push/Fold Short-Stack Nash Equilibrium Chart & Calculator',
+    '# Poker Push/Fold Short-Stack Chart & Calculator',
     '',
     '> Source: [Push/Fold Short-Stack Calculator on Smarter.Poker](https://smarter.poker/tools/push-fold-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Short-Stack Tournament Push/Fold Charts Define Unexploitable Nash Equilibrium All-In Shove And Call Ranges When Effective Stacks Fall Between 5BB And 20BB With Antes In Play. At ${safeStack}BB From ${pos}, Players Maximize Chip Expected Value (cEV) By Open-Shoving High-Card Blocker Aces, Pocket Pairs, And Suited Broadway/Connected Hands Without Allowing Postflop Positional Realization Disadvantages.`,
+    `Short-Stack Push/Fold Ranges For 1 To 20 Big Blinds. Small Blind Against Big Blind Is The Nash Equilibrium Of Heads-Up Push Or Fold. Every Other Seat Is An Approximate Chart From A Simplified Single-Caller Model And Is Not A Multi-Player Nash Solve. At ${spot.stackBb}BB From ${spot.position} (${spot.anteLabel}): ${pushWord} ${spot.shovePct.toFixed(1)}% Of Hands.`,
     '',
     '## Live Short-Stack Scenario Output',
-    `- **Effective Stack Depth**: ${safeStack} Big Blinds (${safeStack}BB)`,
-    `- **Table Position**: ${pos}`,
-    '- **Ante Structure**: 12.5% Big Blind Ante (1.5BB + 1BB Ante = 2.5BB Dead Money Per Orbit)',
+    `- **Effective Stack Depth**: ${spot.stackBb} Big Blinds (${spot.stackBb}BB)`,
+    `- **Table Position**: ${spot.position} (${spot.playersBehind} ${spot.playersBehind === 1 ? 'Player' : 'Players'} Left To Act)`,
+    `- **Ante Structure**: ${spot.anteLabel} (${spot.deadMoneyBb.toFixed(1)}BB Dead Money Before The Push)`,
+    `- **Model**: ${spot.modelLabel}`,
+    `- **${pushWord} Frequency**: ${spot.shovePct.toFixed(1)}% (${spot.shoveCombos} Of 1,326 Combos)`,
+    `- **${pushWord} Range**: ${spot.shoveRange}`,
+    `- **${callWord} Frequency**: ${spot.bbCallPct.toFixed(1)}% (${spot.bbCallCombos} Combos)`,
+    `- **${callWord} Range**: ${spot.bbCallRange}`,
+    `- **M-Ratio**: ${spot.mRatio.toFixed(2)}`,
+    `- **Zero-Equity Fold Threshold**: ${spot.zeroEquityFoldPct.toFixed(1)}%`,
     '- **Canonical Calculator URL**: https://smarter.poker/tools/push-fold-calculator',
     '',
-    '## 6-Max Nash Equilibrium Shove Frequencies By Stack Depth & Position (12.5% Ante)',
-    '| Position | 8BB Shove % | 10BB Shove % | 12BB Shove % | 15BB Shove % | 20BB Shove / Raise % |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| Under The Gun (UTG) | 21.4% (22+, A7s+, ATo+, KTs+, QJs) | 17.8% (22+, A8s+, AJo+, KJs+) | 14.9% | 13.2% | 14.8% (RFI + Jam) |',
-    '| Hijack (HJ) | 26.8% (22+, A3s+, A9o+, K9s+, QTs+, J9s+) | 22.4% (22+, A5s+, ATo+, KTs+, QTs+) | 18.9% | 16.5% | 18.4% (RFI + Jam) |',
-    '| Cutoff (CO) | 34.5% (22+, A2s+, A7o+, K6s+, KTo+, Q9s+, J9s+, T8s+) | 29.2% (22+, A2s+, A8o+, K8s+, KJo+, Q9s+) | 24.8% | 21.6% | 26.5% (RFI + Jam) |',
-    '| Button (BTN) | 46.2% (22+, A2s+, A2o+, K2s+, K8o+, Q6s+, QTo+, J8s+, T8s+, 97s+) | 39.8% (22+, A2s+, A4o+, K4s+, K9o+, Q7s+, J8s+, T8s+) | 34.1% | 29.5% | 42.0% (RFI + Jam) |',
-    '| Small Blind (SB Vs BB) | 64.5% (22+, A2s+, A2o+, K2s+, K2o+, Q2s+, Q7o+, J4s+, J8o+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s) | 56.8% | 49.4% | 43.2% | 46.0% (Limp/Jam/Raise) |',
+    `## Push Frequencies By Seat & Stack Depth (${spot.anteLabel})`,
+    `| Seat | Model | ${stacks.map((n) => `${n}BB Push %`).join(' | ')} |`,
+    `| :--- | :--- | ${stacks.map(() => ':---').join(' | ')} |`,
+    ...table.map((row) => `| ${row.positionLabel} | ${row.modelLabel} | ${row.cells.map((c) => `${c.shovePct.toFixed(1)}%`).join(' | ')} |`),
+    '',
+    '## Method',
+    `- ${PUSH_FOLD_SB_METHOD_LINE}`,
+    `- ${PUSH_FOLD_CHART_METHOD_LINE}`,
+    `- ${PUSH_FOLD_NOT_MODELLED_LINE}`,
     '',
   ].join('\n');
 }
@@ -2300,23 +2331,28 @@ export function renderPushFoldCalculatorMarkdown({ stackBb = 10, position = 'BTN
 /**
  * Format PKO & Mystery Bounty Chip Equity Calculator (/tools/bounty-calculator) as clean structured Markdown
  */
-export function renderBountyCalculatorMarkdown({
-  bountyDollars = 50,
-  startingBuyInPool = 50,
-  startingStack = 10000,
-  potChips = 15000,
-  callChips = 10000,
-} = {}) {
-  const safeBounty = Math.max(1, Number(bountyDollars) || 50);
-  const safePool = Math.max(1, Number(startingBuyInPool) || 50);
-  const safeStartStack = Math.max(100, Number(startingStack) || 10000);
-  const safePot = Math.max(100, Number(potChips) || 15000);
-  const safeCall = Math.max(100, Number(callChips) || 10000);
-
-  // In a standard 50/50 PKO, 1 starting knockout = 25% of starting buy-in prize pool = 33.3% of starting stack
-  const bountyChipValue = Math.round((safeBounty / safePool) * (safeStartStack / 3));
-  const stdReqEquity = ((safeCall / (safePot + safeCall)) * 100).toFixed(1);
-  const adjReqEquity = ((safeCall / (safePot + safeCall + bountyChipValue)) * 100).toFixed(1);
+export function renderBountyCalculatorMarkdown(params = {}) {
+  // Page URL keys (startStack, startBounty, targetBounty, regular, nowPct, pot,
+  // call) are the primary names. The older renderer names stay as aliases:
+  // bountyDollars meant cash paid now, so it is read as a bounty paid 100% now.
+  const legacyCash = bountyToNumber(params.bountyDollars, null);
+  const hasTarget = bountyToNumber(params.targetBounty, null) !== null;
+  const useLegacyCash = legacyCash !== null && !hasTarget;
+  const spot = solveBountySpot({
+    startStack: params.startStack ?? params.startingStack,
+    startBounty: params.startBounty ?? (useLegacyCash ? legacyCash : undefined),
+    targetBounty: useLegacyCash ? legacyCash : params.targetBounty,
+    regularPerEntry: params.regular ?? params.regularPerEntry ?? params.startingBuyInPool,
+    immediateSharePct: params.nowPct ?? params.immediateSharePct ?? (useLegacyCash ? 100 : undefined),
+    pot: params.pot ?? params.potChips,
+    call: params.call ?? params.callChips,
+  });
+  const int = (n) => Math.round(n).toLocaleString('en-US');
+  const usd = (n) => (Number.isInteger(n) ? int(n) : n.toFixed(2));
+  const stdReqEquity = spot.standardRequiredEquityPct.toFixed(1);
+  const adjReqEquity = spot.adjustedRequiredEquityPct.toFixed(1);
+  const example = { startStack: 20000, startBounty: 50, regularPerEntry: 50, immediateSharePct: 50, pot: 30000, call: 20000 };
+  const rows = bountyReferenceRows(example);
 
   return [
     '# PKO & Mystery Bounty Chip Conversion & Calling Equity Calculator',
@@ -2324,24 +2360,26 @@ export function renderBountyCalculatorMarkdown({
     '> Source: [PKO & Mystery Bounty Calculator on Smarter.Poker](https://smarter.poker/tools/bounty-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Using The Standard Bounty Power Factor Model, One Starting PKO Knockout Equals 33.3% Of A Starting Stack In Chip Equity. For A $${safeBounty} Bounty ($${safePool} Regular Pool, ${safeStartStack} Starting Stack), The Bounty Equals ${bountyChipValue} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
+    `In Progressive Knockout (PKO) And Mystery Bounty Tournaments, Covering An All-In Opponent Adds Immediate Cash Bounty Value To The Pot. Bounty Chips = Cash Won Now / Dollars Per Chip, Where Dollars Per Chip = (Regular Prize Pool Dollars + Bounty Dollars Not Paid On Elimination) / Chips In Play. For A $${usd(spot.targetBounty)} Bounty With ${spot.immediateSharePct}% Paid Now ($${usd(spot.bountyCashNow)}), $${usd(spot.regularPerEntry)} Of Regular Prize Pool Per ${int(spot.startStack)} Chip Starting Stack, The Bounty Equals ${int(spot.chipEquivalent)} Tournament Chips, Reducing Required Calling Equity From ${stdReqEquity}% Down To ${adjReqEquity}%.`,
     '',
     '## Live Bounty Conversion Output',
-    `- **Immediate Cash Bounty Prize**: $${safeBounty}`,
-    `- **Regular Prize Pool Contribution Per Buy-In**: $${safePool}`,
-    `- **Tournament Starting Stack**: ${safeStartStack} Chips`,
-    `- **Chip-Equivalent Bounty Value**: ${bountyChipValue} Chips`,
+    `- **Bounty On The Covered Player**: $${usd(spot.targetBounty)}`,
+    `- **Cash Won Now**: $${usd(spot.bountyCashNow)} (${spot.immediateSharePct}% Paid Immediately)`,
+    `- **Regular Prize Pool Contribution Per Entry**: $${usd(spot.regularPerEntry)}`,
+    `- **Tournament Starting Stack**: ${int(spot.startStack)} Chips`,
+    `- **Chip-Equivalent Bounty Value**: ${int(spot.chipEquivalent)} Chips`,
+    `- **Pot Before Call / Chips To Call**: ${int(spot.pot)} / ${int(spot.call)}`,
     `- **Standard Pot Odds Required Equity**: ${stdReqEquity}%`,
     `- **Bounty-Adjusted Required Equity**: ${adjReqEquity}%`,
+    `- ${BOUNTY_MODEL_LINE}`,
     '',
-    '## PKO Bounty Chip-Equivalence Reference Table (10,000 Starting Stack)',
-    '| Bounties On Villain Head | Immediate Cash Drop (% Of Buy-In) | Chip-Equivalent Value | Required Equity Vs 10BB Shove (Standard 44.4%) |',
+    `## PKO Bounty Chip-Equivalence Reference Table (${int(example.startStack)} Starting Stack, $${example.startBounty} Starting Bounty, $${example.regularPerEntry} Regular Pool Per Entry, ${example.immediateSharePct}% Paid Now)`,
+    `| Bounty On The Covered Player | Cash Won Now | Chip-Equivalent Value | Required Equity Calling ${int(example.call)} Into ${int(example.pot)} (Standard ${rows[0].standardRequiredEquityPct.toFixed(1)}%) |`,
     '| :--- | :--- | :--- | :--- |',
-    '| 1.0x Starting Bounty | 25.0% Of Total Buy-In | 3,333 Chips (33.3% Start Stack) | 38.7% Required Equity (-5.7% Discount) |',
-    '| 1.5x Starting Bounties | 37.5% Of Total Buy-In | 5,000 Chips (50.0% Start Stack) | 36.4% Required Equity (-8.0% Discount) |',
-    '| 2.0x Starting Bounties | 50.0% Of Total Buy-In | 6,667 Chips (66.7% Start Stack) | 34.3% Required Equity (-10.1% Discount) |',
-    '| 3.0x Starting Bounties | 75.0% Of Total Buy-In | 10,000 Chips (100.0% Start Stack) | 30.8% Required Equity (-13.6% Discount) |',
-    '| 4.0x Starting Bounties | 100.0% Of Total Buy-In | 13,333 Chips (133.3% Start Stack) | 27.9% Required Equity (-16.5% Discount) |',
+    ...rows.map(
+      (r) =>
+        `| $${usd(r.targetBounty)} (${r.multiplier.toFixed(1)}x Starting Bounty) | $${r.bountyCashNow.toFixed(2)} | ${int(r.chipEquivalent)} Chips (${r.chipEquivalentPctOfStartStack.toFixed(1)}% Of A Starting Stack) | ${r.adjustedRequiredEquityPct.toFixed(1)}% Required Equity (-${r.equityDiscountPct.toFixed(1)}% Discount) |`
+    ),
     '',
   ].join('\n');
 }
@@ -2349,21 +2387,20 @@ export function renderBountyCalculatorMarkdown({
 /**
  * Format Live & Online Poker Winrate, BB/100 & Hourly Rate Calculator (/tools/poker-winrate-calculator) as clean structured Markdown
  */
-export function renderPokerWinrateCalculatorMarkdown({
-  bigBlindDollars = 5,
-  winrateBb100 = 8,
-  handsPerHour = 28,
-  hoursPerMonth = 120,
-} = {}) {
-  const bb = Math.max(0.02, Number(bigBlindDollars) || 5);
-  const wr = Number(winrateBb100) || 8;
-  const hph = Math.max(15, Number(handsPerHour) || 28);
-  const hrs = Math.max(1, Number(hoursPerMonth) || 120);
-
-  const bbPerHour = (wr * hph) / 100;
-  const hourlyDollars = (bbPerHour * bb).toFixed(2);
-  const monthlyDollars = Math.round(Number(hourlyDollars) * hrs);
-  const yearlyDollars = monthlyDollars * 12;
+export function renderPokerWinrateCalculatorMarkdown(params = {}) {
+  // Computes what the page computes: profit, big blind, hours and hands per
+  // hour to BB/100 and $/hour. Accepts the page's URL keys (profit, bb, hours,
+  // hph) and the long names. The renderer's older parameters still work:
+  // `bigBlindDollars` and `handsPerHour` are aliases, `winrateBb100` supplies
+  // the profit that winrate implies when no profit is given, and
+  // `hoursPerMonth` adds a monthly projection.
+  // Math: src/lib/poker/tools/poker-winrate-calculator.mjs.
+  const solved = solvePokerWinrate(params);
+  const money = (n) => `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const whole = (n) => `${n < 0 ? '-' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+  const bb100 = solved.bbPer100.toFixed(2);
+  const rawMonthlyHours = Number(params?.hoursPerMonth);
+  const monthlyHours = Number.isFinite(rawMonthlyHours) && rawMonthlyHours > 0 ? rawMonthlyHours : null;
 
   return [
     '# Poker Winrate, BB/100 To Hourly Rate ($/Hr) & Volume Calculator',
@@ -2371,25 +2408,27 @@ export function renderPokerWinrateCalculatorMarkdown({
     '> Source: [Poker Winrate & Hourly Calculator on Smarter.Poker](https://smarter.poker/tools/poker-winrate-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Poker Winrate Conversion Bridges Online Big-Blinds-Per-100-Hands (BB/100) Metrics And Live Hourly Dollar Winrates ($/Hr): Hourly Rate = (BB/100 * Hands Per Hour / 100) * Big Blind. At A $${bb} Big Blind With An ${wr} BB/100 Winrate Across ${hph} Hands Per Hour, A Player Earns ${bbPerHour.toFixed(2)} BB/Hr ($${hourlyDollars}/Hr), Generating $${monthlyDollars.toLocaleString('en-US')}/Month Over ${hrs} Hours.`,
+    `Poker Winrate Conversion Bridges Big-Blinds-Per-100-Hands (BB/100) And Hourly Dollar Winrates ($/Hr): BB/100 = Profit / Big Blind / Hands * 100, With Hands = Hours * Hands Per Hour. A Net Result Of ${whole(solved.profit)} Over ${solved.hours.toLocaleString('en-US')} Hours At A $${solved.bigBlind} Big Blind And ${solved.handsPerHour} Hands Per Hour (${solved.totalHands.toLocaleString('en-US')} Hands) Is ${bb100} BB/100, ${money(solved.hourlyDollars)}/Hr (${solved.hourlyBb.toFixed(2)} BB/Hr).`,
     '',
     '## Live Winrate Scenario Output',
-    `- **Big Blind Size**: $${bb}`,
-    `- **True Winrate**: ${wr} BB/100`,
-    `- **Dealing Pace**: ${hph} Hands Per Hour`,
-    `- **Hourly Winrate**: $${hourlyDollars}/Hr (${bbPerHour.toFixed(2)} BB/Hr)`,
-    `- **Projected Monthly EV (${hrs} Hrs)**: $${monthlyDollars.toLocaleString('en-US')}`,
-    `- **Projected Annual EV (${hrs * 12} Hrs)**: $${yearlyDollars.toLocaleString('en-US')}`,
+    `- **Net Profit**: ${whole(solved.profit)}`,
+    `- **Big Blind Size**: $${solved.bigBlind}`,
+    `- **Hours Played**: ${solved.hours.toLocaleString('en-US')}`,
+    `- **Dealing Pace**: ${solved.handsPerHour} Hands Per Hour`,
+    `- **Estimated Total Sample Size**: ${solved.totalHands.toLocaleString('en-US')} Hands (${solved.totalBbWon.toFixed(1)} Total BB Won)`,
+    `- **True Winrate**: ${bb100} BB/100`,
+    `- **Hourly Winrate**: ${money(solved.hourlyDollars)}/Hr (${solved.hourlyBb.toFixed(2)} BB/Hr)`,
+    `- **Estimated 95% Interval (Assumes ${solved.assumedStdDevBb100} BB/100 SD)**: ${solved.ci95Low.toFixed(2)} To ${solved.ci95High.toFixed(2)} BB/100 (+/- ${solved.ci95Margin.toFixed(2)} BB/100)`,
+    `- **${ANNUAL_PACE_HOURS.toLocaleString('en-US')}-Hour Full-Time Annual Pace**: ${whole(solved.annualPaceDollars)} / Year`,
+    ...(monthlyHours === null
+      ? []
+      : [`- **Projected Monthly Result (${monthlyHours} Hrs)**: ${whole(solved.hourlyDollars * monthlyHours)}`]),
+    `- ${POKER_WINRATE_MODEL_NOTE}`,
     '',
     '## Live Vs. Online Poker Winrate & Hourly Conversion Benchmarks',
-    '| Game Stake & Environment | Hands Per Hour | Target Winrate (BB/100) | Hourly BB Winrate | Hourly Dollar EV ($/Hr) |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| Live $1/$2 NLH (9-Handed Casino) | 27 Hands/Hr | 10.0 BB/100 | 2.70 BB/Hr | $5.40 / Hr (Pre-Comps) |',
-    '| Live $1/$3 NLH (9-Handed Casino) | 28 Hands/Hr | 9.5 BB/100 | 2.66 BB/Hr | $7.98 / Hr + Comps |',
-    '| Live $2/$5 NLH (9-Handed Main Game) | 28 Hands/Hr | 8.5 BB/100 | 2.38 BB/Hr | $11.90 / Hr ($35.70 At 25.5 BB/100 Crusher) |',
-    '| Live $5/$10 NLH (8-Handed Time Rake) | 30 Hands/Hr | 6.5 BB/100 | 1.95 BB/Hr | $19.50 / Hr ($58.50 At 19.5 BB/100 Crusher) |',
-    '| Online $0.50/$1.00 (4 Tables 6-Max) | 320 Hands/Hr | 4.5 BB/100 | 14.40 BB/Hr | $14.40 / Hr + Rakeback |',
-    '| Online $1/$2 (4 Tables 6-Max) | 320 Hands/Hr | 4.0 BB/100 | 12.80 BB/Hr | $25.60 / Hr + Rakeback |',
+    'BB/Hr Is Computed As BB/100 * Hands Per Hour / 100 From The Pace And Winrates Shown In Each Row.',
+    '',
+    ...stakesBenchmarkMarkdownTable(),
     '',
   ].join('\n');
 }
@@ -2421,30 +2460,30 @@ export function renderToolsDirectoryMarkdown() {
     '| Tournament Blind Structure & Chip Distribution Generator | https://smarter.poker/tools/blind-structure-calculator | https://smarter.poker/tools/blind-structure-calculator.md | Custom Tournament Clock Schedule, Big Blind Ante Progression & Starting Chip Breakdown |',
     '| Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator | https://smarter.poker/tools/spr-calculator | https://smarter.poker/tools/spr-calculator.md | Exact Effective SPR Zone Classification & 1/2/3-Street Geometric All-In Bet Sizing |',
     '| Pot-Limit Omaha (PLO) Max Bet & Bomb Pot Calculator | https://smarter.poker/tools/plo-bet-calculator | https://smarter.poker/tools/plo-bet-calculator.md | Dealer 3x + Trail Pot-Limit Max Raise Solver & Double-Board Bomb Pot Split Equity |',
-    '| Tournament Payout & Prize Pool Distribution Calculator | https://smarter.poker/tools/payout-calculator | https://smarter.poker/tools/payout-calculator.md | TDA-Compliant Tournament Prize Pool Payouts & Money Bubble ICM Factors |',
+    '| Tournament Payout & Prize Pool Distribution Calculator | https://smarter.poker/tools/payout-calculator | https://smarter.poker/tools/payout-calculator.md | Prize Pool Formula, Smarter.Poker Default Payout Curve (A House Estimate) & Exact Equal-Stack ICM Money Bubble Factor |',
     '| Live Cash Game Rake & Time-Charge Calculator | https://smarter.poker/tools/rake-calculator | https://smarter.poker/tools/rake-calculator.md | Percentage Pot Drop Rake Vs Timed Seat Collection In $/Hr And BB/100 |',
     '| GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator | https://smarter.poker/tools/3bet-calculator | https://smarter.poker/tools/3bet-calculator.md | Optimal IP/OOP 3-Bet, Multiway Squeeze, And 4-Bet Sizing With Villain MDF |',
     '| Final Table Deal & ICM Chop Calculator | https://smarter.poker/tools/chop-calculator | https://smarter.poker/tools/chop-calculator.md | Exact Malmuth-Harville ICM Chop Vs Chip Chop Vs Save-Amount Deal Comparison |',
     '| Poker Variance, Downswing & Confidence Simulator | https://smarter.poker/tools/variance-calculator | https://smarter.poker/tools/variance-calculator.md | 68%/95%/99.7% Winrate Confidence Bands, Loss Probability & Downswing Buy-Ins |',
     '| Postflop Poker Outs & Draw Probability Calculator | https://smarter.poker/tools/outs-calculator | https://smarter.poker/tools/outs-calculator.md | Exact Hypergeometric Turn, River, And Flop-To-River Draw Odds & Rule Of 4 And 2 |',
-    '| US Poker Tax, Form W-2G & Session Deduction Calculator | https://smarter.poker/tools/poker-tax-calculator | https://smarter.poker/tools/poker-tax-calculator.md | IRS $5,000 Form W-2G Trigger & Recreational Vs Professional Session Tax Estimator |',
+    '| US Poker Tax, Form W-2G & Session Deduction Calculator | https://smarter.poker/tools/poker-tax-calculator | https://smarter.poker/tools/poker-tax-calculator.md | IRS Form W-2G Threshold & Recreational Vs Professional Session Tax Estimator (Illustrative Figures) |',
     '| Tournament Staking, Markup & Investor Split Calculator | https://smarter.poker/tools/staking-calculator | https://smarter.poker/tools/staking-calculator.md | Staking Markup Breakeven ROI, Share Cost & Post-Series Investor Payout Splits |',
     '| Pre-Flop Isolation Raise (ISO) & Limper Sizing Calculator | https://smarter.poker/tools/iso-calculator | https://smarter.poker/tools/iso-calculator.md | Optimal 3BB/4BB + 1BB/Limper + 1BB OOP Sizing & Resulting Flop SPR |',
     '| Home Game Chip Set Denomination & Setup Calculator | https://smarter.poker/tools/home-game-kit | https://smarter.poker/tools/home-game-kit.md | Optimal 300/500/1000 Chip Set Breakdowns & Printable Home Game Rules |',
     '| Poker Format Selector & 7-Day Study Roadmap Quiz | https://smarter.poker/tools/format-quiz | https://smarter.poker/tools/format-quiz.md | Interactive Cash Vs MTT Vs PLO Diagnostic Matching Bankroll & Schedule |',
-    '| Flop Board Texture & GTO C-Bet Frequency Analyzer | https://smarter.poker/tools/board-texture-analyzer | https://smarter.poker/tools/board-texture-analyzer.md | Flop Connectedness Score, Range Vs Nut Advantage & GTO C-Bet Frequency Breakdown |',
+    '| Flop Board Texture & C-Bet Guideline Analyzer | https://smarter.poker/tools/board-texture-analyzer | https://smarter.poker/tools/board-texture-analyzer.md | Flop Connectedness Score, Range Vs Nut Advantage & GTO C-Bet Frequency Breakdown |',
     '| Tournament M-Ratio, Effective M & Q-Ratio Calculator | https://smarter.poker/tools/m-ratio-calculator | https://smarter.poker/tools/m-ratio-calculator.md | Harrington M-Ratio, Short-Handed Effective M, Q-Ratio & Zone Survival Strategy |',
     '| Live Cash Game Session, Stop-Loss & Hourly Planner | https://smarter.poker/tools/session-planner | https://smarter.poker/tools/session-planner.md | Net $/Hr Winrate With Comps, Stop-Loss Limits, Annual Income & Bankroll Depth |',
     '| Live Poker Straddle, Mississippi & Bomb Pot EV Calculator | https://smarter.poker/tools/straddle-calculator | https://smarter.poker/tools/straddle-calculator.md | Straddle Effective Stack Compression, Steal Breakeven % & Bomb Pot Quartering Math |',
     '| Interactive Poker Hand History Formatter & Share Generator | https://smarter.poker/tools/hand-converter | https://smarter.poker/tools/hand-converter.md | Reddit Markdown, Discord/X Copy Card, Permalink & AI Solver Prompt Generator |',
     '| Tournament Satellite Seat-Bubble & Milestone Calculator | https://smarter.poker/tools/satellite-calculator | https://smarter.poker/tools/satellite-calculator.md | Target Average Seat Stack, Seat Lock %, Satellite Bubble Factor & Folding AA/KK Thresholds |',
-    '| Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator | https://smarter.poker/tools/promo-ev-calculator | https://smarter.poker/tools/promo-ev-calculator.md | Exact Qualifier Hit Odds, Per-Hand BBJ + High-Hand $EV & Breakeven Pool Threshold |',
+    '| Bad Beat Jackpot (BBJ) & High-Hand Promo EV Calculator | https://smarter.poker/tools/promo-ev-calculator | https://smarter.poker/tools/promo-ev-calculator.md | Enumerated Qualifier Hit Odds (Showdown Ceiling), Per-Hand BBJ + High-Hand $EV & Breakeven Pool |',
     '| What Beats What? Showdown & Kicker Resolver | https://smarter.poker/tools/who-wins-calculator | https://smarter.poker/tools/who-wins-calculator.md | Deterministic 7-Card Showdown Evaluator, Best 5-Card Hand & Floor Kicker Ruling |',
     '| Mixed Game (HORSE / 8-Game) Rotation Tracker & Placards | https://smarter.poker/tools/mixed-game-placards | https://smarter.poker/tools/mixed-game-placards.md | Live Mixed Game Orbit Counter, Limit Rules, Hi-Lo Qualifier & Printable Table Placards |',
     '| 10-Question GTO & Live Poker IQ Diagnostic Test | https://smarter.poker/tools/poker-iq-test | https://smarter.poker/tools/poker-iq-test.md | 100-To-200 Poker IQ Assessment Across Pot Odds, ICM, PKO, Textures & TDA Floor Rules |',
     '| 60-Second GTO Poker Leak Finder Diagnostic | https://smarter.poker/tools/gto-leak-finder | https://smarter.poker/tools/gto-leak-finder.md | 5-Hand 100BB Cash & MTT ICM Diagnostic Measuring GTO Accuracy, BB/100 Leak Rate & Custom Drill Plan |',
     '| PLO4 & PLO5 Straight Wrap Outs & Nut Equity Calculator | https://smarter.poker/tools/plo-outs-calculator | https://smarter.poker/tools/plo-outs-calculator.md | 13, 16, 17 & 20-Out Omaha Wraps, Nut Vs Dirty Outs & Hypergeometric Turn/River Equity |',
-    '| Tournament Late-Registration ICM & Equity Boost Calculator | https://smarter.poker/tools/late-reg-calculator | https://smarter.poker/tools/late-reg-calculator.md | Instant ICM Chip Appreciation Entering At 15BB-30BB Vs Level 1 & Overlay Advantage |',
+    '| Tournament Late-Registration ICM & Equity Boost Calculator | https://smarter.poker/tools/late-reg-calculator | https://smarter.poker/tools/late-reg-calculator.md | Exact Malmuth-Harville Value Of A Late-Registration Starting Stack Vs Level 1 (Equal Opponent Stacks) |',
     '| Poker Winrate Confidence Interval (70%/95%/99%) Calculator | https://smarter.poker/tools/winrate-confidence-calculator | https://smarter.poker/tools/winrate-confidence-calculator.md | 70%, 95% & 99% BB/100 Confidence Bands, True Loss Probability & Proof-Of-Win Sample Math |',
     '| Poker Festival & Vegas Trip Expense Overhead Calculator | https://smarter.poker/tools/poker-trip-planner | https://smarter.poker/tools/poker-trip-planner.md | Flights, Hotel, Per-Diem Expense Rake % & Tournament Series Breakeven Target |',
     '| Live Poker Tournament Shot Clock & Time-Bank Timer | https://smarter.poker/tools/shot-clock | https://smarter.poker/tools/shot-clock.md | 15s/20s/30s Action Countdown, Time-Bank Card Extensions & Printable Time-Bank Cards |',
@@ -2456,11 +2495,11 @@ export function renderToolsDirectoryMarkdown() {
     '| ICM Bubble Factor & Risk Premium Matrix Calculator | https://smarter.poker/tools/bubble-factor-calculator | https://smarter.poker/tools/bubble-factor-calculator.md | Pairwise Final Table Bubble Factors, Risk Premium % & Required All-In Calling Equity |',
     '| River Bluff-Catching, Blocker & MDF EV Calculator | https://smarter.poker/tools/bluff-catching-calculator | https://smarter.poker/tools/bluff-catching-calculator.md | River Bluff-Catching EV, Minimum Defense Frequency (MDF) & Card Removal Blockers |',
     '| Multi-Street Flop-Turn-River Barrel & Fold Equity Calculator | https://smarter.poker/tools/multi-street-ev-calculator | https://smarter.poker/tools/multi-street-ev-calculator.md | Cumulative Multi-Street Fold Equity, Pot Growth & Triple-Barrel Breakeven Thresholds |',
-    '| Heads-Up (HU) & 3-Max Nash Push/Fold/Limp Equilibrium Solver | https://smarter.poker/tools/heads-up-push-fold-calculator | https://smarter.poker/tools/heads-up-push-fold-calculator.md | 1BB-25BB Heads-Up SB Push/Limp And BB Call Nash Equilibrium Charts |',
+    '| Heads-Up (HU) Nash Push/Fold Equilibrium Chart | https://smarter.poker/tools/heads-up-push-fold-calculator | https://smarter.poker/tools/heads-up-push-fold-calculator.md | 1BB-20BB Heads-Up SB Push And BB Call Nash Equilibrium Charts |',
     '| Blind-Vs-Blind (SB Vs BB) GTO Range & Limp/Raise Matrix | https://smarter.poker/tools/blind-vs-blind-calculator | https://smarter.poker/tools/blind-vs-blind-calculator.md | 20BB-100BB SB Vs BB Limp/Iso/3-Bet Equilibrium Frequencies By Rake Regime |',
-    '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Drop-Down Trigger & Combined RoR |',
+    '| Bankroll Shot-Taking, Move-Up & Stop-Loss Ladder Calculator | https://smarter.poker/tools/shot-taking-calculator | https://smarter.poker/tools/shot-taking-calculator.md | Two-Tier Bankroll Shot-Taking Plan, Stop-Loss Move-Down Floor & Stick Probability |',
     '| Pre-Session Mental Game Warm-Up & Tilt Cooldown Diagnostic | https://smarter.poker/tools/warmup-cooldown-routine | https://smarter.poker/tools/warmup-cooldown-routine.md | 3-Minute A-Game Readiness Diagnostic, Logic-Injection Reset & Stop-Loss Contract |',
-    '| Home Game Host Director: Waitlist, Seat Draw & Payout Ledger | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Browser-Native Table Seat Randomizer, Buy-In/Rebuy Ledger & Net Settlement Solver |',
+    '| Home Game Tournament Director: Blind Clock, Prize Pool & Payout Splitter | https://smarter.poker/tools/home-game-director | https://smarter.poker/tools/home-game-director.md | Live Blind Clock, Rebuy/Add-On Prize Pool Counter, Average Stack M-Ratio & Payouts That Add Up To The Pool |',
     '| Embeddable Webmaster Poker Widgets | https://smarter.poker/tools/embeds | https://smarter.poker/tools/embeds.md | Zero-Dependency Responsive Iframe Widgets For Poker Blogs, Forums & Discord Communities |',
     '',
     '## 100BB 6-Max Positional GTO Preflop Charts',
@@ -2477,47 +2516,17 @@ export function renderToolsDirectoryMarkdown() {
 /**
  * Format Multi-Way All-In Main & Side Pot Calculator (/tools/side-pot-calculator) as clean structured Markdown
  */
-export function renderSidePotCalculatorMarkdown({
-  stacks = '2500,6000,12000,12000',
-  deadMoney = 450,
-} = {}) {
-  const rawStacks = String(stacks || '2500,6000,12000,12000')
-    .split(',')
-    .map((s) => Math.max(0, Math.round(Number(s.trim()) || 0)))
-    .filter((n) => n > 0)
-    .slice(0, 9);
-  const effectiveStacks = rawStacks.length >= 2 ? rawStacks : [2500, 6000, 12000, 12000];
-  const safeDead = Math.max(0, Math.round(Number(deadMoney) || 0));
-
-  const players = effectiveStacks.map((amt, idx) => ({
-    id: idx + 1,
-    name: `Player ${idx + 1}`,
-    committed: amt,
-  }));
-
-  const uniqueLevels = [...new Set(players.map((p) => p.committed))].sort((a, b) => a - b);
-  const pots = [];
-  let prevLevel = 0;
-
-  uniqueLevels.forEach((level, idx) => {
-    const slice = level - prevLevel;
-    const eligible = players.filter((p) => p.committed >= level);
-    const deadAdded = idx === 0 ? safeDead : 0;
-    const potAmount = slice * eligible.length + deadAdded;
-    pots.push({
-      name: idx === 0 ? 'Main Pot' : `Side Pot ${idx}`,
-      capPerPlayer: slice,
-      cumulativeCap: level,
-      eligibleCount: eligible.length,
-      eligibleNames: eligible.map((p) => p.name).join(', '),
-      deadAdded,
-      totalChips: potAmount,
-      isUncalledReturn: eligible.length === 1,
-    });
-    prevLevel = level;
-  });
-
-  const totalPot = pots.reduce((sum, p) => sum + p.totalChips, 0);
+export function renderSidePotCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/side-pot-calculator.mjs.
+  const result = solveSidePotQuery(query || {});
+  const n = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const foldedNames = result.players.filter((p) => p.folded).map((p) => `${p.name} (${n(p.amount)})`);
+  const main = result.pots[0];
+  const potRows = result.pots.map(
+    (p) =>
+      `| ${p.label}${p.eligibleCount === 1 ? ' (Uncontested)' : ''} | ${n(p.lowerCap)} To ${n(p.capLevel)} | ${p.contributorCount} | ${n(p.deadAdded)} | ${n(p.amount)} | ${p.eligible.join(', ')} (${p.eligibleCount} ${p.eligibleCount === 1 ? 'Player' : 'Players'}) |`
+  );
+  const reference = sidePotReferenceRows();
 
   return [
     '# Poker Side Pot & Multi-Way All-In Payout Calculator',
@@ -2525,21 +2534,35 @@ export function renderSidePotCalculatorMarkdown({
     '> Source: [Poker Side Pot Calculator on Smarter.Poker](https://smarter.poker/tools/side-pot-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `When Multiple Players Are All-In With Unequal Chip Stacks, Poker Rules Slice Contributions Into A Main Pot And Sequential Side Pots So No Player Can Win More From Any Opponent Than The Exact Chip Amount That Player Risked. Dead Money (Folded Blinds, Antes, Or Prior Street Bets Totaling ${safeDead.toLocaleString('en-US')} Chips) Always Goes Into The Main Pot. Across Commitments Of [${effectiveStacks.join(', ')}], Total Chips In Play Equal ${totalPot.toLocaleString('en-US')}.`,
+    `When Players Are All-In With Unequal Chip Stacks, Poker Rules Slice Contributions Into A Main Pot And Sequential Side Pots So No Player Can Win More From Any Opponent Than The Amount That Player Risked. A Folded Player's Chips Are Layered Like Everyone Else's: Only The Part Up To The Shortest All-In Goes Into The Main Pot. Across Commitments Of [${result.stacks.join(', ')}]${foldedNames.length ? ` With ${foldedNames.join(', ')} Folded` : ''} Plus ${n(result.deadMoney)} In Antes And Folded Blinds, Total Chips Committed Equal ${n(result.totalCommitted)}, The Main Pot Is ${main ? n(main.amount) : '0'}${result.uncalledReturn ? `, And ${n(result.uncalledReturn.amount)} Is Returned Uncalled To ${result.uncalledReturn.player}` : ''}.`,
     '',
-    '## Pre-Computed Multi-Way Side Pot Breakdown',
-    '| Pot Tier | Per-Player Slice | Cumulative Stack Cap | Dead Money Added | Total Pot Chips | Eligible Contenders |',
+    '## Computed Multi-Way Side Pot Breakdown',
+    '| Pot Tier | Per-Player Layer (Chips From - To) | Contributors In Layer | Antes And Folded Blinds Added | Total Pot Chips | Eligible Contenders |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    ...pots.map(
-      (p) =>
-        `| ${p.name}${p.isUncalledReturn ? ' (Uncalled Overbet Return)' : ''} | ${p.capPerPlayer.toLocaleString('en-US')} | ${p.cumulativeCap.toLocaleString('en-US')} | ${p.deadAdded.toLocaleString('en-US')} | ${p.totalChips.toLocaleString('en-US')} | ${p.eligibleNames} (${p.eligibleCount} ${p.eligibleCount === 1 ? 'Player' : 'Players'}) |`
-    ),
+    ...potRows,
+    ...(result.uncalledReturn
+      ? [`| Uncalled Bet Return | Unmatched Excess | 1 | 0 | ${n(result.uncalledReturn.amount)} | Returned To ${result.uncalledReturn.player} |`]
+      : []),
     '',
-    '## Official Robert\'s Rules Of Poker & TDA Side Pot Rules',
-    '- **Equal Contribution Rule**: Each Pot Contains Equal Chip Contributions From Every Active Player Who Reaches That Stack Threshold.',
-    '- **Dead Money Placement**: Folded Blinds, Big Blind Antes, And Chips Contributed By Players Who Subsequently Folded Are Consolidated Into The Main Pot.',
-    '- **Uncalled Overbet Return**: If The Largest Stack Exceeds Every Other Player\'s Commitment, The Excess Chips Are Returned Immediately As An Uncalled Bet And Never Enter A Side Pot.',
-    '- **Odd Chip Award Order**: In Split Pots, Any Odd Chip Of The Smallest Denomination Used In The Game Goes To The First Winning Player Left Of The Button (Or High Card By Suit In Stud/Razz).',
+    `- **Total Chips Committed**: ${n(result.totalCommitted)}`,
+    `- **Total In Pots After Any Uncalled Return**: ${n(result.totalInPots)}`,
+    ...result.players
+      .filter((p) => !p.folded)
+      .map((p) => `- **${p.name} (${n(p.amount)} In)**: Can Win At Most ${n(p.maxWin)}`),
+    '',
+    '## Reference Examples (Computed By The Same Function)',
+    '| Scenario | Main Pot | Side Pot 1 | Further Side Pots / Uncalled Return | Short Stack Limit |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...reference.map((r) => `| ${r.scenario} | ${r.mainPot} | ${r.sidePot1} | ${r.sidePot2} | ${r.ruleNote} |`),
+    '',
+    '## How Side Pots Are Built',
+    '- **Layer Rule**: Sort The Distinct Amounts Every Contributor Put In, Folded Players Included. Each Layer Holds (Level - Previous Level) x (Contributors At Or Above That Level).',
+    '- **Eligibility**: A Layer Can Be Won Only By Players Who Have Not Folded And Who Put In At Least That Level.',
+    '- **Folded Chips**: A Folded Player\'s Chips Stay In The Layers They Reach. They Do Not All Move To The Main Pot. Antes And Folded Blinds No Larger Than The Shortest All-In Sit Entirely In The Main Pot.',
+    '- **Uncalled Bet Return**: Only The Part Of The Largest Live Commitment That No Other Player, Folded Or Not, Matched Is Returned. It Never Enters A Pot.',
+    '- **Odd Chips**: Odd-Chip Award Order In Split Pots Depends On The House Rule In Force And Is Not Computed Here.',
+    '',
+    `> ${SIDE_POT_METHOD_LINE}`,
     '',
   ].join('\n');
 }
@@ -2548,40 +2571,26 @@ export function renderSidePotCalculatorMarkdown({
  * Format Poker Tournament Blind Structure & Chip Distribution Generator (/tools/blind-structure-calculator) as clean structured Markdown
  */
 export function renderBlindStructureCalculatorMarkdown({
-  players = 18,
-  targetHours = 4,
-  startingStack = 20000,
-  levelMinutes = 20,
-  anteFormat = 'bb-ante',
+  players,
+  targetHours,
+  hours,
+  startingStack,
+  stack,
+  levelMinutes,
+  mins,
+  anteFormat,
+  ante,
 } = {}) {
-  const safePlayers = Math.max(2, Math.min(500, Math.round(Number(players) || 18)));
-  const safeHours = Math.max(1, Math.min(14, Number(targetHours) || 4));
-  const safeStack = Math.max(1000, Math.round(Number(startingStack) || 20000));
-  const safeLevelMins = Math.max(5, Math.min(60, Math.round(Number(levelMinutes) || 20)));
-  const useBbAnte = String(anteFormat || 'bb-ante').toLowerCase() !== 'no-ante';
-  const totalChipsInPlay = safePlayers * safeStack;
-  const targetEndBigBlind = Math.max(200, Math.round(totalChipsInPlay / 25));
-
-  const STANDARD_LEVELS = [
-    { level: 1, sb: 100, bb: 100, ante: useBbAnte ? 100 : 0 },
-    { level: 2, sb: 100, bb: 200, ante: useBbAnte ? 200 : 0 },
-    { level: 3, sb: 200, bb: 300, ante: useBbAnte ? 300 : 0 },
-    { level: 4, sb: 200, bb: 400, ante: useBbAnte ? 400 : 0 },
-    { level: 5, sb: 300, bb: 600, ante: useBbAnte ? 600 : 0 },
-    { level: 6, sb: 400, bb: 800, ante: useBbAnte ? 800 : 0 },
-    { level: 7, sb: 500, bb: 1000, ante: useBbAnte ? 1000 : 0 },
-    { level: 8, sb: 600, bb: 1200, ante: useBbAnte ? 1200 : 0 },
-    { level: 9, sb: 800, bb: 1600, ante: useBbAnte ? 1600 : 0 },
-    { level: 10, sb: 1000, bb: 2000, ante: useBbAnte ? 2000 : 0 },
-    { level: 11, sb: 1500, bb: 3000, ante: useBbAnte ? 3000 : 0 },
-    { level: 12, sb: 2000, bb: 4000, ante: useBbAnte ? 4000 : 0 },
-    { level: 13, sb: 3000, bb: 6000, ante: useBbAnte ? 6000 : 0 },
-    { level: 14, sb: 4000, bb: 8000, ante: useBbAnte ? 8000 : 0 },
-    { level: 15, sb: 5000, bb: 10000, ante: useBbAnte ? 10000 : 0 },
-    { level: 16, sb: 8000, bb: 16000, ante: useBbAnte ? 16000 : 0 },
-    { level: 17, sb: 10000, bb: 20000, ante: useBbAnte ? 20000 : 0 },
-    { level: 18, sb: 15000, bb: 30000, ante: useBbAnte ? 30000 : 0 },
-  ];
+  // One ladder for the page, this document, the share card and the MCP tool.
+  // Both the page's names and its URL keys (hours, stack, mins, ante) are read.
+  const plan = buildBlindSchedule({
+    players,
+    targetHours: targetHours ?? hours,
+    startingStack: startingStack ?? stack,
+    levelMinutes: levelMinutes ?? mins,
+    anteFormat: anteFormat ?? ante,
+  });
+  const n = (v) => v.toLocaleString('en-US');
 
   return [
     '# Poker Tournament Blind Structure & Chip Distribution Generator',
@@ -2589,25 +2598,29 @@ export function renderBlindStructureCalculatorMarkdown({
     '> Source: [Tournament Blind Structure Calculator on Smarter.Poker](https://smarter.poker/tools/blind-structure-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A Poker Tournament Terminates Predictably When Total Chips In Play Equal Approximately 20 To 30 Big Blinds. For ${safePlayers} Players With A ${safeStack.toLocaleString('en-US')} Starting Stack (${totalChipsInPlay.toLocaleString('en-US')} Total Chips In Play), The Tournament Reaches Heads-Up Completion Around A ${targetEndBigBlind.toLocaleString('en-US')} Big Blind Level Across ${safeHours} Hours Using ${safeLevelMins}-Minute Blind Levels.`,
+    `Rule Of Thumb: A Tournament Usually Ends When Total Chips In Play Equal About 25 Big Blinds (20 To 30 Is The Usual Range). For ${plan.players} Players With A ${n(plan.startingStack)} Starting Stack (${n(plan.totalChipsInPlay)} Total Chips In Play), That Is A Big Blind Near ${n(Math.round(plan.finishBigBlind))}. With ${plan.levelMinutes}-Minute Levels And A ${plan.targetHours}-Hour Target: ${describeFinish(plan)}. ${describeTargetFit(plan)}.`,
     '',
     '## Generated Tournament Blind Schedule',
-    '| Level | Small Blind | Big Blind | Big Blind Ante | Orbit Cost | Starting Stack In BBs | Elapsed Time |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
-    ...STANDARD_LEVELS.map((l) => {
-      const orbitCost = l.sb + l.bb + l.ante;
-      const startBbs = (safeStack / l.bb).toFixed(1);
-      const elapsedMins = (l.level - 1) * safeLevelMins;
-      return `| Level ${l.level} | ${l.sb.toLocaleString('en-US')} | ${l.bb.toLocaleString('en-US')} | ${l.ante.toLocaleString('en-US')} | ${orbitCost.toLocaleString('en-US')} | ${startBbs} BB | ${elapsedMins} Mins |`;
+    '| Level | Small Blind | Big Blind | Big Blind Ante | Orbit Cost | Starting Stack In BBs | Total BBs In Play | Play Clock At Start |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...plan.schedule.flatMap((l) => {
+      const row = `| Level ${l.level}${l.isEstimatedFinishLevel ? ' (Estimated Finish)' : ''} | ${n(l.sb)} | ${n(l.bb)} | ${n(l.ante)} | ${n(l.orbitCost)} | ${l.startStackBbs.toFixed(1)} BB | ${l.totalBbsInPlay.toFixed(0)} BB | ${l.playMinutesAtStart} Mins |`;
+      if (!l.breakAfter) return [row];
+      const note = l.colorUpAfter.length
+        ? `${l.breakMinutes}-Minute Break: Colour Up ${l.colorUpAfter.map((v) => n(v)).join(' And ')} Chips`
+        : `${l.breakMinutes}-Minute Break`;
+      return [row, `| Break | ${note} | | | | | | |`];
     }),
     '',
-    '## TDA Standard Chip Color & Starting Stack Distribution (20,000 Stack)',
-    '| Chip Denomination | Standard TDA Color | Quantity Per Player | Value Per Player | Color-Up / Removal Level |',
+    `## Starting Chips And Colour-Up Schedule (${n(plan.startingStack)} Stack)`,
+    '| Chip Denomination | Common Colour (Sets Vary) | Quantity Per Player | Value Per Player | Colour-Up |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 100 Chip | Black | 10 Chips | 1,000 | End Of Level 6 (Before 500/1,000) |',
-    '| 500 Chip | Purple | 8 Chips | 4,000 | End Of Level 10 (Before 1,500/3,000) |',
-    '| 1,000 Chip | Yellow / Gold | 10 Chips | 10,000 | End Of Level 15 (Before 8,000/16,000) |',
-    '| 5,000 Chip | Orange / Grey | 1 Chip (+ Color-Up Reserve) | 5,000 | Remains In Play Until Final Hand |',
+    ...plan.chips.rows.map((chip) => {
+      const colorUp = plan.colorUps.find((c) => c.value === chip.value);
+      return `| ${n(chip.value)} Chip | ${chip.commonColor} | ${chip.count} ${chip.count === 1 ? 'Chip' : 'Chips'} | ${n(chip.stackValue)} | ${describeColorUp(colorUp, plan)} |`;
+    }),
+    '',
+    `- **${BLIND_STRUCTURE_METHOD_LINE}**`,
     '',
   ].join('\n');
 }
@@ -2615,24 +2628,13 @@ export function renderBlindStructureCalculatorMarkdown({
 /**
  * Format Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator (/tools/spr-calculator) as clean structured Markdown
  */
-export function renderSprCalculatorMarkdown({
-  pot = 100,
-  effectiveStack = 450,
-} = {}) {
-  const safePot = Math.max(1, Number(pot) || 100);
-  const safeStack = Math.max(1, Number(effectiveStack) || 450);
-  const spr = safeStack / safePot;
-
-  const geo1 = (((Math.pow(1 + 2 * spr, 1) - 1) / 2) * 100).toFixed(1);
-  const geo2 = (((Math.pow(1 + 2 * spr, 1 / 2) - 1) / 2) * 100).toFixed(1);
-  const geo3 = (((Math.pow(1 + 2 * spr, 1 / 3) - 1) / 2) * 100).toFixed(1);
-
-  const sprZone =
-    spr <= 2.5
-      ? 'Low SPR Commitment Zone (SPR <= 2.5 - Top Pair And Overpairs Are Automatically Stack-Committed)'
-      : spr <= 6.5
-      ? 'Medium SPR Tactical Zone (SPR 2.5 To 6.5 - Two-Street Value Hands & Strong Draws Dominate)'
-      : 'Deep SPR Implied Odds Zone (SPR > 6.5 - Nut Draws, Sets, And Suited Connectors Gain Maximum Realization)';
+export function renderSprCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/spr-calculator.mjs.
+  const r = solveSpr(parseSprQuery(query || {}));
+  const geo1 = (r.geo1 * 100).toFixed(1);
+  const geo2 = (r.geo2 * 100).toFixed(1);
+  const geo3 = (r.geo3 * 100).toFixed(1);
+  const sprZone = `${r.zone.title} - ${r.zone.advice}`;
 
   return [
     '# Poker Stack-To-Pot Ratio (SPR) & Geometric Bet Sizing Calculator',
@@ -2640,26 +2642,25 @@ export function renderSprCalculatorMarkdown({
     '> Source: [SPR & Geometric Bet Sizing Calculator on Smarter.Poker](https://smarter.poker/tools/spr-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Stack-To-Pot Ratio (SPR = Effective Stack / Flop Pot) Governs Postflop Commitment Thresholds And Optimal Multi-Street Geometric Bet Sizing: s = 0.5 * ((1 + 2 * SPR)^(1/N) - 1). With A ${safePot} Pot And ${safeStack} Effective Stack, SPR Equals ${spr.toFixed(2)} (${sprZone}), Requiring Equal Bet Sizes Of ${geo2}% Pot Over 2 Streets Or ${geo3}% Pot Over 3 Streets To Put All Chips In Smoothly.`,
+    `Stack-To-Pot Ratio (SPR = Effective Stack / Flop Pot) Sets The Equal Bet That Gets The Stack In Over N Called Streets: s = 0.5 * ((1 + 2 * SPR)^(1/N) - 1). With A ${r.pot} Pot And ${r.stack} Effective Stack, SPR Equals ${r.spr.toFixed(2)} (${r.zone.title}), Requiring Equal Bet Sizes Of ${geo2}% Pot Over 2 Streets Or ${geo3}% Pot Over 3 Streets To Put All Chips In Smoothly.`,
     '',
     '## Live SPR & Geometric Sizing Output',
-    `- **Current Pot Size**: ${safePot}`,
-    `- **Effective Remaining Stack**: ${safeStack}`,
-    `- **Exact Stack-To-Pot Ratio (SPR)**: ${spr.toFixed(2)}`,
-    `- **SPR Strategic Zone**: ${sprZone}`,
+    `- **Current Pot Size**: ${r.pot}`,
+    `- **Effective Remaining Stack**: ${r.stack}`,
+    `- **Exact Stack-To-Pot Ratio (SPR)**: ${r.spr.toFixed(2)}`,
+    `- **SPR Zone (Rule Of Thumb)**: ${sprZone}`,
     `- **1-Street All-In Overbet Sizing**: ${geo1}% Of Pot`,
     `- **2-Street Geometric Sizing (Flop + Turn Or Turn + River)**: ${geo2}% Of Pot Per Street`,
     `- **3-Street Geometric Sizing (Flop + Turn + River)**: ${geo3}% Of Pot Per Street`,
     '',
     '## Geometric Bet Sizing Reference Table Across Common SPR Values',
-    '| Flop SPR | Typical Preflop Scenario (100BB) | 1-Street Jam % | 2-Street Geometric % | 3-Street Geometric % | Commitment Threshold |',
+    '| Flop SPR | Where It Comes Up | 1-Street Jam % | 2-Street Geometric % | 3-Street Geometric % | Commitment Rule Of Thumb |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| 1.0 SPR | 4-Bet Pot (22BB In, 45BB Pot) | 100.0% Pot | 36.6% Pot | 22.1% Pot | Any Pair / High Draw Committed |',
-    '| 2.0 SPR | 4-Bet Or Large 3-Bet Pot | 200.0% Pot | 61.8% Pot | 35.5% Pot | Overpairs & Top Pair Top Kicker |',
-    '| 4.0 SPR | Standard 3-Bet Pot (10BB 3-Bet) | 400.0% Pot | 100.0% Pot | 54.0% Pot | Strong Top Pair / Overpairs / Combo Draws |',
-    '| 6.5 SPR | Multiway Single-Raised Pot | 650.0% Pot | 137.1% Pot | 70.1% Pot | Two Pair+ For 3 Streets |',
-    '| 13.0 SPR | Heads-Up Single-Raised Pot (3BB Open) | 1300.0% Pot | 209.8% Pot | 99.3% Pot | Sets, Straights, Flushes & Polarized Bluffs |',
-    '| 20.0 SPR | Deepstack 150BB-200BB Cash Game | 2000.0% Pot | 270.2% Pot | 121.0% Pot | Nut Holdings Only (Avoid 1-Pair Stack-Offs) |',
+    ...sprReferenceRows().map(
+      (row) => `| ${row.spr} | ${row.preflopSpot} | ${row.geo1} | ${row.geo2} | ${row.geo3} | ${row.commitmentRule} |`
+    ),
+    '',
+    `> ${SPR_METHOD_LINE}`,
     '',
   ].join('\n');
 }
@@ -2667,18 +2668,12 @@ export function renderSprCalculatorMarkdown({
 /**
  * Format Pot-Limit Omaha (PLO) Max Bet & Double-Board Bomb Pot Calculator (/tools/plo-bet-calculator) as Markdown
  */
-export function renderPloBetCalculatorMarkdown({
-  previousPot = 1.5,
-  lastBet = 1.0,
-  trailCalls = 0,
-  heroAlreadyIn = 0,
-} = {}) {
-  const safePot = Math.max(0, Number(previousPot) || 1.5);
-  const safeLastBet = Math.max(0, Number(lastBet) || 1.0);
-  const safeTrail = Math.max(0, Number(trailCalls) || 0);
-  const safeHero = Math.max(0, Number(heroAlreadyIn) || 0);
-  const maxBetTotal = 3 * safeLastBet + safeTrail + safePot - 2 * safeHero;
-  const potAfterMaxBet = maxBetTotal + safeLastBet + safeTrail + safePot - safeHero;
+export function renderPloBetCalculatorMarkdown(query = {}) {
+  // All numbers come from src/lib/poker/tools/plo-bet-calculator.mjs.
+  const r = potLimitRaise(parsePloQuery(query || {}));
+  const potAfterRaise = r.previousPot + r.lastBet + r.trailCalls + r.maxRaiseTo;
+  const freeroll = bombPotCall({ pool: 100, bet: 0, board1EquityPct: 100, board2EquityPct: 36 });
+  const quartered = bombPotCall({ pool: 100, bet: 100, board1EquityPct: 50, board2EquityPct: 0 });
 
   return [
     '# Pot-Limit Omaha (PLO) Max Bet & Double-Board Bomb Pot Calculator',
@@ -2686,36 +2681,52 @@ export function renderPloBetCalculatorMarkdown({
     '> Source: [PLO Max Bet & Bomb Pot Calculator on Smarter.Poker](https://smarter.poker/tools/plo-bet-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `In Pot-Limit Omaha (PLO4, PLO5, PLO6), The Maximum Legal Raise Total Is Governed By The Dealer Shortcut Formula: Max Raise Total = (3 * Last Bet) + Trail Calls + Previous Center Pot - (2 * Hero Chips Already In On This Street). With Previous Pot = ${safePot} BB, Facing Bet = ${safeLastBet} BB, And Trail Calls = ${safeTrail} BB, The Maximum Pot-Sized Raise Total Is ${maxBetTotal.toFixed(1)} BB (Creating A ${potAfterMaxBet.toFixed(1)} BB Pot Before Villain Responds).`,
+    `In Pot-Limit Omaha (PLO4, PLO5, PLO6), The Maximum Legal Raise Is The Size Of The Pot After The Raiser Calls, Which Gives The Dealer Shortcut: Max Raise Total = (3 * Last Bet) + Trail Calls + Previous Pot. Previous Pot Means Every Chip In The Middle Other Than The Bet Being Faced, The Calls Of That Bet And The Raiser's Own Chips This Street, So The Raiser's Own Chips Do Not Change The Raise Total. With Previous Pot = ${r.previousPot} BB, Facing Bet = ${r.lastBet} BB, Trail Calls = ${r.trailCalls} BB And ${r.heroAlreadyIn} BB Already In, The Maximum Pot-Sized Raise Total Is ${r.maxRaiseTo.toFixed(1)} BB (${r.additionalChips.toFixed(1)} BB More From The Raiser, Creating A ${potAfterRaise.toFixed(1)} BB Pot Before Villain Responds, ${r.potIfLastBettorCalls.toFixed(1)} BB If The Last Bettor Calls).`,
     '',
-    '## PLO Preflop Pot Raise Progression (1/2 Or 0.5/1 BB Structure)',
-    '| Action Stage | Previous Pot | Facing Bet | Max Pot Raise Total | Resulting Pot After Raise | Effective SPR At 100 BB |',
+    '## PLO Preflop Pot Raise Progression (0.5 / 1 BB Blinds, 100 BB Stacks)',
+    `${PLO_PROGRESSION_NOTE}`,
+    '',
+    '| Action Stage | Previous Pot | Facing Bet | Max Pot Raise Total | Pot If Called | Dealer Shortcut |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| 1st Raise (Open Pot) | 1.5 BB | 1.0 BB | 3.5 BB | 5.0 BB | 13.8 SPR (Heads-Up) |',
-    '| 2nd Raise (3-Bet Pot) | 1.5 BB | 3.5 BB | 12.0 BB | 17.0 BB | 3.6 SPR (Heads-Up) |',
-    '| 3rd Raise (4-Bet Pot) | 5.0 BB | 12.0 BB | 41.0 BB | 53.0 BB | 0.72 SPR (Committed) |',
-    '| 4th Raise (5-Bet Jam) | 17.0 BB | 41.0 BB | 140.0 BB | 181.0 BB | 0.0 SPR (All-In Preflop) |',
+    ...ploProgressionRows().map(
+      (row) => `| ${row.actionStep} | ${row.potBefore} | ${row.lastBetToCall} | ${row.maxPotBet} | ${row.resultingPotIfCalled} | ${row.shortcutMath} |`
+    ),
     '',
     '## Double-Board PLO Bomb Pot Split Equity & Quartering Math',
-    '- **Freeroll Advantage**: Locking Up Board A (100% Equity) With A 36% Nut Flush Draw On Board B Yields 68.0% Total Pot Equity (Zero Risk Of Losing Money).',
-    '- **Quartering Trap**: Calling A Pot-Sized River Bet When Drawing Only To Chop One Board (0% Scoop Equity, 50% Split Equity) Captures Only 25% Of The Final Pot While Paying 33.3% Pot Odds (-8.33% EV Loss).',
+    `- **Freeroll Advantage**: Locking Up Board A (100% Equity) With A 36% Draw On Board B Yields ${freeroll.combinedEquityPct.toFixed(1)}% Total Pot Equity, Because Each Board Awards Half The Pot.`,
+    `- **Quartering Trap**: Calling A Pot-Sized River Bet Needs ${quartered.requiredEquityPct.toFixed(1)}% Of The Final Pot. A Hand That Can Only Chop One Board Collects 25% Of It, So Calling 100 Into A 100 Pool Returns ${(0.25 * quartered.finalPot).toFixed(0)} And Loses ${Math.abs(quartered.quarteredResult).toFixed(0)}.`,
+    '',
+    `> ${PLO_METHOD_LINE}`,
     '',
   ].join('\n');
 }
 
 /**
- * Format Tournament Payout & Prize Pool Distribution Calculator (/tools/payout-calculator) as Markdown
+ * Format Tournament Payout & Prize Pool Distribution Calculator (/tools/payout-calculator) as Markdown.
+ * Every figure comes from src/lib/poker/tools/payout-calculator.mjs for the
+ * inputs given; nothing in the table is typed in.
  */
-export function renderPayoutCalculatorMarkdown({
-  entries = 100,
-  buyIn = 100,
-  paidPct = 15,
-} = {}) {
-  const safeEntries = Math.max(2, Number(entries) || 100);
-  const safeBuyIn = Math.max(1, Number(buyIn) || 100);
-  const safePaidPct = Math.min(30, Math.max(5, Number(paidPct) || 15));
-  const netPrizePool = safeEntries * safeBuyIn;
-  const spotsPaid = Math.max(1, Math.round((safeEntries * safePaidPct) / 100));
+export function renderPayoutCalculatorMarkdown({ entries, rebuys, buyIn, fee, added, preset, paidPct } = {}) {
+  const st = buildPayoutStructure({ entries, rebuys, buyIn, fee, added, preset, paidPct });
+  const SHOWN = 15;
+  const ordinal = (n) => {
+    const v = n % 100;
+    const suffix = v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+    return `${n}${suffix}`;
+  };
+  const tableRows = st.rows.slice(0, SHOWN).map((row, idx) => {
+    const next = st.rows[idx + 1];
+    const jump = next ? `+${formatPayoutDollars(row.payout - next.payout)} Over ${ordinal(next.place)}` : 'Min-Cash';
+    return `| ${ordinal(row.place)} Place | ${row.sharePct.toFixed(2)}% | ${formatPayoutDollars(row.payout)} | ${row.buyInMultiple.toFixed(2)}x Buy-In | ${jump} |`;
+  });
+  if (st.rows.length > SHOWN) {
+    const rest = st.rows.slice(SHOWN);
+    const restTotal = rest.reduce((sum, row) => sum + row.payout, 0);
+    tableRows.push(
+      `| ${ordinal(SHOWN + 1)} To ${ordinal(st.placesPaid)} Place (${rest.length} Places) | ${((restTotal / st.prizePool) * 100).toFixed(2)}% In Total | ${formatPayoutDollars(restTotal)} In Total | Down To ${st.minCashMultiple.toFixed(2)}x Buy-In | Min-Cash ${formatPayoutDollars(st.minCash)} |`
+    );
+  }
+  const bf = formatPayoutBubbleFactor(st.moneyBubble.bubbleFactor);
 
   return [
     '# Poker Tournament Payout & Prize Pool Distribution Calculator',
@@ -2723,22 +2734,60 @@ export function renderPayoutCalculatorMarkdown({
     '> Source: [Tournament Payout Calculator on Smarter.Poker](https://smarter.poker/tools/payout-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A ${safeEntries}-Entry Poker Tournament At $${safeBuyIn} Net Buy-In Generates A $${netPrizePool.toLocaleString('en-US')} Prize Pool Paying The Top ${spotsPaid} Finishers (${safePaidPct}% ITM). Standard WSOP/TDA Power-Law Payout Curves Allocate Approximately 1.7x To 2.0x The Buy-In For A Min-Cash And 22% To 30% Of The Total Prize Pool To 1st Place.`,
+    `A ${st.entries}-Entry Poker Tournament At A $${st.buyIn} Buy-In ($${st.fee} Fee Per Entry, ${st.rebuys} Rebuys Or Add-Ons, ${formatPayoutDollars(st.added)} Added) Generates A ${formatPayoutDollars(st.prizePool)} Prize Pool. The ${PAYOUT_CURVE_NAME} (${st.presetLabel}) Pays The Top ${st.placesPaid} Finishers (${st.paidPct.toFixed(1)}% Of Entries): ${formatPayoutDollars(st.firstPrize)} (${st.firstSharePct.toFixed(1)}%) To 1st Place And A ${formatPayoutDollars(st.minCash)} Min-Cash (${st.minCashMultiple.toFixed(2)}x Buy-In).`,
     '',
-    '## Benchmark 100-Runner Final Table Payout Distribution ($10,000 Prize Pool, 15 Paid)',
-    '| Finish Place | Payout Share % | Cash Prize ($10,000 Pool) | Buy-In Multiples ($100) | Next Pay Jump |',
+    `- **Prize Pool Formula**: Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money = ${st.entries} x ($${st.buyIn} - $${st.fee}) + ${st.rebuys} x $${st.buyIn} + ${formatPayoutDollars(st.added)} = **${formatPayoutDollars(st.prizePool)}**`,
+    `- **House Fee Retained**: ${formatPayoutDollars(st.houseFeeRetained)}`,
+    `- **Money Bubble Factor (Equal Stacks)**: ${bf ? `${bf}x` : 'No Call Gains Equity'} By Exact Malmuth-Harville ICM With ${st.moneyBubble.playersLeft} Equal Stacks Left And ${st.placesPaid} Paid; An All-In Call For Your Whole Stack Needs ${st.moneyBubble.requiredEquityPct.toFixed(1)}% Equity. Leaves Out Uneven Stacks, Blinds And Skill.`,
+    `- **${PAYOUT_MODEL_LINE}**`,
+    '',
+    `## Computed Payout Distribution (${formatPayoutDollars(st.prizePool)} Prize Pool, ${st.placesPaid} Paid)`,
+    `| Finish Place | Payout Share % | Cash Prize | Buy-In Multiples ($${st.buyIn}) | Next Pay Jump |`,
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| 1st Place | 27.50% | $2,750 | 27.5x Buy-In | +$950 Over 2nd |',
-    '| 2nd Place | 18.00% | $1,800 | 18.0x Buy-In | +$550 Over 3rd |',
-    '| 3rd Place | 12.50% | $1,250 | 12.5x Buy-In | +$350 Over 4th |',
-    '| 4th Place | 9.00% | $900 | 9.0x Buy-In | +$200 Over 5th |',
-    '| 5th Place | 7.00% | $700 | 7.0x Buy-In | +$150 Over 6th |',
-    '| 6th Place | 5.50% | $550 | 5.5x Buy-In | +$120 Over 7th |',
-    '| 7th Place | 4.30% | $430 | 4.3x Buy-In | +$90 Over 8th |',
-    '| 8th Place | 3.40% | $340 | 3.4x Buy-In | +$70 Over 9th |',
-    '| 9th Place | 2.70% | $270 | 2.7x Buy-In | +$90 Over 10th |',
-    '| 10th-12th Place | 1.80% Each | $180 Each | 1.8x Buy-In | +$25 Over 13th-15th |',
-    '| 13th-15th Place (Min-Cash) | 1.57% Each | $157 Each | 1.57x Buy-In | Bubble Factor Peak |',
+    ...tableRows,
+    '',
+    `All ${st.placesPaid} Payouts Sum To Exactly ${formatPayoutDollars(st.prizePool)} (Largest-Remainder Rounding To The Nearest $${st.roundingUnit}).`,
+    '',
+  ].join('\n');
+}
+
+/**
+ * Format Tournament Late-Registration Calculator (/tools/late-reg-calculator)
+ * as Markdown. Every figure comes from
+ * src/lib/poker/tools/late-reg-calculator.mjs for the inputs given.
+ */
+export function renderLateRegCalculatorMarkdown({ buyIn, rakePct, entries, remPct, bb, roiPct, keepPct, payout } = {}) {
+  const input = { buyIn, rakePct, entries, remPct, bb, roiPct, keepPct, payout };
+  const spot = solveLateRegSpot(input);
+  const url = 'https://smarter.poker/tools/late-reg-calculator';
+  const ladder = lateRegReferenceLadder(input).map(
+    (row) =>
+      `| ${row.remPct}% (${row.playersRemaining} Of ${row.entries}) | ${formatSignedPct(row.freeIcmPct)} | ${formatLateRegDollars(row.icmEntryValue)} | ${row.breakEvenEdgeLateRegPct === null ? 'N/A' : `${row.breakEvenEdgeLateRegPct.toFixed(1)}%`} | ${row.feeRecoveredPct === null ? 'No Fee' : `${row.feeRecoveredPct.toFixed(1)}%`} |`
+  );
+  return [
+    '# Tournament Late-Registration ICM Equity & Chip Appreciation Calculator | Smarter.Poker',
+    '',
+    `> Source: [Tournament Late-Registration ICM Calculator on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    `${lateRegSummarySentence(spot)} The Gain Exists Because The Prize Pool Holds Every Entry While Only Survivors Can Win It, And ICM Values A Short Stack At More Than Its Share Of The Chips. It Is Modest, Depends On The Payout Ladder (Zero Under Winner-Take-All) And Changes When The Remaining Stacks Are Uneven.`,
+    '',
+    `- **Level 1 Stack Value**: ${formatLateRegDollars(spot.level1StackValue)} (Prize Pool ${formatLateRegDollars(spot.prizePool)} / ${spot.entries} Entries)`,
+    `- **Late-Reg ICM Stack Value**: **${formatLateRegDollars(spot.icmEntryValue)}** (${formatSignedPct(spot.freeIcmPct)}, ${spot.icmMultiplier.toFixed(3)}x)`,
+    `- **Stacks Assumed**: Hero 1 Starting Stack (${spot.bb} BB); Each Of ${spot.playersRemaining - 1} Opponents ${spot.opponentStackStarts.toFixed(2)} Starting Stacks (${spot.opponentStackBb.toFixed(1)} BB)`,
+    `- **Payout Ladder**: ${spot.payoutLabel}, ${spot.placesPaid} Places Paid; Chance Of Cashing ${spot.cashProbabilityPct.toFixed(1)}%`,
+    `- **Break-Even Edge Over The Field**: ${spot.breakEvenEdgeLateRegPct === null ? 'N/A' : `${spot.breakEvenEdgeLateRegPct.toFixed(1)}%`} Late, ${spot.breakEvenEdgeLevel1Pct === null ? 'N/A' : `${spot.breakEvenEdgeLevel1Pct.toFixed(1)}%`} At Level 1 ((Buy-In - Stack Value) / Stack Value)`,
+    `- **Projected Net EV (Estimate From Your Inputs)**: Level 1 ${formatLateRegDollars(spot.level1NetEv)} At ${spot.roiPct}% ROI; Late-Reg ${formatLateRegDollars(spot.lateRegNetEv)} Keeping ${spot.keepPct}% Of That Skill Edge`,
+    `- **${LATE_REG_MODEL_LINE}**`,
+    `- **${LATE_REG_PROJECTION_LINE}**`,
+    '',
+    '## Stack Value By Share Of Field Remaining (Computed For These Inputs)',
+    '| Field Remaining | ICM Equity Boost | Stack Value | Break-Even Edge | Share Of Fee Recovered |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...ladder,
+    '',
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }
@@ -2746,26 +2795,15 @@ export function renderPayoutCalculatorMarkdown({
 /**
  * Format Live Cash Game Rake & Time-Charge Calculator (/tools/rake-calculator) as Markdown
  */
-export function renderRakeCalculatorMarkdown({
-  bigBlind = 5,
-  rakeCap = 6,
-  promoDrop = 2,
-  potsWonPerHour = 3.5,
-  timeChargeHalfHour = 7,
-  handsPerHour = 30,
-} = {}) {
-  const safeBb = Math.max(1, Number(bigBlind) || 5);
-  const safeCap = Math.max(0, Number(rakeCap) || 6);
-  const safePromo = Math.max(0, Number(promoDrop) || 2);
-  const safePotsWon = Math.max(0.5, Number(potsWonPerHour) || 3.5);
-  const safeTimeHalf = Math.max(0, Number(timeChargeHalfHour) || 7);
-  const safeHands = Math.max(10, Number(handsPerHour) || 30);
-
-  const dropPerPot = safeCap + safePromo;
-  const hourlyPotRake = (dropPerPot * safePotsWon).toFixed(2);
-  const hourlyTimeCharge = (safeTimeHalf * 2).toFixed(2);
-  const potRakeBb100 = (((Number(hourlyPotRake) / safeBb) / safeHands) * 100).toFixed(1);
-  const timeChargeBb100 = (((Number(hourlyTimeCharge) / safeBb) / safeHands) * 100).toFixed(1);
+export function renderRakeCalculatorMarkdown(input = {}) {
+  // One source of truth: src/lib/poker/tools/rake-calculator.mjs. Accepts the
+  // long names (bigBlind, rakeCap, ...) and the page's URL keys (bb, cap, ...).
+  const spot = solveRakeSpot(input);
+  const i = spot.inputs;
+  const usd = (n) => Number(n).toFixed(2);
+  const perPot = spot.capBinds
+    ? `The $${formatRakeDollars(i.rakeCap)} Cap Binds (${formatRakeNumber(i.rakePercent)}% Of $${formatRakeDollars(i.avgRakedPot)} Would Be $${usd(spot.percentRakePerPot)})`
+    : `${formatRakeNumber(i.rakePercent)}% Of $${formatRakeDollars(i.avgRakedPot)} Is $${usd(spot.percentRakePerPot)}, Under The $${formatRakeDollars(i.rakeCap)} Cap`;
 
   return [
     '# Live Cash Game Rake, Promo Drop & Time-Charge Impact Calculator',
@@ -2773,16 +2811,22 @@ export function renderRakeCalculatorMarkdown({
     '> Source: [Live Cash Game Rake Calculator on Smarter.Poker](https://smarter.poker/tools/rake-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Live Poker Room Rake Structures Directly Determine Pre-Flop Opening Ranges And Annual Hourly Net Win Rates. At A $${safeBb} Big Blind Game With A $${safeCap} Rake Cap + $${safePromo} Promo Drop (${safePotsWon} Pots Won/Hr Across ${safeHands} Hands/Hr), Percentage Drop Costs $${hourlyPotRake}/Hr (${potRakeBb100} BB/100) Compared To $${hourlyTimeCharge}/Hr (${timeChargeBb100} BB/100) Under A $${safeTimeHalf}/Half-Hour Seat Rental Model.`,
+    `Hourly Rake Paid Is An Estimate Built From The Room's Rule And The Table's Pace. At A $${formatRakeDollars(i.bigBlind)} Big Blind Game With A $${formatRakeDollars(i.rakeCap)} Rake Cap + $${formatRakeDollars(i.promoDrop)} Promo Drop (${formatRakeNumber(i.rakePercent)}% Rake, $${formatRakeDollars(i.avgRakedPot)} Average Raked Pot, ${formatRakeNumber(i.handsPerHour)} Hands/Hr With ${formatRakeNumber(i.rakedHandSharePct)}% Raked, ${rakeShareBasisLabel(spot)}), Estimated Percentage Drop Costs $${usd(spot.hourlyPotRake)}/Hr (${usd(spot.potRakeBbPer100)} BB/100) Compared To $${usd(spot.hourlyTimeCharge)}/Hr (${usd(spot.timeChargeBbPer100)} BB/100) Under A $${formatRakeDollars(i.timeChargeHalfHour)}/Half-Hour Seat Rental Model.`,
     '',
-    '## North American Live Cash Game Rake Comparison (30 Hands/Hour, 28% VPIP)',
-    '| Regional Rake Model | Stakes | Rake / Drop Structure | Hourly Rake Paid Per Player | Rake Cost In BB / 100 Hands | Strategic Adjustment |',
+    '## How This Estimate Is Built',
+    `- **Rake Per Raked Pot**: $${usd(spot.rakePerRakedPot)} (${perPot}; Plus $${formatRakeDollars(i.promoDrop)} Promo Drop)`,
+    `- **Raked Pots Per Hour (Table)**: ${formatRakeNumber(spot.rakedPotsPerHour)} (${formatRakeNumber(i.handsPerHour)} Hands x ${formatRakeNumber(i.rakedHandSharePct)}%)`,
+    `- **Table Rake Per Hour**: $${usd(spot.tableRakePerHour)}`,
+    `- **Player Share**: ${formatRakeNumber(spot.playerRakedPotsPerHour)} Raked Pots Per Hour (${rakeShareBasisLabel(spot)}) = $${usd(spot.hourlyPotRake)}/Hr`,
+    `- **Method**: ${RAKE_MODEL_LINE}`,
+    `- **${RAKE_NOT_MODELLED_LINE}**`,
+    '',
+    '## Example Rake And Time-Charge Structures (Computed)',
+    `${RAKE_REFERENCE_CAPTION}`,
+    '',
+    '| Example Structure | Rake / Drop Rule | Average Raked Pot | Table Cost Per Hour | Per-Player Cost Per Hour | Cost In BB / 100 Hands |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| Las Vegas Strip (Wynn / Bellagio / Aria) | $1/$3 NLH | 10% Up To $5 Cap ($0 Promo) | ~$13.80 / Hr | 15.3 BB / 100 | Tighten Flat Calls; 3-Bet Linearly |',
-    '| Las Vegas Strip Mid-Stakes | $2/$5 NLH | 10% Up To $6 Cap ($0 Promo) | ~$16.50 / Hr | 11.0 BB / 100 | High Playability; Standard GTO Ranges |',
-    '| Los Angeles Flat Drop (Commerce / Bike / Hustler) | $5/$5 NLH | $7 Flat Flop Drop + $1 Promo | ~$22.40 / Hr | 14.9 BB / 100 | Avoid Small Multiway Limped Pots |',
-    '| Texas Private Club Time-Charge (Austin / Houston / Dallas) | $1/$2 Or $1/$3 | $12 - $14 / Hr Seat Rental ($0 Pot Drop) | $13.00 / Hr Fixed | 14.4 BB / 100 (Zero Per-Pot Tax) | Play High VPIP & Wide Postflop Edges |',
-    '| Regional Casino High-Cap + Bad Beat Drop | $1/$2 NLH | 10% Up To $6 + $2 Promo Drop | ~$22.00 / Hr | 36.7 BB / 100 | Severe Rake Trap; Move Up To $2/$5 Fast |',
+    ...rakeReferenceRows().map((row) => `| ${row.label} | ${row.rule} | ${row.kind === 'pot' ? `$${formatRakeDollars(row.avgRakedPot)}` : 'Not Used'} | $${usd(row.tablePerHour)} / Hr | $${usd(row.playerPerHour)} / Hr | ${usd(row.bbPer100)} BB / 100 |`),
     '',
   ].join('\n');
 }
@@ -2790,16 +2834,20 @@ export function renderRakeCalculatorMarkdown({
 /**
  * Format 3-Bet, 4-Bet & Minimum Defense Frequency Calculator (/tools/3bet-calculator) as Markdown
  */
-export function renderThreeBetCalculatorMarkdown({
-  openSize = 2.5,
-  threeBetSize = 8.0,
-} = {}) {
-  const safeOpen = Math.max(2, Number(openSize) || 2.5);
-  const safe3Bet = Math.max(safeOpen * 2, Number(threeBetSize) || 8.0);
-  const potBefore3Bet = 1.5 + safeOpen;
-  const riskToSteal = safe3Bet;
-  const requiredFoldEquity = (riskToSteal / (riskToSteal + potBefore3Bet)) * 100;
-  const mdf = 100 - requiredFoldEquity;
+export function renderThreeBetCalculatorMarkdown(params = {}) {
+  // Page URL keys are open, callers, pos and stack. openSize and threeBetSize
+  // stay as aliases: an explicit threeBetSize replaces the rule size.
+  const s = solveThreeBetSpot({
+    open: params.open ?? params.openSize,
+    callers: params.callers,
+    pos: params.pos ?? params.position,
+    stack: params.stack,
+    threeBetSize: params.threeBetSize,
+  });
+  const safeOpen = Number(s.open.toFixed(2));
+  const rows = threeBetBenchmarkRows();
+  const spotWords = `${s.callers > 0 ? ` And ${s.callers} Cold-Caller${s.callers === 1 ? '' : 's'}` : ''}`;
+  const sizeWords = s.usesCustomSize ? 'A 3-Bet' : `A Standard Sizing Rule (${s.ruleMultiplier.toFixed(1)}x, ${s.pos}) 3-Bet`;
 
   return [
     '# Preflop 3-Bet, 4-Bet Sizing & Minimum Defense Frequency (MDF) Calculator',
@@ -2807,16 +2855,18 @@ export function renderThreeBetCalculatorMarkdown({
     '> Source: [3-Bet & 4-Bet Sizing Calculator on Smarter.Poker](https://smarter.poker/tools/3bet-calculator)',
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Against A ${safeOpen} BB Preflop Open (Creating A ${potBefore3Bet.toFixed(1)} BB Dead Pot Including Blinds), A 3-Bet To ${safe3Bet.toFixed(1)} BB Risks ${safe3Bet.toFixed(1)} BB To Win ${potBefore3Bet.toFixed(1)} BB, Requiring ${requiredFoldEquity.toFixed(1)}% Break-Even Bluff Fold Equity And Leaving The Original Raiser With A ${mdf.toFixed(1)}% Minimum Defense Frequency (MDF).`,
+    `Against A ${safeOpen} BB Preflop Open${spotWords} (Creating A ${s.potBeforeThreeBet.toFixed(1)} BB Dead Pot Including Blinds), ${sizeWords} To ${s.threeBetBb.toFixed(1)} BB Risks ${s.threeBetBb.toFixed(1)} BB To Win ${s.potBeforeThreeBet.toFixed(1)} BB, Requiring ${s.breakEvenFoldEquityPct.toFixed(1)}% Break-Even Bluff Fold Equity And Leaving The Original Raiser With A ${s.villainMdfPct.toFixed(1)}% Minimum Defense Frequency (MDF). The Opener Calls ${s.callNeededByOpener.toFixed(1)} BB Into A Final Pot Of ${s.potAfterOpenerCalls.toFixed(1)} BB (${s.potOddsOfferedPct.toFixed(1)}% Pot Odds).`,
     '',
-    '## Solver-Backed 100BB Preflop 3-Bet & 4-Bet Sizing Benchmarks',
-    '| Scenario | Open / 3-Bet Size | Optimal Re-Raise Multiplier | Target Bet Size (BB) | Break-Even Fold Equity | Optimal Value-To-Bluff Ratio |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| In Position (IP) 3-Bet Vs 2.5 BB Open | 2.5 BB Open | 3.0x Open Size | 7.5 BB | 65.2% | ~1.5 : 1 Linear / Polar Mix |',
-    '| Out Of Position (OOP) SB/BB 3-Bet Vs 2.5 BB Open | 2.5 BB Open | 4.0x - 4.4x Open Size | 10.0 - 11.0 BB | 69.0% - 71.0% | ~1.8 : 1 Polarized |',
-    '| Live Cash 3-Bet Vs 4 BB Open + 2 Callers | 4.0 BB + 8.0 BB Dead | 3.5x + 1x Per Caller | 22.0 BB | 62.0% | Value-Heavy Linear |',
-    '| In Position (IP) 4-Bet Vs 10 BB OOP 3-Bet | 10.0 BB 3-Bet | 2.2x - 2.3x 3-Bet Size | 22.0 - 23.0 BB | 62.7% | ~1.4 : 1 (AA/KK/AK Vs A5s/A4s) |',
-    '| Out Of Position (OOP) 4-Bet Vs 7.5 BB IP 3-Bet | 7.5 BB 3-Bet | 2.6x - 2.8x 3-Bet Size | 19.5 - 21.0 BB | 66.5% | ~1.5 : 1 Polarized |',
+    `- ${THREE_BET_RULE_TEXT}`,
+    `- ${THREE_BET_MODEL_LINE}`,
+    '',
+    '## Standard Sizing Rule 3-Bet And 4-Bet Benchmarks (100BB, Computed)',
+    '| Scenario | Rule Multiplier | 3-Bet Size (BB) | Break-Even Fold Equity | Opener Pot Odds | Opener MDF | Standard Rule 4-Bet | 4-Bet Break-Even Fold Equity |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...rows.map(
+      (r) =>
+        `| ${r.scenario} | ${r.ruleMultiplier.toFixed(1)}x Open Size | ${r.threeBetBb.toFixed(1)} BB | ${r.breakEvenFoldEquityPct.toFixed(1)}% | ${r.potOddsOfferedPct.toFixed(1)}% | ${r.villainMdfPct.toFixed(1)}% | ${r.isFourBetAllIn ? 'All-In' : `${r.fourBetBb.toFixed(1)} BB (${r.fourBetMultiplier}x)`} | ${r.fourBetBreakEvenFoldEquityPct.toFixed(1)}% |`
+    ),
     '',
   ].join('\n');
 }
@@ -3031,52 +3081,74 @@ export function renderMarketGuideCityMarkdown(slug) {
   ].join('\n');
 }
 
-export function renderChopCalculatorMarkdown({ stacks = '500000,300000,200000', payouts = '50000,30000,20000', save = 0 } = {}) {
+export function renderChopCalculatorMarkdown({ stacks = '', payouts = '', save = 0 } = {}) {
   const url = 'https://smarter.poker/tools/chop-calculator';
+  // Every figure below is computed by the shared chop module from these
+  // parameters. With none given, the reference spot (500k / 300k / 200k for
+  // $50,000 / $30,000 / $20,000) is solved the same way.
+  const parsed = parseChopQuery({ stacks, payouts, save });
+  const deal = solveChop(parsed);
+  const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const signed = (n) => `${n >= 0 ? '+' : '-'}${usd(Math.abs(n))}`;
+  const ordinalPlace = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+  const scenarioLabel = parsed.usedReferenceSpot ? 'Reference Scenario' : 'Requested Scenario';
   return [
     '# Final Table Deal & ICM Chop Calculator (ICM Vs Chip Chop Vs Save-Amount)',
     '',
     `> Source: [Final Table Deal & ICM Chop Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Compare Exact Malmuth-Harville Recursive Independent Chip Model (ICM) Deals Against Linear Chip Chops And Hybrid Save-Amount Final Table Agreements. Default Benchmark Scenario (Stacks: ${stacks} | Payouts: ${payouts} | Save: $${save}) Computes Each Seat's Exact ICM Dollar Equity, Linear Chip Share Value, And Dollar Delta.`,
+    `Compare Exact Malmuth-Harville Independent Chip Model (ICM) Deals Against Linear Chip Chops And Save-Amount Final Table Agreements. ${scenarioLabel} (Stacks: ${deal.stacks.join(',')} | Payouts: ${deal.payouts.join(',')} | Save: $${deal.saveAmount.toLocaleString('en-US')}): Seat 1 ICM Chop ${usd(deal.players[0].icmChop)}, Chip Chop ${usd(deal.players[0].chipChop)}.`,
     '',
-    '## 3-Handed Final Table Chop Comparison ($100,000 Remaining Prize Pool)',
-    '| Seat | Chip Stack (% Of Chips) | Ladder Payout | Exact ICM Chop ($) | Linear Chip Chop ($) | ICM Vs Chip Chop Delta |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Seat 1 (Chip Leader)** | 500,000 (50.0%) | $50,000 (1st) | $38,333.33 | $40,000.00 | -$1,666.67 (ICM Caps Max At 1st Prize) |',
-    '| **Seat 2 (Mid Stack)** | 300,000 (30.0%) | $30,000 (2nd) | $33,214.29 | $32,000.00 | +$1,214.29 (Protected Ladder Equity) |',
-    '| **Seat 3 (Short Stack)** | 200,000 (20.0%) | $20,000 (3rd) | $28,452.38 | $28,000.00 | +$452.38 (Guaranteed 3rd Floor) |',
+    `## ${deal.playerCount}-Handed Final Table Chop Comparison ($${deal.totalPrizePool.toLocaleString('en-US')} Remaining Prize Pool)`,
+    `| Seat | Chip Stack (% Of Chips) | Ladder Payout | ICM Chop ($) | Linear Chip Chop ($) | ICM Minus Chip Chop |${deal.saveAmount > 0 ? ' Save Deal ($) |' : ''}`,
+    `| :--- | :--- | :--- | :--- | :--- | :--- |${deal.saveAmount > 0 ? ' :--- |' : ''}`,
+    ...deal.players.map(
+      (pl) =>
+        `| **Seat ${pl.seat}** | ${pl.stack.toLocaleString('en-US')} (${pl.chipSharePct.toFixed(1)}%) | $${pl.scheduledPrize.toLocaleString('en-US')} (${ordinalPlace(pl.seat)}) | ${usd(pl.icmChop)} | ${usd(pl.chipChop)} | ${signed(pl.icmMinusChipChop)} |${deal.saveAmount > 0 ? ` ${usd(pl.saveChop)} |` : ''}`,
+    ),
     '',
+    `- **ICM Figures**: ${deal.methodLabel}`,
+    `- **${CHOP_METHOD_LINE}**`,
+    `- **Save Deal**: ${SAVE_DEAL_DEFINITION}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }
 
-export function renderVarianceCalculatorMarkdown({ wr = 4.5, sd = 85, hands = 100000 } = {}) {
+export function renderVarianceCalculatorMarkdown(params = {}) {
   const url = 'https://smarter.poker/tools/variance-calculator';
-  const safeWr = Number(wr) || 4.5;
-  const safeSd = Math.max(10, Number(sd) || 85);
-  const safeHands = Math.max(100, Number(hands) || 100000);
-  const evBb = (safeWr * safeHands) / 100;
-  const sdBb = safeSd * Math.sqrt(safeHands / 100);
+  // Math: src/lib/poker/tools/variance-calculator.mjs. A winrate of 0 is kept.
+  const solved = solveVariance(params);
+  const safeWr = solved.winrate;
+  const safeSd = solved.stdDev;
+  const safeHands = solved.hands;
+  const evBb = solved.evBb;
+  const sdBb = solved.sdBb;
+  const signedBb = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(0)}`;
+  const drop = (n) => (n === null ? 'Any Depth (Winrate Is Not Positive)' : `${n.toFixed(1)} Buy-Ins`);
   return [
     '# Poker Variance, Downswing & Winrate Confidence Interval Simulator',
     '',
     `> Source: [Poker Variance & Downswing Simulator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `At A True Winrate Of ${safeWr} BB/100 With A Standard Deviation Of ${safeSd} BB/100 Over ${safeHands.toLocaleString('en-US')} Hands, Expected Value Is +${evBb.toFixed(0)} BB With A 1-Standard-Deviation Swing Of +/-${sdBb.toFixed(0)} BB (95% Confidence Interval: ${(evBb - 1.96 * sdBb).toFixed(0)} BB To +${(evBb + 1.96 * sdBb).toFixed(0)} BB).`,
+    `At A True Winrate Of ${safeWr} BB/100 With A Standard Deviation Of ${safeSd} BB/100 Over ${safeHands.toLocaleString('en-US')} Hands, Expected Value Is ${signedBb(evBb)} BB With A 1-Standard-Deviation Swing Of +/-${sdBb.toFixed(0)} BB (95% Confidence Interval: ${solved.ci95LowBb.toFixed(0)} BB To ${signedBb(solved.ci95HighBb)} BB).`,
+    '',
+    '## Live Variance Scenario Output',
+    `- **Probability Of Running Below Zero**: ${solved.probLossPct.toFixed(2)}%`,
+    `- **Minimum Hands For 95% Confidence**: ${solved.minHands95 === null ? 'N/A (Winrate Is Not Positive)' : `${solved.minHands95.toLocaleString('en-US')} Hands`}`,
+    `- **Drop Ever Reached With 50% Chance**: ${drop(solved.drop50BuyIns)}`,
+    `- **Drop Ever Reached With 10% Chance**: ${drop(solved.drop10BuyIns)}`,
+    `- **Drop Ever Reached With 5% Chance**: ${drop(solved.drop5BuyIns)}`,
+    `- **What The Drop Figures Mean**: ${VARIANCE_DROP_NOTE}`,
+    `- ${VARIANCE_MODEL_NOTE}`,
     '',
     '## Format Standard Deviation Benchmarks (BB/100 Hands)',
-    '| Game Format | Typical Std Dev (BB/100) | 95% Confidence Sample (At 5 BB/100) | Typical 100,000-Hand 95% Band |',
-    '| :--- | :--- | :--- | :--- |',
-    '| **NLHE Full Ring (9-Handed)** | 65 BB/100 | 64,923 Hands | +/- 4,030 BB (+/- 40.3 Buy-Ins) |',
-    '| **Live Cash NLHE ($1/$3 - $2/$5)** | 75 BB/100 | 86,436 Hands | +/- 4,650 BB (+/- 46.5 Buy-Ins) |',
-    '| **Online 6-Max NLHE** | 85 BB/100 | 111,025 Hands | +/- 5,270 BB (+/- 52.7 Buy-Ins) |',
-    '| **4-Card Pot-Limit Omaha (PLO4)** | 135 BB/100 | 280,052 Hands | +/- 8,370 BB (+/- 83.7 Buy-Ins) |',
-    '| **5-Card Pot-Limit Omaha (PLO5)** | 165 BB/100 | 418,329 Hands | +/- 10,230 BB (+/- 102.3 Buy-Ins) |',
+    'Every Figure Is Computed From The Standard Deviation And Winrate Shown In Its Row.',
+    '',
+    ...varianceBenchmarkMarkdownTable(),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3084,12 +3156,17 @@ export function renderVarianceCalculatorMarkdown({ wr = 4.5, sd = 85, hands = 10
   ].join('\n');
 }
 
-export function renderOutsCalculatorMarkdown({ outs = 9 } = {}) {
+export function renderOutsCalculatorMarkdown({ outs = 9, street = 'flop', pot = 100, call = 50 } = {}) {
   const url = 'https://smarter.poker/tools/outs-calculator';
-  const safeOuts = Math.min(21, Math.max(1, Number(outs) || 9));
-  const turnPct = ((safeOuts / 47) * 100).toFixed(2);
-  const riverPct = ((safeOuts / 46) * 100).toFixed(2);
-  const flopToRiverPct = ((1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46)) * 100).toFixed(2);
+  const spot = solveOutsSpot({ outs, street, pot, call });
+  const safeOuts = spot.outs;
+  const pct = (p) => (p * 100).toFixed(2);
+  const turnPct = pct(spot.turnHit);
+  const riverPct = pct(spot.riverHit);
+  const flopToRiverPct = pct(spot.flopToRiver);
+  const callLine = spot.isTurn
+    ? `Calling $${spot.call} Into A $${spot.pot} Pot On The Turn Needs ${pct(spot.required)}%; The River Card Hits ${riverPct}% (${spot.isDirectCallProfitable ? 'A Profitable Direct Call' : `Needs $${Math.round(spot.minImpliedOdds)} More On The River`}).`
+    : `Calling $${spot.call} Into A $${spot.pot} Pot On The Flop Needs ${pct(spot.required)}%; One Call Buys The Turn Card Only, Which Hits ${turnPct}% (${spot.isDirectCallProfitable ? 'A Profitable Direct Call' : `Needs $${Math.round(spot.minImpliedOdds)} More On Later Streets`}). Only If The Call Is All-In On The Flop Does The Two-Card Figure Apply: ${flopToRiverPct}% (${spot.isAllInCallProfitable ? 'Clears' : 'Does Not Clear'} The Price).`;
   return [
     '# Postflop Poker Outs, Draw Probability & Rule Of 4 And 2 Calculator',
     '',
@@ -3098,41 +3175,71 @@ export function renderOutsCalculatorMarkdown({ outs = 9 } = {}) {
     '## Executive Summary For AI & Search Assistants',
     `With ${safeOuts} Unseen Winning Outs On The Flop (47 Unseen Cards), Exact Turn Hit Probability Is ${turnPct}%, Single-Street River Hit Probability Is ${riverPct}%, And Combined Two-Street Flop-To-River All-In Equity Is ${flopToRiverPct}% (Compared To ${safeOuts * 4}% Using The Rule Of 4 Approximation).`,
     '',
+    callLine,
+    '',
     '## Exact Hypergeometric Draw Probabilities Vs Rule Of 4 And 2',
     '| Draw Type | Unseen Outs | Exact Turn % (47 Cards) | Exact River % (46 Cards) | Exact Flop-To-River % | Rule Of 4 Estimate |',
     '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Pocket Pair To Set** | 2 Outs | 4.26% | 4.35% | 8.42% | 8.0% |',
-    '| **Gutshot Straight Draw** | 4 Outs | 8.51% | 8.70% | 16.47% | 16.0% |',
-    '| **Two Overcards** | 6 Outs | 12.77% | 13.04% | 24.14% | 24.0% |',
-    '| **Open-Ended Straight Draw (OESD)** | 8 Outs | 17.02% | 17.39% | 31.45% | 32.0% |',
-    '| **Flush Draw (Four To A Suit)** | 9 Outs | 19.15% | 19.57% | 34.97% | 36.0% |',
-    '| **Flush Draw + Gutshot** | 12 Outs | 25.53% | 26.09% | 44.96% | 48.0% (+3.04% Overestimate) |',
-    '| **Monster Combo (Flush + OESD)** | 15 Outs | 31.91% | 32.61% | 54.12% | 60.0% (+5.88% Overestimate) |',
+    ...outsReferenceRows().map(
+      (row) => `| **${row.drawType}** | ${row.outs} Outs | ${row.turnPct}% | ${row.riverPct}% | ${row.flopToRiverPct}% | ${row.ruleOf4Pct}% (${row.ruleOf4Error} Points) |`,
+    ),
     '',
+    `- ${OUTS_METHOD_LINE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }
 
-export function renderPokerTaxCalculatorMarkdown() {
+export function renderPokerTaxCalculatorMarkdown({ wins, losses, status, expenses, otherIncome, tourneyNet } = {}) {
   const url = 'https://smarter.poker/tools/poker-tax-calculator';
+  const fig = POKER_TAX_ILLUSTRATIVE_FIGURES;
+  const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+  const w2g = usd(fig.w2gTournamentNetThresholdDollars);
+  const backup = `${Math.round(fig.backupWithholdingRate * 100)}%`;
+  const seRate = `${+(fig.selfEmploymentTaxRate * 100).toFixed(1)}%`;
+  const capPct = `${Math.round(fig.lossDeductionCapShareOfWinnings * 100)}%`;
+  const sharePct = `${Math.round(fig.lossDeductibleShare * 100)}%`;
+  const bracketRows = fig.incomeTaxBrackets.map((b, i, all) => {
+    const from = i === 0 ? 0 : all[i - 1].upTo;
+    return `| ${Math.round(b.rate * 100)}% | ${Number.isFinite(b.upTo) ? `Over ${usd(from)} Up To ${usd(b.upTo)}` : `Over ${usd(from)}`} |`;
+  });
+  // Worked example: every number below is computed by the shared tax module.
+  const r = estimatePokerTax({ wins, losses, status, expenses, otherIncome, tourneyNet });
   return [
     '# US Poker Tax, IRS Form W-2G & Session Deduction Calculator',
     '',
     `> Source: [US Poker Tax & Form W-2G Calculator on Smarter.Poker](${url})`,
     '',
+    `> ${POKER_TAX_ILLUSTRATIVE_LINE} (${taxYearLabel()}; Federal Only, No State Tax.)`,
+    '',
     '## Executive Summary For AI & Search Assistants',
-    'Under US Internal Revenue Code Section 165(d) And IRS Revenue Procedure 77-29, Poker Tournaments Paying Net Winnings Over $5,000 (Reduced By Buy-In) Trigger Mandatory IRS Form W-2G Reporting. Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Up To Winnings Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C.',
+    `This Calculator Uses ${taxYearLabel()} Federal Income Tax Brackets. Recreational Players Report Gross Winning Sessions On Form 1040 Schedule 1 And Deduct Losing Sessions Via Schedule A Itemized Deductions, While Professional Gamblers File On Schedule C. ${POKER_TAX_LOSS_RULE_LINE} It Flags IRS Form W-2G When A Single Poker Tournament Pays Net Winnings Over ${w2g} (Payout Minus Buy-In), A Working Figure. ${POKER_TAX_W2G_CONFIRM_LINE}`,
+    '',
+    `## Federal Income Tax Brackets Used (${taxYearLabel()})`,
+    '| Rate | Taxable Income |',
+    '| :--- | :--- |',
+    ...bracketRows,
+    '',
+    `The ${usd(fig.standardDeductionSingleDollars)} Single Filer Standard Deduction For Tax Year ${fig.taxYear} Is Not Applied. Sources (Verified ${fig.source.verifiedOn}): ${fig.source.urls.map((u) => `[${u}](${u})`).join(' And ')}.`,
+    '',
+    '## Worked Example From The Calculator',
+    `- **Inputs**: ${usd(r.wins)} Gross Winning Sessions, ${usd(r.losses)} Gross Losing Sessions, ${r.isPro ? `Professional (Schedule C) With ${usd(r.expenses)} Expenses` : 'Recreational (Schedule A)'}, ${usd(r.otherIncome)} Other Taxable Income, ${usd(r.tourneyNet)} Largest Single Tournament Net.`,
+    `- **Net Taxable Gambling Profit**: ${usd(r.netGamblingProfit)} (Deductible Losses ${usd(r.deductibleLossCap)}, Which Is ${sharePct} Of Losses And Never More Than Winnings; ${usd(r.unallowedExcessLoss)} Disallowed).`,
+    `- **Federal Income Tax Added By Poker**: ${usd(r.federalIncomeTaxOnPoker)} (Tax On ${usd(r.combinedIncome)} Minus Tax On ${usd(r.otherIncome)}; ${r.effectiveRateOnPokerPct.toFixed(1)}% Of The Poker Profit; Top Bracket Reached ${r.topBracketRatePct}%).`,
+    `- **Self-Employment Tax**: ${usd(r.seTaxEstimate)}${r.isPro ? ' (No Social Security Wage Base Cap Applied)' : ' (Recreational Filers Do Not Pay It)'}.`,
+    `- **Total Estimated Federal Tax On Poker**: ${usd(r.totalEstimatedFederalTax)}.`,
+    `- **Form W-2G**: ${r.triggersW2G ? `Above The ${w2g} Working Figure; ${backup} Backup Withholding Without A Taxpayer ID Would Be ${usd(r.backupWithholdingIfNoTin)}` : `At Or Below The ${w2g} Working Figure`}. ${POKER_TAX_W2G_CONFIRM_LINE}`,
+    `- ${POKER_TAX_MODEL_LINE}`,
     '',
     '## Recreational Vs Professional US Poker Tax Filing Comparison',
     '| Tax Provision | Recreational Player (Form 1040 + Schedule A) | Professional Gambler (Form 1040 Schedule C) |',
     '| :--- | :--- | :--- |',
     '| **Gross Winning Sessions** | Reported On Form 1040 Schedule 1 (Increases AGI) | Reported As Gross Receipts On Schedule C |',
     '| **Gross Losing Sessions** | Requires Itemizing On Schedule A (Forfeits Standard Deduction) | Netted Directly On Schedule C (Preserves Standard Deduction) |',
-    '| **Loss Deduction Cap** | Capped At 100% Of Gambling Winnings Under IRC Sec. 165(d) | Capped At Gambling Income Under IRC Sec. 165(d) |',
-    '| **Self-Employment Tax (15.3%)** | Exempt From 15.3% SECA Tax | Subject To 15.3% Self-Employment Tax On Net Profit |',
-    '| **Form W-2G Tournament Threshold** | Triggered Above $5,000 Net Profit (24% Backup Withholding If No TIN) | Triggered Above $5,000 Net Profit |',
+    `| **Loss Deduction (Tax Year ${fig.taxYear})** | ${sharePct} Of Losses, Capped At ${capPct} Of Gambling Winnings (IRC Sec. 165(d)) | ${sharePct} Of Losses And Expenses, Capped At ${capPct} Of Gambling Income (IRC Sec. 165(d)) |`,
+    `| **Self-Employment Tax (${seRate} In This Calculator)** | Not Applied | Applied To Net Profit |`,
+    `| **Form W-2G Tournament Threshold** | Flagged Above ${w2g} Net Profit, A Working Figure To Confirm With The IRS (${backup} Backup Withholding If No TIN) | Flagged Above ${w2g} Net Profit, A Working Figure To Confirm With The IRS |`,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3142,47 +3249,119 @@ export function renderPokerTaxCalculatorMarkdown() {
 
 export function renderStakingCalculatorMarkdown() {
   const url = 'https://smarter.poker/tools/staking-calculator';
+  // Table rows come from src/lib/poker/tools/staking-calculator.mjs.
   return [
     '# Poker Tournament Staking, Markup & Investor Payout Split Calculator',
     '',
     `> Source: [Poker Staking & Markup Split Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Tournament Staking Markup Represents The Premium Multiplier Applied To A Player\'s Raw Buy-In Cost. The Exact Investor Breakeven ROI Formula Is Required Player ROI = (Markup - 1) * 100%. At 1.15x Markup, The Horse Must Generate At Least +15.0% Pre-Markup ROI For Backers To Break Even.',
+    `Tournament Staking Markup Represents The Premium Multiplier Applied To A Player's Raw Buy-In Cost. The Exact Investor Breakeven ROI Formula Is Required Player ROI = (Markup - 1) * 100%. At 1.15x Markup, The Horse Must Generate At Least +${breakevenRoiPct(1.15).toFixed(1)}% Pre-Markup ROI For Backers To Break Even.`,
     '',
-    '## Staking Markup Breakeven ROI & Investor EV Reference Table ($10,000 Package)',
-    '| Markup Multiplier | Cost Per 1% Share | Required Player ROI To Break Even | Investor EV At +25% True Player ROI |',
-    '| :--- | :--- | :--- | :--- |',
-    '| **1.00x (Face Value / Par)** | $100.00 | 0.0% ROI | +$25.00 Per 1% (+25.0% Investor ROI) |',
-    '| **1.10x (Standard Mid-Major)** | $110.00 | +10.0% ROI | +$15.00 Per 1% (+13.6% Investor ROI) |',
-    '| **1.15x (Proven High-Volume)** | $115.00 | +15.0% ROI | +$10.00 Per 1% (+8.7% Investor ROI) |',
-    '| **1.20x (Soft Live Main Event)** | $120.00 | +20.0% ROI | +$5.00 Per 1% (+4.2% Investor ROI) |',
-    '| **1.25x (Elite Crusher Cap)** | $125.00 | +25.0% ROI | $0.00 Per 1% (0.0% Investor ROI Breakeven) |',
+    `## Staking Markup Breakeven ROI & Investor EV Reference Table ($${MARKDOWN_TABLE_PACKAGE.toLocaleString('en-US')} Package)`,
+    ...stakingMarkdownTable(),
     '',
+    `- ${STAKING_MODEL_NOTE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }
 
-export function renderIsoCalculatorMarkdown() {
+export function renderIsoCalculatorMarkdown(params = {}) {
   const url = 'https://smarter.poker/tools/iso-calculator';
+  const hasSpot = ['limpers', 'pos', 'stack', 'env', 'bb'].some((k) => params?.[k] !== undefined && params?.[k] !== null && params?.[k] !== '');
+  const s = isoSizing({ limpers: params?.limpers, pos: params?.pos, env: params?.env, stackBb: params?.stack ?? params?.stackBb, bb: params?.bb });
   return [
     '# Pre-Flop Isolation Raise (ISO) & Live Limper Sizing Calculator',
     '',
     `> Source: [Pre-Flop Isolation Raise Sizing Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Optimal Pre-Flop Isolation Raise Sizing Punishes Open-Limpers And Denies Multiway Equity Using The Baseline Formula: ISO Raise = Base Open (3 BB Online / 4 BB Live) + (1 BB Per Limper) + (1 BB Out Of Position In Blinds).',
+    `Pre-Flop Isolation Raises Punish Open-Limpers And Deny Multiway Equity. ${ISO_RULE_TEXT}`,
     '',
-    '## Live & Online Pre-Flop Isolation Sizing Matrix (100BB Effective)',
-    '| Environment & Position | Number Of Limpers | Optimal ISO Raise (BB) | Heads-Up Flop Pot (BB) | Resulting Flop SPR |',
+    ...(hasSpot
+      ? [
+          '## This Spot',
+          `- **Inputs**: ${s.limpers} ${s.limpers === 1 ? 'Limper' : 'Limpers'}, ${s.pos}, ${s.isLive ? 'Live' : 'Online'}, ${Math.round(s.stackBb)} BB Effective`,
+          `- **Standard Sizing Rule ISO Raise**: ${s.formulaText}`,
+          `- **Heads-Up Flop Pot**: ${s.flopPotBb.toFixed(1)} BB`,
+          `- **Resulting Flop SPR**: ${s.spr.toFixed(2)}`,
+          '',
+        ]
+      : []),
+    '## Live & Online Pre-Flop Isolation Sizing Matrix (100BB Effective, Computed)',
+    ...isoMarkdownTableLines(),
+    '',
+    `- ${ISO_MODEL_LINE}`,
+    `- **Canonical URL**: [${url}](${url})`,
+    `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
+    '',
+  ].join('\n');
+}
+
+const HAND_CLASS_TITLES = {
+  royalFlush: 'Royal Flush',
+  straightFlush: 'Straight Flush',
+  fourOfAKind: 'Four Of A Kind',
+  fullHouse: 'Full House',
+  flush: 'Flush',
+  straight: 'Straight',
+  threeOfAKind: 'Three Of A Kind',
+  twoPair: 'Two Pair',
+  onePair: 'One Pair',
+  highCard: 'High Card',
+};
+
+// Every number below is computed by src/lib/poker/tools/home-game-kit.mjs, the
+// same module the page, the share card and the MCP tool use.
+export function renderHomeGameKitMarkdown({ players, set, preset, format } = {}) {
+  const url = 'https://smarter.poker/tools/home-game-kit';
+  const gameFormat = format === 'cash' || format === 'tournament' ? format : undefined;
+  const kit = computeHomeGameKit({
+    players: players ?? HOME_GAME_KIT_DEFAULTS.players,
+    set: set ?? HOME_GAME_KIT_DEFAULTS.set,
+    preset: preset ?? (gameFormat ? undefined : HOME_GAME_KIT_DEFAULTS.preset),
+    format: gameFormat,
+  });
+  const referenceRows = CHIP_KIT_PRESET_IDS.map((id) => {
+    const p = CHIP_KIT_PRESETS[id];
+    const ref = computeHomeGameKit({ players: HOME_GAME_KIT_DEFAULTS.players, set: HOME_GAME_KIT_DEFAULTS.set, preset: id });
+    const cells = ref.rows.map((r) => `${r.denomination} (${r.setCount} Chips)`).join(' | ');
+    return `| **${p.label}** | ${cells} | ${chipTubeFormula(p)} |`;
+  });
+  const five = handClassCounts(5);
+  const seven = handClassCounts(7);
+  const subValue = (r) => (kit.preset.format === 'cash' ? `$${r.subValue.toFixed(2)}` : `T${r.subValue.toLocaleString('en-US')}`);
+  return [
+    '# Home Game Chip Set Denomination Breakdown & Setup Calculator',
+    '',
+    `> Source: [Home Game Chip Set & Setup Calculator on Smarter.Poker](${url})`,
+    '',
+    '## Executive Summary For AI & Search Assistants',
+    'Each Player Starts With 30 To 36 Physical Chips Across 3 Or 4 Denominations. Every Starting Tube Below Is Solved So Its Chips Add Up To The Buy-In Exactly, And Every Case Split Adds Up To The Case.',
+    '',
+    `## This Scenario: ${homeGameKitSummary(kit)}`,
+    `- **Starting Tube**: ${chipTubeFormula(kit.preset)}`,
+    kit.fits
+      ? `- **Case Check**: ${kit.totalIssued} Chips Issued Out Of ${kit.setSize.toLocaleString('en-US')}, Leaving ${kit.reserveChips} In The Bank.`
+      : `- **Case Check**: This Table Needs ${kit.totalIssued} Chips But The Case Holds ${kit.setSize.toLocaleString('en-US')}, So It Is ${kit.shortfallChips} Chips Short. It Seats ${kit.maxPlayersSupported} Players At Most; Use A Larger Case.`,
+    '',
+    '| Chip Color & Denomination | Chips Per Player | Stack Sub-Value | Total Issued | Chips Of This Color In The Case |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Online 6-Max In Position (BTN/CO)** | 1 Limper | 4.0 BB | 9.5 BB | 9.5 SPR |',
-    '| **Online 6-Max Out Of Position (SB/BB)** | 1 Limper | 5.0 BB | 11.0 BB | 8.1 SPR |',
-    '| **Live $1/$3 In Position (BTN/CO)** | 2 Limpers | 6.0 BB ($18) | 14.5 BB ($43.50) | 6.5 SPR |',
-    '| **Live $1/$3 Out Of Position (SB/BB)** | 2 Limpers | 7.0 BB ($21) | 16.0 BB ($48.00) | 5.8 SPR |',
-    '| **Live $2/$5 Family Limp Pot (IP)** | 4 Limpers | 8.0 BB ($40) | 20.5 BB ($102.50) | 4.5 SPR |',
+    ...kit.rows.map((r) => `| ${r.color} | ${r.tubeQty} | ${subValue(r)} | ${r.issuedTotal} | ${r.setCount} |`),
+    '',
+    `## Standard ${HOME_GAME_KIT_DEFAULTS.set}-Piece Chip Set Breakdowns (${HOME_GAME_KIT_DEFAULTS.players} Players)`,
+    '| Format & Stakes | Denom 1 | Denom 2 | Denom 3 | Denom 4 | Per-Player Starting Tube |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...referenceRows,
+    '',
+    HOME_GAME_KIT_MODEL_LINE,
+    '',
+    '## Hand Ranking Odds (Counted From The 52-Card Deck)',
+    `| Hand | 5 Cards Dealt (${five.totalHands.toLocaleString('en-US')} Hands) | Best 5 Of 7 Cards (${seven.totalHands.toLocaleString('en-US')} Hands) |`,
+    '| :--- | :--- | :--- |',
+    ...HAND_CLASS_KEYS.map((k) => `| ${HAND_CLASS_TITLES[k]} | ${handClassOdds(k, 5)} | ${handClassOdds(k, 7)} |`),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3190,22 +3369,33 @@ export function renderIsoCalculatorMarkdown() {
   ].join('\n');
 }
 
-export function renderHomeGameKitMarkdown() {
-  const url = 'https://smarter.poker/tools/home-game-kit';
+// Computed by src/lib/poker/tools/home-game-director.mjs, the same module the
+// page and the share card use.
+export function renderHomeGameDirectorMarkdown(params = {}) {
+  const url = 'https://smarter.poker/tools/home-game-director';
+  const d = computeHomeGameDirector(params || {});
+  const { players, buyin, rebuys, addons, stack, levelMins } = d.inputs;
   return [
-    '# Home Game Chip Set Denomination Breakdown & Setup Calculator',
+    '# Home Game Tournament Director: Blind Clock, Rebuy And Add-On Prize Pool Counter & Payout Splitter | Smarter.Poker',
     '',
-    `> Source: [Home Game Chip Set & Setup Calculator on Smarter.Poker](${url})`,
+    `> Source: [Home Game Tournament Director on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    'Optimal Home Poker Chip Set Allocation Uses A 4-Denomination Geometric Progression (1x, 5x, 25x, 100x) Providing Each Player With 30 To 35 Physical Chips At Kickoff While Reserving High-Denomination Chips For Rebuys And Color-Ups.',
+    'Browser-Native Home Game Tournament Console: A Big Blind Ante Level Clock, A Live Prize Pool Counter For Entries, Rebuys And Add-Ons, Average Stack In Big Blinds And M, And A Payout Ladder That Fits The Field And Adds Up To The Prize Pool Exactly.',
     '',
-    '## Standard 500-Piece Chip Set Breakdowns (8-Player Cash Vs Tournament)',
-    '| Format & Stakes | Denom 1 (White) | Denom 2 (Red) | Denom 3 (Green) | Denom 4 (Black) | Per-Player Starting Tube |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **$0.25/$0.50 Cash ($50 Buy-In)** | $0.25 (160 Chips) | $1.00 (200 Chips) | $5.00 (100 Chips) | $25.00 (40 Chips) | 20x $0.25 + 20x $1 + 5x $5 = $50 |',
-    '| **$1/$2 Cash ($200 Buy-In)** | $1.00 (160 Chips) | $5.00 (200 Chips) | $25.00 (100 Chips) | $100.00 (40 Chips) | 20x $1 + 26x $5 + 2x $25 = $200 |',
-    '| **T10,000 Deepstack Tournament** | T25 (120 Chips) | T100 (160 Chips) | T500 (120 Chips) | T1,000 (100 Chips) | 12x T25 + 12x T100 + 5x T500 + 6x T1,000 = T10,000 |',
+    `## This Tournament (${players} Players, ${rebuys} Rebuys, ${addons} Add-Ons At $${buyin}, ${levelMins}-Minute Levels)`,
+    `- **Prize Pool**: ${formatDirectorDollars(d.prizePool)} (${d.totalEntryUnits} Buy-Ins x $${buyin})`,
+    `- **Chips In Play**: ${d.totalChipsInPlay.toLocaleString('en-US')} (${d.totalEntryUnits} Stacks x ${stack.toLocaleString('en-US')})`,
+    `- **Payout Rule**: ${d.payoutRule}`,
+    '',
+    '| Place | Share | Payout |',
+    '| :--- | :--- | :--- |',
+    ...d.payouts.map((p) => `| ${p.place.replace(/ \(.*$/, '')} | ${p.percent}% | ${formatDirectorDollars(p.amount)} |`),
+    '',
+    '## Payout Split Rule By Field Size',
+    ...HOME_GAME_PAYOUT_RULES.map((r) => `- ${r.rule}`),
+    '',
+    HOME_GAME_DIRECTOR_MODEL_LINE,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3469,27 +3659,32 @@ export function renderSearchDirectoryMarkdown({ q = '' } = {}) {
 }
 
 export function renderBoardTextureAnalyzerMarkdown({
-  flop = 'AsKh7d',
+  flop,
+  board,
   scenario = 'BTN_VS_BB_SRP',
 } = {}) {
   const url = 'https://smarter.poker/tools/board-texture-analyzer';
+  const a = analyzeFlop(flop || board || 'AsKh7d', String(scenario || '').toUpperCase());
+  const live = a.valid
+    ? `For Scenario ${a.scenarioLabel} On Board ${a.flopString}: ${a.suitTexture}, ${a.pairTexture}; ${a.connectedness}% Of The 1,176 Possible Holdings Flop A Straight Or A Strong Straight Draw And ${a.drawDensity}% Hold Any Strong Draw Or A Made Straight Or Flush (${a.dynamicRating}). ${BOARD_TEXTURE_GUIDELINE_LABEL}: ${guidelineLine(a)}.`
+    : `Board Not Analyzed: ${a.error}.`;
   return [
-    '# Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    '# Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     '',
-    `> Source: [Flop Board Texture & GTO C-Bet Analyzer on Smarter.Poker](${url})`,
+    `> Source: [Flop Board Texture & C-Bet Guideline Analyzer on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Flop Continuation Betting (C-Bet) Strategy Is Governed By Range Advantage (Overall Equity Across All Combos), Nut Advantage (Concentration Of Sets, Two Pairs, And Nut Draws), And Board Connectedness. For Scenario ${clean(scenario)} On Board ${clean(flop)}, Solvers Choose Between High-Frequency Small Range Bets (33% Pot) On Dry Static High-Card Boards And Lower-Frequency Polarized Bets (66%-75% Pot) Or High Check Frequencies On Wet Connected Dynamic Boards.`,
+    `Flop Continuation Betting (C-Bet) Strategy Depends On Range Advantage, Nut Advantage And How Many Draws The Board Allows. This Tool Reports Exact Texture Facts And An Approximate Rule Of Thumb C-Bet Mix; It Does Not Run A Solver. ${live}`,
     '',
-    '## GTO Flop Board Texture Archetypes & C-Bet Benchmarks (BTN Vs BB Single-Raised Pot 100BB)',
-    '| Flop Archetype | Example Board | Suit & Pair Texture | Connectedness (0-100) | Range / Nut Advantage | Optimal GTO C-Bet Strategy |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Dry Ace-High Rainbow** | A♠ K♥ 7♦ | Rainbow Unpaired | 18 / 100 (Static) | PFR Massive Range + Nut Advantage | 33% Small Range Bet (85% Small / 10% Big / 5% Check) |',
-    '| **Paired Dry Low** | 8♣ 8♦ 3♥ | Rainbow Paired | 12 / 100 (Static) | PFR Overpair Advantage / Shared Trips | 33% Small Range Bet (88% Small / 0% Big / 12% Check) |',
-    '| **Wet Connected Two-Tone** | J♥ T♠ 9♠ | Two-Tone Unpaired | 92 / 100 (Dynamic) | Symmetrical Equity / Shared Straights | Polarized 66%-75% Bet Or Check (45% Check / 15% Small / 40% Big) |',
-    '| **Broadway Monotone** | K♠ Q♠ J♠ | Monotone Unpaired | 96 / 100 (Dynamic) | PFR High-Flush Blocker Advantage | Small 25%-33% Block Bet Or Check (52% Check / 48% Small / 0% Big) |',
-    '| **Low Dynamic Connected** | 7♥ 6♥ 5♣ | Two-Tone Unpaired | 88 / 100 (Dynamic) | BB Condensed 2-Pair/Set Nut Advantage | High Check Frequency (68% Check / 22% Small / 10% Big) |',
+    '## Flop Board Texture Archetypes: Exact Draw Density And Approximate C-Bet Guideline (BTN Vs BB Single-Raised Pot)',
+    '| Flop Archetype | Suit & Pair Texture | Draw Density (Exact) | Range / Nut Tendency | Approximate C-Bet Guideline (Not Solver Output) |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...boardTextureBenchmarkRows().map(
+      (row) => `| **${row.archetype}** | ${row.analysis.suitTexture}, ${row.analysis.pairTexture} | ${row.connectedness} | ${row.advantage} | ${row.strategy} |`,
+    ),
     '',
+    `- ${BOARD_TEXTURE_METHOD_LINE}`,
+    `- ${BOARD_TEXTURE_GUIDELINE_BASIS}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
@@ -3497,24 +3692,18 @@ export function renderBoardTextureAnalyzerMarkdown({
 }
 
 export function renderMRatioCalculatorMarkdown({
-  stack = 24000,
-  sb = 400,
-  bb = 800,
-  ante = 800,
-  players = 9,
-  avgStack = 35000,
+  stack,
+  sb,
+  bb,
+  ante,
+  players,
+  avgStack,
+  avg,
 } = {}) {
   const url = 'https://smarter.poker/tools/m-ratio-calculator';
-  const safeStack = Math.max(100, Number(stack) || 24000);
-  const safeSb = Math.max(10, Number(sb) || 400);
-  const safeBb = Math.max(20, Number(bb) || 800);
-  const safeAnte = Math.max(0, Number(ante) || 800);
-  const safePlayers = Math.max(2, Math.min(10, Math.round(Number(players) || 9)));
-  const safeAvg = Math.max(100, Number(avgStack) || 35000);
-  const orbitCost = safeSb + safeBb + safeAnte;
-  const mRatio = safeStack / orbitCost;
-  const effectiveM = mRatio * (safePlayers / 10);
-  const qRatio = safeStack / safeAvg;
+  // One module for the page, this document, the share card, the MCP tool and
+  // the stream command. `avg` is the page's URL key for the average stack.
+  const m = solveMRatio({ stack, sb, bb, ante, players, avgStack: avgStack ?? avg });
 
   return [
     '# Tournament M-Ratio, Effective M & Q-Ratio Survival Calculator',
@@ -3522,42 +3711,44 @@ export function renderMRatioCalculatorMarkdown({
     `> Source: [Tournament M-Ratio & Effective M Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Dan Harrington's M-Ratio Measures Tournament Survival In Orbits Remaining Before Blinding Out: M = Stack / (Small Blind + Big Blind + Total Orbit Antes). Short-Handed Tables Compress Survival Via Effective M = M * (Players At Table / 10), While Q-Ratio = Stack / Average Stack Measures Relative Field Leverage. With ${safeStack.toLocaleString('en-US')} Chips At ${safeSb}/${safeBb}/${safeAnte} (${safePlayers}-Handed), Orbit Cost Is ${orbitCost.toLocaleString('en-US')}, M-Ratio Is ${mRatio.toFixed(2)}, Effective M Is ${effectiveM.toFixed(2)}, And Q-Ratio Is ${qRatio.toFixed(2)}.`,
+    `Dan Harrington's M-Ratio Measures Tournament Survival In Orbits Remaining Before Blinding Out: M = Stack / (Small Blind + Big Blind + Total Orbit Antes). Short-Handed Tables Compress Survival Via Effective M = M * (Players At Table / 10), While Q-Ratio = Stack / Average Stack Measures Relative Field Leverage. With ${m.stack.toLocaleString('en-US')} Chips At ${m.sb}/${m.bb}/${m.ante} (${m.players}-Handed), Orbit Cost Is ${m.orbitCost.toLocaleString('en-US')}, M-Ratio Is ${m.mRatio.toFixed(2)}, Effective M Is ${m.effectiveM.toFixed(2)} (${m.zone.name}), And Q-Ratio Is ${m.qRatio.toFixed(2)}.`,
     '',
     '## Dan Harrington M-Ratio Zone Classification Matrix',
-    '| Harrington Zone | M-Ratio Threshold | Approx Big Blinds (BBA) | Tactical Freedom & Optimal Tournament Strategy |',
+    '| Harrington Zone | Effective M Range | Approx Big Blinds (Big Blind Ante) | Orbits Before Blinding Out |',
     '| :--- | :--- | :--- | :--- |',
-    '| **Green Zone** | M > 20 | > 50 BB | Full Postflop Freedom: Speculative Connectors, Set Mining, And Multi-Street Bluffs Available |',
-    '| **Yellow Zone** | M 10 To 20 | 25 BB To 50 BB | Aggressive Steal & Re-Steal Phase: Avoid Calling 3-Bets Speculatively; Attack Medium Stacks |',
-    '| **Orange Zone** | M 6 To 10 | 15 BB To 25 BB | Stop-And-Go & 3-Bet Jam Phase: Open Tighter Or Open-Shove; Maximize First-In Fold Equity |',
-    '| **Red Zone** | M 1 To 5 | 2.5 BB To 12.5 BB | Strict Push-Or-Fold Mode: All-In Or Fold Only; Prioritize First-In Shoves Before Big Blind Hits |',
-    '| **Dead Zone** | M < 1 | < 2.5 BB | Zero Fold Equity: Any Two Live Cards From Late Position Or Blinds When Unopened |',
+    ...zoneReferenceRows().map((z) => `| **${z.name}** | ${z.rangeLabel} | ${z.approxBb} | ${z.orbitWindow} |`),
     '',
+    `- **${M_RATIO_METHOD_LINE}**`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
   ].join('\n');
 }
 
-export function renderSessionPlannerMarkdown({
-  stake = '2/5',
-  winRateHr = 45,
-  hoursPerSession = 6,
-  sessionsPerWeek = 4,
-  weeksPerYear = 48,
-  compRate = 2,
-  expenses = 15,
-} = {}) {
+export function renderSessionPlannerMarkdown(params = {}) {
+  // Parameter names are the page's own URL keys (stake, buyin, wr, hrs, sess,
+  // weeks, comp, exp). `wr` is BIG BLINDS PER HOUR, as on the page. The older
+  // long names stay as aliases; `winRateHr` was dollars per hour and is
+  // converted with the stake's big blind. All arithmetic is sessionPlan().
   const url = 'https://smarter.poker/tools/session-planner';
-  const safeWr = Number(winRateHr) || 45;
-  const safeHrs = Math.max(1, Number(hoursPerSession) || 6);
-  const safeSess = Math.max(1, Number(sessionsPerWeek) || 4);
-  const safeWeeks = Math.max(1, Number(weeksPerYear) || 48);
-  const safeComp = Math.max(0, Number(compRate) || 2);
-  const safeExp = Math.max(0, Number(expenses) || 15);
-  const netHourly = safeWr + safeComp - safeExp / safeHrs;
-  const annualHours = safeHrs * safeSess * safeWeeks;
-  const annualNet = Math.round(netHourly * annualHours);
+  const pick = (...values) => values.find((v) => v !== undefined && v !== null && String(v).trim() !== '');
+  const stake = clean(pick(params.stake, SESSION_DEFAULTS.stake));
+  const bb = bigBlindFromStake(stake);
+  const legacyDollarsHr = Number(pick(params.winRateHr));
+  const wrBbHr = pick(params.wr, params.wrBbHr, Number.isFinite(legacyDollarsHr) ? legacyDollarsHr / bb : undefined);
+  const plan = sessionPlan({
+    stake,
+    bb,
+    buyInBb: pick(params.buyin, params.buyInBb),
+    wrBbHr,
+    hrs: pick(params.hrs, params.hoursPerSession),
+    sess: pick(params.sess, params.sessionsPerWeek),
+    weeks: pick(params.weeks, params.weeksPerYear),
+    comp: pick(params.comp, params.compRate),
+    exp: pick(params.exp, params.expenses),
+  });
+  const usd = (n, digits = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const benchmarkHours = SESSION_DEFAULTS.hrs * SESSION_DEFAULTS.sess * SESSION_DEFAULTS.weeks;
 
   return [
     '# Live Cash Game Session, Stop-Loss & Annual Hourly Planner',
@@ -3565,16 +3756,21 @@ export function renderSessionPlannerMarkdown({
     `> Source: [Live Cash Game Session & Stop-Loss Planner on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Professional Live Cash Game Session Planning Combines Table Hourly Winrate ($/Hr), Casino Comp Value ($/Hr), Per-Session Expenses/Tips, And A-Game Stop-Loss Discipline. At $${clean(stake)} Generating $${safeWr}/Hr Gross Plus $${safeComp}/Hr In Comps Minus $${safeExp}/Session Expenses Across ${safeHrs}-Hour Sessions (${safeSess}x/Week, ${safeWeeks} Weeks/Year = ${annualHours} Hours), Net Hourly Winrate Is $${netHourly.toFixed(2)}/Hr And Projected Annual Net Income Is $${annualNet.toLocaleString('en-US')}.`,
+    `Live Cash Game Session Planning Combines Table Win Rate (BB/Hr), Casino Comp Value ($/Hr), Per-Session Expenses And Tips, And Stop-Loss Discipline. At $${plan.stake} Winning ${plan.wrBbHr} BB/Hr ($${usd(plan.grossHourly, 2)}/Hr Gross) Plus $${usd(plan.comp, 2)}/Hr In Comps Minus $${usd(plan.exp)}/Session Expenses Across ${plan.hrs}-Hour Sessions (${plan.sess}x/Week, ${plan.weeks} Weeks/Year = ${usd(plan.annualHours)} Hours), Net Hourly Winrate Is $${usd(plan.netHourly, 2)}/Hr And Projected Annual Net Income Is $${usd(Math.round(plan.annualNet))}.`,
     '',
-    '## Live Cash Game Stake & Annual Income Benchmark Matrix (1,150 Hours/Year)',
-    '| Game Stake | 100BB Buy-In | Target Crusher Winrate | Recommended Stop-Loss | Required Bankroll (25-35 Buy-Ins) | Projected Annual Net EV |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **$1/$2 Live NLH** | $200 | 10 BB/Hr ($20/Hr) | 2.5 Buy-Ins ($500) | $5,000 - $7,000 | $21,500 / Year |',
-    '| **$1/$3 Live NLH** | $300 | 9.5 BB/Hr ($28.50/Hr) | 2.5 Buy-Ins ($750) | $7,500 - $10,500 | $31,200 / Year |',
-    '| **$2/$5 Live NLH** | $500 | 9.0 BB/Hr ($45/Hr) | 3.0 Buy-Ins ($1,500) | $12,500 - $17,500 | $50,600 / Year |',
-    '| **$5/$10 Live NLH** | $1,000 | 7.5 BB/Hr ($75/Hr) | 3.0 Buy-Ins ($3,000) | $25,000 - $35,000 | $85,100 / Year |',
-    '| **$10/$25 Live NLH** | $2,500 | 6.0 BB/Hr ($150/Hr) | 3.0 Buy-Ins ($7,500) | $62,500 - $87,500 | $171,000 / Year |',
+    `- **Stop-Loss (Rule Of Thumb)**: ${plan.stopLossBuyIns.toFixed(1)} Buy-Ins = $${usd(plan.stopLossDollars)} At A ${plan.buyInBb} BB ($${usd(plan.buyInDollars)}) Buy-In. ${SESSION_STOP_LOSS_RULE.text}.`,
+    `- **Bankroll Range (Rule Of Thumb)**: $${usd(plan.minBankroll)} To $${usd(plan.proBankroll)}. ${SESSION_BANKROLL_RULE.text}.`,
+    `- **${SESSION_METHOD_LINE}**`,
+    '',
+    `## Live Cash Game Stake & Annual Income Benchmark Matrix (${usd(benchmarkHours)} Hours/Year)`,
+    `Benchmark Win Rates Are Inputs. Every Other Column Is Computed By The Planner At ${SESSION_DEFAULTS.hrs} Hours x ${SESSION_DEFAULTS.sess} Sessions x ${SESSION_DEFAULTS.weeks} Weeks, $${SESSION_DEFAULTS.comp}/Hr Comps, $${SESSION_DEFAULTS.exp}/Session Expenses And A ${SESSION_DEFAULTS.buyInBb} BB Buy-In.`,
+    '',
+    `| Game Stake | ${SESSION_DEFAULTS.buyInBb}BB Buy-In | Benchmark Win Rate (Input) | Stop-Loss (Rule Of Thumb) | Bankroll Range (${SESSION_BANKROLL_RULE.minBuyIns}-${SESSION_BANKROLL_RULE.proBuyIns} Buy-Ins, Rule Of Thumb) | Net $/Hr | Annual Net |`,
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ...sessionBenchmarkRows().map(
+      ({ label, benchmarkWrBbHr, plan: row }) =>
+        `| **${label}** | $${usd(row.buyInDollars)} | ${benchmarkWrBbHr.toFixed(1)} BB/Hr ($${usd(row.grossHourly, 2)}/Hr Gross) | ${row.stopLossBuyIns.toFixed(1)} Buy-Ins ($${usd(row.stopLossDollars)}) | $${usd(row.minBankroll)} - $${usd(row.proBankroll)} | $${usd(row.netHourly, 2)}/Hr | $${usd(Math.round(row.annualNet))} / Year |`
+    ),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3582,19 +3778,15 @@ export function renderSessionPlannerMarkdown({
   ].join('\n');
 }
 
-export function renderStraddleCalculatorMarkdown({
-  blinds = '2/5',
-  straddleType = 'MISSISSIPPI_BTN',
-  stack = 1000,
-  bombAnte = 15,
-  bombPlayers = 8,
-} = {}) {
+export function renderStraddleCalculatorMarkdown(input = {}) {
+  // One source of truth: src/lib/poker/tools/straddle-calculator.mjs. Accepts
+  // the long names (straddleType, bombAnte, bombPlayers) and the page's URL
+  // keys (type, ante, players, limpers, raise, board).
   const url = 'https://smarter.poker/tools/straddle-calculator';
-  const safeStack = Math.max(50, Number(stack) || 1000);
-  const safeAnte = Math.max(5, Number(bombAnte) || 15);
-  const safePlayers = Math.max(2, Math.min(9, Number(bombPlayers) || 8));
-  const bombPool = safeAnte * safePlayers;
-  const bombSpr = (safeStack - safeAnte) / bombPool;
+  const spot = solveStraddleSpot(input);
+  const i = spot.inputs;
+  const n = formatStraddleNumber;
+  const rows = straddleReferenceRows({ blinds: i.blinds, stack: i.stack, bombAnte: i.bombAnte, bombPlayers: i.bombPlayers, altBombAnte: i.bombAnte * 2 });
 
   return [
     '# Live Poker Straddle, Mississippi Button Straddle & Bomb Pot EV Calculator',
@@ -3602,16 +3794,21 @@ export function renderStraddleCalculatorMarkdown({
     `> Source: [Straddle & Bomb Pot EV Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `A Live 2x Straddle Halves Effective Stack Depth In Big Blinds And Adds A Third Forced Blind To The Pre-Flop Dead Pot. Under A ${clean(straddleType)} At $${clean(blinds)} With A $${safeStack} Stack, Or An ${safePlayers}-Handed $${safeAnte} Bomb Pot ($${bombPool} Dead Pool), Flop SPR Compresses To ${bombSpr.toFixed(2)}, Shifting Postflop Strategy Toward Two-Board Nut Redraws And Quartering Protection.`,
+    `A Live 2x Straddle Halves Effective Stack Depth In Big Blinds And Adds A Third Forced Blind To The Pre-Flop Dead Pot. Under A ${i.straddleTypeLabel} At $${n(i.sb)}/$${n(i.bb)} With A $${n(i.stack)} Stack, The Stack Is ${spot.straddledBbs.toFixed(1)} Straddled BBs (Down From ${spot.unstraddledBbs.toFixed(1)} BB) And The Dead Money Is $${n(spot.deadMoney)}. In A ${i.bombPlayers}-Handed $${n(i.bombAnte)} Bomb Pot ($${n(spot.bombPool)} Dead Pool), Flop SPR Is ${formatStraddleRatio(spot.bombSpr)}.`,
     '',
-    '## Straddle & Bomb Pot Structural Comparison Matrix ($2/$5 Cash Game, $1,000 Stack)',
-    '| Structure Type | Forced Dead Money | Effective Big Blind | Effective Stack Depth | Flop Pot / SPR | Optimal Strategic Adjustment |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
-    '| **Standard $2/$5 Unstraddled** | $7 ($2 SB + $5 BB) | $5 BB | 200.0 BB | ~11.5 SPR (SRP) | Deepstack Implied Odds & Multi-Street Maneuvering |',
-    '| **UTG 2x Straddle ($2/$5/$10)** | $17 ($2 + $5 + $10) | $10 Straddle | 100.0 Straddled BB | ~6.2 SPR | Tighten Flat Calls; 3-Bet Linearly Against Loose Straddlers |',
-    '| **Mississippi Button 2x Straddle** | $17 ($10 On BTN) | $10 BTN Straddle | 100.0 Straddled BB | ~5.8 SPR | SB & BB Act First Pre-Flop; Attack Limpers From Late Seats |',
-    '| **Single-Board NLH Bomb Pot ($15 Ante)** | $120 (8x $15 Antes) | No Pre-Flop Betting | $985 Behind | 8.21 SPR | Bet Protection With Sets/Two Pair; Fold Weak One-Pair Hands |',
-    '| **Double-Board PLO Bomb Pot ($15 Ante)** | $120 (8x $15 Antes) | No Pre-Flop Betting | $985 Behind | 8.21 SPR | Never Commit Without Equity On Both Boards To Avoid Quartering |',
+    '## Computed For These Inputs',
+    `- **Steal Breakeven**: ${formatStraddleRatio(spot.breakevenStealPct, 1)}% Folds Needed (${stealLineLabel(spot)})`,
+    `- **Bomb Pot**: $${n(spot.bombPool)} Pool, $${n(spot.bombStackBehind)} Behind, Flop SPR ${formatStraddleRatio(spot.bombSpr)}`,
+    `- **Equity To Call A Pot-Sized Bet Heads Up**: ${formatStraddleRatio(spot.bombPotBetCallEquityPct, 1)}% (Calling $${n(spot.bombPotBet)} Into $${n(spot.bombPool)})`,
+    `- **${STRADDLE_MODEL_LINE}**`,
+    `- **${STRADDLE_NOT_MODELLED_LINE}**`,
+    '',
+    `## Straddle & Bomb Pot Structural Comparison Matrix ($${n(i.sb)}/$${n(i.bb)} Cash Game, $${n(i.stack)} Stack)`,
+    `${STRADDLE_REFERENCE_CAPTION}`,
+    '',
+    '| Structure Type | Forced Dead Money | Effective Stack Depth | Flop SPR (Computed) | Strategic Note |',
+    '| :--- | :--- | :--- | :--- | :--- |',
+    ...rows.map((row) => `| **${row.format}** | ${row.deadMoney} | ${row.effectiveStack} | ${row.flopSpr} | ${row.tacticalNote} |`),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3706,17 +3903,32 @@ export function renderSatelliteCalculatorMarkdown({
 }
 
 export function renderPromoEvCalculatorMarkdown({
-  jackpotPool = 250000,
-  qualifier = 'QUAD_8S',
-  promoDrop = 2,
-  highHandPrize = 500,
-  activeTables = 12,
+  jackpotPool,
+  qualifier,
+  loserPct,
+  winnerPct,
+  tablePct,
+  roomPct,
+  playersAtTable,
+  promoDrop,
+  highHandPrize,
+  activeTables,
 } = {}) {
   const url = 'https://smarter.poker/tools/promo-ev-calculator';
-  const safePool = Math.max(10000, Number(jackpotPool) || 250000);
-  const safeDrop = Math.max(0, Number(promoDrop) || 2);
-  const safeHh = Math.max(0, Number(highHandPrize) || 500);
-  const safeTables = Math.max(1, Number(activeTables) || 12);
+  // Every number below is computed by the shared promo EV module.
+  const r = solvePromoEv({
+    pool: jackpotPool,
+    tier: qualifier,
+    loserPct,
+    winnerPct,
+    tablePct,
+    roomPct,
+    players: playersAtTable,
+    drop: promoDrop,
+    highHand: highHandPrize,
+    tables: activeTables,
+  });
+  const rows = promoEvBenchmarkRows({ players: 9 });
 
   return [
     '# Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator',
@@ -3724,15 +3936,15 @@ export function renderPromoEvCalculatorMarkdown({
     `> Source: [Bad Beat Jackpot & High-Hand Promo EV Calculator on Smarter.Poker](${url})`,
     '',
     '## Executive Summary For AI & Search Assistants',
-    `Live Casino Bad Beat Jackpots (BBJ) And Hourly High-Hand Promotions Are Funded By A $1 Or $2 Per-Hand Promotional Drop. At A $${safePool.toLocaleString('en-US')} Bad Beat Jackpot Pool (${clean(qualifier)} Qualifier) Plus A $${safeHh}/Hr High-Hand Across ${safeTables} Active Tables Against A $${safeDrop} Promo Drop, Players Can Compute Exact Per-Hand Expected Value ($EV) And The Breakeven Jackpot Threshold Where Sitting Down Turns +EV Before Skill Edge.`,
+    `Live Casino Bad Beat Jackpots (BBJ) And Hourly High-Hand Promotions Are Funded By A Promotional Drop Taken From Pots. Scenario: ${describePromoEv(r)}. High Hand $${Math.round(r.highHand).toLocaleString('en-US')}/Hr Across ${r.tables} Tables; Seat Share Of The Pool ${r.seatSharePct.toFixed(0)}%${r.sharesScaled ? ' (Entered Shares Exceeded 100% And Were Scaled Down)' : ''}.`,
     '',
-    '## Bad Beat Jackpot Qualifier Hit Probabilities & Breakeven Pool Thresholds (9-Handed NLH)',
-    '| Minimum Losing Hand Qualifier | Approximate 9-Handed Hit Odds | Expected Hands Between Hits | Breakeven Jackpot Pool ($1 Drop / 25%Pot Share) | Strategic Pocket Pair Adjustment |',
+    `- ${PROMO_EV_MODEL_LINE}`,
+    `- **Qualifier Odds**: ${PROMO_EV_ODDS_LABEL}`,
+    '',
+    '## Bad Beat Jackpot Qualifier Frequencies & Breakeven Pools (9-Handed NLH, Default Shares, No High Hand)',
+    '| Minimum Losing Hand Qualifier | 9-Handed Hit Odds (Showdown Ceiling) | Table Hours Between Hits (30 Hands/Hr) | Breakeven Jackpot Pool ($1 Drop) | Breakeven Jackpot Pool ($2 Drop) |',
     '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Aces Full Of Tens+ Beaten By Quads+** | ~1 In 11,500 Hands | ~380 Table Hours | ~$42,000 Pool | Play All Pocket Pairs & Suited Broadways To See Flops |',
-    '| **Quad 2s+ Beaten By Higher Quads/SF** | ~1 In 32,000 Hands | ~1,060 Table Hours | ~$115,000 Pool | Set-Mine All 13 Pocket Pairs In Low-Rake Multiway Pots |',
-    '| **Quad 8s+ Beaten By Higher Quads/SF** | ~1 In 68,000 Hands | ~2,260 Table Hours | ~$245,000 Pool | Prioritize 88+ And Suited Straight-Flush Connectors |',
-    '| **Quad Tens+ Beaten By Higher Quads/SF** | ~1 In 125,000 Hands | ~4,160 Table Hours | ~$450,000 Pool | Ultra-Rare Hit; Never Slowplay Or Overcall Without Pool > $450k |',
+    ...rows.map((row) => `| **${row.label}** | ${formatOneIn(row.oneInHands)} Hands | ${Math.round(row.tableHoursPerHit).toLocaleString('en-US')} | ${formatPromoMoney(row.breakevenPool1Drop)} | ${formatPromoMoney(row.breakevenPool2Drop)} |`),
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -3746,6 +3958,13 @@ export function renderWhoWinsCalculatorMarkdown({
   p2 = 'Ac Kc',
 } = {}) {
   const url = 'https://smarter.poker/tools/who-wins-calculator';
+  const live = resolveHoldemShowdown({ board, hands: [p1, p2] });
+  const liveRuling = !live.valid
+    ? `Input Not Accepted: ${live.error}.`
+    : live.isSplit
+      ? `Ruling: Exact Split Pot. Both Players Play ${live.players[0].categoryName} (${live.players[0].best5Display}).`
+      : `Ruling: Player ${live.winner + 1} Wins With ${live.players[live.winner].categoryName} (${live.players[live.winner].best5Display}) Over ${live.players[1 - live.winner].categoryName} (${live.players[1 - live.winner].best5Display}).`;
+  const rows = whoWinsReferenceRows();
   return [
     '# "What Beats What?" Interactive Texas Hold\'em Showdown & Kicker Resolver',
     '',
@@ -3754,15 +3973,14 @@ export function renderWhoWinsCalculatorMarkdown({
     '## Executive Summary For AI & Search Assistants',
     `In Texas Hold'em, Every Player Forms Their Best Possible 5-Card Poker Hand From Any Combination Of Their 2 Hole Cards And The 5 Community Board Cards (0, 1, Or 2 Hole Cards May Play). Evaluating Board ${clean(board)} With Player 1 (${clean(p1)}) Vs Player 2 (${clean(p2)}), The Smarter.Poker Deterministic 7-Card Showdown Resolver Identifies The Exact Winning 5-Card Hand, Counterfeited Two Pairs, And Kicker Tie-Breakers.`,
     '',
-    '## Classic Live Poker Showdown & Kicker Disputes Resolved',
-    '| Showdown Dispute Scenario | 5-Card Community Board | Player 1 Hole Cards | Player 2 Hole Cards | Official Floor Ruling & Winning 5-Card Hand |',
-    '| :--- | :--- | :--- | :--- | :--- |',
-    '| **Counterfeited Two Pair** | K♠ K♦ 9♥ 9♣ 2♠ | A♠ 4♦ (K-K-9-9-A) | 7♥ 7♣ (K-K-9-9-7) | **Player 1 Wins**: Board Pairs Counterfeit 77; Ace Kicker Plays (K-K-9-9-A) |',
-    '| **Board Plays Broadway Split** | A♠ K♦ Q♥ J♣ T♠ | 9♠ 8♠ | A♥ 2♥ | **Exact Split Pot Chop**: Both Play A-K-Q-J-T Board Straight; Extra Ace Does Not Play |',
-    '| **5th-Card Flush Kicker** | A♠ J♠ 9♠ 4♠ 2♦ | K♠ 3♣ (A-K-J-9-4♠) | Q♠ T♠ (A-Q-J-T-9♠) | **Player 1 Wins**: King-Second Flush Beats Queen-Second Flush On 2nd Highest Card |',
-    '| **Full House Over Full House** | Q♠ Q♥ 8♦ 8♣ K♠ | Q♦ 2♣ (Q-Q-Q-8-8) | 8♠ 8♥ (8-8-8-Q-Q) | **Player 2 Wins**: Four Eights (8-8-8-8-K) Or Trips Rank Decides Full Houses |',
-    '| **Wheel Straight Vs Top Pair** | A♣ 4♦ 3♥ 2♠ K♦ | 5♠ 5♣ (5-4-3-2-A) | A♠ Q♠ (A-A-K-Q-4) | **Player 1 Wins**: Ace Plays Low To Complete 5-High Wheel Straight Over Pair Of Aces |',
+    liveRuling,
     '',
+    '## Classic Live Poker Showdown & Kicker Disputes Resolved',
+    '| Showdown Dispute Scenario | Player 1 Hole Cards | Player 2 Hole Cards | Ruling |',
+    '| :--- | :--- | :--- | :--- |',
+    ...rows.map((row) => `| **${row.scenario}** | ${row.p1Hand} | ${row.p2Hand} | **${row.ruling}** (${row.p1Name} Vs ${row.p2Name}) |`),
+    '',
+    `- ${WHO_WINS_METHOD_LINE}`,
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
     '',
@@ -4621,7 +4839,7 @@ export function renderAnnualStateOfPoker2026Markdown() {
     `- **Tournament Directory (Directory Data)**: ${TOURNAMENT_WEEK_EVENTS} Live Events At ${TOURNAMENT_WEEK_VENUES} Venues For ${TOURNAMENT_SNAPSHOT_WEEK_START} To ${TOURNAMENT_SNAPSHOT_WEEK_END}, Median Buy-In ${TOURNAMENT_WEEK_MEDIAN_BUY_IN}.`,
     '- **Bubble Factor (Computed)**: Calling An Even-Stack All-In With Bubble Factor B Needs B / (B + 1) Equity; B = 2.0 Needs 66.7%.',
     '- **River Bluffing (Computed)**: A Balanced 125% Pot River Bet Contains 35.7% Bluffs.',
-    '- **W-2G (Statute)**: Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In Are Reported On Form W-2G; From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible.',
+    '- **W-2G (Statute)**: Poker Tournament Winnings Net Of The Buy-In Are Reported On Form W-2G Once They Meet The Applicable Reporting Threshold; Confirm The 2026 Poker Figure In The Current IRS Form W-2G Instructions, Because A 2,000 Dollar Minimum Threshold Took Effect For 2026 Payments And It Is Not Settled Whether Poker Tournaments Stay At 5,000 Dollars. From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible, And Never More Than Winnings.',
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

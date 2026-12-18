@@ -207,7 +207,7 @@ export const TOOL_OG_CATALOG = {
   },
   'poker-tax-calculator': {
     title: 'US Poker Tax & IRS Form W-2G Calculator',
-    subtitle: 'Schedule A Session Loss Cap vs Schedule C Pro Filing & $5,000 W-2G Rules',
+    subtitle: '2026 Brackets, 90% Loss Rule, Schedule A vs Schedule C & W-2G Check',
     stat: '2026 Federal & State Gambling Tax Estimator',
   },
   'staking-calculator': {
@@ -301,7 +301,7 @@ export const TOOL_OG_CATALOG = {
     stat: 'Solver-Verified 6-Max Preflop Charts',
   },
   'board-texture-analyzer': {
-    title: 'Flop Board Texture & GTO C-Bet Analyzer',
+    title: 'Flop Board Texture & C-Bet Guideline Analyzer',
     subtitle: 'Suit Texture, Connectedness, Range Advantage & Optimal C-Bet Sizing',
     stat: 'Interactive 3-Card Flop Solver Engine',
   },
@@ -416,8 +416,8 @@ export const TOOL_OG_CATALOG = {
     stat: '3-Street Barrel Geometry & Fold-Equity Engine',
   },
   'heads-up-push-fold-calculator': {
-    title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
-    subtitle: '1BB-25BB Unexploitable Small Blind Shove, Big Blind Call & Limp-Trap Grids',
+    title: 'Heads-Up Push/Fold Nash Equilibrium Chart',
+    subtitle: '1BB-20BB Unexploitable Small Blind Shove, Big Blind Call Grids',
     stat: '169-Hand Heads-Up Nash Equilibrium Matrix',
   },
   'blind-vs-blind-calculator': {
@@ -427,7 +427,7 @@ export const TOOL_OG_CATALOG = {
   },
   'shot-taking-calculator': {
     title: '2-Tier Bankroll Shot-Taking & Move-Down Stop-Loss Planner',
-    subtitle: 'Mandatory Move-Down Trigger Floors, Blended Risk Of Ruin & Rebuild Hours',
+    subtitle: 'Mandatory Move-Down Floors, Stick Probability & Rebuild Hours',
     stat: 'Disciplined Stake-Climbing Bankroll Architecture',
   },
   'warmup-cooldown-routine': {

@@ -1,7 +1,11 @@
 /**
- * PROGRAMMATIC SHORT-STACK PUSH/FOLD NASH GUIDE (/tools/push-fold/[slug])
+ * PROGRAMMATIC SHORT-STACK PUSH/FOLD GUIDE (/tools/push-fold/[slug])
  * ============================================================================
- * Server-rendered 5BB-20BB Nash Equilibrium Push/Fold chart guide with Edge
+ * Every range and percentage comes from src/content/tools/pushFoldSpots.mjs,
+ * which builds them from src/lib/poker/tools/push-fold-calculator.mjs. Small
+ * blind against big blind is heads-up Nash; every other seat is an approximate
+ * single-caller chart and is labelled with spot.modelLabel, never as Nash.
+ * Server-rendered 5BB-20BB Push/Fold chart guide with Edge
  * CDN caching, Article + FAQPage + BreadcrumbList JSON-LD, dynamic
  * /api/og/tool-card OG image, ICM & PKO adjustments, and deep tool CTAs.
  * House style: #SMARTERDESIGN, strict Title Case, zero em/en dashes.
@@ -42,6 +46,7 @@ export async function getServerSideProps({ params, res }) {
       stackBb: item.stackBb,
       position: item.position,
       shovePct: item.shovePct,
+      isNash: item.isNash,
     }));
 
   const allSiblingSpots = PUSH_FOLD_SPOTS.filter((item) => item.slug !== spot.slug).map((item) => ({
@@ -68,12 +73,13 @@ export default function PushFoldSpotPage({
   const pagePath = `/tools/push-fold/${spot.slug}`;
   const pageUrl = `https://smarter.poker${pagePath}`;
   const srcParam = `push-fold-${spot.slug}`;
-  const posParam = String(spot.position || 'BTN').split(/\s+/)[0].toUpperCase();
+  // spot.seat is the calculator's seat key, so the link opens the same spot (a six-handed UTG is the MP seat).
+  const posParam = String(spot.seat || spot.position || 'BTN').split(/\s+/)[0].toUpperCase();
   const defenseLabel = spot.defenseModel || 'Chip EV Defense';
   const shoveSet = parsePushFoldRangeSet(spot.shoveRange);
   const bbCallSet = parsePushFoldRangeSet(spot.bbCallRange);
   const ogSubtitle = `${spot.stackBb}BB ${spot.position} Shove ${spot.shovePct} | BB Call ${spot.bbCallPct}`;
-  const ogImage = `/api/og/tool-card?tool=push-fold&title=${encodeURIComponent(spot.title)}&subtitle=${encodeURIComponent(ogSubtitle)}&badge=${encodeURIComponent(`${spot.stackBb}BB Nash`)}`;
+  const ogImage = `/api/og/tool-card?tool=push-fold&title=${encodeURIComponent(spot.title)}&subtitle=${encodeURIComponent(ogSubtitle)}&badge=${encodeURIComponent(spot.isNash ? `${spot.stackBb}BB Nash` : `${spot.stackBb}BB Chart`)}`;
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -149,7 +155,7 @@ export default function PushFoldSpotPage({
               <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>Position: {spot.position}</div>
             </div>
             <div style={{ background: '#040d18', border: '1px solid rgba(34,197,94,0.35)', padding: 14 }}>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>Nash Shove Frequency</div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>{spot.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: '#22C55E' }}>{spot.shovePct}</div>
               <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>All-In First In</div>
             </div>
@@ -178,10 +184,10 @@ export default function PushFoldSpotPage({
 
         <section aria-labelledby="push-fold-grid" style={{ background: '#0a1a2b', border: '1px solid rgba(0,212,255,0.32)', padding: 20, marginBottom: 24 }}>
           <h2 id="push-fold-grid" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 8px' }}>
-            13x13 Nash Hand Grid Heatmap ({spot.stackBb}BB {spot.position})
+            13x13 Hand Grid Heatmap ({spot.stackBb}BB {spot.position}, {spot.modelLabel})
           </h2>
           <p style={{ fontSize: 13, color: '#94a3b8', margin: '0 0 12px' }}>
-            Suited Hands Sit Above The Diagonal; Offsuit Hands Sit Below. Every Cell Matches The Exact 1,326-Combo Ranges Below.
+            Suited Hands Sit Above The Diagonal; Offsuit Hands Sit Below. Every Cell Matches The Ranges Listed Below.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: '#e2e8f0', marginBottom: 12 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -201,7 +207,7 @@ export default function PushFoldSpotPage({
             <div
               data-push-fold-grid="true"
               role="grid"
-              aria-label={`13x13 Nash Push/Fold Heatmap For ${spot.stackBb}BB ${spot.position}`}
+              aria-label={`13x13 Push/Fold Heatmap For ${spot.stackBb}BB ${spot.position}`}
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(13, minmax(24px, 1fr))',
@@ -238,7 +244,7 @@ export default function PushFoldSpotPage({
                     <div
                       key={hand}
                       role="gridcell"
-                      title={`${hand}: ${isShove && isCall ? 'Shove And BB Call' : isShove ? 'Nash Shove' : 'Fold'}`}
+                      title={`${hand}: ${isShove && isCall ? 'Shove And BB Call' : isShove ? 'Shove' : 'Fold'}`}
                       style={{
                         fontSize: 10.5,
                         fontWeight: isShove ? 800 : 500,
@@ -260,14 +266,14 @@ export default function PushFoldSpotPage({
 
         <section aria-labelledby="push-fold-table" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 id="push-fold-table" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 12px' }}>
-            Nash Equilibrium Range Breakdown
+            Range Breakdown ({spot.modelLabel})
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ background: '#040d18', color: '#94a3b8', textAlign: 'left' }}>
                   <th style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.25)', width: '28%' }}>Parameter</th>
-                  <th style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.25)', color: '#00D4FF' }}>Verified Nash Reference</th>
+                  <th style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.25)', color: '#00D4FF' }}>{spot.modelLabel}</th>
                 </tr>
               </thead>
               <tbody>
@@ -276,11 +282,11 @@ export default function PushFoldSpotPage({
                   <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', fontWeight: 700, color: '#f8fafc' }}>{spot.stackBb}BB · {spot.position} ({spot.anteModel})</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>Nash Shove Range ({spot.shovePct})</td>
+                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>{spot.isNash ? 'Nash Push Range' : 'Approximate Push Range'} ({spot.shovePct})</td>
                   <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#22C55E', fontWeight: 600, lineHeight: 1.5 }}>{spot.shoveRange}</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>BB Calling Threshold ({spot.bbCallPct})</td>
+                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>{spot.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'} ({spot.bbCallPct})</td>
                   <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#38BDF8', fontWeight: 600, lineHeight: 1.5 }}>{spot.bbCallRange}</td>
                 </tr>
                 <tr>
@@ -294,6 +300,9 @@ export default function PushFoldSpotPage({
               </tbody>
             </table>
           </div>
+          <p data-testid="push-fold-spot-method-line" style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '12px 0 0' }}>
+            {spot.methodLine} {spot.notModelledLine}
+          </p>
         </section>
 
         <section aria-labelledby="push-fold-takeaways" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
@@ -321,7 +330,7 @@ export default function PushFoldSpotPage({
 
         <section aria-labelledby="push-fold-related" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
           <h2 id="push-fold-related" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
-            Related Short-Stack Nash Push/Fold Charts
+            Related Short-Stack Push/Fold Charts
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 16 }}>
             {relatedSpots.map((item) => (
@@ -338,7 +347,7 @@ export default function PushFoldSpotPage({
               >
                 <div style={{ fontSize: 11, color: '#00D4FF', textTransform: 'uppercase', fontWeight: 700 }}>{item.stackBb}BB · {item.position}</div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', margin: '4px 0' }}>{item.title}</div>
-                <div style={{ fontSize: 12, color: '#22C55E', fontWeight: 600 }}>Nash Shove: {item.shovePct}</div>
+                <div style={{ fontSize: 12, color: '#22C55E', fontWeight: 600 }}>{item.isNash ? 'Nash Push' : 'Approximate Push'}: {item.shovePct}</div>
               </Link>
             ))}
           </div>
@@ -371,9 +380,9 @@ export default function PushFoldSpotPage({
             title={spot.h1}
             canonicalUrl={pageUrl}
             badgeType="gto"
-            badgeLabel="Nash Push/Fold Verified"
+            badgeLabel={spot.isNash ? "Heads-Up Push Or Fold Nash" : "Approximate Push/Fold Chart"}
             badgeValue={`${spot.stackBb}BB ${spot.position}`}
-            summary={`${spot.stackBb}BB ${spot.position} Nash Shove ${spot.shovePct} | BB Call ${spot.bbCallPct}`}
+            summary={`${spot.stackBb}BB ${spot.position} ${spot.isNash ? 'Nash Push' : 'Approximate Push'} ${spot.shovePct} | BB Call ${spot.bbCallPct}`}
             slug={spot.slug}
           />
         </div>

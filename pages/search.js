@@ -133,8 +133,8 @@ const CALCULATOR_ITEMS = [
   {
     title: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
-    badge: 'TDA Prize Pool',
-    summary: 'Generates TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, And Top 20% Structures.',
+    badge: 'Prize Pool',
+    summary: 'Computes Tournament Prize Pools And Estimated Payout Distributions Across Top 10%, Top 15%, And Top 20% House Curves.',
   },
   {
     title: 'Live Cash Game Rake & Time-Charge Calculator',
@@ -203,7 +203,7 @@ const CALCULATOR_ITEMS = [
     summary: 'Copy-And-Paste Responsive Calculator Iframe Embeds And 44 Nightbot/StreamElements/Discord Commands.',
   },
   {
-    title: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    title: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     badge: 'Flop C-Bet Solver',
     summary: 'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness, Range Advantage, And Optimal GTO C-Bet Sizing.',
@@ -242,7 +242,7 @@ const CALCULATOR_ITEMS = [
     title: 'Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator',
     href: '/tools/promo-ev-calculator',
     badge: 'BBJ & High-Hand EV',
-    summary: 'Calculates Exact Qualifier Hit Probabilities, Player/Table/Room Share $EV, And Breakeven Jackpot Pool Thresholds.',
+    summary: 'Calculates Enumerated Qualifier Hit Frequencies (Showdown Ceiling), Player/Table/Room Share $EV, And Breakeven Jackpot Pools.',
   },
   {
     title: 'What Beats What? Interactive Texas Hold\'em Showdown & Kicker Resolver',
@@ -278,7 +278,7 @@ const CALCULATOR_ITEMS = [
     title: 'Tournament Late-Registration & Re-Entry ICM EV Calculator',
     href: '/tools/late-reg-calculator',
     badge: 'Late-Reg ICM Boost',
-    summary: 'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Late-Registering At 15BB To 30BB.',
+    summary: 'Prices A Late-Registration Starting Stack With Exact ICM Against Equal Opponent Stacks, Compared With Its Level 1 Value.',
   },
   {
     title: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
@@ -347,10 +347,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Models Street-By-Street Pot Growth, Remaining SPR Compression, And Cumulative Triple-Barrel Bluff Breakeven Thresholds.',
   },
   {
-    title: 'Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver',
+    title: 'Heads-Up (HU) Short-Stack Nash Push/Fold Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     badge: '1BB-25BB HU Nash',
-    summary: 'Unexploitable 1BB-To-25BB Heads-Up And 3-Max Small Blind Push/Limp And Big Blind Call Nash Equilibrium Charts.',
+    summary: 'Unexploitable 1BB-To-20BB Heads-Up Small Blind Push And Big Blind Call Nash Equilibrium Charts.',
   },
   {
     title: 'Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
@@ -362,7 +362,7 @@ const CALCULATOR_ITEMS = [
     title: 'Bankroll Shot-Taking, Stake Move-Up & Stop-Loss Ladder Calculator',
     href: '/tools/shot-taking-calculator',
     badge: '2-Tier Move-Up Plan',
-    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Combined RoR.',
+    summary: 'Builds A Disciplined Two-Tier Bankroll Move-Up Plan With Exact Shot Buy-In Budgets, Hard Drop-Down Floors, And Stick Probability.',
   },
   {
     title: 'Pre-Session Mental Game Warm-Up & Post-Session Cooldown Builder',
@@ -371,10 +371,10 @@ const CALCULATOR_ITEMS = [
     summary: 'Three-Minute Pre-Session A-Game Readiness Diagnostic, Hard Stop-Loss Contract, And Post-Session Decision Grading Journal.',
   },
   {
-    title: 'Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    title: 'Home Game Tournament Director: Blind Clock, Prize Pool & Payouts',
     href: '/tools/home-game-director',
     badge: 'Host Console & Ledger',
-    summary: 'Browser-Native Home Poker Table Seat Randomizer, Buy-In And Rebuy Audit Ledger, And Minimum-Transfer Net Settlement Solver.',
+    summary: 'Run A Home Poker Tournament With A Full-Screen Blind Clock, A Rebuy And Add-On Prize Pool Counter, A Table Average M-Ratio Monitor And A Payout Splitter.',
   },
 ];
 

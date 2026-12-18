@@ -24,40 +24,20 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderChopCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  CHOP_DEFAULTS,
+  CHOP_METHOD_LINE,
+  SAVE_DEAL_DEFINITION,
+  chopBenchmarkRows,
+  solveChop,
+} from '../../src/lib/poker/tools/chop-calculator.mjs';
 
-const DEFAULT_STACKS = [450000, 320000, 210000, 120000, 80000, 50000];
-const DEFAULT_PAYOUTS = [15000, 10000, 7000, 5000, 3500, 2500];
+const DEFAULT_STACKS = [...CHOP_DEFAULTS.stacks];
+const DEFAULT_PAYOUTS = [...CHOP_DEFAULTS.payouts];
 
-const CHOP_BENCHMARK_TABLE = [
-  {
-    scenario: '4-Handed Equal Stacks (25% Chips Each)',
-    icmShare: '25.0% Prize Pool Each',
-    chipChopShare: '25.0% Prize Pool Each',
-    winnerBias: 'Zero Divergence ($0 Delta)',
-    negotiationNote: 'Identical Stacks Produce Identical ICM And Chip Chop Numbers',
-  },
-  {
-    scenario: '4-Handed Dominant Chip Leader (55% Of Chips In Play)',
-    icmShare: '38.5% To 41.2% Of Remaining Pool',
-    chipChopShare: '46.0% To 50.5% Of Remaining Pool',
-    winnerBias: 'Chip Chop Overpays Leader Above 1st Place Prize',
-    negotiationNote: 'Short Stacks Should Never Accept Pure Chip Chop Against A Monster Stack',
-  },
-  {
-    scenario: '3-Handed With 10% Trophy Save Set Aside',
-    icmShare: '90% ICM Locked + Play For 10% Trophy Save',
-    chipChopShare: '90% Linear + Play For 10% Trophy Save',
-    winnerBias: 'Preserves Competitive Endgame Integrity',
-    negotiationNote: 'Required By Most Major Tours (WSOP Circuit, WPT, EPT) For Official Deals',
-  },
-  {
-    scenario: 'Heads-Up 2:1 Chip Lead ($15,000 Vs $10,000 Prizes)',
-    icmShare: '$13,333 Leader / $11,667 Second (66.7% Of Diff)',
-    chipChopShare: '$13,333 Leader / $11,667 Second',
-    winnerBias: 'Zero Divergence Heads-Up ($0 Delta)',
-    negotiationNote: 'In Heads-Up Play, Exact Malmuth-Harville ICM Equals Linear Chip Chop',
-  },
-];
+// Every figure in the reference table is computed by the shared chop module
+// for the scenario named in its first column. Nothing here is typed in.
+const CHOP_BENCHMARK_TABLE = chopBenchmarkRows();
 
 const CHOP_CALCULATOR_FAQS = [
   {
@@ -76,36 +56,6 @@ const CHOP_CALCULATOR_FAQS = [
       'Because A Tournament Chip Leader Cannot Win More Than First Place Even If They Hold 75% Of The Chips In Play, Tournament Chips Have Diminishing Marginal Dollar Value. ICM Captures This Diminishing Return, Whereas Chip Chop Pretends Every Chip Has Equal Linear Cash Value.',
   },
 ];
-
-function computeExactIcmEquities(stacks, payouts) {
-  const n = stacks.length;
-  const totalChips = stacks.reduce((a, b) => a + b, 0);
-  if (totalChips <= 0 || n === 0) return stacks.map(() => 0);
-
-  const equities = new Array(n).fill(0);
-
-  function recurse(activeMask, remainingTotal, placeIdx, probPrefix) {
-    if (placeIdx >= n || probPrefix < 1e-9) return;
-    const prize = payouts[placeIdx] || 0;
-
-    for (let i = 0; i < n; i += 1) {
-      if ((activeMask & (1 << i)) === 0) continue;
-      const stack = stacks[i];
-      if (stack <= 0) continue;
-      const pWinPlace = remainingTotal > 0 ? stack / remainingTotal : 0;
-      const branchProb = probPrefix * pWinPlace;
-      equities[i] += branchProb * prize;
-
-      if (placeIdx + 1 < n) {
-        recurse(activeMask ^ (1 << i), remainingTotal - stack, placeIdx + 1, branchProb);
-      }
-    }
-  }
-
-  const fullMask = (1 << n) - 1;
-  recurse(fullMask, totalChips, 0, 1);
-  return equities;
-}
 
 export default function ChopCalculatorPage({
   initialPlayerCount = 4,
@@ -167,62 +117,38 @@ export default function ChopCalculatorPage({
 
   const dealMetrics = useMemo(() => {
     const safeCount = Math.max(2, Math.min(6, Math.round(Number(playerCount) || 4)));
-    const activeStacks = stacks.slice(0, safeCount).map((s) => Math.max(1, Number(s) || 10000));
+    const activeStacks = stacks.slice(0, safeCount).map((s) => Math.max(1, Number(s) || 0));
     const activePayouts = payouts.slice(0, safeCount).map((p) => Math.max(0, Number(p) || 0));
-    const totalChips = activeStacks.reduce((acc, s) => acc + s, 0);
-    const totalPrizePool = activePayouts.reduce((acc, p) => acc + p, 0);
-    const minPayout = activePayouts[safeCount - 1] || 0;
-    const maxSaveAllowed = Math.max(0, totalPrizePool - minPayout * safeCount);
-    const safeSave = Math.max(0, Math.min(50000, Math.min(maxSaveAllowed, Number(saveAmount) || 0)));
 
-    // 1. Exact Malmuth-Harville ICM Chop (100% distributed)
-    const exactIcmDollars = computeExactIcmEquities(activeStacks, activePayouts);
-
-    // 2. Linear Chip Chop: every player locks up minPayout, surplus divided by chip share
-    const guaranteedFloorTotal = minPayout * safeCount;
-    const surplusPool = Math.max(0, totalPrizePool - guaranteedFloorTotal);
-    const chipChopDollars = activeStacks.map(
-      (s) => minPayout + (totalChips > 0 ? (s / totalChips) * surplusPool : 0)
-    );
-
-    // 3. Hybrid Save-Amount ICM Chop: scale prize jumps proportionally after removing safeSave from top
-    const poolAfterSave = Math.max(0, totalPrizePool - safeSave);
-    const saveScaleRatio =
-      totalPrizePool - guaranteedFloorTotal > 0
-        ? Math.max(0, poolAfterSave - guaranteedFloorTotal) / (totalPrizePool - guaranteedFloorTotal)
-        : 0;
-    const saveAdjustedPayouts = activePayouts.map(
-      (p) => minPayout + (p - minPayout) * saveScaleRatio
-    );
-    const saveIcmDollars = computeExactIcmEquities(activeStacks, saveAdjustedPayouts);
-
-    const rows = activeStacks.map((stack, idx) => {
-      const chipPct = totalChips > 0 ? (stack / totalChips) * 100 : 0;
-      const icmVal = exactIcmDollars[idx] || 0;
-      const chipVal = chipChopDollars[idx] || 0;
-      const saveVal = saveIcmDollars[idx] || 0;
-      const deltaIcmVsChip = icmVal - chipVal;
-      return {
-        seat: idx + 1,
-        stack,
-        chipPct: chipPct.toFixed(1),
-        scheduledPrize: activePayouts[idx] || 0,
-        icmChop: Math.round(icmVal),
-        chipChop: Math.round(chipVal),
-        saveChop: Math.round(saveVal),
-        deltaIcmVsChip: Math.round(deltaIcmVsChip),
-      };
+    // ICM chop, chip chop and the save deal all come from the one shared
+    // module, the same one the Markdown twin, the share card, the MCP tool
+    // and the stream command use.
+    const deal = solveChop({
+      stacks: activeStacks,
+      payouts: activePayouts,
+      save: Math.max(0, Math.min(50000, Number(saveAmount) || 0)),
     });
+
+    const rows = deal.players.map((pl) => ({
+      seat: pl.seat,
+      stack: pl.stack,
+      chipPct: pl.chipSharePct.toFixed(1),
+      scheduledPrize: pl.scheduledPrize,
+      icmChop: Math.round(pl.icmChop),
+      chipChop: Math.round(pl.chipChop),
+      saveChop: Math.round(pl.saveChop),
+      deltaIcmVsChip: Math.round(pl.icmMinusChipChop),
+    }));
 
     return {
       safeCount,
       activeStacks,
       activePayouts,
-      totalChips,
-      totalPrizePool,
-      minPayout,
-      safeSave,
-      poolAfterSave,
+      totalChips: deal.totalChips,
+      totalPrizePool: deal.totalPrizePool,
+      minPayout: deal.minPayout,
+      safeSave: deal.saveAmount,
+      poolAfterSave: deal.poolAfterSave,
       rows,
     };
   }, [playerCount, stacks, payouts, saveAmount]);
@@ -573,7 +499,7 @@ export default function ChopCalculatorPage({
                   <th scope="col" style={{ padding: '10px 14px' }}>Original Payout</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Exact ICM Chop ($)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Linear Chip Chop ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Save-Amount Chop ($)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Save Deal, ICM ($)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>ICM Vs Chip Chop Delta</th>
                 </tr>
               </thead>
@@ -612,6 +538,9 @@ export default function ChopCalculatorPage({
               </tbody>
             </table>
           </div>
+          <p data-chop-method-line="true" style={{ fontSize: 13, lineHeight: 1.55, color: '#94a3b8', margin: '12px 0 0 0' }}>
+            {CHOP_METHOD_LINE} Save Deal: {SAVE_DEAL_DEFINITION}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -642,15 +571,15 @@ export default function ChopCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                How Stack Distribution Affects Malmuth-Harville ICM Equity Compared To Linear Chip Chop Formulas
+                How Stack Distribution Affects Malmuth-Harville ICM Equity Compared To Linear Chip Chop, Computed By This Calculator For Each Scenario
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Final Table Configuration</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Exact ICM Allocation</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Linear Chip Chop Allocation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Mathematical Bias</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Negotiation Strategy</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Difference</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>What It Shows</th>
                 </tr>
               </thead>
               <tbody>

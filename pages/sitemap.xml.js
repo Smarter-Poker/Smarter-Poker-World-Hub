@@ -185,6 +185,7 @@ const staticPages = [
   { path: '/about', priority: '0.8', changefreq: 'monthly' },
   { path: '/press', priority: '0.8', changefreq: 'monthly' },
   { path: '/facts', priority: '0.85', changefreq: 'monthly' },
+  { path: '/corrections', priority: '0.6', changefreq: 'monthly' },
   { path: '/authors', priority: '0.8', changefreq: 'monthly', lastmod: AUTHORS_AS_OF },
   ...EDITORIAL_AUTHORS.map((a) => ({ path: authorPath(a.slug), priority: '0.75', changefreq: 'monthly', lastmod: AUTHORS_AS_OF })),
   { path: '/compare/decision-matrix', priority: '0.85', changefreq: 'monthly', lastmod: COMPARE_AS_OF },

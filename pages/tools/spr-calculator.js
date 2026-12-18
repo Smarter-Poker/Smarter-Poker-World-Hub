@@ -22,57 +22,18 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  SPR_DEFAULTS,
+  SPR_METHOD_LINE,
+  SPR_MIN_POT,
+  parseAmount,
+  parseSprQuery,
+  solveSpr,
+  sprReferenceRows,
+} from '../../src/lib/poker/tools/spr-calculator.mjs';
 
-const SPR_BENCHMARK_TABLE = [
-  {
-    spr: '1.0 SPR',
-    preflopSpot: '4-Bet Pot (22BB Committed, 45BB Flop Pot)',
-    geo1: '100.0% Pot',
-    geo2: '36.6% Pot',
-    geo3: '22.1% Pot',
-    commitmentRule: 'Any Top Pair, Overpair, Or 8+ Out Draw Is Automatically Committed',
-  },
-  {
-    spr: '2.0 SPR',
-    preflopSpot: 'Large 3-Bet Or Short-Stack Cash Flop',
-    geo1: '200.0% Pot',
-    geo2: '61.8% Pot',
-    geo3: '35.5% Pot',
-    commitmentRule: 'Overpairs And Top Pair Top Kicker Stack Off Profitably',
-  },
-  {
-    spr: '4.0 SPR',
-    preflopSpot: 'Standard 100BB 3-Bet Pot (10BB 3-Bet Called)',
-    geo1: '400.0% Pot',
-    geo2: '100.0% Pot',
-    geo3: '54.0% Pot',
-    commitmentRule: '54% Pot On Flop, Turn, And River Puts All 100BB In Smoothly',
-  },
-  {
-    spr: '6.5 SPR',
-    preflopSpot: 'Multiway Single-Raised Pot Or Squeeze Pot',
-    geo1: '650.0% Pot',
-    geo2: '137.1% Pot',
-    geo3: '70.1% Pot',
-    commitmentRule: 'Two Pair Or Better Required For Three Full Value Streets',
-  },
-  {
-    spr: '13.0 SPR',
-    preflopSpot: 'Heads-Up Single-Raised 100BB Cash Pot (3BB Open)',
-    geo1: '1300.0% Pot',
-    geo2: '209.8% Pot',
-    geo3: '99.3% Pot',
-    commitmentRule: 'Three Pot-Sized Bets Required To Reach All-In By The River',
-  },
-  {
-    spr: '20.0 SPR',
-    preflopSpot: 'Deepstack 150BB To 200BB Cash Game',
-    geo1: '2000.0% Pot',
-    geo2: '270.2% Pot',
-    geo3: '121.0% Pot',
-    commitmentRule: 'Nut Flushes, Sets, And Straights Dominate; One-Pair Hands Exercise Pot Control',
-  },
-];
+// Every sizing cell is computed by the shared module. Never typed in.
+const SPR_BENCHMARK_TABLE = sprReferenceRows();
 
 const SPR_CALCULATOR_FAQS = [
   {
@@ -102,63 +63,30 @@ export default function SprCalculatorPage({
   useSolvedSpotUrlSync(
     { pot: potSize, stack: effectiveStack },
     {
-      pot: (v) => setPotSize(Math.max(1, Number(v) || 100)),
-      stack: (v) => setEffectiveStack(Math.max(1, Number(v) || 400)),
+      pot: (v) => setPotSize(Math.max(SPR_MIN_POT, parseAmount(v, SPR_DEFAULTS.pot))),
+      stack: (v) => setEffectiveStack(Math.max(0, parseAmount(v, SPR_DEFAULTS.stack))),
     }
   );
 
   const metrics = useMemo(() => {
-    const safePot = Math.max(1, Number(potSize) || 100);
-    const safeStack = Math.max(1, Number(effectiveStack) || 400);
-    const spr = safeStack / safePot;
-
-    const s1 = (Math.pow(1 + 2 * spr, 1) - 1) / 2;
-    const s2 = (Math.pow(1 + 2 * spr, 1 / 2) - 1) / 2;
-    const s3 = (Math.pow(1 + 2 * spr, 1 / 3) - 1) / 2;
-
-    // 2-Street Progression (e.g., Flop + Turn all-in, or Turn + River all-in)
-    const twoStreetBet1 = safePot * s2;
-    const twoStreetPotAfter1 = safePot + 2 * twoStreetBet1;
-    const twoStreetBet2 = twoStreetPotAfter1 * s2;
-
-    // 3-Street Progression (Flop + Turn + River all-in)
-    const threeStreetFlopBet = safePot * s3;
-    const potOnTurn = safePot + 2 * threeStreetFlopBet;
-    const threeStreetTurnBet = potOnTurn * s3;
-    const potOnRiver = potOnTurn + 2 * threeStreetTurnBet;
-    const threeStreetRiverBet = potOnRiver * s3;
-
-    const zoneTitle =
-      spr <= 2.5
-        ? 'Low SPR Commitment Zone (SPR <= 2.5)'
-        : spr <= 6.5
-        ? 'Medium SPR Tactical Zone (SPR 2.5 To 6.5)'
-        : 'Deep SPR Implied Odds Zone (SPR > 6.5)';
-
-    const zoneAdvice =
-      spr <= 2.5
-        ? 'Top Pair Top Kicker, Overpairs, And Strong Combo Draws Are Mathematically Committed. Favor Small Geometric Bets Or Two-Street Shoves.'
-        : spr <= 6.5
-        ? 'Standard 3-Bet Pot Depth. Overpairs And Strong Top Pairs Play For Stacks Across Three ~50% To 70% Geometric Streets, While Speculative Draws Require Direct Equity.'
-        : 'Single-Raised Deepstack Depth. Avoid Stacking Off With One-Pair Hands; Prioritize Sets, Nut Flush Draws, And Polarized Overbets Across Multiple Streets.';
-
+    const r = solveSpr({ pot: potSize, stack: effectiveStack });
     return {
-      safePot,
-      safeStack,
-      spr: spr.toFixed(2),
-      geo1Pct: (s1 * 100).toFixed(1),
-      geo2Pct: (s2 * 100).toFixed(1),
-      geo3Pct: (s3 * 100).toFixed(1),
-      twoStreetBet1: Math.round(twoStreetBet1),
-      twoStreetPotAfter1: Math.round(twoStreetPotAfter1),
-      twoStreetBet2: Math.round(twoStreetBet2),
-      threeStreetFlopBet: Math.round(threeStreetFlopBet),
-      potOnTurn: Math.round(potOnTurn),
-      threeStreetTurnBet: Math.round(threeStreetTurnBet),
-      potOnRiver: Math.round(potOnRiver),
-      threeStreetRiverBet: Math.round(threeStreetRiverBet),
-      zoneTitle,
-      zoneAdvice,
+      safePot: r.pot,
+      safeStack: r.stack,
+      spr: r.spr.toFixed(2),
+      geo1Pct: (r.geo1 * 100).toFixed(1),
+      geo2Pct: (r.geo2 * 100).toFixed(1),
+      geo3Pct: (r.geo3 * 100).toFixed(1),
+      twoStreetBet1: Math.round(r.twoStreet.bet1),
+      twoStreetPotAfter1: Math.round(r.twoStreet.potAfter1),
+      twoStreetBet2: Math.round(r.twoStreet.bet2),
+      threeStreetFlopBet: Math.round(r.threeStreet.flopBet),
+      potOnTurn: Math.round(r.threeStreet.potOnTurn),
+      threeStreetTurnBet: Math.round(r.threeStreet.turnBet),
+      potOnRiver: Math.round(r.threeStreet.potOnRiver),
+      threeStreetRiverBet: Math.round(r.threeStreet.riverBet),
+      zoneTitle: r.zone.title,
+      zoneAdvice: r.zone.advice,
     };
   }, [potSize, effectiveStack]);
 
@@ -368,6 +296,9 @@ export default function SprCalculatorPage({
             <p style={{ fontSize: 14, color: '#cbd5e1', margin: 0, lineHeight: 1.55 }}>
               {metrics.zoneAdvice}
             </p>
+            <p style={{ fontSize: 12, color: '#94a3b8', margin: '8px 0 0 0', lineHeight: 1.5 }}>
+              {SPR_METHOD_LINE}
+            </p>
           </div>
 
           {/* Exact Chip Progression Breakdown */}
@@ -417,12 +348,12 @@ export default function SprCalculatorPage({
         {/* Reference Table: Geometric Bet Sizing By SPR */}
         <section style={{ marginBottom: 36 }}>
           <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-            GTO Geometric Bet Sizing Reference Chart Across Common SPRs
+            Geometric Bet Sizing Reference Chart Across Common SPRs
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Exact 1-Street, 2-Street, And 3-Street Geometric Bet Percentages And Stack Commitment Thresholds
+                1-Street, 2-Street, And 3-Street Geometric Bet Percentages Computed By This Calculator, With Rule Of Thumb Commitment Notes
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
@@ -431,7 +362,7 @@ export default function SprCalculatorPage({
                   <th scope="col" style={{ padding: '10px 14px' }}>1-Street Jam %</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>2-Street Geo %</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>3-Street Geo %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>GTO Commitment Guideline</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Commitment Rule Of Thumb</th>
                 </tr>
               </thead>
               <tbody>
@@ -519,10 +450,7 @@ export async function getServerSideProps({ req, res, query }) {
 
   if (isMarkdownRequested) {
     const { renderSprCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
-    const mdContent = renderSprCalculatorMarkdown({
-      pot: query?.pot || 100,
-      effectiveStack: query?.stack || query?.effectiveStack || 400,
-    });
+    const mdContent = renderSprCalculatorMarkdown(parseSprQuery(query || {}));
     res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
     res.setHeader('Vary', 'Accept');
     res.write(mdContent);
@@ -533,8 +461,8 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialPot: Number(query?.pot) || 100,
-      initialEffectiveStack: Number(query?.stack || query?.effectiveStack) || 400,
+      initialPot: parseSprQuery(query || {}).pot,
+      initialEffectiveStack: parseSprQuery(query || {}).stack,
     },
   };
 }

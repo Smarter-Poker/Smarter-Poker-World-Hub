@@ -419,8 +419,10 @@ test('All 23 interactive calculators export getServerSideProps and renderHubTool
   }
 
   const payoutMd = renderHubToolMarkdown('/tools/payout-calculator', { entries: 200, buyIn: 500 });
-  assert.ok(payoutMd.includes('200-Entry Poker Tournament At $500 Net Buy-In'), 'payout-calculator.md reflects entries & buyIn query');
-  assert.ok(payoutMd.includes('$100,000 Prize Pool'), 'payout-calculator.md computes dynamic prize pool');
+  // calculator-audit A1: $500 is the gross buy-in, and keys the link leaves out take the page defaults
+  // ($15 fee, 15 rebuys, $500 added), so the pool is 200 x 485 + 15 x 500 + 500 = $105,000, as the page shows.
+  assert.ok(payoutMd.includes('200-Entry Poker Tournament At A $500 Buy-In'), 'payout-calculator.md reflects entries & buyIn query');
+  assert.ok(payoutMd.includes('$105,000 Prize Pool'), 'payout-calculator.md computes dynamic prize pool');
 
   const ploMd = renderHubToolMarkdown('/tools/plo-bet-calculator', { previousPot: 10, lastBet: 5 });
   assert.ok(ploMd.includes('Previous Pot = 10 BB, Facing Bet = 5 BB'), 'plo-bet-calculator.md reflects previousPot & lastBet query');
@@ -662,6 +664,9 @@ test('25-Item Free Discovery, Viral Calculators, Matchups, Series Guides, Press 
   });
   const isoParsed = JSON.parse(isoRes.content[0].text);
   assert.equal(isoParsed.canonical_url, 'https://smarter.poker/tools/iso-calculator');
+  // out_of_position is now read (it was ignored): 4 base + 2 limpers + 1.5 live out of position = 7.5 BB.
+  assert.equal(isoParsed.position, 'OOP');
+  assert.equal(isoParsed.optimal_iso_raise_bb, 7.5);
 
   const homeChipRes = await executeMcpTool('calculate_home_game_chip_set', {
     players: 8,
@@ -1183,7 +1188,9 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
 
   const promoSpot = computeValidatedSolvedSpot('promo-ev-calculator', { pool: '250000', qual: 'quad_8s', drop: '2' });
   assert.equal(promoSpot.hasValidatedSpot, true);
-  assert.ok(promoSpot.statValue.includes('BE $139,200'));
+  // Was 'BE $139,200' (48,000 x $2 x 1.45, a magic constant). Now the shared promo EV module:
+  // $2 x 85% / (C(9,2) x 162,112 / 1,390,690,501,200) = $405,100 (calculator-audit E2).
+  assert.ok(promoSpot.statValue.includes('BE $405,100'));
 
   const sidePotSpot = computeValidatedSolvedSpot('side-pot-calculator', { stacks: '2500,6000,12000', deadMoney: '300' });
   assert.equal(sidePotSpot.hasValidatedSpot, true);
@@ -1195,7 +1202,9 @@ test('Phase 8 Reconciled Acceptance: Solved-Spot Engine, QR Rule Sheets, Dataset
 
   const payoutSpot = computeValidatedSolvedSpot('payout-calculator', { entries: '100', buyIn: '150', rebuys: '20', added: '500' });
   assert.equal(payoutSpot.hasValidatedSpot, true);
-  assert.ok(payoutSpot.statValue.includes('$18,500 Pool'));
+  // calculator-audit A1: was '$18,500 Pool' (fee ignored). The page applies its default $15 fee to each of the
+  // 100 entries for this link: 100 x (150 - 15) + 20 x 150 + 500 = $17,000, and every surface now agrees.
+  assert.ok(payoutSpot.statValue.includes('$17,000 Pool'));
 
   const homeKitSpot = computeValidatedSolvedSpot('home-game-kit', { players: '8', format: 'cash', set: '500', preset: 'cash-1-2' });
   assert.equal(homeKitSpot.hasValidatedSpot, true);

@@ -441,7 +441,7 @@ export const SPOT_OF_THE_WEEK_CATALOG = [
         ],
         correctKey: 'B',
         solverFrequency: '100% Fold',
-        evSummary: 'In an equal-prize satellite, doubling from 22bb to 44bb lifts your seat chance only from about 98.5% to 99.9%, while losing costs the whole $1,100 seat. Even with about 82% equity, calling is worth about $180 less than folding.',
+        evSummary: 'In an equal-prize satellite, folding already wins the seat about 99.8% of the time by exact ICM (other stacks taken as one at 25bb and six at 12bb), so doubling from 22bb to 44bb adds about 0.2 points while losing costs the whole $1,100 seat. Even with about 82% equity, calling is worth about $195 less than folding.',
         variant: 'nlh',
         heroCards: ['K♣', 'K♦'],
         boardCards: ['', '', '', '', ''],

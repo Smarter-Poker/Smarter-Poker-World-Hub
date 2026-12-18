@@ -135,9 +135,9 @@ const INTERACTIVE_TOOLS = [
     name: 'Tournament Payout & Prize Pool Distribution Calculator',
     href: '/tools/payout-calculator',
     mdHref: '/tools/payout-calculator.md',
-    badge: 'TDA Prize Pool',
+    badge: 'Prize Pool',
     summary:
-      'Generates Official TDA-Compliant Tournament Prize Pool Distributions Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Payout Structures With Bubble Factor Estimates.',
+      'Computes Tournament Prize Pools And Estimated Payout Distributions (Smarter.Poker Default Payout Curve, Not An Official Standard) Across Top 10%, Top 15%, Top 20%, And Winner-Take-All Structures With An Exact Equal-Stack ICM Money Bubble Factor.',
     formula: 'Net Prize Pool = Entries * (Buy_In - Fee) + Rebuys * Buy_In + Added_Money',
   },
   {
@@ -191,7 +191,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/poker-tax-calculator.md',
     badge: 'IRS Form W-2G & 165d',
     summary:
-      'Estimates US Federal Poker Taxes, IRS $5,000 Form W-2G Tournament Reporting Triggers, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
+      'Estimates Tax Year 2026 US Federal Poker Taxes With The 90% Loss Deduction Rule, Form W-2G Tournament Reporting Checks, And Recreational Schedule A Vs Professional Schedule C Net Session Deductions.',
     formula: 'Deductible Losses = Min(Gross_Winning_Sessions, Gross_Losing_Sessions)',
   },
   {
@@ -231,7 +231,7 @@ const INTERACTIVE_TOOLS = [
     formula: '5-Axis Weighted Profile Match + Custom 7-Day Tool Curriculum',
   },
   {
-    name: 'Interactive Flop Board Texture & GTO C-Bet Frequency Analyzer',
+    name: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     mdHref: '/tools/board-texture-analyzer.md',
     badge: 'Flop C-Bet Solver',
@@ -335,8 +335,8 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/late-reg-calculator.md',
     badge: 'Late-Reg ICM Boost',
     summary:
-      'Computes ICM Chip Appreciation And Free Dollar Equity Gained When Entering A Tournament At 15BB To 30BB With 40% To 60% Of The Field Already Eliminated.',
-    formula: 'Late-Reg ICM Entry Value = Net_Buy_In * (Field_Remaining_Fraction)^(-0.235)',
+      'Prices A Late-Registration Starting Stack With Exact Malmuth-Harville ICM Against Equal Opponent Stacks And A Stated Payout Ladder, Compared With Its Level 1 Value.',
+    formula: 'Late-Reg Stack Value = Sum Over Paid Places Of P(Hero Finishes K-th) * Payout_K (Malmuth-Harville, Equal Opponent Stacks)',
   },
   {
     name: 'Poker Winrate Confidence-Interval & Sample Size Calculator',
@@ -438,12 +438,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Cumulative Fold % = 1 - (1 - Flop_Fold) * (1 - Turn_Fold) * (1 - River_Fold)',
   },
   {
-    name: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
+    name: 'Heads-Up Push/Fold Nash Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     mdHref: '/tools/heads-up-push-fold-calculator.md',
     badge: '1BB-25BB HU Nash',
     summary:
-      'Interactive 13x13 Heads-Up And 3-Max Spin/Hyper SNG 1BB-25BB Nash Equilibrium Small Blind Push, Big Blind Call, And Limp-Trap Hand Matrix Explorer.',
+      'Interactive 13x13 Heads-Up 1BB-20BB Nash Equilibrium Small Blind Push, Big Blind Call Hand Matrix Explorer.',
     formula: 'Unexploitable HU Nash Shove & Call Thresholds Across 169 Canonical Hands',
   },
   {
@@ -461,7 +461,7 @@ const INTERACTIVE_TOOLS = [
     mdHref: '/tools/shot-taking-calculator.md',
     badge: 'Shot-Taking & Stop-Loss',
     summary:
-      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Triggers, Blended Risk Of Ruin, And Rebuild Duration At Base Stakes.',
+      'Plans Disciplined Higher-Stake Shot-Taking With Mandatory Move-Down Stop-Loss Floors, Stick Probability, And Rebuild Duration At Base Stakes.',
     formula: 'Move-Down Trigger Floor = Starting_Bankroll - (Stop_Loss_Buy_Ins * Shot_100BB)',
   },
   {

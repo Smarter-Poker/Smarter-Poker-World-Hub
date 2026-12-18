@@ -23,8 +23,27 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
-import { computeMalmuthHarvilleIcm, useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
+import {
+  BUBBLE_FACTOR_DEFAULTS,
+  BUBBLE_FACTOR_METHOD_LINE,
+  parseBubbleFactorQuery,
+  solveBubbleFactorTable,
+} from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+
+// A stack must be positive; a prize of 0 is a real value (a place that pays
+// nothing), so it is kept instead of being replaced by the default.
+const stackOr = (v, fallback) => {
+  const n = Number(v);
+  return v !== '' && v !== null && v !== undefined && Number.isFinite(n) && n > 0 ? n : fallback;
+};
+const prizeOr = (v, fallback) => {
+  const n = Number(v);
+  return v !== '' && v !== null && v !== undefined && Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+const DEFAULT_STACKS = BUBBLE_FACTOR_DEFAULTS.stacks;
+const DEFAULT_PAYOUTS = BUBBLE_FACTOR_DEFAULTS.payouts;
 
 const BUBBLE_FACTOR_PRESETS = [
   {
@@ -119,14 +138,14 @@ export default function BubbleFactorCalculatorPage({
   useSolvedSpotUrlSync(
     { s1, s2, s3, s4, p1, p2, p3, p4 },
     {
-      s1: (v) => setS1(Math.max(1, Number(v) || 50)),
-      s2: (v) => setS2(Math.max(1, Number(v) || 32)),
-      s3: (v) => setS3(Math.max(1, Number(v) || 22)),
-      s4: (v) => setS4(Math.max(1, Number(v) || 8)),
-      p1: (v) => setP1(Math.max(100, Number(v) || 45000)),
-      p2: (v) => setP2(Math.max(0, Number(v) || 30000)),
-      p3: (v) => setP3(Math.max(0, Number(v) || 18000)),
-      p4: (v) => setP4(Math.max(0, Number(v) || 11000)),
+      s1: (v) => setS1(stackOr(v, DEFAULT_STACKS[0])),
+      s2: (v) => setS2(stackOr(v, DEFAULT_STACKS[1])),
+      s3: (v) => setS3(stackOr(v, DEFAULT_STACKS[2])),
+      s4: (v) => setS4(stackOr(v, DEFAULT_STACKS[3])),
+      p1: (v) => setP1(prizeOr(v, DEFAULT_PAYOUTS[0])),
+      p2: (v) => setP2(prizeOr(v, DEFAULT_PAYOUTS[1])),
+      p3: (v) => setP3(prizeOr(v, DEFAULT_PAYOUTS[2])),
+      p4: (v) => setP4(prizeOr(v, DEFAULT_PAYOUTS[3])),
     }
   );
 
@@ -143,107 +162,53 @@ export default function BubbleFactorCalculatorPage({
   };
 
   const metrics = useMemo(() => {
-    const stacks = [
-      Math.max(1, Number(s1) || 50),
-      Math.max(1, Number(s2) || 32),
-      Math.max(1, Number(s3) || 22),
-      Math.max(1, Number(s4) || 8),
-    ];
-    const payouts = [
-      Math.max(100, Number(p1) || 45000),
-      Math.max(0, Number(p2) || 30000),
-      Math.max(0, Number(p3) || 18000),
-      Math.max(0, Number(p4) ?? 11000),
-    ];
+    // The whole table comes from the shared bubble factor module (the same
+    // function behind the Markdown twin, the share card, the MCP tool and the
+    // stream command). A player who busts is paid the next place.
+    const { stacks, payouts } = parseBubbleFactorQuery({ s1, s2, s3, s4, p1, p2, p3, p4 });
+    const table = solveBubbleFactorTable({ stacks, payouts });
 
-    const baseEquities = computeMalmuthHarvilleIcm(stacks, payouts);
-
-    // Build 4x4 Pairwise Matrix: Hero i vs Villain j
-    const matrix = [];
-    let maxBfPair = { hero: 1, villain: 1, bf: 1.0, reqEq: 50.0, riskPrem: 0 };
-
-    for (let i = 0; i < 4; i += 1) {
-      const row = [];
-      for (let j = 0; j < 4; j += 1) {
-        if (i === j) {
-          row.push(null);
-          continue;
-        }
-        const effBattle = Math.min(stacks[i], stacks[j]);
-
-        // Case 1: Hero i wins effBattle from Villain j
-        const winStacks = [...stacks];
-        winStacks[i] += effBattle;
-        winStacks[j] -= effBattle;
-        let winEquities;
-        if (winStacks[j] <= 0) {
-          // Villain j busts in 4th place (receives payouts[3])
-          const aliveIndices = [0, 1, 2, 3].filter((idx) => idx !== j);
-          const aliveStacks = aliveIndices.map((idx) => winStacks[idx]);
-          const alivePayouts = payouts.slice(0, 3);
-          const subEq = computeMalmuthHarvilleIcm(aliveStacks, alivePayouts);
-          winEquities = [0, 0, 0, 0];
-          aliveIndices.forEach((origIdx, k) => {
-            winEquities[origIdx] = subEq[k];
-          });
-          winEquities[j] = payouts[3];
-        } else {
-          winEquities = computeMalmuthHarvilleIcm(winStacks, payouts);
-        }
-
-        // Case 2: Hero i loses effBattle to Villain j
-        const loseStacks = [...stacks];
-        loseStacks[i] -= effBattle;
-        loseStacks[j] += effBattle;
-        let loseEquities;
-        if (loseStacks[i] <= 0) {
-          const aliveIndices = [0, 1, 2, 3].filter((idx) => idx !== i);
-          const aliveStacks = aliveIndices.map((idx) => loseStacks[idx]);
-          const alivePayouts = payouts.slice(0, 3);
-          const subEq = computeMalmuthHarvilleIcm(aliveStacks, alivePayouts);
-          loseEquities = [0, 0, 0, 0];
-          aliveIndices.forEach((origIdx, k) => {
-            loseEquities[origIdx] = subEq[k];
-          });
-          loseEquities[i] = payouts[3];
-        } else {
-          loseEquities = computeMalmuthHarvilleIcm(loseStacks, payouts);
-        }
-
-        const deltaWin = Math.max(0.01, winEquities[i] - baseEquities[i]);
-        const deltaLose = Math.max(0.01, baseEquities[i] - loseEquities[i]);
-        const bf = deltaLose / deltaWin;
-        const reqEq = (bf / (bf + 1)) * 100;
-        const riskPrem = Math.max(0, reqEq - 50);
-
-        const cell = {
-          hero: i + 1,
-          villain: j + 1,
-          bf: bf.toFixed(2),
-          reqEq: reqEq.toFixed(1),
-          riskPrem: riskPrem.toFixed(1),
-          deltaWin: Math.round(deltaWin),
-          deltaLose: Math.round(deltaLose),
+    const toCell = (cell) => {
+      if (!cell) return null;
+      if (cell.bubbleFactor === null) {
+        return {
+          hero: cell.heroIndex + 1,
+          villain: cell.villainIndex + 1,
+          bf: 'N/A',
+          bfValue: null,
+          reqEq: 'N/A',
+          riskPrem: '0.0',
+          deltaWin: 0,
+          deltaLose: Math.round(Math.max(0, cell.lossDollars)),
         };
-        row.push(cell);
-
-        if (bf > maxBfPair.bf) {
-          maxBfPair = {
-            hero: i + 1,
-            villain: j + 1,
-            bf: Number(bf.toFixed(2)),
-            reqEq: Number(reqEq.toFixed(1)),
-            riskPrem: Number(riskPrem.toFixed(1)),
-          };
-        }
       }
-      matrix.push(row);
-    }
+      return {
+        hero: cell.heroIndex + 1,
+        villain: cell.villainIndex + 1,
+        bf: cell.bubbleFactor.toFixed(2),
+        bfValue: cell.bubbleFactor,
+        reqEq: cell.requiredEquityPct.toFixed(1),
+        riskPrem: cell.riskPremiumPct.toFixed(1),
+        deltaWin: Math.round(cell.gainDollars),
+        deltaLose: Math.round(cell.lossDollars),
+      };
+    };
+    const matrix = table.matrix.map((row) => row.map(toCell));
+    const peak = table.highest;
+    const maxBfPair = peak
+      ? {
+          hero: peak.heroIndex + 1,
+          villain: peak.villainIndex + 1,
+          bf: Number(peak.bubbleFactor.toFixed(2)),
+          reqEq: Number(peak.requiredEquityPct.toFixed(1)),
+          riskPrem: Number(peak.riskPremiumPct.toFixed(1)),
+        }
+      : { hero: 1, villain: 2, bf: 1.0, reqEq: 50.0, riskPrem: 0 };
 
     return {
       stacks,
       payouts,
-      baseEquities: baseEquities.map((v) => Math.round(v)),
+      baseEquities: table.baseDollars.map((v) => Math.round(v)),
       matrix,
       maxBfPair,
       p2VsP1Cell: matrix[1][0],
@@ -426,7 +391,7 @@ export default function BubbleFactorCalculatorPage({
                           </td>
                         );
                       }
-                      const highPressure = Number(cell.bf) >= 1.65;
+                      const highPressure = cell.bfValue !== null && cell.bfValue >= 1.65;
                       return (
                         <td
                           key={`cell-${i}-${j}`}
@@ -436,7 +401,7 @@ export default function BubbleFactorCalculatorPage({
                           }}
                         >
                           <div style={{ fontWeight: 800, color: highPressure ? '#f87171' : '#34d399', fontSize: 15 }}>
-                            {cell.bf}x BF ({cell.reqEq}% Eq)
+                            {cell.bfValue === null ? 'No Bubble Factor (Nothing To Gain)' : `${cell.bf}x BF (${cell.reqEq}% Eq)`}
                           </div>
                           <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
                             +{cell.riskPrem}% Prem (-${cell.deltaLose} / +${cell.deltaWin})
@@ -449,6 +414,9 @@ export default function BubbleFactorCalculatorPage({
               </tbody>
             </table>
           </div>
+          <p data-bubble-factor-method-line="true" style={{ fontSize: 13, lineHeight: 1.55, color: '#94a3b8', margin: '14px 0 0 0' }}>
+            {BUBBLE_FACTOR_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -551,14 +519,14 @@ export async function getServerSideProps({ req, res, query }) {
   setPublicSeoHtmlCache(res);
   return {
     props: {
-      initialS1: Number(query?.s1) || 50,
-      initialS2: Number(query?.s2) || 32,
-      initialS3: Number(query?.s3) || 22,
-      initialS4: Number(query?.s4) || 8,
-      initialP1: Number(query?.p1) || 45000,
-      initialP2: Number(query?.p2) || 30000,
-      initialP3: Number(query?.p3) || 18000,
-      initialP4: query?.p4 !== undefined ? Number(query.p4) : 11000,
+      initialS1: stackOr(query?.s1, DEFAULT_STACKS[0]),
+      initialS2: stackOr(query?.s2, DEFAULT_STACKS[1]),
+      initialS3: stackOr(query?.s3, DEFAULT_STACKS[2]),
+      initialS4: stackOr(query?.s4, DEFAULT_STACKS[3]),
+      initialP1: prizeOr(query?.p1, DEFAULT_PAYOUTS[0]),
+      initialP2: prizeOr(query?.p2, DEFAULT_PAYOUTS[1]),
+      initialP3: prizeOr(query?.p3, DEFAULT_PAYOUTS[2]),
+      initialP4: prizeOr(query?.p4, DEFAULT_PAYOUTS[3]),
     },
   };
 }

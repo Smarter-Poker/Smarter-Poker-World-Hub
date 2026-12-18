@@ -26,6 +26,15 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderOutsCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  solveOutsSpot,
+  outsReferenceRows,
+  clampOuts,
+  normalizeStreet,
+  numberOr,
+  hitProbability,
+  OUTS_METHOD_LINE,
+} from '../../src/lib/poker/tools/outs-calculator.mjs';
 
 const DRAW_PRESETS = [
   { id: 'gutshot', label: 'Gutshot (4 Outs)', outs: 4 },
@@ -37,64 +46,17 @@ const DRAW_PRESETS = [
   { id: 'combo-draw', label: 'Combo Flush + OESD (15 Outs)', outs: 15 },
 ];
 
-const OUTS_REFERENCE_TABLE = [
-  {
-    drawType: 'Pocket Pair To Set (2 Outs)',
-    outs: 2,
-    turnHitPct: '4.26% (22.5 : 1)',
-    riverHitPct: '4.35% (22.0 : 1)',
-    flopToRiverPct: '8.42% (10.9 : 1)',
-    ruleOf4Error: '-0.42% (Rule Gives 8.0%)',
-  },
-  {
-    drawType: 'Gutshot Straight Draw (4 Outs)',
-    outs: 4,
-    turnHitPct: '8.51% (10.8 : 1)',
-    riverHitPct: '8.70% (10.5 : 1)',
-    flopToRiverPct: '16.47% (5.1 : 1)',
-    ruleOf4Error: '-0.47% (Rule Gives 16.0%)',
-  },
-  {
-    drawType: 'Two Overcards To Top Pair (6 Outs)',
-    outs: 6,
-    turnHitPct: '12.77% (6.8 : 1)',
-    riverHitPct: '13.04% (6.7 : 1)',
-    flopToRiverPct: '24.14% (3.1 : 1)',
-    ruleOf4Error: '-0.14% (Rule Gives 24.0%)',
-  },
-  {
-    drawType: 'Open-Ended Straight Draw (8 Outs)',
-    outs: 8,
-    turnHitPct: '17.02% (4.9 : 1)',
-    riverHitPct: '17.39% (4.8 : 1)',
-    flopToRiverPct: '31.45% (2.2 : 1)',
-    ruleOf4Error: '+0.55% (Rule Gives 32.0%)',
-  },
-  {
-    drawType: 'Standard Flush Draw (9 Outs)',
-    outs: 9,
-    turnHitPct: '19.15% (4.2 : 1)',
-    riverHitPct: '19.57% (4.1 : 1)',
-    flopToRiverPct: '34.97% (1.86 : 1)',
-    ruleOf4Error: '+1.03% (Rule Gives 36.0%)',
-  },
-  {
-    drawType: 'Flush Draw + Gutshot (12 Outs)',
-    outs: 12,
-    turnHitPct: '25.53% (2.9 : 1)',
-    riverHitPct: '26.09% (2.8 : 1)',
-    flopToRiverPct: '44.96% (1.22 : 1)',
-    ruleOf4Error: '+3.04% (Rule Gives 48.0%)',
-  },
-  {
-    drawType: 'Combo Flush + Open-Ended Straight (15 Outs)',
-    outs: 15,
-    turnHitPct: '31.91% (2.1 : 1)',
-    riverHitPct: '32.61% (2.1 : 1)',
-    flopToRiverPct: '54.12% (0.85 : 1 Favorite)',
-    ruleOf4Error: '+5.88% Overestimate (Rule Gives 60.0%)',
-  },
-];
+// Generated from the shared module for the draws listed there; nothing typed in.
+const OUTS_REFERENCE_TABLE = outsReferenceRows().map((row) => ({
+  drawType: `${row.drawType} (${row.outs} Outs)`,
+  outs: row.outs,
+  turnHitPct: `${row.turnPct}% (${row.turnOdds})`,
+  riverHitPct: `${row.riverPct}% (${row.riverOdds})`,
+  flopToRiverPct: `${row.flopToRiverPct}% (${row.flopToRiverOdds})`,
+  ruleOf4Error: `${row.ruleOf4Error}% (Rule Gives ${row.ruleOf4Pct}%)`,
+}));
+
+const RULE_OF_4_ERROR_AT = (o) => (o * 4 - hitProbability(o, 47, 2) * 100).toFixed(1);
 
 const OUTS_CALCULATOR_FAQS = [
   {
@@ -105,7 +67,7 @@ const OUTS_CALCULATOR_FAQS = [
   {
     question: 'When Does The Rule Of 4 And 2 Break Down In Poker?',
     answer:
-      'Multiplying Outs By 4 On The Flop Works Accurately Between 1 And 8 Outs, Where The Approximation Error Stays Below 0.6%. However, For Big Combo Draws With 12 To 17 Outs, The Rule Of 4 Overestimates Your True Equity By 3.0% To 8.5% Because It Double-Counts Runouts Where Both The Turn And River Hit.',
+      `Multiplying Outs By 4 On The Flop Works Accurately Between 1 And 8 Outs, Where The Approximation Error Stays Below 0.6%. However, For Big Combo Draws With 12 To 17 Outs, The Rule Of 4 Overestimates The Exact Figure By ${RULE_OF_4_ERROR_AT(12)} To ${RULE_OF_4_ERROR_AT(17)} Points Because It Double-Counts Runouts Where Both The Turn And River Hit.`,
   },
   {
     question: 'How Do You Calculate Minimum Implied Odds Needed When Pot Odds Are Too Small?',
@@ -130,64 +92,42 @@ export default function OutsCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.outs !== undefined) setOuts(Math.max(1, Math.min(21, Math.round(Number(q.outs) || 9))));
-    if (q.street !== undefined) setStreet(String(q.street).toLowerCase() === 'turn' ? 'turn' : 'flop');
-    if (q.pot !== undefined) setPotSize(Math.max(1, Number(q.pot) || 100));
-    if (q.call !== undefined) setCallSize(Math.max(0, Number(q.call) || 50));
+    if (q.outs !== undefined) setOuts(clampOuts(q.outs));
+    if (q.street !== undefined) setStreet(normalizeStreet(q.street));
+    if (q.pot !== undefined) setPotSize(Math.max(1, numberOr(q.pot, 100)));
+    if (q.call !== undefined) setCallSize(Math.max(0, numberOr(q.call, 50)));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync(
     { outs, street, pot: potSize, call: callSize },
     {
-      outs: (v) => setOuts(Math.max(1, Math.min(21, Math.round(Number(v) || 9)))),
-      street: (v) => setStreet(String(v).toLowerCase() === 'turn' ? 'turn' : 'flop'),
-      pot: (v) => setPotSize(Math.max(1, Number(v) || 100)),
-      call: (v) => setCallSize(Math.max(0, Number(v) || 50)),
+      outs: (v) => setOuts(clampOuts(v)),
+      street: (v) => setStreet(normalizeStreet(v)),
+      pot: (v) => setPotSize(Math.max(1, numberOr(v, 100))),
+      call: (v) => setCallSize(Math.max(0, numberOr(v, 50))),
     }
   );
 
   const metrics = useMemo(() => {
-    const safeOuts = Math.max(1, Math.min(21, Math.round(Number(outs) || 9)));
-    const isTurn = street === 'turn';
-    const safePot = Math.max(1, Number(potSize) || 100);
-    const safeCall = Math.max(0, Number(callSize) || 0);
-
-    const turnHitProb = safeOuts / 47;
-    const riverHitProb = safeOuts / 46;
-    const flopToRiverHitProb = 1 - ((47 - safeOuts) / 47) * ((46 - safeOuts) / 46);
-
-    const activeExactProb = isTurn ? riverHitProb : flopToRiverHitProb;
-    const activeExactPct = activeExactProb * 100;
-
-    const ruleApproxPct = isTurn ? safeOuts * 2 : safeOuts * 4;
-    const approxErrorPct = ruleApproxPct - activeExactPct;
-
-    const oddsAgainstRatio = activeExactProb > 0 ? (1 - activeExactProb) / activeExactProb : 0;
-
-    // Pot odds math (assuming safePot is the pot AFTER villain's bet, or total pot before hero calls)
-    const totalPotAfterCall = safePot + safeCall;
-    const requiredBreakEvenPct = totalPotAfterCall > 0 ? (safeCall / totalPotAfterCall) * 100 : 0;
-    const isDirectCallProfitable = activeExactPct >= requiredBreakEvenPct;
-
-    // Minimum implied odds needed when direct equity < requiredBreakEvenPct
-    const breakEvenTotalPotNeeded = activeExactProb > 0 ? safeCall / activeExactProb : 0;
-    const minImpliedOddsDollars = Math.max(0, breakEvenTotalPotNeeded - totalPotAfterCall);
-
+    const r = solveOutsSpot({ outs, street, pot: potSize, call: callSize });
+    const pct = (p) => (p * 100).toFixed(2);
     return {
-      safeOuts,
-      isTurn,
-      safePot,
-      safeCall,
-      turnHitPct: (turnHitProb * 100).toFixed(2),
-      riverHitPct: (riverHitProb * 100).toFixed(2),
-      flopToRiverPct: (flopToRiverHitProb * 100).toFixed(2),
-      activeExactPct: activeExactPct.toFixed(2),
-      ruleApproxPct: ruleApproxPct.toFixed(1),
-      approxErrorPct: (approxErrorPct >= 0 ? `+${approxErrorPct.toFixed(2)}` : approxErrorPct.toFixed(2)),
-      oddsAgainstRatio: oddsAgainstRatio.toFixed(2),
-      requiredBreakEvenPct: requiredBreakEvenPct.toFixed(2),
-      isDirectCallProfitable,
-      minImpliedOddsDollars: Math.round(minImpliedOddsDollars),
+      safeOuts: r.outs,
+      isTurn: r.isTurn,
+      safePot: r.pot,
+      safeCall: r.call,
+      turnHitPct: pct(r.turnHit),
+      riverHitPct: pct(r.riverHit),
+      flopToRiverPct: pct(r.flopToRiver),
+      activeExactPct: pct(r.active),
+      nextCardPct: pct(r.nextCard),
+      ruleApproxPct: r.rulePct.toFixed(1),
+      approxErrorPct: r.ruleErrorPct >= 0 ? `+${r.ruleErrorPct.toFixed(2)}` : r.ruleErrorPct.toFixed(2),
+      oddsAgainstRatio: r.oddsAgainst.toFixed(2),
+      requiredBreakEvenPct: pct(r.required),
+      isDirectCallProfitable: r.isDirectCallProfitable,
+      isAllInCallProfitable: r.isAllInCallProfitable,
+      minImpliedOddsDollars: Math.round(r.minImpliedOdds),
     };
   }, [outs, street, potSize, callSize]);
 
@@ -230,7 +170,7 @@ export default function OutsCalculatorPage({
             text: 'Specify Whether You Have Two Cards To Come (Flop-To-River) Or One Card To Come (Turn-To-River).',
           },
           {
-            name: 'Compare Exact Hypergeometric Equity Against Pot Odds And Implied Odds',
+            name: 'Compare Exact Hit Probability Against Pot Odds And Implied Odds',
             text: 'Enter Current Pot Size And Call Amount To See Whether A Direct Call Is Profitable Or How Much Implied Value You Need.',
           },
         ],
@@ -277,7 +217,7 @@ export default function OutsCalculatorPage({
             <CalculatorShareAndPresets
               toolTitle="Poker Outs And Draw Probability Calculator"
               toolPath={canonicalPath}
-              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Exact Hit Equity = ${metrics.activeExactPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%`}
+              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Next Card Hits ${metrics.nextCardPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%${metrics.isTurn ? '' : ` (${metrics.flopToRiverPct}% By The River If All-In)`}`}
               presets={[
                 { id: 'p_flush_9', label: '9-Out Flush Draw Facing Half-Pot Bet ($50 Into $100)', outs: 9, street: 'flop', pot: 150, call: 50 },
                 { id: 'p_oesd_8', label: '8-Out Open-Ended Straight Facing 75% Bet ($75 Into $100)', outs: 8, street: 'flop', pot: 175, call: 75 },
@@ -477,7 +417,7 @@ export default function OutsCalculatorPage({
                 {metrics.ruleApproxPct}% ({metrics.approxErrorPct}%)
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Active Exact Equity: {metrics.activeExactPct}%
+                Exact Hit Probability: {metrics.activeExactPct}%
               </div>
             </div>
 
@@ -493,13 +433,21 @@ export default function OutsCalculatorPage({
                   marginTop: 4,
                 }}
               >
-                Need {metrics.requiredBreakEvenPct}% ({metrics.isDirectCallProfitable ? '+EV Direct Call' : `Need $${metrics.minImpliedOddsDollars} Implied`})
+                Need {metrics.requiredBreakEvenPct}%, Next Card Hits {metrics.nextCardPct}% ({metrics.isDirectCallProfitable ? '+EV Direct Call' : `Need $${metrics.minImpliedOddsDollars} Implied`})
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
                 Calling ${metrics.safeCall} Into ${metrics.safePot} Pot
+                {!metrics.isTurn && (
+                  <>
+                    {' '}| If The Call Is All-In On The Flop (Two Cards To Come): {metrics.flopToRiverPct}% {metrics.isAllInCallProfitable ? 'Clears' : 'Does Not Clear'} {metrics.requiredBreakEvenPct}%
+                  </>
+                )}
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+            {OUTS_METHOD_LINE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -511,7 +459,7 @@ export default function OutsCalculatorPage({
               title="Save This Poker Outs & Draw Odds Spot Free"
               description="Sync Clean Outs, Exact Hypergeometric Hit Rates & Break-Even Calling Odds Across Devices."
               ctaLabel="Save Outs Spot Free"
-              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Exact Hit Equity = ${metrics.activeExactPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%`}
+              summaryText={`${metrics.safeOuts} Clean Outs On ${metrics.isTurn ? 'Turn' : 'Flop'}: Next Card Hits ${metrics.nextCardPct}% Vs Required Pot Odds = ${metrics.requiredBreakEvenPct}%${metrics.isTurn ? '' : ` (${metrics.flopToRiverPct}% By The River If All-In)`}`}
               redirectPath={canonicalPath}
             />
             <SmarterAccountUnlockGate
@@ -637,6 +585,9 @@ export async function getServerSideProps({ req, res, query }) {
     const renderToolDocumentationMarkdown = () =>
       renderOutsCalculatorMarkdown({
         outs: query?.outs,
+        street: query?.street,
+        pot: query?.pot,
+        call: query?.call,
       });
     const md = renderToolDocumentationMarkdown('outs-calculator');
     if (md) {

@@ -44,7 +44,7 @@ const SOLVED_SPOT_QUERY_SCHEMAS = {
   'poker-odds-calculator': ['game', 'board', 'hands'],
   'board-texture-analyzer': ['flop', 'scenario'],
   'm-ratio-calculator': ['stack', 'sb', 'bb', 'ante', 'players', 'avg'],
-  'satellite-calculator': ['total', 'seats', 'value', 'rem', 'hero', 'bb'],
+  'satellite-calculator': ['total', 'start', 'seats', 'val', 'rem', 'hero', 'bb'],
   'session-planner': ['stake', 'wr', 'hrs', 'sess', 'wks', 'comp', 'exp'],
   'straddle-calculator': ['blinds', 'type', 'stack', 'vpip', 'ante', 'players', 'fmt'],
   'promo-ev-calculator': ['pool', 'qual', 'loser', 'winner', 'table', 'drop', 'hh'],

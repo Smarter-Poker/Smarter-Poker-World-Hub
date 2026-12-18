@@ -24,39 +24,33 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderStakingCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  MARKUP_TABLE_PAGE_ROI_PCT,
+  STAKING_LIMITS,
+  STAKING_MODEL_NOTE,
+  markupBenchmarkRows,
+  solveStaking,
+} from '../../src/lib/poker/tools/staking-calculator.mjs';
 
-const MARKUP_BENCHMARK_TABLE = [
-  {
-    markup: '1.00x (Zero Markup / Par)',
-    breakevenRoi: '0.0% Player ROI',
-    investorEvAt20Roi: '+20.0% Net Return',
-    recommendedField: 'High-Roller Mains, Satellite Packages, Or Unproven Sample Sizes',
-  },
-  {
-    markup: '1.08x (Conservative Club Series)',
-    breakevenRoi: '+8.0% Player ROI',
-    investorEvAt20Roi: '+11.1% Net Return',
-    recommendedField: 'Mid-Stakes Regional Series ($600 - $1,650 Buy-Ins) With Verified Hendon Mob',
-  },
-  {
-    markup: '1.15x (Standard WSOP / WPT Package)',
-    breakevenRoi: '+15.0% Player ROI',
-    investorEvAt20Roi: '+4.3% Net Return',
-    recommendedField: 'Soft Live Championship Fields ($1,000 - $3,500) With 25%+ True Player ROI',
-  },
-  {
-    markup: '1.25x (Premium Soft-Field Grinder)',
-    breakevenRoi: '+25.0% Player ROI',
-    investorEvAt20Roi: '-4.0% Negative Investor EV At 20% ROI',
-    recommendedField: 'Requires Proven 35%+ Live ROI In Small-Buy-In Large-Field Live Events',
-  },
-  {
-    markup: '1.35x+ (Aggressive High Markup)',
-    breakevenRoi: '+35.0% Player ROI',
-    investorEvAt20Roi: '-11.1% Negative Investor EV At 20% ROI',
-    recommendedField: 'Almost Always -EV For Backers Unless Event Has Massive Overlay',
-  },
-];
+// The page's sliders are narrower than the API. These narrow the accepted
+// ranges only; the math is the staking module's.
+const PAGE_STAKING_LIMITS = {
+  markup: { ...STAKING_LIMITS.markup, max: 1.5 },
+  soldPct: { ...STAKING_LIMITS.soldPct, min: 10, max: 90 },
+  sharePct: { ...STAKING_LIMITS.sharePct, min: 1, max: 50 },
+};
+
+// Rows are computed by the staking module at the true player ROI named in
+// the column header. Nothing in this table is typed in.
+const MARKUP_BENCHMARK_TABLE = markupBenchmarkRows(MARKUP_TABLE_PAGE_ROI_PCT).map((row) => ({
+  markup: `${row.markup.toFixed(2)}x (${row.label})`,
+  breakevenRoi: `${row.breakevenRoiPct > 0 ? '+' : ''}${row.breakevenRoiPct.toFixed(1)}% Player ROI`,
+  investorEvAt20Roi:
+    row.investorRoiPct >= 0
+      ? `+${row.investorRoiPct.toFixed(1)}% Net Return`
+      : `${row.investorRoiPct.toFixed(1)}% Negative Investor EV At ${MARKUP_TABLE_PAGE_ROI_PCT}% ROI`,
+  recommendedField: row.recommendedField,
+}));
 
 const STAKING_CALCULATOR_FAQS = [
   {
@@ -97,12 +91,15 @@ export default function StakingCalculatorPage({
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.package !== undefined) setPackageBuyIns(Math.max(100, Number(q.package) || 10000));
-    if (q.markup !== undefined) setMarkup(Math.max(1.0, Math.min(1.5, Number(q.markup) || 1.15)));
-    if (q.sold !== undefined) setActionSoldPct(Math.max(10, Math.min(90, Number(q.sold) || 50)));
-    if (q.share !== undefined) setInvestorSharePct(Math.max(1, Math.min(50, Number(q.share) || 10)));
-    if (q.cashes !== undefined) setTotalCashes(Math.max(0, Number(q.cashes) || 24000));
-    if (q.roi !== undefined) setTrueRoiPct(Number(q.roi) || 25);
+    // Restores go through the module's parser, so a shared roi=0 or cashes=0
+    // stays 0 instead of snapping back to the default.
+    const restored = solveStaking(q, PAGE_STAKING_LIMITS);
+    if (q.package !== undefined) setPackageBuyIns(restored.packageDollars);
+    if (q.markup !== undefined) setMarkup(restored.markup);
+    if (q.sold !== undefined) setActionSoldPct(restored.soldPct);
+    if (q.share !== undefined) setInvestorSharePct(restored.sharePct);
+    if (q.cashes !== undefined) setTotalCashes(restored.cashes);
+    if (q.roi !== undefined) setTrueRoiPct(restored.roiPct);
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync(
@@ -118,36 +115,40 @@ export default function StakingCalculatorPage({
   );
 
   const metrics = useMemo(() => {
-    const safePackage = Math.max(100, Number(packageBuyIns) || 10000);
-    const safeMarkup = Math.max(1.0, Math.min(1.5, Number(markup) || 1.15));
-    const safeSoldPct = Math.max(10, Math.min(90, Number(actionSoldPct) || 50));
-    const safeInvestorPct = Math.max(1, Math.min(50, Number(investorSharePct) || 10));
-    const safeCashes = Math.max(0, Number(totalCashes) || 0);
-    const safeRoi = Number.isFinite(Number(trueRoiPct)) ? Number(trueRoiPct) : 25;
-
-    const costPerOnePctAtPar = safePackage * 0.01;
-    const costPerOnePctAtMarkup = costPerOnePctAtPar * safeMarkup;
-    const totalSoldActionCollected = safePackage * (safeSoldPct / 100) * safeMarkup;
-    const markupPremiumCollected = safePackage * (safeSoldPct / 100) * (safeMarkup - 1);
-    const playerNetOutOfPocket = Math.max(0, safePackage - totalSoldActionCollected);
-
-    const investorShareCost = safePackage * (safeInvestorPct / 100) * safeMarkup;
-    const requiredBreakevenRoiPct = (safeMarkup - 1) * 100;
-
-    // Expected EV of the investor's share given player's True ROI
-    const expectedTotalReturn = safePackage * (1 + safeRoi / 100);
-    const investorExpectedGrossReturn = expectedTotalReturn * (safeInvestorPct / 100);
-    const investorExpectedNetEv = investorExpectedGrossReturn - investorShareCost;
-    const investorExpectedRoiPct =
-      investorShareCost > 0 ? (investorExpectedNetEv / investorShareCost) * 100 : 0;
-
-    // Post-series settlement
-    const totalPayoutToAllInvestors = safeCashes * (safeSoldPct / 100);
-    const singleInvestorPayout = safeCashes * (safeInvestorPct / 100);
-    const singleInvestorNetProfit = singleInvestorPayout - investorShareCost;
-    const playerRetainedCashes = safeCashes * ((100 - safeSoldPct) / 100);
-    const playerTotalNetProfit =
-      playerRetainedCashes + totalSoldActionCollected - safePackage;
+    // All math lives in src/lib/poker/tools/staking-calculator.mjs.
+    const solved = solveStaking(
+      {
+        package: packageBuyIns,
+        markup,
+        sold: actionSoldPct,
+        share: investorSharePct,
+        // A cleared field means zero here, as it always has on this page.
+        cashes: totalCashes === '' ? 0 : totalCashes,
+        roi: trueRoiPct === '' ? 0 : trueRoiPct,
+      },
+      PAGE_STAKING_LIMITS
+    );
+    const safePackage = solved.packageDollars;
+    const safeMarkup = solved.markup;
+    const safeSoldPct = solved.soldPct;
+    const safeInvestorPct = solved.sharePct;
+    const safeCashes = solved.cashes;
+    const safeRoi = solved.roiPct;
+    const {
+      costPerOnePctAtMarkup,
+      totalSoldActionCollected,
+      markupPremiumCollected,
+      playerNetOutOfPocket,
+      investorShareCost,
+      investorExpectedNetEv,
+      investorExpectedRoiPct,
+      totalPayoutToAllInvestors,
+      singleInvestorPayout,
+      singleInvestorNetProfit,
+      playerRetainedCashes,
+      playerTotalNetProfit,
+    } = solved;
+    const requiredBreakevenRoiPct = solved.breakevenRoiPct;
 
     return {
       safePackage,
@@ -551,6 +552,9 @@ export default function StakingCalculatorPage({
               </div>
             </div>
           </div>
+          <p style={{ margin: '16px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+            {STAKING_MODEL_NOTE}
+          </p>
         </section>
 
         {!isEmbed && (
@@ -587,7 +591,7 @@ export default function StakingCalculatorPage({
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Markup Tier</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Required Breakeven ROI</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Investor Net Return (At 20% Player ROI)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Investor Net Return (At {MARKUP_TABLE_PAGE_ROI_PCT}% Player ROI)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Appropriate Tournament Environment</th>
                 </tr>
               </thead>

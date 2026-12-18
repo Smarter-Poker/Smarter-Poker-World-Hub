@@ -2,9 +2,10 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  MTT SESSION SCHEDULE & AVERAGE BUY-IN (ABI) PLANNER (/tools/mtt-grind-planner)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Computes Total Session Capital Exposure ($), Effective ABI Ratio (Bankroll in ABIs),
- * Risk of Session Brick % (0 ITMs across schedule), Expected Session EV ($), and
- * Required Bankroll for Schedule (Conservative 200 ABI vs Aggressive 100 ABI).
+ * Computes Total Session Capital Exposure ($), Bankroll in ABIs, the probability
+ * of zero cashes ((1 - ITM) ^ tournaments, ITM is an input), Expected Session
+ * Profit (exposure x ROI) and the bankroll at exactly 100 / 200 effective ABIs.
+ * All arithmetic lives in src/lib/poker/tools/mtt-grind-planner.mjs.
  *
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
@@ -23,6 +24,15 @@ import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShar
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  MTT_DEFAULTS,
+  MTT_FIELD_RULE,
+  MTT_METHOD_LINE,
+  mttNum,
+  mttGrindPlan,
+  zeroCashProbability,
+  signedDollars,
+} from '../../src/lib/poker/tools/mtt-grind-planner.mjs';
 
 const MTT_GRIND_PRESETS = [
   {
@@ -71,12 +81,12 @@ const MTT_GRIND_FAQS = [
   {
     question: 'How Many Average Buy-Ins (ABIs) Do You Need In Your MTT Bankroll?',
     answer:
-      'For Modern Large-Field Multi-Table Tournaments (500+ Average Entrants) With Re-Entries, Aggressive Full-Time Grinders Maintain At Least 100 To 150 Effective ABIs, While Conservative Professionals Maintain 200 To 300 ABIs To Keep Risk Of Ruin Under 5%.',
+      'For Modern Large-Field Multi-Table Tournaments (500+ Average Entrants) With Re-Entries, A Common Rule Of Thumb Is 100 To 150 Effective ABIs For Aggressive Grinders And 200 To 300 For Conservative Professionals. These Multiples Are Conventions, Not A Computed Risk Of Ruin.',
   },
   {
     question: 'What Is The Probability Of Bricking An Entire 10-Tournament Session With Zero Cashes?',
     answer:
-      'In Standard 15% In-The-Money (ITM) Tournaments, A Winning Player Who Cashes 18% Of The Time Has A (1 - 0.18)^10 = 13.7% Chance Of Bricking All 10 Tournaments Completely With Zero Cashes In A Single Session.',
+      `The Chance Of Zero Cashes Is (1 - ITM) ^ Tournaments. A Player Who Cashes 18% Of The Time Has A (1 - 0.18)^10 = ${(zeroCashProbability(0.18, 10) * 100).toFixed(1)}% Chance Of Bricking All 10 Tournaments In A Single Session; At A 15% ITM Rate It Is ${(zeroCashProbability(0.15, 10) * 100).toFixed(1)}%. Enter Your Own ITM Rate Above.`,
   },
   {
     question: 'Why Must You Include Re-Entry Bullet Allowance When Computing Your Effective ABI?',
@@ -87,12 +97,13 @@ const MTT_GRIND_FAQS = [
 
 export default function MttGrindPlannerPage() {
   const router = useRouter();
-  const [numTournaments, setNumTournaments] = useState(14);
-  const [abiDollars, setAbiDollars] = useState(55);
-  const [bulletAllowancePct, setBulletAllowancePct] = useState(30);
-  const [avgFieldSize, setAvgFieldSize] = useState(800);
-  const [expectedRoiPct, setExpectedRoiPct] = useState(22);
-  const [totalBankroll, setTotalBankroll] = useState(12000);
+  const [numTournaments, setNumTournaments] = useState(MTT_DEFAULTS.mtts);
+  const [abiDollars, setAbiDollars] = useState(MTT_DEFAULTS.abi);
+  const [bulletAllowancePct, setBulletAllowancePct] = useState(MTT_DEFAULTS.bullets);
+  const [avgFieldSize, setAvgFieldSize] = useState(MTT_DEFAULTS.field);
+  const [expectedRoiPct, setExpectedRoiPct] = useState(MTT_DEFAULTS.roi);
+  const [itmRatePct, setItmRatePct] = useState(MTT_DEFAULTS.itm);
+  const [totalBankroll, setTotalBankroll] = useState(MTT_DEFAULTS.br);
   const [activePresetId, setActivePresetId] = useState('preset_sunday_online_14');
 
   useEffect(() => {
@@ -109,12 +120,14 @@ export default function MttGrindPlannerPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const q = router.query;
-    if (q.mtts !== undefined) setNumTournaments(Math.max(1, Number(q.mtts) || 14));
-    if (q.abi !== undefined) setAbiDollars(Math.max(1, Number(q.abi) || 55));
-    if (q.bullets !== undefined) setBulletAllowancePct(Math.max(0, Math.min(200, Number(q.bullets) || 30)));
-    if (q.field !== undefined) setAvgFieldSize(Math.max(20, Number(q.field) || 800));
-    if (q.roi !== undefined) setExpectedRoiPct(Number(q.roi) || 22);
-    if (q.br !== undefined) setTotalBankroll(Math.max(50, Number(q.br) || 12000));
+    // mttNum keeps a legitimate 0: a freezeout slate is bullets=0 and a break-even player is roi=0.
+    if (q.mtts !== undefined) setNumTournaments(mttNum(q.mtts, MTT_DEFAULTS.mtts, 1, 100));
+    if (q.abi !== undefined) setAbiDollars(mttNum(q.abi, MTT_DEFAULTS.abi, 0.01, 1000000));
+    if (q.bullets !== undefined) setBulletAllowancePct(mttNum(q.bullets, MTT_DEFAULTS.bullets, 0, 200));
+    if (q.field !== undefined) setAvgFieldSize(mttNum(q.field, MTT_DEFAULTS.field, 2, 1000000));
+    if (q.roi !== undefined) setExpectedRoiPct(mttNum(q.roi, MTT_DEFAULTS.roi, -100, 1000));
+    if (q.itm !== undefined) setItmRatePct(mttNum(q.itm, MTT_DEFAULTS.itm, 0, 100));
+    if (q.br !== undefined) setTotalBankroll(mttNum(q.br, MTT_DEFAULTS.br, 0, 1000000000));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
@@ -123,6 +136,7 @@ export default function MttGrindPlannerPage() {
     bullets: bulletAllowancePct,
     field: avgFieldSize,
     roi: expectedRoiPct,
+    itm: itmRatePct,
     br: totalBankroll,
   });
 
@@ -133,6 +147,7 @@ export default function MttGrindPlannerPage() {
     setBulletAllowancePct(preset.bulletAllowancePct);
     setAvgFieldSize(preset.avgFieldSize);
     setExpectedRoiPct(preset.expectedRoiPct);
+    setItmRatePct(MTT_DEFAULTS.itm);
     setTotalBankroll(preset.totalBankroll);
     if (router.isReady) {
       router.replace(
@@ -144,6 +159,7 @@ export default function MttGrindPlannerPage() {
             bullets: preset.bulletAllowancePct,
             field: preset.avgFieldSize,
             roi: preset.expectedRoiPct,
+            itm: MTT_DEFAULTS.itm,
             br: preset.totalBankroll,
           },
         },
@@ -154,45 +170,38 @@ export default function MttGrindPlannerPage() {
   };
 
   const metrics = useMemo(() => {
-    const safeMtts = Math.max(1, Math.min(60, Math.round(Number(numTournaments) || 14)));
-    const safeAbi = Math.max(1, Number(abiDollars) || 55);
-    const safeBulletPct = Math.max(0, Math.min(200, Number(bulletAllowancePct) ?? 30));
-    const safeField = Math.max(20, Math.round(Number(avgFieldSize) || 800));
-    const safeRoi = Number(expectedRoiPct) || 0;
-    const safeBr = Math.max(50, Number(totalBankroll) || 12000);
-
-    const baseCost = safeMtts * safeAbi;
-    const totalSessionExposure = baseCost * (1 + safeBulletPct / 100);
-    const effectiveAbiWithBullets = safeAbi * (1 + safeBulletPct / 100);
-    const bankrollInAbis = safeBr / safeAbi;
-    const bankrollInEffectiveAbis = safeBr / Math.max(1, effectiveAbiWithBullets);
-
-    // ITM probability scaled gently by player ROI
-    const estItmProb = Math.min(0.32, Math.max(0.11, 0.15 * (1 + safeRoi / 120)));
-    const sessionBrickProbPct = Math.pow(1 - estItmProb, safeMtts) * 100;
-    const expectedSessionEv = totalSessionExposure * (safeRoi / 100);
-
-    // Field size variance multiplier (larger fields >500 require higher ABI multiple)
-    const fieldMult = safeField > 1000 ? 1.25 : safeField > 400 ? 1.0 : 0.85;
-    const aggressive100AbiBr = Math.round(100 * effectiveAbiWithBullets * fieldMult);
-    const conservative200AbiBr = Math.round(200 * effectiveAbiWithBullets * fieldMult);
+    const plan = mttGrindPlan({
+      mtts: numTournaments,
+      abi: abiDollars,
+      bullets: bulletAllowancePct,
+      field: avgFieldSize,
+      roi: expectedRoiPct,
+      itm: itmRatePct,
+      br: totalBankroll,
+    });
 
     return {
-      safeMtts,
-      safeAbi,
-      safeBulletPct,
-      safeField,
-      safeRoi,
-      safeBr,
-      totalSessionExposure: Math.round(totalSessionExposure),
-      bankrollInAbis: Math.round(bankrollInAbis),
-      bankrollInEffectiveAbis: Math.round(bankrollInEffectiveAbis),
-      sessionBrickProbPct: sessionBrickProbPct.toFixed(1),
-      expectedSessionEv: expectedSessionEv.toFixed(2),
-      aggressive100AbiBr,
-      conservative200AbiBr,
+      safeMtts: plan.mtts,
+      safeAbi: plan.abi,
+      safeBulletPct: plan.bullets,
+      safeField: plan.field,
+      safeRoi: plan.roi,
+      safeItm: plan.itm,
+      safeBr: plan.br,
+      totalSessionExposure: Math.round(plan.totalExposure),
+      bankrollInAbis: Math.round(plan.bankrollInAbis),
+      bankrollInEffectiveAbis: Math.round(plan.bankrollInEffectiveAbis),
+      sessionBrickProbPct: plan.zeroCashPct.toFixed(1),
+      expectedSessionEvText: signedDollars(plan.expectedProfit, 2),
+      bankroll100: Math.round(plan.bankroll100),
+      bankroll200: Math.round(plan.bankroll200),
+      fieldBandLabel: plan.fieldBandLabel,
+      fieldAbiLow: plan.fieldAbiLow,
+      fieldAbiHigh: plan.fieldAbiHigh,
+      fieldBankrollLow: Math.round(plan.fieldBankrollLow),
+      fieldBankrollHigh: Math.round(plan.fieldBankrollHigh),
     };
-  }, [numTournaments, abiDollars, bulletAllowancePct, avgFieldSize, expectedRoiPct, totalBankroll]);
+  }, [numTournaments, abiDollars, bulletAllowancePct, avgFieldSize, expectedRoiPct, itmRatePct, totalBankroll]);
 
   const canonicalPath = '/tools/mtt-grind-planner';
   const canonicalUrl = `https://smarter.poker${canonicalPath}`;
@@ -233,7 +242,7 @@ export default function MttGrindPlannerPage() {
     });
   }, [pageDesc]);
 
-  const summaryText = `${metrics.safeMtts}-MTT Session ($${metrics.safeAbi} ABI + ${metrics.safeBulletPct}% Bullets): Total Session Exposure = $${metrics.totalSessionExposure.toLocaleString('en-US')} | Expected Session EV = +$${metrics.expectedSessionEv} | Bankroll Cushion = ${metrics.bankrollInAbis} Nominal ABIs (${metrics.bankrollInEffectiveAbis} Eff ABIs) | 0-ITM Brick Risk = ${metrics.sessionBrickProbPct}%`;
+  const summaryText = `${metrics.safeMtts}-MTT Session ($${metrics.safeAbi} ABI + ${metrics.safeBulletPct}% Bullets): Total Session Exposure = $${metrics.totalSessionExposure.toLocaleString('en-US')} | Expected Session Profit = ${metrics.expectedSessionEvText} | Bankroll Cushion = ${metrics.bankrollInAbis} Nominal ABIs (${metrics.bankrollInEffectiveAbis} Eff ABIs) | Zero-Cash Probability = ${metrics.sessionBrickProbPct}% At ${metrics.safeItm}% ITM`;
 
   return (
     <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -308,6 +317,7 @@ export default function MttGrindPlannerPage() {
               { label: 'Re-Entry Bullet Allowance (%)', val: bulletAllowancePct, set: setBulletAllowancePct, step: 5, color: '#38bdf8' },
               { label: 'Average Field Size (Entrants)', val: avgFieldSize, set: setAvgFieldSize, step: 50, color: '#f8fafc' },
               { label: 'Player Expected ROI (%)', val: expectedRoiPct, set: setExpectedRoiPct, step: 1, color: '#34d399' },
+              { label: `Your ITM Rate (% Of Tournaments Cashed, Default ${MTT_DEFAULTS.itm}%)`, val: itmRatePct, set: setItmRatePct, step: 1, color: '#f87171' },
               { label: 'Total Available Bankroll ($)', val: totalBankroll, set: setTotalBankroll, step: 500, color: '#25c8ff' },
             ].map((input) => (
               <div key={input.label}>
@@ -356,34 +366,37 @@ export default function MttGrindPlannerPage() {
                 {metrics.bankrollInAbis} ABIs ({metrics.bankrollInEffectiveAbis} Eff)
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Expected Session EV: +${metrics.expectedSessionEv}
+                Expected Session Profit (Exposure × ROI): {metrics.expectedSessionEvText}
               </div>
             </div>
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Risk Of Session Brick (0 ITMs)
+                Probability Of Zero Cashes
               </div>
               <div style={{ fontSize: 24, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
                 {metrics.sessionBrickProbPct}%
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Probability Of Zero Cashes Across {metrics.safeMtts} MTTs
+                (1 - {metrics.safeItm}% ITM) ^ {metrics.safeMtts} Tournaments
               </div>
             </div>
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Recommended Bankroll (100 / 200 ABI)
+                Bankroll At 100 / 200 Effective ABIs
               </div>
               <div style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                ${metrics.aggressive100AbiBr.toLocaleString('en-US')} / ${metrics.conservative200AbiBr.toLocaleString('en-US')}
+                ${metrics.bankroll100.toLocaleString('en-US')} / ${metrics.bankroll200.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Aggressive 100 ABI Vs Conservative 200 ABI
+                Field-Size Rule Of Thumb ({metrics.fieldBandLabel}): {metrics.fieldAbiLow} / {metrics.fieldAbiHigh} Effective ABIs = ${metrics.fieldBankrollLow.toLocaleString('en-US')} / ${metrics.fieldBankrollHigh.toLocaleString('en-US')}
               </div>
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+            {MTT_METHOD_LINE} {MTT_FIELD_RULE.text}.
+          </p>
         </section>
 
         <div style={{ marginBottom: 32 }}>
@@ -422,8 +435,8 @@ export default function MttGrindPlannerPage() {
           canonicalUrl={canonicalUrl}
           badgeType="gto"
           badgeLabel="MTT ABI Engine"
-          badgeValue="Session Exposure & Brick Risk Solver"
-          summary="Calculates MTT Session Capital Exposure, Effective ABI Bankroll Ratios, Session Brick Probability, And Expected EV."
+          badgeValue="Session Exposure & Zero-Cash Risk"
+          summary="Calculates MTT Session Capital Exposure, Effective ABI Bankroll Ratios, Zero-Cash Probability From Your ITM Rate, And Expected Profit."
           slug="mtt-grind-planner"
         />
 

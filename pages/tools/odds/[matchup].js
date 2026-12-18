@@ -201,7 +201,7 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
               }}
             >
               <div>
-                <span className={styles.eyebrowTag}>Verified Equity Split</span>
+                <span className={styles.eyebrowTag}>{matchup.equityMethod === 'monte-carlo' ? 'Sampled Equity Split' : 'Exact Equity Split'}</span>
                 <h2
                   style={{
                     margin: '6px 0 0',
@@ -212,6 +212,12 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
                 >
                   {matchup.handAName} ({matchup.handA}) Vs {matchup.handBName} ({matchup.handB})
                 </h2>
+                <p style={{ margin: '6px 0 0', fontSize: 12, color: '#bdd0e2', lineHeight: 1.5 }}>
+                  {matchup.equityMethod === 'monte-carlo'
+                    ? `Method: Monte Carlo, ${Number(matchup.equityBoards).toLocaleString('en-US')} Seeded Random Deals (Standard Error Under 0.04 Points). Not Exact.`
+                    : `Method: Exact Enumeration Of All ${Number(matchup.equityBoards).toLocaleString('en-US')} Showdowns For ${matchup.handACards.replace(/,/g, ' ')}${matchup.handBCards ? ` Against ${matchup.handBCards.replace(/,/g, ' ')}` : ' Against Every Random Hand'}.`}{' '}
+                  Not Modelled: Ranges, Betting, Fold Equity.
+                </p>
               </div>
               <Link
                 href={matchup.calculatorUrl}
@@ -587,7 +593,7 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
                     {mathInsights.evShareA100BB.toFixed(1)} BB Vs {mathInsights.evShareB100BB.toFixed(1)} BB
                   </div>
                   <div style={{ fontSize: 12, color: '#bdd0e2', marginTop: 2 }}>
-                    Net Advantage: +{mathInsights.netEv100BB.toFixed(2)} BB Per 100BB Pot
+                    Net EV For {matchup.handA}: {mathInsights.netEv100BB >= 0 ? '+' : ''}{mathInsights.netEv100BB.toFixed(2)} BB With 50BB Each In A 100BB Pot
                   </div>
                 </div>
               </div>

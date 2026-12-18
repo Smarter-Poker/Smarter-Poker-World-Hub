@@ -21,8 +21,11 @@ export async function getServerSideProps({ req, res, query }) {
     if (isMarkdownRequested) {
         const { renderPokerOddsCalculatorMarkdown } = await import('../../src/lib/seo/markdownIngestion.mjs');
         const mdContent = renderPokerOddsCalculatorMarkdown({
-            hand1: query?.hand1 || query?.h1 || '',
-            hand2: query?.hand2 || query?.h2 || '',
+            // The calculator's own deep link is zero-based (h0, h1); hand1 / hand2 and
+            // the older one-based h1 / h2 are still accepted.
+            hand1: query?.hand1 || query?.h0 || (query?.h2 ? query?.h1 : '') || '',
+            hand2: query?.hand2 || (query?.h0 ? query?.h1 : query?.h2) || '',
+            board: query?.board || '',
             pot: query?.pot || '',
             call: query?.call || '',
         });

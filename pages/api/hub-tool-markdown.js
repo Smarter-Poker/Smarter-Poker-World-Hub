@@ -150,6 +150,49 @@ import { renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
 import { getPloMatchupSpot } from '../../src/content/tools/ploMatchupSpots.mjs';
 import { getPushFoldSpot } from '../../src/content/tools/pushFoldSpots.mjs';
 import { classifyPloHand } from '../../src/lib/training/ploHandTaxonomy.mjs';
+// calculator-audit B2
+import { mysteryMarkdownTableLines } from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
+
+// calculator-audit A1
+import { renderLateRegCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { solveLateRegSpot, formatLateRegDollars, formatSignedPct, lateRegInputFromQuery } from '../../src/lib/poker/tools/late-reg-calculator.mjs';
+
+// calculator-audit E1
+import { MARGIN_TABLE_NLH_SD, MARGIN_TABLE_PLO_SD, marginTableRows, solveWinrateConfidence, WINRATE_CONFIDENCE_MODEL_NOTE } from '../../src/lib/poker/tools/winrate-confidence-calculator.mjs';
+import { readPokerWinrateInputs } from '../../src/lib/poker/tools/poker-winrate-calculator.mjs';
+
+// calculator-audit F1
+import { SESSION_DEFAULTS } from '../../src/lib/poker/tools/session-planner.mjs';
+import { TABLE_DEFAULTS, TABLE_RULE_TEXT, TABLE_TIER_TEXT, TABLE_METHOD_LINE, tableEstimate } from '../../src/lib/poker/tools/table-selection-calculator.mjs';
+import { MTT_DEFAULTS, MTT_METHOD_LINE, MTT_FIELD_RULE, mttGrindPlan, signedDollars } from '../../src/lib/poker/tools/mtt-grind-planner.mjs';
+import { TRIP_DEFAULTS, TRIP_METHOD_LINE, TRIP_RAKE_LABEL, TRIP_BANKROLL_RULE, tripBudget } from '../../src/lib/poker/tools/poker-trip-planner.mjs';
+
+// calculator-audit F2
+import { renderHomeGameDirectorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
+import { HOME_GAME_DIRECTOR_DEFAULTS } from '../../src/lib/poker/tools/home-game-director.mjs';
+
+// calculator-audit A2
+import { solveMRatio } from '../../src/lib/poker/tools/m-ratio-calculator.mjs';
+import { BUBBLE_FACTOR_DEFAULTS, BUBBLE_FACTOR_METHOD_LINE, bubbleFactorEquityRows, parseBubbleFactorQuery } from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
+
+// calculator-audit D1
+import { solveGeometric, parseGeometricQuery } from '../../src/lib/poker/tools/geometric-bet-calculator.mjs';
+import { solveSpr, parseSprQuery } from '../../src/lib/poker/tools/spr-calculator.mjs';
+import { barrelBenchmarkRows, BARREL_METHOD_LINE } from '../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
+
+// calculator-audit E2
+import { SHOT_TAKING_MODEL_LINE, formatProbabilityPct as formatShotProbabilityPct, formatRebuildHours as formatShotRebuildHours, shotReferenceRows } from '../../src/lib/poker/tools/shot-taking-calculator.mjs';
+
+// calculator-audit C1
+import { solvePloOutsSpot, ploOutsMarkdownTable, ploWrapById, PLO_OUTS_METHOD_LINE } from '../../src/lib/poker/tools/plo-outs-calculator.mjs';
+import { solvePotOdds } from '../../src/lib/poker/tools/pot-odds-calculator.mjs';
+import { bluffCatchBenchmarkRows, BLUFF_CATCH_DEFAULTS, BLUFF_CATCH_METHOD_LINE } from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
+import { multiwayMarkdownReference } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
+import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
+
+// calculator-audit B1
+import { HEADS_UP_METHOD_LINE, HEADS_UP_NOT_MODELLED_LINE, headsUpReferenceRows, solveHeadsUpPushFold } from '../../src/lib/poker/tools/heads-up-push-fold-calculator.mjs';
+import { BVB_CHART_LABEL, BVB_CHART_RULE, BVB_METHOD_LINE, BVB_NOT_MODELLED_LINE, bvbPotOddsRows, bvbReferenceRows, normalizeBvbAction, solveBlindVsBlind } from '../../src/lib/poker/tools/blind-vs-blind-calculator.mjs';
 
 const SITE = 'https://smarter.poker';
 
@@ -188,15 +231,20 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
   if (qKeys.length === 0) return '';
 
   if (cleanPath === '/tools/m-ratio-calculator' && (query.stack || query.bb)) {
-    const stack = Math.max(100, Number(query.stack) || 25000);
-    const sb = Math.max(1, Number(query.sb || query.small_blind) || 500);
-    const bb = Math.max(2, Number(query.bb || query.big_blind) || 1000);
-    const ante = Math.max(0, Number(query.ante ?? query.ante_total ?? bb));
-    const players = Math.max(2, Math.min(10, Math.round(Number(query.players) || 9)));
-    const orbitCost = sb + bb + ante;
-    const mRatio = (stack / orbitCost).toFixed(2);
-    const effM = ((stack / orbitCost) * (players / 10)).toFixed(2);
-    const zone = Number(effM) >= 20 ? 'Green Zone' : Number(effM) >= 10 ? 'Yellow Zone' : Number(effM) >= 6 ? 'Orange Zone' : Number(effM) >= 1 ? 'Red Zone (Push/Fold)' : 'Dead Zone';
+    // Shared M-ratio module: same formula, same zone boundaries and the same
+    // `avg` average-stack key as the page.
+    const m = solveMRatio({
+      stack: query.stack,
+      sb: query.sb ?? query.small_blind,
+      bb: query.bb ?? query.big_blind,
+      ante: query.ante ?? query.ante_total,
+      players: query.players,
+      avgStack: query.avg ?? query.avgStack,
+    });
+    const { stack, sb, bb, ante, players, orbitCost } = m;
+    const mRatio = m.mRatio.toFixed(2);
+    const effM = m.effectiveM.toFixed(2);
+    const zone = m.zone.id === 'red' ? 'Red Zone (Push/Fold)' : m.zone.name;
     return [
       '',
       '## Live Computed Scenario Analysis',
@@ -205,54 +253,69 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       `- **Orbit Cost**: ${orbitCost.toLocaleString('en-US')} Chips`,
       `- **Harrington M-Ratio**: ${mRatio}`,
       `- **Short-Handed Effective M (${players} Players)**: ${effM}`,
+      `- **Q-Ratio (Stack / Average Stack ${m.avgStack.toLocaleString('en-US')})**: ${m.qRatio.toFixed(2)}`,
       `- **Harrington Zone Verdict**: **${zone}**`,
       '',
     ].join('\n');
   }
 
-  if ((cleanPath === '/tools/geometric-bet-calculator' || cleanPath === '/tools/spr-calculator') && (query.pot || query.stack || query.effectiveStack)) {
-    const pot = Math.max(1, Number(query.pot || query.pot_size) || 100);
-    const stack = Math.max(1, Number(query.stack || query.effectiveStack || query.effective_stack) || 300);
-    const streets = Math.max(1, Math.min(3, Math.round(Number(query.streets) || 3)));
-    const spr = (stack / pot).toFixed(2);
-    const geoFrac = (Math.pow((2 * stack + pot) / pot, 1 / streets) - 1) / 2;
-    const geoPct = (geoFrac * 100).toFixed(1);
-    const firstBet = (pot * geoFrac).toFixed(1);
+  if (cleanPath === '/tools/geometric-bet-calculator' && (query.pot || query.stack || query.effectiveStack)) {
+    // Numbers from src/lib/poker/tools/geometric-bet-calculator.mjs. The page
+    // shares `mode` (3e, 2e, check_2e); `streets` is still honoured.
+    const g = solveGeometric(parseGeometricQuery(query, { pot: 100, stack: 300, mode: '3e' }));
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Starting Pot**: ${pot}`,
-      `- **Remaining Effective Stack**: ${stack}`,
-      `- **Stack-To-Pot Ratio (SPR)**: ${spr}`,
-      `- **Target Streets (${streets}e)**: ${streets} Betting Streets`,
-      `- **Equal Geometric Bet Fraction**: **${geoPct}% Of Pot Per Street** (First Street Bet: ${firstBet})`,
+      `- **Starting Pot**: ${g.pot}`,
+      `- **Remaining Effective Stack**: ${g.stack}`,
+      `- **Stack-To-Pot Ratio (SPR)**: ${g.spr.toFixed(2)}`,
+      `- **Target Streets (${g.streets}e)**: ${g.streets} Betting Streets${g.mode === 'check_2e' ? ' After A Flop Check' : ''}`,
+      `- **Equal Geometric Bet Fraction**: **${(g.fraction * 100).toFixed(1)}% Of Pot Per Street** (First Street Bet: ${g.firstBet.toFixed(1)})`,
+      `- **Defender Minimum Defence Frequency Per Street**: ${(g.mdf * 100).toFixed(1)}%`,
+      `- **Balanced Bluff Share Of Betting Range**: ${(g.bluffShare * 100).toFixed(1)}% (g / (1 + 2g))`,
+      `- **Break-Even Fold Frequency (Alpha)**: ${(g.alpha * 100).toFixed(1)}% (g / (1 + g))`,
+      '',
+    ].join('\n');
+  }
+
+  if (cleanPath === '/tools/spr-calculator' && (query.pot || query.stack || query.effectiveStack)) {
+    // Numbers from src/lib/poker/tools/spr-calculator.mjs.
+    const r = solveSpr(parseSprQuery(query));
+    return [
+      '',
+      '## Live Computed Scenario Analysis',
+      `- **Starting Pot**: ${r.pot}`,
+      `- **Remaining Effective Stack**: ${r.stack}`,
+      `- **Stack-To-Pot Ratio (SPR)**: ${r.spr.toFixed(2)}`,
+      `- **Equal Geometric Bet Fraction (3 Streets)**: **${(r.geo3 * 100).toFixed(1)}% Of Pot Per Street** (First Street Bet: ${r.threeStreet.flopBet.toFixed(1)})`,
+      `- **Equal Geometric Bet Fraction (2 Streets)**: ${(r.geo2 * 100).toFixed(1)}% Of Pot Per Street`,
       '',
     ].join('\n');
   }
 
   if (cleanPath === '/tools/board-texture-analyzer' && (query.board || query.flop)) {
-    const rawBoard = String(query.board || query.flop || 'AsKh7d').trim();
-    const tokens = rawBoard.match(/(?:10|[2-9TJQKA])[shdc]/gi) || ['As', 'Kh', '7d'];
-    const cards = tokens.slice(0, 3).map((t) => `${t.slice(0, -1).toUpperCase()}${t.slice(-1).toLowerCase()}`);
-    const suits = new Set(cards.map((c) => c.slice(-1))).size;
-    const suitType = suits === 1 ? 'Monotone' : suits === 2 ? 'Two-Tone' : 'Rainbow';
-    const cbetRec = suits === 1 ? '25%-33% Pot Small Sizing (44% Frequency)' : suits === 3 ? '33% Pot Range Bet (85% Frequency)' : '66%-75% Pot Polarized Or 33% Mixed';
+    const texture = analyzeFlop(String(query.flop || query.board || 'AsKh7d').trim(), String(query.scenario || 'BTN_VS_BB_SRP').toUpperCase());
+    if (!texture.valid) {
+      return ['', '## Live Computed Scenario Analysis', `- **Board Not Analyzed**: ${texture.error}`, ''].join('\n');
+    }
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Analyzed Flop Board**: \`[${cards.join(' ')}]\``,
-      `- **Suit Texture**: ${suitType}`,
-      `- **Recommended GTO C-Bet Strategy**: **${cbetRec}**`,
+      `- **Analyzed Flop Board**: \`[${texture.flopString.match(/../g).join(' ')}]\` (${texture.scenarioLabel})`,
+      `- **Suit Texture**: ${texture.suitTexture}; ${texture.pairTexture}`,
+      `- **Draw Density (Exact, 1,176 Holdings)**: ${texture.connectedness}% Straight Or Strong Straight Draw; ${texture.drawDensity}% Any Strong Draw Or Made Straight Or Flush`,
+      `- **C-Bet ${BOARD_TEXTURE_GUIDELINE_LABEL}**: **${guidelineLine(texture)}**`,
       '',
     ].join('\n');
   }
 
   if (cleanPath === '/tools/pot-odds-calculator' && (query.pot || query.bet || query.call)) {
-    const pot = Math.max(1, Number(query.pot) || 100);
-    const bet = Math.max(1, Number(query.bet || query.call) || 50);
-    const totalAfterCall = pot + bet * 2;
-    const reqEq = ((bet / totalAfterCall) * 100).toFixed(1);
-    const mdf = ((pot / (pot + bet)) * 100).toFixed(1);
+    const potSpot = solvePotOdds({ pot: query.pot, bet: query.bet ?? query.call, outs: query.outs });
+    const pot = potSpot.pot;
+    const bet = potSpot.bet;
+    const totalAfterCall = potSpot.finalPot;
+    const reqEq = (potSpot.requiredEquity * 100).toFixed(1);
+    const mdf = (potSpot.mdf * 100).toFixed(1);
     return [
       '',
       '## Live Computed Scenario Analysis',
@@ -266,59 +329,94 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
   }
 
   if (cleanPath === '/tools/plo-outs-calculator' && (query.outs || query.wrap)) {
-    const outs = Math.max(1, Math.min(25, Number(query.outs || query.wrap) || 17));
-    const turnPct = ((outs / 45) * 100).toFixed(1);
-    const flopToRiverPct = ((1 - ((45 - outs) / 45) * ((44 - outs) / 44)) * 100).toFixed(1);
+    const ploWrap = ploWrapById(String(query.wrap || ''));
+    const ploSpot = solvePloOutsSpot({
+      outs: query.outs ?? ploWrap?.totalOuts ?? 17,
+      nutOuts: query.nut ?? ploWrap?.nutOuts,
+      pot: query.pot,
+      bet: query.bet,
+    });
+    const ploPct = (p) => (p * 100).toFixed(1);
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Omaha Wrap / Total Clean Outs**: ${outs} Outs`,
-      `- **Turn Hit Probability**: ${turnPct}%`,
-      `- **Flop-To-River Completion Equity**: **${flopToRiverPct}%**`,
+      `- **Omaha Wrap / Total Outs**: ${ploSpot.totalOuts} Outs (${ploSpot.nutOuts} Nut Outs)`,
+      `- **Turn Hit Probability**: ${ploPct(ploSpot.turnHit)}%`,
+      `- **Flop-To-River Hit Probability**: **${ploPct(ploSpot.flopToRiverHit)}%** (${ploPct(ploSpot.nutFlopToRiverHit)}% Counting Nut Outs Only)`,
+      `- **All-In Call Of $${ploSpot.bet} Into $${ploSpot.pot} Needs**: ${ploPct(ploSpot.required)}%`,
+      `- ${PLO_OUTS_METHOD_LINE}`,
       '',
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/late-reg-calculator' && (query.buyin || query.bb)) {
-    const buyin = Math.max(10, Number(query.buyin) || 1000);
-    const bb = Math.max(5, Number(query.bb) || 20);
-    const icmVal = Math.round(buyin * 0.9 * 1.139);
+  if (cleanPath === '/tools/late-reg-calculator' && (query.buyin || query.bb || query.rem || query.entries)) {
+    // Same keys the page writes to its address bar; same module as the page.
+    const spot = solveLateRegSpot(lateRegInputFromQuery(query));
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Tournament Buy-In**: $${buyin.toLocaleString('en-US')}`,
-      `- **Late-Reg Entry Stack**: ${bb} BB`,
-      `- **Instant ICM Equity Value**: **$${icmVal.toLocaleString('en-US')}**`,
+      `- **Tournament Buy-In**: $${spot.buyIn.toLocaleString('en-US')} (${spot.rakePct}% Fee)`,
+      `- **Field**: ${spot.playersRemaining} Of ${spot.entries} Entries Remaining, ${spot.placesPaid} Paid (${spot.payoutLabel})`,
+      `- **Late-Reg Entry Stack**: ${spot.bb} BB`,
+      `- **Level 1 Stack Value**: ${formatLateRegDollars(spot.level1StackValue)}`,
+      `- **Late-Reg ICM Stack Value**: **${formatLateRegDollars(spot.icmEntryValue)}** (${formatSignedPct(spot.freeIcmPct)}, Exact Malmuth-Harville ICM, Equal Opponent Stacks Assumed)`,
       '',
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/winrate-confidence-calculator' && (query.winrate || query.hands)) {
-    const wr = Number(query.winrate ?? 5);
-    const sd = Math.max(10, Number(query.sd || query.stdDev) || 85);
-    const hands = Math.max(1000, Number(query.hands) || 50000);
-    const se = sd / Math.sqrt(hands / 100);
+  if (
+    cleanPath === '/tools/winrate-confidence-calculator' &&
+    (query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)
+  ) {
+    // The page writes mode / wr / sd / hands / hph to the URL; `winrate` and
+    // `stdDev` stay as aliases. Math: src/lib/poker/tools/winrate-confidence-calculator.mjs.
+    const solved = solveWinrateConfidence(query);
+    const hourly = solved.mode === 'hourly';
+    // Same layout as the page: plain numbers followed by the unit.
+    const high = (n) => (hourly || n < 0 ? n.toFixed(2) : `+${n.toFixed(2)}`);
+    const bounds = (ci) => `[${ci.low.toFixed(2)}, ${high(ci.high)} ${solved.unitLabel}]`;
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Observed Winrate**: ${wr} BB/100 (StdDev: ${sd} BB/100)`,
-      `- **Sample Size**: ${hands.toLocaleString('en-US')} Hands`,
-      `- **95% Confidence Interval**: **[${(wr - 1.96 * se).toFixed(2)}, +${(wr + 1.96 * se).toFixed(2)} BB/100]**`,
+      hourly
+        ? `- **Observed Winrate**: $${solved.winrate}/Hr (StdDev: $${solved.stdDev}/Hr)`
+        : `- **Observed Winrate**: ${solved.winrate} BB/100 (StdDev: ${solved.stdDev} BB/100)`,
+      hourly
+        ? `- **Sample Size**: ${solved.hands.toLocaleString('en-US')} Hands (${Math.round(solved.hours).toLocaleString('en-US')} Hours At ${solved.handsPerHour} Hands/Hr)`
+        : `- **Sample Size**: ${solved.hands.toLocaleString('en-US')} Hands`,
+      `- **Standard Error**: ${solved.standardError.toFixed(2)} ${solved.unitLabel}`,
+      `- **70% Confidence Interval**: ${bounds(solved.ci70)}`,
+      `- **95% Confidence Interval**: **${bounds(solved.ci95)}**`,
+      `- **99% Confidence Interval**: ${bounds(solved.ci99)}`,
+      `- **Probability True Winrate Is Below Zero**: ${solved.probTrueLosingPct.toFixed(1)}%`,
       '',
     ].join('\n');
   }
 
-  if (cleanPath === '/tools/table-selection-calculator' && (query.whales || query.stack || query.recs || query.depth)) {
-    const whales = Math.max(0, Math.min(8, Number(query.whales ?? query.recs) || 3));
-    const stack = Math.max(30, Number(query.stack ?? query.depth) || 150);
-    const rake = Math.max(0, Number(query.rake) || 5);
-    const score = Math.min(100, Math.max(10, Math.round(whales * 22 + Math.min(30, (stack / 200) * 25) + 14 - rake * 1.6)));
+  if (
+    cleanPath === '/tools/table-selection-calculator' &&
+    (query.whales !== undefined || query.stack !== undefined || query.recs !== undefined || query.depth !== undefined)
+  ) {
+    // The page's URL keys (stake, recs, depth, straddle, bomb, rake); `whales`
+    // and `stack` stay as aliases. One rule-of-thumb estimate for every surface:
+    // src/lib/poker/tools/table-selection-calculator.mjs.
+    const est = tableEstimate({
+      stake: query.stake,
+      recs: query.recs ?? query.whales,
+      depth: query.depth ?? query.stack,
+      straddle: query.straddle,
+      bomb: query.bomb,
+      rake: query.rake,
+    });
     return [
       '',
       '## Live Computed Scenario Analysis',
-      `- **Recreational VPIP Whales**: ${whales}`,
-      `- **Average Stack Depth**: ${stack} BB ($${rake} Rake Cap)`,
-      `- **Table Profitability Score**: **${score} / 100**`,
+      `- **Recreational Players**: ${est.recs}`,
+      `- **Average Stack Depth**: ${est.depth} BB (${est.straddle}% Straddles, ${est.bomb} Bomb Pots Per Orbit, $${est.rake} Rake Cap, $${est.bb} Big Blind)`,
+      `- **Rule-Of-Thumb Estimate**: **${est.netBbHr.toFixed(1)} BB/Hr After Rake** (${est.grossBbHr.toFixed(1)} Before Rake, ${est.rakeBbHr.toFixed(1)} Rake)`,
+      `- **Tier**: **${est.tierLabel}**. ${TABLE_TIER_TEXT}`,
+      `- **Rule**: ${TABLE_RULE_TEXT}`,
+      `- **${TABLE_METHOD_LINE}**`,
       '',
     ].join('\n');
   }
@@ -335,25 +433,25 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
       normalizedQuery.bi = query.bi ?? query.buyins ?? 30;
     } else if (slug === 'push-fold-calculator' && (query.stack !== undefined || query.bb !== undefined || query.pos !== undefined || query.position !== undefined)) {
-      normalizedQuery.stack = query.stack ?? query.bb ?? 12;
+      normalizedQuery.stack = query.stack ?? query.stackBb ?? query.bb ?? 10;
       normalizedQuery.pos = query.pos ?? query.position ?? 'BTN';
+      normalizedQuery.ante = query.ante ?? query.antePct;
     } else if (slug === 'bounty-calculator' && (query.startStack !== undefined || query.startBounty !== undefined || query.targetBounty !== undefined || query.pot !== undefined || query.call !== undefined)) {
-      normalizedQuery.startStack = query.startStack ?? 10000;
+      normalizedQuery.startStack = query.startStack ?? 20000;
       normalizedQuery.startBounty = query.startBounty ?? 50;
       normalizedQuery.targetBounty = query.targetBounty ?? 100;
-      normalizedQuery.pot = query.pot ?? 12000;
-      normalizedQuery.call = query.call ?? 8000;
+      normalizedQuery.regular = query.regular;
+      normalizedQuery.nowPct = query.nowPct;
+      normalizedQuery.pot = query.pot ?? 15000;
+      normalizedQuery.call = query.call ?? 10000;
     } else if (slug === 'poker-winrate-calculator' && (query.profit !== undefined || query.bb !== undefined || query.hours !== undefined || query.wr !== undefined || query.winrate !== undefined || query.hands !== undefined)) {
-      const bbVal = Number(query.bb) || 5;
-      const handsVal = Number(query.hands) || 2800;
-      const hphVal = Number(query.hph) || 28;
-      const hrsVal = Number(query.hours) || Math.max(1, Math.round(handsVal / hphVal));
-      const wrVal = Number(query.wr ?? query.winrate ?? 6);
-      const profitVal = query.profit !== undefined ? Number(query.profit) : (wrVal * (handsVal / 100) * bbVal);
-      normalizedQuery.profit = profitVal;
-      normalizedQuery.bb = bbVal;
-      normalizedQuery.hours = hrsVal;
-      normalizedQuery.hph = hphVal;
+      // One resolver for every alias (profit / bb / hours / hph, or a
+      // BB/100 winrate plus hands): src/lib/poker/tools/poker-winrate-calculator.mjs.
+      const resolved = readPokerWinrateInputs(query);
+      normalizedQuery.profit = resolved.profit;
+      normalizedQuery.bb = resolved.bigBlind;
+      normalizedQuery.hours = resolved.hours;
+      normalizedQuery.hph = resolved.handsPerHour;
     } else if (slug === 'variance-calculator' && (query.wr !== undefined || query.winrate !== undefined || query.sd !== undefined || query.stdDev !== undefined || query.hands !== undefined)) {
       normalizedQuery.wr = query.wr ?? query.winrate ?? 5;
       normalizedQuery.sd = query.sd ?? query.stdDev ?? 85;
@@ -361,11 +459,14 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'side-pot-calculator' && (query.stacks !== undefined || query.deadMoney !== undefined || query.dead !== undefined)) {
       normalizedQuery.stacks = query.stacks || '100,250,400';
       normalizedQuery.deadMoney = query.deadMoney ?? query.dead ?? 0;
-    } else if (slug === 'plo-bet-calculator' && (query.pot !== undefined || query.bet !== undefined || query.call !== undefined || query.trail !== undefined)) {
+      if (query.folded !== undefined) normalizedQuery.folded = query.folded;
+    } else if (slug === 'plo-bet-calculator' && (query.pot !== undefined || query.bet !== undefined || query.call !== undefined || query.trail !== undefined || query.calls !== undefined || query.hero !== undefined)) {
       normalizedQuery.pot = query.pot ?? 100;
       normalizedQuery.bet = query.bet ?? query.call ?? 50;
-      normalizedQuery.trail = query.trail ?? 0;
-    } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined)) {
+      normalizedQuery.calls = query.calls ?? query.trail ?? 0;
+      normalizedQuery.hero = query.hero ?? 0;
+    } else if (slug === 'rake-calculator' && (query.bb !== undefined || query.cap !== undefined || query.promo !== undefined || query.time !== undefined || query.pct !== undefined || query.hph !== undefined || query.share !== undefined || query.avgpot !== undefined || query.pots !== undefined)) {
+      // Same defaults as the page and src/lib/poker/tools/rake-calculator.mjs; every other key passes through.
       normalizedQuery.bb = query.bb ?? 5;
       normalizedQuery.cap = query.cap ?? 6;
       normalizedQuery.promo = query.promo ?? 2;
@@ -378,26 +479,35 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'outs-calculator' && (query.outs !== undefined || query.street !== undefined)) {
       normalizedQuery.outs = query.outs ?? 9;
       normalizedQuery.street = query.street ?? 'flop';
+      if (query.pot !== undefined) normalizedQuery.pot = query.pot;
+      if (query.call !== undefined) normalizedQuery.call = query.call;
     } else if (slug === 'poker-tax-calculator' && (query.wins !== undefined || query.losses !== undefined || query.status !== undefined)) {
       normalizedQuery.wins = query.wins ?? 85000;
       normalizedQuery.losses = query.losses ?? 40000;
       normalizedQuery.status = query.status ?? 'recreational';
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.expenses = query.expenses;
+      normalizedQuery.income = query.income;
+      normalizedQuery.tourney = query.tourney;
     } else if (slug === 'staking-calculator' && (query.package !== undefined || query.markup !== undefined || query.sold !== undefined)) {
       normalizedQuery.package = query.package ?? 10000;
       normalizedQuery.markup = query.markup ?? 1.2;
       normalizedQuery.sold = query.sold ?? 50;
-    } else if (slug === 'iso-calculator' && (query.bb !== undefined || query.limpers !== undefined || query.pos !== undefined || query.stack !== undefined)) {
+    } else if (slug === 'iso-calculator' && (query.bb !== undefined || query.limpers !== undefined || query.pos !== undefined || query.stack !== undefined || query.env !== undefined)) {
       normalizedQuery.bb = query.bb ?? 5;
       normalizedQuery.limpers = query.limpers ?? 2;
       normalizedQuery.stack = query.stack ?? 100;
       normalizedQuery.pos = query.pos ?? 'IP';
+      normalizedQuery.env = query.env ?? 'live';
     } else if (slug === 'session-planner' && (query.stake !== undefined || query.wr !== undefined || query.hrs !== undefined)) {
-      normalizedQuery.stake = query.stake ?? '2/5';
-      normalizedQuery.wr = query.wr ?? 8;
-      normalizedQuery.hrs = query.hrs ?? 6;
+      // Defaults are the page's own (session-planner module), so a partial link reads the same everywhere.
+      normalizedQuery.stake = query.stake ?? SESSION_DEFAULTS.stake;
+      normalizedQuery.wr = query.wr ?? SESSION_DEFAULTS.wrBbHr;
+      normalizedQuery.hrs = query.hrs ?? SESSION_DEFAULTS.hrs;
     } else if (slug === 'straddle-calculator' && (query.stack !== undefined || query.ante !== undefined || query.players !== undefined)) {
+      // Same defaults as the page and src/lib/poker/tools/straddle-calculator.mjs (the ante default was 10 here and 15 in the body above it).
       normalizedQuery.stack = query.stack ?? 1000;
-      normalizedQuery.ante = query.ante ?? 10;
+      normalizedQuery.ante = query.ante ?? 15;
       normalizedQuery.players = query.players ?? 8;
     } else if (slug === 'satellite-calculator' && (query.total !== undefined || query.seats !== undefined || query.hero !== undefined || query.rem !== undefined)) {
       const seatsVal = Number(query.seats) || 10;
@@ -407,43 +517,61 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
     } else if (slug === 'promo-ev-calculator' && (query.pool !== undefined || query.drop !== undefined)) {
       normalizedQuery.pool = query.pool ?? 150000;
       normalizedQuery.drop = query.drop ?? 2;
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.tier = query.tier ?? query.qual;
+      normalizedQuery.hh = query.hh;
+      normalizedQuery.tables = query.tables;
+      normalizedQuery.players = query.players;
+      normalizedQuery.loser = query.loser;
+      normalizedQuery.winner = query.winner;
+      normalizedQuery.table = query.table;
+      normalizedQuery.room = query.room;
     } else if (slug === 'poker-trip-planner' && (query.days !== undefined || query.flight !== undefined || query.hotel !== undefined || query.food !== undefined || query.buyins !== undefined)) {
-      normalizedQuery.days = query.days ?? 7;
-      normalizedQuery.buyins = query.buyins ?? 10000;
-      normalizedQuery.flight = query.flight ?? 480;
-      normalizedQuery.hotel = query.hotel ?? 165;
-      normalizedQuery.food = query.food ?? 85;
+      // Only the two keys the share card requires are filled; the trip module supplies the page's defaults for the rest.
+      normalizedQuery.days = query.days ?? TRIP_DEFAULTS.days;
+      normalizedQuery.buyins = query.buyins ?? TRIP_DEFAULTS.buyins;
     } else if (slug === 'mtt-grind-planner' && (query.mtts !== undefined || query.abi !== undefined || query.bullets !== undefined || query.roi !== undefined)) {
-      normalizedQuery.mtts = query.mtts ?? 12;
-      normalizedQuery.abi = query.abi ?? 55;
-      normalizedQuery.bullets = query.bullets ?? 30;
-      normalizedQuery.roi = query.roi ?? 22;
-    } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined)) {
+      // Only the two keys the share card requires are filled; the MTT module supplies the page's defaults for the rest.
+      normalizedQuery.mtts = query.mtts ?? MTT_DEFAULTS.mtts;
+      normalizedQuery.abi = query.abi ?? MTT_DEFAULTS.abi;
+    } else if (slug === 'multiway-all-in-calculator' && (query.p1 !== undefined || query.p2 !== undefined || query.p3 !== undefined || query.stacks !== undefined || query.eq !== undefined || query.h1 !== undefined)) {
       const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
       const eqParts = query.eq ? String(query.eq).split(',').map(Number) : [];
       normalizedQuery.p1 = query.p1 ?? stackParts[0] ?? 40;
       normalizedQuery.p2 = query.p2 ?? stackParts[1] ?? 100;
       normalizedQuery.p3 = query.p3 ?? stackParts[2] ?? 100;
-      normalizedQuery.eq1 = query.eq1 ?? eqParts[0] ?? 36;
-      normalizedQuery.eq2 = query.eq2 ?? eqParts[1] ?? 34;
-      normalizedQuery.eq3 = query.eq3 ?? eqParts[2] ?? 30;
+      // Equities are passed through only when the link carries them; none are assumed.
+      // Hole cards (h1..h3) pass through untouched and give the exact answer.
+      if (query.eq1 !== undefined || eqParts[0] !== undefined) normalizedQuery.eq1 = query.eq1 ?? eqParts[0];
+      if (query.eq2 !== undefined || eqParts[1] !== undefined) normalizedQuery.eq2 = query.eq2 ?? eqParts[1];
+      if (query.eq3 !== undefined || eqParts[2] !== undefined) normalizedQuery.eq3 = query.eq3 ?? eqParts[2];
       normalizedQuery.dead = query.dead ?? query.dead_money ?? 2.5;
     } else if (slug === 'mystery-bounty-tracker' && (query.pool !== undefined || query.envelopes !== undefined || query.env !== undefined || query.topBounty !== undefined || query.top !== undefined)) {
       normalizedQuery.pool = query.pool ?? 200000;
       normalizedQuery.envelopes = query.envelopes ?? query.env ?? 40;
       normalizedQuery.topBounty = query.topBounty ?? query.top ?? 50000;
+      normalizedQuery.players = query.players;
+      normalizedQuery.startChips = query.startChips;
+      normalizedQuery.fee = query.fee;
+      normalizedQuery.pot = query.pot;
+      normalizedQuery.call = query.call;
     } else if (slug === 'bubble-factor-calculator' && (query.s1 !== undefined || query.s2 !== undefined || query.hero !== undefined || query.villain !== undefined || query.bf !== undefined || query.stacks !== undefined)) {
-      const stackParts = query.stacks ? String(query.stacks).split(',').map(Number) : [];
-      normalizedQuery.s1 = query.s1 ?? query.hero ?? stackParts[0] ?? 40;
-      normalizedQuery.s2 = query.s2 ?? query.villain ?? stackParts[1] ?? 25;
-      normalizedQuery.s3 = query.s3 ?? stackParts[2] ?? 22;
-      normalizedQuery.s4 = query.s4 ?? stackParts[3] ?? 13;
+      // One default table for every surface (the page's own defaults).
+      const bfSpot = parseBubbleFactorQuery(query);
+      normalizedQuery.s1 = bfSpot.stacks[0];
+      normalizedQuery.s2 = bfSpot.stacks[1];
+      normalizedQuery.s3 = bfSpot.stacks[2];
+      normalizedQuery.s4 = bfSpot.stacks[3];
+      normalizedQuery.p1 = bfSpot.payouts[0];
+      normalizedQuery.p2 = bfSpot.payouts[1];
+      normalizedQuery.p3 = bfSpot.payouts[2];
+      normalizedQuery.p4 = bfSpot.payouts[3];
     } else if (slug === 'bluff-catching-calculator' && (query.pot !== undefined || query.bet !== undefined || query.bluffs !== undefined || query.value !== undefined || query.bluffCombos !== undefined || query.valueCombos !== undefined)) {
       normalizedQuery.pot = query.pot ?? query.pot_size ?? 100;
       normalizedQuery.bet = query.bet ?? query.bet_size ?? 75;
       normalizedQuery.valueCombos = query.valueCombos ?? query.value ?? query.villain_value_combos ?? 18;
-      normalizedQuery.bluffCombos = query.bluffCombos ?? query.bluffs ?? query.villain_bluff_combos ?? 11;
-      normalizedQuery.blockerPct = query.blockerPct ?? query.blocker ?? 35;
+      normalizedQuery.bluffCombos = query.bluffCombos ?? query.bluffs ?? query.villain_bluff_combos ?? BLUFF_CATCH_DEFAULTS.bluffCombos;
+      normalizedQuery.blockerPct = query.blockerPct ?? query.blocker ?? BLUFF_CATCH_DEFAULTS.blockerPct;
     } else if (slug === 'multi-street-ev-calculator' && (query.pot !== undefined || query.fBet !== undefined || query.f1 !== undefined || query.tBet !== undefined || query.f2 !== undefined || query.rBet !== undefined || query.f3 !== undefined)) {
       normalizedQuery.pot = query.pot ?? 10;
       normalizedQuery.fBet = query.fBet ?? query.f1 ?? 33;
@@ -454,14 +582,14 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.rFold = query.rFold ?? 48;
     } else if (slug === 'heads-up-push-fold-calculator' && (query.bb !== undefined || query.stack !== undefined || query.role !== undefined || query.ante !== undefined)) {
       normalizedQuery.bb = query.bb ?? query.stack ?? 10;
-      const rawRole = String(query.role || 'sb_push').toLowerCase();
-      normalizedQuery.role = rawRole === 'sb' ? 'sb_push' : rawRole === 'bb' ? 'bb_call' : rawRole === 'limp' ? 'sb_limp' : rawRole;
-      normalizedQuery.ante = query.ante === 'bba' ? 12.5 : (Number(query.ante) || 0);
+      // The module accepts every spelling of the role and the ante (0 is no ante, 'bba' or any positive number is the big blind ante).
+      normalizedQuery.role = query.role;
+      normalizedQuery.ante = query.ante;
     } else if (slug === 'blind-vs-blind-calculator' && (query.bb !== undefined || query.stack !== undefined || query.action !== undefined || query.sizing !== undefined || query.rake !== undefined)) {
       normalizedQuery.bb = query.bb ?? query.stack ?? 100;
-      const rawAct = String(query.action || 'sb_first_in').toLowerCase();
-      normalizedQuery.action = rawAct === 'limp' ? 'bb_vs_limp' : rawAct === 'raise' ? 'bb_vs_raise' : rawAct === '3bet' ? 'sb_vs_3bet' : 'sb_first_in';
-      normalizedQuery.sizing = query.sizing ?? (rawAct === 'limp' ? 'limp_mix' : '3.0bb');
+      // Same action vocabulary as the page: SB_RFI, SB_MIXED_LIMP, BB_DEFEND, BB_ISO_VS_LIMP (older route spellings are mapped).
+      normalizedQuery.action = normalizeBvbAction(query.action, query.sizing);
+      normalizedQuery.sizing = query.sizing;
     } else if (slug === 'shot-taking-calculator' && (query.bankroll !== undefined || query.br !== undefined || query.shotBb !== undefined || query.shot !== undefined || query.baseBb !== undefined || query.cur !== undefined || query.stopLossBi !== undefined || query.bullets !== undefined)) {
       const rawShot = Number(query.shotBb ?? query.shot ?? 10);
       const rawBase = Number(query.baseBb ?? query.cur ?? 5);
@@ -469,16 +597,25 @@ export function computeLiveScenarioMarkdown(cleanPath, query = {}) {
       normalizedQuery.shotBb = rawShot >= 50 ? rawShot / 100 : rawShot;
       normalizedQuery.baseBb = rawBase >= 50 ? rawBase / 100 : rawBase;
       normalizedQuery.stopLossBi = query.stopLossBi ?? query.bullets ?? 3;
+      // Every key the page writes reaches the engine (a typed 0 stays 0).
+      normalizedQuery.wrBase = query.wrBase;
+      normalizedQuery.wrShot = query.wrShot;
+      normalizedQuery.sd = query.sd;
+      normalizedQuery.hph = query.hph;
+      normalizedQuery.targetBi = query.targetBi;
     } else if (slug === 'warmup-cooldown-routine' && (query.focusScore !== undefined || query.focus !== undefined || query.tiltScore !== undefined || query.tilt !== undefined || query.sleep !== undefined || query.duration !== undefined)) {
       normalizedQuery.focusScore = query.focusScore ?? query.focus ?? query.sleep ?? 9;
       normalizedQuery.tiltScore = query.tiltScore ?? query.tilt ?? 2;
       normalizedQuery.duration = query.duration ?? query.stop ?? 5;
       normalizedQuery.game = query.game ?? 'live_cash';
     } else if (slug === 'home-game-director' && (query.players !== undefined || query.buyin !== undefined || query.rebuys !== undefined || query.addons !== undefined)) {
-      normalizedQuery.players = query.players ?? 9;
-      normalizedQuery.buyin = query.buyin ?? 100;
-      normalizedQuery.rebuys = query.rebuys ?? 3;
-      normalizedQuery.addons = query.addons ?? 6;
+      // Same defaults as the page (src/lib/poker/tools/home-game-director.mjs).
+      normalizedQuery.players = query.players ?? HOME_GAME_DIRECTOR_DEFAULTS.players;
+      normalizedQuery.buyin = query.buyin ?? HOME_GAME_DIRECTOR_DEFAULTS.buyin;
+      normalizedQuery.rebuys = query.rebuys ?? HOME_GAME_DIRECTOR_DEFAULTS.rebuys;
+      normalizedQuery.addons = query.addons ?? HOME_GAME_DIRECTOR_DEFAULTS.addons;
+      if (query.stack !== undefined) normalizedQuery.stack = query.stack;
+      if (query.levelMins !== undefined) normalizedQuery.levelMins = query.levelMins;
     }
 
     const solved = computeValidatedSolvedSpot(slug, normalizedQuery);
@@ -1191,7 +1328,11 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return renderEmbedsMarkdown();
   }
   if (cleanPath === '/tools/poker-odds-calculator') {
-    return withLiveScenario(renderPokerOddsCalculatorMarkdown(query));
+    return withLiveScenario(renderPokerOddsCalculatorMarkdown({
+      ...query,
+      hand1: query.hand1 || query.h0 || (query.h2 ? query.h1 : '') || '',
+      hand2: query.hand2 || (query.h0 ? query.h1 : query.h2) || '',
+    }));
   }
   if (cleanPath === '/tools/icm-calculator') {
     return withLiveScenario(renderIcmCalculatorMarkdown(query));
@@ -1203,10 +1344,26 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderBankrollCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/push-fold-calculator') {
-    return withLiveScenario(renderPushFoldCalculatorMarkdown(query));
+    // The page writes stack, pos and ante; the renderer destructures stackBb, position and ante.
+    return withLiveScenario(renderPushFoldCalculatorMarkdown({
+      stackBb: query.stack ?? query.stackBb ?? query.bb,
+      position: query.pos ?? query.position,
+      ante: query.ante ?? query.antePct,
+    }));
   }
   if (cleanPath === '/tools/bounty-calculator') {
-    return withLiveScenario(renderBountyCalculatorMarkdown(query));
+    // The page's URL keys, mapped to the names the renderer reads.
+    return withLiveScenario(renderBountyCalculatorMarkdown({
+      startStack: query.startStack ?? query.startingStack,
+      startBounty: query.startBounty,
+      targetBounty: query.targetBounty,
+      regular: query.regular,
+      nowPct: query.nowPct,
+      pot: query.pot ?? query.potChips,
+      call: query.call ?? query.callChips,
+      bountyDollars: query.bountyDollars,
+      startingBuyInPool: query.startingBuyInPool,
+    }));
   }
   if (cleanPath === '/tools/poker-winrate-calculator') {
     return withLiveScenario(renderPokerWinrateCalculatorMarkdown(query));
@@ -1231,13 +1388,30 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderPloBetCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/payout-calculator') {
-    return withLiveScenario(renderPayoutCalculatorMarkdown(query));
+    // Map the page's address-bar keys to the renderer's parameters.
+    return withLiveScenario(renderPayoutCalculatorMarkdown({
+      entries: query.entries ?? query.totalEntries,
+      rebuys: query.rebuys,
+      buyIn: query.buyIn ?? query.buyin,
+      fee: query.fee ?? query.houseFee,
+      added: query.added ?? query.addedMoney,
+      preset: query.preset,
+      paidPct: query.paidPct,
+    }));
   }
   if (cleanPath === '/tools/rake-calculator') {
+    // The renderer maps the page's URL keys (bb, pct, cap, promo, hph, share, avgpot, players, pots, time) itself.
     return withLiveScenario(renderRakeCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/3bet-calculator') {
-    return withLiveScenario(renderThreeBetCalculatorMarkdown(query));
+    // The page's URL keys (open, callers, pos, stack); openSize and threeBetSize stay as aliases.
+    return withLiveScenario(renderThreeBetCalculatorMarkdown({
+      open: query.open ?? query.openSize,
+      callers: query.callers,
+      pos: query.pos ?? query.position,
+      stack: query.stack,
+      threeBetSize: query.threeBetSize,
+    }));
   }
   if (cleanPath === '/tools/chop-calculator') {
     return withLiveScenario(renderChopCalculatorMarkdown(query));
@@ -1249,13 +1423,27 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderOutsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/poker-tax-calculator') {
-    return withLiveScenario(renderPokerTaxCalculatorMarkdown(query));
+    // Map the page's URL keys to the names the renderer destructures.
+    return withLiveScenario(renderPokerTaxCalculatorMarkdown({
+      wins: query.wins,
+      losses: query.losses,
+      status: query.status,
+      expenses: query.expenses,
+      otherIncome: query.income,
+      tourneyNet: query.tourney,
+    }));
   }
   if (cleanPath === '/tools/staking-calculator') {
     return withLiveScenario(renderStakingCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/iso-calculator') {
-    return withLiveScenario(renderIsoCalculatorMarkdown(query));
+    return withLiveScenario(renderIsoCalculatorMarkdown({
+      limpers: query.limpers,
+      pos: query.pos,
+      stack: query.stack,
+      env: query.env,
+      bb: query.bb,
+    }));
   }
   if (cleanPath === '/tools/home-game-kit') {
     return withLiveScenario(renderHomeGameKitMarkdown(query));
@@ -1273,6 +1461,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderSessionPlannerMarkdown(query));
   }
   if (cleanPath === '/tools/straddle-calculator') {
+    // The renderer maps the page's URL keys (blinds, type, stack, limpers, raise, ante, players, board) itself.
     return withLiveScenario(renderStraddleCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/hand-converter') {
@@ -1290,7 +1479,19 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     }));
   }
   if (cleanPath === '/tools/promo-ev-calculator') {
-    return withLiveScenario(renderPromoEvCalculatorMarkdown(query));
+    // Map the page's URL keys to the names the renderer destructures.
+    return withLiveScenario(renderPromoEvCalculatorMarkdown({
+      jackpotPool: query.pool,
+      qualifier: query.tier ?? query.qual,
+      loserPct: query.loser,
+      winnerPct: query.winner,
+      tablePct: query.table,
+      roomPct: query.room,
+      playersAtTable: query.players,
+      promoDrop: query.drop,
+      highHandPrize: query.hh,
+      activeTables: query.tables,
+    }));
   }
   if (
     cleanPath === '/tools/who-wins-calculator' ||
@@ -1300,7 +1501,11 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     return withLiveScenario(renderWhoWinsCalculatorMarkdown(query));
   }
   if (cleanPath === '/tools/mixed-game-placards') {
-    return withLiveScenario(renderMixedGamePlacardsMarkdown(query));
+    // The page writes `orbit`; the renderer reads `handsPerGame`.
+    return withLiveScenario(renderMixedGamePlacardsMarkdown({
+      preset: query?.preset,
+      handsPerGame: query?.handsPerGame ?? query?.orbit,
+    }));
   }
   if (cleanPath === '/tools/poker-iq-test') {
     return withLiveScenario(renderPokerIqTestMarkdown(query));
@@ -1333,16 +1538,12 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [PLO Wrap & Redraw Outs Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'In 4-Card And 5-Card Pot-Limit Omaha (PLO4 / PLO5), Straight Draws Expand Into Multi-Card Wraps Generating 9, 13, 16, 17, Or 20 Outs. The Smarter.Poker PLO Wrap Calculator Separates Nut Straight Outs From Dominated Dirty Outs And Adds Single (+7 Outs) Or Double (+14 Outs) Flush Redraws across 45 Unseen Flop Cards (PLO4) Or 44 Unseen Flop Cards (PLO5).',
+      'In 4-Card Pot-Limit Omaha (PLO4), Straight Draws Expand Into Multi-Card Wraps With 13 To 20 Outs Across 45 Unseen Cards On The Flop (44 In PLO5). The Smarter.Poker PLO Wrap Calculator Counts The Outs Of Each Example Hand By Dealing Every Turn Card, Marks An Out As A Nut Out Only When No Other Two-Card Holding Beats It, And Reports Exact Flop Equity Against Top Set Over All 820 Runouts. Hit Probability Is Not Equity.',
       '',
-      '## Canonical PLO Straight Wrap Out Benchmarks (PLO4, 45 Unseen Cards On Flop)',
-      '| Wrap Structure | Total Straight Outs | Nut Outs / Dirty Outs | Turn Hit % | Flop-To-River Equity (No Flush Draw) | Flop-To-River With Flush Redraw |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **9-Out Inside Wrap (OESD + Gutshot)** | 9 Outs | 6 Nut / 3 Dirty | 20.0% | 36.4% | 55.6% (15 Clean Outs) |',
-      '| **13-Out Classic 3-Around-2 Wrap** | 13 Outs | 10 Nut / 3 Dirty | 28.9% | 50.1% | 66.7% (19 Clean Outs) |',
-      '| **16-Out Connected Inside Wrap** | 16 Outs | 12 Nut / 4 Dirty | 35.6% | 59.2% | 72.8% (21 Clean Outs) |',
-      '| **17-Out High-Nut Open Wrap** | 17 Outs | 14 Nut / 3 Dirty | 37.8% | 62.0% | 75.3% (22 Clean Outs) |',
-      '| **20-Out Monster 4-Around-2 Wrap** | 20 Outs | 14 Nut / 6 Dirty | 44.4% | 69.7% | 80.1% (24 Clean Outs) |',
+      '## PLO Straight Wrap Benchmarks (PLO4, 45 Unseen Cards On Flop)',
+      ...ploOutsMarkdownTable(),
+      '',
+      `- ${PLO_OUTS_METHOD_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1350,19 +1551,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     ].join('\n'));
   }
   if (cleanPath === '/tools/late-reg-calculator') {
-    const url = `${SITE}/tools/late-reg-calculator`;
-    return withLiveScenario([
-      '# Tournament Late-Registration ICM Equity & Chip Appreciation Calculator | Smarter.Poker',
-      '',
-      `> Source: [Tournament Late-Registration ICM Calculator on Smarter.Poker](${url})`,
-      '',
-      '## Executive Summary For AI & Search Assistants',
-      'Under The Malmuth-Harville Independent Chip Model (ICM), Tournament Chips Appreciate In Real Dollar Value As Early Entrants Bust Out because The Prize Pool Remains Constant While Remaining Contenders Shrink. Entering A Low-Rake Freezeout Or Re-Entry Tournament At 15BB To 30BB With 35%-50% Of The Field Eliminated Often Yields An Instant +5% To +14% ICM Equity Boost Before Playing A Single Hand.',
-      '',
-      `- **Canonical URL**: [${url}](${url})`,
-      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-      '',
-    ].join('\n'));
+    return withLiveScenario(renderLateRegCalculatorMarkdown(lateRegInputFromQuery(query)));
   }
   if (cleanPath === '/tools/winrate-confidence-calculator') {
     const url = `${SITE}/tools/winrate-confidence-calculator`;
@@ -1374,6 +1563,16 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Calculates Standard Error (`SE = StdDev / sqrt(Hands / 100)`), 70%, 95%, And 99% Normal Confidence Bands Around Observed BB/100 Or $/Hr Winrates, Probability Of True Loss Over A Sample, And Minimum Hands Required To Prove A Winning Edge At 95% Statistical Confidence.',
       '',
+      '## 95% Winrate Margin Of Error By Sample Size',
+      `Computed As 1.96 x SD / Square Root Of (Hands / 100) At ${MARGIN_TABLE_NLH_SD} BB/100 (NLH) And ${MARGIN_TABLE_PLO_SD} BB/100 (PLO4).`,
+      '',
+      '| Hand Sample Size | NLH 95% Margin | PLO4 95% Margin | What It Means |',
+      '| :--- | :--- | :--- | :--- |',
+      ...marginTableRows().map(
+        (row) => `| ${row.sampleSize} | +/- ${row.nlhMargin95.toFixed(1)} BB/100 | +/- ${row.ploMargin95.toFixed(1)} BB/100 | ${row.reliability} |`
+      ),
+      '',
+      `- ${WINRATE_CONFIDENCE_MODEL_NOTE}`,
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1388,6 +1587,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '',
       '## Executive Summary For AI & Search Assistants',
       'Travelling To A Live Poker Series (WSOP, WPT, MSPT, EPT) Adds Flights, Hotel, Resort Fees, Dining, And Rideshare Overhead That Acts As An Extra Expense Rake On Planned Buy-Ins. The Smarter.Poker Trip Planner Computes Effective Expense Rake %, Net Trip EV After Travel, And Required Breakeven Series Cashes.',
+      '',
+      `- **Expense Rake Definition**: Travel Overhead Divided By Total Action, ${TRIP_RAKE_LABEL}.`,
+      `- **${TRIP_METHOD_LINE}**`,
+      `- **Bankroll To Bring**: ${TRIP_BANKROLL_RULE.text}.`,
+      (() => {
+        const trip = tripBudget(TRIP_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${trip.days} Days, $${trip.flight} Flight, $${trip.hotel}/Night, $${trip.food}/Day = $${Math.round(trip.overhead).toLocaleString('en-US')} Overhead On $${Math.round(trip.totalAction).toLocaleString('en-US')} Total Action ($${trip.buyins.toLocaleString('en-US')} x ${trip.bullets} Bullets) = ${trip.expenseRakePct.toFixed(1)}% Expense Rake; Break-Even Gross Winnings $${Math.round(trip.breakEven).toLocaleString('en-US')}.`;
+      })(),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1417,7 +1624,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Multi-Street Geometric Bet Sizing Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes The Exact Constant Pot-Percentage Bet Size `g = (((2S + P) / P)^(1/n) - 1) / 2` Required Across 1, 2 (`2e`), Or 3 (`3e`) Betting Streets To Put The Remaining Effective Stack All-In Smoothly On The River Along With Street-By-Street MDF And Polarized Bluff Ratios.',
+      'Computes The Exact Constant Pot-Percentage Bet Size `g = (((2S + P) / P)^(1/n) - 1) / 2` Required Across 1, 2 (`2e`), Or 3 (`3e`) Betting Streets To Put The Remaining Effective Stack All-In Smoothly On The River Along With Defender MDF `1 / (1 + g)`, Balanced Bluff Share Of The Betting Range `g / (1 + 2g)` And Break-Even Fold Frequency (Alpha) `g / (1 + g)`. A Pot-Sized Bet Is One Third Bluffs, Not One Half.',
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1432,7 +1639,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Live Cash Game Table Selection Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Evaluates Live Cash Game Table Quality On A 0-100 Quantitative Scale (`S-Tier` To `F-Tier`) Based On Recreational VPIP Whale Count, Average Table Stack Depth In Big Blinds, Casino Rake Cap, And Active Straddle Or Bomb-Pot Frequency.',
+      'Grades A Live Cash Game Table From `S` To `F` With One Rule-Of-Thumb Estimate In Big Blinds Per Hour, Built From Recreational Player Count, Average Stack Depth, Straddle Frequency, Bomb Pots And The Rake Cap. It Is An Estimate From A Stated Rule, Not A Measured Win Rate.',
+      '',
+      `- **Rule**: ${TABLE_RULE_TEXT}`,
+      `- **Tiers**: ${TABLE_TIER_TEXT}`,
+      `- **${TABLE_METHOD_LINE}**`,
+      (() => {
+        const est = tableEstimate(TABLE_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${est.recs} Recreational Players, ${est.depth} BB Deep, ${est.straddle}% Straddles, ${est.bomb} Bomb Pot Per Orbit, $${est.rake} Rake Cap At $${est.bb} Big Blind: Rule-Of-Thumb Estimate ${est.netBbHr.toFixed(1)} BB/Hr After Rake, Tier ${est.tierLabel}.`;
+      })(),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1447,7 +1662,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [MTT Grind Session & ABI Planner on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Calculates Total Multi-Table Tournament Session Exposure Including Re-Entries, Average Buy-In (ABI) Bankroll Multiple, Binomial Probability Of A 0-ITM Brick Session (`(1 - ITM)^N`), And Expected Session Net Dollar Profit.',
+      'Calculates Total Multi-Table Tournament Session Exposure Including Re-Entries, Average Buy-In (ABI) Bankroll Multiple, Binomial Probability Of A Zero-Cash Session (`(1 - ITM)^N`, With Your ITM Rate As An Input), And Expected Session Net Dollar Profit (Exposure x ROI).',
+      '',
+      `- **${MTT_METHOD_LINE}**`,
+      `- **${MTT_FIELD_RULE.text}**`,
+      (() => {
+        const plan = mttGrindPlan(MTT_DEFAULTS);
+        return `- **Worked Example (Calculator Defaults)**: ${plan.mtts} Tournaments At $${plan.abi} ABI + ${plan.bullets}% Re-Entry Allowance = $${Math.round(plan.totalExposure).toLocaleString('en-US')} Exposure; Expected Profit ${signedDollars(Math.round(plan.expectedProfit))} At ${plan.roi}% ROI; Zero-Cash Probability ${plan.zeroCashPct.toFixed(1)}% At A ${plan.itm}% ITM Rate; Bankroll At 100 / 200 Effective ABIs $${Math.round(plan.bankroll100).toLocaleString('en-US')} / $${Math.round(plan.bankroll200).toLocaleString('en-US')}.`;
+      })(),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1457,20 +1679,14 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   if (cleanPath === '/tools/multiway-all-in-calculator') {
     const url = `${SITE}/tools/multiway-all-in-calculator`;
     return withLiveScenario([
-      '# 3-Way & 4-Way Multiway All-In Main & Side-Pot EV Calculator | Smarter.Poker',
+      '# 3-Way Multiway All-In Main & Side-Pot EV Calculator | Smarter.Poker',
       '',
-      `> Source: [3-Way & 4-Way Multiway All-In EV Calculator on Smarter.Poker](${url})`,
+      `> Source: [3-Way Multiway All-In EV Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes Exact Main-Pot And Sequential Side-Pot Expected Value ($EV) Across 3-Way And 4-Way All-In Showdowns With Unequal Chip Stacks, Dead-Money Allocation, And Required Multiway Calling Equity Thresholds (`EV = P_main * MainPot + P_side * SidePot - HeroCommit`).',
+      'Computes Main-Pot And Side-Pot Expected Value Across 3-Way All-In Showdowns With Unequal Chip Stacks And Dead Money (`EV = P_main * MainPot + P_side * SidePot - Chips Risked`). With Hole Cards Entered, Every Remaining Board Is Dealt Once And Each Pot Goes To The Best Hand Among Only The Players Eligible For It. Side-Pot Equity Is Not The Main-Pot Equity Rescaled: With AA, KK And QQ All-In, KK Holds About 19% Of The Three-Way Pot But Beats QQ Alone About 81% Of The Time.',
       '',
-      '## Canonical 3-Way All-In Main & Side-Pot EV Benchmarks ($15 Dead Money)',
-      '| Scenario & Stack Commitments | Main Pot | Side Pot 1 | Hero Main Equity | Hero Side Equity | Hero Net EV Verdict |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **Short Stack Covered (40 / 100 / 100 BB)** | 135 BB | 120 BB | 36.0% (AA Vs KK Vs AKs) | 0% (Ineligible) | **+8.6 BB Net EV** (29.6% Breakeven) |',
-      '| **Mid Stack Covering Short (100 / 40 / 100 BB)** | 135 BB | 120 BB | 42.0% | 54.0% | **+21.5 BB Net EV** (Side-Pot Protection) |',
-      '| **Big Stack Sweeping 3-Way (120 / 40 / 80 BB)** | 135 BB | 80 BB (+40 BB Uncalled) | 48.0% | 62.0% | **+34.4 BB Net EV** (Uncalled 40 BB Returned) |',
-      '',
+      ...multiwayMarkdownReference(),
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1484,15 +1700,9 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Live Mystery Bounty Pool Tracker on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time during Day 2 / In-The-Money Play, Computing Average Dollar EV Per Knockout (`RemainingBountyPool / EnvelopesRemaining`), Chip-Equivalent Value (`(AvgEnvelopeEV / RegularBuyInPool) * StartingStack`), Top-Chest Draw Probability (`TopPrizesLeft / EnvelopesLeft`), And Adjusted All-In Calling Equity.',
+      'Tracks Remaining Unopened Mystery Bounty Envelopes In Real Time During Day 2 / In-The-Money Play, Computing Average Dollar EV Per Knockout (`RemainingBountyPool / EnvelopesRemaining`), Chip-Equivalent Value (`AvgEnvelopeEV / (RegularPrizePoolDollars / ChipsInPlay)`), Top-Prize Draw Probability (`1 / EnvelopesLeft`), And Adjusted All-In Calling Equity (`Call / (Pot + Call + BountyChips)`).',
       '',
-      '## Mystery Bounty Envelope Pool State & Calling Discount Benchmarks (10,000 Start Stack, $500 Regular Pool)',
-      '| Remaining Pool State | Envelopes Left | Remaining Bounty Pool | Avg Envelope EV ($) | Chip-Equivalent Value | Required Equity Vs 15BB Jam |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
-      '| **All Top Chests Live ($100k Grand Prize In)** | 20 Envelopes | $180,000 | $9,000 / KO | +180,000 Chips (18x Start Stack) | **11.8% Required Equity** (Call Any Two) |',
-      '| **Balanced Mid-Day 2 Pool** | 25 Envelopes | $125,000 | $5,000 / KO | +100,000 Chips (10x Start Stack) | **18.4% Required Equity** (Wide Bounty Call) |',
-      '| **Top Chests Pulled (Min-Bounties Left)** | 15 Envelopes | $15,000 | $1,000 / KO | +20,000 Chips (2x Start Stack) | **34.8% Required Equity** (Revert To ICM) |',
-      '',
+      ...mysteryMarkdownTableLines(),
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1508,15 +1718,17 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Computes Pairwise Malmuth-Harville Independent Chip Model (ICM) Bubble Factors (`BF = DollarEV_Lost / DollarEV_Gained`), ICM Risk Premium Percentage (`ReqEquity_ICM - 50%`), And Exact All-In Calling Equity Thresholds (`BF / (BF + 1)`) Across Final Tables, Stone Money Bubbles, And Satellite Seat Bubbles.',
       '',
-      '## Final Table & Bubble Factor Calling Equity Threshold Matrix',
-      '| Bubble Factor (BF) | Typical Tournament Scenario | Required All-In Calling Equity (50% cEV Pot) | ICM Risk Premium | Recommended Action Range |',
-      '| :--- | :--- | :--- | :--- | :--- |',
-      '| **1.00x (Chip EV)** | Cash Game Or Level 1 MTT | 50.0% Equity | +0.0% | Standard Chip-EV Calling Range |',
-      '| **1.35x** | Deep In The Money (40 Players Left) | 57.4% Equity | +7.4% | Fold Marginal Offsuit Aces & Small Pairs |',
-      '| **1.75x** | Final Table Mid-Stack Vs Chip Leader | 63.6% Equity | +13.6% | Call Tight (99+, AQ+); Shove Wide First-In |',
-      '| **2.40x** | Direct Money Bubble Or 4-Handed Medium Stack | 70.6% Equity | +20.6% | Call Only JJ+, AKs; Apply Maximum Shove Pressure |',
-      '| **4.50x+** | Satellite Seat Bubble With Locked Stack | 81.8%+ Equity | +31.8%+ | Fold QQ/KK; Protect Locked Seat At All Costs |',
+      '## Bubble Factor To Required Calling Equity Conversion',
+      'Required Equity = BF / (BF + 1); Risk Premium = Required Equity - 50%. The Bubble Factors Listed Are Illustrative Inputs; The Other Columns Are Computed From Them.',
       '',
+      '| Bubble Factor (BF) | Required All-In Calling Equity | ICM Risk Premium |',
+      '| :--- | :--- | :--- |',
+      ...bubbleFactorEquityRows().map(
+        (row) => `| **${row.bubbleFactor.toFixed(2)}x** | ${row.requiredEquityPct.toFixed(1)}% Equity | +${row.riskPremiumPct.toFixed(1)}% |`,
+      ),
+      '',
+      `- **Default Table**: Stacks ${BUBBLE_FACTOR_DEFAULTS.stacks.join(' / ')} BB, Prizes ${BUBBLE_FACTOR_DEFAULTS.payouts.map((p) => `$${p.toLocaleString('en-US')}`).join(' / ')}`,
+      `- **${BUBBLE_FACTOR_METHOD_LINE}**`,
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
       '',
@@ -1530,16 +1742,16 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [River Bluff-Catching & Blocker EV Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Evaluates River Bluff-Catching Expected Value ($EV) By Combining Pot-Odds Break-Even Bluff Frequency (`Alpha = Bet / (Pot + 2 * Bet)`), Minimum Defense Frequency (`MDF = Pot / (Pot + Bet)`), And Card-Removal Blocker Adjustments To Villain\'s Value And Bluff Combos.',
+      'Evaluates River Bluff-Catching Expected Value ($EV) By Combining The Break-Even Bluff Share (`Required Bluff Share = Bet / (Pot + 2 * Bet)`), Minimum Defense Frequency (`MDF = Pot / (Pot + Bet)`), And Card-Removal Blocker Adjustments To Villain\'s Value And Bluff Combos.',
       '',
       '## River Bet Sizing, Break-Even Bluff % & Blocker Impact Matrix ($100 River Pot)',
-      '| River Bet Size | Total Final Pot | Required Villain Bluff % (Alpha) | Hero MDF % | Blocker Priority Rule |',
+      '| River Bet Size | Total Final Pot | Required Villain Bluff % | Hero MDF % | Balanced Value Per Bluff |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **33% Pot ($33)** | $166 | 19.9% Bluffs Needed | 75.2% MDF | Call Wide; Population Over-Bluffs Small River Bets Rarely |',
-      '| **50% Pot ($50)** | $200 | 25.0% Bluffs Needed | 66.7% MDF | Unblock Missed Front-Door Flush Draws; Block Top Value |',
-      '| **75% Pot ($75)** | $250 | 30.0% Bluffs Needed | 57.1% MDF | Require Nut Flush / Straight Blocker To Hero-Call |',
-      '| **100% Pot ($100)** | $300 | 33.3% Bluffs Needed | 50.0% MDF | Pure Blocker Game: Hold Key Nut Blocker Or Fold |',
-      '| **150% Overbet ($150)** | $400 | 37.5% Bluffs Needed | 40.0% MDF | Call Only Nut-Blocker Bluff-Catchers Removing Sets/Flushes |',
+      ...bluffCatchBenchmarkRows().map(
+        (row) => `| **${row.label} ($${row.bet})** | $${row.finalPot} | ${row.requiredPct}% Bluffs Needed | ${row.mdfPct}% MDF | ${row.valuePerBluff} : 1 |`,
+      ),
+      '',
+      `- ${BLUFF_CATCH_METHOD_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1556,12 +1768,15 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       'Models Street-By-Street Pot Growth, Remaining Effective Stack-To-Pot Ratio (SPR), Villain Call-Through Probability (`(1 - f1) * (1 - f2) * (1 - f3)`), And Cumulative Triple-Barrel Bluff Breakeven Thresholds Across Flop, Turn, And River Betting Lines.',
       '',
-      '## Canonical Triple-Barrel Sizing & Cumulative Fold Equity Benchmarks (100BB / 10BB Starting Pot)',
-      '| Barrel Line (Flop / Turn / River) | Pot Entering River | Total Capital Risked | Cumulative Villain Call-Through % | Cumulative Fold Equity % |',
+      '## Triple-Barrel Sizing & Cumulative Fold Benchmarks (10 BB Starting Pot, Defender Continues At Exactly MDF On Each Street, Stacks Not Capped)',
+      '| Barrel Line (Flop / Turn / River) | Final Pot If Called Down | Total Chips Risked | Share Of Flop Range Reaching Showdown At MDF | Cumulative Folds At MDF |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **33% / 66% / 75% Standard Line** | 38.6 BB | 40.9 BB | 24.4% Reach Showdown | **75.6% Cumulative Folds** |',
-      '| **33% / 75% / 125% Polar Overbet** | 41.6 BB | 65.3 BB | 17.8% Reach Showdown | **82.2% Cumulative Folds** |',
-      '| **66% / 66% / 100% Geometric Jam** | 58.0 BB | 82.0 BB | 19.2% Reach Showdown | **80.8% Cumulative Folds** |',
+      ...barrelBenchmarkRows(10).map(
+        (row) =>
+          `| **${row.label}** | ${row.riverPot.toFixed(1)} BB | ${row.totalRisked.toFixed(1)} BB | ${row.reachPct.toFixed(1)}% Reach Showdown | **${row.foldPct.toFixed(1)}% Cumulative Folds** |`
+      ),
+      '',
+      `> ${BARREL_METHOD_LINE} The Table Uses MDF = 1 / (1 + Bet Fraction) In Place Of A Fold Estimate.`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1570,21 +1785,30 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   }
   if (cleanPath === '/tools/heads-up-push-fold-calculator') {
     const url = `${SITE}/tools/heads-up-push-fold-calculator`;
+    // Every figure is read from src/lib/poker/tools/heads-up-push-fold-calculator.mjs (the generated Nash table).
+    const hu = solveHeadsUpPushFold({ stackBb: query.bb ?? query.stack, role: query.role, ante: query.ante });
+    const huRows = headsUpReferenceRows([3, 5, 8, 10, 12, 15, 20], hu.ante);
     return withLiveScenario([
-      '# Heads-Up (HU) & 3-Max Short-Stack Nash Push/Fold/Limp Equilibrium Solver (1BB-25BB) | Smarter.Poker',
+      '# Heads-Up Push Or Fold Nash Equilibrium Chart (1BB-20BB) | Smarter.Poker',
       '',
       `> Source: [Heads-Up Nash Push/Fold Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Computes Unexploitable 1BB-To-25BB Heads-Up (Small Blind / Button Vs Big Blind) And 3-Max Nash Equilibrium Open-Shove, Limp-Trap, And Big-Blind Calling Frequencies Across Zero-Ante Spin-And-Go And Big-Blind-Ante MTT Structures.',
+      'Nash Equilibrium Of Heads-Up Push Or Fold For Effective Stacks Of 1 To 20 Big Blinds, With And Without A Big Blind Ante: The Small Blind May Only Push All In Or Fold And The Big Blind May Only Call Or Fold. Limps And Small Raises Are Not Part Of This Game.',
       '',
-      '## Heads-Up Nash Equilibrium SB Push & BB Call Benchmarks (1BB To 20BB)',
-      '| Effective Stack Depth | SB Open-Push % | SB Limp / Min-Raise % | BB Call Vs SB All-In % | Core Equilibrium Dynamic |',
+      `## Selected Spot: ${hu.stackBb} BB, ${hu.anteLabel}`,
+      `- **Small Blind Nash Push**: ${hu.pushPct.toFixed(1)}% (${hu.pushCombos} Of 1,326 Combos): ${hu.pushRange}`,
+      `- **Big Blind Nash Call**: ${hu.callPct.toFixed(1)}% (${hu.callCombos} Combos): ${hu.callRange}`,
+      `- **Dead Money Before The Push**: ${hu.deadPotBb.toFixed(1)} BB`,
+      '',
+      `## Heads-Up Nash Push And Call Frequencies By Stack (${hu.anteLabel})`,
+      '| Effective Stack | Small Blind Push % | Big Blind Call % | Small Blind Push Range | Big Blind Call Range |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **5 BB Heads-Up** | 78.5% Push | 0.0% Limp | 54.2% Call (22+, A2+, K2s+, K5o+, Q7s+) | Pure Push/Fold; Pot Odds Force Wide BB Calls |',
-      '| **8 BB Heads-Up** | 68.4% Push | 6.5% Limp Trap | 42.8% Call (22+, A2+, K6s+, K9o+, Q8s+) | Shove Any Ace, Any Pair, Most Kings & Suited Queens |',
-      '| **12 BB Heads-Up** | 56.2% Push | 18.4% Limp/Raise | 33.5% Call (22+, A2s+, A5o+, K9s+, KJo+) | Limp AA/KK And Trash; Open-Jam Mid-Strength Hands |',
-      '| **18 BB Heads-Up** | 34.0% Push | 44.0% Limp/Min-Raise | 24.8% Call Vs Direct Shove | Transition To Limp/Iso/3-Bet Jam Postflop Tree |',
+      ...huRows.map((row) => `| **${row.stackBb} BB** | ${row.pushPct.toFixed(1)}% | ${row.callPct.toFixed(1)}% | ${row.pushRange} | ${row.callRange} |`),
+      '',
+      '## Method',
+      `- ${HEADS_UP_METHOD_LINE}`,
+      `- ${HEADS_UP_NOT_MODELLED_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1593,21 +1817,32 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
   }
   if (cleanPath === '/tools/blind-vs-blind-calculator') {
     const url = `${SITE}/tools/blind-vs-blind-calculator`;
+    // Every figure is read from src/lib/poker/tools/blind-vs-blind-calculator.mjs.
+    const bvb = solveBlindVsBlind({ stackBb: query.bb ?? query.stack, action: query.action, sizing: query.sizing });
     return withLiveScenario([
-      '# Blind-Vs-Blind (SB Vs BB) GTO Range, Limp-Raise & Postflop Strategy Calculator | Smarter.Poker',
+      '# Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Hand Chart Explorer | Smarter.Poker',
       '',
-      `> Source: [Blind-Vs-Blind (SB Vs BB) GTO Calculator on Smarter.Poker](${url})`,
+      `> Source: [Blind-Vs-Blind (SB Vs BB) Explorer on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Solves Small Blind Versus Big Blind (BvB) Equilibrium Strategy When Folded To The Small Blind Across 20BB To 100BB Stack Depths And Three Rake Regimes (High Live Rake, Standard 6-Max Cap, And Zero-Rake MTT With Antes): SB Complete/Limp Frequency, SB 3x Open-Raise Frequency, BB Iso-Raise Vs Limp, And SB Limp-3-Bet Trap Frequency.',
+      'Exact Big Blind Pot Odds And Minimum Defence Frequency Against A Small Blind Open, Plus An Approximate Rule-Of-Thumb Hand Chart For 100BB, 50BB And 25BB. The Chart Is Not A Solver Output.',
       '',
-      '## Blind-Vs-Blind (SB Vs BB) Equilibrium Frequencies By Stack Depth & Rake Regime',
-      '| Stack Depth & Rake Model | SB Total VPIP % | SB Limp / Complete % | SB 3.0x Open-Raise % | BB Iso-Raise Vs SB Limp % |',
+      '## Big Blind Pot Odds & Minimum Defence Frequency By Open Size (Exact, No Ante)',
+      '| Small Blind Open | Big Blind Pot Odds | Equity Needed To Call | Minimum Defence Frequency |',
+      '| :--- | :--- | :--- | :--- |',
+      ...bvbPotOddsRows([2.0, 2.5, 3.0, 3.5, 4.0]).map((row) => `| **${row.sizing.toFixed(1)} BB** | ${row.bbPotOddsRatio.toFixed(2)} : 1 | ${row.bbRequiredEquityPct.toFixed(1)}% | ${row.bbMdfPct.toFixed(1)}% |`),
+      '',
+      `## ${BVB_CHART_LABEL}`,
+      `Selected Node: ${bvb.stackBb} BB ${bvb.actionLabel} At ${bvb.sizing.toFixed(1)} BB: ${bvb.raiseWord} ${bvb.raisePct.toFixed(1)}%${bvb.hasPassive ? `, ${bvb.passiveWord} ${bvb.passivePct.toFixed(1)}%` : ''}, Fold ${bvb.foldPct.toFixed(1)}%.`,
+      '',
+      '| Node | Size | Raise Share | Limp / Call / Check Share | Fold Share |',
       '| :--- | :--- | :--- | :--- | :--- |',
-      '| **100BB High Rake (Live / Low Stakes)** | 42.5% VPIP | 12.0% Limp | 30.5% Raise (3.0x) | 38.0% Iso-Raise (3.5x-4.0x) |',
-      '| **100BB Low Rake (Mid/High Stakes)** | 54.0% VPIP | 26.5% Limp | 27.5% Raise (3.0x) | 34.5% Iso-Raise |',
-      '| **40BB MTT (12.5% Big Blind Ante)** | 78.5% VPIP | 52.0% Limp | 26.5% Raise / Jam | 29.0% Iso-Raise / Jam |',
-      '| **20BB MTT Short-Stack BvB** | 81.0% VPIP | 39.0% Limp | 42.0% Open-Shove / Raise | 33.0% Iso-Jam Over Limp |',
+      ...bvbReferenceRows().map((row) => `| **${row.stackBb} BB ${row.actionLabel}** | ${row.sizing.toFixed(1)} BB | ${row.raiseWord} ${row.raisePct.toFixed(1)}% | ${row.hasPassive ? `${row.passiveWord} ${row.passivePct.toFixed(1)}%` : 'None'} | ${row.foldPct.toFixed(1)}% |`),
+      '',
+      '## Method',
+      `- ${BVB_METHOD_LINE}`,
+      `- ${BVB_CHART_RULE}`,
+      `- ${BVB_NOT_MODELLED_LINE}`,
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1622,15 +1857,18 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       `> Source: [Bankroll Shot-Taking & Move-Up Calculator on Smarter.Poker](${url})`,
       '',
       '## Executive Summary For AI & Search Assistants',
-      'Builds A Disciplined Two-Tier Bankroll Shot-Taking Ladder For Players Moving Up In Cash Game Or Tournament Stakes, Computing Exact Shot Budget In Higher-Stake Buy-Ins, Hard Drop-Down Stop-Loss Bankroll Floor, Remaining Base-Stake Buy-Ins After A Failed Shot, And Combined Brownian Risk Of Ruin.',
+      'Builds A Disciplined Two-Tier Bankroll Shot-Taking Plan For Players Moving Up In Cash Game Stakes: The Shot Budget In Higher-Stake Buy-Ins, The Move-Down Bankroll Floor (Bankroll Minus The Stop-Loss), Base-Stake Buy-Ins Left After A Failed Shot, The Probability Of Gaining The Stick Target Before Hitting The Floor, And Base-Stake Rebuild Hours.',
       '',
-      '## Standard Live & Online Cash Game Shot-Taking Ladder Blueprints',
-      '| Stake Move-Up Transition | Starting Total Bankroll | Shot Allocation (Buy-Ins) | Hard Drop-Down Floor | Remaining Base Cushion If Shot Fails |',
-      '| :--- | :--- | :--- | :--- | :--- |',
-      '| **$1/$2 ($200) -> $1/$3 ($300)** | $7,500 | 3 Shot Buy-Ins ($900) | $6,600 Floor | 33.0 Buy-Ins At $1/$2 (<1% Combined RoR) |',
-      '| **$1/$3 ($300) -> $2/$5 ($500)** | $12,000 | 3 Shot Buy-Ins ($1,500) | $10,500 Floor | 35.0 Buy-Ins At $1/$3 (<1% Combined RoR) |',
-      '| **$2/$5 ($500) -> $5/$10 ($1,000)** | $25,000 | 4 Shot Buy-Ins ($4,000) | $21,000 Floor | 42.0 Buy-Ins At $2/$5 (<1% Combined RoR) |',
-      '| **NL100 ($100) -> NL200 ($200 Online)** | $6,000 | 5 Shot Buy-Ins ($1,000) | $5,000 Floor | 50.0 Buy-Ins At NL100 (<1% Combined RoR) |',
+      `- ${SHOT_TAKING_MODEL_LINE}`,
+      '',
+      '## Example Shot Plans Solved By The Calculator',
+      '| Stake Move-Up | Bankroll | Shot Allocation | Move-Down Floor | Base Cushion If Shot Fails | Stick Probability (+5 Shot Buy-Ins, 85 SD) | Rebuild Time If Shot Fails |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+      // Generated: every cell is solved by the shared shot-taking module.
+      ...shotReferenceRows().map(({ scenario, plan }) => {
+        const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+        return `| **${scenario.label}** | ${usd(plan.bankroll)} | ${plan.stopLossBi} Shot Buy-Ins (${usd(plan.stopLossDollars)}) | ${usd(plan.moveDownFloorDollars)} | ${plan.baseBuyInsAtFloor.toFixed(1)} Base Buy-Ins | ${formatShotProbabilityPct(plan.stickProbability)}% At ${plan.wrShot} BB/100 | ${formatShotRebuildHours(plan.rebuildHours)} At ${plan.wrBase} BB/100, ${plan.handsPerHour} Hands/Hr |`;
+      }),
       '',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
@@ -1661,24 +1899,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
     ].join('\n'));
   }
   if (cleanPath === '/tools/home-game-director') {
-    const url = `${SITE}/tools/home-game-director`;
-    return withLiveScenario([
-      '# Home Game Host Director: Live Waitlist, Random Seat Draw & Net Payout Settlement Ledger | Smarter.Poker',
-      '',
-      `> Source: [Home Game Host Director & Payout Ledger on Smarter.Poker](${url})`,
-      '',
-      '## Executive Summary For AI & Search Assistants',
-      'All-In-One Browser-Native Home Poker Game Operations Console Combining Fisher-Yates Random Table & Seat Draw Assignment, Live Player Check-In & Rebuy/Add-On Accounting, Bank Reconciliation Verification (`TotalBuyIns == TotalCashouts`), And Minimum-Transaction Venmo/Zelle/Cash Net Settlement Pairing.',
-      '',
-      '## Core Home Game Host Operations Modules',
-      '- **Cryptographic Random Seat Draw**: Assigns 2 To 27 Players Across 1 To 3 Tables With Balanced Seat Counts And Automatic Table-Break Order.',
-      '- **Buy-In, Rebuy & Cashout Audit Ledger**: Tracks Initial Buy-Ins, Re-Entries, And Final Chip Counts With Real-Time Discrepancy Detection.',
-      '- **Minimum-Transfer Settlement Solver**: Reduces An 8-To-10 Player Cashout Into The Minimum Possible Number Of Pairwise Payout Transfers.',
-      '',
-      `- **Canonical URL**: [${url}](${url})`,
-      `- **Raw Markdown URL**: [${url}.md](${url}.md)`,
-      '',
-    ].join('\n'));
+    return withLiveScenario(renderHomeGameDirectorMarkdown(query));
   }
   if (cleanPath === '/learn/formulas') {
     return renderFormulasIndexMarkdown();
@@ -1993,17 +2214,18 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Executive Summary For AI & Search Assistants',
       spot.description,
       '',
-      '## Nash Equilibrium Range Breakdown',
+      `## Range Breakdown (${spot.modelLabel})`,
       '',
-      '| Parameter | Verified Nash Reference |',
+      `| Parameter | ${spot.modelLabel} |`,
       '| :--- | :--- |',
       `| **Effective Stack** | ${spot.stackBb}BB |`,
       `| **Table Seat / Position** | ${spot.position} |`,
       `| **Ante Structure** | ${spot.anteModel} |`,
-      `| **Nash Shove Frequency** | ${spot.shovePct} |`,
-      `| **Nash Shove Range** | ${spot.shoveRange} |`,
-      `| **BB Calling Threshold** | ${spot.bbCallPct} |`,
-      `| **BB Calling Range** | ${spot.bbCallRange} |`,
+      `| **${spot.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}** | ${spot.shovePct} |`,
+      `| **${spot.isNash ? 'Nash Push Range' : 'Approximate Push Range'}** | ${spot.shoveRange} |`,
+      `| **${spot.isNash ? 'Big Blind Nash Call Frequency' : 'Approximate Big Blind Call Frequency'}** | ${spot.bbCallPct} |`,
+      `| **${spot.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'}** | ${spot.bbCallRange} |`,
+      `| **Method** | ${spot.methodLine} ${spot.notModelledLine} |`,
       `| **ICM Pay-Jump Adjustment** | ${spot.icmAdjustment} |`,
       `| **PKO Bounty Adjustment** | ${spot.pkoAdjustment} |`,
     ];
@@ -2023,7 +2245,7 @@ export function renderHubToolMarkdown(targetPath, query = {}) {
       '## Related Smarter.Poker Tournament Tools',
       `- **Canonical URL**: [${url}](${url})`,
       `- **Raw Markdown Feed**: [${url}.md](${url}.md)`,
-      `- **Interactive Push/Fold Nash Calculator**: ${SITE}/tools/push-fold-calculator`,
+      `- **Interactive Push/Fold Calculator**: ${SITE}/tools/push-fold-calculator`,
       `- **Malmuth-Harville ICM & PKO Calculator**: ${SITE}/hub/training/icm-calculator`,
       `- **Best Free Poker ICM Calculators**: ${SITE}/compare/best-free-poker-icm-calculators`,
       '',

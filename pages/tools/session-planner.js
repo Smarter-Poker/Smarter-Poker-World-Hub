@@ -24,52 +24,32 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSessionPlannerMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import {
+  SESSION_STAKES,
+  SESSION_DEFAULTS,
+  SESSION_STOP_LOSS_RULE,
+  SESSION_BANKROLL_RULE,
+  SESSION_METHOD_LINE,
+  sessionNum,
+  sessionPlan,
+  sessionBenchmarkRows,
+} from '../../src/lib/poker/tools/session-planner.mjs';
 
-const STAKES = [
-  { id: '1/2', label: '$1/$2 Live NLH', bb: 2 },
-  { id: '1/3', label: '$1/$3 Live NLH', bb: 3 },
-  { id: '2/5', label: '$2/$5 Live NLH', bb: 5 },
-  { id: '5/10', label: '$5/$10 Live NLH', bb: 10 },
-  { id: '10/25', label: '$10/$25 Live NLH', bb: 25 },
-];
+const STAKES = SESSION_STAKES;
 
-const SESSION_BENCHMARK_TABLE = [
-  {
-    stake: '$1/$2 Live NLH ($200 Buy-In)',
-    targetWinrate: '10.0 BB/Hr ($20.00/Hr)',
-    stopLoss: '2.5 Buy-Ins ($500)',
-    bankrollRange: '$4,000 To $7,000 (20-35 Buy-Ins)',
-    annualNetAt1150Hrs: '$21,500 / Year',
-  },
-  {
-    stake: '$1/$3 Live NLH ($300 Buy-In)',
-    targetWinrate: '9.5 BB/Hr ($28.50/Hr)',
-    stopLoss: '2.5 Buy-Ins ($750)',
-    bankrollRange: '$6,000 To $10,500 (20-35 Buy-Ins)',
-    annualNetAt1150Hrs: '$31,200 / Year',
-  },
-  {
-    stake: '$2/$5 Live NLH ($500 Buy-In)',
-    targetWinrate: '9.0 BB/Hr ($45.00/Hr)',
-    stopLoss: '3.0 Buy-Ins ($1,500)',
-    bankrollRange: '$10,000 To $17,500 (20-35 Buy-Ins)',
-    annualNetAt1150Hrs: '$50,600 / Year',
-  },
-  {
-    stake: '$5/$10 Live NLH ($1,000 Buy-In)',
-    targetWinrate: '7.5 BB/Hr ($75.00/Hr)',
-    stopLoss: '3.0 Buy-Ins ($3,000)',
-    bankrollRange: '$20,000 To $35,000 (20-35 Buy-Ins)',
-    annualNetAt1150Hrs: '$85,100 / Year',
-  },
-  {
-    stake: '$10/$25 Live NLH ($2,500 Buy-In)',
-    targetWinrate: '6.0 BB/Hr ($150.00/Hr)',
-    stopLoss: '3.0 Buy-Ins ($7,500)',
-    bankrollRange: '$50,000 To $87,500 (20-35 Buy-Ins)',
-    annualNetAt1150Hrs: '$171,000 / Year',
-  },
-];
+const usd = (n, digits = 0) =>
+  Number(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+// Generated from the planner module at each stake's benchmark win rate (an
+// input convention) with every other input at its default. Nothing is typed in.
+const SESSION_BENCHMARK_TABLE = sessionBenchmarkRows().map(({ label, benchmarkWrBbHr, plan }) => ({
+  stake: `${label} ($${usd(plan.buyInDollars)} Buy-In)`,
+  targetWinrate: `${benchmarkWrBbHr.toFixed(1)} BB/Hr ($${usd(plan.grossHourly, 2)}/Hr Gross)`,
+  stopLoss: `${plan.stopLossBuyIns.toFixed(1)} Buy-Ins ($${usd(plan.stopLossDollars)})`,
+  bankrollRange: `$${usd(plan.minBankroll)} To $${usd(plan.proBankroll)} (${SESSION_BANKROLL_RULE.minBuyIns}-${SESSION_BANKROLL_RULE.proBuyIns} Buy-Ins)`,
+  annualNet: `$${usd(Math.round(plan.annualNet))} / Year ($${usd(plan.netHourly, 2)}/Hr Net)`,
+}));
+const BENCHMARK_ANNUAL_HOURS = SESSION_DEFAULTS.hrs * SESSION_DEFAULTS.sess * SESSION_DEFAULTS.weeks;
 
 const SESSION_PLANNER_FAQS = [
   {
@@ -85,19 +65,19 @@ const SESSION_PLANNER_FAQS = [
   {
     question: 'How Many Buy-Ins Do You Need For Live Cash Game Bankroll Management?',
     answer:
-      'Because Live Full-Ring Cash Games Carry Lower Standard Deviation (~70 BB/100) And Higher Winrates Than Online 6-Max, A Winning Live Player Needs 20 Buy-Ins For Aggressive Shot-Taking (<5% Risk Of Ruin) To 35 Buy-Ins For Full-Time Professional Security (<1% Risk Of Ruin).',
+      'A Common Rule Of Thumb For A Winning Live Player Is 20 Buy-Ins For Aggressive Shot-Taking And 35 Buy-Ins For Full-Time Play. That Range Is A Convention, Not A Computed Risk Of Ruin: The Bankroll And Risk Of Ruin Calculator Works The Exact Figure From Your Own Win Rate And Standard Deviation.',
   },
 ];
 
 export default function SessionPlannerPage({
-  initialStake = '2/5',
-  initialBuyInBb = 100,
-  initialWinRateBbHr = 9,
-  initialHoursPerSession = 6,
-  initialSessionsPerWeek = 4,
-  initialWeeksPerYear = 48,
-  initialCompRate = 2,
-  initialExpensesPerSession = 18,
+  initialStake = SESSION_DEFAULTS.stake,
+  initialBuyInBb = SESSION_DEFAULTS.buyInBb,
+  initialWinRateBbHr = SESSION_DEFAULTS.wrBbHr,
+  initialHoursPerSession = SESSION_DEFAULTS.hrs,
+  initialSessionsPerWeek = SESSION_DEFAULTS.sess,
+  initialWeeksPerYear = SESSION_DEFAULTS.weeks,
+  initialCompRate = SESSION_DEFAULTS.comp,
+  initialExpensesPerSession = SESSION_DEFAULTS.exp,
 }) {
   const router = useRouter();
   const [stake, setStake] = useState(initialStake);
@@ -125,73 +105,65 @@ export default function SessionPlannerPage({
     if (!router.isReady) return;
     const q = router.query;
     if (q.stake && STAKES.some((s) => s.id === q.stake)) setStake(String(q.stake));
-    if (q.buyin !== undefined) setBuyInBb(Math.max(40, Math.min(300, Number(q.buyin) || 100)));
-    if (q.wr !== undefined) setWinRateBbHr(Math.max(1, Math.min(30, Number(q.wr) || 9)));
-    if (q.hrs !== undefined) setHoursPerSession(Math.max(1, Math.min(16, Number(q.hrs) || 6)));
-    if (q.sess !== undefined) setSessionsPerWeek(Math.max(1, Math.min(7, Number(q.sess) || 4)));
-    if (q.weeks !== undefined) setWeeksPerYear(Math.max(1, Math.min(52, Number(q.weeks) || 48)));
-    if (q.comp !== undefined) setCompRate(Math.max(0, Math.min(20, Number(q.comp) || 2)));
-    if (q.exp !== undefined) setExpensesPerSession(Math.max(0, Math.min(500, Number(q.exp) || 18)));
+    // sessionNum keeps a legitimate 0 (a comp rate or expense of 0 is a real input).
+    if (q.buyin !== undefined) setBuyInBb(sessionNum(q.buyin, SESSION_DEFAULTS.buyInBb, 40, 300));
+    if (q.wr !== undefined) setWinRateBbHr(sessionNum(q.wr, SESSION_DEFAULTS.wrBbHr, -50, 100));
+    if (q.hrs !== undefined) setHoursPerSession(sessionNum(q.hrs, SESSION_DEFAULTS.hrs, 1, 24));
+    if (q.sess !== undefined) setSessionsPerWeek(sessionNum(q.sess, SESSION_DEFAULTS.sess, 1, 7));
+    if (q.weeks !== undefined) setWeeksPerYear(sessionNum(q.weeks, SESSION_DEFAULTS.weeks, 1, 52));
+    if (q.comp !== undefined) setCompRate(sessionNum(q.comp, SESSION_DEFAULTS.comp, 0, 1000));
+    if (q.exp !== undefined) setExpensesPerSession(sessionNum(q.exp, SESSION_DEFAULTS.exp, 0, 100000));
   }, [router.isReady, router.query]);
 
   useSolvedSpotUrlSync({
     stake,
+    buyin: buyInBb,
     wr: winRateBbHr,
     hrs: hoursPerSession,
     sess: sessionsPerWeek,
+    weeks: weeksPerYear,
     comp: compRate,
     exp: expensesPerSession,
   });
 
   const metrics = useMemo(() => {
     const stakeObj = STAKES.find((s) => s.id === stake) || STAKES[2];
-    const bbDollars = stakeObj.bb;
-    const safeBuyInBb = Math.max(40, Math.min(300, Number(buyInBb) || 100));
-    const buyInDollars = safeBuyInBb * bbDollars;
-    const safeWrBbHr = Math.max(0.5, Number(winRateBbHr) || 9);
-    const grossHourly = safeWrBbHr * bbDollars;
-    const safeHrs = Math.max(1, Math.min(16, Number(hoursPerSession) || 6));
-    const safeSess = Math.max(1, Math.min(7, Number(sessionsPerWeek) || 4));
-    const safeWeeks = Math.max(1, Math.min(52, Number(weeksPerYear) || 48));
-    const safeComp = Math.max(0, Number(compRate) || 2);
-    const safeExp = Math.max(0, Number(expensesPerSession) || 18);
-
-    const hourlyExpenseDrag = safeExp / safeHrs;
-    const netHourly = grossHourly + safeComp - hourlyExpenseDrag;
-    const annualHours = safeHrs * safeSess * safeWeeks;
-    const monthlyHours = Math.round(annualHours / 12);
-    const monthlyNet = Math.round(netHourly * (annualHours / 12));
-    const annualNet = Math.round(netHourly * annualHours);
-
-    const stopLossBuyIns = safeBuyInBb >= 150 ? 2.5 : 3.0;
-    const stopLossDollars = Math.round(stopLossBuyIns * buyInDollars);
-
-    const minBankroll = 20 * buyInDollars;
-    const proBankroll = 35 * buyInDollars;
-    const breakCount = Math.max(1, Math.floor(safeHrs / 2));
+    // All arithmetic lives in src/lib/poker/tools/session-planner.mjs.
+    const plan = sessionPlan({
+      stake: stakeObj.id,
+      bb: stakeObj.bb,
+      buyInBb,
+      wrBbHr: winRateBbHr,
+      hrs: hoursPerSession,
+      sess: sessionsPerWeek,
+      weeks: weeksPerYear,
+      comp: compRate,
+      exp: expensesPerSession,
+    });
 
     return {
       stakeObj,
-      bbDollars,
-      safeBuyInBb,
-      buyInDollars,
-      safeWrBbHr,
-      grossHourly: grossHourly.toFixed(2),
-      netHourly: netHourly.toFixed(2),
-      safeHrs,
-      safeSess,
-      safeWeeks,
-      safeComp: safeComp.toFixed(2),
-      safeExp,
-      monthlyHours,
-      annualHours,
-      monthlyNet,
-      annualNet,
-      stopLossBuyIns,
-      stopLossDollars,
-      minBankroll,
-      proBankroll,
-      breakCount,
+      bbDollars: plan.bb,
+      safeBuyInBb: plan.buyInBb,
+      buyInDollars: plan.buyInDollars,
+      safeWrBbHr: plan.wrBbHr,
+      grossHourly: plan.grossHourly.toFixed(2),
+      netHourly: plan.netHourly.toFixed(2),
+      safeHrs: plan.hrs,
+      safeSess: plan.sess,
+      safeWeeks: plan.weeks,
+      safeComp: plan.comp.toFixed(2),
+      safeExp: plan.exp,
+      expensePerHour: plan.expensePerHour.toFixed(2),
+      monthlyHours: Math.round(plan.monthlyHours),
+      annualHours: plan.annualHours,
+      monthlyNet: Math.round(plan.monthlyNet),
+      annualNet: Math.round(plan.annualNet),
+      stopLossBuyIns: plan.stopLossBuyIns,
+      stopLossDollars: Math.round(plan.stopLossDollars),
+      minBankroll: plan.minBankroll,
+      proBankroll: plan.proBankroll,
+      breakCount: plan.breakCount,
     };
   }, [stake, buyInBb, winRateBbHr, hoursPerSession, sessionsPerWeek, weeksPerYear, compRate, expensesPerSession]);
 
@@ -289,7 +261,7 @@ export default function SessionPlannerPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>, Protected By A Strict <strong>2.5 To 3.0 Buy-In Session Stop-Loss</strong> And A Dedicated Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> To Keep Risk Of Ruin Under 5%.
+              <strong>Direct Answer:</strong> True Live Cash Game Profitability Equals <strong>Gross Hourly Winrate + Casino Comps Minus Session Expenses And Tips</strong>. A Session Stop-Loss Of <strong>2.5 To 3.0 Buy-Ins</strong> And A Bankroll Of <strong>20 To 35 Full Buy-Ins</strong> Are Common Rules Of Thumb, Not Computed Guarantees.
             </p>
             <CalculatorShareAndPresets
               toolTitle="Live Cash Game Session And Hourly Planner"
@@ -323,7 +295,7 @@ export default function SessionPlannerPage({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
             <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive Session Hourly EV, Stop-Loss &amp; Bankroll Solver
+              Interactive Session Net Hourly, Stop-Loss &amp; Bankroll Planner
             </h2>
             <button
               type="button"
@@ -416,7 +388,7 @@ export default function SessionPlannerPage({
                 ${metrics.netHourly}/Hr Net
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Gross: ${metrics.grossHourly}/Hr + ${metrics.safeComp}/Hr Comps
+                Gross ${metrics.grossHourly}/Hr + ${metrics.safeComp}/Hr Comps - ${metrics.expensePerHour}/Hr Expenses
               </div>
             </div>
 
@@ -434,7 +406,7 @@ export default function SessionPlannerPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Recommended Stop-Loss Limit
+                Stop-Loss Limit (Rule Of Thumb)
               </div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
                 -${metrics.stopLossDollars.toLocaleString('en-US')}
@@ -446,13 +418,13 @@ export default function SessionPlannerPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Required Bankroll (20-35 Buy-Ins)
+                Bankroll Range (Rule Of Thumb, 20-35 Buy-Ins)
               </div>
               <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
                 ${metrics.minBankroll.toLocaleString('en-US')} - ${metrics.proBankroll.toLocaleString('en-US')}
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                &lt; 5% Risk Of Ruin Threshold
+                20 Buy-Ins For Shot-Taking, 35 For Full-Time Play
               </div>
             </div>
           </div>
@@ -465,6 +437,9 @@ export default function SessionPlannerPage({
               For Your {metrics.safeHrs}-Hour Session Plan, Schedule <strong>{metrics.breakCount} Mandatory 10-Minute Table Walk &amp; Hydration Breaks</strong> (Every 120 Minutes On The Button Pass) And Quit Immediately If Your Stack Drops Below The <strong>-${metrics.stopLossDollars.toLocaleString('en-US')} A-Game Stop-Loss</strong>.
             </div>
           </div>
+          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+            {SESSION_METHOD_LINE} {SESSION_STOP_LOSS_RULE.text}. {SESSION_BANKROLL_RULE.text}.
+          </p>
         </section>
 
         {!isEmbed && (
@@ -495,15 +470,15 @@ export default function SessionPlannerPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Standard Live Cash Game Winrates, Stop-Loss Limits, Required Bankroll Cushion, And Annual Net Income At 1,150 Hours/Year
+                Benchmark Win Rates (Inputs), With Stop-Loss, Bankroll Range And Annual Net Computed By This Planner At {BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hours/Year ({SESSION_DEFAULTS.hrs} Hrs × {SESSION_DEFAULTS.sess} Sessions × {SESSION_DEFAULTS.weeks} Weeks, ${SESSION_DEFAULTS.comp}/Hr Comps, ${SESSION_DEFAULTS.exp}/Session Expenses, {SESSION_DEFAULTS.buyInBb} BB Buy-In)
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Live Cash Stake</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Target Crusher Winrate</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Session Stop-Loss</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Bankroll</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Annual Net EV (1,150 Hrs)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Benchmark Win Rate (Input)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Stop-Loss (Rule Of Thumb)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Bankroll Range (Rule Of Thumb)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Annual Net ({BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hrs)</th>
                 </tr>
               </thead>
               <tbody>
@@ -513,7 +488,7 @@ export default function SessionPlannerPage({
                     <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.targetWinrate}</td>
                     <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.stopLoss}</td>
                     <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.bankrollRange}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.annualNetAt1150Hrs}</td>
+                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.annualNet}</td>
                   </tr>
                 ))}
               </tbody>
@@ -591,13 +566,15 @@ export async function getServerSideProps({ req, res, query }) {
     req?.url?.includes('format=md')
   ) {
     const md = renderSessionPlannerMarkdown({
+      // The page's own URL keys; `wr` is BB per hour, exactly as the page reads it.
       stake: query?.stake,
-      winRateHr: query?.wr,
-      hoursPerSession: query?.hrs,
-      sessionsPerWeek: query?.sess,
-      weeksPerYear: query?.weeks,
-      compRate: query?.comp,
-      expenses: query?.exp,
+      buyin: query?.buyin,
+      wr: query?.wr,
+      hrs: query?.hrs,
+      sess: query?.sess,
+      weeks: query?.weeks,
+      comp: query?.comp,
+      exp: query?.exp,
     });
     if (md) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
