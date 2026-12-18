@@ -9,7 +9,7 @@
  * empty-category check. Slower runs were cancelled and raised
  * TriviaQuestionHealthCheckFailed (operational_alert_events 455959, 456085, 458175).
  *
- * 20261218050859 moves every pool read into the one materialized pool pass and derives
+ * 20261218182257 moves every pool read into the one materialized pool pass and derives
  * the 512 capacity from the 256 one (2,518 ms measured, identical metrics). This test
  * fails if that migration is missing or weakened, and fails if any later migration
  * redefines the function with the view read more than once again.
@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const files = readdirSync(dir).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort();
 const read = (f) => readFileSync(new URL(f, dir), 'utf8');
-const FIX = '20261218050859_trivia_health_reads_the_eligible_pool_once.sql';
+const FIX = '20261218182257_trivia_health_reads_the_eligible_pool_once.sql';
 const VIEW = 'trivia_eligible_question_pool_v1';
 const count = (s, needle) => s.split(needle).length - 1;
 

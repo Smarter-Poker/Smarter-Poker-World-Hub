@@ -1999,6 +1999,12 @@
       "sha256": "a0f6d831333e4aa30f63ed51048bb7a89a6fd73b18da92c8dfa95fe05eb8af53",
       "installedVersion": "20261218164159",
       "installedName": "trivia_economy_audit_proves_uniqueness_by_index"
+    },
+    {
+      "path": "supabase/migrations/20261218182257_trivia_health_reads_the_eligible_pool_once.sql",
+      "sha256": "5f5d00de9dc44e55bc201dd2f7b7d9e6cfbffc5bc102fe6733e918780cfe44e0",
+      "installedVersion": "20261218182257",
+      "installedName": "trivia_health_reads_the_eligible_pool_once"
     }
   ]
 }

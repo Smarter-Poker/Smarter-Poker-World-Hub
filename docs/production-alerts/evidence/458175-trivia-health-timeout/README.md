@@ -29,7 +29,7 @@ view (six more reads).
 
 ## Probe of the fix (rolled back)
 
-The exact replacements of `20261218050859` were applied to the live definition, the
+The exact replacements of `20261218182257` (installed 2026-12-18 12:22 Central) were applied to the live definition, the
 result installed as `pg_temp.trivia_health_probe`, both called with `p_record => false`
 in the same transaction, which then ended in RAISE EXCEPTION (nothing committed):
 
