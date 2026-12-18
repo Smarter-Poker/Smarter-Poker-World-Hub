@@ -4,6 +4,7 @@
  * Features: Posts, Events, Members, Game Schedule
  * UI: SmarterPoker color scheme, no emojis, Inter font
  */
+import { gameClock } from '../../src/lib/home-games/playerSchedule.mjs';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -105,7 +106,7 @@ async function sharePublicHomeGame({ title, text, url }) {
 }
 
 function UpcomingGameCard({ game }) {
-  const gameDate = new Date(game.scheduled_date);
+  const gameDate = gameClock(game);
   // Dan-fix/tournament-buildout: tournaments use max_players as their entries
   // cap (which may be null = unlimited). For cash games, an undefined
   // max_players is still rendered as 0 spots; preserved that behavior here.

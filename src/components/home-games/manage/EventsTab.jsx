@@ -1,6 +1,7 @@
 import { Calendar, Clock, DollarSign, Trash2, Users } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { getAccessToken } from '../../../lib/authUtils';
+import { gameClock } from '../../../lib/home-games/playerSchedule.mjs';
 import { startDirectMessage } from './requests';
 import { tabChunk } from './tabChunk';
 
@@ -113,13 +114,13 @@ export default function EventsTab({
         </div>
       ) : (
         cashEvents.map((event) => {
-        const eventDate = new Date(event.scheduled_date);
+        const eventDate = gameClock(event);
         return (
           <div
             key={event.id}
             className="cmd-panel p-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-white">
                   {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}

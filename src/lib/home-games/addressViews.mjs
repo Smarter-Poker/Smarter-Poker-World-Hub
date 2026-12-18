@@ -23,8 +23,11 @@ export async function readAddressViews(db, { game, group }) {
   if (!Array.isArray(log.data)) throw new Error('Unreadable Address Log');
   const viewers = [...new Set(log.data.map((r) => r.viewer))];
   if (!viewers.length) return [];
-  const members = group
-    ? await db.from('commander_home_members').select('user_id').eq('group_id', group).eq('status', 'approved').in('user_id', viewers)
-    : { error: true };
-  return summarizeAddressViews(log.data, members.error ? null : new Set(members.data.map((m) => m.user_id)));
+  let approved = group ? new Set() : null;
+  for (let i = 0; approved && i < viewers.length; i += 100) {
+    const { data, error } = await db.from('commander_home_members').select('user_id').eq('group_id', group).eq('status', 'approved').in('user_id', viewers.slice(i, i + 100));
+    if (error) approved = null; // unknown: mark nobody
+    else data.forEach((m) => approved.add(m.user_id));
+  }
+  return summarizeAddressViews(log.data, approved);
 }
