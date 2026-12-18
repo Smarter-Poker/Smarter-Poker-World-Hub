@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formats, seriesTerms } from '../../../lib/trivia/pvpRunback.mjs';
+import { formats, runbackPendingPollMs, seriesTerms } from '../../../lib/trivia/pvpRunback.mjs';
 
 const refusals = {
     match_not_found:'Match Unavailable.',
@@ -52,9 +52,11 @@ export default function PvpRunback({source, request, quote, refreshQuote, resume
     useEffect(()=>{
         if (!pending || !loaded || !info?.expiresAt) return undefined;
         const expiry=Date.parse(info.expiresAt)-Date.now();
-        // Recovery if the public invalidation is missed. Only the server
-        // decides whether a wager exists or an invitation has expired.
-        const timer=window.setTimeout(read,Math.min(15000,Math.max(5000,expiry+250)));
+        // Recovery if the public invalidation is missed, and the read that
+        // lets an opponent's answer land promptly whoever the opponent is
+        // (ledger 193). Only the server decides whether a wager exists or an
+        // invitation has expired.
+        const timer=window.setTimeout(read,runbackPendingPollMs(expiry));
         return ()=>window.clearTimeout(timer);
     },[pending,loaded,info,read]);
     const terms=seriesTerms(info,source,quote,selection);

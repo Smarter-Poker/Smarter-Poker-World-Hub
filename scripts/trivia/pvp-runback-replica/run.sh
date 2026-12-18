@@ -78,6 +78,13 @@ for f in $friend_horse; do
     sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
 done
 "${db[@]}" -f "$suite/friend-horse.sql"
+# A horse answers a rematch the way a person does (ledger 193): the table, then
+# the runback edit on the repository's body, then the qualification.
+runback_horse="${PVP_RUNBACK_HORSE_MIGRATION-$(ls supabase/migrations/*_trivia_pvp_runback_horse_answers.sql supabase/migrations/*_trivia_pvp_runback_horse_answers_like_a_person.sql)}"
+for f in $runback_horse; do
+    sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
+done
+"${db[@]}" -f "$suite/runback-horse.sql"
 # Two real connections accept the same invite at once. Both receive the
 # same bound match, exactly two distinct holds and zero open public tickets.
 clients=()
