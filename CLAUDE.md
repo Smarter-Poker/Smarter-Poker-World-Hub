@@ -415,6 +415,33 @@ accounts with a Commander login. Pinned by
 `__tests__/owner-only-hub-cards.test.mjs` and
 `__tests__/world-hub-cards-are-never-hidden.law.test.mjs`.
 
+## 10.46 VIP ACCESS IS NOT A VIP SIGNUP (Dan, 2026-12-17, BINDING)
+
+Dan, verbatim: "make sure if they have never signed up for the $1 vip it is
+never hidden." A member on a free VIP month (phone verification, a promotional
+grant) may still take the $1 first month (500 Diamonds and 25 chips). It adds
+no VIP time: their VIP end is the later of the two terms and the $20 renewal
+falls one month after the signup. Before paying they are told the next month
+is $20 and that every $20 charge includes 20 promo chips, 500 Diamonds and a
+month of VIP (`VIP_SIGNUP_PROMO_COPY.renewalDisclosure`).
+
+Never decide a $1 offer, a sign-up row or a "you are already a member" banner
+from `isVip` / `is_vip`. Read the server's first-month answer
+(`resolveVipIntroOffer`, through `/api/store/vip-membership-status`), which
+asks exactly what Card checkout asks, including the running-term rule
+(`readVipRunningTermBlocksCard`, the twin of the claim/admit check in migration
+20261127074620). A free month never blocks; a term paid with Diamonds or a gift,
+or Lifetime, does, and those members are not shown the $1 button.
+
+Why it broke: the World Hub and Club Arena menu rows used "not VIP", the store
+showed "You Are Already A VIP Member" to every VIP, and the status route called
+every non-card term a Diamond pass, so Manage and Settings told free-month
+members their VIP was paid with Diamonds. Player Capalot reported it. Pinned by
+`__tests__/sign-up-for-vip-is-the-top-menu-setting.law.test.mjs`,
+`__tests__/vip-free-month-is-not-a-diamond-pass.law.test.mjs`,
+`__tests__/vip-first-month-hardening.test.mjs` and `vip-purchase-wiring.test.mjs`;
+Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
+
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
 Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:
