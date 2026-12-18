@@ -398,6 +398,7 @@ _legacy_sql/
 /scripts/transcode-worker/
 
 !/__tests__/marketplace-whole-dollar-prices.test.mjs
+!/__tests__/a-paid-vip-reward-is-never-silently-unpaid.law.test.mjs
 !/__tests__/vip-first-month-one-dollar.test.mjs
 !/__tests__/vip-intro-knowledge.test.mjs
 !/__tests__/vip-complimentary-term-does-not-block-card.test.mjs
