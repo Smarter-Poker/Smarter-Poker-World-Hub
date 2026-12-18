@@ -157,10 +157,10 @@ test('no news renderer keeps a cardplayer-only special case', () => {
 test('the helper proxies a publisher and leaves an allowed host alone', async () => {
     const { newsImageUrl } = await import('../src/lib/security/imageHosts.js');
     assert.equal(newsImageUrl('https://pnimg.net/w/a.png'),
-        '/api/proxy?url=' + encodeURIComponent('https://pnimg.net/w/a.png'),
+        '/api/news/image?u=' + encodeURIComponent('https://pnimg.net/w/a.png') + '&w=640',
         'a publisher CDN is fetched by us, not by the browser');
     assert.equal(newsImageUrl('//pokerfuse.com/a.png'),
-        '/api/proxy?url=' + encodeURIComponent('https://pokerfuse.com/a.png'),
+        '/api/news/image?u=' + encodeURIComponent('https://pokerfuse.com/a.png') + '&w=640',
         'protocol-relative is a remote host, not same-origin');
     assert.equal(newsImageUrl('/images/news/fallback.png'), '/images/news/fallback.png',
         'our own paths cost no proxy hop');

@@ -348,7 +348,7 @@ test('mounted shared previews hydrate, order copy before media, and activate the
     let tree = nodes();
     const img = tree.find((node) => node.type === 'img');
     assert.ok(img, 'hydrated publisher image reaches the mounted component');
-    assert.equal(img.props.src, '/api/proxy?url=https%3A%2F%2Fupswingpoker.com%2Fuploads%2Factual-story.jpg');
+    assert.equal(img.props.src, '/api/news/image?u=https%3A%2F%2Fupswingpoker.com%2Fuploads%2Factual-story.jpg&w=640');
     for (const copy of ['Ace & King', 'The author description stays above its image.']) {
       const index = tree.findIndex((node) => node.value === copy);
       assert.ok(index >= 0 && index < tree.indexOf(img), `${copy} precedes image`);
@@ -411,7 +411,7 @@ test('mounted shared previews hydrate, order copy before media, and activate the
       fallback: 'https://img.youtube.com/vi/DbqylStwTaY/hqdefault.jpg', caption: 'Real Reel' };
     renderer.flushSync(() => renderer.updateContainer(React.createElement(Thumbnail, thumbnailProps), root, null, null));
     let cover = nodes().find((node) => node.type === 'img');
-    assert.equal(cover.props.src, '/api/proxy?url=https%3A%2F%2Fpublisher.example%2Fexpired.jpg');
+    assert.equal(cover.props.src, '/api/news/image?u=https%3A%2F%2Fpublisher.example%2Fexpired.jpg&w=640');
     await cover.props.onLoad({ currentTarget: { src: cover.props.src, naturalWidth: 120, naturalHeight: 90 } });
     cover = nodes().find((node) => node.type === 'img');
     assert.equal(cover.props.src, thumbnailProps.fallback, 'failed persisted cover reaches actual YouTube artwork');
