@@ -924,9 +924,10 @@ export default function DiamondStorePage({
   const vipIntro = useVipIntroOffer(committedStoreAccountId);
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
      itself in `entry`; it is kept for this tab so the completed checkout can
-     be tied back to it in the first-party funnel. A VIP term still running
-     (a phone free month, a diamond pass) means Card checkout opens only when
-     it ends: say so on the page instead of letting the button be refused. */
+     be tied back to it in the first-party funnel. A paid VIP term still
+     running (Diamonds, a gift; never a free month, which checkout admits)
+     means Card checkout opens only when it ends: say so on the page instead
+     of letting the button be refused. */
   const vipEntryFromUrl = readVipSignupEntry(router?.query?.entry);
   useEffect(() => {
     if (!vipEntryFromUrl) return;
@@ -934,21 +935,6 @@ export default function DiamondStorePage({
   }, [vipEntryFromUrl]);
   const vipTermRunningUntil =
     vipIntro.checkoutOpensAt && Date.parse(vipIntro.checkoutOpensAt) > Date.now() ? vipIntro.checkoutOpensAt : null;
-  const vipAutoStartRef = useRef(false);
-  const vipAutoStartReadyRef = useRef({ allowed: false, run: null });
-  /* `start=checkout` comes only from the Sign Up For VIP row, for an account
-     the server said is owed the $1 month. Started once, and only after THIS
-     page has confirmed the same answer; otherwise the page simply shows. */
-  useEffect(() => {
-    if (vipAutoStartRef.current) return;
-    const requested = (Array.isArray(router?.query?.start) ? router.query.start[0] : router?.query?.start) === 'checkout';
-    if (!requested || !committedStoreAccountId || !vipIntro.loaded) return;
-    vipAutoStartRef.current = true;
-    const { start: _start, ...rest } = router.query;
-    router.replace({ pathname: router.pathname, query: rest }, undefined, { shallow: true, scroll: false });
-    const ready = vipAutoStartReadyRef.current;
-    if (vipIntro.eligible === true && ready.allowed && typeof ready.run === 'function') ready.run();
-  }, [router, committedStoreAccountId, vipIntro.loaded, vipIntro.eligible]);
   const clubShopAuthPending = !storeClientReady || authInitializing;
 
   useEffect(() => {
@@ -3655,10 +3641,7 @@ export default function DiamondStorePage({
     vipRecoveryBlocksPurchase ||
     (vipCardReady && selectedVipHasExactRecovery) ||
     (vipTier === 'lifetime' && (vipCardReady || !selectedVipHasExactRecovery));
-  vipAutoStartReadyRef.current = {
-    allowed: selectedVIP === 'vip-monthly' && !isProcessing && !vipPrimaryBlocked && vipCardReady,
-    run: handleVIPSubscribe,
-  };
+
   const clubShopBuyArt = clubShopBuyTarget ? resolveClubShopProductArt(clubShopBuyTarget) : null;
 
   const productSchema = vipProduct ? vipProductStructuredData(VIP_MEMBERSHIP, vipProduct.plan, vipProduct.gift) : null;

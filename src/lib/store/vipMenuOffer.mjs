@@ -104,6 +104,20 @@ export function resolveVipMenuOffer({
      their VIP is ending. */
   if (subscriptionsUnread === true) return { ...base, state: 'unknown', firstPeriodCents: null };
   if (entitlementActive) {
+    /* VIP ACCESS IS NOT A VIP SIGNUP (Dan, 2026-12-17: "make sure if they
+       have never signed up for the $1 vip it is never hidden"; CLAUDE.md
+       10.46). A free month from phone verification is access; the $1 signup
+       is still theirs, and Card checkout admits it (a complimentary term never
+       blocks it, migration 20261127074620). The intro decision says so: it
+       answers vip_term_running only for a term checkout really refuses. */
+    if (introDecision?.eligible === true) {
+      return { ...base, state: 'intro', firstPeriodCents: VIP_INTRO_OFFER.firstPeriodCents };
+    }
+    if (introDecision?.eligible === false && introDecision?.reason === 'verify_contact') {
+      return { ...base, state: 'verify', firstPeriodCents: VIP_INTRO_OFFER.firstPeriodCents };
+    }
+    // A paid term (Diamonds, a gift) checkout refuses until it ends: in its
+    // last week, say when and what keeps VIP going.
     const endsAt = entitlementEndsAt ? Date.parse(entitlementEndsAt) : NaN;
     if (Number.isFinite(endsAt) && endsAt > now && endsAt - now <= VIP_TERM_ENDING_NOTICE_DAYS * DAY_MS) {
       const after = priceAfterOffers(introDecision, comebackDecision);
@@ -155,16 +169,23 @@ export function parseVipMenuOffer(ok, body) {
 
 /**
  * `offer` is the parsed menuOffer (null while unanswered), `liveVip` the app's
- * own realtime VIP flag. A loading or member answer hides the row; a live VIP
- * flag hides it at once (a payment that just went through), except for a term
- * that is ending, which is shown to a member on purpose.
+ * own realtime VIP flag. A loading or member answer hides the row. A VIP whose
+ * $1 signup is still open (intro, verify) or whose paid term is ending keeps
+ * it; for any other answer a live VIP flag hides it at once (a payment that
+ * just went through), and the hook re-reads the answer.
  */
 export function vipMenuRowVisible(offer, liveVip) {
   if (!offer) return false;
   if (offer.state === 'member') return false;
-  if (offer.state === 'term_ending') return true;
+  // Shown to a VIP on purpose: a free month that never took the $1 signup,
+  // and a paid term in its last week.
+  if (VIP_ROW_SHOWN_TO_A_MEMBER.includes(offer.state)) return true;
+  // Any other answer next to a live VIP flag is from before a payment: hide.
   return liveVip !== true;
 }
+
+/** States the row keeps for an account whose VIP access is running. */
+export const VIP_ROW_SHOWN_TO_A_MEMBER = Object.freeze(['intro', 'verify', 'term_ending']);
 
 /* ── Wording test (contract section 4) ─────────────────────────────────── */
 
@@ -259,7 +280,10 @@ export const VIP_MANAGE_PATH = '/hub/vip-membership/manage';
 export function vipSignupRowHref(offer, { entry, returnPath = '/hub' } = {}) {
   const tag = VIP_SIGNUP_ENTRIES.includes(entry) ? entry : 'wh_menu';
   const state = offer?.state || 'unknown';
-  if (state === 'intro') return `${VIP_MONTHLY_PATH}?start=checkout&entry=${tag}`;
+  /* No direct checkout from the row: a $1 buyer must read the $20 renewal
+     terms before paying (Dan, 2026-12-17: "user who sign up for the $1 vip
+     need to know that the following month, they will be charged the $20"),
+     and the monthly page is where they are stated. */
   if (state === 'verify') return `/hub/verify-phone?next=${encodeURIComponent(returnPath || '/hub')}`;
   if (state === 'update_card') return `${VIP_MANAGE_PATH}?entry=${tag}`;
   return `${VIP_MONTHLY_PATH}?entry=${tag}`;
