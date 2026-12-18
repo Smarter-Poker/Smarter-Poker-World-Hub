@@ -262,3 +262,13 @@ test('the fixture always signs in on one fixed device, and the check names whate
   assert.match(live, /the menu trigger is covered by/);
 });
 
+test('a first-time browser agrees to the Poker Arena welcome notice the way a player does', () => {
+  // Fourth live run (2026-12-18): "Welcome To Poker Arena" covered the menu.
+  const live = fs.readFileSync(new URL('../scripts/qualification/vipMenuLive.mjs', import.meta.url), 'utf8');
+  assert.match(live, /filter\(\{ hasText: 'Welcome To Poker Arena' \}\)/);
+  assert.match(live, /'I Understand And Agree To These Terms'/);
+  assert.match(live, /'Enter Poker Arena'/);
+  // Never by writing the acceptance into storage behind the notice's back.
+  assert.doesNotMatch(live, /club_arena_welcome_accepted/);
+});
+
