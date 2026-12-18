@@ -38,13 +38,16 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { supabase } from '../../../src/lib/supabase';
 import { getAccessToken, getSafeUser } from '../../../src/lib/authUtils';
 import PokerNearMeConsole from '../../../src/components/poker-near-me/PokerNearMeConsole';
+import VerifiedHostBadge from '../../../src/components/home-games/VerifiedHostBadge';
+import useHomeLocale from '../../../src/components/home-games/useHomeLocale';
 import HomeGameLineup from '../../../src/components/home-games/HomeGameLineup';
 import HomeCommunity from '../../../src/components/home-games/HomeCommunity';
 import TournamentList from '../../../src/components/home-games/TournamentList';
 import AgeConfirmation from '../../../src/components/home-games/AgeConfirmation';
 import ReportHomeGame from '../../../src/components/home-games/ReportHomeGame';
 import { ensurePlayerAge } from '../../../src/lib/home-games/terms.mjs';
-import { trustErrorMessage } from '../../../src/lib/home-games/trustMessages.mjs';
+import { trustErrorCode, trustErrorMessage } from '../../../src/lib/home-games/trustMessages.mjs';
+import { pausedMessage } from '../../../src/lib/home-games/featureSwitches.mjs';
 import PokerCardText from '../../../src/components/social/PokerCardText';
 import { safeCopyToClipboard } from '../../../src/lib/clipboard';
 import { toast } from '../../../src/stores/toastStore';
@@ -367,6 +370,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
   const [friendBusy, setFriendBusy] = useState(false);
 
   // Join Group State
+  const { tr } = useHomeLocale();
   const [joinBusy, setJoinBusy] = useState(false);
   // Player age confirmation recorded through hg_accept_terms before a join request.
   const [ageConfirmed, setAgeConfirmed] = useState(false);
@@ -689,7 +693,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
       const resData = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(trustErrorMessage(resData) || resData.error || 'Failed to join group');
+        throw new Error((trustErrorCode(resData) === 'FEATURE_PAUSED' ? pausedMessage('joins') : trustErrorMessage(resData)) || resData.error || 'Failed to join group');
       }
 
       // audit 2026-08-14: read BOTH response shapes — the commander proxy
@@ -1322,6 +1326,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
           </div>
           <div className="hgs-header-info">
             <h2 className="hgs-name">{page.name}</h2>
+            <VerifiedHostBadge row={group} size="large" />
             <p className="hgs-meta">
               {page.city ? `${page.city}, ${page.state}` : 'Private Home Game'}
               {host?.display_name ? ` · Hosted by ${host.display_name}` : ''}
@@ -1374,10 +1379,10 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 disabled={joinBusy || memberStatus === 'active' || memberStatus === 'approved' || memberStatus === 'pending'}
                 title={memberStatus === 'pending' ? 'Request pending' : ''}
               >
-                {joinBusy ? 'Requesting...' :
-                 memberStatus === 'pending' ? 'Request Pending' :
-                 (memberStatus === 'active' || memberStatus === 'approved') ? '✓ Member' :
-                 'Join Group'}
+                {joinBusy ? tr('Requesting...') :
+                 memberStatus === 'pending' ? tr('Request Pending') :
+                 (memberStatus === 'active' || memberStatus === 'approved') ? '✓ ' + tr('Member') :
+                 tr('Join Group')}
               </button>
             )}
             {currentUserId && !isOwnerViewing && data?.group?.id && (
@@ -1442,7 +1447,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
             {currentUserId && canSeeSeatList && group.id && (
               <a className="hgs-ghost-btn" href={`/room-live?group=${encodeURIComponent(group.id)}`}>Watch Room</a>
             )}
-            <HomeGameLineup key={String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} />
+            <HomeGameLineup key={String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} area={[page.city, page.state].filter(Boolean).join(', ')} />
             <HomeCommunity key={"community"+String(isFollowing) + memberStatus} groupId={group.id} userId={currentUserId} />
             {(group.description || group.tagline) && (
               <section className="hgs-section">
@@ -1834,7 +1839,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 </button>
               </div>
               {canSeeSeatList ? (
-                <HomeGameLineup embedded groupId={group.id} eventId={seatEvent.id}
+                <HomeGameLineup embedded groupId={group.id} eventId={seatEvent.id} area={[page.city, page.state].filter(Boolean).join(', ')}
                   userId={currentUserId} pickerOptions={{ isHost: false }} />
               ) : memberStatus === 'banned' ? (
                 <div className="hgs-seat-request">

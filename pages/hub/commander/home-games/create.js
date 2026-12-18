@@ -3,6 +3,7 @@
  * Allows players to create and host their own poker home games
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
+import { verifyPhoneHref } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -60,6 +61,7 @@ const LeafletLocationPicker = dynamic(
 import { draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -726,6 +728,8 @@ function SetupWizard({owner}) {
         const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
         if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
         else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
+        else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
+        if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
         throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request failed (${res.status})`);
       }
       let data;
@@ -1866,6 +1870,12 @@ function SetupWizard({owner}) {
                     })}
                   </div>
                   <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
+                  {formData.visibility==='public' && <div role="note" className="mt-3 rounded-lg border border-[#9ACCF4] bg-[#0D2440] p-3 text-sm">
+                    <strong>Public Listings Need A Verified Phone</strong>
+                    <p className="mt-1 text-[#BDD0E2]">Players See A Verified Host Badge On Your Game. Your Number Is Never Shown.</p>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 inline-flex" href={verifyPhoneHref('/hub/commander/home-games/create')}>Verify My Phone</a>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 ml-2 inline-flex" href="/hub/home-games/host-guide" target="_blank" rel="noreferrer">Read The Host Guide</a>
+                  </div>}
                 </fieldset>
               </div>
               <div className="flex gap-3">

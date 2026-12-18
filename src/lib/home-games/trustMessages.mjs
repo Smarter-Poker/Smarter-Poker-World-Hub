@@ -6,6 +6,8 @@
 export const TRUST_CODES = Object.freeze([
   'HOST_TERMS_REQUIRED', 'AGE_CONFIRMATION_REQUIRED', 'LISTING_TEXT_NOT_ALLOWED', 'RATE_LIMITED',
   'TERMS_VERSION_STALE', 'TERMS_KIND_UNKNOWN', 'REPORT_UNAVAILABLE', 'OWN_GROUP', 'INVALID_REPORT',
+  // Round three (2026-12-18).
+  'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'FEATURE_PAUSED', 'NOT_A_COHOST', 'RATING_CLOSED',
 ]);
 
 const LIMITS = Object.freeze({
@@ -25,6 +27,11 @@ const MESSAGES = Object.freeze({
   REPORT_UNAVAILABLE: 'This Home Game Can No Longer Be Reported.',
   OWN_GROUP: 'You Cannot Report Your Own Home Game.',
   INVALID_REPORT: 'Choose A Reason And Keep The Note Under 500 Characters.',
+  HOST_VERIFICATION_REQUIRED: 'Verify Your Phone Number To List Your Game In Poker Near Me. Private Games Do Not Need It.',
+  AGE_REVIEW_PENDING: 'A Host Asked Us To Confirm Your Age. Our Team Will Review It Shortly, And You Can Join Games Again After That.',
+  FEATURE_PAUSED: 'This Is Paused For A Moment While We Check Something. Try Again Soon.',
+  NOT_A_COHOST: 'Choose A Co-Host Of This Group. Make Them A Co-Host First.',
+  RATING_CLOSED: 'Ratings Close Seven Days After The Game.',
 });
 
 function textOf(value) {

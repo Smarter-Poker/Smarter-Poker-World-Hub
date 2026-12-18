@@ -1,3 +1,4 @@
+import VerifiedHostBadge from './VerifiedHostBadge';
 import { idBatches } from '../../lib/inBatches.mjs';
 import { LISTING_AMENITIES as listingAmenities, LISTING_STYLES as listingStyles, listingFilterParams } from '../../lib/home-games/listingOptions.mjs';
 import React, { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/l
 export function listingFields(g) {
   return {
     page_verified: g.page_verified,
+    host_verified: g.host_verified === true,
     amenities: g.amenities || [],
     confirmed: g.host_confirmed,
     welcoming: g.new_players_welcome,
@@ -213,6 +215,7 @@ export function NightBadges({ game, onCamera, compact = false }) {
   const { row: v, live, friends, member, soon, recurring } = game;
   return (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-sky-100">
+                  <VerifiedHostBadge row={v} />
                   {v.page_verified && <strong>Verified Page</strong>}
                   {v.confirmed && <span>Host Confirmed This Week</span>}
                   {v.welcoming && <strong>New Players Welcome</strong>}

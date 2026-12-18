@@ -13,6 +13,9 @@ export const FEATURE_SWITCHES = Object.freeze({
   open_seats_nearby: 'Open Seats Nearby',
   stream_the_room: 'Stream The Room',
   alert_email_fallback: 'Urgent Alert Email Fallback',
+  // 2026-12-18: an emergency brake on growth. Games already scheduled keep running.
+  new_groups: 'New Groups',
+  joins: 'Join Requests',
 });
 export const FEATURE_PAUSED = 'FEATURE_PAUSED';
 

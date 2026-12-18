@@ -26,6 +26,7 @@
  *  Current publication is rechecked on every request.
  */
 
+import { hostVerified } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from '../../../../src/lib/home-games/listingOptions.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -523,6 +524,7 @@ export default async function handler(req, res) {
         typical_day: g.typical_day || null,
         typical_time: g.typical_time || null,
         page_verified: page?.is_verified === true,
+        host_verified: hostVerified(g, listing),
         amenities,
         host_confirmed: current,
         new_players_welcome: current && listing?.accepting === true && !amenities.some(k => k === 'invite' || k === 'invite_only'),

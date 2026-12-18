@@ -1,0 +1,90 @@
+import { useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import { UNDERAGE_NOTE_LIMIT, download, exportRoster, fileName, flagUnderage, myDataExport, transferCandidates, transferGroup } from '../../lib/home-games/hostTools.mjs';
+import { trustErrorMessage } from '../../lib/home-games/trustMessages.mjs';
+
+const button = {
+  minHeight: 44, padding: '8px 14px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, color: '#fff',
+  border: '1px solid #8099b6', background: 'linear-gradient(#234564,#0b1b33)', boxShadow: 'inset 0 1px #c7edff70',
+};
+const warn = { ...button, border: '1px solid #ffb36b', background: 'linear-gradient(#9a5a16,#4a2606)', boxShadow: 'inset 0 1px #ffe1b870, 0 0 8px #ff9a3c44' };
+const panel = { padding: 16, borderRadius: 14, border: '1px solid #6d86a3', background: 'linear-gradient(160deg,#2a3a4f,#101b2b 60%,#1b2a3d)', boxShadow: 'inset 0 1px #d6ecff55, 0 0 14px #2f8cff22', display: 'grid', gap: 10 };
+const fail = (error, fallback) => trustErrorMessage(error) || fallback;
+
+// Host: "Flag Possible Underage Player" on an approved member.
+export function FlagUnderage({ groupId, userId, name, db = supabase }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [state, setState] = useState('');
+  if (!groupId || !userId) return null;
+  if (state === 'sent') return <p role="status" style={{ fontSize: '.85rem' }}>Flagged For Age Review</p>;
+  return <div>
+    <button type="button" style={warn} aria-expanded={open} onClick={() => setOpen(!open)}>Flag Possible Underage Player</button>
+    {open && <form style={{ ...panel, marginTop: 8 }} onSubmit={async (e) => {
+      e.preventDefault(); setState('sending');
+      try { await flagUnderage(db, { group: groupId, user: userId, note }); setState('sent'); }
+      catch (error) { setState(fail(error, 'The Flag Was Not Sent. Try Again.')); }
+    }}>
+      <p>Our Team Reviews {name || 'This Player'}. Until Then They Cannot Join Other Home Games. They Are Not Told Who Flagged Them.</p>
+      <label>What Did You Notice? <textarea maxLength={UNDERAGE_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <button type="submit" style={warn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send For Age Review'}</button>
+      {state && !['sending'].includes(state) && <p role="alert">{state}</p>}
+    </form>}
+  </div>;
+}
+
+// Owner: hand the group to a co-host.
+export function TransferGroup({ groupId, members, ownerId, onDone, db = supabase }) {
+  const choices = transferCandidates(members, ownerId);
+  const [to, setTo] = useState('');
+  const [state, setState] = useState('');
+  return <section style={panel} aria-label="Transfer Group">
+    <h3 style={{ margin: 0 }}>Transfer Group</h3>
+    <p style={{ margin: 0, color: '#cfe3ff' }}>{'Hand Your Group To A Co-Host. They Become The Owner, And You Stay As A Co-Host. Members, Games And History Stay As They Are.'}</p>
+    {!choices.length ? <p>{'Make A Member A Co-Host First. Only Co-Hosts Can Receive The Group.'}</p> : <>
+      <label>New Owner <select value={to} onChange={(e) => setTo(e.target.value)}>
+        <option value="">{'Choose A Co-Host'}</option>
+        {choices.map((m) => <option key={m.user_id} value={m.user_id}>{m.profiles?.display_name || 'Co-Host'}</option>)}
+      </select></label>
+      <button type="button" style={warn} disabled={!to || state === 'sending'} onClick={async () => {
+        const name = choices.find((m) => m.user_id === to)?.profiles?.display_name || 'This Co-Host';
+        if (!window.confirm('Transfer The Group To ' + name + '? Only The New Owner Can Transfer It Back.')) return;
+        setState('sending');
+        try { await transferGroup(db, { group: groupId, to }); setState('done'); onDone?.(); }
+        catch (error) { setState(fail(error, 'The Transfer Did Not Complete. Nothing Changed.')); }
+      }}>Transfer Ownership</button>
+    </>}
+    {state === 'done' && <p role="status">Ownership Transferred.</p>}
+    {state && !['sending', 'done'].includes(state) && <p role="alert">{state}</p>}
+  </section>;
+}
+
+// Host: download the roster as a spreadsheet.
+export function ExportRoster({ groupId, groupName, db = supabase }) {
+  const [state, setState] = useState('');
+  return <button type="button" style={button} disabled={state === 'busy'} onClick={async () => {
+    setState('busy');
+    try {
+      const csv = await exportRoster(db, groupId);
+      if (!csv) { setState('Your Roster Is Empty.'); return; }
+      download(fileName(groupName + '-roster', 'csv'), csv, 'text/csv;charset=utf-8');
+      setState('');
+    } catch (error) { setState(fail(error, 'The Export Failed. Try Again.')); }
+  }}>{state === 'busy' ? 'Preparing Roster' : state || 'Export Roster'}</button>;
+}
+
+// Player: download everything Home Games holds about them.
+export function MyHomeGamesData({ db = supabase }) {
+  const [state, setState] = useState('');
+  return <section style={panel} aria-label="My Home Games Data">
+    <h3 style={{ margin: 0 }}>My Home Games Data</h3>
+    <p style={{ margin: 0, color: '#cfe3ff' }}>Download Your Groups, Replies, Seats, Attendance And Messages As A File. Nothing Is Shared.</p>
+    <button type="button" style={button} disabled={state === 'busy'} onClick={async () => {
+      setState('busy');
+      try { download(fileName('my-home-games-data', 'json'), await myDataExport(db), 'application/json'); setState('done'); }
+      catch (error) { setState(fail(error, 'The Download Failed. Try Again.')); }
+    }}>{state === 'busy' ? 'Preparing Download' : 'Download My Home Games Data'}</button>
+    {state === 'done' && <p role="status">Download Started.</p>}
+    {state && !['busy', 'done'].includes(state) && <p role="alert">{state}</p>}
+  </section>;
+}

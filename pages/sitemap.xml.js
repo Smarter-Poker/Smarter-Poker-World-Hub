@@ -518,6 +518,8 @@ const staticPages = [
   // Every home-games BreadcrumbList nominates this as the 'Home Games'
   // node, yet it was absent from the sitemap entirely (audit M-4).
   { path: '/hub/home-games/near-me', priority: '0.8', changefreq: 'daily' },
+  // The host guide (2026-12-18): static, linked from host setup and every home-games page.
+  { path: '/hub/home-games/host-guide', priority: '0.6', changefreq: 'monthly' },
 
   // /horses IS THE STAFF ADMIN CONSOLE, NOT A PRODUCT (AEO phase 3,
   // 2026-09-17). pages/horses/index.js is HorsesAdmin: an email and password

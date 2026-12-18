@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QUEUEABLE, applyLocally, createOfflineQueue, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
+import { t } from '../../lib/home-games/i18n.mjs';
 import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
 import {calendarFile} from '../../lib/home-games/playerSchedule.mjs';
@@ -6,6 +8,8 @@ import { PlayerTicket, HostCommand, policies } from './GameNightControls';
 import { getClubArenaTheme, ARENA_BACKGROUND_SIZE, ARENA_BACKGROUND_REPEAT } from '../../lib/clubArenaTheme';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import HomeAlertPreferences from './HomeAlertPreferences';
+import GameNightSafety from './GameNightSafety';
+import useHomeLocale, { LanguageSwitch } from './useHomeLocale';
 import HomeGamesSeatReservation, { claimLineupSeat } from './HomeGamesSeatReservation';
 import { personalText } from './sendAnnouncement.mjs';
 import { preferredSeatChoices } from '../../lib/home-games/preferredSeat.mjs';
@@ -41,11 +45,11 @@ export function listenToLineup(groupId, invalidate, setConnected=()=>{}) {
   };
 }
 
-export default function HomeGameLineup({ groupId, userId, eventId, arrival=false, embedded = false, readOnly = false, pickerOptions }) {
-  return groupId && userId ? <Lineup key={groupId + userId + (eventId || "")} pickerOptions={pickerOptions} eventId={eventId} arrival={arrival} embedded={embedded} readOnly={readOnly} groupId={groupId} userId={userId} /> : null;
+export default function HomeGameLineup({ groupId, userId, eventId, arrival=false, embedded = false, readOnly = false, pickerOptions, area = '' }) {
+  return groupId && userId ? <Lineup key={groupId + userId + (eventId || "")} area={area} pickerOptions={pickerOptions} eventId={eventId} arrival={arrival} embedded={embedded} readOnly={readOnly} groupId={groupId} userId={userId} /> : null;
 }
 
-function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerOptions }) {
+function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerOptions, area }) {
   // An offline ticket contains no player names, addresses or action tokens.
   // It is in memory only and is discarded on sign-out, hide or a new room.
   const [cached,setCached] = useState(null);
@@ -56,6 +60,15 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
 
   const [connected, setConnected] = useState(false);
   const request = useRef(0);
+  // Host offline mode (src/lib/home-games/offlineQueue.mjs): only a host desk
+  // keeps its last verified board and queues check-ins, late marks, moves and
+  // releases while offline. Players never queue.
+  const offlineQueue = useMemo(() => createOfflineQueue({ groupId }), [groupId]);
+  const hosting = useRef(false);
+  const [offlineHost, setOfflineHost] = useState(false);
+  const [waiting, setWaiting] = useState(0);
+  const [replayNote, setReplayNote] = useState('');
+  const { locale, tr, choose } = useHomeLocale();
   const refresh = useCallback(async () => {
     const seq = ++request.current;
     try {
@@ -63,6 +76,8 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       if (seq !== request.current) return;
       if (error) throw error;
       setBoard(data);
+      hosting.current = embedded && !readOnly && Boolean(data?.events?.some(g => g.host));
+      if (hosting.current) offlineQueue.saveBoard(data);
       setCached(null);
       setFailure('');
     } catch {
@@ -71,7 +86,12 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
         setFailure('Seat Information Is Unavailable. Refresh To Try Again.');
       }
     }
-  }, [groupId]);
+  }, [groupId, embedded, readOnly, offlineQueue]);
+  // A cached host board holds player names: it leaves with the session.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange?.((event) => { if (event === 'SIGNED_OUT') offlineQueue.clear(); }) || {};
+    return () => data?.subscription?.unsubscribe?.();
+  }, [offlineQueue]);
 
   useEffect(() => {
     let timer;
@@ -84,13 +104,26 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       clearTimeout(timer);
       timer=null;
       request.current++;
-      setBoard(null);
       setConnected(false);
+      if (hosting.current) {
+        // The host keeps working from the last verified board.
+        setOfflineHost(true);
+        setWaiting(offlineQueue.size());
+        return;
+      }
+      setBoard(null);
       setFailure('Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.');
     }
-    function reconnect() {
+    async function reconnect() {
       if (!active) return;
       setConnected(!!rooms.get(groupId)?.connected);
+      setOfflineHost(false);
+      if (offlineQueue.size()) {
+        const result = await offlineQueue.replay(lineupSender(supabase));
+        setWaiting(offlineQueue.size());
+        setReplayNote(result.stopped ? 'Still Reconnecting · ' + result.left + ' Changes Waiting.'
+          : result.sent.length + ' Offline Changes Sent' + (result.refused.length ? ' · ' + result.refused.length + ' Need Review, The Lineup Changed While You Were Offline.' : '.'));
+      }
       refresh();
     }
     function visibility() {
@@ -149,12 +182,14 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
   if (!failure && !board) return null;
   if (!failure && !wanted && !events.length) return texts;
   return <section className={styles.board} id={embedded ? undefined : 'lineup'} aria-label="Game Lineup">
-    <header><h2>Who’s Playing</h2><button type="button" onClick={refresh}>Refresh</button></header>
+    <header lang={locale}><h2>{tr('Who’s Playing')}</h2><button type="button" onClick={refresh}>{tr('Refresh')}</button><LanguageSwitch locale={locale} choose={choose}/></header>
     {failure ? <>
-      <p role="alert">{failure}</p>
+      <p role="alert">{tr(failure)}</p>
       {cached && (!wanted || wanted===cached.game) && <p>Last Verified At {cached.at} · {cached.date} · Table {cached.number} · Seat {cached.seat}. May Have Changed.</p>}
     </> : <>
-      {!connected && <p role="status">Live Updates Disconnected. Refresh For Current Seats.</p>}
+      {offlineHost && <p role="status" className={styles.offline}>Offline · Working From This Phone · {waiting} {waiting === 1 ? 'Change' : 'Changes'} Waiting To Send</p>}
+      {!offlineHost && replayNote && <p role="status">{replayNote}</p>}
+      {!connected && !offlineHost && <p role="status">{tr('Live Updates Disconnected. Refresh For Current Seats.')}</p>}
       {!eventId && events.length > 0 && <select aria-label="Game Date" value={game?.id || ''} onChange={e => {
         setIntent('');
         setSelected(e.target.value);
@@ -162,11 +197,16 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
         {!game && <option disabled value="">Choose A Game</option>}
         {events.map(g => <option key={g.id} value={g.id}>{g.date} {g.time?.slice(0,5)} · {g.title || 'Home Game'}</option>)}
       </select>}
-      {game ? <EventBoard key={game.id + intent} groupId={groupId} game={game} userId={userId} refresh={refresh}
-        pickerOptions={pickerOptions} intent={arrival?'eta':intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} placement={board.placement} /> :
+      {game ? <EventBoard key={game.id + intent} area={area} groupId={groupId} game={game} userId={userId} refresh={refresh}
+        pickerOptions={pickerOptions} intent={arrival?'eta':intent} enabled={board.canReserve && !readOnly} preferred={board.preferred} placement={board.placement}
+        locale={locale} offline={offlineHost} queueChange={(action,input) => {
+          const entry = offlineQueue.enqueue(game.id, action, input);
+          setBoard(old => applyLocally(old, entry));
+          setWaiting(offlineQueue.size());
+        }} /> :
         intent==='ack' && wanted && board?.canReserve && !readOnly ?
           <CancellationReceipt key={wanted} groupId={groupId} eventId={wanted}/> :
-          <p role="status">This Game Is No Longer On The Lineup.</p>}
+          <p role="status">{tr('This Game Is No Longer On The Lineup.')}</p>}
       {texts}
     </>}
   </section>;
@@ -194,7 +234,8 @@ const labels = {yes:'Coming', maybe:'Maybe', no:'Not Coming', waitlist:'Waitlist
 const time = value => new Date(value).toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const slots = table => Array.from({length:table.capacity}, (_,i) => i+1);
 const empty = (t,n) => !t.offers?.includes(n) && !t.seats.some(s => s.seat === n);
-function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placement,pickerOptions}) {
+function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placement,pickerOptions,area,offline=false,queueChange,locale='en'}) {
+  const tr = text => t(text,locale);
   const [compact,setCompact]=useState(false);
   const [changing,setChanging] = useState(intent === 'seat');
   const [message,setMessage] = useState('');
@@ -238,6 +279,14 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
 
   async function act(action,input = {}) {
     if (pending.current || !enabled) return;
+    if (offline) {
+      setPrompt(null);
+      if (host && QUEUEABLE.includes(action) && queueChange) {
+        try { queueChange(action,input); setMessage('Saved On This Phone. It Sends When You Reconnect.'); }
+        catch (error) { setMessage(error.message); }
+      } else setMessage('This Change Needs A Connection.');
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setMessage('');
@@ -306,7 +355,7 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
   return <>
     {summary}
     <div className={styles.controls}>
-      <button type="button" aria-pressed={compact} onClick={()=>setCompact(!compact)}>{compact?'Show Table Map':'Compact Seat List'}</button>
+      <button type="button" aria-pressed={compact} onClick={()=>setCompact(!compact)}>{tr(compact?'Show Table Map':'Compact Seat List')}</button>
     </div>
     {enabled && <fieldset disabled={busy} className={styles.controls}>
       {message && <p role="alert">{message}</p>}
@@ -318,16 +367,17 @@ function EventBoard({game,groupId,userId,refresh,intent,enabled,preferred,placem
       {['accept','decline'].includes(intent) && <p role="status">{!offered || expired ? 'This Offer Is No Longer Available.' : 'Review The Current Seat Offer Below Before You '+(intent==='accept'?'Accept.':'Decline.')}</p>}
       {host && <HostTools game={game} groupId={groupId} targets={targets} act={act} confirm={confirm} showTV={showTV}/>}
       <PlayerTicket arrival={intent==='eta'} game={game} own={own} act={act} confirm={confirm}/>
+      {!host && (own || game.response==='yes') && <GameNightSafety game={game} area={area} locale={locale}/>}
       {managed && !own && <p>Standby · {policies[game.allocation]}{game.paused?' · Offers Paused':''}</p>}
-      {game.closed ? <p>RSVPs Closed</p> : <>
+      {game.closed ? <p>{tr('RSVPs Closed')}</p> : <>
         {['yes','no','maybe'].includes(intent) && game.response !== intent && <p>Confirm Your Reply Below · {labels[intent]}</p>}
         {!waiting && !offered && <div className={styles.row}>
           {['yes','maybe','no'].map(a => <button type="button" key={a} aria-pressed={game.response === a}
-            onClick={() => reply(a)} disabled={game.response === a || own?.status === 'seated'}>{a==='yes' && managed && game.response!=='yes' ? 'Request Seat' : labels[a]}</button>)}
+            onClick={() => reply(a)} disabled={game.response === a || own?.status === 'seated'}>{tr(a==='yes' && managed && game.response!=='yes' ? 'Request Seat' : labels[a])}</button>)}
         </div>}
         {waiting && <p role="status">{managed ? 'Standby Join Order' : 'Your Waiting List Position'} · #{queue.position}</p>}
-        {waiting && <button type="button" onClick={() => act('leave')}>Leave Waiting List</button>}
-        {(expired || queue?.state === 'expired') && <p>Your Seat Offer Expired.</p>}
+        {waiting && <button type="button" onClick={() => act('leave')}>{tr('Leave Waiting List')}</button>}
+        {(expired || queue?.state === 'expired') && <p>{tr('Your Seat Offer Expired.')}</p>}
         {offered && !expired && <div role="status">
           <p>Table {queue.table} · Seat {queue.seat} Held Until {time(queue.until)} · {remaining(queue.until,now)}</p>
           <div className={styles.row}>

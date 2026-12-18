@@ -1,3 +1,5 @@
+import ReputationChip from '../../../../../src/components/home-games/ReputationChip';
+import { FlagUnderage, TransferGroup, ExportRoster } from '../../../../../src/components/home-games/HostTools';
 import dynamic from 'next/dynamic';
 import {planner} from '../../../../../src/lib/home-games/plannerRpc';
 // Each tab's heavy component loads on demand (ssr:false), so the first load
@@ -320,7 +322,7 @@ function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   );
 }
 
-function MemberRow({ member, isHost, onApprove, onRemove, onMessage }) {
+function MemberRow({ member, isHost, onApprove, onRemove, onMessage, flagGroupId }) {
   const isPending = member.status === 'pending';
   const memberName = member.profiles?.display_name || 'member';
 
@@ -342,6 +344,8 @@ function MemberRow({ member, isHost, onApprove, onRemove, onMessage }) {
         <p className="text-sm text-[#9FB3C8]">
           {isPending ? 'Pending Approval' : `Joined ${new Date(member.joined_at || member.created_at).toLocaleDateString()}`}
         </p>
+        {isPending && member.user_id && <ReputationChip userId={member.user_id} />}
+        {!isPending && !isHost && flagGroupId && member.user_id && <FlagUnderage groupId={flagGroupId} userId={member.user_id} name={member.profiles?.display_name} />}
       </div>
 
       {isHost && (
@@ -1329,6 +1333,7 @@ export default function ManageHomeGamePage() {
                       action: () => handleRemoveMember(member),
                     })}
                     onMessage={member.user_id !== group?.owner_id ? handleStartDm : undefined}
+                    flagGroupId={isGroupStaff ? id : undefined}
                   />
                 ))}
               </div>
@@ -1530,6 +1535,8 @@ export default function ManageHomeGamePage() {
             <div className="space-y-4">
 
               {isGroupOwner && <HomeListing groupId={id} key={id}/>}
+              <ExportRoster groupId={id} groupName={group?.name} />
+              {isGroupOwner && <TransferGroup groupId={id} members={members} ownerId={group?.owner_id} onDone={() => fetchData()} />}
               <button type="button" className="cmd-btn" onClick={()=>setActiveTab('planner')}>Private Invitations, Arrival And House Rules</button>
               {/* Roster + Announce Quick Actions */}
               <div className="grid grid-cols-2 gap-3">

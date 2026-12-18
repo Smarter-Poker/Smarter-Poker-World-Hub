@@ -1,3 +1,5 @@
+import RateAttendees from './RateAttendees';
+import AddressViews from './AddressViews';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import {getAccessToken} from '../../lib/authUtils';
@@ -410,6 +412,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating}/>}
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
+        {canManage&&<AddressViews gameId={gameId}/>}
         {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/></div>}
         <Supplies row={row} act={act}/>
       </>}
@@ -417,6 +420,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         <strong>{PHASE_LABELS[gamePhase({game}).phase]}</strong>
         <h3>Game Recap</h3>
         {row.games.filter(g=>['scheduled','confirmed'].includes(g.status)&&g.scheduled_date>=game.scheduled_date).slice(0,1).map(g=><button key={g.id} type="button" onClick={()=>{setRow(null);pick(g.id);}}>Next Game · {g.title} · {g.scheduled_date}</button>)}<p>{row.recap||'Awaiting The Host Recap'}</p>
+        {canManage&&<RateAttendees game={game} userId={userId}/>}
         {canManage&&<>
           {row.published?<p>Published To Members</p>:<button type="button" onClick={()=>act('publish')}>Publish Recap To Members</button>}
           <button type="button" onClick={()=>announce('members','Thanks For Playing. Review The Recap And Leave Feedback In Plan And Chat.')}>Review Feedback Request</button>
