@@ -199,4 +199,7 @@ test('the purchase page starts the $1 checkout only after it confirmed the same 
   // A running VIP term never meets a refused button: the page says when it opens.
   assert.match(page, /\(Boolean\(vipTermRunningUntil\) && vipCardReady && !lifetimeSelected\) \|\|/);
   assert.match(page, /Card Checkout For This Plan Opens That Day/);
+  // A verified Card VIP payment tells every open tab, like the diamond path.
+  const done = page.slice(page.indexOf("captureStoreEvent('checkout_complete'"));
+  assert.match(done.slice(0, done.indexOf('return;')), /broadcastSync\('smarter_poker_vip_sync', 'refresh_vip'\)/);
 });
