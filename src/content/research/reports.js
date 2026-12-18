@@ -42,6 +42,7 @@ import {
   pct,
 } from '../../lib/research/shortDeckFacts.mjs';
 import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_CONFIRM_LINE } from '../../lib/poker/tools/poker-tax-calculator.mjs';
+import { SATELLITE_RESEARCH } from '../../lib/research/satelliteFacts.mjs';
 
 export const RESEARCH_BASE_PATH = '/research';
 export const RESEARCH_DATASET_DOI = '10.5281/zenodo.24115647';
@@ -678,39 +679,33 @@ const RAW_RESEARCH_REPORTS = [
     title: 'Poker Satellite Bubble And Milestone Strategy Guide',
     shortTitle: 'Poker Satellite Bubble And Milestone Guide',
     publishedDate: '2026-10-01',
-    modifiedDate: '2026-11-28',
+    modifiedDate: '2026-12-18',
     category: 'Satellite Tournament Strategy & ICM',
-    basis: 'editorial',
+    basis: 'computed',
     sources: [],
     summary:
-      'Why Every Satellite Seat Pays The Same, Why That Makes Chips Above A Seat-Winning Stack Nearly Worthless, When Folding Pocket Aces Is Right, And How Milestone Satellites Differ.',
-    methodology:
-      'Editorial Guide Built On Flat-Payout ICM Principles. Exact Bubble Factors Depend On The Stacks And Seats In A Given Spot, So No General Figure Is Stated; Run The Spot In The Smarter.Poker ICM Calculator For Exact Numbers.',
-    keyFindings: [
-      'Every Satellite Seat Pays The Same Prize, So Once Your Stack Is Enough To Win A Seat, More Chips Add Almost Nothing And Busting Costs Everything.',
-      'With Shorter Stacks Certain To Bust First, A Safe Stack Can Be Right To Fold Even Pocket Aces, Because Folding Locks Up A Seat That Calling Can Lose.',
-      'In Milestone Satellites, Reaching The Target Stack Wins The Seat Immediately, So Chip Accumulation Stays Valuable Until The Target.',
-      'Because Medium Stacks Must Call Tight On The Bubble, The Player Who Shoves First Wins The Blinds Unopposed More Often.',
-    ],
+      'Why Every Satellite Seat Pays The Same, Why That Makes Chips Above A Seat-Winning Stack Nearly Worthless, When Folding Pocket Aces Is Right, And How Milestone Satellites Differ, With A Worked Six-Player Table Computed By The Satellite Calculator Module.',
+    // Every figure below is read from src/lib/research/satelliteFacts.mjs,
+    // which reads the exact satellite module. Never type a number in here.
+    methodology: SATELLITE_RESEARCH.methodology,
+    keyFindings: [...SATELLITE_RESEARCH.keyFindings],
     table: {
-      caption: 'Flat-Payout Vs Milestone Satellite Strategy',
-      columns: ['Satellite Scenario', 'How Valuable Extra Chips Are', 'Optimal Strategic Action'],
-      rows: [
-        ['Milestone, Well Short Of Target', 'Close To Chip Value', 'Play Near Chip-EV To Reach The Target'],
-        ['Milestone, Close To Target', 'Falling Fast', 'Avoid Big Flips; Pick Up Low-Risk Steals'],
-        ['Flat Satellite, Short Stack', 'High', 'Shove Or Call A Standard Survival Range'],
-        ['Flat Satellite, Medium Stack Vs Leader', 'Low', 'Call Only With Premium Hands'],
-        ['Flat Satellite, Seat Secured By Shorter Stacks', 'Near Zero', 'Fold, Including Pocket Aces'],
-      ],
+      caption: SATELLITE_RESEARCH.table.caption,
+      columns: [...SATELLITE_RESEARCH.table.columns],
+      rows: SATELLITE_RESEARCH.table.rows.map((row) => [...row]),
     },
     faq: [
       {
         q: 'When Is It Correct To Fold Pocket Aces Preflop In A Poker Satellite?',
-        a: 'On A Flat-Payout Satellite Bubble, When Your Stack Already Wins A Seat Because Shorter Stacks Must Bust First, Calling An All-In Can Only Risk The Seat You Have, So Folding Even Pocket Aces Can Be Correct.',
+        a: SATELLITE_RESEARCH.foldAcesAnswer,
       },
       {
         q: 'How Do Milestone (Target-Stack) Satellites Change Strategy Compared To Standard Satellites?',
         a: 'In A Milestone Satellite, Any Player Who Reaches The Posted Target Chip Count Wins A Seat Immediately, So Early And Mid-Stage Play Rewards Chip-EV Aggression Rather Than Survival.',
+      },
+      {
+        q: 'Where Can I Compute Satellite Seat Probability For My Own Table?',
+        a: 'Enter Every Remaining Stack In The Free Smarter.Poker Satellite Calculator At https://smarter.poker/tools/satellite-calculator. It Uses The Same Module As This Page.',
       },
     ],
   },

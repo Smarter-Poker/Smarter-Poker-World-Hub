@@ -702,7 +702,9 @@
   border-top: 1px solid #2e414d;
 }
 
-.helpSummary :global(section) {
+/* Only the summary block itself: the panels inside it keep their own
+   padding and solid ground. */
+.helpSummary > :global(section) {
   padding: 0 !important;
   margin: 0 !important;
   max-width: none !important;
