@@ -116,27 +116,37 @@ function matchesAllowedHost(u) {
  * blank its thumbnails. Mirroring every article image would, but the feed
  * refreshes every two hours and the pictures are the publisher's, not ours.
  *
- * So the browser asks THIS origin instead. /api/proxy already fetches these
- * exact images server side - /hub/news has routed cardplayer.com through it
- * for months, which is precisely why cardplayer.com never appears in the
- * violation list while the other five do. Sending the rest the same way costs
- * no new infrastructure and no new attack surface: the endpoint already takes
- * any url, and its host check judges resolved addresses, so a private address
- * is refused whatever spelling it arrives in.
+ * So the browser asks THIS origin instead:
  *
- * The result is that no remote host is ever named in an image request, which
- * is what makes img-src safe to enforce. */
-function newsImageUrl(url) {
+ *   - a picture already copied to our storage (the news mirror) goes through
+ *     Next's image optimizer, because the copies are the publisher's originals
+ *     - up to 3000 px and 1 MB - and a feed card is 100 to 800 px wide;
+ *   - any other publisher picture goes to /api/news/image, which fetches,
+ *     shrinks and edge-caches it.
+ *
+ * NEVER point this at /api/proxy. That is the in-app article reader: 30
+ * requests a minute per reader, its own host list, and HTML with HTTP 200 for a
+ * dead page. Riding on it is why the feed lost its pictures (2026-12-18). */
+const NEWS_IMAGE_WIDTHS = [128, 256, 384, 640, 828, 1200]; // all in next.config images sizes
+const NEWS_MIRROR_PATH = '/storage/v1/object/public/images/news-mirror/';
+
+// `width` is a named option so `urls.map(newsImageUrl)` cannot pass an index as a size.
+function newsImageUrl(url, { width = 640 } = {}) {
     const raw = typeof url === 'string' ? url.trim() : '';
     if (!raw) return null;
-    // Anything the policy already allows is asked for directly: our own paths,
-    // the Supabase mirror, YouTube thumbnails. No proxy hop for those.
+    const w = NEWS_IMAGE_WIDTHS.find((size) => size >= width) || NEWS_IMAGE_WIDTHS[NEWS_IMAGE_WIDTHS.length - 1];
+    // Anything the policy already allows needs no hop through us: our own
+    // paths, YouTube thumbnails, and the mirror (shrunk on the way).
     const direct = safeImageUrl(raw);
-    if (direct) return direct;
+    if (direct) {
+        return direct.startsWith('https://') && direct.includes(NEWS_MIRROR_PATH)
+            ? `/_next/image?url=${encodeURIComponent(direct)}&w=${w}&q=75`
+            : direct;
+    }
     // `//host/path` is protocol-relative, not same-origin.
     const absolute = raw.startsWith('//') ? `https:${raw}` : raw;
     if (!/^https?:\/\//i.test(absolute)) return null;
-    return `/api/proxy?url=${encodeURIComponent(absolute)}`;
+    return `/api/news/image?u=${encodeURIComponent(absolute)}&w=${w}`;
 }
 
-module.exports = { IMAGE_SOURCES, imgSrcDirective, ALLOWED_HOST_PATTERNS, safeImageUrl, matchesAllowedHost, newsImageUrl };
+module.exports = { IMAGE_SOURCES, imgSrcDirective, ALLOWED_HOST_PATTERNS, safeImageUrl, matchesAllowedHost, newsImageUrl, NEWS_IMAGE_WIDTHS };

@@ -2672,7 +2672,7 @@ test('MAG LAW 25: decks and paragraphs clip on a full sentence, never mid-word, 
     const chunk = mark.toString('ascii', 12, 16);
     assert.ok(chunk === 'VP8L' || (chunk === 'VP8X' && (mark[20] & 0x10) !== 0), 'The wordmark must carry a real alpha channel');
     const phone = read('src/index.css');
-    for (const sel of ['img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *)', 'h1:not(.spm-sheet *)', 'h2:not(.spm-sheet *)', 'h3:not(.spm-sheet *)', 'a:not(.spm-sheet *)']) {
+    for (const sel of ['img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *, .news-hub *)', 'h1:not(.spm-sheet *)', 'h2:not(.spm-sheet *)', 'h3:not(.spm-sheet *)', 'a:not(.spm-sheet *)']) {
         assert.ok(phone.includes(sel), `The phone reset must skip magazine sheets: ${sel}`);
     }
 });
