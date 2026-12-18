@@ -651,6 +651,8 @@ test('every surface imports the shared modules', () => {
   assert.doesNotMatch(read('pages/tools/bubble-factor-calculator.js'), /computeMalmuthHarvilleIcm/);
   // The shared files' per-surface formulas for these tools are gone.
   const spot = read('src/lib/seo/solvedSpotEngine.js');
+  // The share-card engine no longer keeps a private ICM routine beside the shared module.
+  assert.doesNotMatch(spot, /function computeMalmuthHarvilleIcm/);
   assert.doesNotMatch(spot, /const count = Math\.min\(stacks\.length, payouts\.length\);/);
   assert.doesNotMatch(spot, /clampNum\(q\.p1, 10, 100000000, 42000\)/);
   const mcpSrc = read('src/lib/mcp/mcpServer.mjs');

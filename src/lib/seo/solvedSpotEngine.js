@@ -638,33 +638,6 @@ function clampNum(val, min, max, fallback = null) {
   return Math.max(min, Math.min(max, n));
 }
 
-export function computeMalmuthHarvilleIcm(stacks = [], payouts = []) {
-  const n = stacks.length;
-  const totalChips = stacks.reduce((a, b) => a + b, 0);
-  if (totalChips <= 0 || n === 0) return stacks.map(() => 0);
-
-  const equities = new Array(n).fill(0);
-
-  function recurse(activeMask, remainingTotal, placeIdx, probPrefix) {
-    if (placeIdx >= n || placeIdx >= payouts.length || probPrefix < 1e-10) return;
-    const prize = payouts[placeIdx] || 0;
-    for (let i = 0; i < n; i += 1) {
-      if ((activeMask & (1 << i)) === 0) continue;
-      const stack = stacks[i];
-      if (stack <= 0) continue;
-      const pWinPlace = remainingTotal > 0 ? stack / remainingTotal : 0;
-      const branchProb = probPrefix * pWinPlace;
-      equities[i] += branchProb * prize;
-      if (placeIdx + 1 < n && placeIdx + 1 < payouts.length) {
-        recurse(activeMask ^ (1 << i), remainingTotal - stack, placeIdx + 1, branchProb);
-      }
-    }
-  }
-
-  recurse((1 << n) - 1, totalChips, 0, 1);
-  return equities;
-}
-
 /**
  * Validates raw query parameters for a calculator and reproduces the exact
  * calculation from maintained formulas. Caller-supplied ?result= or ?statValue=

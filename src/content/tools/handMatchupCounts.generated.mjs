@@ -198,7 +198,3 @@ export const HAND_MATCHUP_COUNTS = Object.freeze({
   "tools:tt-vs-aqs": {"game":"nlhe","a":"10s,10h","b":"Ad,Qd","boards":1712304,"winA":921207,"winB":784923,"tie":6174,"method":"exact"},
   "tools:tt-vs-kqs": {"game":"nlhe","a":"10s,10h","b":"Kd,Qd","boards":1712304,"winA":913866,"winB":792100,"tie":6338,"method":"exact"},
 });
-
-export function matchupCounts(kind, slug) {
-  return HAND_MATCHUP_COUNTS[`${kind}:${slug}`] || null;
-}

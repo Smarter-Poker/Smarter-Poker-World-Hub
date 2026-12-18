@@ -88,7 +88,7 @@ const STRAIGHT_SHORT = new Int8Array(8192);
 const TOP5 = new Uint16Array(8192);
 const TOP3 = new Uint16Array(8192);
 const TOP2 = new Uint16Array(8192);
-(function buildTables() {
+function buildTables() {
   HI[0] = -1;
   for (let m = 1; m < 8192; m++) {
     HI[m] = 31 - Math.clz32(m);
@@ -118,7 +118,8 @@ const TOP2 = new Uint16Array(8192);
     STRAIGHT[m] = s;
     STRAIGHT_SHORT[m] = shortS;
   }
-})();
+}
+buildTables();
 
 const CAT_SHIFT = 26;
 export const CATEGORY = Object.freeze({

@@ -270,7 +270,3 @@ export function rakeReferenceRows() {
 }
 
 /** One sentence every text surface can print for a spot. */
-export function rakeSummarySentence(spot) {
-  const i = spot.inputs;
-  return `$${formatRakeDollars(i.bigBlind)} Big Blind, ${formatRakeNumber(i.rakePercent)}% Up To $${formatRakeDollars(i.rakeCap)} + $${formatRakeDollars(i.promoDrop)} Promo Drop, $${formatRakeDollars(i.avgRakedPot)} Average Raked Pot, ${formatRakeNumber(i.handsPerHour)} Hands/Hr With ${formatRakeNumber(i.rakedHandSharePct)}% Raked: Estimated $${spot.hourlyPotRake.toFixed(2)}/Hr Pot Rake (${spot.potRakeBbPer100.toFixed(2)} BB/100, ${rakeShareBasisLabel(spot)}) Vs $${spot.hourlyTimeCharge.toFixed(2)}/Hr Timed Seat (${spot.timeChargeBbPer100.toFixed(2)} BB/100).`;
-}

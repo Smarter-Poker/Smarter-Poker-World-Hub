@@ -66,10 +66,5 @@ export function shotClockProgressPct(secondsLeft, primarySec) {
 }
 
 /** Clock text as M:SS. */
-export function formatShotClock(secondsLeft) {
-  const s = Math.max(0, Math.round(Number(secondsLeft) || 0));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
 export const SHOT_CLOCK_MODEL_LINE =
   'Rule: One Time-Bank Card Adds Its Seconds And Costs The Seat One Card. A Seat With Zero Cards Cannot Extend. Not Modelled: Floor Rulings And Clock Calls.';

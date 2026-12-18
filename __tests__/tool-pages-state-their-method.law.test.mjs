@@ -35,6 +35,8 @@ const toolSlugs = readdirSync(path.join(root, 'pages/tools'))
   .filter((slug) => !NOT_A_CALCULATOR.has(slug));
 
 test('every calculator page renders the box that carries the method note', () => {
+  // 45 calculator pages were measured on 2026-12-17; a discovery that finds fewer is a moved folder, not a pass.
+  assert.ok(toolSlugs.length >= 45, `found only ${toolSlugs.length} calculator pages under pages/tools`);
   for (const slug of toolSlugs) {
     const src = read(`pages/tools/${slug}.js`);
     // Thin pages delegate to a component; follow one hop.

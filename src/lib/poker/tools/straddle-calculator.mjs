@@ -375,7 +375,3 @@ export function straddleReferenceRows({ blinds = '2/5', stack = 1000, bombAnte =
 }
 
 /** One sentence every text surface can print for a spot. */
-export function straddleSummarySentence(spot) {
-  const i = spot.inputs;
-  return `$${fmt(i.sb)}/$${fmt(i.bb)} With A $${fmt(i.straddle)} ${i.straddleTypeLabel} ($${fmt(i.stack)} Stack): ${spot.straddledBbs.toFixed(1)} Straddled BBs (Down From ${spot.unstraddledBbs.toFixed(1)} BB), $${fmt(spot.deadMoney)} Dead Money, Steal Breakeven ${formatRatio(spot.breakevenStealPct, 1)}% Folds (${stealLineLabel(spot)}). ${i.bombPlayers}-Way $${fmt(i.bombAnte)} Bomb Pot: $${fmt(spot.bombPool)} Pool, Flop SPR ${formatRatio(spot.bombSpr)}.`;
-}
