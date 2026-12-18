@@ -28,8 +28,8 @@ export default function RateGame({ gameId, people, title = 'How Did It Go?', db 
   return <section aria-label={title} style={{ margin: '12px 0' }}>
     <h3>{title}</h3>
     <p style={{ fontSize: '.85rem', color: '#cfe3ff' }}>Only Hosts See These, And Only As Totals.</p>
-    {people.map((p) => <div key={p.userId} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
-      <span style={{ flex: '1 1 140px', fontWeight: 700 }}>{p.name || 'Player'}</span>
+    {people.map((p) => <div key={p.userId} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '10px 0' }}>
+      <span style={{ gridColumn: '1 / -1', fontWeight: 700 }}>{p.name || 'Player'}</span>
       <button type="button" aria-pressed={given[p.userId] === true} aria-label={'Thumbs Up For ' + (p.name || 'Player')} style={pill(given[p.userId] === true, 'up')} onClick={() => choose(p.userId, true)}>Thumbs Up</button>
       <button type="button" aria-pressed={given[p.userId] === false} aria-label={'Thumbs Down For ' + (p.name || 'Player')} style={pill(given[p.userId] === false, 'down')} onClick={() => choose(p.userId, false)}>Thumbs Down</button>
     </div>)}

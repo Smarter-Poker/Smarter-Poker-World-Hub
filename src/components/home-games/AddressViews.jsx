@@ -18,9 +18,9 @@ export default function AddressViews({ gameId, db = supabase }) {
     <p>Everyone Who Opened The Address Or Arrival Details For This Game. Only Hosts See This.</p>
     {error && <p role="alert">{error}</p>}
     {rows && !rows.length && <p>No One Has Opened The Address Yet.</p>}
-    {rows?.length > 0 && <ul>{rows.map((r) => <li key={r.key}>
-      <strong>{r.name}</strong> · {new Date(r.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-      {r.views > 1 ? ' · ' + r.views + ' Views' : ''}{r.approved === false ? ' · Not An Approved Player' : ''}
+    {rows?.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>{rows.map((r) => <li key={r.key} style={{ overflowWrap: 'normal', wordBreak: 'normal' }}>
+      <strong style={{ display: 'block' }}>{r.name}</strong>{new Date(r.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+      {r.views > 1 ? ' · ' + r.views + ' Views' : ''}{r.approved === false && <strong style={{ display: 'block', color: '#ffb36b' }}>Not An Approved Player</strong>}
     </li>)}</ul>}
   </details>;
 }
