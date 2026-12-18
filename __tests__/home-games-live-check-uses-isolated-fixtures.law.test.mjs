@@ -1,0 +1,101 @@
+// LAW (2026-12-18): the Home Games signed-in live check plays only as its two
+// isolated, marked fixtures, its live step never holds the service
+// credential, and a failed step still cancels the game it scheduled.
+//
+// Why: every Home Games proof ran on scratch PostgreSQL or mocks, so nothing
+// noticed that no account created since 2026-04-27 could join a Home Game
+// (ONBOARDING_REQUIRED, Club Arena #13644). The live check found it on its
+// first run. These rules keep it safe to run after every deployment.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import {
+  HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS,
+} from '../scripts/ci/home-games-qa-identity.mjs';
+import { runHomeGamesLiveCheck, seatsOf, tomorrowInChicago, QA_SEAT } from '../scripts/qualification/homeGamesLive.mjs';
+
+const marked = (role, over = {}) => ({
+  id: role === 'host' ? 'aaaaaaaa-0000-4000-8000-000000000001' : 'aaaaaaaa-0000-4000-8000-000000000002',
+  email: HOME_GAMES_QA_FIXTURES[role].email,
+  app_metadata: { home_games_qualification_fixture: true, purpose: 'home-games-qualification', fixture_role: role },
+  user_metadata: { username: HOME_GAMES_QA_FIXTURES[role].alias },
+  ...over,
+});
+
+test('only the marked probe fixtures pass, each in its own role', () => {
+  for (const role of ['host', 'player']) {
+    assert.ok(HOME_GAMES_QA_FIXTURES[role].email.endsWith('@probe.smarter.poker'));
+    assert.equal(assertHomeGamesQaUser(marked(role), role), marked(role).id);
+  }
+  assert.throws(() => assertHomeGamesQaUser(marked('host'), 'player'));
+  assert.throws(() => assertHomeGamesQaUser(marked('host', { app_metadata: {} }), 'host'), /unmarked/);
+  assert.throws(() => assertHomeGamesQaUser(marked('host', { email: 'daniel@smarter.poker' }), 'host'));
+  assert.throws(() => assertHomeGamesQaUser(marked('host', { id: HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS[0] }), 'host'));
+  assert.throws(() => assertHomeGamesQaUser(marked('host', { app_metadata: { ...marked('host').app_metadata, role: 'admin' } }), 'host'));
+  assert.throws(() => assertHomeGamesQaUser(marked('host', { user_metadata: { username: 'KingFish' } }), 'host'));
+  assert.throws(() => assertHomeGamesQaProfile({ id: 'x', is_horse: true }, 'x'), /horse/);
+});
+
+test('the workflow keeps the service credential out of the live step and sets up only by hand', () => {
+  const wf = readFileSync(new URL('../.github/workflows/home-games-live-check.yml', import.meta.url), 'utf8');
+  const steps = wf.split(/\n      - /);
+  const live = steps.find((s) => s.includes('homeGamesLive.mjs'));
+  assert.ok(live && !live.includes('SUPABASE_SERVICE_ROLE_KEY'), 'the live step must not hold the service credential');
+  const setup = steps.find((s) => s.includes('home-games-qa-identity.mjs setup'));
+  assert.match(setup, /if: github\.event_name == 'workflow_dispatch' && inputs\.identity_setup/);
+  assert.match(wf, /deployment_status:/);
+  assert.match(wf, /contains\(github\.event\.deployment_status\.environment, 'Production'\)/);
+  assert.match(wf, /Forget the sessions[\s\S]*if: always\(\)[\s\S]*rm -f/);
+  const script = readFileSync(new URL('../scripts/qualification/homeGamesLive.mjs', import.meta.url), 'utf8');
+  assert.match(script, /the live step must not hold the service credential/);
+});
+
+test('helpers read the board and pick a future date', () => {
+  const board = { events: [{ id: 'g', tables: [{ id: 't', seats: [{ seat: 5, mine: true }, { seat: 2 }] }] }] };
+  assert.deepEqual(seatsOf(board, 'g'), { taken: [5, 2], mine: [5] });
+  assert.equal(seatsOf(board, 'other'), null);
+  assert.equal(tomorrowInChicago(new Date('2026-12-18T05:30:00Z')), '2026-12-18');
+  assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
+});
+
+function harness({ claimStatus = 201 } = {}) {
+  const calls = [];
+  let mine = false;
+  global.fetch = async (url, init) => {
+    const route = url.replace('https://smarter.poker', '');
+    calls.push(`${init.method} ${route}`);
+    const reply = (status, json) => ({ status, text: async () => JSON.stringify(json) });
+    if (route === '/api/commander/home-games/events') return reply(201, { event: { id: 'game-1' } });
+    if (route.startsWith('/api/home-games/tables?')) return reply(200, { success: true, data: [{ id: 'table-1' }] });
+    if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
+    if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
+    if (route === '/api/commander/home-games/events/game-1') return reply(200, { success: true });
+    return reply(404, {});
+  };
+  const createClient = (_url, _key, opts) => ({
+    rpc: async () => {
+      const who = opts.global.headers.Authorization;
+      const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') }] : [];
+      return { data: { events: [{ id: 'game-1', tables: [{ id: 'table-1', seats }] }] }, error: null };
+    },
+  });
+  const sessions = { host: { access_token: 'host' }, player: { access_token: 'player' }, groupId: 'group-1' };
+  return { calls, createClient, sessions };
+}
+
+test('a full night passes and cancels the game', async () => {
+  const h = harness();
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon' });
+  assert.equal(report.ok, true, JSON.stringify(report));
+  assert.equal(report.cancelled, true);
+  assert.equal(h.calls.at(-1), 'DELETE /api/commander/home-games/events/game-1');
+});
+
+test('a refused claim fails the check and still cancels the game', async () => {
+  const h = harness({ claimStatus: 403 });
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon' });
+  assert.equal(report.ok, false);
+  assert.match(report.failure, /claim returned 403/);
+  assert.equal(report.cancelled, true, 'the scheduled game is cancelled even after a failure');
+  assert.equal(report.steps.find((s) => !s.ok).name, `player claims Seat ${QA_SEAT}`);
+});

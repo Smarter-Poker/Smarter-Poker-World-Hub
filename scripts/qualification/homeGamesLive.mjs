@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+/**
+ * HOME GAMES SIGNED-IN LIVE CHECK (2026-12-18)
+ * ═══════════════════════════════════════════════════════════════════════════
+ * Plays one game night on https://smarter.poker as the isolated QA host and
+ * player (scripts/ci/home-games-qa-identity.mjs), through the same routes and
+ * RPCs the screens call:
+ *   1. the host schedules tomorrow's game in the private QA group;
+ *   2. the game has a table (the host opens one if the schedule did not);
+ *   3. the player claims Seat 5;
+ *   4. the host's board shows Seat 5 taken and the player's board shows it
+ *      as theirs;
+ *   5. the player withdraws;
+ *   6. both boards show Seat 5 open again;
+ *   7. the host cancels the game (always attempted, also after a failure).
+ * It holds only the publishable key and the two minted sessions, never the
+ * service credential. Nothing here moves a chip or a diamond, and the group is
+ * private and unlisted, so no real player sees it.
+ *
+ * Why it exists: every Home Games proof ran on scratch PostgreSQL or mocks,
+ * and its first run found that no account created since 2026-04-27 could
+ * join any Home Game (ONBOARDING_REQUIRED; Club Arena #13644).
+ *
+ * USAGE: node scripts/qualification/homeGamesLive.mjs <sessions file>
+ * (written by home-games-qa-identity.mjs mint-sessions). Exit 1 on any failed
+ * step; the JSON report names it. Run by
+ * .github/workflows/home-games-live-check.yml.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+export const SITE_ORIGIN = 'https://smarter.poker';
+export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
+export const QA_SEAT = 5;
+
+/** Tomorrow's date in Chicago, YYYY-MM-DD: always a future game, never today. */
+export function tomorrowInChicago(now = new Date()) {
+  const later = new Date(now.getTime() + 24 * 3600 * 1000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(later);
+}
+
+/** The board's view of one game: every seat number taken, and the caller's own. */
+export function seatsOf(board, gameId) {
+  const game = (board?.events || []).find((e) => e.id === gameId);
+  if (!game) return null;
+  const seats = (game.tables || []).flatMap((t) => (t.seats || []).map((s) => ({ table: t.id, seat: s.seat, mine: s.mine === true })));
+  return { taken: seats.map((s) => s.seat), mine: seats.filter((s) => s.mine).map((s) => s.seat) };
+}
+
+async function call(session, method, route, body) {
+  const res = await fetch(`${SITE_ORIGIN}${route}`, {
+    method,
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let json;
+  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
+  return { status: res.status, json };
+}
+
+export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, log = () => {} }) {
+  const { host, player, groupId } = sessions;
+  assert.ok(host?.access_token && player?.access_token && groupId, 'the sessions file is incomplete');
+  const client = (s) => createClient(AUTH_ORIGIN, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${s.access_token}` } },
+  });
+  const hostDb = client(host); const playerDb = client(player);
+  const board = async (db) => {
+    const { data, error } = await db.rpc('hg_board', { p_group_id: groupId });
+    if (error) throw new Error(`hg_board refused: ${error.message}`);
+    return data;
+  };
+  const steps = [];
+  const step = async (name, fn) => {
+    const started = Date.now();
+    try {
+      const detail = await fn();
+      steps.push({ name, ok: true, ms: Date.now() - started, ...(detail ? { detail } : {}) });
+      log(`ok ${name}`);
+      return detail;
+    } catch (error) {
+      steps.push({ name, ok: false, ms: Date.now() - started, error: String(error.message || error).slice(0, 400) });
+      log(`FAILED ${name}: ${error.message}`);
+      throw error;
+    }
+  };
+  let gameId = null; let cancelled = false; let failure = null;
+  try {
+    gameId = await step('host schedules tomorrow', async () => {
+      const r = await call(host, 'POST', '/api/commander/home-games/events', {
+        group_id: groupId, scheduled_date: tomorrowInChicago(), start_time: '20:00',
+        title: 'Release Check', min_players: 2, max_players: 10, game_type: 'nlhe', stakes: '1/2',
+      });
+      assert.equal(r.status, 201, `schedule returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+      assert.ok(r.json?.event?.id, 'schedule returned no game');
+      return r.json.event.id;
+    });
+    const tableId = await step('the game has a table', async () => {
+      const list = await call(host, 'GET', `/api/home-games/tables?gameId=${gameId}`);
+      assert.equal(list.status, 200, `tables returned ${list.status}: ${JSON.stringify(list.json).slice(0, 200)}`);
+      const rows = Array.isArray(list.json?.data) ? list.json.data : (list.json?.data?.tables || []);
+      const existing = rows.find((t) => t?.id || t?.table_id);
+      if (existing) return existing.id || existing.table_id;
+      const made = await call(host, 'POST', '/api/home-games/tables', { gameId, maxSeats: 10, format: 'cash' });
+      assert.equal(made.status, 201, `open table returned ${made.status}: ${JSON.stringify(made.json).slice(0, 200)}`);
+      return made.json.tableId;
+    });
+    const reservationId = await step(`player claims Seat ${QA_SEAT}`, async () => {
+      const r = await call(player, 'POST', '/api/home-games/seats/claim', { tableId, seatNumber: QA_SEAT });
+      assert.equal(r.status, 201, `claim returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+      assert.ok(r.json?.reservationId, 'claim returned no reservation');
+      return r.json.reservationId;
+    });
+    await step('host and player boards show the seat', async () => {
+      const h = seatsOf(await board(hostDb), gameId);
+      const p = seatsOf(await board(playerDb), gameId);
+      assert.ok(h && h.taken.includes(QA_SEAT), `host board does not show Seat ${QA_SEAT} taken`);
+      assert.deepEqual(p?.mine, [QA_SEAT], `player board does not show Seat ${QA_SEAT} as theirs`);
+    });
+    await step('player withdraws', async () => {
+      const r = await call(player, 'POST', `/api/home-games/seats/${reservationId}/release`, {});
+      assert.ok(r.status >= 200 && r.status < 300, `release returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+    });
+    await step('both boards show the seat open again', async () => {
+      const h = seatsOf(await board(hostDb), gameId);
+      const p = seatsOf(await board(playerDb), gameId);
+      assert.ok(h && !h.taken.includes(QA_SEAT), `host board still shows Seat ${QA_SEAT} taken`);
+      assert.deepEqual(p?.mine || [], [], 'player board still shows a seat as theirs');
+    });
+  } catch (error) {
+    failure = error;
+  } finally {
+    if (gameId) {
+      try {
+        await step('host cancels the game', async () => {
+          const r = await call(host, 'DELETE', `/api/commander/home-games/events/${gameId}`);
+          assert.equal(r.status, 200, `cancel returned ${r.status}: ${JSON.stringify(r.json).slice(0, 200)}`);
+        });
+        cancelled = true;
+      } catch (error) {
+        failure = failure || error;
+      }
+    }
+  }
+  return { ok: !failure, gameId, cancelled, steps, failure: failure ? String(failure.message || failure) : null };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const file = process.argv[2];
+    assert.ok(file && fs.existsSync(file), 'usage: homeGamesLive.mjs <sessions file>');
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    assert.ok(anonKey?.trim(), 'NEXT_PUBLIC_SUPABASE_ANON_KEY is required');
+    assert.ok(!process.env.SUPABASE_SERVICE_ROLE_KEY, 'the live step must not hold the service credential');
+    const { createClient } = await import('@supabase/supabase-js');
+    const sessions = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const report = await runHomeGamesLiveCheck({ sessions, createClient, anonKey, log: (m) => console.log(m) });
+    if (process.env.HOME_GAMES_LIVE_REPORT) fs.writeFileSync(process.env.HOME_GAMES_LIVE_REPORT, JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report));
+    if (!report.ok) process.exitCode = 1;
+  } catch (error) {
+    console.error('HOME_GAMES_LIVE_CHECK_FAILED:', error.message);
+    process.exitCode = 1;
+  }
+}

@@ -6,6 +6,7 @@
 export const TRUST_CODES = Object.freeze([
   'HOST_TERMS_REQUIRED', 'AGE_CONFIRMATION_REQUIRED', 'LISTING_TEXT_NOT_ALLOWED', 'RATE_LIMITED',
   'TERMS_VERSION_STALE', 'TERMS_KIND_UNKNOWN', 'REPORT_UNAVAILABLE', 'OWN_GROUP', 'INVALID_REPORT',
+  'ONBOARDING_REQUIRED',
 ]);
 
 const LIMITS = Object.freeze({
@@ -25,6 +26,8 @@ const MESSAGES = Object.freeze({
   REPORT_UNAVAILABLE: 'This Home Game Can No Longer Be Reported.',
   OWN_GROUP: 'You Cannot Report Your Own Home Game.',
   INVALID_REPORT: 'Choose A Reason And Keep The Note Under 500 Characters.',
+  // The older onboarding gate; a current age or host terms acceptance satisfies it.
+  ONBOARDING_REQUIRED: 'Confirm You Are At Least 21, Or The Legal Age For Poker Where You Live, To Use Home Games.',
 });
 
 function textOf(value) {
