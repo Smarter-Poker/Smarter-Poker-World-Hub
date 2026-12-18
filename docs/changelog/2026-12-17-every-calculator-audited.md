@@ -421,3 +421,26 @@ Each was fixed at its cause, not waived:
 
 Before pushing a calculator change, run those three scripts as well as the
 law tests.
+
+## Second round: the surfaces around the calculators
+
+The first round fixed the calculators. The same seven habits were still
+present in the surfaces that quote them: AI endpoints, learn guides, matchup
+prose and tax copy. Each was fixed at its cause.
+
+| What was wrong | Why it broke | Guard |
+| :--- | :--- | :--- |
+| The MCP odds tool said "exact" but sampled every preflop spot with an unseeded generator; the public odds API sampled 5,000 deals | The tools were written against the interactive engine, which samples when more than two board cards are missing, and the description was written from intent rather than behaviour | One exact function (`exactSpotEquity`) serves both; every answer carries `method`. `calculator-surfaces-state-their-method.law.test.mjs` |
+| `/api/ai/icm` switched to simulation above 12 players without saying so | It called the raw engine instead of the shared module | The route reads `solveIcm` and returns `method` and `method_label`; same law test |
+| The Academy matchup widget printed "+" before a net EV that can be negative | A typed sign in JSX | `formatSignedBb`; same law test |
+| `/learn/board-textures` stated typed "GTO" c-bet frequencies, sizes, check-raise rates and range equities; some disagreed with the analyzer and several board facts were wrong | A second dataset written apart from the analyzer, with no source for its numbers | The guides read `analyzeFlop`; `board-texture-guides-match-the-analyzer.law.test.mjs` |
+| The MCP board texture guide returned no c-bet data after the dataset changed | It read field names that no longer existed and JSON silently dropped the undefined values | A test asserts every guideline field is present and filled |
+| Matchup prose carried about 2,000 typed numbers (flop hit rates, deltas, "1 In N") and some claims about suit layouts that cannot exist | Prose was written by hand next to headline numbers that were later made exact | Prose holds tokens rendered from 334 enumerated facts; `matchup-prose-numbers-are-computed.law.test.mjs` and the generator's `--check` |
+| The MCP matchup fallback carried typed flop notes (55 vs JTs named the wrong favourite) and linked to pages that do not exist | A hand-written backup table nobody compared with anything | No typed prose; links resolve to the page that carries the matchup; same law test as the odds tools |
+| 59 lines stated a $5,000 poker W-2G threshold as settled for 2026; one guide misstated the 90% loss rule; 13 labels implied 24% is withheld from every tournament win | Tax facts typed into each page, with no date or source | Every page takes the wording from the tax module; `tax-figures-have-one-source.law.test.mjs` scans the site |
+| Catalogue text called the Home Game Director a seat-draw and settlement ledger | Blurbs written apart from the tool | Retired phrases listed in `calculators-share-one-source-of-truth.law.test.mjs` |
+
+What these share: a number or a claim written in a second place, by hand,
+with nothing that compares it with the first. The guards above all do the
+same thing: they recompute the number, or they fail when the second copy
+exists.
