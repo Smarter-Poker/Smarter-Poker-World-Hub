@@ -12,8 +12,9 @@
  *   - The first invoice of a $1 intro subscription, PAID with money:
  *     public.fn_sp_vip_signup_promo_award (500 Diamonds + the 25 signup chips,
  *     once per account).
- *   - A monthly renewal invoice (billing_reason subscription_cycle), PAID with
- *     money: public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
+ *   - A monthly or yearly renewal invoice (billing_reason subscription_cycle),
+ *     PAID with money (the store promises it on every paid Monthly And Yearly
+ *     renewal; until 2026-12-18 a yearly one paid no chips): public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
  *     invoice). The renewal's 500 Diamonds are the existing VIP monthly stipend.
  *
  * Nothing is earned by a failed, open, retrying, zero-amount or refunded-to-0
@@ -21,6 +22,8 @@
  * pays nothing twice.
  */
 import { isVipIntroSubscription } from './vipIntroOffer.mjs';
+
+const RENEWING_TIERS = new Set(['monthly', 'yearly']);
 
 function objectId(value) {
   if (typeof value === 'string') return value;
@@ -48,7 +51,7 @@ export function vipPromoAwardFor(outcome, invoice) {
   if (objectId(invoice?.subscription) !== subscriptionId) return null;
   if (invoice?.status !== 'paid' || invoice?.paid !== true) return null;
   if (!Number.isInteger(amountPaid) || amountPaid <= 0 || !paidAt) return null;
-  if (outcome.tier !== 'monthly') return null;
+  if (!RENEWING_TIERS.has(outcome.tier)) return null;
 
   const args = {
     p_user_id: outcome.userId,
@@ -57,7 +60,7 @@ export function vipPromoAwardFor(outcome, invoice) {
     p_amount_paid_cents: amountPaid,
     p_paid_at: paidAt,
   };
-  if (invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
+  if (outcome.tier === 'monthly' && invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
     return { kind: 'signup', rpc: 'fn_sp_vip_signup_promo_award', args };
   }
   if (invoice.billing_reason === 'subscription_cycle') {

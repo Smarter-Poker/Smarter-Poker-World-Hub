@@ -31,7 +31,7 @@ function ListingEditor({ groupId }) {
         setBlocked(true);
         return;
       }
-      if (error || !data?.revision) throw new Error('Unable to confirm listing');
+      if (error || !data?.revision) throw new Error('Unable To Confirm Listing');
       setSaved(data);
       setForm(data);
       if (changes) setStatus('Listing Preferences Saved.');

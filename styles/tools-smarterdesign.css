@@ -291,3 +291,97 @@
   font: 400 0.9rem/1.6 var(--font-inter, Inter), -apple-system, sans-serif;
   overflow-wrap: anywhere;
 }
+
+/* ── HubPageSummary ───────────────────────────────────────────────────── */
+/* Layout only for src/components/seo/HubPageSummary.js. Rims, grounds and inks
+   come from the kit classes it names (.sd-panel, .sd-section-title,
+   .sd-metric); every colour here is a kit token. Two-class selectors outrank
+   a single-class page rule. Global on purpose: with this as a CSS module
+   shared by 115 pages, two of three Vercel builds ran out of memory
+   (2026-12-18; cause not isolated, so that variable was removed).
+   Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs */
+.sd-hub-summary {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 12px 40px;
+  text-align: left;
+  text-transform: none;
+}
+.sd-hub-summary > * { min-width: 0; margin: 0; }
+.sd-hub-summary > .sd-conv-cta { margin: 0; }
+.sd-hub-summary .sd-hub-summary__head { display: grid; gap: 10px; }
+.sd-hub-summary .sd-hub-summary__title {
+  margin: 0;
+  color: var(--sd-white-ink);
+  font-size: clamp(20px, 3vw, 26px);
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.sd-hub-summary .sd-hub-summary__lead {
+  max-width: 860px;
+  margin: 0;
+  color: var(--sd-silver);
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.sd-hub-summary .sd-hub-summary__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The whole tile opens its link: the anchor's ::after covers the tile, so the
+   one real link stays the only tab stop. */
+.sd-hub-summary .sd-hub-summary__tile {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 14px 14px;
+  list-style: none;
+}
+.sd-hub-summary .sd-hub-summary__tile:hover,
+.sd-hub-summary .sd-hub-summary__tile:focus-within { filter: brightness(1.14); }
+.sd-hub-summary .sd-hub-summary__link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sd-ice);
+  font: 700 17px/1.2 var(--sd-type, sans-serif);
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+}
+.sd-hub-summary .sd-hub-summary__link::after { content: ''; position: absolute; inset: 0; }
+.sd-hub-summary .sd-hub-summary__text {
+  display: block;
+  color: var(--sd-silver);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.sd-hub-summary .sd-hub-summary__terms {
+  margin: 4px 0 0;
+  color: var(--sd-silver-dim);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.sd-hub-summary .sd-hub-summary__legal {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: 10px;
+  color: var(--sd-ice);
+  font: inherit;
+  text-decoration: underline;
+}
+/* ── End HubPageSummary ───────────────────────────────────────────────── */

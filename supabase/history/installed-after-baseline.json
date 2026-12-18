@@ -1989,6 +1989,12 @@
       "installedName": "trivia_tournament_tick_always_commits"
     },
     {
+      "path": "supabase/migrations/20261218035500_home_game_terms_satisfy_the_onboarding_gate.sql",
+      "sha256": "b8afcde851c399ff8d936c99a85106d602668abe2fd317aebf7de3c38ff71545",
+      "installedVersion": "20261218035500",
+      "installedName": "home_game_terms_satisfy_the_onboarding_gate"
+    },
+    {
       "path": "supabase/migrations/20261218164159_trivia_economy_audit_proves_uniqueness_by_index.sql",
       "sha256": "a0f6d831333e4aa30f63ed51048bb7a89a6fd73b18da92c8dfa95fe05eb8af53",
       "installedVersion": "20261218164159",

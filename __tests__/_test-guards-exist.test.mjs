@@ -1675,6 +1675,10 @@ import './vip-promo-enhancements.law.test.mjs';
 // 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): VIP is only ever bought; no promotion, promo code,
 // bonus, referral or profile write grants VIP, and no copy advertises free VIP.
 import './vip-is-only-ever-bought.law.test.mjs';
+// 2026-12-18: asking for a phone code twice never spends the one already sent.
+import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
+// 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
+import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

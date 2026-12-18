@@ -6,6 +6,7 @@ import {
     isValidPhoneE164,
     formatPhoneDisplay,
     splitStoredPhone,
+    OTP_RESEND_SECONDS,
 } from '../../src/lib/phoneVerification.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — VERIFY PHONE / PICK YOUR WELCOME
@@ -57,7 +58,7 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 
-const RESEND_COOLDOWN_S = 60;
+const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
 const WELCOME_CHOICES = ['vip', 'phone'];
 const CHOICE_KEY = 'sp_verify_welcome_choice';
@@ -471,12 +472,13 @@ export default function VerifyPhonePage() {
             savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
-            setCooldown(RESEND_COOLDOWN_S);
+            setCooldown(data.alreadySent ? data.retryAfter : RESEND_COOLDOWN_S);
+            if (data.alreadySent) setError(data.message);
             // A CODE THAT NEVER ARRIVES IS SAID SO (2026-11-07): the carrier's
             // answer lands in sms_delivery_receipts; on a refusal the player is
             // told at once and may send a new code without waiting out the timer.
             if (data.messageId) watchCodeDelivery(data.messageId);
-            try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
+            if (!data.alreadySent) try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
             setTimeout(() => codeRef.current?.focus(), 50);
         } catch (err) {
             setError(err.message || 'Failed To Send Code');

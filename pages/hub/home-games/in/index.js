@@ -117,8 +117,8 @@ export async function getServerSideProps({ req, res, query }) {
     const md = renderHomeGamesDirectoryMarkdown({
       title: 'Poker Home Games By State And City',
       description: visibleTotal > 0
-        ? `Browse ${visibleTotal} active poker home games across ${states.length} US ${states.length === 1 ? 'state' : 'states'}.`
-        : 'Find poker home games across the United States.',
+        ? `Browse ${visibleTotal} Active Poker Home Games Across ${states.length} US ${states.length === 1 ? 'state' : 'states'}.`
+        : 'Find Poker Home Games Across The United States.',
       canonicalUrl: 'https://smarter.poker/hub/home-games/in',
       states,
     });
@@ -145,10 +145,10 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
   // result cut it at "Find a Home" (AEO phase 3, 2026-09-17).
   const pageTitle = 'Poker Home Games By State And City';
   const pageDescription = directoryUnavailable
-    ? 'The Poker Home Games directory is temporarily unavailable. Please try again shortly.'
+    ? 'The Poker Home Games Directory Is Temporarily Unavailable. Please Try Again Shortly.'
     : totalGames > 0
-    ? `Browse ${totalGames} active poker home games across ${states.length} US ${states.length === 1 ? 'state' : 'states'}. Find weekly cash games, tournaments, and friendly home games in your area.`
-    : 'Find poker home games across the United States. Browse by state to discover cash games, tournaments, and friendly home games near you.';
+    ? `Browse ${totalGames} Active Poker Home Games Across ${states.length} US ${states.length === 1 ? 'State' : 'States'}. Find Weekly Cash Games, Tournaments, And Friendly Home Games In Your Area.`
+    : 'Find Poker Home Games Across The United States. Browse By State To Discover Cash Games, Tournaments, And Friendly Home Games Near You.';
 
   return (
     <>
@@ -232,7 +232,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
               ) : totalGames > 0 ? (
                 <>
                   Browse <span className="text-white font-semibold">{totalGames}</span> Active Poker Home Games across{' '}
-                  <span className="text-white font-semibold">{states.length}</span> US {states.length === 1 ? 'state' : 'states'}. Find A Weekly Game, Cash Or Tournament, Near You.
+                  <span className="text-white font-semibold">{states.length}</span> US {states.length === 1 ? 'State' : 'States'}. Find A Weekly Game, Cash Or Tournament, Near You.
                 </>
               ) : (
                 <>No Active Home Games Listed Yet. Be The First To Host In Your Area.</>
@@ -241,20 +241,20 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/hub/home-games"
-                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg bg-[#0C55C0] hover:bg-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Browse All Home Games
               </Link>
               <Link
                 href="/hub/poker-near-me/in"
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Casino Poker Rooms By State →
               </Link>
               <Link
                 href="https://commander.smarter.poker/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate"
                 onClick={(e) => handleCommanderLinkClick(e, '/commander/register?tier=home_game&return=%2Fhub%2Fcommander%2Fhome-games%2Fcreate')}
-                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#8B5CF6] text-white font-medium text-sm transition-colors"
+                className="inline-flex items-center px-5 py-2.5 rounded-lg border border-[#334155] hover:border-[#1981EC] text-white font-medium text-sm transition-colors"
               >
                 Host Your Own →
               </Link>
@@ -263,7 +263,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
 
           {/* States grid */}
           {states.length > 0 ? (
-            <section aria-label="States with home games">
+            <section aria-label="States With Home Games">
               <h2 className="text-sm uppercase tracking-wider text-[#94A3B8] mb-4">
                 Active States ({states.length})
               </h2>
@@ -281,7 +281,7 @@ export default function HomeGamesByStateIndex({ states, totalGames, directoryUna
                         <span className="text-xs uppercase tracking-wider text-[#64748B]">{s.code}</span>
                       </div>
                       <div className="text-xs text-[#94A3B8] mt-1">
-                        {s.count} {s.count === 1 ? 'game' : 'games'}
+                        {s.count} {s.count === 1 ? 'Game' : 'Games'}
                         {s.cityCount > 1 ? <> • {s.cityCount} Cities</> : null}
                       </div>
                     </Link>
