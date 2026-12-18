@@ -550,7 +550,8 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends postgresql-17 locales
+          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
+          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
           sudo locale-gen en_US.UTF-8
 
       - name: Resolve Exact PostgreSQL 17 Training Test Binaries
