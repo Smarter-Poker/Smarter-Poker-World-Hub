@@ -772,6 +772,7 @@ jobs:
               node --test __tests__/home-game-operations-postgres.test.mjs
               node --test __tests__/home-game-setup-drafts-postgres.test.mjs
               node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
+              node --test __tests__/home-game-round3-postgres.test.mjs
               node --test __tests__/home-game-feature-switches-postgres.test.mjs
 
           - name: Poker Near Me Contributions PostgreSQL 17 Contract
@@ -1657,7 +1658,8 @@ jobs:
           # indented inside JSDoc comments, not just at column 0.
           # deploy-autofix.js is excluded because it legitimately references
           # these strings for its own conflict detection logic.
-          HITS=$(grep -rn '            --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' --include='*.json' \
+          HITS=$(grep -rn '<<<<<<< \|>>>>>>>' \
+            --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' --include='*.json' \
             --exclude-dir=node_modules --exclude-dir=.next \
             --exclude='deploy-autofix.js' \
             src/ pages/ data/ 2>/dev/null || true)
@@ -1680,7 +1682,8 @@ jobs:
       - name: "CHECK 18: No direct Vercel deploy invocations"
         run: node scripts/ci/check-no-vercel-deploy.mjs
 
-      # ========================================================      # CHECK 19/20: player-facing copy laws, ported from Club Arena.
+      # ===============================================================
+      # CHECK 19/20: player-facing copy laws, ported from Club Arena.
       #
       # Both laws are Dan's and both were enforced ONLY inside Club
       # Arena, which is one app inside the site. The World Hub is most
@@ -2179,10 +2182,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-<<<<<<< HEAD
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check home-games-live-check"
-=======
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check home-games-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml
