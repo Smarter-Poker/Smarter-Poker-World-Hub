@@ -27,7 +27,9 @@
  *        seo_post_signup_day0_win_click with { intentId }.
  *      - Tiered 2-Sided Referral Milestones (data-testid="tiered-referral-milestones")
  *        rendered beside Invite A Poker Friend button:
- *        "1 Friend: 500 Diamonds" · "3 Friends: +30 Days VIP" · "5 Friends: Pro Badge".
+ *        "1 Friend: 500 Diamonds" · "3 Friends: 1,500 Diamonds" · "5 Friends: Pro Badge".
+ *        (Until 2026-12-17 the 3-friend tier read "+30 Days VIP". Dan: "$1 VIP
+ *        ONLY COVERS EVERYTHING" - no referral grants VIP.)
  *      - 'returning-guest-sync' present in UNLOCK_COPY_MAP.
  *   3. Global hygiene: zero em/en dashes, zero banned gold hexes, zero static
  *      lib/supabase or lib/analytics imports, canonical F1 events only, and
@@ -456,7 +458,8 @@ test('OTC-T8 LAW 3: Day0IntentRouter (3 tiles + localStorage + F1 tracking) & Ti
 
     const milestoneText = extractText(milestones);
     assert.ok(milestoneText.includes('1 Friend: 500 Diamonds'), 'Must display 1 Friend tier');
-    assert.ok(milestoneText.includes('3 Friends: +30 Days VIP'), 'Must display 3 Friends tier');
+    assert.ok(milestoneText.includes('3 Friends: 1,500 Diamonds'), 'Must display 3 Friends tier');
+    assert.ok(!/VIP/i.test(milestoneText), 'No referral milestone may promise VIP (VIP is only ever bought, Dan 2026-12-17)');
     assert.ok(milestoneText.includes('5 Friends: Pro Badge'), 'Must display 5 Friends tier');
   } finally {
     if (tree) {

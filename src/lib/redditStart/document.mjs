@@ -9,7 +9,7 @@
 import { START_QUIZ } from './quiz.mjs';
 import { REDDIT_START_CSS } from './style.mjs';
 
-export const BONUS_HEADLINE = 'Reddit Welcome Bonus: 30 Days VIP, 500 Diamonds And 25 Chips';
+export const BONUS_HEADLINE = 'Reddit Welcome Bonus: 500 Diamonds And 25 Chips';
 
 function esc(value) {
   return String(value ?? '')
@@ -92,7 +92,6 @@ function bonusConfirmationPanel() {
     <h2 id="bonus-heading">Welcome To Smarter.Poker</h2>
     <p class="summary" id="bonus-summary">Your Account Is Active.</p>
     <ul class="reward-list" id="bonus-rewards">
-      <li class="reward-vip"><span class="prize-icon" aria-hidden="true"></span><strong id="reward-vip">30</strong><span>Days VIP</span></li>
       <li class="reward-diamonds"><span class="prize-icon" aria-hidden="true"></span><strong id="reward-diamonds">500</strong><span>Diamonds</span></li>
       <li class="reward-chips"><span class="prize-icon" aria-hidden="true"></span><strong id="reward-chips">25</strong><span>Kings Club Chips</span></li>
     </ul>
@@ -133,7 +132,7 @@ function stage(heading) {
 
 function offer() {
   return `<div class="offer" aria-label="${esc(BONUS_HEADLINE)}">
-    <p>Reddit Welcome Bonus</p><div class="offer-values"><span><b>30</b> Days VIP</span><span><b>500</b> Diamonds</span><span><b>25</b> Chips</span></div>
+    <p>Reddit Welcome Bonus</p><div class="offer-values"><span><b>500</b> Diamonds</span><span><b>25</b> Chips</span></div>
   </div>`;
 }
 
@@ -209,7 +208,7 @@ export function renderStartSignupDocument(opts) {
 
   return shellHtml({
     title: 'Create Your Free Account | Smarter.Poker',
-    description: 'Create Your Free Smarter.Poker Account And Unlock Your Reddit Welcome Bonus: 30 Days VIP, 500 Diamonds And 25 Chips.',
+    description: 'Create Your Free Smarter.Poker Account And Unlock Your Reddit Welcome Bonus: 500 Diamonds And 25 Chips.',
     bodyClass: `${opts.inApp ? 'in-app' : 'browser'} page-signup`,
     mainHtml,
     config: baseConfig(opts, 'signup'),

@@ -1,9 +1,9 @@
 /**
- * Server-side Reddit Welcome Bonus (30 Days VIP, 500 Diamonds, 25 Chips).
+ * Server-side Reddit Welcome Bonus (500 Diamonds, 25 Chips; no VIP since 2026-12-17).
  *
  * Granted ONLY on signups that arrived through /start with utm_source=reddit
  * (first-touch landing_path === '/start'), once per account, using the exact
- * existing VIP, Mint (fn_ca_mint), and Club Arena promo (fn_join_club_atomic +
+ * existing Mint (fn_ca_mint), and Club Arena promo (fn_join_club_atomic +
  * fn_promo_disburse) paths.
  *
  * Normal signups and /i/ invites never call this module and receive nothing new.
@@ -20,7 +20,9 @@ import {
 
 const { isDisposableEmail, normalizeEmail, hashEmail } = antiAbuse;
 
-export const REDDIT_START_VIP_DAYS = 30;
+/* Retired 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): the bonus no
+   longer grants VIP. Kept as 0 so existing readers report the truth. */
+export const REDDIT_START_VIP_DAYS = 0;
 export const REDDIT_START_DIAMONDS = 500;
 export const REDDIT_START_CHIPS = 25;
 export const IP_GRANT_LIMIT_24H = 2;
@@ -132,8 +134,9 @@ async function countRecentGrants(supabaseAdmin, column, hash, cutoffIso) {
 }
 
 /**
- * Idempotently grant the Reddit Welcome Bonus (30 Days VIP, 500 Diamonds,
- * 25 Chips) using the existing canonical VIP, Mint, and Promo Disburse paths.
+ * Idempotently grant the Reddit Welcome Bonus (500 Diamonds, 25 Chips) using
+ * the existing canonical Mint and Promo Disburse paths. It grants no VIP: VIP
+ * is only ever bought (Dan, 2026-12-17).
  */
 export async function grantRedditStartWelcomeBonus(
   supabaseAdmin,
@@ -176,7 +179,7 @@ export async function grantRedditStartWelcomeBonus(
         granted: true,
         alreadyGranted: true,
         status: 'granted',
-        vipDays: Number(existing.vip_days || REDDIT_START_VIP_DAYS),
+        vipDays: Number(existing.vip_days || 0),
         vipExpiresAt: existing.vip_expires_at || null,
         diamonds: Number(existing.diamonds_awarded || REDDIT_START_DIAMONDS),
         chips: Number(existing.chips_awarded || REDDIT_START_CHIPS),
@@ -351,50 +354,11 @@ export async function grantRedditStartWelcomeBonus(
       throw new Error(diamondErr?.message || diamondRes?.reason || 'Unable to mint 500 bonus diamonds.');
     }
 
-    // 7. Activate 30-Day VIP on public.profiles (never overwrite Lifetime VIP)
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
-      .select('is_vip, vip_tier, vip_expires_at')
-      .eq('id', userId)
-      .maybeSingle();
-
-    const isLifetimeVip = profile?.vip_tier === 'lifetime' || (profile?.is_vip === true && profile?.vip_expires_at === null);
-    let nextVipExpiresAt = profile?.vip_expires_at || null;
-    if (!isLifetimeVip) {
-      const existingExpMs = profile?.vip_expires_at ? Date.parse(String(profile.vip_expires_at)) : 0;
-      const baseMs = Number.isFinite(existingExpMs) && existingExpMs > nowMs ? existingExpMs : nowMs;
-      nextVipExpiresAt = new Date(baseMs + REDDIT_START_VIP_DAYS * 86_400_000).toISOString();
-
-      const { data: vipRows, error: vipErr } = await supabaseAdmin
-        .from('profiles')
-        .update({
-          is_vip: true,
-          vip_tier: profile?.vip_tier || 'monthly',
-          vip_expires_at: nextVipExpiresAt,
-        })
-        .eq('id', userId)
-        .select('id');
-
-      if (vipErr || !vipRows || vipRows.length === 0) {
-        throw new Error(vipErr?.message || 'Unable to activate 30-day VIP access.');
-      }
-
-      // 0-diamond audit trail row matching pages/api/sms/verify-otp.js
-      await supabaseAdmin
-        .from('diamond_transactions')
-        .insert({
-          user_id: userId,
-          amount: 0,
-          transaction_type: 'bonus',
-          description: 'Reddit Welcome Bonus: 30 Days Free VIP',
-          metadata: {
-            source: 'reddit_welcome_bonus',
-            vip_expires_at: nextVipExpiresAt,
-            trial_days: REDDIT_START_VIP_DAYS,
-          },
-          balance_after: Number(diamondRes?.balance_after ?? REDDIT_START_DIAMONDS),
-        });
-    }
+    // 7. No VIP. The bonus used to activate 30 days of VIP here. Owner
+    //    ruling, Dan 2026-12-17: "$1 VIP ONLY COVERS EVERYTHING" - VIP is only
+    //    ever bought, so the Reddit bonus is 500 Diamonds and 25 chips. A
+    //    member who already holds VIP keeps it untouched.
+    //    Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
 
     const grantedAt = new Date(nowMs).toISOString();
     const clubId = chipRes?.club_id || KINGS_CLUB_UUID;
@@ -403,8 +367,8 @@ export async function grantRedditStartWelcomeBonus(
       .from('reddit_welcome_grants')
       .update({
         status: 'granted',
-        vip_days: REDDIT_START_VIP_DAYS,
-        vip_expires_at: nextVipExpiresAt,
+        vip_days: 0,
+        vip_expires_at: null,
         diamonds_awarded: REDDIT_START_DIAMONDS,
         chips_awarded: REDDIT_START_CHIPS,
         diamond_op_id: diamondOpId,
@@ -421,8 +385,8 @@ export async function grantRedditStartWelcomeBonus(
       granted: true,
       alreadyGranted: false,
       status: 'granted',
-      vipDays: REDDIT_START_VIP_DAYS,
-      vipExpiresAt: nextVipExpiresAt,
+      vipDays: 0,
+      vipExpiresAt: null,
       diamonds: REDDIT_START_DIAMONDS,
       chips: REDDIT_START_CHIPS,
       clubId,

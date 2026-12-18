@@ -379,13 +379,15 @@ export default async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════════
           // 🛡️ WELCOME-PACKAGE ABUSE GATE
           // Throwaway-inbox farming is the cheapest attack on this economy: the
-          // package is 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card, granted
-          // unconditionally on first profile creation. A disposable address costs
-          // the attacker nothing and is infinitely repeatable.
+          // package was once 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card,
+          // granted on first profile creation. Since 2026-12-17 nothing grants
+          // VIP for free (Dan: "$1 VIP ONLY COVERS EVERYTHING"); the gate still
+          // decides the free Diamonds. A disposable address costs the attacker
+          // nothing and is infinitely repeatable.
           //
           // Policy: NEVER block the signup — the profile is always created, the
-          // user keeps full app access. We withhold only the free money and the
-          // free VIP. Legitimate signups are completely unaffected.
+          // user keeps full app access. We withhold only the free money.
+          // Legitimate signups are completely unaffected.
           // ═══════════════════════════════════════════════════════════════
           const signupEmail = submittedEmail || (typeof authUser?.email === 'string' ? authUser.email.trim() : '');
           const isDisposable = isDisposableEmail(signupEmail);
@@ -402,7 +404,7 @@ export default async function handler(req, res) {
           if (isDisposable) {
               console.warn(
                   '[ANTI-ABUSE] Disposable signup domain detected - creating profile but WITHHOLDING welcome package ' +
-                  '(0 ◆ instead of 500 ◆, no 30-day VIP).',
+                  '(0 ◆ instead of 500 ◆).',
                   {
                       user_id,
                       domain: signupEmail.split('@')[1] || 'unknown',

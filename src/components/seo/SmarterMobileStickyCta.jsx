@@ -114,7 +114,7 @@ export default function SmarterMobileStickyCta() {
   return (
     <div
       role="region"
-      aria-label="Free VIP Signup Bar"
+      aria-label="Free Account Signup Bar"
       data-testid="smarter-mobile-sticky-cta"
       style={{
         position: 'fixed',

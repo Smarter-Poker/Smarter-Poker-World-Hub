@@ -23,16 +23,22 @@ import { randomInt } from 'crypto';
 // that redeems into nothing.
 //
 // `vip_trial` IS NOT ONE OF THEM and must not be added. The /horses UI offered
-// it as one of three choices, so picking it 400'd every time. The real VIP
-// value is `vip_days` - that is what production's VIP30 code carries. The
+// it as one of three choices, so picking it 400'd every time. The
 // allowlist is echoed back on GET as `rewardTypes` so a UI can build its
 // select from the truth instead of guessing.
+//
+// NO VIP REWARD TYPE (Dan, 2026-12-17: "$1 VIP ONLY COVERS EVERYTHING"). VIP
+// is only ever bought, so `vip_days`, `free_trial` and
+// `lifetime_commander_club_vip` were removed: a code can no longer be created
+// or edited to grant VIP, and the redeem routes refuse an existing one
+// (promoRewardGrantsVip in src/lib/promo/promoRedemption.js). Pinned by
+// __tests__/vip-is-only-ever-bought.law.test.mjs.
 const VALID_REWARD_TYPES = [
-    'signup_bonus', 'diamonds', 'vip_days', 'free_trial', 'commander_discount',
+    'signup_bonus', 'diamonds', 'commander_discount',
     'time_credit', 'referral_bonus', 'retention_bonus', 'vip_reward',
     'loyalty_bonus', 'anniversary', 'tournament_credit', 'multiplier',
     'discount_percent', 'event_bonus', 'birthday',
-    'lifetime_commander_charity', 'lifetime_commander_club_vip',
+    'lifetime_commander_charity',
 ];
 
 // Hard ceiling on a single code's payout. Without it a typo (or a hostile

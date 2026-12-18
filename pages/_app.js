@@ -560,7 +560,7 @@ const ChunkLoadRecovery = dynamic(() => import('../src/components/ui/ChunkLoadRe
   ssr: false,
 });
 
-// Dynamic import for New User Welcome Modal (500 diamonds + 30-Day VIP announcement)
+// Dynamic import for New User Welcome Modal (never opened since 2026-12-17: its art announces a free VIP card)
 const NewUserWelcomeModal = dynamic(() => import('../src/components/gates/NewUserWelcomeModal'), {
   ssr: false,
 });

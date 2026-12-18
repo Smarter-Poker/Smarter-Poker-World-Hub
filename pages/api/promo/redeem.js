@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, grantVipUntil } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -100,6 +100,14 @@ export default async function handler(req, res) {
           // the use, in one transaction), so the player can retry.
           const undoRedemption = (label) => releasePromoCode(getSupabase(), promo.id, user.id, label);
 
+          // A promo code never grants VIP (Dan, 2026-12-17: "$1 VIP ONLY COVERS
+          // EVERYTHING"). A code still carrying a VIP reward is refused and
+          // its use given back; nothing is written to the profile.
+          if (promoRewardGrantsVip(promo.reward_type)) {
+              await undoRedemption('vip reward retired: VIP is only ever bought');
+              return res.status(410).json({ success: false, error: VIP_IS_ONLY_BOUGHT_MESSAGE, vipIsOnlyBought: true });
+          }
+
           if (promo.reward_type === 'diamonds') {
               // BUG #264 FIX: Use atomic RPC instead of read-modify-write
               const { error: diamondErr } = await getSupabase().rpc('add_diamonds_to_balance', {
@@ -117,35 +125,6 @@ export default async function handler(req, res) {
               }
 
               reward.message = `${promo.reward_value} diamonds added to your account!`;
-          } else if (promo.reward_type === 'vip_days') {
-              // Extend or create VIP: the days are added to the later of now
-              // and the current expiry, and a lifetime membership is left as
-              // it is (grantVipUntil never moves the date earlier).
-              const vipGrant = await grantVipUntil(getSupabase(), user.id, { extendDays: promo.reward_value });
-              const vipErr = vipGrant.ok ? null : vipGrant.error;
-
-              if (vipErr) {
-                  await undoRedemption('vip_days update failed');
-                  console.warn('[Promo] vip_days update failed (released so user can retry):', vipErr);
-                  return res.status(500).json({ success: false, error: 'Failed to activate VIP - please retry' });
-              }
-
-              reward.message = `${promo.reward_value} days of VIP access activated!`;
-          } else if (promo.reward_type === 'free_trial') {
-              // Grant free trial days. Until 2026-12-10 this wrote "now plus N
-              // days" over whatever was there, which shortened a longer
-              // membership. The later date is kept.
-              const trialEnd = new Date(Date.now() + promo.reward_value * 24 * 60 * 60 * 1000);
-              const trialGrant = await grantVipUntil(getSupabase(), user.id, { until: trialEnd });
-              const trialErr = trialGrant.ok ? null : trialGrant.error;
-
-              if (trialErr) {
-                  await undoRedemption('free_trial update failed');
-                  console.warn('[Promo] free_trial update failed (released so user can retry):', trialErr);
-                  return res.status(500).json({ success: false, error: 'Failed to activate trial - please retry' });
-              }
-
-              reward.message = `${promo.reward_value}-day free trial activated!`;
           } else if (promo.reward_type === 'commander_discount') {
               // Stateless — discount is consumed at Commander billing time
               reward.message = `${promo.reward_value}% Commander discount applied!`;
