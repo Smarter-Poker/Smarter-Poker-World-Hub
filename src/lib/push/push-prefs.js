@@ -418,6 +418,37 @@ export function eventToTypeKey(event) {
     return null;
 }
 
+/**
+ * Every raw notification.type string that resolves to one of `keys`: the key
+ * itself plus each alias that maps to it. Used to leave a turned-off type out
+ * of the bell and the feed in the database query itself, so a page of results
+ * is never spent on rows that will not be shown. Ungated events never appear.
+ * @param {Iterable<string>} keys canonical PushTypeKeys
+ * @returns {string[]} sorted, de-duplicated raw types
+ */
+export function notificationTypesForKeys(keys) {
+    const wanted = new Set();
+    for (const k of keys || []) if (PUSH_TYPE_KEYS.has(k)) wanted.add(k);
+    if (wanted.size === 0) return [];
+    const out = new Set(wanted);
+    for (const [alias, key] of Object.entries(EVENT_ALIASES)) {
+        if (wanted.has(key)) out.add(alias);
+    }
+    return [...out].sort();
+}
+
+/**
+ * The whole raw type -> preference key map (keys and aliases). Pinned against
+ * the shared database function public.fn_notification_type_pref_key by
+ * __tests__/turned-off-notification-types-never-show.law.test.mjs.
+ */
+export function notificationTypePrefKeyMap() {
+    const out = {};
+    for (const t of PUSH_TYPES) out[t.key] = t.key;
+    for (const [alias, key] of Object.entries(EVENT_ALIASES)) if (!(alias in out)) out[alias] = key;
+    return out;
+}
+
 const PUSH_TYPE_BY_KEY = new Map(PUSH_TYPES.map((t) => [t.key, t]));
 
 /**

@@ -4,9 +4,12 @@ export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_MOVE_PX = 10;
 
 /**
- * Return ordered metadata for every currently muted notification category key.
+ * Return ordered metadata for every notification category the player turned
+ * off. A turned-off type is not "muted": it is not received at all (Dan,
+ * 2026-12-17), so these are listed only in the Turned Off manager, where each
+ * can be turned back on.
  */
-export function listMutedNotificationTargets(mutedKeys) {
+export function listTurnedOffNotificationTargets(mutedKeys) {
     if (!mutedKeys) return [];
     const keySet = mutedKeys instanceof Set ? mutedKeys : new Set(mutedKeys);
     if (keySet.size === 0) return [];
@@ -16,6 +19,20 @@ export function listMutedNotificationTargets(mutedKeys) {
         desc: t.desc,
         group: t.group,
     }));
+}
+
+/** Former name, kept so older imports keep working. */
+export const listMutedNotificationTargets = listTurnedOffNotificationTargets;
+
+/**
+ * True when the row's type is one the player turned off. Such a row is never
+ * listed and never counted: it is left out, not painted "Muted". Mirrors Club
+ * Arena's isNotificationTypeTurnedOff (src/lib/notificationTypeMute.ts).
+ */
+export function isNotificationTypeTurnedOff(notification, turnedOffKeys) {
+    if (!turnedOffKeys || turnedOffKeys.size === 0) return false;
+    const target = resolveNotificationMuteTarget(notification);
+    return target !== null && turnedOffKeys.has(target.key);
 }
 
 /**
@@ -35,10 +52,10 @@ export function resolveNotificationMuteTarget(notification) {
 }
 
 /**
- * Load the authenticated user's currently muted notification type keys from
+ * Load the authenticated user's turned-off notification type keys from
  * GET /api/notifications/push-types (default-on model: only explicit false).
  */
-export async function fetchMutedNotificationTypes(token, request = fetch) {
+export async function fetchTurnedOffNotificationTypes(token, request = fetch) {
     if (!token) return new Set();
     const res = await request('/api/notifications/push-types', {
         method: 'GET',
@@ -50,6 +67,9 @@ export async function fetchMutedNotificationTypes(token, request = fetch) {
     const prefs = data?.prefs && typeof data.prefs === 'object' ? data.prefs : {};
     return new Set(Object.entries(prefs).filter(([, enabled]) => enabled === false).map(([key]) => key));
 }
+
+/** Former name, kept so older imports keep working. */
+export const fetchMutedNotificationTypes = fetchTurnedOffNotificationTypes;
 
 /**
  * Persist a per-type notification mute/unmute via PATCH /api/notifications/push-types.

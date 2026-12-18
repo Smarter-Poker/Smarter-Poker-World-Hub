@@ -19,6 +19,7 @@ import { enrichOperationalResolution } from '../../../src/lib/notifications/oper
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { loadTurnedOffKeys, visibleTypeOrFilter, NOT_TURNED_OFF_OR_FILTER } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -139,6 +140,11 @@ export default async function handler(req, res) {
         }
         // Always read authoritative state from Postgres (no per-lambda cache drift).
 
+        // A type the player turned off is never shown (Dan, 2026-12-17): the
+        // rows the database stored turned off and the older rows of that type
+        // are left out in SQL, so a page is never spent on hidden rows.
+        const turnedOffKeys = await loadTurnedOffKeys(supabase, userId);
+
         // ── Phase 1: Fetch social notifications + page_followers in parallel ──
         // Read personal_notifications as the caller (security_invoker=true) so the
         // feed obeys the exact same RLS visibility boundary as mark-read/delete/unread-count.
@@ -147,7 +153,8 @@ export default async function handler(req, res) {
                 .from('personal_notifications')
                 .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
                 .eq('user_id', userId)
-                .or(FEED_VISIBLE_TYPE_OR_FILTER), 'social', cursor)
+                .or(visibleTypeOrFilter(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys))
+                .or(NOT_TURNED_OFF_OR_FILTER), 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),

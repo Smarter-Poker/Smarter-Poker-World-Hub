@@ -75,13 +75,16 @@ test('listMutedNotificationTargets maps muted preference keys to ordered metadat
     assert.equal(items[1].label, 'Comments');
 });
 
-test('HubNotificationsFeed exposes Muted Notifications quick-manager and per-row Muted pill', () => {
+// 2026-12-17 (Dan): a turned-off type is not received, so it is never painted
+// "Muted". The per-row Muted pill is gone; the manager is "Turned Off".
+// Full law: turned-off-notification-types-never-show.law.test.mjs.
+test('HubNotificationsFeed exposes the Turned Off Notifications manager and paints no per-row Muted pill', () => {
     const src = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(src, /listMutedNotificationTargets/);
-    assert.match(src, /data-testid="notif-muted-manager-trigger"/);
-    assert.match(src, /data-testid="notif-muted-manager-sheet"/);
-    assert.match(src, /data-testid="notif-row-muted-pill"/);
-    assert.match(src, /Muted Notifications/);
+    assert.match(src, /listTurnedOffNotificationTargets/);
+    assert.match(src, /data-testid="notif-turned-off-manager-trigger"/);
+    assert.match(src, /data-testid="notif-turned-off-manager-sheet"/);
+    assert.doesNotMatch(src, /notif-row-muted-pill/);
+    assert.match(src, /Turned Off Notifications/);
     assert.match(src, /Turn On/);
 });
 
@@ -168,7 +171,7 @@ test('24h hardening: cross-surface smarter_poker_notif_prefs_sync and UniversalH
     assert.match(read('src/components/ui/UniversalHeader.js'), /action === 'mark_all_read'/);
 });
 
-test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Muted manager', () => {
+test('TODO upgrades: poker notifications mark_all paginates past 100 rows with no-store, undo auto-dismisses, and bell/drawer expose Turned Off manager', () => {
     const pokerNotifs = read('pages/api/poker/notifications.js');
     assert.match(pokerNotifs, /MAX_BATCHES = 10/);
     assert.match(pokerNotifs, /Cache-Control', 'private, no-store'/);
@@ -178,13 +181,13 @@ test('TODO upgrades: poker notifications mark_all paginates past 100 rows with n
 
     const bell = read('src/components/club-arena/NotificationBell.js');
     assert.match(bell, /setTimeout\(\(\) => setMuteNotice\(null\), 8000\)/);
-    assert.match(bell, /data-testid="bell-muted-manager-trigger"/);
-    assert.match(bell, /data-testid="bell-muted-manager-panel"/);
+    assert.match(bell, /data-testid="bell-turned-off-manager-trigger"/);
+    assert.match(bell, /data-testid="bell-turned-off-manager-panel"/);
 
     const social = read('pages/hub/social-media/index.js');
     assert.match(social, /setTimeout\(\(\) => setNotifUndoMute\(null\), 8000\)/);
-    assert.match(social, /data-testid="social-muted-manager-trigger"/);
-    assert.match(social, /data-testid="social-muted-manager-panel"/);
+    assert.match(social, /data-testid="social-turned-off-manager-trigger"/);
+    assert.match(social, /data-testid="social-turned-off-manager-panel"/);
     assert.match(social, /if \(cancelled\) return;[\s\S]*?setNotifications/);
 });
 
@@ -283,7 +286,9 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
 
     const list = read('pages/api/notifications/list.js');
     assert.match(list, /'share', 'tag', 'hand_reaction'/);
-    assert.match(list, /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
+    // The null-safe in-list is built by visibleTypeOrFilter (2026-12-17).
+    assert.match(list, /visibleTypeOrFilter\(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, blockedTypes\)/);
+    assert.match(read('src/lib/notifications/turnedOff.mjs'), /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
     assert.match(list, /read: n\.read === true \|\| n\.is_read === true/);
     assert.match(list, /Cache-Control', 'private, no-store'/);
 

@@ -78,6 +78,8 @@ async function fixture(file = 'pages/api/notifications/feed.js') {
     LIMITS: { write: {} },
     getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }),
     FEED_VISIBLE_TYPE_OR_FILTER,
+    // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
+    ...(await import('../src/lib/notifications/turnedOff.mjs')),
   };
   await module.link(() => new vm.SyntheticModule(Object.keys(mocks), function () {
     for (const [key, value] of Object.entries(mocks)) this.setExport(key, value);
