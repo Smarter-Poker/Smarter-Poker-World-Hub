@@ -46,6 +46,8 @@ import { TRIVIA_PVP_FORBIDDEN_ACCOUNT_IDS, TRIVIA_PVP_FORBIDDEN_NAMES } from './
 export const VIP_MENU_QA_EMAIL = 'vip-menu@probe.smarter.poker';
 export const VIP_MENU_QA_PURPOSE = 'vip-menu-live-check';
 export const VIP_MENU_QA_ALIAS = 'VipMenuQA';
+/** The one browser device id the fixture ever signs in with (Poker Arena allows one active device per account). */
+export const VIP_MENU_QA_DEVICE_ID = '5f1c0e2a-7b3d-4c8e-9a61-2d4f8b3c9e17';
 export const AUTH_ORIGIN = 'https://kuklfnapbkmacvwxktbh.supabase.co';
 export const VIP_MENU_FORBIDDEN_ACCOUNT_IDS = TRIVIA_PVP_FORBIDDEN_ACCOUNT_IDS;
 export const VIP_MENU_FORBIDDEN_NAMES = TRIVIA_PVP_FORBIDDEN_NAMES;
