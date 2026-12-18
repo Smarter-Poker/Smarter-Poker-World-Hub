@@ -211,3 +211,11 @@ test('the nightly run is allowlisted, outside every closed window, and never rel
   assert.match(read('CLAUDE.md'), /`vip-menu-nightly-live-check\.yml`/, 'on the CLAUDE.md 11.4 schedule allowlist');
   assert.match(read('.github/workflows/build-safety-gate.yml'), /ALLOWLIST="[^"]*\bvip-menu-nightly-live-check\b/, 'on the CHECK 6c allowlist');
 });
+
+test('the Club Arena surface is a page that always carries the menu', () => {
+  // First live run (2026-12-18): the lobby route showed a brand-new account no
+  // global header, so the check could not tell. The Help Center always has it.
+  const live = fs.readFileSync(new URL('../scripts/qualification/vipMenuLive.mjs', import.meta.url), 'utf8');
+  assert.match(live, /entry: 'ca_menu', url: `\$\{base\}\/hub\/club-arena\/help`/);
+  assert.match(live, /no-menu-trigger/);
+});
