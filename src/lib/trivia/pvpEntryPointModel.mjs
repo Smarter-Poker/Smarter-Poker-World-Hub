@@ -12,11 +12,15 @@
  * - "First Match Free" is shown only when the server quote says this account
  *   is eligible, never guessed on the client.
  * - No copy names an opponent type; a match is against "a live opponent".
+ * - One free match per verified phone and device (2026-12-17). An account that
+ *   would qualify but has no verified phone is shown how to confirm one.
  */
 
 export const PVP_ENTRY_PATH = '/hub/trivia/pvp';
 export const PVP_SIGN_IN_PATH = `/auth/login?redirect=${encodeURIComponent(PVP_ENTRY_PATH)}`;
 export const PVP_DEFAULT_QUESTION_COUNT = 20;
+export const PVP_VERIFY_PHONE_PATH = `/hub/verify-phone?redirect=${encodeURIComponent(PVP_ENTRY_PATH)}`;
+export const PVP_VERIFY_PHONE_LABEL = 'Confirm Your Phone To Play Your First Match Free';
 
 const SURFACE_TITLES = Object.freeze({
     lobby: 'Play 1v1 Trivia',
@@ -34,9 +38,11 @@ function positiveInteger(value) {
 export function readFirstMatchFree(quote) {
     const raw = quote && typeof quote === 'object' ? quote.firstMatchFree : null;
     const stake = positiveInteger(raw?.stake);
+    const eligible = raw?.eligible === true && stake !== null;
     return {
-        eligible: raw?.eligible === true && stake !== null,
+        eligible,
         stake,
+        phoneRequired: !eligible && raw?.reason === 'phone_required',
     };
 }
 
@@ -57,7 +63,7 @@ export function pvpEntryPointView({ pvpEnabled = false, authState = 'loading', q
     if (pvpEnabled !== true) return null;
     const signedOut = authState === 'signed-out';
     const signedIn = authState === 'authenticated';
-    const firstMatch = signedIn ? readFirstMatchFree(quote) : { eligible: false, stake: null };
+    const firstMatch = signedIn ? readFirstMatchFree(quote) : { eligible: false, stake: null, phoneRequired: false };
     const questionCount = positiveInteger(quote?.questionCount) || PVP_DEFAULT_QUESTION_COUNT;
     const minStake = signedIn ? lowestStake(quote) : null;
     let stakeFact = 'Diamond Stake';
@@ -75,6 +81,7 @@ export function pvpEntryPointView({ pvpEnabled = false, authState = 'loading', q
         badge: firstMatch.eligible ? 'First Match Free' : null,
         firstMatchFree: firstMatch.eligible,
         freeStake: firstMatch.eligible ? firstMatch.stake : null,
+        phoneLink: firstMatch.phoneRequired ? { href: PVP_VERIFY_PHONE_PATH, label: PVP_VERIFY_PHONE_LABEL } : null,
         cta,
     };
 }

@@ -119,9 +119,9 @@ test('the free stake is enterable with no balance; nothing else is', () => {
 });
 
 test('the quote projection keeps only a rules stake as the free stake', () => {
-    assert.deepEqual(eligibleQuote.firstMatchFree, { eligible: true, stake: 10 });
+    assert.deepEqual(eligibleQuote.firstMatchFree, { eligible: true, stake: 10, reason: null });
     const forged = toPvpQuoteDto({ ...QUOTE_FIELDS, balance: 0, firstMatchFree: { eligible: true, stake: 7 } });
-    assert.deepEqual(forged.firstMatchFree, { eligible: false, stake: null });
+    assert.deepEqual(forged.firstMatchFree, { eligible: false, stake: null, reason: null });
     const absent = toPvpQuoteDto({ ...QUOTE_FIELDS, balance: 0 });
     assert.equal(absent.firstMatchFree.eligible, false);
 });

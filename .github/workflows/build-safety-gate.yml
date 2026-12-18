@@ -1787,6 +1787,7 @@ jobs:
             __tests__/trivia-pvp-abandoned-match.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
+            __tests__/trivia-free-entry-one-per-identity.law.test.mjs \
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
