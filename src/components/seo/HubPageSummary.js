@@ -32,7 +32,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { summarySchema } from '../../lib/seo/summarySchema';
-import css from './HubPageSummary.module.css';
 import SmarterConversionCta from './SmarterConversionCta';
 import SmarterScheduleAlertBar from './SmarterScheduleAlertBar';
 import { currentRoomLabel } from '../../lib/venueClaims.mjs';
@@ -1635,7 +1634,10 @@ const PATH_ALIAS_MAP = new Map(PATH_ALIAS_ENTRIES);
 // is how most of the site kept the old look after its pages were rebuilt.
 // There is no list now: every page gets the same #SMARTERDESIGN kit classes
 // from styles/smarterdesign.css (the scope, the steel-rim panel, the section
-// title and the chrome-stat tile), and the layout in HubPageSummary.module.css.
+// title and the chrome-stat tile), and the layout in the HubPageSummary
+// section of styles/tools-smarterdesign.css. That layout is a global sheet on
+// purpose: with a CSS module imported here (115 pages' chunks), two of three
+// Vercel builds ran out of memory on 2026-12-18. Do not import CSS here.
 // Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs
 export const HUB_SUMMARY_KIT_CLASSES = Object.freeze({
   scope: 'smarterdesign',
@@ -1723,7 +1725,7 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
 
   return (
     <section
-      className={`${HUB_SUMMARY_KIT_CLASSES.scope} sd-hub-summary ${css.summary}`}
+      className={`${HUB_SUMMARY_KIT_CLASSES.scope} sd-hub-summary`}
       data-hub-summary={page}
       aria-labelledby={headingId}
     >
@@ -1741,11 +1743,11 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
       )}
       {/* One steel-rim panel holds what the page is; the link tiles below
           are separate surfaces, so no frame ever sits inside another. */}
-      <div className={`${HUB_SUMMARY_KIT_CLASSES.panel} sd-hub-summary__head ${css.head}`}>
-        <Heading id={headingId} className={`${HUB_SUMMARY_KIT_CLASSES.title} sd-hub-summary__title ${css.heading}`}>
+      <div className={`${HUB_SUMMARY_KIT_CLASSES.panel} sd-hub-summary__head`}>
+        <Heading id={headingId} className={`${HUB_SUMMARY_KIT_CLASSES.title} sd-hub-summary__title`}>
           {entry.heading}
         </Heading>
-        <p className={`sd-hub-summary__lead ${css.lead}`}>{entry.lead}</p>
+        <p className="sd-hub-summary__lead">{entry.lead}</p>
       </div>
       <SmarterScheduleAlertBar
         variant="daily"
@@ -1762,24 +1764,24 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         secondaryLabel="Sign In"
         secondaryHref="/auth/login"
       />
-      <ul className={`sd-hub-summary__list ${css.list}`}>
+      <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
-          <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile ${css.item}`}>
-            <Link href={link.href} className={`sd-hub-summary__link ${css.link}`}>
+          <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>
+            <Link href={link.href} className="sd-hub-summary__link">
               {link.name}
             </Link>
-            <span className={`sd-hub-summary__text ${css.itemText}`}>{link.text}</span>
+            <span className="sd-hub-summary__text">{link.text}</span>
           </li>
         ))}
       </ul>
-      <p className={`sd-hub-summary__terms ${css.compliance}`}>
+      <p className="sd-hub-summary__terms">
         {page === 'trivia' || String(page).startsWith('trivia-')
           ? '18+. Entry And Reward Terms Are Shown Before Play. Diamonds And Chips Have No Cash Value.'
           : 'Free To Play. 18+. Diamonds And Chips Have No Cash Value.'}{' '}
-        <Link href="/terms" className={css.inlineLink}>
+        <Link href="/terms" className="sd-hub-summary__legal">
           Terms
         </Link>
-        <Link href="/privacy" className={css.inlineLink}>
+        <Link href="/privacy" className="sd-hub-summary__legal">
           Privacy
         </Link>
       </p>
