@@ -1790,6 +1790,7 @@ jobs:
             __tests__/trivia-phase-8-auth-boundary.test.mjs \
             __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
             __tests__/trivia-pvp-abandoned-match.law.test.mjs \
+            __tests__/trivia-friend-challenges-reach-horses.law.test.mjs \
             __tests__/trivia-challenge-notifications.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \

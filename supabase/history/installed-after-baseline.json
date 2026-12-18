@@ -1897,6 +1897,30 @@
       "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
       "installedVersion": "20261217233635",
       "installedName": "trivia_solo_runs_settle_on_their_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217234253_trivia_friend_challenge_horse_answers.sql",
+      "sha256": "d623291a5e1652092838af1da7f25f19cba04a94498f7199e7c90cffd525d6bc",
+      "installedVersion": "20261217234253",
+      "installedName": "trivia_friend_challenge_horse_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217234421_trivia_friend_challenges_reach_horses.sql",
+      "sha256": "d6273cf7248baf32091138b1b4c3f0fe57357dd19b32409a0cd4f548751bc24d",
+      "installedVersion": "20261217234421",
+      "installedName": "trivia_friend_challenges_reach_horses"
+    },
+    {
+      "path": "supabase/migrations/20261218000421_trivia_friend_challenge_horse_acceptance_is_announced.sql",
+      "sha256": "4a972b4619a31f9dde16e805d598d07e78b1c026b2c5c7fe51d7a0b237586450",
+      "installedVersion": "20261218000421",
+      "installedName": "trivia_friend_challenge_horse_acceptance_is_announced"
+    },
+    {
+      "path": "supabase/migrations/20261218014317_trivia_friend_challenge_horse_answers_service_role_revoked.sql",
+      "sha256": "212c3d453a6a44e713e3b00d8600d54b176f062e0ea944c586fe564e42a270a9",
+      "installedVersion": "20261218014317",
+      "installedName": "trivia_friend_challenge_horse_answers_service_role_revoked"
     }
   ]
 }

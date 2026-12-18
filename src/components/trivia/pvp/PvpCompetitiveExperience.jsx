@@ -1899,8 +1899,9 @@ export default function PvpCompetitiveExperience({
             await loadQuote();
             return;
         }
-        // Raising the stake opens a new entry. It behaves the same whoever the last opponent was.
-        const openEntry = Boolean(target.higherStake || target.isHorse || isPvpHorseOpponent(target));
+        // Raising the stake opens a new entry. Everything else drafts the same
+        // direct rematch whoever the last opponent was, horses included (ledger 187).
+        const openEntry = Boolean(target.higherStake);
         const requestedStake = Number(target.stake);
         const validStake = Number.isInteger(requestedStake) && requestedStake > 0 ? requestedStake : null;
 
