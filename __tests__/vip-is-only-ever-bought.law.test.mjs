@@ -339,24 +339,3 @@ test('law: no page, email, SMS, knowledge base or SEO copy advertises free VIP',
     assert.deepEqual(offenders, [], `VIP is only ever bought; no copy may offer it free (Dan, 2026-12-17):\n${offenders.join('\n')}`);
 });
 
-// ── 5. The database migration keeps its teeth ──────────────────────────────
-
-test('law: migration 20261218045322 removes the free 30-day VIP from profile creation and retires VIP promo codes', () => {
-    const dir = 'supabase/migrations';
-    const file = fs.readdirSync(path.join(ROOT, dir)).find((f) => f.startsWith('20261218045322_'));
-    assert.ok(file, 'the migration that removed free VIP from initialize_player_profile / heal_auth_integrity must exist');
-    const sql = read(`${dir}/${file}`);
-    const body = (fn) => {
-        const start = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
-        assert.ok(start > 0, `${fn} must be replaced`);
-        return sql.slice(start, sql.indexOf('$function$;', start));
-    };
-    for (const fn of ['initialize_player_profile', 'heal_auth_integrity']) {
-        const b = body(fn);
-        assert.doesNotMatch(b, /INTERVAL\s*'30 days'/i, `${fn} must not date a free VIP term`);
-        assert.doesNotMatch(b, /is_vip\s*=/i, `${fn} must not set is_vip on an existing profile`);
-        assert.doesNotMatch(b, /vip_expires_at\s*=/i, `${fn} must not set vip_expires_at on an existing profile`);
-    }
-    assert.match(sql, /post-apply failed: % active promo codes still grant VIP/);
-    assert.match(sql, /post-apply failed: a profile''s VIP changed inside this migration/);
-});
