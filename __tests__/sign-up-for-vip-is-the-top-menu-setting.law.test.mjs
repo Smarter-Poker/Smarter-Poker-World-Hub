@@ -271,3 +271,14 @@ test('the plate carries no gold or yellow and the VIP page\'s own crest, never a
   assert.ok(existsSync(new URL('../public/images/smarterdesign/headers/vip-crest.webp', import.meta.url)));
   assert.doesNotMatch(row, /tone: 'gold'|data-tone='gold'/);
 });
+
+test('the World drawer pixel references leave out the server-decided VIP row', () => {
+  /* #4257 put the row in every World drawer and the Training drawer reference
+     went red on main for every pull request (2026-12-17): the row's words and
+     even its presence depend on the account and on a server answer that lands
+     after the drawer opens, so no fixed image can hold it. */
+  const spec = readFileSync(new URL('../e2e/022-world-menu-visual.spec.ts', import.meta.url), 'utf8');
+  assert.match(spec, /style: '\[data-menu-top="vip-signup"\]\{display:none!important\}'/);
+  const row = readFileSync(new URL('../src/components/ui/VipSignupMenuRow.jsx', import.meta.url), 'utf8');
+  assert.match(row, /data-menu-top="vip-signup"/);
+});
