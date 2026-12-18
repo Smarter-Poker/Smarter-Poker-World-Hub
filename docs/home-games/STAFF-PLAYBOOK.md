@@ -62,6 +62,11 @@ deployment and daily at 19:23 UTC.
 
 ## Safety Reports And Age Flags (`home-games-safety`)
 
+Every safety report, age flag, listing or host report and help request also
+arrives in the owner's Messenger **Report A Bug** chat with a phone push
+(critical for an emergency or an unsafe player, high for age, safety and
+harassment). The chat is the notice; the page is where it is answered.
+
 Both wait on `/hub/admin/home-game-operations`, in **Safety And Age Review** at
 the top. They are the only named items on that page. If the section says it is
 unavailable, refresh; never read that as "nothing is waiting".
