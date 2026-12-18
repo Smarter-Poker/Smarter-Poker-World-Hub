@@ -44,6 +44,11 @@ test('the workflow keeps the service credential out of the live step and sets up
   const setup = steps.find((s) => s.includes('home-games-qa-identity.mjs setup'));
   assert.match(setup, /if: github\.event_name == 'workflow_dispatch' && inputs\.identity_setup/);
   assert.match(wf, /deployment_status:/);
+  // A daily backup on the cron allowlist, and the 30-hour staleness alert.
+  assert.match(wf, /schedule:\n\s+- cron: '23 19 \* \* \*'/);
+  assert.match(wf, /staleness:[\s\S]*if: github\.event_name == 'schedule'[\s\S]*-ge 30/);
+  assert.match(readFileSync(new URL('../.github/workflows/build-safety-gate.yml', import.meta.url), 'utf8'), / home-games-live-check"/);
+  assert.match(readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8'), /`home-games-live-check\.yml` — daily 19:23 UTC/);
   assert.match(wf, /contains\(github\.event\.deployment_status\.environment, 'Production'\)/);
   assert.match(wf, /Forget the sessions[\s\S]*if: always\(\)[\s\S]*rm -f/);
   const script = readFileSync(new URL('../scripts/qualification/homeGamesLive.mjs', import.meta.url), 'utf8');
@@ -58,7 +63,7 @@ test('helpers read the board and pick a future date', () => {
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
 });
 
-function harness({ claimStatus = 201 } = {}) {
+function harness({ claimStatus = 201, alert = true } = {}) {
   const calls = [];
   let mine = false;
   global.fetch = async (url, init) => {
@@ -70,9 +75,14 @@ function harness({ claimStatus = 201 } = {}) {
     if (route === '/api/home-games/seats/claim') { if (claimStatus === 201) mine = true; return reply(claimStatus, claimStatus === 201 ? { reservationId: 'r-1' } : { error: 'ONBOARDING_REQUIRED' }); }
     if (route === '/api/home-games/seats/r-1/release') { mine = false; return reply(200, { success: true }); }
     if (route === '/api/commander/home-games/events/game-1') return reply(200, { success: true });
+    if (route === '/api/live/room-camera') return reply(200, { host: init.headers.Authorization.endsWith('host'), live: false });
     return reply(404, {});
   };
   const createClient = (_url, _key, opts) => ({
+    from: () => {
+      const q = { select: () => q, contains: () => q, limit: async () => ({ data: mine && alert ? [{ id: 'n-1' }] : [], error: null }) };
+      return q;
+    },
     rpc: async () => {
       const who = opts.global.headers.Authorization;
       const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') }] : [];
@@ -85,17 +95,27 @@ function harness({ claimStatus = 201 } = {}) {
 
 test('a full night passes and cancels the game', async () => {
   const h = harness();
-  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon' });
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 });
   assert.equal(report.ok, true, JSON.stringify(report));
   assert.equal(report.cancelled, true);
   assert.equal(h.calls.at(-1), 'DELETE /api/commander/home-games/events/game-1');
+  assert.ok(report.steps.some((s) => s.name === 'the player\'s Seat Reserved alert arrives' && s.ok));
+  assert.ok(h.calls.includes('POST /api/live/room-camera'));
 });
 
 test('a refused claim fails the check and still cancels the game', async () => {
   const h = harness({ claimStatus: 403 });
-  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon' });
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 });
   assert.equal(report.ok, false);
   assert.match(report.failure, /claim returned 403/);
   assert.equal(report.cancelled, true, 'the scheduled game is cancelled even after a failure');
   assert.equal(report.steps.find((s) => !s.ok).name, `player claims Seat ${QA_SEAT}`);
+});
+
+test('a Seat Reserved alert that never arrives fails the check and still cancels', async () => {
+  const h = harness({ alert: false });
+  const report = await runHomeGamesLiveCheck({ sessions: h.sessions, createClient: h.createClient, anonKey: 'anon', sleepMs: 1 });
+  assert.equal(report.ok, false);
+  assert.match(report.failure, /no Seat Reserved alert/);
+  assert.equal(report.cancelled, true);
 });

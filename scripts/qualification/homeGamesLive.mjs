@@ -9,7 +9,10 @@
  *   2. the game has a table (the host opens one if the schedule did not);
  *   3. the player claims Seat 5;
  *   4. the host's board shows Seat 5 taken and the player's board shows it
- *      as theirs;
+ *      as theirs, and the player's own Seat Reserved alert arrives (read
+ *      through the player's session, within 15 seconds);
+ *   4b. Stream The Room answers the host as host and the player as viewer
+ *      (the read-only 'inspect' action: no camera, no stream, no alert);
  *   5. the player withdraws;
  *   6. both boards show Seat 5 open again;
  *   7. the host cancels the game (always attempted, also after a failure).
@@ -61,7 +64,7 @@ async function call(session, method, route, body) {
   return { status: res.status, json };
 }
 
-export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, log = () => {} }) {
+export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, log = () => {}, sleepMs = 1000 }) {
   const { host, player, groupId } = sessions;
   assert.ok(host?.access_token && player?.access_token && groupId, 'the sessions file is incomplete');
   const client = (s) => createClient(AUTH_ORIGIN, anonKey, {
@@ -120,6 +123,24 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
       const p = seatsOf(await board(playerDb), gameId);
       assert.ok(h && h.taken.includes(QA_SEAT), `host board does not show Seat ${QA_SEAT} taken`);
       assert.deepEqual(p?.mine, [QA_SEAT], `player board does not show Seat ${QA_SEAT} as theirs`);
+    });
+    await step('the player\'s Seat Reserved alert arrives', async () => {
+      for (let i = 0; i < 15; i += 1) {
+        const { data, error } = await playerDb.from('notifications').select('id, data')
+          .contains('data', { game_id: gameId, alert_kind: 'reserved' }).limit(1);
+        if (error) throw new Error(`notifications read refused: ${error.message}`);
+        if (data?.length) return { notification: data[0].id };
+        await new Promise((r) => setTimeout(r, sleepMs));
+      }
+      throw new Error('no Seat Reserved alert reached the player within 15 seconds');
+    });
+    await step('Stream The Room answers the host and the player', async () => {
+      const h = await call(host, 'POST', '/api/live/room-camera', { action: 'inspect', group: groupId });
+      assert.equal(h.status, 200, `host inspect returned ${h.status}: ${JSON.stringify(h.json).slice(0, 200)}`);
+      assert.equal(h.json?.host, true, 'the host is not the room camera host');
+      const p = await call(player, 'POST', '/api/live/room-camera', { action: 'inspect', group: groupId });
+      assert.equal(p.status, 200, `player inspect returned ${p.status}: ${JSON.stringify(p.json).slice(0, 200)}`);
+      assert.notEqual(p.json?.host, true, 'the player was given the camera host role');
     });
     await step('player withdraws', async () => {
       const r = await call(player, 'POST', `/api/home-games/seats/${reservationId}/release`, {});

@@ -873,6 +873,16 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-live-check.law.test.mjs` and
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
+- `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
+  added 2026-12-18 as the backup run of the Home Games signed-in live check
+  (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
+  check runs mainly after each World Hub and Commander Production
+  deployment). It plays one game night as the isolated, password-less QA
+  fixtures `home-games-host@probe.smarter.poker` and
+  `home-games-player@probe.smarter.poker` in a private, unlisted group, and
+  raises the `home-games-live` issue when no run has passed in 30 hours.
+  Pinned by `__tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs`.
+
 - `trivia-pvp-nightly-live-check.yml` — daily 13:17 UTC (07:17 Central
   standard, 08:17 daylight), added 2026-12-17 on Dan's instruction "Build the
   nightly PvP live test". It plays one real 10-diamond Trivia 1v1 on

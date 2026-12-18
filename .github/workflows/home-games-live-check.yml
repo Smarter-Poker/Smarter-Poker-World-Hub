@@ -9,8 +9,12 @@
 # withdraw, read both boards, cancel. Owner approval: Dan, 2026-12-18.
 #
 # Triggered by the deployment_status event Vercel's GitHub integration sends,
-# filtered to a successful Production deployment, like live-seo-contract.yml.
-# No schedule (cron governance); World Hub deploys several times a day.
+# filtered to a successful Production deployment, like live-seo-contract.yml;
+# by Commander's home-games-live-check.yml after each Commander Production
+# deployment (workflow_dispatch); and once a day at 19:23 UTC as a backup, so
+# quiet days are checked too (on the CLAUDE.md 11.4 allowlist and CHECK 6c,
+# 2026-12-18). The daily run also raises the alert when no run has passed in
+# 30 hours, so a check that silently stops running is noticed.
 #
 # A failure opens (or updates) one GitHub issue labelled home-games-live; the
 # next passing run closes it. It never deploys, retries, repairs or certifies.
@@ -23,6 +27,8 @@ name: Home Games Live Check
 
 on:
   deployment_status:
+  schedule:
+    - cron: '23 19 * * *'   # 13:23 Central standard: outside the freeze, the games-closed window and the :50-:03 UTC break
   workflow_dispatch:
     inputs:
       identity_setup:
@@ -33,6 +39,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read
 
 concurrency:
   group: home-games-live-check
@@ -42,7 +49,7 @@ jobs:
   live:
     name: Play A Home Game Night As The Isolated Fixtures
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' &&
        contains(github.event.deployment_status.environment, 'Production'))
     runs-on: ubuntu-latest
@@ -128,3 +135,27 @@ jobs:
           for n in $(gh issue list --label home-games-live --state open --json number --jq '.[].number'); do
             gh issue close "$n" --comment "The Home Games live check passes again: $RUN_URL"
           done
+
+  staleness:
+    name: Raise The Alert When No Run Has Passed In 30 Hours
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find the last passing run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          last=$(gh run list --workflow home-games-live-check.yml --branch main --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')
+          now=$(date -u +%s)
+          age=999999
+          [ -n "$last" ] && age=$(( (now - $(date -u -d "$last" +%s)) / 3600 ))
+          echo "hours since the last passing run: $age"
+          if [ "$age" -ge 30 ]; then
+            gh label create home-games-live --color B60205 --description "Home Games signed-in live check is failing" 2>/dev/null || true
+            body="No Home Games live check has passed in ${age} hours (last pass: ${last:-never}). Production Home Games have not been checked as a host and a player. Run: $RUN_URL"
+            open=$(gh issue list --label home-games-live --state open --json number --jq '.[0].number // empty')
+            if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "Home Games Live Check Has Not Passed In 30 Hours" --label home-games-live --body "$body"; fi
+          fi
