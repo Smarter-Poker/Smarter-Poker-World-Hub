@@ -101,6 +101,11 @@ const PHONE_VIP_MONTH_COPY = [
 const ALLOWED = [
   /welcome.?back/i, // the Welcome-Back Offer (25 chips + 500 Diamonds + 1-Month VIP)
   /reddit/i, // the Reddit /start bonus
+  // A complimentary term a member already holds (a promotion, or a phone
+  // month granted before 2026-12-17) is described as it runs out; that is a
+  // status, not an offer for verifying a phone (#4269's membership screens).
+  /complimentary/i,
+  /free VIP month ends on its own/i,
 ];
 
 function walk(dir, out) {
