@@ -149,16 +149,21 @@ test('the expected copy and destinations cover every server state, and the wordi
     { label: 'Sign Up For VIP', line: 'Get 25 Chips And 500 Diamonds With VIP', pill: 'Just $1' });
   assert.equal(expectedVipRowCopy({ state: 'update_card' }).label, 'Update Your Card');
   assert.equal(expectedVipRowCopy({ state: 'unknown' }).pill, null);
-  assert.deepEqual(expectedVipRowCopy({ state: 'term_ending', termEndsAt: '2026-12-24T18:00:00Z', afterTermState: 'intro' }),
-    { label: 'Keep Your VIP', line: 'Your VIP Ends Dec 24. Keep It For $1 With 25 Chips And 500 Diamonds', pill: 'Ends Dec 24' });
+  assert.deepEqual(expectedVipRowCopy({ state: 'term_ending', termEndsAt: '2026-12-24T18:00:00Z', afterTermState: 'regular' }),
+    { label: 'Keep Your VIP', line: 'Your VIP Ends Dec 24. Keep It Going', pill: '$20/Month' });
+  // The expectations are the app's own words, never a hand-kept copy.
+  const expectations = fs.readFileSync(new URL('../scripts/qualification/vipMenuLiveExpectations.mjs', import.meta.url), 'utf8');
+  assert.match(expectations, /from '\.\.\/\.\.\/src\/lib\/store\/vipMenuOffer\.mjs'/);
+  assert.doesNotMatch(expectations, /'Includes 25 Chips And 500 Diamonds'/);
   assert.throws(() => expectedVipRowCopy({ state: 'gold' }));
   for (const state of VIP_MENU_STATES.filter((s) => s !== 'member')) {
     assert.ok(expectedVipRowDestination(state, { entry: 'wh_menu', fromPath: '/hub' }), state);
   }
+  // The row never starts a checkout: the $20 renewal terms are read first.
   const intro = expectedVipRowDestination('intro', { entry: 'ca_menu', fromPath: '/hub/club-arena/' });
-  assert.ok(intro.checkoutExpected);
-  assert.ok(intro.matches('https://smarter.poker/hub/vip-membership/monthly?start=checkout&entry=ca_menu'));
-  assert.ok(!intro.matches('https://smarter.poker/hub/vip-membership/monthly?entry=ca_menu'));
+  assert.equal(intro.checkoutExpected, false);
+  assert.ok(intro.matches('https://smarter.poker/hub/vip-membership/monthly?entry=ca_menu'));
+  assert.ok(!intro.matches('https://smarter.poker/hub/vip-membership/monthly?entry=wh_menu'));
   const verify = expectedVipRowDestination('verify', { entry: 'ca_menu', fromPath: '/hub/club-arena/clubs/x' });
   assert.ok(verify.matches(`https://smarter.poker/hub/verify-phone?next=${encodeURIComponent('/hub/club-arena/clubs/x')}`));
   assert.ok(expectedVipRowDestination('update_card', { entry: 'wh_menu' }).matches('https://smarter.poker/hub/vip-membership/manage?entry=wh_menu'));
