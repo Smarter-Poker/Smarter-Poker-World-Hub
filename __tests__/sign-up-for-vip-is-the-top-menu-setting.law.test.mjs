@@ -1,26 +1,52 @@
 /**
- * SIGN UP FOR VIP IS THE TOP SETTING IN THE WORLD HUB HAMBURGER MENU.
+ * SIGN UP FOR VIP IS THE TOP SETTING IN THE WORLD HUB HAMBURGER MENU, AND IT
+ * ALWAYS SAYS THE TRUE THING FOR THE ACCOUNT LOOKING AT IT.
  *
  * Dan, 2026-12-17, verbatim: "the top setting under both the world hub page,
  * and the poker arena page in the hamburger menu's should be 'sign up for
  * vip'. where they are offered the $1 Monthly VIP for the first month 25 Chips
- * & 500 Diamonds."
+ * & 500 Diamonds." Then "THEY SHOULD BOTH SAY $1", and "FULLY BUILD, FIX AND
+ * ENHANCE ALL OF THESE ... HARDEN EACH AND EVERY ONE".
  *
- * The row renders above Notifications for everyone who is not a member, leads
- * to the one page where a card subscription starts, and promises the $1 first
- * month only when the server says the account qualifies.
+ * What these pins stop coming back:
+ *  - a failed renewal offered "Sign Up For VIP" and then refused by Checkout
+ *    (ACTIVE_SUBSCRIPTION_EXISTS): the row must say Update Your Card and lead
+ *    to the card, because the server decides the state from the same records;
+ *  - a member on a free month never seeing the offer: the last week of a
+ *    non-Card term shows Keep Your VIP;
+ *  - a member flashed the plate while loading, or still shown it after paying;
+ *  - two apps writing their own words: one module owns the copy, Club Arena
+ *    mirrors it word for word (its own law pins the same table);
+ *  - a row that decides a price or starts a checkout by itself.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import {
+  fnv1a32,
+  parseVipMenuOffer,
+  readVipSignupEntry,
+  resolveVipMenuOffer,
+  vipMenuRowVisible,
+  vipSignupCopyVariant,
+  vipSignupRowCopy,
+  vipSignupRowHref,
+  VIP_TERM_ENDING_NOTICE_DAYS,
+} from '../src/lib/store/vipMenuOffer.mjs';
 import { VIP_SIGNUP_PROMO } from '../src/lib/store/vipSignupPromo.mjs';
-import { VIP_MONTHLY_PURCHASE_PATH } from '../src/lib/store/vipIntroPrompt.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const menu = read('src/components/ui/HamburgerMenu.jsx');
 const row = read('src/components/ui/VipSignupMenuRow.jsx');
+const route = read('pages/api/store/vip-membership-status.js');
+const NOW = Date.parse('2026-12-17T22:00:00Z');
+const DAY = 24 * 60 * 60 * 1000;
+const intro = { eligible: true, reason: null };
+const notIntro = (reason = 'already_subscribed') => ({ eligible: false, reason });
+const comeback = { eligible: true, reason: null };
+const noComeback = { eligible: false, reason: 'not_lapsed' };
 
-test('the drawer renders the VIP row once, ahead of Notifications and everything after it', () => {
+test('the drawer renders the VIP row once, ahead of Notifications and every other row', () => {
   assert.equal(menu.match(/<VipSignupMenuRow\b/g)?.length, 1, 'rendered once');
   const vip = menu.indexOf('<VipSignupMenuRow');
   const notifications = menu.indexOf('renderNavigation(NOTIFICATIONS_MENU_ROW');
@@ -31,29 +57,146 @@ test('the drawer renders the VIP row once, ahead of Notifications and everything
     'no menu row renders ahead of it');
 });
 
-test('the row says Sign Up For VIP and offers the first month with 25 Chips and 500 Diamonds', () => {
-  assert.match(row, /VIP_SIGNUP_MENU_LABEL = 'Sign Up For VIP'/);
-  assert.equal(VIP_SIGNUP_PROMO.priceUsd, 1);
+test('the server decides the state in a fixed order from the records Checkout charges from', () => {
+  const base = { introDecision: intro, comebackDecision: noComeback, now: NOW };
+  assert.equal(resolveVipMenuOffer({ ...base, isLifetime: true }).state, 'member');
+  assert.equal(resolveVipMenuOffer({ ...base, activeCardStatus: 'active' }).state, 'member');
+  assert.equal(resolveVipMenuOffer({ ...base, activeCardStatus: 'trialing' }).state, 'member');
+  // A failed renewal is never offered a checkout Checkout would refuse.
+  for (const status of ['past_due', 'unpaid']) {
+    assert.equal(resolveVipMenuOffer({ ...base, otherCardStatus: status }).state, 'update_card', status);
+  }
+  for (const status of ['incomplete', 'paused']) {
+    assert.equal(resolveVipMenuOffer({ ...base, otherCardStatus: status }).state, 'member', status);
+  }
+  // A subscription read that failed is unknown, never a guess.
+  assert.equal(resolveVipMenuOffer({ ...base, subscriptionsUnread: true }).state, 'unknown');
+  // An undefined status is "none", never "could not read": the flag is explicit.
+  assert.equal(resolveVipMenuOffer({ ...base, otherCardStatus: undefined }).state, 'intro');
+  assert.equal(resolveVipMenuOffer(base).state, 'intro');
+  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro('verify_contact') }).state, 'verify');
+  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro(), comebackDecision: comeback }).state, 'comeback');
+  assert.equal(resolveVipMenuOffer({ ...base, introDecision: notIntro(), comebackDecision: noComeback }).state, 'regular');
+  assert.equal(resolveVipMenuOffer({ ...base, introDecision: { eligible: null } }).state, 'unknown');
+});
+
+test('a non-Card term shows Keep Your VIP only in its last week, priced by what follows it', () => {
+  const ending = new Date(NOW + 3 * DAY).toISOString();
+  const later = new Date(NOW + (VIP_TERM_ENDING_NOTICE_DAYS + 1) * DAY).toISOString();
+  const offer = resolveVipMenuOffer({
+    entitlementActive: true, entitlementEndsAt: ending, introDecision: intro, comebackDecision: noComeback, now: NOW,
+  });
+  assert.equal(offer.state, 'term_ending');
+  assert.equal(offer.afterTermState, 'intro');
+  assert.equal(offer.firstPeriodCents, 100);
+  assert.equal(offer.termEndsAt, ending);
+  assert.equal(resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: later, introDecision: intro, now: NOW }).state, 'member');
+  // An unread subscription may be the Card plan behind the entitlement: say nothing.
+  assert.equal(
+    resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: ending, subscriptionsUnread: true, introDecision: intro, now: NOW }).state,
+    'unknown',
+  );
+  assert.equal(
+    resolveVipMenuOffer({ entitlementActive: true, entitlementEndsAt: ending, introDecision: notIntro(), comebackDecision: comeback, now: NOW }).afterTermState,
+    'comeback',
+  );
+});
+
+test('the reader refuses any answer it does not fully understand', () => {
+  const ok = (menuOffer) => parseVipMenuOffer(true, { success: true, menuOffer });
+  const good = resolveVipMenuOffer({ introDecision: intro, comebackDecision: noComeback, now: NOW });
+  assert.equal(ok(good).state, 'intro');
+  assert.equal(ok({ ...good, version: 2 }), null);
+  assert.equal(ok({ ...good, state: 'free' }), null);
+  assert.equal(ok({ ...good, regularCents: 1500 }), null);
+  assert.equal(ok({ ...good, state: 'term_ending', termEndsAt: null }), null);
+  assert.equal(parseVipMenuOffer(false, { success: true, menuOffer: good }), null);
+});
+
+test('who sees it: nobody while loading, never a member, a paying member hidden at once, an ending term shown', () => {
+  assert.equal(vipMenuRowVisible(null, false), false);
+  assert.equal(vipMenuRowVisible({ state: 'member' }, false), false);
+  assert.equal(vipMenuRowVisible({ state: 'intro' }, false), true);
+  assert.equal(vipMenuRowVisible({ state: 'intro' }, true), false, 'a payment that just landed hides it');
+  assert.equal(vipMenuRowVisible({ state: 'update_card' }, false), true);
+  assert.equal(vipMenuRowVisible({ state: 'term_ending', termEndsAt: '2026-12-20T00:00:00Z' }, true), true);
+});
+
+test('the words, exactly, with every price read from the offer terms', () => {
   assert.equal(VIP_SIGNUP_PROMO.chips, 25);
   assert.equal(VIP_SIGNUP_PROMO.diamonds, 500);
-  // The figures are read from the promo terms, never typed into the row.
-  assert.match(row, /pill: `\$\$\{VIP_SIGNUP_PROMO\.priceUsd\} First Month`/);
-  assert.match(row, /Includes \$\{VIP_SIGNUP_PROMO\.chips\} Chips And \$\{VIP_SIGNUP_PROMO\.diamonds\} Diamonds/);
-  assert.doesNotMatch(row, /\u2014/, 'no em dash in player-facing copy');
+  const words = (offer, opts) => vipSignupRowCopy(offer, opts);
+  assert.deepEqual(words({ state: 'intro' }, { variant: 'a' }),
+    { label: 'Sign Up For VIP', line: 'Includes 25 Chips And 500 Diamonds', pill: '$1 First Month', tone: 'gold' });
+  assert.deepEqual(words({ state: 'intro' }, { variant: 'b' }),
+    { label: 'Sign Up For VIP', line: 'Get 25 Chips And 500 Diamonds With VIP', pill: 'Just $1', tone: 'gold' });
+  assert.equal(words({ state: 'verify' }).line, 'Verify Your Phone For 1 Free Month Of VIP');
+  assert.equal(words({ state: 'comeback' }).pill, '$10 First Month');
+  assert.equal(words({ state: 'regular' }).line, '20 Promo Chips And 500 Diamonds Every Month');
+  assert.equal(words({ state: 'regular' }).pill, '$20/Month');
+  assert.deepEqual(words({ state: 'update_card' }), {
+    label: 'Update Your Card',
+    line: 'Renewal Failed. Update Your Card To Turn VIP Back On.',
+    pill: 'Action Needed',
+    tone: 'alert',
+  });
+  const ending = words({ state: 'term_ending', termEndsAt: '2026-12-24T18:00:00Z', afterTermState: 'intro' });
+  assert.equal(ending.label, 'Keep Your VIP');
+  assert.equal(ending.line, 'Your VIP Ends Dec 24. Keep It With 25 Chips And 500 Diamonds');
+  assert.equal(ending.pill, '$1 First Month');
+  assert.equal(words({ state: 'term_ending', termEndsAt: '2026-12-24T18:00:00Z', afterTermState: 'unknown' }).pill, null);
+  // The price pill sits under the words, never beside them (a 375 px render
+  // showed a right-hand pill cutting the label to "Sign Up ...").
+  assert.match(row, /\{copy\.line\}<\/span>\s*\{copy\.pill \?/);
+  assert.doesNotMatch(row, /max-width: 340px/);
+  assert.equal(words({ state: 'unknown' }).pill, null);
+  // An app store prices the membership inside the native app: no price at all.
+  assert.equal(words({ state: 'intro' }, { native: true }).pill, null);
+  assert.doesNotMatch(words({ state: 'intro' }, { native: true }).line, /\$/);
+  for (const state of ['intro', 'verify', 'comeback', 'regular', 'update_card', 'unknown']) {
+    const c = words({ state });
+    assert.doesNotMatch(`${c.label} ${c.line} ${c.pill || ''}`, /\u2014/, `${state}: no em dash`);
+  }
 });
 
-test('it opens the monthly purchase page, where the card subscription starts', () => {
-  assert.equal(VIP_MONTHLY_PURCHASE_PATH, '/hub/vip-membership/monthly');
+test('the wording test splits players the same way in both apps (shared vectors)', () => {
+  assert.equal(fnv1a32('vip-signup-copy-v1:00000000-0000-4000-8000-000000000001'), 1862036236);
+  assert.equal(vipSignupCopyVariant('00000000-0000-4000-8000-000000000001'), 'a');
+  assert.equal(vipSignupCopyVariant('11111111-2222-4333-8444-555555555555'), 'a');
+  assert.equal(vipSignupCopyVariant('b'), 'b');
+  assert.equal(vipSignupCopyVariant('c'), 'a');
+  assert.equal(vipSignupCopyVariant(null), 'a');
+});
+
+test('every state leads to the one page that can act on it; the row starts nothing itself', () => {
+  assert.equal(vipSignupRowHref({ state: 'intro' }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?start=checkout&entry=wh_menu');
+  assert.equal(vipSignupRowHref({ state: 'update_card' }, { entry: 'wh_menu' }), '/hub/vip-membership/manage?entry=wh_menu');
+  assert.equal(vipSignupRowHref({ state: 'verify' }, { returnPath: '/hub/social' }), '/hub/verify-phone?next=%2Fhub%2Fsocial');
+  for (const state of ['comeback', 'regular', 'term_ending', 'unknown']) {
+    assert.equal(vipSignupRowHref({ state }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?entry=wh_menu', state);
+  }
+  assert.equal(readVipSignupEntry('ca_menu'), 'ca_menu');
+  assert.equal(readVipSignupEntry('evil'), null);
   assert.ok(existsSync(new URL('../pages/hub/vip-membership/[plan].js', import.meta.url)));
-  assert.match(row, /: VIP_MONTHLY_PURCHASE_PATH;/);
-  assert.match(row, /vipSignInHref\('vip-monthly', VIP_MONTHLY_PURCHASE_PATH\)/, 'a visitor signs in and lands on the same page');
-  assert.doesNotMatch(row, /create-checkout-session|fetch\(/, 'the row starts no checkout of its own');
+  assert.ok(existsSync(new URL('../pages/hub/vip-membership/manage.js', import.meta.url)));
+  assert.doesNotMatch(row, /create-checkout-session|billing-portal|fetch\(/, 'the row starts no checkout of its own');
 });
 
-test('the price it promises is the server answer, and a member never sees the row', () => {
-  assert.match(row, /useVipIntroPrompt\(userId, \{ enabled: Boolean\(isOpen\) && shown \}\)/);
-  assert.match(row, /VIP_SIGNUP_MENU_COPY\[prompt\.state\] \|\| VIP_SIGNUP_MENU_COPY\.regular/, 'unknown falls back to the regular price');
-  assert.match(row, /if \(isVip === true\) return 'member';/);
-  assert.match(row, /return vipResolved === true \? 'player' : 'unknown';/, 'an unanswered VIP check is unknown, not not-VIP');
-  assert.match(row, /if \(!shown\) return null;/);
+test('the status route reads the failed renewal and publishes the one decision', () => {
+  assert.match(route, /\.in\('status', \['past_due', 'unpaid', 'incomplete', 'paused'\]\)/);
+  assert.match(route, /startsWith\('sub_'\)/, 'only a Card subscription decides update_card');
+  assert.match(route, /resolveVipMenuOffer\(\{/);
+  assert.match(route, /subscriptionsUnread: Boolean\(subscriptionResult\.error \|\| settlingResult\.error\)/);
+  assert.match(route, /success: true,\s*phoneOffer,\s*menuOffer,/);
+  assert.match(route, /renewalFailed: menuOffer\.state === 'update_card'/);
+});
+
+test('the purchase page starts the $1 checkout only after it confirmed the same answer itself', () => {
+  const page = read('pages/hub/diamond-store.js');
+  assert.match(page, /=== 'checkout';\s*if \(!requested \|\| !committedStoreAccountId \|\| !vipIntro\.loaded\) return;/);
+  assert.match(page, /if \(vipIntro\.eligible === true && ready\.allowed && typeof ready\.run === 'function'\) ready\.run\(\);/);
+  assert.match(page, /vipAutoStartRef\.current = true;/, 'started once');
+  // A running VIP term never meets a refused button: the page says when it opens.
+  assert.match(page, /\(Boolean\(vipTermRunningUntil\) && vipCardReady && !lifetimeSelected\) \|\|/);
+  assert.match(page, /Card Checkout For This Plan Opens That Day/);
 });
