@@ -18,7 +18,7 @@ const root = resolve(import.meta.dirname, '..');
 const fx = (f) => join(root, '__tests__/fixtures', f);
 const mig = (f) => join(root, 'supabase/migrations', f);
 const FILES = [fx('home-game-round3-prelude.sql'), mig('20261218015901_home_game_feature_switches_schema.sql'),
-  fx('home-game-round3-switch-functions.sql'), mig('20261218041000_home_game_round3_schema.sql'), mig('20261218041100_home_game_round3.sql')];
+  fx('home-game-round3-switch-functions.sql'), mig('20261218041000_home_game_round3_schema.sql'), mig('20261218041100_home_game_round3.sql'), mig('20261218041200_home_game_group_gates_attach.sql')];
 function tool(name) {
   return [process.env.PG17_BINDIR && join(process.env.PG17_BINDIR, name),
     join('/opt/homebrew/opt/postgresql@17/bin', name), join('/usr/lib/postgresql/17/bin', name)].filter(Boolean).find(existsSync);
