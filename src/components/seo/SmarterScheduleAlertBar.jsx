@@ -143,45 +143,23 @@ export default function SmarterScheduleAlertBar({
     });
   };
 
+  // #SMARTERDESIGN: steel-rim panel and a cobalt primary console button, in
+  // its own .smarterdesign scope (classes in styles/tools-smarterdesign.css).
   return (
     <section
       aria-label={heading}
       data-testid="smarter-schedule-alert-bar"
-      style={{
-        background: '#0A1A2B',
-        border: '1px solid rgba(0, 212, 255, 0.4)',
-        padding: '14px 18px',
-        margin: '14px 0 20px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-      }}
+      className="smarterdesign sd-panel sd-alert-bar"
     >
-      <div style={{ flex: '1 1 320px' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 900, color: '#F8FAFC', marginBottom: 4 }}>
+      <div className="sd-alert-bar-copy">
+        <div className="sd-alert-bar-title">
           {heading}
         </div>
-        <div style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.45 }}>
+        <div className="sd-alert-bar-sub">
           {subcopy}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={handleClick}
-        style={{
-          minHeight: '44px',
-          padding: '10px 16px',
-          background: '#00D4FF',
-          color: '#06101F',
-          fontWeight: 900,
-          fontSize: 13,
-          border: 'none',
-          cursor: 'pointer',
-          whiteSpace: 'nowrap',
-        }}
-      >
+      <button type="button" className="sd-button sd-primary" onClick={handleClick}>
         {ctaText}
       </button>
     </section>

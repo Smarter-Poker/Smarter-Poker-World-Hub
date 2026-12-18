@@ -21,9 +21,12 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const WARMUP_PRESETS = [
   {
@@ -256,10 +259,16 @@ export default function WarmupCooldownRoutinePage({
   }, [pageDesc]);
 
   const summaryText = `Pre-Session Readiness (${game}, ${metrics.safeDuration} Hrs, Focus ${metrics.safeFocus}/10, Tilt ${metrics.safeTilt}/10, Flash Drills ${metrics.correctDrills}/3): Readiness Score = ${metrics.readinessScore}/100 (${metrics.grade}) | Enforced Stop-Loss = ${metrics.stopLossBi}`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> A 3-Minute <strong>Pre-Session Quantitative Warmup</strong> Activates Pot-Odds And MDF Recall Before Hand 1, While A <strong>Post-Session Cooldown Audit</strong> Separates Standard Statistical Variance From Emotional Tilt Leaks.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -267,236 +276,161 @@ export default function WarmupCooldownRoutinePage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="warmup-cooldown-routine"
+        crumb="Poker Warmup And Cooldown Tool"
+        heading="Pre-Session Poker Warmup Flash Drill, A-Game Readiness & Cooldown Auditor"
+        helpAnswer={directAnswer}
+        faqs={WARMUP_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : directAnswer}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Warmup And Cooldown Tool</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Pre-Session Poker Warmup Flash Drill, A-Game Readiness &amp; Cooldown Auditor
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> A 3-Minute <strong>Pre-Session Quantitative Warmup</strong> Activates Pot-Odds And MDF Recall Before Hand 1, While A <strong>Post-Session Cooldown Audit</strong> Separates Standard Statistical Variance From Emotional Tilt Leaks.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="Poker Warmup And Cooldown Tool"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={WARMUP_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Poker Warmup And Cooldown Tool"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={WARMUP_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
         <section
           aria-label="Interactive Pre-Session Readiness And Flash Drill Console"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+          <h2 className="sd-section-title">
             1. Pre-Session Mental State &amp; Session Duration Inputs
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Primary Session Format
-                <select
-                  value={game}
-                  onChange={(e) => setGame(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="LIVE_CASH">Live NLH Cash Game</option>
-                  <option value="ONLINE_CASH">Online 6-Max Cash Game</option>
-                  <option value="ONLINE_MTT">Multi-Table Tournament (MTT)</option>
-                  <option value="PLO_CASH">Pot-Limit Omaha (PLO)</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Primary Session Format</span>
+              <select className="sd-select" value={game} onChange={(e) => setGame(e.target.value)}>
+                <option value="LIVE_CASH">Live NLH Cash Game</option>
+                <option value="ONLINE_CASH">Online 6-Max Cash Game</option>
+                <option value="ONLINE_MTT">Multi-Table Tournament (MTT)</option>
+                <option value="PLO_CASH">Pot-Limit Omaha (PLO)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Planned Session Duration (Hrs)
-                <input
-                  type="number"
-                  min="1"
-                  max="18"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Planned Session Duration (Hrs)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="18"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Residual Tilt / Frustration (1-10)
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={tiltScore}
-                  onChange={(e) => setTiltScore(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f87171',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Residual Tilt / Frustration (1-10)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="10"
+                value={tiltScore}
+                onChange={(e) => setTiltScore(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Mental Focus &amp; Rest Score (1-10)
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={focusScore}
-                  onChange={(e) => setFocusScore(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Mental Focus &amp; Rest Score (1-10)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="10"
+                value={focusScore}
+                onChange={(e) => setFocusScore(e.target.value)}
+              />
+            </label>
           </div>
 
-          <h3 style={{ fontSize: 17, fontWeight: 700, color: '#38bdf8', margin: '0 0 12px 0' }}>
+          <h3 className="sd-section-title">
             2. 60-Second Quantitative Poker Math Activation Drills
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
-            {FLASH_DRILLS.map((drill, idx) => (
-              <div key={drill.prompt} style={{ background: '#020608', padding: 14, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700, color: '#f8fafc', marginBottom: 8 }}>
-                  {drill.prompt}
+          <div className={r1.questionList}>
+            {FLASH_DRILLS.map((drill, idx) => {
+              const chosen = drill.options.find((o) => o.id === drillAnswers[idx]);
+              return (
+                <div
+                  key={drill.prompt}
+                  className={r1.question + (chosen ? ' ' + (chosen.correct ? r1.isRight : r1.isWrong) : '')}
+                >
+                  <div className={r1.drillPrompt}>
+                    {drill.prompt}
+                  </div>
+                  <div className={r1.drillOptions}>
+                    {drill.options.map((opt) => {
+                      const isSelected = drillAnswers[idx] === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setDrillAnswers((prev) => ({ ...prev, [idx]: opt.id }))}
+                          className={'sd-button ' + r1.drillOption + (isSelected ? ' ' + (opt.correct ? r1.isRight : r1.isWrong) : '')}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {drill.options.map((opt) => {
-                    const isSelected = drillAnswers[idx] === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setDrillAnswers((prev) => ({ ...prev, [idx]: opt.id }))}
-                        style={{
-                          padding: '6px 11px',
-                          borderRadius: '2px',
-                          border: isSelected
-                            ? `1px solid ${opt.correct ? '#34d399' : '#f87171'}`
-                            : '1px solid #334155',
-                          background: isSelected
-                            ? opt.correct
-                              ? 'rgba(52, 211, 153, 0.18)'
-                              : 'rgba(248, 113, 113, 0.18)'
-                            : '#101a20',
-                          color: isSelected ? (opt.correct ? '#34d399' : '#f87171') : '#cbd5e1',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `1px solid ${metrics.gradeColor}` }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics" aria-live="polite">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Composite Readiness Score
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: metrics.gradeColor, marginTop: 4 }}>
-                {metrics.readinessScore} / 100
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.readinessScore}<span className="sd-metric-unit">/ 100</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.grade}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Flash Drill Accuracy
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.correctDrills} / 3 Correct
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value">
+                {metrics.correctDrills}<span className="sd-metric-unit">/ 3 Correct</span>
+              </span>
+              <span className="sd-metric-note">
                 Pot Odds, Hypergeometric Outs &amp; Squeeze Math
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Enforced Session Stop-Loss
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-metric-status">
                 {metrics.stopLossBi}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Quit Immediately If Tilt Reaches 7/10
-              </div>
+              </span>
             </div>
           </div>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="warmup-cooldown-routine"
               toolName="Poker Warmup & Cooldown Routine Builder"
@@ -512,33 +446,33 @@ export default function WarmupCooldownRoutinePage({
               context="tools-warmup-cooldown-routine"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Pre-Session Readiness Tier &amp; Winrate Retention Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 How Pre-Session Mental Readiness Governs Winrate Realization And Mandatory Stop-Loss Rules
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Readiness Score</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Winrate Retention</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Session Duration Cap</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Mandatory Stop-Loss Protocol</th>
+                <tr>
+                  <th scope="col">Readiness Score</th>
+                  <th scope="col">Winrate Retention</th>
+                  <th scope="col">Session Duration Cap</th>
+                  <th scope="col">Mandatory Stop-Loss Protocol</th>
                 </tr>
               </thead>
               <tbody>
                 {WARMUP_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.readinessTier} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.readinessTier}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.winrateRetention}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.maxDuration}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.stopLossRule}</td>
+                  <tr key={row.readinessTier}>
+                    <td className="sd-cell-head" data-label="Readiness Score">{row.readinessTier}</td>
+                    <td className="sd-cell-emphasis" data-label="Winrate Retention">{row.winrateRetention}</td>
+                    <td className="sd-cell-value" data-label="Session Duration Cap">{row.maxDuration}</td>
+                    <td data-label="Mandatory Stop-Loss Protocol">{row.stopLossRule}</td>
                   </tr>
                 ))}
               </tbody>
@@ -546,21 +480,21 @@ export default function WarmupCooldownRoutinePage({
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Mental Game &amp; Session Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/learn/mental-game" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/learn/mental-game" className="sd-button sd-primary">
               Poker Mental Game Hub
             </Link>
-            <Link href="/tools/session-planner" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/session-planner" className="sd-button">
               Cash Game Session Planner
             </Link>
-            <Link href="/tools/poker-iq-test" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-iq-test" className="sd-button">
               10-Question GTO Poker IQ Test
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -600,8 +534,8 @@ export default function WarmupCooldownRoutinePage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

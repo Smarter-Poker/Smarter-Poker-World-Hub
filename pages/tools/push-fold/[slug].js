@@ -19,6 +19,8 @@ import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
+import ToolPageShell from '../../../src/components/tools/ToolPageShell';
+import r2 from '../../../src/components/tools/ToolPagesR2.module.css';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
 import {
   PUSH_FOLD_MATRIX_RANKS,
@@ -81,6 +83,9 @@ export default function PushFoldSpotPage({
   const ogSubtitle = `${spot.stackBb}BB ${spot.position} Shove ${spot.shovePct} | BB Call ${spot.bbCallPct}`;
   const ogImage = `/api/og/tool-card?tool=push-fold&title=${encodeURIComponent(spot.title)}&subtitle=${encodeURIComponent(ogSubtitle)}&badge=${encodeURIComponent(spot.isNash ? `${spot.stackBb}BB Nash` : `${spot.stackBb}BB Chart`)}`;
 
+  // The help behind the header's "?": the page's own FAQs, in the shape BankrollHelp reads.
+  const helpFaqs = (spot.faqs || []).map((f) => ({ question: f.q, answer: f.a }));
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -117,7 +122,7 @@ export default function PushFoldSpotPage({
   };
 
   return (
-    <div style={{ width: '100%', minHeight: '100dvh', background: '#071321', color: '#E4E6EB' }}>
+    <>
       <SEOHead
         title={spot.title}
         description={spot.description}
@@ -126,136 +131,96 @@ export default function PushFoldSpotPage({
         jsonLd={jsonLd}
       />
       <UniversalHeader pageDepth={3} />
-      <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '28px 18px 64px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 16 }}>
-          <Link href={`/?src=${srcParam}`} style={{ color: '#38BDF8' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href={`/tools?src=${srcParam}`} style={{ color: '#38BDF8' }}>Poker Tools</Link>
-          {' / '}
-          <Link href={`/tools/push-fold-calculator?src=${srcParam}`} style={{ color: '#38BDF8' }}>Push/Fold Charts</Link>
-          {' / '}
-          <span>{spot.title}</span>
-        </nav>
-
-        <header style={{ background: '#0a1a2b', border: '1px solid rgba(56,189,248,0.3)', padding: 24, marginBottom: 24 }}>
-          <p style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#00D4FF', margin: '0 0 8px', fontWeight: 700 }}>
-            {spot.stackBb}BB Effective · {spot.position} · {spot.anteModel}
-          </p>
-          <h1 style={{ fontSize: 30, lineHeight: 1.2, margin: '0 0 12px', color: '#f8fafc' }}>
-            {spot.h1}
-          </h1>
-          <p style={{ fontSize: 15, lineHeight: 1.6, color: '#e2e8f0', margin: '0 0 18px' }}>
-            {spot.description}
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 18 }}>
-            <div style={{ background: '#040d18', border: '1px solid rgba(0,212,255,0.35)', padding: 14 }}>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>Effective Stack</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#00D4FF' }}>{spot.stackBb}BB</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>Position: {spot.position}</div>
+      <ToolPageShell
+        slug="push-fold-spot"
+        crumb={spot.title}
+        trail={[{ href: '/tools/push-fold-calculator', label: 'Push/Fold Charts' }]}
+        crumbQuery={`src=${srcParam}`}
+        title={`${spot.stackBb}BB ${spot.position}`}
+        heading={spot.h1}
+        helpAnswer={spot.description}
+        faqs={helpFaqs}
+        intro={(
+          <>
+            <p className={r2.eyebrow}>
+              {spot.stackBb}BB Effective · {spot.position} · {spot.anteModel}
+            </p>
+            <p className="sd-tool-lead">
+              {spot.description}
+            </p>
+          </>
+        )}
+      >
+        <section aria-label={`${spot.title} Summary`} className="sd-panel sd-tool-panel">
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Effective Stack</span>
+              <span className="sd-metric-value">{spot.stackBb}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Position: {spot.position}</span>
             </div>
-            <div style={{ background: '#040d18', border: '1px solid rgba(34,197,94,0.35)', padding: 14 }}>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>{spot.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#22C55E' }}>{spot.shovePct}</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>All-In First In</div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">{spot.isNash ? 'Nash Push Frequency' : 'Approximate Push Frequency'}</span>
+              <span className="sd-metric-value sd-emphasis">{spot.shovePct}</span>
+              <span className="sd-metric-note">All-In First In</span>
             </div>
-            <div style={{ background: '#040d18', border: '1px solid rgba(56,189,248,0.3)', padding: 14 }}>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 4 }}>BB Call Threshold</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#38BDF8' }}>{spot.bbCallPct}</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{defenseLabel}</div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">BB Call Threshold</span>
+              <span className="sd-metric-value">{spot.bbCallPct}</span>
+              <span className="sd-metric-note">{defenseLabel}</span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href={`/tools/push-fold-calculator?stack=${spot.stackBb}&pos=${encodeURIComponent(posParam)}&src=${srcParam}`} style={{ background: '#1d4ed8', color: '#f8fafc', padding: '10px 16px', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
+          <div className="sd-tool-links">
+            <Link href={`/tools/push-fold-calculator?stack=${spot.stackBb}&pos=${encodeURIComponent(posParam)}&src=${srcParam}`} className="sd-button sd-primary">
               Open Interactive Push/Fold Chart
             </Link>
-            <Link href={`/hub/training/icm-calculator?src=${srcParam}`} style={{ border: '1px solid rgba(0,212,255,0.45)', color: '#00D4FF', padding: '10px 16px', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
+            <Link href={`/hub/training/icm-calculator?src=${srcParam}`} className="sd-button">
               Solve Bubble ICM And PKO Math
             </Link>
-            <Link href={`/hub/training/equity-calculator?src=${srcParam}`} style={{ border: '1px solid rgba(148,163,184,0.35)', color: '#38BDF8', padding: '10px 16px', fontWeight: 600, textDecoration: 'none', fontSize: 14 }}>
+            <Link href={`/hub/training/equity-calculator?src=${srcParam}`} className="sd-button">
               Run Hand Equity Calculator
             </Link>
-            <Link href={`/compare/best-free-pko-bounty-calculators?src=${srcParam}`} style={{ border: '1px solid rgba(34,197,94,0.45)', color: '#22C55E', padding: '10px 16px', fontWeight: 600, textDecoration: 'none', fontSize: 14 }}>
+            <Link href={`/compare/best-free-pko-bounty-calculators?src=${srcParam}`} className="sd-button">
               Compare Free PKO &amp; ICM Calculators
             </Link>
           </div>
-        </header>
+        </section>
 
-        <section aria-labelledby="push-fold-grid" style={{ background: '#0a1a2b', border: '1px solid rgba(0,212,255,0.32)', padding: 20, marginBottom: 24 }}>
-          <h2 id="push-fold-grid" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 8px' }}>
+        <section aria-labelledby="push-fold-grid" className="sd-panel sd-tool-panel">
+          <h2 id="push-fold-grid" className="sd-section-title">
             13x13 Hand Grid Heatmap ({spot.stackBb}BB {spot.position}, {spot.modelLabel})
           </h2>
-          <p style={{ fontSize: 13, color: '#94a3b8', margin: '0 0 12px' }}>
+          <p className="sd-tool-note">
             Suited Hands Sit Above The Diagonal; Offsuit Hands Sit Below. Every Cell Matches The Ranges Listed Below.
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: '#e2e8f0', marginBottom: 12 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 12, height: 12, display: 'inline-block', background: '#00D4FF', border: '1px solid #86daff' }} />
-              Shove &amp; BB Call ({spot.bbCallPct})
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 12, height: 12, display: 'inline-block', background: 'rgba(34,197,94,0.32)', border: '1px solid #22C55E' }} />
-              Shove Only - BB Folds (Total Shove {spot.shovePct})
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 12, height: 12, display: 'inline-block', background: '#040d18', border: '1px solid rgba(148,163,184,0.22)' }} />
-              Fold
-            </span>
+          <div className={'sd-hand-legend ' + r2.legend}>
+            <span><i className="is-active" aria-hidden="true" /> Shove &amp; BB Call ({spot.bbCallPct})</span>
+            <span><i className={r2.swatchMid} aria-hidden="true" /> Shove Only - BB Folds (Total Shove {spot.shovePct})</span>
+            <span><i aria-hidden="true" /> Fold</span>
           </div>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="sd-hand-grid-frame">
             <div
               data-push-fold-grid="true"
               role="grid"
               aria-label={`13x13 Push/Fold Heatmap For ${spot.stackBb}BB ${spot.position}`}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(13, minmax(24px, 1fr))',
-                gap: 2,
-                minWidth: 340,
-                maxWidth: 540,
-              }}
+              className={'sd-hand-grid ' + r2.scale + ' ' + r2.handOnly}
             >
               {PUSH_FOLD_MATRIX_RANKS.map((r1, row) =>
-                PUSH_FOLD_MATRIX_RANKS.map((r2, col) => {
-                  const hand = row === col ? `${r1}${r2}` : row < col ? `${r1}${r2}s` : `${r2}${r1}o`;
+                PUSH_FOLD_MATRIX_RANKS.map((r2c, col) => {
+                  const hand = row === col ? `${r1}${r2c}` : row < col ? `${r1}${r2c}s` : `${r2c}${r1}o`;
                   const isShove = shoveSet.has(hand);
                   const isCall = bbCallSet.has(hand);
-                  const bg = isShove && isCall
-                    ? 'rgba(0,212,255,0.28)'
-                    : isShove
-                      ? 'rgba(34,197,94,0.24)'
-                      : isCall
-                        ? 'rgba(56,189,248,0.2)'
-                        : '#040d18';
-                  const fg = isShove && isCall
-                    ? '#86daff'
-                    : isShove
-                      ? '#86efac'
-                      : isCall
-                        ? '#38BDF8'
-                        : '#64748b';
-                  const borderColor = isShove && isCall
-                    ? 'rgba(0,212,255,0.65)'
-                    : isShove
-                      ? 'rgba(34,197,94,0.55)'
-                      : 'rgba(148,163,184,0.14)';
+                  const action = isShove && isCall ? 'Shove And BB Call' : isShove ? 'Shove' : 'Fold';
+                  const step = isShove && isCall ? ' is-active' : isShove ? ' ' + r2.mid : '';
                   return (
                     <div
                       key={hand}
                       role="gridcell"
-                      title={`${hand}: ${isShove && isCall ? 'Shove And BB Call' : isShove ? 'Shove' : 'Fold'}`}
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: isShove ? 800 : 500,
-                        textAlign: 'center',
-                        padding: '5px 1px',
-                        background: bg,
-                        color: fg,
-                        border: `1px solid ${borderColor}`,
-                      }}
+                      title={`${hand}: ${action}`}
+                      className={'sd-hand-cell' + step}
                     >
-                      {hand}
+                      <span className="sd-hand-label">{hand}</span>
+                      <span className={r2.srOnly}>{action}</span>
                     </div>
                   );
                 }),
@@ -264,105 +229,95 @@ export default function PushFoldSpotPage({
           </div>
         </section>
 
-        <section aria-labelledby="push-fold-table" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
-          <h2 id="push-fold-table" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 12px' }}>
+        <section aria-labelledby="push-fold-table" className="sd-panel sd-tool-panel">
+          <h2 id="push-fold-table" className="sd-section-title">
             Range Breakdown ({spot.modelLabel})
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
               <thead>
-                <tr style={{ background: '#040d18', color: '#94a3b8', textAlign: 'left' }}>
-                  <th style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.25)', width: '28%' }}>Parameter</th>
-                  <th style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.25)', color: '#00D4FF' }}>{spot.modelLabel}</th>
+                <tr>
+                  <th scope="col">Parameter</th>
+                  <th scope="col">{spot.modelLabel}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>Stack Depth And Seat</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', fontWeight: 700, color: '#f8fafc' }}>{spot.stackBb}BB · {spot.position} ({spot.anteModel})</td>
+                  <td className="sd-cell-head" data-label="Parameter">Stack Depth And Seat</td>
+                  <td className="sd-cell-value" data-label={spot.modelLabel}>{spot.stackBb}BB · {spot.position} ({spot.anteModel})</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>{spot.isNash ? 'Nash Push Range' : 'Approximate Push Range'} ({spot.shovePct})</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#22C55E', fontWeight: 600, lineHeight: 1.5 }}>{spot.shoveRange}</td>
+                  <td className="sd-cell-head" data-label="Parameter">{spot.isNash ? 'Nash Push Range' : 'Approximate Push Range'} ({spot.shovePct})</td>
+                  <td className="sd-cell-emphasis" data-label={spot.modelLabel}>{spot.shoveRange}</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>{spot.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'} ({spot.bbCallPct})</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#38BDF8', fontWeight: 600, lineHeight: 1.5 }}>{spot.bbCallRange}</td>
+                  <td className="sd-cell-head" data-label="Parameter">{spot.isNash ? 'Big Blind Nash Call Range' : 'Approximate Big Blind Call Range'} ({spot.bbCallPct})</td>
+                  <td className="sd-cell-value" data-label={spot.modelLabel}>{spot.bbCallRange}</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>ICM Pay-Jump Adjustment</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#e2e8f0', lineHeight: 1.5 }}>{spot.icmAdjustment}</td>
+                  <td className="sd-cell-head" data-label="Parameter">ICM Pay-Jump Adjustment</td>
+                  <td data-label={spot.modelLabel}>{spot.icmAdjustment}</td>
                 </tr>
                 <tr>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#94a3b8' }}>PKO Bounty Adjustment</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid rgba(148,163,184,0.16)', color: '#e2e8f0', lineHeight: 1.5 }}>{spot.pkoAdjustment}</td>
+                  <td className="sd-cell-head" data-label="Parameter">PKO Bounty Adjustment</td>
+                  <td data-label={spot.modelLabel}>{spot.pkoAdjustment}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p data-testid="push-fold-spot-method-line" style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '12px 0 0' }}>
+          <p data-testid="push-fold-spot-method-line" className="sd-tool-note">
             {spot.methodLine} {spot.notModelledLine}
           </p>
         </section>
 
-        <section aria-labelledby="push-fold-takeaways" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
-          <h2 id="push-fold-takeaways" style={{ fontSize: 21, color: '#f8fafc', margin: '0 0 12px' }}>
+        <section aria-labelledby="push-fold-takeaways" className="sd-panel sd-tool-panel">
+          <h2 id="push-fold-takeaways" className="sd-section-title">
             Key Tournament Takeaways
           </h2>
-          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, color: '#e2e8f0' }}>
+          <ul className={r2.list}>
             {spot.takeaways.map((point) => (
-              <li key={point} style={{ marginBottom: 8 }}>{point}</li>
+              <li key={point}>{point}</li>
             ))}
           </ul>
         </section>
 
-        <section aria-labelledby="push-fold-faq" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
-          <h2 id="push-fold-faq" style={{ fontSize: 21, color: '#f8fafc', marginTop: 0 }}>
+        <section aria-labelledby="push-fold-faq" className="sd-panel sd-tool-panel">
+          <h2 id="push-fold-faq" className="sd-section-title">
             Frequently Asked Questions
           </h2>
-          {spot.faqs.map((faq) => (
-            <div key={faq.q} style={{ marginBottom: 14 }}>
-              <h3 style={{ fontSize: 16, color: '#f8fafc', margin: '0 0 4px' }}>{faq.q}</h3>
-              <p style={{ fontSize: 14, lineHeight: 1.55, color: '#cbd5e1', margin: 0 }}>{faq.a}</p>
-            </div>
-          ))}
+          <div className={r2.faqs}>
+            {spot.faqs.map((faq) => (
+              <div key={faq.q}>
+                <h3>{faq.q}</h3>
+                <p>{faq.a}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
-        <section aria-labelledby="push-fold-related" style={{ background: '#0a1a2b', border: '1px solid rgba(148,163,184,0.24)', padding: 20, marginBottom: 24 }}>
-          <h2 id="push-fold-related" style={{ fontSize: 20, color: '#f8fafc', marginTop: 0 }}>
+        <section aria-labelledby="push-fold-related" className="sd-panel sd-tool-related">
+          <h2 id="push-fold-related" className="sd-section-title">
             Related Short-Stack Push/Fold Charts
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, marginBottom: 16 }}>
+          <div className={r2.cards}>
             {relatedSpots.map((item) => (
               <Link
                 key={item.slug}
                 href={`/tools/push-fold/${item.slug}`}
-                style={{
-                  background: '#040d18',
-                  border: '1px solid rgba(56,189,248,0.28)',
-                  padding: 14,
-                  textDecoration: 'none',
-                  display: 'block',
-                }}
+                className={r2.card}
               >
-                <div style={{ fontSize: 11, color: '#00D4FF', textTransform: 'uppercase', fontWeight: 700 }}>{item.stackBb}BB · {item.position}</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', margin: '4px 0' }}>{item.title}</div>
-                <div style={{ fontSize: 12, color: '#22C55E', fontWeight: 600 }}>{item.isNash ? 'Nash Push' : 'Approximate Push'}: {item.shovePct}</div>
+                <span className={r2.cardEyebrow}>{item.stackBb}BB · {item.position}</span>
+                <span className={r2.cardTitle}>{item.title}</span>
+                <span className={r2.cardNote}>{item.isNash ? 'Nash Push' : 'Approximate Push'}: {item.shovePct}</span>
               </Link>
             ))}
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div className={r2.chips}>
             {allSiblingSpots.map((item) => (
               <Link
                 key={item.slug}
                 href={`/tools/push-fold/${item.slug}`}
-                style={{
-                  fontSize: 12,
-                  color: '#38BDF8',
-                  border: '1px solid rgba(148,163,184,0.25)',
-                  padding: '5px 10px',
-                  textDecoration: 'none',
-                }}
+                className="sd-button"
               >
                 {item.title}
               </Link>
@@ -372,21 +327,17 @@ export default function PushFoldSpotPage({
 
         <SmarterScheduleAlertBar variant="icm" label="Push/Fold ICM Spot" redirectPath={pagePath} />
         <SmarterAccountUnlockGate variant="calculator-pro" context={srcParam} redirectPath={pagePath} />
-        <div style={{ marginTop: 20 }}>
-          <AiPromptLauncher title={spot.h1} canonicalUrl={pageUrl} />
-        </div>
-        <div style={{ marginTop: 20 }}>
-          <CitationBacklinkBox
-            title={spot.h1}
-            canonicalUrl={pageUrl}
-            badgeType="gto"
-            badgeLabel={spot.isNash ? "Heads-Up Push Or Fold Nash" : "Approximate Push/Fold Chart"}
-            badgeValue={`${spot.stackBb}BB ${spot.position}`}
-            summary={`${spot.stackBb}BB ${spot.position} ${spot.isNash ? 'Nash Push' : 'Approximate Push'} ${spot.shovePct} | BB Call ${spot.bbCallPct}`}
-            slug={spot.slug}
-          />
-        </div>
-      </main>
-    </div>
+        <AiPromptLauncher title={spot.h1} canonicalUrl={pageUrl} />
+        <CitationBacklinkBox
+          title={spot.h1}
+          canonicalUrl={pageUrl}
+          badgeType="gto"
+          badgeLabel={spot.isNash ? "Heads-Up Push Or Fold Nash" : "Approximate Push/Fold Chart"}
+          badgeValue={`${spot.stackBb}BB ${spot.position}`}
+          summary={`${spot.stackBb}BB ${spot.position} ${spot.isNash ? 'Nash Push' : 'Approximate Push'} ${spot.shovePct} | BB Call ${spot.bbCallPct}`}
+          slug={spot.slug}
+        />
+      </ToolPageShell>
+    </>
   );
 }

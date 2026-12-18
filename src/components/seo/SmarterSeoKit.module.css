@@ -106,7 +106,6 @@
   color: var(--sk-ice);
   font: 700 12px/1.2 var(--sk-type);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .statValue {
@@ -296,9 +295,9 @@
     inset 0 1px 0 rgb(134 218 255 / 45%),
     0 1px 0 #010509;
   color: var(--sk-ice);
-  font: 700 12px/1.2 var(--sk-type); /* never under 12px (mobile budget law) */
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font: 700 13px/1.2 var(--sk-type); /* never under 12px (mobile budget law) */
+  /* Title Case at source, never uppercased (docs/SMARTERDESIGN.md). */
+  letter-spacing: 0.02em;
 }
 
 /* ── 3D Masthead (matches Diamond Store / VipKit) ───────────────────── */
@@ -425,6 +424,13 @@
   letter-spacing: 0.01em;
 }
 
+/* The site-wide phone rule sets every h2 to 1.5rem !important (src/index.css,
+   specificity 0,1,1), which made this gate's headline shout over the page's
+   own section titles; two classes outrank it. */
+.kit .unlockTitle {
+  font-size: clamp(1.15rem, 2.8vw, 1.5rem) !important;
+}
+
 .unlockSubtitle {
   margin: 0;
   max-width: 66ch;
@@ -470,9 +476,8 @@
   border: 1px solid #4895d9;
   background: rgba(9, 28, 50, 0.92);
   color: var(--sk-ice);
-  font: 700 12px/1.2 var(--sk-type);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 700 13px/1.2 var(--sk-type);
+  letter-spacing: 0.02em;
 }
 
 .unlockBenefits {
@@ -499,6 +504,28 @@
   flex: none;
   color: var(--sk-cyan);
   font-weight: 800;
+}
+
+/* Welcome-offer ribbon: a steel row rim around a cobalt strip, so it reads as
+   part of the gate's hardware rather than a flat outlined box. */
+.unlockRibbon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: linear-gradient(90deg, rgb(16 56 102 / 92%) 0%, rgb(7 25 48 / 92%) 100%);
+  box-shadow: inset 0 1px 0 rgb(134 218 255 / 34%);
+  color: var(--sk-text);
+  font: 700 13px/1.35 var(--sk-body);
+  letter-spacing: 0.02em;
+}
+
+.unlockRibbonMark {
+  flex: none;
+  color: var(--sk-ice);
 }
 
 .unlockActions {
@@ -592,7 +619,6 @@
   color: var(--sk-silver);
   font: 700 12px/1 var(--sk-type);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .sheetDivider::before,
@@ -656,7 +682,6 @@
   color: var(--sk-silver);
   font: 700 11.5px/1.2 var(--sk-type);
   letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 /* ── Engaged Scroll / Exit-Intent Hardware Conversion Nudge ─────────── */
@@ -749,6 +774,19 @@
   max-width: 100%;
 }
 
+/* Phones: the three plates stack full width, so none is a stub beside a
+   wide neighbour (#SMARTERDESIGN, tools pilot 2026-12-17). */
+@media (max-width: 520px) {
+  .calcSaveActions {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calcSaveActions > * {
+    width: 100%;
+  }
+}
+
 /* ── Post-Signup Unlock Continuity & Activation Banner ──────────────── */
 .unlockedBanner {
   position: fixed;
@@ -826,4 +864,14 @@
     max-width: 100%;
     padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* A masthead without its own scene and seal (a /tools page whose image header
+   comes from ToolPageShell): the copy takes the full width instead of sitting
+   in the column the seal would have used. */
+.mastheadNoArt {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 12px 18px 4px;
+  background: none;
 }

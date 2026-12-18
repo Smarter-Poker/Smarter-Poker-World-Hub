@@ -135,7 +135,10 @@ test('OTC-T2 LAW 2: pages/tools/gto-leak-finder/index.js wires SEO, JSON-LD, fun
 
   assert.match(src, /\/api\/og\/tool-card\?tool=gto&title=60-Second%20GTO%20Leak%20Finder&subtitle=5-Hand%20Solver%20Diagnostic/);
   assert.match(src, /CANONICAL_PATH\s*=\s*'\/tools\/gto-leak-finder'/);
-  assert.match(src, /<SmarterSeoMasthead[\s\S]*?vertical="tools"/);
+  // #SMARTERDESIGN rollout R1 (2026-12-17): the masthead became the shell's
+  // image header; its lead, stats and free-account call moved into the intro.
+  assert.match(src, /<ToolPageShell\s+slug="gto-leak-finder"/);
+  assert.match(src, /source: 'masthead-tools'/);
   assert.match(src, /<SmarterAccountUnlockGate[\s\S]*?variant="training-gto"/);
   assert.match(src, /hubProductSchema\(/);
   assert.match(src, /<FaqSection\s+faqs=\{LEAK_FINDER_FAQS\}/);

@@ -26,6 +26,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerTaxCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -42,6 +43,7 @@ import {
   normalizeTaxStatus,
   taxYearLabel,
 } from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const W2G_THRESHOLD_TEXT = `$${POKER_TAX_ILLUSTRATIVE_FIGURES.w2gTournamentNetThresholdDollars.toLocaleString('en-US')}`;
 const BACKUP_WITHHOLDING_TEXT = `${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.backupWithholdingRate * 100)}%`;
@@ -207,10 +209,16 @@ export default function PokerTaxCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165(D), Poker Players Must Report <strong>Gross Winning Sessions In Full, Separately From Gross Losing Sessions</strong>. From <strong>Tax Year 2026 Only {LOSS_SHARE_TEXT} Of Gambling Losses Are Deductible</strong>, And The Deduction Cannot Exceed Gross Gambling Winnings, So A Break-Even Year Still Leaves 10% Of The Losses Taxable. This Calculator Flags <strong>IRS Form W-2G</strong> When A Single Poker Tournament Payout Exceeds <strong>{W2G_THRESHOLD_TEXT} Net Of Buy-In</strong>, A Working Figure. {POKER_TAX_W2G_CONFIRM_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="US Poker Tax & Form W-2G Calculator"
         description={pageDesc}
@@ -218,313 +226,204 @@ export default function PokerTaxCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="poker-tax-calculator"
+        crumb="US Poker Tax & Form W-2G Calculator"
+        heading="US Poker Tax & Form W-2G Calculator"
+        helpAnswer={directAnswer}
+        faqs={POKER_TAX_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>US Poker Tax &amp; Form W-2G Calculator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          US Poker Tax &amp; Form W-2G Calculator
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 18px 0' }}>
-              <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165(D), Poker Players Must Report <strong>Gross Winning Sessions In Full, Separately From Gross Losing Sessions</strong>. From <strong>Tax Year 2026 Only {LOSS_SHARE_TEXT} Of Gambling Losses Are Deductible</strong>, And The Deduction Cannot Exceed Gross Gambling Winnings, So A Break-Even Year Still Leaves 10% Of The Losses Taxable. This Calculator Flags <strong>IRS Form W-2G</strong> When A Single Poker Tournament Payout Exceeds <strong>{W2G_THRESHOLD_TEXT} Net Of Buy-In</strong>, A Working Figure. {POKER_TAX_W2G_CONFIRM_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="US Poker Tax And Form W-2G Calculator"
-              toolPath={canonicalPath}
-              summaryText={taxSummaryText}
-              presets={[
-                { id: 'rec_side_hustle', label: 'Recreational Side Grinder ($48K Wins / $22K Losses)', wins: 48000, losses: 22000, status: 'recreational', expenses: 0, income: 85000, tourney: 6500 },
-                { id: 'pro_schedule_c', label: 'Schedule C Full-Time Pro ($120K Wins / $55K Losses)', wins: 120000, losses: 55000, status: 'pro', expenses: 12000, income: 0, tourney: 18500 },
-                { id: 'wsop_bink', label: 'Major Festival Score ($85K Wins / $15K Losses)', wins: 85000, losses: 15000, status: 'recreational', expenses: 0, income: 110000, tourney: 52000 },
-              ]}
-              onSelectPreset={(p) => {
-                setWinSessions(p.wins);
-                setLossSessions(p.losses);
-                setFilingStatus(p.status);
-                setBusinessExpenses(p.expenses);
-                setOtherIncome(p.income);
-                setSingleTournamentNet(p.tourney);
-              }}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="US Poker Tax And Form W-2G Calculator"
+            toolPath={canonicalPath}
+            summaryText={taxSummaryText}
+            presets={[
+              { id: 'rec_side_hustle', label: 'Recreational Side Grinder ($48K Wins / $22K Losses)', wins: 48000, losses: 22000, status: 'recreational', expenses: 0, income: 85000, tourney: 6500 },
+              { id: 'pro_schedule_c', label: 'Schedule C Full-Time Pro ($120K Wins / $55K Losses)', wins: 120000, losses: 55000, status: 'pro', expenses: 12000, income: 0, tourney: 18500 },
+              { id: 'wsop_bink', label: 'Major Festival Score ($85K Wins / $15K Losses)', wins: 85000, losses: 15000, status: 'recreational', expenses: 0, income: 110000, tourney: 52000 },
+            ]}
+            onSelectPreset={(p) => {
+              setWinSessions(p.wins);
+              setLossSessions(p.losses);
+              setFilingStatus(p.status);
+              setBusinessExpenses(p.expenses);
+              setOtherIncome(p.income);
+              setSingleTournamentNet(p.tourney);
+            }}
+          />
         )}
 
         {/* Educational Tax Disclaimer */}
-        <div
-          style={{
-            background: '#101a20',
-            border: '1px solid #38bdf8',
-            borderRadius: '2px',
-            padding: '12px 16px',
-            fontSize: 13,
-            color: '#f8fafc',
-            marginBottom: 28,
-          }}
-        >
+        <div className="sd-panel sd-tool-notice" role="note">
           <strong>Educational Tax Disclaimer:</strong> {POKER_TAX_ILLUSTRATIVE_LINE} The Brackets Are For {TAX_YEAR_TEXT} Only, And The {STANDARD_DEDUCTION_TEXT} Single Filer Standard Deduction Is Not Applied. {POKER_TAX_W2G_CONFIRM_LINE} This Calculator Provides Mathematical Estimates For Educational Planning Only. It Does Not Constitute Legal Or Certified Public Accountant (CPA) Tax Advice. Always Consult A Qualified Gaming Tax Professional Before Filing.
         </div>
 
         {/* Interactive Tax Estimator */}
         <section
           aria-label="Interactive US Poker Tax Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Session Netting &amp; Form W-2G Estimator
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Gross Winning Sessions ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1000"
-                  value={winSessions}
-                  onChange={(e) => setWinSessions(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Gross Winning Sessions ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="1000"
+                value={winSessions}
+                onChange={(e) => setWinSessions(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Gross Losing Sessions ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1000"
-                  value={lossSessions}
-                  onChange={(e) => setLossSessions(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f87171',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Gross Losing Sessions ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="1000"
+                value={lossSessions}
+                onChange={(e) => setLossSessions(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Tax Filing Classification
-                <select
-                  value={filingStatus}
-                  onChange={(e) => setFilingStatus(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="recreational">Recreational (Schedule A Itemized)</option>
-                  <option value="pro">Professional Gambler (Schedule C)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Tax Filing Classification</span>
+              <select
+                className="sd-select"
+                value={filingStatus}
+                onChange={(e) => setFilingStatus(e.target.value)}
+              >
+                <option value="recreational">Recreational (Schedule A Itemized)</option>
+                <option value="pro">Professional Gambler (Schedule C)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Pro Business Expenses ($ Travel/Coaching)
-                <input
-                  type="number"
-                  min="0"
-                  step="500"
-                  value={businessExpenses}
-                  onChange={(e) => setBusinessExpenses(e.target.value)}
-                  disabled={!taxMetrics.isPro}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: taxMetrics.isPro ? '#25c8ff' : '#64748b',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Pro Business Expenses ($ Travel/Coaching)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="500"
+                value={businessExpenses}
+                onChange={(e) => setBusinessExpenses(e.target.value)}
+                disabled={!taxMetrics.isPro}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Other Taxable Income ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="5000"
-                  value={otherIncome}
-                  onChange={(e) => setOtherIncome(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Other Taxable Income ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="5000"
+                value={otherIncome}
+                onChange={(e) => setOtherIncome(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Single Tournament Net Score ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="500"
-                  value={singleTournamentNet}
-                  onChange={(e) => setSingleTournamentNet(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Single Tournament Net Score ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="500"
+                value={singleTournamentNet}
+                onChange={(e) => setSingleTournamentNet(e.target.value)}
+              />
+            </label>
           </div>
 
           {/* KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Net Taxable Gambling Profit
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis">
                 ${taxMetrics.netGamblingProfit.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Deductible Losses ({LOSS_SHARE_TEXT} Of Losses, Never More Than Winnings): ${taxMetrics.deductibleLossCap.toLocaleString('en-US')}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Estimated Federal Tax Added By Poker
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis">
                 ${taxMetrics.totalEstimatedFederalTax.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Income Tax ${taxMetrics.federalIncomeTaxOnPoker.toLocaleString('en-US')} ({taxMetrics.effectiveRateOnPokerPct.toFixed(1)}% Of Poker Profit, Top Bracket Reached {taxMetrics.topBracketRatePct}%).{' '}
                 {taxMetrics.isPro
                   ? `Plus $${taxMetrics.seTaxEstimate.toLocaleString('en-US')} Schedule C SE Tax (No Wage Base Cap Applied)`
                   : 'Requires Itemizing Losses On Schedule A'}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric" data-w2g-status={taxMetrics.triggersW2G ? 'above' : 'at-or-below'}>
+              <span className="sd-metric-label">
                 IRS Form W-2G Trigger Status
-              </div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  color: taxMetrics.triggersW2G ? '#f87171' : '#34d399',
-                  marginTop: 4,
-                }}
-              >
+              </span>
+              <span className={'sd-metric-value sd-metric-status' + (taxMetrics.triggersW2G ? ' sd-emphasis' : '')}>
                 {taxMetrics.triggersW2G ? `Above The ${W2G_THRESHOLD_TEXT} Working W-2G Figure` : `At Or Below The ${W2G_THRESHOLD_TEXT} Working W-2G Figure`}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 {BACKUP_WITHHOLDING_TEXT} Backup Withholding Risk: ${taxMetrics.backupWithholdingIfNoTin.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 6, lineHeight: 1.5 }}>
+              </span>
+              <span className="sd-tool-note">
                 {POKER_TAX_W2G_CONFIRM_LINE}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Disallowed Losses (Sec. 165(D))
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-value">
                 ${taxMetrics.unallowedExcessLoss.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 The 10% Of Losses That Is Not Deductible, Plus Any Losses Above Winnings
-              </div>
+              </span>
             </div>
           </div>
 
-          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '14px 0 0 0' }}>
+          <p className="sd-tool-note">
             {POKER_TAX_MODEL_LINE} {POKER_TAX_LOSS_RULE_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="poker-tax-calculator"
               toolName="US Poker Tax & Form W-2G Calculator"
@@ -540,32 +439,32 @@ export default function PokerTaxCalculatorPage({
               context="tools-poker-tax-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Record-Keeping Session Log Checklist */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             IRS Revenue Procedure 77-29 Poker Session Log Checklist
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
                 Mandatory Contemporaneous Session Diary Elements Required To Substantiate Poker Wins And Losses During An Audit
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Session Log Field</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Documentation Standard</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>IRS Authority</th>
+                <tr>
+                  <th scope="col">Required Session Log Field</th>
+                  <th scope="col">Documentation Standard</th>
+                  <th scope="col">IRS Authority</th>
                 </tr>
               </thead>
               <tbody>
                 {SESSION_LOG_CHECKLIST.map((item) => (
-                  <tr key={item.field} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{item.field}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.requirement}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 600 }}>{item.irsReference}</td>
+                  <tr key={item.field}>
+                    <td className="sd-cell-head" data-label="Required Session Log Field">{item.field}</td>
+                    <td data-label="Documentation Standard">{item.requirement}</td>
+                    <td className="sd-cell-emphasis" data-label="IRS Authority">{item.irsReference}</td>
                   </tr>
                 ))}
               </tbody>
@@ -574,24 +473,24 @@ export default function PokerTaxCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Financial, Staking &amp; Bankroll Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/staking-calculator" className="sd-button sd-primary">
               Poker Staking &amp; Markup Split Calculator
             </Link>
-            <Link href="/tools/chop-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/chop-calculator" className="sd-button">
               Final Table Deal &amp; ICM Chop Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-winrate-calculator" className="sd-button">
               Live &amp; Online Winrate Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -629,8 +528,8 @@ export default function PokerTaxCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

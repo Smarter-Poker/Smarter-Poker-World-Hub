@@ -349,8 +349,11 @@ export default function SmarterCalculatorSaveBar({
   };
 
   return (
+    // #SMARTERDESIGN: the steel-rim panel (.sd-panel) in its own .smarterdesign
+    // scope; the painted hardware plates and the bar's layout stay in
+    // SmarterSeoKit.module.css. Sub-panel classes: styles/tools-smarterdesign.css.
     <div
-      className={`${styles.kit} ${styles.frameActive} ${styles.calcSaveBar} no-print`}
+      className={`smarterdesign sd-panel sd-save-bar ${styles.kit} ${styles.calcSaveBar} no-print`}
       data-testid={`calculator-save-bar-${toolSlug}`}
       role="region"
       aria-label={`${toolName} Free Cloud Save`}
@@ -381,7 +384,6 @@ export default function SmarterCalculatorSaveBar({
           href={resolveCalcAcademyCourseHref(toolSlug)}
           className={styles.ctaSecondary}
           data-testid={`calculator-academy-cta-${toolSlug}`}
-          style={{ textDecoration: 'none' }}
         >
           Study Free In Academy
         </a>
@@ -390,62 +392,26 @@ export default function SmarterCalculatorSaveBar({
         <div
           data-testid="calc-metered-milestone"
           role="status"
-          style={{
-            flex: '1 0 100%',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px 12px',
-            marginTop: 4,
-            padding: '10px 12px',
-            borderRadius: 0,
-            border: '1px solid #2563eb',
-            borderLeft: '3px solid #38bdf8',
-            background: 'linear-gradient(90deg, #0b1120 0%, #111827 100%)',
-          }}
+          className="sd-save-milestone"
         >
-          <span
-            style={{
-              flex: '1 1 260px',
-              minWidth: 0,
-              color: '#f2f7ff',
-              fontSize: 13,
-              fontWeight: 700,
-              lineHeight: 1.4,
-            }}
-          >
+          <span className="sd-save-milestone-text">
             {`Session Milestone: ${engagementCount} Spots Studied - Save Your Study History & Claim 500 Free Diamonds`}
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '0 0 auto' }}>
+          <div className="sd-save-milestone-actions">
             <button
               type="button"
-              className={styles.btnSharpPrimary}
+              className="sd-button sd-primary"
               data-testid="calc-milestone-unlock-cta"
               onClick={handleMilestoneUnlock}
-              style={{ minHeight: 36, padding: '0 14px', borderRadius: 0 }}
             >
               Save Study History Free
             </button>
             <button
               type="button"
+              className="sd-button sd-icon-button"
               data-testid="calc-milestone-dismiss-btn"
               aria-label="Dismiss Session Study Milestone"
               onClick={() => setMilestoneDismissed(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 36,
-                height: 36,
-                border: '1px solid #3d5771',
-                borderRadius: 0,
-                background: '#0b1120',
-                color: '#bdd0e2',
-                fontSize: 16,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
               ×
             </button>

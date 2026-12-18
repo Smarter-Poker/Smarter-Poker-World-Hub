@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { openQuickSignup } from './SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
+import styles from './SmarterMobileStickyCta.module.css';
 
 const DISMISS_KEY = 'sp_mobile_sticky_cta_dismissed_v1';
 const ELIGIBLE_PREFIXES = [
@@ -111,44 +112,21 @@ export default function SmarterMobileStickyCta() {
     }
   };
 
+  // Presentation: ./SmarterMobileStickyCta.module.css. A fixed
+  // steel bar whose bottom edge sits on top of the fixed footer's dock height
+  // (never over the footer, never moving it: CLAUDE.md rule 15), with the
+  // cobalt primary action and a labelled 44px dismiss.
   return (
     <div
       role="region"
       aria-label="Free Account Signup Bar"
       data-testid="smarter-mobile-sticky-cta"
-      style={{
-        position: 'fixed',
-        left: 10,
-        right: 10,
-        bottom: 'calc(10px + env(safe-area-inset-bottom, 0px))',
-        zIndex: 9980,
-        background: '#081828',
-        border: '1px solid rgba(0, 212, 255, 0.55)',
-        borderRadius: 0,
-        padding: '10px 12px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.55)',
-      }}
+      className={'smarterdesign sd-panel ' + styles.bar}
     >
       <button
         type="button"
         onClick={handleOpen}
-        style={{
-          flex: 1,
-          minHeight: 44,
-          padding: '10px 12px',
-          background: '#00d4ff',
-          color: '#06101f',
-          fontSize: 13,
-          fontWeight: 800,
-          border: 'none',
-          borderRadius: 0,
-          cursor: 'pointer',
-          textAlign: 'center',
-        }}
+        className={'sd-button sd-primary ' + styles.action}
       >
         Save Progress &amp; Claim 500 Free Diamonds
       </button>
@@ -156,16 +134,10 @@ export default function SmarterMobileStickyCta() {
         type="button"
         onClick={handleDismiss}
         aria-label="Dismiss Mobile Signup Bar"
+        className={'sd-button ' + styles.dismiss}
         style={{
           minWidth: 44,
           minHeight: 44,
-          background: 'transparent',
-          color: '#94a3b8',
-          border: '1px solid rgba(148, 163, 184, 0.35)',
-          borderRadius: 0,
-          fontSize: 14,
-          fontWeight: 800,
-          cursor: 'pointer',
         }}
       >
         X

@@ -24,6 +24,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -215,8 +217,14 @@ export default function PayoutCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> A Tournament Prize Pool Is <strong>Entries × (Buy-In - Fee) + Rebuys × Buy-In + Added Money</strong>. This Tool Splits It With The <strong>{PAYOUT_CURVE_NAME}</strong>, A House Estimate Of A Typical Structure (Not An Official Standard): At 100 Entries And A $100 Buy-In It Pays {REF_100.placesPaid} Places, {REF_100.firstSharePct.toFixed(1)}% To 1st And A {REF_100.minCashMultiple.toFixed(2)}x Min-Cash. A Real Event Uses Its Own Published Payout Sheet.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -224,23 +232,14 @@ export default function PayoutCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Tournament Payout Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Tournament Payout &amp; Prize Pool Distribution Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> A Tournament Prize Pool Is <strong>Entries × (Buy-In - Fee) + Rebuys × Buy-In + Added Money</strong>. This Tool Splits It With The <strong>{PAYOUT_CURVE_NAME}</strong>, A House Estimate Of A Typical Structure (Not An Official Standard): At 100 Entries And A $100 Buy-In It Pays {REF_100.placesPaid} Places, {REF_100.firstSharePct.toFixed(1)}% To 1st And A {REF_100.minCashMultiple.toFixed(2)}x Min-Cash. A Real Event Uses Its Own Published Payout Sheet.
-        </p>
-
+      <ToolPageShell
+        slug="payout-calculator"
+        crumb="Tournament Payout Calculator"
+        heading="Poker Tournament Payout & Prize Pool Distribution Calculator"
+        helpAnswer={directAnswer}
+        faqs={PAYOUT_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Tournament Payout Calculator"
           toolPath={canonicalPath}
@@ -251,39 +250,22 @@ export default function PayoutCalculatorPage({
         />
 
         {/* Interactive Payout Structure Generator */}
-        <section
-          aria-label="Interactive Tournament Payout Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Tournament Payout Calculator">
+          <h2 className="sd-section-title">
             Interactive Prize Pool &amp; Payout Schedule Builder
           </h2>
 
           {/* Structure Preset Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
+          <div className={r3.choices}>
             {PAYOUT_STRUCTURE_PRESETS.map((preset) => {
               const active = preset.id === presetId;
               return (
                 <button
                   key={preset.id}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={active}
                   onClick={() => setPresetId(preset.id)}
-                  style={{
-                    padding: '8px 14px',
-                    background: active ? '#25c8ff' : '#020608',
-                    border: active ? '1px solid #25c8ff' : '1px solid #334155',
-                    borderRadius: '2px',
-                    color: active ? '#020608' : '#e2e8f0',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   {preset.label}
                 </button>
@@ -291,208 +273,133 @@ export default function PayoutCalculatorPage({
             })}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Initial Entries
-                <input
-                  type="number"
-                  min="2"
-                  max="5000"
-                  value={totalEntries}
-                  onChange={(e) => setTotalEntries(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Total Initial Entries</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="2"
+                max="5000"
+                value={totalEntries}
+                onChange={(e) => setTotalEntries(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Rebuys &amp; Add-Ons
-                <input
-                  type="number"
-                  min="0"
-                  max="5000"
-                  value={rebuysAddOns}
-                  onChange={(e) => setRebuysAddOns(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Rebuys &amp; Add-Ons</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="5000"
+                value={rebuysAddOns}
+                onChange={(e) => setRebuysAddOns(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Gross Buy-In ($)
-                <input
-                  type="number"
-                  min="1"
-                  step="5"
-                  value={buyIn}
-                  onChange={(e) => setBuyIn(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Gross Buy-In ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                step="5"
+                value={buyIn}
+                onChange={(e) => setBuyIn(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                House / Staff Fee ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={houseFee}
-                  onChange={(e) => setHouseFee(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">House / Staff Fee ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="1"
+                value={houseFee}
+                onChange={(e) => setHouseFee(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Added Money / Overlay ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="50"
-                  value={addedMoney}
-                  onChange={(e) => setAddedMoney(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Added Money / Overlay ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="50"
+                value={addedMoney}
+                onChange={(e) => setAddedMoney(e.target.value)}
+              />
+            </label>
           </div>
 
           {/* Summary KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Net Tournament Prize Pool
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {formatPayoutDollars(payoutData.netPrizePool)}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                House Fee Retained: {formatPayoutDollars(payoutData.totalHouseRake)}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Net Tournament Prize Pool</span>
+              <span className="sd-metric-value sd-emphasis">{formatPayoutDollars(payoutData.netPrizePool)}</span>
+              <span className="sd-metric-note">House Fee Retained: {formatPayoutDollars(payoutData.totalHouseRake)}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                1st Place Championship Prize
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {formatPayoutDollars(payoutData.firstPrize)}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {payoutData.rows[0]?.sharePct}% Of Total Prize Pool
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">1st Place Championship Prize</span>
+              <span className="sd-metric-value sd-emphasis">{formatPayoutDollars(payoutData.firstPrize)}</span>
+              <span className="sd-metric-note">{payoutData.rows[0]?.sharePct}% Of Total Prize Pool</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Total Places Paid (ITM)
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {payoutData.placesPaid} Places
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Min-Cash: {formatPayoutDollars(payoutData.minCashPrize)}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Places Paid (ITM)</span>
+              <span className="sd-metric-value">{payoutData.placesPaid}<span className="sd-metric-unit">Places</span></span>
+              <span className="sd-metric-note">Min-Cash: {formatPayoutDollars(payoutData.minCashPrize)}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Money Bubble Factor (Equal Stacks)
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Money Bubble Factor (Equal Stacks)</span>
+              <span className="sd-metric-value">
                 {bubbleFactorText ? `${bubbleFactorText}x` : 'No Call'}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Exact ICM, {payoutData.moneyBubble.playersLeft} Equal Stacks Left, All-In Call Needs {payoutData.moneyBubble.requiredEquityPct.toFixed(1)}% Equity
-              </div>
+              </span>
             </div>
           </div>
 
-          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '0 0 16px 0' }}>
+          <p className="sd-tool-note">
             {PAYOUT_MODEL_LINE} Prize Pool = Entries × (Buy-In - Fee) + Rebuys × Buy-In + Added Money. The Bubble Factor Is Exact Malmuth-Harville ICM For Equal Stacks With One More Player Left Than Places Paid; It Leaves Out Uneven Stacks, Blinds And Skill.
           </p>
 
           {/* Generated Payout Schedule Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 12px', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Generated Payout Distribution ({payoutData.activePreset.label} - {payoutData.activePreset.description})
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Finishing Position</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Prize Pool Share (%)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Payout Amount ($)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-In Multiple</th>
+                <tr>
+                  <th scope="col">Finishing Position</th>
+                  <th scope="col">Prize Pool Share (%)</th>
+                  <th scope="col">Payout Amount ($)</th>
+                  <th scope="col">Buy-In Multiple</th>
                 </tr>
               </thead>
               <tbody>
                 {payoutData.rows.map((row) => (
-                  <tr key={row.place} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: row.place === 1 ? '#38bdf8' : '#f8fafc' }}>
+                  <tr key={row.place}>
+                    <td className={row.place === 1 ? 'sd-cell-head sd-cell-emphasis' : 'sd-cell-head'} data-label="Finishing Position">
                       Place #{row.place}
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.sharePct}%</td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#34d399' }}>
+                    <td data-label="Prize Pool Share (%)">{row.sharePct}%</td>
+                    <td className="sd-cell-value" data-label="Payout Amount ($)">
                       {formatPayoutDollars(row.payoutDollars)}
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 600 }}>{row.buyInMultiple}x Buy-In</td>
+                    <td className="sd-cell-emphasis" data-label="Buy-In Multiple">{row.buyInMultiple}x Buy-In</td>
                   </tr>
                 ))}
               </tbody>
@@ -500,51 +407,49 @@ export default function PayoutCalculatorPage({
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="payout-calculator"
-            toolName="Tournament Payout & Prize Pool Calculator"
-            eyebrow="Free Payout Cloud Sync"
-            title="Save This Tournament Payout Structure Free"
-            description="Store Net Prize Pools, Places Paid & Top-Heavy Payout Curves In Your Free Cloud Account."
-            ctaLabel="Save Payout Plan Free"
-            summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = ${formatPayoutDollars(payoutData.netPrizePool)} | ${payoutData.placesPaid} Places Paid | 1st Place = ${formatPayoutDollars(payoutData.firstPrize)} | Min-Cash = ${formatPayoutDollars(payoutData.minCashPrize)}`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-payout-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="payout-calculator"
+          toolName="Tournament Payout & Prize Pool Calculator"
+          eyebrow="Free Payout Cloud Sync"
+          title="Save This Tournament Payout Structure Free"
+          description="Store Net Prize Pools, Places Paid & Top-Heavy Payout Curves In Your Free Cloud Account."
+          ctaLabel="Save Payout Plan Free"
+          summaryText={`${payoutData.safeEntries} Entries (+${payoutData.safeRebuys} Rebuys) @ $${payoutData.safeBuyIn}: Net Prize Pool = ${formatPayoutDollars(payoutData.netPrizePool)} | ${payoutData.placesPaid} Places Paid | 1st Place = ${formatPayoutDollars(payoutData.firstPrize)} | Min-Cash = ${formatPayoutDollars(payoutData.minCashPrize)}`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-payout-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table: generated from the payout module, never typed in */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Payout Structure Benchmarks By Field Size
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Computed By This Calculator For The Selected Curve ({payoutData.activePreset.label}) At A $100 Buy-In With No Fee, Rebuys Or Added Money. House Estimates, Not An Official Standard.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Tournament Field Size</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Places Paid</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>1st Place Share</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Min-Cash Multiple</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Money Bubble Factor (Equal Stacks, Exact ICM)</th>
+                <tr>
+                  <th scope="col">Tournament Field Size</th>
+                  <th scope="col">Places Paid</th>
+                  <th scope="col">1st Place Share</th>
+                  <th scope="col">Min-Cash Multiple</th>
+                  <th scope="col">Money Bubble Factor (Equal Stacks, Exact ICM)</th>
                 </tr>
               </thead>
               <tbody>
                 {benchmarkRows.map((row) => (
-                  <tr key={row.entries} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.entries.toLocaleString('en-US')} Entries</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.placesPaid} {row.placesPaid === 1 ? 'Place' : 'Places'}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.firstSharePct.toFixed(1)}%</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.minCashMultiple.toFixed(2)}x Buy-In</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{formatPayoutBubbleFactor(row.moneyBubble.bubbleFactor)}x ({row.moneyBubble.requiredEquityPct.toFixed(1)}% Equity To Call)</td>
+                  <tr key={row.entries}>
+                    <td className="sd-cell-head" data-label="Tournament Field Size">{row.entries.toLocaleString('en-US')} Entries</td>
+                    <td className="sd-cell-emphasis" data-label="Places Paid">{row.placesPaid} {row.placesPaid === 1 ? 'Place' : 'Places'}</td>
+                    <td className="sd-cell-value" data-label="1st Place Share">{row.firstSharePct.toFixed(1)}%</td>
+                    <td data-label="Min-Cash Multiple">{row.minCashMultiple.toFixed(2)}x Buy-In</td>
+                    <td data-label="Money Bubble Factor (Equal Stacks, Exact ICM)">{formatPayoutBubbleFactor(row.moneyBubble.bubbleFactor)}x ({row.moneyBubble.requiredEquityPct.toFixed(1)}% Equity To Call)</td>
                   </tr>
                 ))}
               </tbody>
@@ -553,24 +458,24 @@ export default function PayoutCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Tournament Director &amp; ICM Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/icm-calculator" className="sd-button sd-primary">
               Malmuth-Harville ICM Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/blind-structure-calculator" className="sd-button">
               Blind Structure &amp; Clock Generator
             </Link>
-            <Link href="/tools/bounty-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bounty-calculator" className="sd-button">
               PKO &amp; Mystery Bounty Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" className="sd-button">
               Short-Stack Push/Fold Charts
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               All Poker Calculators
             </Link>
           </div>
@@ -604,8 +509,8 @@ export default function PayoutCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

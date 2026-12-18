@@ -23,6 +23,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -261,8 +263,14 @@ export default function LateRegCalculatorPage() {
 
   const summaryText = `$${metrics.safeBuyIn} MTT (${metrics.safeRake}% Rake, ${metrics.spot.playersRemaining} Of ${metrics.safeEntries} Entries Left At ${metrics.safeBb}BB): Level 1 Stack Value = $${metrics.netBuyInToPool} | Late-Reg ICM Stack Value = $${metrics.lateRegIcmEntryValue} (${formatSignedPct(metrics.spot.freeIcmPct)} ICM Equity, Exact ICM With Equal Opponent Stacks, ${metrics.spot.payoutLabel})`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> A Late-Registration Starting Stack Is Worth More Than The Same Stack At Level 1, But By Less Than Often Claimed. With <strong>{DEFAULT_SPOT.playersRemaining} Of {DEFAULT_SPOT.entries} Entries Left</strong> And Equal Opponent Stacks, Exact Malmuth-Harville ICM Prices It At <strong>{DEFAULT_SPOT.icmMultiplier.toFixed(3)}x Its Level 1 Value ({formatSignedPct(DEFAULT_SPOT.freeIcmPct)})</strong> On The {DEFAULT_SPOT.payoutLabel}. The Gain Depends On The Payout Ladder And On How Uneven The Remaining Stacks Are.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Tournament Late-Reg ICM EV Calculator"
         description={pageDesc}
@@ -270,40 +278,23 @@ export default function LateRegCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Tournament Late-Reg ICM EV Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Tournament Late-Registration &amp; Re-Entry ICM EV Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> A Late-Registration Starting Stack Is Worth More Than The Same Stack At Level 1, But By Less Than Often Claimed. With <strong>{DEFAULT_SPOT.playersRemaining} Of {DEFAULT_SPOT.entries} Entries Left</strong> And Equal Opponent Stacks, Exact Malmuth-Harville ICM Prices It At <strong>{DEFAULT_SPOT.icmMultiplier.toFixed(3)}x Its Level 1 Value ({formatSignedPct(DEFAULT_SPOT.freeIcmPct)})</strong> On The {DEFAULT_SPOT.payoutLabel}. The Gain Depends On The Payout Ladder And On How Uneven The Remaining Stacks Are.
-        </p>
-
+      <ToolPageShell
+        slug="late-reg-calculator"
+        crumb="Tournament Late-Reg ICM EV Calculator"
+        heading="Tournament Late-Registration & Re-Entry ICM EV Calculator"
+        helpAnswer={directAnswer}
+        faqs={LATE_REG_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Tournament Late-Reg ICM EV Calculator"
           toolPath={canonicalPath}
@@ -313,323 +304,200 @@ export default function LateRegCalculatorPage() {
           activePresetId={activePresetId}
         />
 
-        <section
-          aria-label="Interactive Late-Registration ICM Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Late-Registration ICM Calculator">
+          <h2 className="sd-section-title">
             Configure Buy-In, Rake, Field Attrition &amp; Late-Reg Stack Depth
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Tournament Buy-In ($)
-                <input
-                  type="number"
-                  min="5"
-                  step="50"
-                  value={buyIn}
-                  onChange={(e) => setBuyIn(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Total Tournament Buy-In ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="5"
+                step="50"
+                value={buyIn}
+                onChange={(e) => setBuyIn(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Rake &amp; Staff Fee (% Of Buy-In)
-                <input
-                  type="number"
-                  min="0"
-                  max="30"
-                  step="0.5"
-                  value={rakePct}
-                  onChange={(e) => setRakePct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Rake &amp; Staff Fee (% Of Buy-In)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="30"
+                step="0.5"
+                value={rakePct}
+                onChange={(e) => setRakePct(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Tournament Entries
-                <input
-                  type="number"
-                  min="2"
-                  step="50"
-                  value={totalEntries}
-                  onChange={(e) => setTotalEntries(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Total Tournament Entries</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="2"
+                step="50"
+                value={totalEntries}
+                onChange={(e) => setTotalEntries(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                % Field Remaining At Late-Reg
-                <input
-                  type="number"
-                  min="1"
-                  max="100"
-                  step="5"
-                  value={fieldRemainingPct}
-                  onChange={(e) => setFieldRemainingPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">% Field Remaining At Late-Reg</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                max="100"
+                step="5"
+                value={fieldRemainingPct}
+                onChange={(e) => setFieldRemainingPct(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Late-Reg Starting Depth (BB, Display Only)
-                <select
-                  value={lateRegBb}
-                  onChange={(e) => setLateRegBb(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {[15, 20, 25, 30].map((bbVal) => (
-                    <option key={bbVal} value={bbVal}>
-                      {bbVal} Big Blinds At Entry
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Late-Reg Starting Depth (BB, Display Only)</span>
+              <select
+                className="sd-select"
+                value={lateRegBb}
+                onChange={(e) => setLateRegBb(Number(e.target.value))}
+              >
+                {[15, 20, 25, 30].map((bbVal) => (
+                  <option key={bbVal} value={bbVal}>
+                    {bbVal} Big Blinds At Entry
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Your Full-Tournament ROI (%)
-                <input
-                  type="number"
-                  min="-30"
-                  max="150"
-                  step="1"
-                  value={playerRoiPct}
-                  onChange={(e) => setPlayerRoiPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Your Full-Tournament ROI (%)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="-30"
+                max="150"
+                step="1"
+                value={playerRoiPct}
+                onChange={(e) => setPlayerRoiPct(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Skill Edge Kept Entering Late (%, Your Assumption)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="5"
-                  value={skillKeptPct}
-                  onChange={(e) => setSkillKeptPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Skill Edge Kept Entering Late (%, Your Assumption)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="100"
+                step="5"
+                value={skillKeptPct}
+                onChange={(e) => setSkillKeptPct(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Payout Structure
-                <select
-                  value={payoutPresetId}
-                  onChange={(e) => setPayoutPresetId(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {PAYOUT_STRUCTURE_PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Payout Structure</span>
+              <select
+                className="sd-select"
+                value={payoutPresetId}
+                onChange={(e) => setPayoutPresetId(e.target.value)}
+              >
+                {PAYOUT_STRUCTURE_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Level 1 Starting Stack Value
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                ${metrics.netBuyInToPool}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Projected Level 1 Net EV (Your {metrics.safeRoi}% ROI): ${metrics.level1NetEv}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Level 1 Starting Stack Value</span>
+              <span className="sd-metric-value">${metrics.netBuyInToPool}</span>
+              <span className="sd-metric-note">Projected Level 1 Net EV (Your {metrics.safeRoi}% ROI): ${metrics.level1NetEv}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Late-Reg ICM Entry Value
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                ${metrics.lateRegIcmEntryValue}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Projected Late-Reg Net EV ({metrics.spot.keepPct}% Of Edge Kept): ${metrics.lateRegNetEv}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Late-Reg ICM Entry Value</span>
+              <span className="sd-metric-value sd-emphasis">${metrics.lateRegIcmEntryValue}</span>
+              <span className="sd-metric-note">Projected Late-Reg Net EV ({metrics.spot.keepPct}% Of Edge Kept): ${metrics.lateRegNetEv}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                ICM Equity Gained Over Level 1
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                +${metrics.freeIcmDollarGained} ({formatSignedPct(metrics.spot.freeIcmPct)})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">ICM Equity Gained Over Level 1</span>
+              <span className="sd-metric-value sd-emphasis">+${metrics.freeIcmDollarGained} ({formatSignedPct(metrics.spot.freeIcmPct)})</span>
+              <span className="sd-metric-note">
                 {metrics.spot.playersRemaining} Of {metrics.spot.entries} Left, {metrics.spot.placesPaid} Paid, Cash Chance {metrics.spot.cashProbabilityPct.toFixed(1)}%
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Break-Even Edge Over The Field
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.requiredRoiAtLateReg}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Vs {metrics.requiredRoiAtLevel1}% Needed At Level 1
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Break-Even Edge Over The Field</span>
+              <span className="sd-metric-value">{metrics.requiredRoiAtLateReg}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Vs {metrics.requiredRoiAtLevel1}% Needed At Level 1</span>
             </div>
           </div>
 
-          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '16px 0 0 0' }}>
+          <p className="sd-tool-note">
             {LATE_REG_MODEL_LINE} Here: You Hold 1 Starting Stack ({metrics.safeBb} BB), Each Of The {metrics.spot.playersRemaining - 1} Opponents Holds {metrics.spot.opponentStackStarts.toFixed(2)} Starting Stacks ({metrics.spot.opponentStackBb.toFixed(1)} BB), And The Prize Pool Of ${metrics.spot.prizePool.toLocaleString('en-US')} Is Paid On The {metrics.spot.payoutLabel}. Break-Even Edge = (Buy-In - Stack Value) / Stack Value. {LATE_REG_PROJECTION_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="late-reg-calculator"
-            toolName="Tournament Late-Reg ICM EV Calculator"
-            eyebrow="Free MTT Cloud Sync"
-            title="Save This Late-Registration ICM EV Spot Free"
-            description="Store Late-Entry Equity Boosts, Starting Stack Depths & Tournament ROI Projections Free."
-            ctaLabel="Save Late-Reg Spot Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-late-reg-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="late-reg-calculator"
+          toolName="Tournament Late-Reg ICM EV Calculator"
+          eyebrow="Free MTT Cloud Sync"
+          title="Save This Late-Registration ICM EV Spot Free"
+          description="Store Late-Entry Equity Boosts, Starting Stack Depths & Tournament ROI Projections Free."
+          ctaLabel="Save Late-Reg Spot Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-late-reg-calculator"
+          redirectPath={canonicalPath}
+        />
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Tournament Field Attrition &amp; Late-Registration ICM Boost Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact Malmuth-Harville Value Of One Starting Stack By Share Of Field Remaining, Computed For Your Inputs Above (${metrics.safeBuyIn} Buy-In, {metrics.safeRake}% Fee, {metrics.safeEntries} Entries, {metrics.spot.payoutLabel}), Equal Opponent Stacks Assumed
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Field Remaining</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ICM Equity Boost</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Stack Value</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Break-Even Edge</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Share Of Fee Recovered</th>
+                <tr>
+                  <th scope="col">Field Remaining</th>
+                  <th scope="col">ICM Equity Boost</th>
+                  <th scope="col">Stack Value</th>
+                  <th scope="col">Break-Even Edge</th>
+                  <th scope="col">Share Of Fee Recovered</th>
                 </tr>
               </thead>
               <tbody>
                 {ladderRows.map((row) => (
-                  <tr key={row.remPct} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.remPct}% ({row.playersRemaining} Of {row.entries} Players)</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{formatSignedPct(row.freeIcmPct)}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>${money(row.icmEntryValue)}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.breakEvenEdgeLateRegPct === null ? 'N/A' : `${row.breakEvenEdgeLateRegPct.toFixed(1)}%`}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.feeRecoveredPct === null ? 'No Fee' : `${row.feeRecoveredPct.toFixed(1)}%`}</td>
+                  <tr key={row.remPct}>
+                    <td className="sd-cell-head" data-label="Field Remaining">{row.remPct}% ({row.playersRemaining} Of {row.entries} Players)</td>
+                    <td className="sd-cell-emphasis" data-label="ICM Equity Boost">{formatSignedPct(row.freeIcmPct)}</td>
+                    <td className="sd-cell-value" data-label="Stack Value">${money(row.icmEntryValue)}</td>
+                    <td data-label="Break-Even Edge">{row.breakEvenEdgeLateRegPct === null ? 'N/A' : `${row.breakEvenEdgeLateRegPct.toFixed(1)}%`}</td>
+                    <td data-label="Share Of Fee Recovered">{row.feeRecoveredPct === null ? 'No Fee' : `${row.feeRecoveredPct.toFixed(1)}%`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -665,8 +533,8 @@ export default function LateRegCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

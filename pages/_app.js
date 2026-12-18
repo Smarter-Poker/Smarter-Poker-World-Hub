@@ -26,6 +26,7 @@ import '../src/styles/worlds/poker-near-me-lobby.css';
 import '../src/styles/worlds/personal-assistant.css';
 import '../src/styles/worlds/bankroll.css';
 import '../styles/smarterdesign.css';
+import '../styles/tools-smarterdesign.css';
 import '../src/styles/worlds/preflop-smarterdesign.css';
 import '../src/styles/worlds/training-lobby-arena.css';
 import '../src/styles/tutorial.css';
