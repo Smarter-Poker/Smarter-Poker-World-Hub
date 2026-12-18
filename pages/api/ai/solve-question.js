@@ -133,7 +133,7 @@ export function parseAndSolvePokerQuestion(rawQuestion = '') {
       mcpTool: 'solve_heads_up_push_fold_nash',
       canonicalUrl: `${SITE}/tools/push-fold-calculator?stack=${stackBb}&pos=${pos}`,
       markdownUrl: `${SITE}/tools/push-fold-calculator.md?stack=${stackBb}&pos=${pos}`,
-      headline: `${stackBb}BB ${pos} Short-Stack Nash Push/Fold Equilibrium`,
+      headline: `${stackBb}BB ${pos} Short-Stack Push/Fold Chart`,
       verdict: `Optimal ${pos} Open-Shove / Jam Frequency @ ${stackBb}BB = ${adjFreq}% Of Hands`,
       metrics: {
         effective_stack_bb: stackBb,

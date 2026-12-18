@@ -199,7 +199,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   'rake-calculator': {
     tool: 'rake-calculator',
-    badge: 'LIVE CASH RAKE SOLVER',
+    badge: 'LIVE CASH RAKE ESTIMATE',
     title: 'Live Cash Game Rake & Time-Charge Calculator',
     subtitle: 'Compare Percentage Pot Drops Vs. Half-Hour Seat Charges In Dollars/Hr & BB/100',
     statLabel: 'CARDROOM ECONOMICS',
@@ -207,7 +207,7 @@ export const TOOL_OG_PRESETS = Object.freeze({
   },
   rake: {
     tool: 'rake-calculator',
-    badge: 'LIVE CASH RAKE SOLVER',
+    badge: 'LIVE CASH RAKE ESTIMATE',
     title: 'Live Cash Game Rake & Time-Charge Calculator',
     subtitle: 'Compare Percentage Pot Drops Vs. Half-Hour Seat Charges In Dollars/Hr & BB/100',
     statLabel: 'CARDROOM ECONOMICS',

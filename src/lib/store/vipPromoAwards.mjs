@@ -72,9 +72,23 @@ function isMissingFunction(error) {
 }
 
 /**
- * Ask the database for the award. A database or network error throws, so
- * Stripe retries the whole (idempotent) event; an award that is not installed
- * yet, or a refusal, is logged and returned.
+ * Did a paid award stop on something that clears by itself? 'frozen' is an
+ * engine break (they run every three hours), and the others are a payout that
+ * errored. A refusal such as chip_dumping_disqualified is an answer, not a
+ * hiccup: the database raises a critical alert for it.
+ */
+function isUnfinishedAward(kind, data) {
+  const unfinished = (status) => /^(frozen|error|failed|disburse_)/.test(String(status || ''));
+  if (kind === 'renewal') return data?.success !== true && unfinished(data?.status);
+  return unfinished(data?.chips_status) || ['error', 'refused'].includes(data?.diamonds_status);
+}
+
+/**
+ * Ask the database for the award. A database or network error, or a payout
+ * that could not finish yet, throws so Stripe sends the whole (idempotent)
+ * event again until it pays (2026-12-18: a player who paid during an engine
+ * break was answered 200 and never paid). An award that is not installed yet,
+ * or a refusal, is logged and returned.
  */
 export async function applyVipPromoAward(supabase, outcome, invoice, log = console.warn) {
   const award = vipPromoAwardFor(outcome, invoice);
@@ -88,6 +102,10 @@ export async function applyVipPromoAward(supabase, outcome, invoice, log = conso
     throw new Error(`[vip-promo] ${award.rpc} failed: ${error.message || error.code || 'unknown error'}`);
   }
   const status = data?.status || 'unknown';
+  if (isUnfinishedAward(award.kind, data)) {
+    throw new Error(`[vip-promo] ${award.kind} award for ${award.args.p_stripe_invoice_id} is not finished: `
+      + `${status}, chips ${data?.chips_status || 'n/a'}, diamonds ${data?.diamonds_status || 'n/a'}`);
+  }
   if (data?.success !== true) log(`[vip-promo] ${award.kind} award for ${award.args.p_stripe_invoice_id}: ${status}`);
   return { kind: award.kind, status, result: data };
 }

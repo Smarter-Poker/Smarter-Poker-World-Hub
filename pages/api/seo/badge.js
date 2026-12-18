@@ -241,7 +241,7 @@ export const TOOL_OG_CATALOG = {
     stat: 'Instant Street-By-Street EV Math',
   },
   'push-fold-calculator': {
-    title: 'Short-Stack Push/Fold Nash Equilibrium Charts (5BB-20BB)',
+    title: 'Short-Stack Push/Fold Charts By Seat (5BB-20BB)',
     subtitle: '169-Hand Unexploitable Open-Shove & Call Matrices With Antes',
     stat: '5BB To 20BB Tournament Push/Fold Grids',
   },

@@ -134,7 +134,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!3bet',
-    description: 'Solver-Approved IP/OOP Preflop 3-Bet, Squeeze & 4-Bet Sizing With MDF',
+    description: 'Standard-Rule IP/OOP Preflop 3-Bet, Squeeze & 4-Bet Sizing With MDF',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=3bet&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=3bet&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/3bet-calculator',
@@ -204,7 +204,7 @@ export const STREAMER_BOT_COMMANDS = [
   },
   {
     command: '!board',
-    description: 'Flop Board Texture, Range Advantage & GTO C-Bet Sizing (!board AsKh7d or !board QsJsTs)',
+    description: 'Flop Board Texture, Draw Density & Rule-Of-Thumb C-Bet Guideline (!board AsKh7d or !board QsJsTs)',
     nightbotSyntax: '$(urlfetch https://smarter.poker/api/stream/cmd?cmd=board&q=$(querystring))',
     streamElementsSyntax: '${customapi.https://smarter.poker/api/stream/cmd?cmd=board&q=${queryencode}}',
     canonicalToolUrl: 'https://smarter.poker/tools/board-texture-analyzer',
