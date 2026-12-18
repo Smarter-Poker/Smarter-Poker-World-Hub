@@ -42,3 +42,25 @@ Pinned by `__tests__/turned-off-notification-types-never-show.law.test.mjs`,
 which also pins World Hub's type map against a checked-in snapshot of
 `public.fn_notification_type_pref_key` and names the types the database map
 does not know yet.
+
+## Snoozes, the phone switch and owner operations alerts (2026-12-18)
+
+Club Arena migration `20261218051241` widens what a `push_type_prefs` value
+means (`public.fn_notification_pref_off`): `false` is off, an ISO-8601 instant
+string is a snooze (off until then), anything else is on. `phone:<key>` =
+false stops the push but keeps the bell row. An owner operations alert (type
+`system`, `data.source` `owner-real-alert`, `data.kind` `^[a-z0-9_]{1,40}$`)
+answers to `ops_<kind>` instead of `system` (`fn_notification_row_pref_key`).
+
+- `push-prefs.js`: `prefIsOff`, `phonePushOff`, `notificationRowPrefKey`;
+  `pushTypeAllowed` refuses a live snooze and a phone switch. Every gate
+  caller (dispatcher, inline enqueue, accounting, message, tournament-reminder
+  and Academy senders, SMS backup) inherits it.
+- `push-gate.js`: `gateDecision` takes `opts.prefKey`; a phone refusal is
+  reported as `phone_disabled:<key>`.
+- `push-dispatch.js`: one read per batch names each notification's stored
+  marker and its switch, so an owner alert is gated on `ops_<kind>`.
+- `turnedOff.mjs` and the client: a live snooze hides, an expired one does
+  not, `phone:` keys never hide; the feed queries drop owner alerts whose ops
+  switch is off and keep them when only `system` is off.
+- `/api/notifications/push-types` PATCH accepts `ops_<kind>` keys.

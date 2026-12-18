@@ -19,7 +19,7 @@ import { enrichOperationalResolution } from '../../../src/lib/notifications/oper
 import { enrichClubJoinNotices } from '../../../src/lib/notifications/clubJoinNotice.mjs';
 import { resolveNotificationRoute } from '../../../src/lib/notificationRoute';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
-import { loadTurnedOffKeys, visibleTypeOrFilter, NOT_TURNED_OFF_OR_FILTER } from '../../../src/lib/notifications/turnedOff.mjs';
+import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -149,12 +149,10 @@ export default async function handler(req, res) {
         // Read personal_notifications as the caller (security_invoker=true) so the
         // feed obeys the exact same RLS visibility boundary as mark-read/delete/unread-count.
         const [socialResult, followsResult] = await Promise.all([
-            afterCursor(callerSupabase(req)
+            afterCursor(withTurnedOffFilters(callerSupabase(req)
                 .from('personal_notifications')
                 .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
-                .eq('user_id', userId)
-                .or(visibleTypeOrFilter(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys))
-                .or(NOT_TURNED_OFF_OR_FILTER), 'social', cursor)
+                .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys), 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),

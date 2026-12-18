@@ -9,7 +9,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
-import { loadTurnedOffKeys, visibleTypeOrFilter, NOT_TURNED_OFF_OR_FILTER } from '../../../src/lib/notifications/turnedOff.mjs';
+import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 let _supabase = null;
@@ -44,12 +44,10 @@ export default async function handler(req, res) {
         const turnedOffKeys = await loadTurnedOffKeys(sb, uid);
 
         const [socialResult, followResult] = await Promise.all([
-            callerSupabase(req)
+            withTurnedOffFilters(callerSupabase(req)
                 .from('personal_notifications')
                 .select('*', { count: 'exact', head: true })
-                .eq('user_id', uid)
-                .or(visibleTypeOrFilter(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys))
-                .or(NOT_TURNED_OFF_OR_FILTER)
+                .eq('user_id', uid), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
                 .not('read', 'is', true)
                 .not('is_read', 'is', true),
             sb

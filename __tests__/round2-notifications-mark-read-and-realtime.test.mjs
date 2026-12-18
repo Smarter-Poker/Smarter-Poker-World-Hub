@@ -287,7 +287,7 @@ test('mega-hardening: API validation, atomicity, cache safety, and zero double-p
     const list = read('pages/api/notifications/list.js');
     assert.match(list, /'share', 'tag', 'hand_reaction'/);
     // The null-safe in-list is built by visibleTypeOrFilter (2026-12-17).
-    assert.match(list, /visibleTypeOrFilter\(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, blockedTypes\)/);
+    assert.match(list, /withTurnedOffFilters\([\s\S]*?FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, blockedTypes\)/);
     assert.match(read('src/lib/notifications/turnedOff.mjs'), /type\.is\.null,type\.not\.in\.\(/, 'blocked filter must keep type IS NULL rows');
     assert.match(list, /read: n\.read === true \|\| n\.is_read === true/);
     assert.match(list, /Cache-Control', 'private, no-store'/);

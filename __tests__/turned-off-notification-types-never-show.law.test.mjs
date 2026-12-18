@@ -24,6 +24,8 @@ import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER, isVisibleNotification, notificationCache, readNotificationCache } from '../src/lib/notificationVisibility.mjs';
 import { notificationTypePrefKeyMap, notificationTypesForKeys } from '../src/lib/push/push-prefs.js';
 import { isNotificationTypeTurnedOff, listTurnedOffNotificationTargets } from '../src/lib/notificationTypeMute.mjs';
+import { prefIsOff, pushTypeAllowed, notificationRowPrefKey, SNOOZE_UNTIL_RE } from '../src/lib/push/push-prefs.js';
+import { gateDecision } from '../src/lib/push/push-gate.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -237,7 +239,7 @@ test('a preference read that is refused is not "nothing is turned off"', async (
 test('the header badge reads with both turned-off filters', () => {
     const src = read('pages/api/user/get-header-stats.js');
     assert.match(src, /const turnedOffKeys = await loadTurnedOffKeys\(sb, userId\)/);
-    assert.match(src, /\.or\(visibleTypeOrFilter\(FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys\)\)\s*\.or\(NOT_TURNED_OFF_OR_FILTER\)/);
+    assert.match(src, /withTurnedOffFilters\(callerSupabase\(req\)\.from\('personal_notifications'\)[\s\S]*?\.eq\('user_id', userId\), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys\)/);
 });
 
 // ---------------------------------------------------------------------------
@@ -290,17 +292,177 @@ test('findTurnedOffNotificationIds returns only rows stored turned off, and refu
     const ids = await turnedOff.findTurnedOffNotificationIds(fakeDb(state), [uuid(1), uuid(2), uuid(3), 'not-a-uuid', uuid(1)]);
     assert.deepEqual([...ids], [uuid(1)]);
     state.refuse = 'notifications';
-    await assert.rejects(() => turnedOff.findTurnedOffNotificationIds(fakeDb(state), [uuid(1)]), /Turned Off Check Unavailable/);
+    await assert.rejects(() => turnedOff.findTurnedOffNotificationIds(fakeDb(state), [uuid(1)]), /Notification Push Facts Unavailable/);
 });
 
 test('the push dispatcher suppresses a turned-off row before the preference gate and holds rows it could not check', () => {
     const src = read('pages/api/cron/push-dispatch.js');
-    const check = src.indexOf('findTurnedOffNotificationIds(supabase, turnedOffCandidates)');
+    const check = src.indexOf('loadNotificationPushFacts(supabase, turnedOffCandidates)');
     const loop = src.indexOf('for (const row of rows) {', check);
     const gate = src.indexOf('const gate = gateDecision(', loop);
     assert.ok(check > 0 && loop > check && gate > loop);
     const body = src.slice(loop, gate);
-    assert.match(body, /turnedOffIds\.has\(row\.related_entity_id\)\) \{ suppress\(row, 'notification_turned_off'\); continue; \}/);
+    assert.match(body, /pushFacts\.get\(row\.related_entity_id\)\?\.turnedOff\) \{ suppress\(row, 'notification_turned_off'\); continue; \}/);
     assert.match(body, /if \(turnedOffUnconfirmed\) \{[\s\S]*?status: 'pending'[\s\S]*?failure_reason: 'turned_off_unconfirmed'/);
     assert.match(src, /const incomplete = [^;]*turnedOffUnconfirmed;/);
+});
+
+// ---------------------------------------------------------------------------
+// 6. Snoozes, the phone switch and owner operations alerts (Club Arena
+//    20261218051241): the same rule as public.fn_notification_pref_off and
+//    public.fn_notification_row_pref_key.
+// ---------------------------------------------------------------------------
+
+
+const NOW = Date.parse('2026-12-18T12:00:00Z');
+
+test('a switch is off for false or a snooze still running, and on for anything else', () => {
+    const cases = [
+        [false, true], [true, false], [undefined, false], [null, false], [0, false], ['false', false], ['junk', false],
+        ['2026-12-18T13:00:00Z', true], ['2026-12-18T13:00Z', true], ['2026-12-18 13:00:00.123456+00', true],
+        ['2026-12-18T14:30:00+0200', true], ['2026-12-18T13:00:00+05:00', false], ['2026-12-18T11:59:59Z', false],
+        ['2026-12-18T12:00:00Z', false], ['2026-12-18', false], ['2026-12-18T13:00:00', false],
+    ];
+    for (const [value, off] of cases) assert.equal(prefIsOff(value, NOW), off, JSON.stringify(value));
+    // The regex is the database's, character for character.
+    assert.equal(SNOOZE_UNTIL_RE.source, String.raw`^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$`);
+});
+
+test('owner operations alerts answer to ops_<kind>; anything else to its type key', () => {
+    assert.equal(notificationRowPrefKey('system', { source: 'owner-real-alert', kind: 'db_cpu' }), 'ops_db_cpu');
+    assert.equal(notificationRowPrefKey('system', { source: 'owner-real-alert', kind: 'DB-CPU' }), 'system');
+    assert.equal(notificationRowPrefKey('system', { source: 'owner-real-alert', kind: 'x'.repeat(41) }), 'system');
+    assert.equal(notificationRowPrefKey('system', { source: 'other', kind: 'db_cpu' }), 'system');
+    assert.equal(notificationRowPrefKey('system', null), 'system');
+    assert.equal(notificationRowPrefKey('daily_challenge', { source: 'owner-real-alert', kind: 'db_cpu' }), 'daily_challenge');
+    assert.equal(notificationRowPrefKey('admin_test', null), null);
+});
+
+test('the push gate refuses a live snooze and a phone switch, allows an expired snooze, and uses the ops key', () => {
+    const entry = (push_type_prefs) => ({ prefs: { push_enabled: true, mute_all: false, push_type_prefs }, legacy: null });
+    const at = { now: new Date(NOW) };
+    assert.deepEqual(gateDecision(entry({ like: '2026-12-18T13:00:00Z' }), 'post_like', at), { allowed: false, reason: 'type_disabled:like' });
+    assert.equal(gateDecision(entry({ like: '2026-12-18T11:00:00Z' }), 'post_like', at).allowed, true);
+    assert.deepEqual(gateDecision(entry({ 'phone:like': false }), 'like', at), { allowed: false, reason: 'phone_disabled:like' });
+    assert.equal(gateDecision(entry({ 'phone:like': true }), 'like', at).allowed, true);
+    // Owner alert: the system switch does not govern it, its ops switch does.
+    assert.equal(gateDecision(entry({ system: false }), 'system', { ...at, prefKey: 'ops_db_cpu' }).allowed, true);
+    assert.deepEqual(gateDecision(entry({ ops_db_cpu: false }), 'system', { ...at, prefKey: 'ops_db_cpu' }), { allowed: false, reason: 'type_disabled:ops_db_cpu' });
+    assert.equal(gateDecision(entry({ ops_db_cpu: false }), 'system', at).allowed, true);
+    assert.equal(pushTypeAllowed({ 'phone:ops_db_cpu': false }, 'ops_db_cpu', NOW), false);
+});
+
+test('hide logic: a live snooze hides, an expired one does not, phone switches never hide', () => {
+    const keys = turnedOff.turnedOffKeysFromPrefs({
+        daily_challenge: '2026-12-18T13:00:00Z', like: '2026-12-18T11:00:00Z', 'phone:comment': false,
+        ops_db_cpu: false, ops_bad_kind: '2026-12-18T11:00:00Z', 'not a key': false,
+    }, NOW);
+    assert.deepEqual([...keys].sort(), ['daily_challenge', 'ops_db_cpu']);
+    assert.equal(turnedOff.isTypeTurnedOff({ type: 'daily_challenge' }, keys), true);
+    assert.equal(turnedOff.isTypeTurnedOff({ type: 'like' }, keys), false);
+    assert.equal(turnedOff.isTypeTurnedOff({ type: 'comment' }, keys), false);
+    assert.equal(turnedOff.isTypeTurnedOff({ type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } }, keys), true);
+    assert.equal(turnedOff.isTypeTurnedOff({ type: 'system', data: { source: 'owner-real-alert', kind: 'disk' } }, keys), false);
+    assert.equal(isNotificationTypeTurnedOff({ type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } }, keys), true);
+    assert.equal(isNotificationTypeTurnedOff({ type: 'comment' }, keys), false);
+});
+
+test('the client reads a live snooze as off and ignores phone switches', async () => {
+    const { fetchTurnedOffNotificationTypes } = await import('../src/lib/notificationTypeMute.mjs');
+    const future = new Date(Date.now() + 3600_000).toISOString();
+    const past = new Date(Date.now() - 3600_000).toISOString();
+    const keys = await fetchTurnedOffNotificationTypes('tok', async () => ({ ok: true,
+        json: async () => ({ prefs: { like: future, comment: past, bonus: false, 'phone:mention': false, ops_disk: false } }) }));
+    assert.deepEqual([...keys].sort(), ['bonus', 'like', 'ops_disk']);
+});
+
+test('the SQL filters hide owner alerts by their ops switch and keep them when only system is off', () => {
+    const rows = [
+        { id: 'cpu', type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } },
+        { id: 'disk', type: 'system', data: { source: 'owner-real-alert', kind: 'disk' } },
+        { id: 'plain', type: 'system', data: { source: 'platform' } },
+        { id: 'nodata', type: 'system', data: null },
+        { id: 'like', type: 'like', data: null },
+        { id: 'untyped', type: null, data: null },
+    ];
+    const apply = (keys) => {
+        const ors = [];
+        const q = { or(f) { ors.push(f); return q; } };
+        turnedOff.withTurnedOffFilters(q, FEED_VISIBLE_TYPE_OR_FILTER, keys);
+        return rows.filter((r) => ors.every((f) => orMatchesWithOps(r, f))).map((r) => r.id);
+    };
+    assert.deepEqual(apply(new Set(['ops_db_cpu'])), ['disk', 'plain', 'nodata', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['system'])), ['cpu', 'disk', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set(['system', 'ops_disk'])), ['cpu', 'like', 'untyped']);
+    assert.deepEqual(apply(new Set()), ['cpu', 'disk', 'plain', 'nodata', 'like', 'untyped']);
+    assert.equal(turnedOff.opsAlertOrFilter(new Set(['like'])), null);
+});
+
+// orMatches extended with the operands the ops filters use.
+function orMatchesWithOps(row, filter) {
+    const parts = filter.match(/and\([^)]*\)|[^,()]+(?:\([^)]*\))?/g);
+    const field = (path) => {
+        if (path === 'type') return row.type ?? null;
+        const k = path.replace(/^data->>/, '');
+        return row.data == null || row.data[k] === undefined ? null : String(row.data[k]);
+    };
+    const one = (part) => {
+        let m;
+        if ((m = part.match(/^and\((.*)\)$/))) return m[1].split(',').every(one);
+        if ((m = part.match(/^(type|data->>\w+)\.is\.null$/))) return field(m[1]) === null;
+        if ((m = part.match(/^(type|data->>\w+)\.not\.is\.null$/))) return field(m[1]) !== null;
+        if ((m = part.match(/^(type|data->>\w+)\.eq\.(.+)$/))) return field(m[1]) !== null && field(m[1]) === m[2];
+        if ((m = part.match(/^(type|data->>\w+)\.neq\.(.+)$/))) return field(m[1]) !== null && field(m[1]) !== m[2];
+        if ((m = part.match(/^(type|data->>\w+)\.not\.in\.\((.*)\)$/))) return field(m[1]) !== null && !m[2].split(',').includes(field(m[1]));
+        throw new Error(`unexpected operand ${part}`);
+    };
+    return parts.some(one);
+}
+
+test('Settings PATCH accepts ops_<kind> keys and still refuses unknown and phone keys', async () => {
+    const pushPrefs = await import('../src/lib/push/push-prefs.js');
+    const rpcs = [];
+    const db = {
+        rpc: async (name, args) => { rpcs.push([name, args]); return { data: { [args.p_key]: false }, error: null }; },
+        from: () => { const q = { update: () => q, eq: () => q, then: (r) => Promise.resolve({ error: null }).then(r) }; return q; },
+    };
+    const exports = { ...pushPrefs, createClient: () => db, applyRateLimit: () => true,
+        getServerUserWithFallback: async () => ({ user: { id: USER } }) };
+    const context = vm.createContext({ console: { warn() {} }, Intl });
+    const mod = new vm.SourceTextModule(read('pages/api/notifications/push-types.js'), { context });
+    await mod.link(() => new vm.SyntheticModule(Object.keys(exports), function () {
+        for (const [k, v] of Object.entries(exports)) this.setExport(k, v);
+    }, { context }));
+    await mod.evaluate();
+    const patch = async (body) => {
+        const out = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, setHeader() {} };
+        await mod.namespace.default({ method: 'PATCH', body, headers: {} }, out);
+        return out;
+    };
+    assert.equal((await patch({ key: 'ops_db_cpu', enabled: false })).statusCode, 200);
+    assert.deepEqual(JSON.parse(JSON.stringify(rpcs.at(-1))), ['set_push_type_pref', { p_key: 'ops_db_cpu', p_enabled: false, p_user_id: USER }]);
+    assert.equal((await patch({ push_type_prefs: { ops_disk: false } })).statusCode, 200);
+    assert.equal((await patch({ key: 'phone:like', enabled: false })).statusCode, 400);
+    assert.equal((await patch({ key: 'ops_Bad-Kind', enabled: false })).statusCode, 400);
+    assert.equal((await patch({ key: 'ops_' + 'x'.repeat(41), enabled: false })).statusCode, 400);
+    assert.equal((await patch({ key: 'not_a_type', enabled: false })).statusCode, 400);
+    assert.equal(rpcs.length, 2);
+    assert.doesNotMatch(read('pages/api/notifications/push-types.js'), /rpc\(\s*['"]set_notification_(snooze|phone_pref)/);
+});
+
+test('the dispatcher tells the gate the switch an owner alert answers to', () => {
+    const src = read('pages/api/cron/push-dispatch.js');
+    assert.match(src, /const factKey = row\.related_entity_id && !isAccountingPush\(row\) \? pushFacts\.get\(row\.related_entity_id\)\?\.prefKey : null;\s*if \(factKey\) gateOpts\.prefKey = factKey;\s*const gate = gateDecision\(entry, row\.event, gateOpts\);/);
+});
+
+test('loadNotificationPushFacts names the ops key and the stored marker per notification', async () => {
+    const state = { calls: [], refuse: null, tables: { notifications: [
+        { id: uuid(7), type: 'system', data: { source: 'owner-real-alert', kind: 'db_cpu' } },
+        { id: uuid(8), type: 'like', data: { turned_off: true } },
+    ] } };
+    const facts = await turnedOff.loadNotificationPushFacts(fakeDb(state), [uuid(7), uuid(8), uuid(9)]);
+    assert.deepEqual(Object.fromEntries(facts), {
+        [uuid(7)]: { turnedOff: false, prefKey: 'ops_db_cpu' },
+        [uuid(8)]: { turnedOff: true, prefKey: 'like' },
+    });
 });

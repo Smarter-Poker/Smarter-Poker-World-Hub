@@ -40,7 +40,7 @@ import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../..
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
-import { findTurnedOffNotificationIds } from '../../../src/lib/notifications/turnedOff.mjs';
+import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
@@ -346,14 +346,20 @@ async function handler(req, res) {
         // stored marker decides, independent of current preferences. A read we
         // could not make holds those rows (attempt given back) rather than
         // guessing; accounting rows keep their own strict sender.
-        let turnedOffIds = new Set();
+        //
+        // The same read names the switch each notification answers to: an
+        // owner operations alert (type system, data.source owner-real-alert)
+        // answers to ops_<kind>, which its outbox row cannot carry, so the
+        // gate below is told it (Club Arena 20261218051241). Snoozes and the
+        // phone:<key> switch are judged by the gate itself (pushTypeAllowed).
+        let pushFacts = new Map();
         let turnedOffUnconfirmed = false;
         const turnedOffCandidates = rows
             .filter(r => r.related_entity_id && !isAccountingPush(r))
             .map(r => r.related_entity_id);
         if (turnedOffCandidates.length) {
             try {
-                turnedOffIds = await findTurnedOffNotificationIds(supabase, turnedOffCandidates);
+                pushFacts = await loadNotificationPushFacts(supabase, turnedOffCandidates);
             } catch (e) {
                 turnedOffUnconfirmed = true;
                 console.warn('[push-dispatch] turned-off check failed:', e?.message || e);
@@ -417,7 +423,7 @@ async function handler(req, res) {
                     if (error) stats.failed += 1;
                     continue;
                 }
-                if (turnedOffIds.has(row.related_entity_id)) { suppress(row, 'notification_turned_off'); continue; }
+                if (pushFacts.get(row.related_entity_id)?.turnedOff) { suppress(row, 'notification_turned_off'); continue; }
             }
             if (homeIds.has(row.id)) {
                 if (!permitted) {
@@ -464,6 +470,8 @@ async function handler(req, res) {
                 // undid the batching loadGateContext exists to provide.
                 gateOpts.sentToday = capCounts.get(row.recipient_user_id) || 0;
             }
+            const factKey = row.related_entity_id && !isAccountingPush(row) ? pushFacts.get(row.related_entity_id)?.prefKey : null;
+            if (factKey) gateOpts.prefKey = factKey;
             const gate = gateDecision(entry, row.event, gateOpts);
             if (!gate.allowed && row.event === 'weekly_rakeback_credit'
                 && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {

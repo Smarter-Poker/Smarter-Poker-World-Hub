@@ -1,4 +1,4 @@
-import { PUSH_TYPES, getPushTypeInfo } from './push/push-prefs.js';
+import { PUSH_TYPES, PUSH_TYPE_KEYS, OPS_PREF_KEY_RE, getPushTypeInfo, notificationRowPrefKey, prefIsOff } from './push/push-prefs.js';
 
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_MOVE_PX = 10;
@@ -30,9 +30,11 @@ export const listMutedNotificationTargets = listTurnedOffNotificationTargets;
  * Arena's isNotificationTypeTurnedOff (src/lib/notificationTypeMute.ts).
  */
 export function isNotificationTypeTurnedOff(notification, turnedOffKeys) {
-    if (!turnedOffKeys || turnedOffKeys.size === 0) return false;
-    const target = resolveNotificationMuteTarget(notification);
-    return target !== null && turnedOffKeys.has(target.key);
+    if (!turnedOffKeys || turnedOffKeys.size === 0 || !notification) return false;
+    // The row's own switch: its type's key, or ops_<kind> for an owner
+    // operations alert (push-prefs.js notificationRowPrefKey).
+    const key = notificationRowPrefKey(notification.type, notification.data);
+    return key !== null && turnedOffKeys.has(key);
 }
 
 /**
@@ -65,7 +67,13 @@ export async function fetchTurnedOffNotificationTypes(token, request = fetch) {
     if (!res.ok) throw new Error('Could Not Load Notification Preferences');
     const data = await res.json();
     const prefs = data?.prefs && typeof data.prefs === 'object' ? data.prefs : {};
-    return new Set(Object.entries(prefs).filter(([, enabled]) => enabled === false).map(([key]) => key));
+    // Off now: false, or a snooze whose instant has not passed (an expired
+    // snooze is on). phone:<key> only stops the push, so it never hides a row
+    // and never lists a type as turned off.
+    const now = Date.now();
+    return new Set(Object.entries(prefs)
+        .filter(([key, value]) => (PUSH_TYPE_KEYS.has(key) || OPS_PREF_KEY_RE.test(key)) && prefIsOff(value, now))
+        .map(([key]) => key));
 }
 
 /** Former name, kept so older imports keep working. */
