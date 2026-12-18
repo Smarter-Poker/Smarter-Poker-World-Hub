@@ -1120,6 +1120,7 @@ import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
+import './the-world-menu-references-follow-the-approved-drawer.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
 import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
