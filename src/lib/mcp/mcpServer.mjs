@@ -106,7 +106,7 @@ import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from 
 // calculator-audit C1
 import { ploWrapAnswer } from '../poker/tools/plo-outs-calculator.mjs';
 import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
-import { withExactMatchupCounts } from '../poker/tools/poker-odds-calculator.mjs';
+import { withExactMatchupCounts, exactSpotEquity } from '../poker/tools/poker-odds-calculator.mjs';
 import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
 import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
 import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
@@ -153,7 +153,7 @@ export const SERVER_INFO = MCP_SERVER_INFO;
 export const MCP_INSTRUCTIONS = [
   'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 70 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
-  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for exact Monte Carlo / enumerative multiway card-vs-card equity with specific hole cards or board cards; use calculate_multiway_all_in_ev for 3-way/4-way main pot and side pot all-in EV calculation; use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, range advantage, and GTO C-Bet sizing); use get_flop_board_texture_guide for the 12 canonical flop board texture solver guides; use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (13, 16, 17, 20 outs) and flush redraw equity; use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
+  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute optimal 3x/4x + 1x per limper + OOP tax preflop isolation raise sizing; use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
@@ -277,7 +277,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_odds',
-    description: 'Calculate exact equity, win, and tie probabilities for Texas Hold\'em and Omaha hands with board runouts.',
+    description: 'Calculate win, tie and equity for Texas Hold\'em and Omaha hands, optionally on a board. Every Hold\'em spot and every Omaha spot with a flop is enumerated exactly over all remaining boards (method: exact); Omaha before the flop is a random sample (method: sampled, iterations deals) and is labelled as one.',
     annotations: {
       title: 'Calculate Multiway Poker Hand Equity & Odds',
       readOnlyHint: true,
@@ -313,7 +313,7 @@ export const MCP_TOOLS = [
         },
         iterations: {
           type: 'integer',
-          description: 'Monte Carlo simulation iterations (default: 10000, max: 50000).',
+          description: 'Deals to sample when a spot is too large to enumerate (Omaha before the flop only; default: 10000, max: 50000). Ignored for exact spots.',
           default: 10000,
         },
       },
@@ -2061,7 +2061,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_flop_board_texture_guide',
-    description: 'Returns solver C-bet frequency, optimal sizing, BB check-raise %, range/nut advantage, and turn barrel plan across 12 canonical flop board textures.',
+    description: 'Returns a strategy guide for 12 canonical flop board textures: an approximate rule-of-thumb C-bet guideline taken from the board texture analyzer (not solver output), range and nut advantage notes, and a turn barrel plan.',
     annotations: {
       title: 'Get Canonical Flop Board Texture Solver Guide',
       readOnlyHint: true,
@@ -4269,14 +4269,39 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const board = normalizeCardGroup(args?.board);
       const iterations = Math.min(Math.max(parseInt(args?.iterations, 10) || 10000, 100), 50000);
 
-      const results = calculateEquity({ game, hands, board, iterations });
-      const seats = (Array.isArray(results) ? results : []).map((r, i) => ({
-        seat: i === 0 ? 'Hero' : `Villain ${i}`,
-        equity_percent: Number(r.equity.toFixed(2)),
-        wins: r.wins,
-        ties: r.ties,
-        total_simulated: r.total,
-      }));
+      // Exact whenever the spot can be enumerated (calculator-audit follow-up,
+      // 2026-12-17): the old path sampled every preflop spot with an unseeded
+      // generator while this tool's description said "exact".
+      const cardText = (c) => `${c.rank === '10' ? 'T' : c.rank}${String(c.suit || '').charAt(0)}`;
+      const exactSpot = exactSpotEquity({
+        game,
+        hands: hands.map((h) => h.map(cardText)),
+        board: board.map(cardText),
+      });
+      let method = 'exact';
+      let evaluated = 0;
+      let seats;
+      if (exactSpot) {
+        evaluated = exactSpot.boards;
+        seats = exactSpot.seats.map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: exactSpot.boards,
+        }));
+      } else {
+        const results = calculateEquity({ game, hands, board, iterations });
+        method = results[0]?.exact ? 'exact' : 'sampled';
+        evaluated = results[0]?.total || 0;
+        seats = (Array.isArray(results) ? results : []).map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: r.total,
+        }));
+      }
 
       return {
         content: [
@@ -4285,8 +4310,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             text: JSON.stringify(
               {
                 game,
-                simulated_iterations: results[0]?.exact ? 0 : iterations,
-                evaluated_runouts: results[0]?.total || 0,
+                method,
+                method_note: method === 'exact'
+                  ? 'Every remaining board was dealt once.'
+                  : `Random sample of ${evaluated.toLocaleString('en-US')} deals; figures vary slightly between calls.`,
+                simulated_iterations: method === 'exact' ? 0 : iterations,
+                evaluated_runouts: evaluated,
                 board_cards_evaluated: board.length,
                 seats,
                 interactive_calculator_url: `${base}/tools/poker-odds-calculator`,

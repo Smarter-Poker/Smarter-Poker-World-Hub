@@ -331,7 +331,7 @@ Solver-grade poker calculators, range tools, and embeddable widgets for web brow
 - Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver: https://smarter.poker/tools/blind-vs-blind-calculator (Raw Markdown: https://smarter.poker/tools/blind-vs-blind-calculator.md)
 - Two-Tier Bankroll Shot-Taking & Stop-Loss Trigger Calculator: https://smarter.poker/tools/shot-taking-calculator (Raw Markdown: https://smarter.poker/tools/shot-taking-calculator.md)
 - Pre-Session Mental Warmup & Post-Session Tilt Cooldown Routine: https://smarter.poker/tools/warmup-cooldown-routine (Raw Markdown: https://smarter.poker/tools/warmup-cooldown-routine.md)
-- Private Home Game Tournament Director, Rebuy & Settlement Ledger: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
+- Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
 - Webmaster & Poker Site Embeds: https://smarter.poker/tools/embeds (Raw Markdown: https://smarter.poker/tools/embeds.md)
 
 ### 12. GTO Training Engine & Solver Baselines

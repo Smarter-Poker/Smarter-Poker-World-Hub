@@ -1387,7 +1387,7 @@ export const HUB_PAGE_SUMMARIES = {
     metrics: [
       { label: 'Blind Clock', value: 'Level Timer With Big Blind Ante' },
       { label: 'Prize Pool', value: 'Buy-Ins, Rebuys And Add-Ons Counted' },
-      { label: 'Payouts', value: 'Automatic Top-3 Or Top-4 Splits' },
+      { label: 'Payouts', value: 'Places Paid Fit The Field Size' },
     ],
     links: [
       { name: 'Home Game Chip Set Calculator', href: '/tools/home-game-kit', text: 'Calculate Optimal 300/500/1000 Chip Denominations And Tubes.' },

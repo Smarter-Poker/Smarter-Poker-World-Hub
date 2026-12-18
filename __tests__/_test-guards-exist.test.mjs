@@ -1126,6 +1126,7 @@ import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
+import './calculator-surfaces-state-their-method.law.test.mjs';
 import './calculator-audit-C1.law.test.mjs';
 import './calculator-audit-A1.law.test.mjs';
 import './calculator-audit-A2.law.test.mjs';
