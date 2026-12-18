@@ -236,7 +236,7 @@ export default function PokerTaxCalculatorPage({
         {!isEmbed && (
           <>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 18px 0' }}>
-              <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165(d), Poker Players Must Report <strong>Gross Winning Sessions In Full, Separately From Gross Losing Sessions</strong>. From <strong>Tax Year 2026 Only {LOSS_SHARE_TEXT} Of Gambling Losses Are Deductible</strong>, And The Deduction Cannot Exceed Gross Gambling Winnings, So A Break-Even Year Still Leaves 10% Of The Losses Taxable. This Calculator Flags <strong>IRS Form W-2G</strong> When A Single Poker Tournament Payout Exceeds <strong>{W2G_THRESHOLD_TEXT} Net Of Buy-In</strong>, A Working Figure. {POKER_TAX_W2G_CONFIRM_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
+              <strong>Direct Answer:</strong> Under US Internal Revenue Code Section 165(D), Poker Players Must Report <strong>Gross Winning Sessions In Full, Separately From Gross Losing Sessions</strong>. From <strong>Tax Year 2026 Only {LOSS_SHARE_TEXT} Of Gambling Losses Are Deductible</strong>, And The Deduction Cannot Exceed Gross Gambling Winnings, So A Break-Even Year Still Leaves 10% Of The Losses Taxable. This Calculator Flags <strong>IRS Form W-2G</strong> When A Single Poker Tournament Payout Exceeds <strong>{W2G_THRESHOLD_TEXT} Net Of Buy-In</strong>, A Working Figure. {POKER_TAX_W2G_CONFIRM_LINE} {POKER_TAX_ILLUSTRATIVE_LINE}
             </p>
             <CalculatorShareAndPresets
               toolTitle="US Poker Tax And Form W-2G Calculator"
@@ -507,7 +507,7 @@ export default function PokerTaxCalculatorPage({
 
             <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
               <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Disallowed Losses (Sec. 165(d))
+                Disallowed Losses (Sec. 165(D))
               </div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
                 ${taxMetrics.unallowedExcessLoss.toLocaleString('en-US')}

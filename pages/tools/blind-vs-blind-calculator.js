@@ -400,7 +400,7 @@ export default function BlindVsBlindCalculatorPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Required Equity = (Size - 1) / (2 x Size). Minimum Defence Frequency = 1.5 / (Size + 1).
+                Required Equity = (Size - 1) / (2 × Size). Minimum Defence Frequency = 1.5 / (Size + 1).
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>

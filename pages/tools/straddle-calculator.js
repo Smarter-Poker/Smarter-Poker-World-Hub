@@ -425,7 +425,7 @@ function StraddleCalculatorPage({
 
             <div>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Steal Raise Total (x Straddle)
+                Steal Raise Total (× Straddle)
                 <input
                   type="number"
                   min="2"

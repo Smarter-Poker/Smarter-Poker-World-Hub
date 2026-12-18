@@ -214,7 +214,7 @@ export default function SidePotCalculatorPage({
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          <strong>Direct Answer:</strong> In Any Multi-Way All-In Poker Hand, No Player May Win More Chips From An Opponent Than The Exact Stack Amount That Player Risked. Contributions Up To The Shortest All-In Stack Form The <strong>Main Pot</strong>, Including That Much Of Every Folded Player&rsquo;s Chips, While Everything Above It Is Sliced Into Sequential <strong>Side Pots</strong> Contested Only By Players Still In The Hand Who Covered Those Tiers.
+          <strong>Direct Answer:</strong> In Any Multi-Way All-In Poker Hand, No Player May Win More Chips From An Opponent Than The Exact Stack Amount That Player Risked. Contributions Up To The Shortest All-In Stack Form The <strong>Main Pot</strong>, Including That Much Of Every Folded Player’s Chips, While Everything Above It Is Sliced Into Sequential <strong>Side Pots</strong> Contested Only By Players Still In The Hand Who Covered Those Tiers.
         </p>
 
         <CalculatorShareAndPresets

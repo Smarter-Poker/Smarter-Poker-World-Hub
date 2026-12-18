@@ -366,7 +366,7 @@ export default function MttGrindPlannerPage() {
                 {metrics.bankrollInAbis} ABIs ({metrics.bankrollInEffectiveAbis} Eff)
               </div>
               <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Expected Session Profit (Exposure x ROI): {metrics.expectedSessionEvText}
+                Expected Session Profit (Exposure × ROI): {metrics.expectedSessionEvText}
               </div>
             </div>
 

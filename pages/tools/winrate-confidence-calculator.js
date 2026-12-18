@@ -521,7 +521,7 @@ export default function WinrateConfidenceCalculatorPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Comparison Of 95% Confidence Margins Between NLH ({MARGIN_TABLE_NLH_SD} BB/100 SD) And PLO4 ({MARGIN_TABLE_PLO_SD} BB/100 SD), Computed As 1.96 x SD / Square Root Of (Hands / 100)
+                Comparison Of 95% Confidence Margins Between NLH ({MARGIN_TABLE_NLH_SD} BB/100 SD) And PLO4 ({MARGIN_TABLE_PLO_SD} BB/100 SD), Computed As 1.96 × SD / Square Root Of (Hands / 100)
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>

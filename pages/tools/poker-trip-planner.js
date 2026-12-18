@@ -504,7 +504,7 @@ function PokerTripPlannerPage() {
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
                   <th scope="col" style={{ padding: '10px 14px' }}>Trip Archetype</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Travel Overhead</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Total Action (Buy-Ins x Bullets)</th>
+                  <th scope="col" style={{ padding: '10px 14px' }}>Total Action (Buy-Ins × Bullets)</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Expense Rake / Overhead Per Cash Hour</th>
                   <th scope="col" style={{ padding: '10px 14px' }}>Note</th>
                 </tr>

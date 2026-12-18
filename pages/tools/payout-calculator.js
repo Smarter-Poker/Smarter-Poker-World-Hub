@@ -238,7 +238,7 @@ export default function PayoutCalculatorPage({
         </h1>
 
         <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> A Tournament Prize Pool Is <strong>Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money</strong>. This Tool Splits It With The <strong>{PAYOUT_CURVE_NAME}</strong>, A House Estimate Of A Typical Structure (Not An Official Standard): At 100 Entries And A $100 Buy-In It Pays {REF_100.placesPaid} Places, {REF_100.firstSharePct.toFixed(1)}% To 1st And A {REF_100.minCashMultiple.toFixed(2)}x Min-Cash. A Real Event Uses Its Own Published Payout Sheet.
+          <strong>Direct Answer:</strong> A Tournament Prize Pool Is <strong>Entries × (Buy-In - Fee) + Rebuys × Buy-In + Added Money</strong>. This Tool Splits It With The <strong>{PAYOUT_CURVE_NAME}</strong>, A House Estimate Of A Typical Structure (Not An Official Standard): At 100 Entries And A $100 Buy-In It Pays {REF_100.placesPaid} Places, {REF_100.firstSharePct.toFixed(1)}% To 1st And A {REF_100.minCashMultiple.toFixed(2)}x Min-Cash. A Real Event Uses Its Own Published Payout Sheet.
         </p>
 
         <CalculatorShareAndPresets
@@ -465,7 +465,7 @@ export default function PayoutCalculatorPage({
           </div>
 
           <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '0 0 16px 0' }}>
-            {PAYOUT_MODEL_LINE} Prize Pool = Entries x (Buy-In - Fee) + Rebuys x Buy-In + Added Money. The Bubble Factor Is Exact Malmuth-Harville ICM For Equal Stacks With One More Player Left Than Places Paid; It Leaves Out Uneven Stacks, Blinds And Skill.
+            {PAYOUT_MODEL_LINE} Prize Pool = Entries × (Buy-In - Fee) + Rebuys × Buy-In + Added Money. The Bubble Factor Is Exact Malmuth-Harville ICM For Equal Stacks With One More Player Left Than Places Paid; It Leaves Out Uneven Stacks, Blinds And Skill.
           </p>
 
           {/* Generated Payout Schedule Table */}

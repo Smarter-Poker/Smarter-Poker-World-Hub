@@ -470,7 +470,7 @@ export default function SessionPlannerPage({
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
               <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
-                Benchmark Win Rates (Inputs), With Stop-Loss, Bankroll Range And Annual Net Computed By This Planner At {BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hours/Year ({SESSION_DEFAULTS.hrs} Hrs x {SESSION_DEFAULTS.sess} Sessions x {SESSION_DEFAULTS.weeks} Weeks, ${SESSION_DEFAULTS.comp}/Hr Comps, ${SESSION_DEFAULTS.exp}/Session Expenses, {SESSION_DEFAULTS.buyInBb} BB Buy-In)
+                Benchmark Win Rates (Inputs), With Stop-Loss, Bankroll Range And Annual Net Computed By This Planner At {BENCHMARK_ANNUAL_HOURS.toLocaleString('en-US')} Hours/Year ({SESSION_DEFAULTS.hrs} Hrs × {SESSION_DEFAULTS.sess} Sessions × {SESSION_DEFAULTS.weeks} Weeks, ${SESSION_DEFAULTS.comp}/Hr Comps, ${SESSION_DEFAULTS.exp}/Session Expenses, {SESSION_DEFAULTS.buyInBb} BB Buy-In)
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
