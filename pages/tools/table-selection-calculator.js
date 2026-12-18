@@ -22,6 +22,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -38,8 +40,6 @@ import {
 } from '../../src/lib/poker/tools/table-selection-calculator.mjs';
 
 const STAKES_OPTIONS = TABLE_STAKES;
-
-const TIER_COLORS = { S: '#34d399', A: '#34d399', B: '#25c8ff', C: '#38bdf8', F: '#ef4444' };
 
 const TABLE_PRESETS = [
   {
@@ -206,7 +206,6 @@ function TableSelectionCalculatorPage() {
       hourlyRakeDollars: est.rakeDollarsHr.toFixed(0),
       rakeBurdenPct: est.rakeSharePct.toFixed(1),
       grade: est.tierLabel,
-      gradeColor: TIER_COLORS[est.tierLetter],
     };
   }, [stakeId, recPlayers, avgStackBb, straddleFreqPct, bombPotsPerOrbit, rakeCapDollars]);
 
@@ -251,8 +250,16 @@ function TableSelectionCalculatorPage() {
 
   const summaryText = `${metrics.stakeObj.label} (${metrics.safeRecs} VPIP>40% Players, ${metrics.safeDepth}BB Avg Stack, ${metrics.safeStraddle}% Straddle): Grade = ${metrics.grade} | Rule-Of-Thumb Estimate = ${metrics.netBbPerHr} BB/Hr (${metrics.netDollarsText}/Hr) After Rake | Estimated Rake Share = ${metrics.rakeBurdenPct}%`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Live Cash Game Winrates Depend Overwhelmingly On <strong>Recreational Player Density (VPIP &gt; 40%)</strong>, <strong>Effective Table Stack Depth</strong>, And <strong>Rake Cap Burden</strong>. Use This Scorecard To Grade Your Table From <strong>S-Tier Whale Table</strong> Down To <strong>F Immediate Table Change</strong>.
+    </p>
+  );
+  const netBb = Number(metrics.netBbPerHr);
+  const netInk = netBb > 0 ? ink.gain : netBb < 0 ? ink.loss : '';
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Live Poker Table Selection Calculator"
         description={pageDesc}
@@ -260,40 +267,23 @@ function TableSelectionCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Live Table Selection Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Cash Game Table-Selection &amp; Profitability Scorecard
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Live Cash Game Winrates Depend Overwhelmingly On <strong>Recreational Player Density (VPIP &gt; 40%)</strong>, <strong>Effective Table Stack Depth</strong>, And <strong>Rake Cap Burden</strong>. Use This Scorecard To Grade Your Table From <strong>S-Tier Whale Table</strong> Down To <strong>F Immediate Table Change</strong>.
-        </p>
-
+      <ToolPageShell
+        slug="table-selection-calculator"
+        crumb="Live Table Selection Calculator"
+        heading="Live Cash Game Table-Selection & Profitability Scorecard"
+        helpAnswer={directAnswer}
+        faqs={TABLE_SELECTION_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Live Poker Table Selection Calculator"
           toolPath={canonicalPath}
@@ -305,229 +295,148 @@ function TableSelectionCalculatorPage() {
 
         <section
           aria-label="Interactive Live Table Selection Scorecard"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+          <h2 className="sd-section-title">
             Score Your Current Live Cash Table Conditions
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Cash Game Stakes
-                <select
-                  value={stakeId}
-                  onChange={(e) => setStakeId(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {STAKES_OPTIONS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Cash Game Stakes</span>
+              <select
+                className="sd-select"
+                value={stakeId}
+                onChange={(e) => setStakeId(e.target.value)}
+              >
+                {STAKES_OPTIONS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                VPIP &gt; 40% Loose Players (0-8)
-                <input
-                  type="number"
-                  min="0"
-                  max="8"
-                  value={recPlayers}
-                  onChange={(e) => setRecPlayers(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">VPIP &gt; 40% Loose Players (0-8)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="8"
+                value={recPlayers}
+                onChange={(e) => setRecPlayers(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Average Table Stack Depth (BB)
-                <input
-                  type="number"
-                  min="30"
-                  max="500"
-                  step="10"
-                  value={avgStackBb}
-                  onChange={(e) => setAvgStackBb(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Average Table Stack Depth (BB)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="30"
+                max="500"
+                step="10"
+                value={avgStackBb}
+                onChange={(e) => setAvgStackBb(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Straddle Frequency (% Of Hands)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="5"
-                  value={straddleFreqPct}
-                  onChange={(e) => setStraddleFreqPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Straddle Frequency (% Of Hands)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="100"
+                step="5"
+                value={straddleFreqPct}
+                onChange={(e) => setStraddleFreqPct(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Bomb Pots Per Orbit (0 To 3)
-                <input
-                  type="number"
-                  min="0"
-                  max="3"
-                  value={bombPotsPerOrbit}
-                  onChange={(e) => setBombPotsPerOrbit(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Bomb Pots Per Orbit (0 To 3)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="3"
+                value={bombPotsPerOrbit}
+                onChange={(e) => setBombPotsPerOrbit(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Max Pot Rake + Promo Drop ($/Hand)
-                <input
-                  type="number"
-                  min="0"
-                  max="50"
-                  step="1"
-                  value={rakeCapDollars}
-                  onChange={(e) => setRakeCapDollars(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f87171',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Max Pot Rake + Promo Drop ($/Hand)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="50"
+                step="1"
+                value={rakeCapDollars}
+                onChange={(e) => setRakeCapDollars(e.target.value)}
+              />
+            </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(225px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `1px solid ${metrics.gradeColor}` }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Table Tier (From The Estimate)
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: metrics.gradeColor, marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Table Tier (From The Estimate)</span>
+              <span className="sd-metric-value sd-emphasis sd-metric-status">
                 {metrics.grade}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.safeRecs} VPIP&gt;40% Seats At {metrics.safeDepth}BB Depth
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Rule-Of-Thumb Estimate (After Rake)
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.netBbPerHr} BB/Hr ({metrics.netDollarsText}/Hr)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Estimate Before Rake: {metrics.grossBbPerHr} BB/Hr
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Rule-Of-Thumb Estimate (After Rake)</span>
+              <span className={'sd-metric-value ' + netInk}>
+                {metrics.netBbPerHr}<span className="sd-metric-unit">BB/Hr</span>
+              </span>
+              <span className="sd-metric-note">
+                ({metrics.netDollarsText}/Hr) Estimate Before Rake: {metrics.grossBbPerHr} BB/Hr
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Estimated Rake Share Of The Pre-Rake Estimate
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.rakeBurdenPct}% Rake Drag
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Estimated Rake Share Of The Pre-Rake Estimate</span>
+              <span className="sd-metric-value">
+                {metrics.rakeBurdenPct}<span className="sd-metric-unit">% Rake Drag</span>
+              </span>
+              <span className="sd-metric-note">
                 Assumes 3.3 Capped Pots Won Per Hour: ${metrics.hourlyRakeDollars}/Hr ({metrics.rakeBbPerHr} BB/Hr)
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.55, margin: '12px 0 0 0' }}>
+          <p className="sd-tool-note">
             {TABLE_RULE_TEXT} {TABLE_TIER_TEXT} {TABLE_METHOD_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="table-selection-calculator"
-            toolName="Live Poker Table Selection Calculator"
-            eyebrow="Free Table Estimate Cloud Sync"
-            title="Save This Table Selection Estimate Free"
-            description="Sync Your Table Inputs And Rule-Of-Thumb Table Estimates Across Devices."
-            ctaLabel="Save Table Estimate Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-table-selection-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="table-selection-calculator"
+          toolName="Live Poker Table Selection Calculator"
+          eyebrow="Free Table Estimate Cloud Sync"
+          title="Save This Table Selection Estimate Free"
+          description="Sync Your Table Inputs And Rule-Of-Thumb Table Estimates Across Devices."
+          ctaLabel="Save Table Estimate Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-table-selection-calculator"
+          redirectPath={canonicalPath}
+        />
 
         <SmarterConversionCta
           compact
@@ -557,8 +466,8 @@ function TableSelectionCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

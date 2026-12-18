@@ -18,6 +18,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -137,8 +138,11 @@ export default function BankrollCalculatorPage({
     });
   }, [pageDesc]);
 
+  const introText =
+    'Risk Of Ruin Measures The Mathematical Probability Of Depleting Your Entire Poker Bankroll Given Your True Winrate (BB/100), Standard Deviation (SD), And Total Buy-Ins. Use The Interactive Calculator Below To Compute Your Exact Downswing Survival Odds And Required Buy-In Buffer Across Cash Games, Pot-Limit Omaha, And Tournaments.';
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -146,23 +150,14 @@ export default function BankrollCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools/poker-odds-calculator" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Bankroll &amp; Risk Of Ruin Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Bankroll Management &amp; Risk Of Ruin (RoR) Calculator
-        </h1>
-
-        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          Risk Of Ruin Measures The Mathematical Probability Of Depleting Your Entire Poker Bankroll Given Your True Winrate (BB/100), Standard Deviation (SD), And Total Buy-Ins. Use The Interactive Calculator Below To Compute Your Exact Downswing Survival Odds And Required Buy-In Buffer Across Cash Games, Pot-Limit Omaha, And Tournaments.
-        </p>
-
+      <ToolPageShell
+        slug="bankroll-calculator"
+        crumb="Bankroll & Risk Of Ruin Calculator"
+        heading="Poker Bankroll Management & Risk Of Ruin (RoR) Calculator"
+        helpAnswer={introText}
+        faqs={BANKROLL_CALCULATOR_FAQS}
+        intro={<p className="sd-tool-lead">{introText}</p>}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Bankroll And Risk Of Ruin Calculator"
           toolPath={canonicalPath}
@@ -182,139 +177,153 @@ export default function BankrollCalculatorPage({
         />
 
         {/* Interactive Calculator Grid */}
-        <section style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 20,
-          marginBottom: 36,
-        }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+        <section className="sd-tool-grid" aria-label="Bankroll And Risk Of Ruin Calculator">
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               1. Bankroll &amp; Variance Parameters
             </h2>
 
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="wr-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="wr-input" className="sd-field-label">
                 True Winrate (BB / 100 Hands)
               </label>
               <input
                 id="wr-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 step="0.5"
                 min={BANKROLL_LIMITS.winrate.min}
                 value={winrate}
                 onChange={(e) => setWinrate(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
               />
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="sd-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="sd-input" className="sd-field-label">
                 Standard Deviation (BB / 100 Hands)
               </label>
               <input
                 id="sd-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 min={BANKROLL_LIMITS.stdDev.min}
                 max={BANKROLL_LIMITS.stdDev.max}
                 value={stdDev}
                 onChange={(e) => setStdDev(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
               />
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label htmlFor="bi-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="bi-input" className="sd-field-label">
                 Current Bankroll (Number Of 100BB Buy-Ins)
               </label>
               <input
                 id="bi-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 min={BANKROLL_LIMITS.buyIns.min}
                 max="500"
                 value={buyIns}
                 onChange={(e) => setBuyIns(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
               />
             </div>
 
-            <div>
-              <label htmlFor="dollars-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="dollars-input" className="sd-field-label">
                 Single 100BB Buy-In Amount ($)
               </label>
               <input
                 id="dollars-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 min="10"
                 value={buyInDollars}
                 onChange={(e) => setBuyInDollars(Number(e.target.value))}
-                style={{ width: '100%', padding: '10px 12px', background: '#070b14', border: '1px solid #334155', borderRadius: 0, color: '#f8fafc', fontSize: 16, fontWeight: 700 }}
               />
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">
               2. Risk Of Ruin &amp; Capital Output
             </h2>
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
-              <li><strong>Total Bankroll Capital:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>${stats.totalBankrollDollars}</span> ({stats.bi} Buy-Ins)</li>
-              <li><strong>Risk Of Ruin (RoR) At Fixed Stakes:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{stats.rorPct}%</span></li>
-              <li><strong>5% Risk Of Ruin Threshold:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{stats.fivePctText}</span> (${stats.fivePctDollars})</li>
-              <li><strong>1% Professional Bankroll Threshold:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{stats.onePctText}</span> (${stats.onePctDollars})</li>
-              <li><strong>Assumed Winrate &amp; Volatility:</strong> {stats.wr} BB/100 Winrate At {stats.sd} BB/100 Standard Deviation</li>
-            </ul>
-            <p style={{ margin: '14px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              <div className="sd-metric">
+                <span className="sd-metric-label">Total Bankroll Capital</span>
+                <span className="sd-metric-value sd-emphasis">${stats.totalBankrollDollars}</span>
+                <span className="sd-metric-note">{stats.bi} Buy-Ins</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Risk Of Ruin (RoR) At Fixed Stakes</span>
+                <span className="sd-metric-value sd-emphasis">{stats.rorPct}<span className="sd-metric-unit">%</span></span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">5% Risk Of Ruin Threshold</span>
+                <span className="sd-metric-value sd-metric-status">{stats.fivePctText}</span>
+                <span className="sd-metric-note">${stats.fivePctDollars}</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">1% Professional Bankroll Threshold</span>
+                <span className="sd-metric-value sd-metric-status">{stats.onePctText}</span>
+                <span className="sd-metric-note">${stats.onePctDollars}</span>
+              </div>
+            </div>
+            <p className="sd-tool-readout">
+              <strong>Assumed Winrate &amp; Volatility:</strong> {stats.wr} BB/100 Winrate At {stats.sd} BB/100 Standard Deviation
+            </p>
+            <p className="sd-tool-note">
               {BANKROLL_MODEL_NOTE}
             </p>
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="bankroll-calculator"
-            toolName="Bankroll & Risk Of Ruin Calculator"
-            eyebrow="Free Bankroll Cloud Sync"
-            title="Save This Bankroll & Risk Of Ruin Plan Free"
-            description="Keep Winrate, Standard Deviation & Buy-In Thresholds Synced With Your Free Bankroll Manager."
-            ctaLabel="Save Bankroll Plan Free"
-            summaryText={`${stats.bi} Buy-Ins ($${stats.totalBankrollDollars}) At ${stats.wr} BB/100 (${stats.sd} SD): Risk Of Ruin ${stats.rorPct}%, 1% Threshold ${stats.buyInsForOnePctRor} Buy-Ins`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-bankroll-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="bankroll-calculator"
+          toolName="Bankroll & Risk Of Ruin Calculator"
+          eyebrow="Free Bankroll Cloud Sync"
+          title="Save This Bankroll & Risk Of Ruin Plan Free"
+          description="Keep Winrate, Standard Deviation & Buy-In Thresholds Synced With Your Free Bankroll Manager."
+          ctaLabel="Save Bankroll Plan Free"
+          summaryText={`${stats.bi} Buy-Ins ($${stats.totalBankrollDollars}) At ${stats.wr} BB/100 (${stats.sd} SD): Risk Of Ruin ${stats.rorPct}%, 1% Threshold ${stats.buyInsForOnePctRor} Buy-Ins`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-bankroll-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Standard Deviation &amp; Buy-In Requirements By Poker Format
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Buy-Ins Computed By The Risk Of Ruin Formula From The Winrate And Standard Deviation Shown In Each Row. Cash Games Only; Tournaments Are Not Modelled.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Poker Format &amp; Structure</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Assumed Standard Deviation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Assumed Winrate</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-Ins For 1% Risk Of Ruin</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Buy-Ins For 5% Risk Of Ruin</th>
+                <tr>
+                  <th scope="col">Poker Format &amp; Structure</th>
+                  <th scope="col">Assumed Standard Deviation</th>
+                  <th scope="col">Assumed Winrate</th>
+                  <th scope="col">Buy-Ins For 1% Risk Of Ruin</th>
+                  <th scope="col">Buy-Ins For 5% Risk Of Ruin</th>
                 </tr>
               </thead>
               <tbody>
                 {VARIANCE_BENCHMARKS.map((row) => (
-                  <tr key={row.format} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.format}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.stdDev} BB/100</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.winrate.toFixed(1)} BB/100</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.buyInsForOnePct} Buy-Ins</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.buyInsForFivePct} Buy-Ins</td>
+                  <tr key={row.format}>
+                    <td className="sd-cell-head" data-label="Poker Format & Structure">{row.format}</td>
+                    <td data-label="Assumed Standard Deviation">{row.stdDev} BB/100</td>
+                    <td className="sd-cell-value" data-label="Assumed Winrate">{row.winrate.toFixed(1)} BB/100</td>
+                    <td className="sd-cell-emphasis" data-label="Buy-Ins For 1% Risk Of Ruin">{row.buyInsForOnePct} Buy-Ins</td>
+                    <td className="sd-cell-value" data-label="Buy-Ins For 5% Risk Of Ruin">{row.buyInsForFivePct} Buy-Ins</td>
                   </tr>
                 ))}
               </tbody>
@@ -323,24 +332,24 @@ export default function BankrollCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Calculators &amp; Research Studies
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/hub/bankroll-manager" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/hub/bankroll-manager" className="sd-button sd-primary">
               Open Full Bankroll &amp; Tax Tracker
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/research/pot-limit-omaha-plo4-plo5-plo6-equity-and-variance-study" className="sd-button">
               Research: Equity Variance &amp; Bankroll Risk Of Ruin Study
             </Link>
-            <Link href="/learn/risk-of-ruin" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/risk-of-ruin" className="sd-button">
               Lesson: Bankroll Management &amp; Risk Of Ruin
             </Link>
           </div>
@@ -374,8 +383,8 @@ export default function BankrollCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
