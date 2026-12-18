@@ -161,7 +161,11 @@ test('the host manage page', async ({ browser, baseURL }) => {
 
 test('the create page, every step', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
-  await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Home Game');
+  // The form starts over once it knows whose draft it is, so type until it takes.
+  await expect(async () => {
+    await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Home Game');
+    await expect(page.getByRole('button', { name: called('Continue') })).toBeEnabled({ timeout: 1_000 });
+  }).toPass();
   for (const [i, name] of ['Name', 'Describe', 'Schedule', 'Privacy', 'Invite', 'Ready'].entries()) {
     await expect(page.getByText(`Step ${i + 1} Of 6 · ${name}`, { exact: true })).toBeVisible();
     await noSidewaysScroll(page, `create, step ${name}`);

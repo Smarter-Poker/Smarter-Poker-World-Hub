@@ -49,7 +49,13 @@ async function controls(page: Page, n: number, person: Person) {
   const summary = lineup(page).locator('summary').filter({ hasText: `Table 1 · Seat ${n} · ${person.name}` });
   await expect(summary).toBeVisible();
   const row = summary.locator('xpath=..');
-  if (!(await row.evaluate((el) => (el as HTMLDetailsElement).open))) await summary.click();
+  // A saved message above the list moves the rows down, and Safari does not
+  // hold the scroll position, so a tap at robot speed can miss. Tap until open.
+  const isOpen = () => row.evaluate((el) => (el as HTMLDetailsElement).open);
+  await expect(async () => {
+    if (!(await isOpen())) await summary.click();
+    expect(await isOpen()).toBe(true);
+  }).toPass();
   return row;
 }
 
