@@ -28,50 +28,44 @@ export async function readVipIntroEligibility(supabase, userId) {
 
 /**
  * Would Card checkout refuse this account because a VIP term is already
- * running? The JavaScript twin of the check inside
- * public.claim_vip_subscription_checkout and admit_vip_subscription_checkout
- * (migration 20261127074620):
+ * running? Asked of the database, never re-derived here:
+ * public.vip_running_term_blocks_card_checkout is the SAME function
+ * claim_vip_subscription_checkout and admit_vip_subscription_checkout call
+ * (migration 20261218023611), so a display and checkout cannot disagree.
  *
- *   vip_tier = 'lifetime'
- *   OR (vip_expires_at > now() AND vip_running_term_is_complimentary(user) IS NOT TRUE)
+ * Dan, 2026-12-17: "make sure if they have never signed up for the $1 vip it
+ * is never hidden." A running term (a free month, Diamonds, a gift) never
+ * blocks a member who has not subscribed by Card; only Lifetime, Lifetime
+ * provenance, or an account that already holds or held a Card or in-app
+ * subscription is refused.
  *
- * A free month (phone verification, a promotional grant, no paid VIP record)
- * is complimentary and does NOT block: that member may take the $1 signup and
- * keeps the later of the two end dates (Dan, 2026-12-17). A running term that
- * was paid for on another rail (Diamonds, a redeemed gift) does block, and the
- * $1 month opens when it ends.
+ * WHY THERE IS NO JAVASCRIPT COPY: the first fix mirrored the SQL condition
+ * here. Two copies of one rule drift; the database is the one place it lives.
  *
- * WHY THIS EXISTS: the menus and the store decided "can this member take the
- * $1 month?" from the first-subscription and email checks alone, while
- * checkout also refused a paid running term. The two answers could disagree,
- * so a player could be shown a $1 button that checkout then refused. Every
- * surface now reads this same rule through resolveVipIntroOffer.
- *
- * true / false / null (could not be read).
+ * true / false / null (could not be read; unknown stops a $1 checkout).
  */
 export async function readVipRunningTermBlocksCard(supabase, userId) {
   if (!supabase || typeof userId !== 'string' || !userId) return null;
-  let profile;
   try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('vip_tier, vip_expires_at')
-      .eq('id', userId)
-      .limit(1);
-    if (error || !Array.isArray(data) || !data[0]) return null;
-    profile = data[0];
+    const { data, error } = await supabase.rpc('vip_running_term_blocks_card_checkout', { p_user_id: userId });
+    if (error || typeof data !== 'boolean') return null;
+    return data;
   } catch (_error) {
     return null;
   }
-  if (profile.vip_tier === 'lifetime') return true;
-  if (profile.vip_expires_at == null) return false;
-  const expiresAt = Date.parse(profile.vip_expires_at);
-  if (!Number.isFinite(expiresAt)) return null;
-  if (expiresAt <= Date.now()) return false;
+}
+
+/**
+ * Is the running term a free one (phone verification, a promotional grant, no
+ * paid record anywhere)? Labels only ("Free VIP Month" versus "Diamond Pass");
+ * it decides nothing about checkout. true / false / null.
+ */
+export async function readVipRunningTermIsComplimentary(supabase, userId) {
+  if (!supabase || typeof userId !== 'string' || !userId) return null;
   try {
     const { data, error } = await supabase.rpc('vip_running_term_is_complimentary', { p_user_id: userId });
     if (error || typeof data !== 'boolean') return null;
-    return data !== true;
+    return data;
   } catch (_error) {
     return null;
   }
@@ -121,7 +115,7 @@ export async function readVipIntroContactVerified(supabase, user) {
   }
 }
 
-/** A Diamond-paid, gift or Lifetime term is running; Card checkout refuses until it ends. */
+/** A Lifetime term, or a term on an account that already subscribed; Card checkout refuses until it ends. */
 export const VIP_TERM_RUNNING_REASON = 'vip_term_running';
 
 /**

@@ -35,6 +35,7 @@ const EMPTY_MEMBERSHIP = {
   partial: false,
   /* The server's own answer: this account may still take the $1 signup. */
   signupOffer: false,
+  renewalFailed: false,
 };
 
 const MEMBERSHIP_ACTION_TIMEOUT_MS = 20_000;
@@ -678,18 +679,36 @@ export default function VipManagePage() {
             </h2>
             {!membership.isVip && (
               <>
-                <p className={m.copy}>
-                  No Active VIP Entitlement Was Found. Choose A Monthly, Yearly, Or Lifetime Plan To
-                  Activate The Suite.
-                </p>
-                <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
-                <p className={m.notice}>
-                  Did A Renewal Payment Fail? VIP From A Card Subscription Turns Off Until The
-                  Payment Succeeds. Update Your Card And VIP Returns When The Payment Goes Through.
-                </p>
-                <VipGhost disabled={busyPortal} onClick={openBillingPortal}>
-                  {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
-                </VipGhost>
+                {/* A failed Card renewal (2026-12-17): the server says so, so the
+                    page leads with the card, not with a new plan that Checkout
+                    would refuse while the subscription is still open. */}
+                {membership.renewalFailed === true ? (
+                  <>
+                    <p className={m.copy} role="status">
+                      Your VIP Renewal Payment Failed, So VIP Is Off Until It Is Paid. Update Your
+                      Card And VIP Turns Back On As Soon As The Payment Goes Through.
+                    </p>
+                    <VipCta disabled={busyPortal} onClick={openBillingPortal}>
+                      {accountPortal.status === 'busy' ? 'Opening…' : 'Update Your Card'}
+                    </VipCta>
+                  </>
+                ) : (
+                  <>
+                    <p className={m.copy}>
+                      No Active VIP Entitlement Was Found. Choose A Monthly, Yearly, Or Lifetime
+                      Plan To Activate The Suite.
+                    </p>
+                    <VipCta href="/hub/vip-membership">Choose A VIP Plan</VipCta>
+                    <p className={m.notice}>
+                      Did A Renewal Payment Fail? VIP From A Card Subscription Turns Off Until The
+                      Payment Succeeds. Update Your Card And VIP Returns When The Payment Goes
+                      Through.
+                    </p>
+                    <VipGhost disabled={busyPortal} onClick={openBillingPortal}>
+                      {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
+                    </VipGhost>
+                  </>
+                )}
               </>
             )}
 

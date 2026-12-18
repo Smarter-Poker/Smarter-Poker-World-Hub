@@ -206,7 +206,7 @@ export const TOPIC_FAST_CONTEXT = {
     `49. **Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver**: ${SITE}/tools/blind-vs-blind-calculator?stack=100&format=cash_raked ([.md](${SITE}/tools/blind-vs-blind-calculator.md))`,
     `50. **Two-Tier Bankroll Shot-Taking & Stop-Loss Trigger Calculator**: ${SITE}/tools/shot-taking-calculator?br=12000&base=300&target=500 ([.md](${SITE}/tools/shot-taking-calculator.md))`,
     `51. **Pre-Session Mental Warmup & Post-Session Tilt Cooldown Routine**: ${SITE}/tools/warmup-cooldown-routine ([.md](${SITE}/tools/warmup-cooldown-routine.md))`,
-    `52. **Private Home Game Tournament Director, Rebuy & Settlement Ledger**: ${SITE}/tools/home-game-director ([.md](${SITE}/tools/home-game-director.md))`,
+    `52. **Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter**: ${SITE}/tools/home-game-director ([.md](${SITE}/tools/home-game-director.md))`,
     '',
     '## 2. Core Quantitative Poker Equations (Closed-Form Reference)',
     '- **Required Calling Equity**: `Equity_Req = Call / (Pot_Before_Call + Call)`',

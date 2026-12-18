@@ -99,14 +99,15 @@ import { solveSpr } from '../poker/tools/spr-calculator.mjs';
 import { solveBarrelLine } from '../poker/tools/multi-street-ev-calculator.mjs';
 
 // calculator-audit E2
-import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_LOSS_RULE_SHORT, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
 import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
 // calculator-audit C1
 import { ploWrapAnswer } from '../poker/tools/plo-outs-calculator.mjs';
 import { solveOutsSpot } from '../poker/tools/outs-calculator.mjs';
-import { withExactMatchupCounts } from '../poker/tools/poker-odds-calculator.mjs';
+import { withExactMatchupCounts, exactSpotEquity } from '../poker/tools/poker-odds-calculator.mjs';
+import { getToolHandMatchup } from '../../content/tools/handMatchups.js';
 import { solvePotOdds } from '../poker/tools/pot-odds-calculator.mjs';
 import { solveBluffCatch } from '../poker/tools/bluff-catching-calculator.mjs';
 import { resolveHoldemShowdown } from '../poker/tools/who-wins-calculator.mjs';
@@ -153,7 +154,7 @@ export const SERVER_INFO = MCP_SERVER_INFO;
 export const MCP_INSTRUCTIONS = [
   'Smarter.Poker MCP Server v2.2.0 (package release v1.0.8) exposes 70 read-only, deterministic quantitative poker tools, 14 structured prompts, 24 resource templates, 52 interactive calculators, 44 streamer bot commands, 6 Zenodo DOI datasets (10.5281/zenodo.24115647, 10.5281/zenodo.24115636, 10.5281/zenodo.24115447, 10.5281/zenodo.24115452, 10.5281/zenodo.24115453, 10.5281/zenodo.24115454), and Glama Registry metadata (https://glama.ai/mcp/servers/Smarter-Poker/smarter-poker-mcp).',
   'Tool Family Disambiguation Rules:',
-  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for exact Monte Carlo / enumerative multiway card-vs-card equity with specific hole cards or board cards; use calculate_multiway_all_in_ev for 3-way/4-way main pot and side pot all-in EV calculation; use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, range advantage, and GTO C-Bet sizing); use get_flop_board_texture_guide for the 12 canonical flop board texture solver guides; use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (13, 16, 17, 20 outs) and flush redraw equity; use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
+  '1. Equity, Showdown & Board Texture Family: Use calculate_poker_odds for multiway card-vs-card equity with specific hole cards or board cards (exact enumeration for every Hold\'em spot and for Omaha with a flop; Omaha preflop is a labelled sample); use calculate_multiway_all_in_ev for 2 to 6 player main pot and side pot all-in EV (exact when hole cards are given); use resolve_holdem_showdown_winner to evaluate two 2-card Hold\'em hands on a 5-card board and determine the exact winning 5-card hand, kicker, or split pot; use analyze_flop_board_texture to classify any 3-card flop (Rainbow/Two-Tone/Monotone, pairing, connectedness, exact draw density, and an approximate rule-of-thumb C-Bet guideline that is not solver output); use get_flop_board_texture_guide for the 12 canonical flop board texture guides (strategy guidelines, not solver output); use lookup_hand_matchup for canonical preflop hand-vs-hand benchmarks (e.g. AA vs KK, AKs vs QQ, 55 vs KTs); use calculate_draw_outs for hypergeometric turn/river draw completion from clean out counts (1-21 outs) and Rule of 4 & 2 error; use calculate_plo_wrap_outs for 4-Card/5-Card Omaha straight wrap outs (exact hypergeometric hit odds, enumerated example hands); use calculate_pot_odds_and_mdf when given pot size and bet size to compute break-even calling equity and Minimum Defense Frequency (MDF); use calculate_river_bluff_catch_ev for river MDF, blocker removal, and bluff-catch EV; use calculate_multi_street_barrel_ev for flop-turn-river cumulative fold equity and triple-barrel breakeven.',
   '2. Preflop, Positional & Exploitative Strategy Family: Use get_preflop_chart to retrieve a full 100BB 6-Max positional opening range matrix; use solve_heads_up_push_fold_nash for the heads-up 1BB-20BB Nash push/fold equilibrium; use solve_blind_vs_blind_matrix for an approximate SB vs BB limp/raise/3-bet chart (a stated rule of thumb, not solver output); use get_poker_position_strategy for detailed seat-by-seat GTO RFI %, 3-Bet %, cold-call %, and BB/100 winrate across all 9-max/6-max seats (utg, utg-1, mp, lj, hj, co, btn, sb, bb); use get_player_archetype_exploit for exploitative counter-strategies against the 8 player archetypes (omc, calling-station, maniac, tag, lag, short-stack, trapper, gto-grinder); use lookup_starting_hand to inspect a single canonical starting hand (any of the 169 hands such as AA, AKs, 87s, 72o); use calculate_preflop_isolation_raise to compute optimal 3x/4x + 1x per limper + OOP tax preflop isolation raise sizing; use calculate_straddle_bomb_pot_ev for UTG/Button straddle effective stack reduction and single/double-board bomb pot dead money math; use calculate_geometric_bet_sizing for multi-street 2e/3e geometric pot-fraction bet sizing; use lookup_poker_math_formula for the poker formulas encyclopedia with LaTeX and worked examples; use lookup_mtt_tournament_stage_strategy for the 8 MTT stages playbook; use diagnose_poker_leak_cure for the 12 common poker leaks and EV loss in BB/100; use lookup_hud_stat_gto_benchmark for GTO 6-max/9-max targets and population exploits across 15 HUD stats; use verify_poker_myth_claim to fact-check poker myths with solver equilibrium proof; use batch_solve_poker_spots to solve an array of up to 20 poker math spots in one deterministic batch call.',
   '3. Live Poker Venue, Table Selection, US State Law, Corridors & International Family: Use search_poker_venues to filter cardrooms by city, state, keyword, or venue type; use get_venue_details only after obtaining a numeric venue ID; use score_live_table_selection to grade live cash table profitability (S-Tier to F); use get_regional_market_guide for the 12 regional cardroom hubs; use get_us_state_poker_guide for state-by-state legal status, minimum age, tax withholding rate, rake model, and top poker cities; use lookup_poker_travel_corridor for closest legal poker rooms by metro/airport corridor; use get_international_poker_guide for the 10 global poker destinations (london, barcelona, rozvadov, monte-carlo, prague, manila, macau, melbourne, montreal, nassau).',
   '4. Tournament Series & Festival Planning Family: Use search_tournament_series to search live database schedules; use get_series_details when you have a specific numeric series ID; use get_poker_series_strategy_guide for deep festival strategy, late-reg windows, and bankroll planning across the 10 major poker tours (wsop-las-vegas, wpt-world-championship, mspt-major, etc.) or first-time-guide; use calculate_poker_trip_budget for festival travel overhead and effective expense rake %; use calculate_mtt_session_abi_plan for MTT session exposure, ABI bankroll ratio, and 0-ITM brick risk.',
@@ -277,7 +278,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_odds',
-    description: 'Calculate exact equity, win, and tie probabilities for Texas Hold\'em and Omaha hands with board runouts.',
+    description: 'Calculate win, tie and equity for Texas Hold\'em and Omaha hands, optionally on a board. Every Hold\'em spot and every Omaha spot with a flop is enumerated exactly over all remaining boards (method: exact); Omaha before the flop is a random sample (method: sampled, iterations deals) and is labelled as one.',
     annotations: {
       title: 'Calculate Multiway Poker Hand Equity & Odds',
       readOnlyHint: true,
@@ -313,7 +314,7 @@ export const MCP_TOOLS = [
         },
         iterations: {
           type: 'integer',
-          description: 'Monte Carlo simulation iterations (default: 10000, max: 50000).',
+          description: 'Deals to sample when a spot is too large to enumerate (Omaha before the flop only; default: 10000, max: 50000). Ignored for exact spots.',
           default: 10000,
         },
       },
@@ -1082,7 +1083,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_taxes_w2g',
-    description: 'Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: 90% of losses from tax year 2026, never more than winnings) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year 2026 single filer brackets verified against IRS sources on 2026-12-17. The poker Form W-2G threshold (5,000 dollars is a working figure; a 2,000 dollar minimum reporting threshold took effect for 2026 payments) and the self-employment tax figures are unverified and must be confirmed in IRS Publication 1099 and the current Form W-2G instructions. Not tax advice.',
+    description: `Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: ${POKER_TAX_LOSS_RULE_SHORT} from tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear}) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} ${POKER_TAX_ILLUSTRATIVE_FIGURES.filingStatus} filer brackets verified against IRS sources on ${POKER_TAX_ILLUSTRATIVE_FIGURES.source.verifiedOn}. ${POKER_TAX_W2G_CONFIRM_LINE} Self-employment tax figures are unverified and must be confirmed in IRS Publication 1099. Not tax advice.`,
     annotations: {
       title: 'Calculate US Poker Taxes & Form W-2G Thresholds',
       readOnlyHint: true,
@@ -2061,9 +2062,9 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_flop_board_texture_guide',
-    description: 'Returns solver C-bet frequency, optimal sizing, BB check-raise %, range/nut advantage, and turn barrel plan across 12 canonical flop board textures.',
+    description: 'Returns a strategy guide for 12 canonical flop board textures: an approximate rule-of-thumb C-bet guideline taken from the board texture analyzer (not solver output), range and nut advantage notes, and a turn barrel plan.',
     annotations: {
-      title: 'Get Canonical Flop Board Texture Solver Guide',
+      title: 'Get Flop Board Texture Strategy Guide',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -2943,35 +2944,67 @@ export const MCP_RESOURCE_TEMPLATES = [
 ];
 export const RESOURCE_TEMPLATES = MCP_RESOURCE_TEMPLATES;
 
-// winA / winB / tie below are overridden at load with exact suit-averaged counts
-// (withExactMatchupCounts); the literals are kept only as a readable record.
-export const CANONICAL_HAND_MATCHUPS_FALLBACK = withExactMatchupCounts([
-  { slug: 'aa-vs-kk', handA: 'AA', handB: 'KK', title: 'Pocket Aces vs Pocket Kings (AA vs KK)', winA: 81.95, winB: 17.59, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'King-high non-Ace flops flip KK to 91.2% favorite; rainbow low boards keep AA at 87.8%.', stackOffNotes: 'Mandatory 100BB and 25BB preflop stack-off in cash and MTTs unless extreme satellite bubble.' },
-  { slug: 'aa-vs-aks', handA: 'AA', handB: 'AKs', title: 'Pocket Aces vs Ace-King Suited (AA vs AKs)', winA: 87.23, winB: 11.55, tie: 1.22, category: 'Dominated Suit & Blocker', flopShifts: 'Monotone flush draw flops boost AKs to 40.2% equity; Broadway K-Q-J gives AKs 31.8% redraw.', stackOffNotes: 'AA dominates AKs heavily due to shared Ace blockers; AKs relies on suited and Broadway runouts.' },
-  { slug: 'aa-vs-qq', handA: 'AA', handB: 'QQ', title: 'Pocket Aces vs Pocket Queens (AA vs QQ)', winA: 81.65, winB: 17.89, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'Queen-high set boards jump QQ to 91.0%; unconnected low flops leave QQ drawing to 2 outs (8.4%).', stackOffNotes: 'Standard 100BB 4-bet/5-bet stack-off in 6-max cash; deep-stacked 200BB+ QQ can flat 4-bets IP.' },
-  { slug: 'kk-vs-aks', handA: 'KK', handB: 'AKs', title: 'Pocket Kings vs Ace-King Suited (KK vs AKs)', winA: 65.89, winB: 33.54, tie: 0.57, category: 'Pair vs Overcard Blocker', flopShifts: 'Ace-high flops make AKs an 89.4% favorite; King-high flops give KK 98.1% lock equity.', stackOffNotes: 'KK blocks three of AKs outs, making KK a 2-to-1 favorite preflop.' },
-  { slug: 'kk-vs-ako', handA: 'KK', handB: 'AKo', title: 'Pocket Kings vs Ace-King Offsuit (KK vs AKo)', winA: 69.88, winB: 29.53, tie: 0.59, category: 'Pair vs Overcard Blocker', flopShifts: 'Without flush draw equity, AKo hits an Ace on the flop only 16.5% of the time.', stackOffNotes: 'KK enjoys nearly 70% equity against offsuit AK; mandatory stack-off at all stack depths.' },
-  { slug: 'kk-vs-qq', handA: 'KK', handB: 'QQ', title: 'Pocket Kings vs Pocket Queens (KK vs QQ)', winA: 81.75, winB: 17.79, tie: 0.46, category: 'Overpair vs Underpair', flopShifts: 'Ace-high flops freeze action for both hands; Queen-high flops reverse equity to 91.1% for QQ.', stackOffNotes: 'Classic cooler at 100BB 6-max; QQ is a mandatory stack-off BTN vs Blinds.' },
-  { slug: 'qq-vs-aks', handA: 'QQ', handB: 'AKs', title: 'Pocket Queens vs Ace-King Suited (QQ vs AKs)', winA: 53.68, winB: 45.92, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'AKs flops an Ace or King 32.4% of the time; low rainbow flops push QQ to 73.5% favorite.', stackOffNotes: 'The archetypal tournament and cash game coinflip; dead money in the pot makes shoving +EV for both.' },
-  { slug: 'qq-vs-ako', handA: 'QQ', handB: 'AKo', title: 'Pocket Queens vs Ace-King Offsuit (QQ vs AKo)', winA: 56.67, winB: 42.93, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'QQ holds an extra 3.0% preflop edge over AKo compared to AKs.', stackOffNotes: 'Standard 100BB all-in race; ICM pressure at final tables favors the covering stack.' },
-  { slug: 'qq-vs-jj', handA: 'QQ', handB: 'JJ', title: 'Pocket Queens vs Pocket Jacks (QQ vs JJ)', winA: 81.84, winB: 17.68, tie: 0.48, category: 'Overpair vs Underpair', flopShifts: 'T-9-8 boards add open-ended straight equity for JJ; Jack-high flops give JJ 90.8%.', stackOffNotes: 'High-frequency cooler in late-position battles (CO vs BTN vs SB).' },
-  { slug: 'jj-vs-aks', handA: 'JJ', handB: 'AKs', title: 'Pocket Jacks vs Ace-King Suited (JJ vs AKs)', winA: 53.88, winB: 45.72, tie: 0.40, category: 'Classic Coinflip Race', flopShifts: 'Queen-Ten flops give AKs 4 additional gutshot outs alongside 6 overcard outs.', stackOffNotes: 'JJ is a slight 53.9% favorite preflop; stack-off is standard inside 60BB.' },
-  { slug: 'jj-vs-tt', handA: 'JJ', handB: 'TT', title: 'Pocket Jacks vs Pocket Tens (JJ vs TT)', winA: 81.91, winB: 17.56, tie: 0.53, category: 'Overpair vs Underpair', flopShifts: '9-8-7 flops give TT open-ended straight redraws (34.2% equity).', stackOffNotes: 'Dominant overpair spot for JJ in blind-versus-blind and cutoff-versus-button 4-bet pots.' },
-  { slug: 'jj-vs-aqs', handA: 'JJ', handB: 'AQs', title: 'Pocket Jacks vs Ace-Queen Suited (JJ vs AQs)', winA: 53.92, winB: 45.65, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Low disconnected boards increase JJ equity to 74.1%; suited flop for AQs flips AQs to 55.8%.', stackOffNotes: 'Near-identical math to QQ vs AKs; dead money from 3-bets makes calling/shoving high EV.' },
-  { slug: 'tt-vs-aks', handA: 'TT', handB: 'AKs', title: 'Pocket Tens vs Ace-King Suited (TT vs AKs)', winA: 53.96, winB: 45.61, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Q-J-x flops add 4 Broadway gutshot outs for AKs on top of 6 overcard outs.', stackOffNotes: 'TT does not block Broadway straight outs for AKs, keeping the race at 54/46.' },
-  { slug: 'tt-vs-aqo', handA: 'TT', handB: 'AQo', title: 'Pocket Tens vs Ace-Queen Offsuit (TT vs AQo)', winA: 56.85, winB: 42.73, tie: 0.42, category: 'Classic Coinflip Race', flopShifts: 'Misses on the flop leave AQo with 24.1% turn+river overcard equity.', stackOffNotes: 'Profitable reshove for TT at 20BB-40BB tournament depths.' },
-  { slug: '99-vs-aks', handA: '99', handB: 'AKs', title: 'Pocket Nines vs Ace-King Suited (99 vs AKs)', winA: 52.85, winB: 46.72, tie: 0.43, category: 'Classic Coinflip Race', flopShifts: 'Counterfeited two-pair boards (e.g. Q-Q-J-J) slightly trim 99 raw equity vs AKs.', stackOffNotes: '99 remains a 52.9% preflop favorite but suffers postflop playability issues when not all-in.' },
-  { slug: '88-vs-ako', handA: '88', handB: 'AKo', title: 'Pocket Eights vs Ace-King Offsuit (88 vs AKo)', winA: 55.34, winB: 44.21, tie: 0.45, category: 'Classic Coinflip Race', flopShifts: 'Double-paired high boards counterfeit 88 on the river ~4.2% of runouts.', stackOffNotes: 'Strong 25BB-35BB jam candidate over late-position opens.' },
-  { slug: '77-vs-ak', handA: '77', handB: 'AKo', title: 'Pocket Sevens vs Ace-King (77 vs AK)', winA: 54.82, winB: 44.71, tie: 0.47, category: 'Classic Coinflip Race', flopShifts: 'Three overcards on the flop force 77 to check-fold when not all-in preflop.', stackOffNotes: '77 benefits maximally from realizing 100% of its equity via preflop all-in shoves.' },
-  { slug: 'aks-vs-aqs', handA: 'AKs', handB: 'AQs', title: 'Ace-King Suited vs Ace-Queen Suited (AKs vs AQs)', winA: 69.85, winB: 25.43, tie: 4.72, category: 'Dominated Broadway', flopShifts: 'Ace-high flops (no Queen) lock AKs at 86.5% win + 7.2% chop equity.', stackOffNotes: 'Reverse implied odds trap for AQs on Ace-high boards.' },
-  { slug: 'ako-vs-aqo', handA: 'AKo', handB: 'AQo', title: 'Ace-King Offsuit vs Ace-Queen Offsuit (AKo vs AQo)', winA: 73.54, winB: 21.82, tie: 4.64, category: 'Dominated Broadway', flopShifts: 'Queen-high flops Vault AQo to 83.4%, while King-high flops crush AQo to 4.1%.', stackOffNotes: 'Classic domination spot; AQo loses big pots when an Ace flops.' },
-  { slug: 'aks-vs-kqs', handA: 'AKs', handB: 'KQs', title: 'Ace-King Suited vs King-Queen Suited (AKs vs KQs)', winA: 70.12, winB: 28.45, tie: 1.43, category: 'Dominated King', flopShifts: 'King-high flops create a massive cooler where KQs has top pair with a dominated kicker.', stackOffNotes: 'AKs dominates both the Ace and King ranks.' },
-  { slug: 'aks-vs-jts', handA: 'AKs', handB: 'JTs', title: 'Ace-King Suited vs Jack-Ten Suited (AKs vs JTs)', winA: 59.84, winB: 39.68, tie: 0.48, category: 'High Cards vs Suited Connector', flopShifts: 'Connected middling boards (9-8-7, Q-9-2) give JTs 45%-62% postflop equity.', stackOffNotes: 'JTs has Two live cards and full straight/flush connectivity, winning nearly 40%.' },
-  { slug: 'aa-vs-jts', handA: 'AA', handB: 'JTs', title: 'Pocket Aces vs Jack-Ten Suited (AA vs JTs)', winA: 79.15, winB: 20.42, tie: 0.43, category: 'Overpair vs Suited Connector', flopShifts: 'JTs cracks AA more frequently (~20.4%) than dominated pairs or Ax hands.', stackOffNotes: 'Suited connectors around JTs-76s perform best against AA when deep-stacked.' },
-  { slug: 'aa-vs-87s', handA: 'AA', handB: '87s', title: 'Pocket Aces vs Eight-Seven Suited (AA vs 87s)', winA: 77.35, winB: 22.18, tie: 0.47, category: 'Overpair vs Suited Connector', flopShifts: '6-5-4 or 9-6-2 boards give 87s massive combo-draw equity against AA.', stackOffNotes: '87s has the highest raw cracking frequency (~22.2%) against Pocket Aces.' },
-  { slug: 'qq-vs-kqs', handA: 'QQ', handB: 'KQs', title: 'Pocket Queens vs King-Queen Suited (QQ vs KQs)', winA: 69.25, winB: 29.88, tie: 0.87, category: 'Pair vs Blocked Overcard', flopShifts: 'Queen-high flops give QQ top set while KQs hits top pair (95.4% vs 4.6%).', stackOffNotes: 'QQ blocks three of the four Queens, crippling KQs two-pair and trips outs.' },
-  { slug: '55-vs-jts', handA: '55', handB: 'JTs', title: 'Pocket Fives vs Jack-Ten Suited (55 vs JTs)', winA: 50.12, winB: 49.38, tie: 0.50, category: 'True 50/50 Coinflip', flopShifts: 'Almost any Broadway or middling flop gives JTs 6 to 15 outs.', stackOffNotes: 'Closest true 50.1% vs 49.4% coinflip in No-Limit Texas Hold\'em.' },
-]);
+// Matchups the learn registry does not carry. Every number here is computed:
+// winA / winB / tie are overridden at load with exact suit-averaged counts
+// (withExactMatchupCounts; the literals are kept only as a readable record),
+// and the flop notes come from the tools registry, whose prose is rendered
+// from exactly enumerated facts. This table carried typed flop shifts and
+// stack-off notes until 2026-12-17; an audit found most of them wrong (55 vs
+// JTs had the favourite backwards), so they are no longer typed here at all.
+
+/**
+ * The page that actually carries a matchup. A learn entry lives at
+ * /learn/matchups/<slug>; a matchup only in the tools registry lives at
+ * /tools/odds/<slug>; anything else is answered by the odds calculator.
+ * (The lookup used to send every matchup to /learn/matchups, which 404s for
+ * the ten fallback matchups the learn registry does not carry.)
+ */
+export function matchupPagePath(slug) {
+  const clean = String(slug || '').toLowerCase();
+  if (getHandMatchupBySlug(clean)) return `/learn/matchups/${clean}`;
+  const [a, b] = clean.split('-vs-');
+  const tool = getToolHandMatchup(clean) || (b ? getToolHandMatchup(`${b}-vs-${a}`) : null);
+  if (tool) return `/tools/odds/${tool.slug}`;
+  return '/tools/poker-odds-calculator';
+}
+
+/** Attach the tools registry's computed flop notes to a fallback matchup, or none. */
+function withComputedFlopNotes(rows) {
+  return rows.map((row) => {
+    const [a, b] = row.slug.split('-vs-');
+    const tool = getToolHandMatchup(row.slug) || getToolHandMatchup(`${b}-vs-${a}`);
+    const notes = tool && Array.isArray(tool.flopHitNotes) ? tool.flopHitNotes : null;
+    return { ...row, flopShifts: notes && notes.length ? notes.join(' ') : null };
+  });
+}
+
+export const CANONICAL_HAND_MATCHUPS_FALLBACK = withComputedFlopNotes(withExactMatchupCounts([
+  { slug: 'aa-vs-kk', handA: 'AA', handB: 'KK', title: 'Pocket Aces vs Pocket Kings (AA vs KK)', winA: 81.95, winB: 17.59, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'aa-vs-aks', handA: 'AA', handB: 'AKs', title: 'Pocket Aces vs Ace-King Suited (AA vs AKs)', winA: 87.23, winB: 11.55, tie: 1.22, category: 'Dominated Suit & Blocker' },
+  { slug: 'aa-vs-qq', handA: 'AA', handB: 'QQ', title: 'Pocket Aces vs Pocket Queens (AA vs QQ)', winA: 81.65, winB: 17.89, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'kk-vs-aks', handA: 'KK', handB: 'AKs', title: 'Pocket Kings vs Ace-King Suited (KK vs AKs)', winA: 65.89, winB: 33.54, tie: 0.57, category: 'Pair vs Overcard Blocker' },
+  { slug: 'kk-vs-ako', handA: 'KK', handB: 'AKo', title: 'Pocket Kings vs Ace-King Offsuit (KK vs AKo)', winA: 69.88, winB: 29.53, tie: 0.59, category: 'Pair vs Overcard Blocker' },
+  { slug: 'kk-vs-qq', handA: 'KK', handB: 'QQ', title: 'Pocket Kings vs Pocket Queens (KK vs QQ)', winA: 81.75, winB: 17.79, tie: 0.46, category: 'Overpair vs Underpair' },
+  { slug: 'qq-vs-aks', handA: 'QQ', handB: 'AKs', title: 'Pocket Queens vs Ace-King Suited (QQ vs AKs)', winA: 53.68, winB: 45.92, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'qq-vs-ako', handA: 'QQ', handB: 'AKo', title: 'Pocket Queens vs Ace-King Offsuit (QQ vs AKo)', winA: 56.67, winB: 42.93, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'qq-vs-jj', handA: 'QQ', handB: 'JJ', title: 'Pocket Queens vs Pocket Jacks (QQ vs JJ)', winA: 81.84, winB: 17.68, tie: 0.48, category: 'Overpair vs Underpair' },
+  { slug: 'jj-vs-aks', handA: 'JJ', handB: 'AKs', title: 'Pocket Jacks vs Ace-King Suited (JJ vs AKs)', winA: 53.88, winB: 45.72, tie: 0.40, category: 'Classic Coinflip Race' },
+  { slug: 'jj-vs-tt', handA: 'JJ', handB: 'TT', title: 'Pocket Jacks vs Pocket Tens (JJ vs TT)', winA: 81.91, winB: 17.56, tie: 0.53, category: 'Overpair vs Underpair' },
+  { slug: 'jj-vs-aqs', handA: 'JJ', handB: 'AQs', title: 'Pocket Jacks vs Ace-Queen Suited (JJ vs AQs)', winA: 53.92, winB: 45.65, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: 'tt-vs-aks', handA: 'TT', handB: 'AKs', title: 'Pocket Tens vs Ace-King Suited (TT vs AKs)', winA: 53.96, winB: 45.61, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: 'tt-vs-aqo', handA: 'TT', handB: 'AQo', title: 'Pocket Tens vs Ace-Queen Offsuit (TT vs AQo)', winA: 56.85, winB: 42.73, tie: 0.42, category: 'Classic Coinflip Race' },
+  { slug: '99-vs-aks', handA: '99', handB: 'AKs', title: 'Pocket Nines vs Ace-King Suited (99 vs AKs)', winA: 52.85, winB: 46.72, tie: 0.43, category: 'Classic Coinflip Race' },
+  { slug: '88-vs-ako', handA: '88', handB: 'AKo', title: 'Pocket Eights vs Ace-King Offsuit (88 vs AKo)', winA: 55.34, winB: 44.21, tie: 0.45, category: 'Classic Coinflip Race' },
+  { slug: '77-vs-ak', handA: '77', handB: 'AKo', title: 'Pocket Sevens vs Ace-King (77 vs AK)', winA: 54.82, winB: 44.71, tie: 0.47, category: 'Classic Coinflip Race' },
+  { slug: 'aks-vs-aqs', handA: 'AKs', handB: 'AQs', title: 'Ace-King Suited vs Ace-Queen Suited (AKs vs AQs)', winA: 69.85, winB: 25.43, tie: 4.72, category: 'Dominated Broadway' },
+  { slug: 'ako-vs-aqo', handA: 'AKo', handB: 'AQo', title: 'Ace-King Offsuit vs Ace-Queen Offsuit (AKo vs AQo)', winA: 73.54, winB: 21.82, tie: 4.64, category: 'Dominated Broadway' },
+  { slug: 'aks-vs-kqs', handA: 'AKs', handB: 'KQs', title: 'Ace-King Suited vs King-Queen Suited (AKs vs KQs)', winA: 70.12, winB: 28.45, tie: 1.43, category: 'Dominated King' },
+  { slug: 'aks-vs-jts', handA: 'AKs', handB: 'JTs', title: 'Ace-King Suited vs Jack-Ten Suited (AKs vs JTs)', winA: 59.84, winB: 39.68, tie: 0.48, category: 'High Cards vs Suited Connector' },
+  { slug: 'aa-vs-jts', handA: 'AA', handB: 'JTs', title: 'Pocket Aces vs Jack-Ten Suited (AA vs JTs)', winA: 79.15, winB: 20.42, tie: 0.43, category: 'Overpair vs Suited Connector' },
+  { slug: 'aa-vs-87s', handA: 'AA', handB: '87s', title: 'Pocket Aces vs Eight-Seven Suited (AA vs 87s)', winA: 77.35, winB: 22.18, tie: 0.47, category: 'Overpair vs Suited Connector' },
+  { slug: 'qq-vs-kqs', handA: 'QQ', handB: 'KQs', title: 'Pocket Queens vs King-Queen Suited (QQ vs KQs)', winA: 69.25, winB: 29.88, tie: 0.87, category: 'Pair vs Blocked Overcard' },
+  { slug: '55-vs-jts', handA: '55', handB: 'JTs', title: 'Pocket Fives vs Jack-Ten Suited (55 vs JTs)', winA: 50.12, winB: 49.38, tie: 0.50, category: 'Pair vs Suited Connector' },
+]));
 
 export const CANONICAL_SERIES_GUIDES_FALLBACK = [
   { slug: 'wsop-las-vegas-strategy-guide', name: 'World Series of Poker (WSOP) Las Vegas Strategy & Logistics Guide', venue: 'Horseshoe & Paris Las Vegas', timing: 'Late May - Mid July', typicalBuyInRange: '$400 - $250,000 ($10,000 Main Event)', summary: 'Complete 7-week summer grind blueprint covering registration lines, Bravo/PokerAtlas integration, deepstack side events, and bankroll variance control.' },
@@ -3817,8 +3850,8 @@ export async function readMcpResource(uri, { origin = SITE_ORIGIN, venueStats = 
           text: JSON.stringify(
             {
               ...found,
-              citation_url: `${base}/learn/matchups/${found.slug}`,
-              markdown_url: `${base}/learn/matchups/${found.slug}.md`,
+              citation_url: `${base}${matchupPagePath(found.slug)}`,
+              markdown_url: `${base}${matchupPagePath(found.slug)}.md`,
             },
             null,
             2
@@ -4269,14 +4302,34 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       const board = normalizeCardGroup(args?.board);
       const iterations = Math.min(Math.max(parseInt(args?.iterations, 10) || 10000, 100), 50000);
 
-      const results = calculateEquity({ game, hands, board, iterations });
-      const seats = (Array.isArray(results) ? results : []).map((r, i) => ({
-        seat: i === 0 ? 'Hero' : `Villain ${i}`,
-        equity_percent: Number(r.equity.toFixed(2)),
-        wins: r.wins,
-        ties: r.ties,
-        total_simulated: r.total,
-      }));
+      // Exact whenever the spot can be enumerated (calculator-audit follow-up,
+      // 2026-12-17): the old path sampled every preflop spot with an unseeded
+      // generator while this tool's description said "exact".
+      const exactSpot = exactSpotEquity({ game, hands, board });
+      let method = 'exact';
+      let evaluated = 0;
+      let seats;
+      if (exactSpot) {
+        evaluated = exactSpot.boards;
+        seats = exactSpot.seats.map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: exactSpot.boards,
+        }));
+      } else {
+        const results = calculateEquity({ game, hands, board, iterations });
+        method = results[0]?.exact ? 'exact' : 'sampled';
+        evaluated = results[0]?.total || 0;
+        seats = (Array.isArray(results) ? results : []).map((r, i) => ({
+          seat: i === 0 ? 'Hero' : `Villain ${i}`,
+          equity_percent: Number(r.equity.toFixed(2)),
+          wins: r.wins,
+          ties: r.ties,
+          total_simulated: r.total,
+        }));
+      }
 
       return {
         content: [
@@ -4285,8 +4338,12 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
             text: JSON.stringify(
               {
                 game,
-                simulated_iterations: results[0]?.exact ? 0 : iterations,
-                evaluated_runouts: results[0]?.total || 0,
+                method,
+                method_note: method === 'exact'
+                  ? 'Every remaining board was dealt once.'
+                  : `Random sample of ${evaluated.toLocaleString('en-US')} deals; figures vary slightly between calls.`,
+                simulated_iterations: method === 'exact' ? 0 : iterations,
+                evaluated_runouts: evaluated,
                 board_cards_evaluated: board.length,
                 seats,
                 interactive_calculator_url: `${base}/tools/poker-odds-calculator`,
@@ -5880,7 +5937,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                     handA_equity_percent: m.handAEquity,
                     handB_equity_percent: m.handBEquity,
                     category: m.category,
-                    citation_url: `${base}/learn/matchups/${m.slug}`,
+                    citation_url: `${base}${matchupPagePath(m.slug)}`,
                   })),
                   hub_url: `${base}/learn/matchups`,
                 },
@@ -5937,8 +5994,8 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
                 ev_analysis: resolvedMatchup.evAnalysis,
                 stack_off_ev_notes: resolvedMatchup.stackOffNotes,
                 faqs: resolvedMatchup.faqs,
-                citation_url: `${base}/learn/matchups/${resolvedMatchup.slug}`,
-                markdown_url: `${base}/learn/matchups/${resolvedMatchup.slug}.md`,
+                citation_url: `${base}${matchupPagePath(resolvedMatchup.slug)}`,
+                markdown_url: `${base}${matchupPagePath(resolvedMatchup.slug)}.md`,
               },
               null,
               2
@@ -7482,9 +7539,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         slug: t.slug,
         code: t.code,
         name: t.name,
-        pfr_cbet_freq_pct: t.gtoCbetFreq,
-        optimal_cbet_sizing: t.optimalCbetSize,
-        bb_check_raise_pct: t.checkRaiseFreq,
+        cbet_guideline_label: t.cbetGuidelineLabel,
+        cbet_guideline: t.cbetGuideline,
+        cbet_frequency: t.cbetFrequency,
+        cbet_size: t.cbetSize,
+        cbet_guideline_check_percent: t.cbetCheckPct,
+        cbet_guideline_small_bet_percent: t.cbetSmallBetPct,
+        cbet_guideline_big_bet_percent: t.cbetBigBetPct,
+        cbet_guideline_total_bet_percent: t.cbetTotalBetPct,
+        defender_check_raise: t.defenderCheckRaise,
         range_advantage: t.rangeAdvantage,
         turn_plan: t.bestTurnBarrels,
       }));

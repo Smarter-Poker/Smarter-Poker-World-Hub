@@ -3,6 +3,8 @@ import { getAuthUser } from '../authUtils';
 import { getVerifiedCheckoutAuthorization } from './checkoutAuthorization';
 import { parseVipIntroCatalogOffer, parseVipIntroOfferStatus, vipIntroPromptCopy, vipIntroPromptState } from './vipIntroPrompt.mjs';
 import { parsePhoneWelcomeOffer } from './phoneWelcomeOfferTerms.mjs';
+import { parseVipMenuOffer } from './vipMenuOffer.mjs';
+import { listenBroadcast } from '../broadcastSync';
 
 /* Several prompts on one page ask the same question. They share one request
    per account for a short time; an explicit refresh() always asks again. */
@@ -14,15 +16,23 @@ const NO_PHONE_OFFER = parsePhoneWelcomeOffer(false, null);
 async function readIntroOffer(accountId) {
   try {
     const authorization = await getVerifiedCheckoutAuthorization(accountId);
-    if (!authorization) return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER };
+    if (!authorization) return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
     const response = await fetch('/api/store/vip-membership-status', {
       headers: { Authorization: `Bearer ${authorization.accessToken}` },
       cache: 'no-store',
     });
     const body = await response.json().catch(() => null);
-    return { ...parseVipIntroOfferStatus(response.ok, body), phoneOffer: parsePhoneWelcomeOffer(response.ok, body) };
+    const opensAt = body?.introOffer?.checkoutOpensAt;
+    return {
+      ...parseVipIntroOfferStatus(response.ok, body),
+      phoneOffer: parsePhoneWelcomeOffer(response.ok, body),
+      menuOffer: parseVipMenuOffer(response.ok, body),
+      // A running non-Card VIP term: Card checkout opens when it ends.
+      checkoutOpensAt:
+        response.ok && typeof opensAt === 'string' && Number.isFinite(Date.parse(opensAt)) ? opensAt : null,
+    };
   } catch (_) {
-    return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER };
+    return { eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null };
   }
 }
 
@@ -32,7 +42,7 @@ function sharedIntroOffer(accountId, force) {
   const entry = { at: Date.now(), promise: null };
   entry.promise = readIntroOffer(accountId).then((result) => {
     // An unknown answer is never remembered: the next prompt asks again.
-    if (result.eligible === null && shared.get(accountId) === entry) shared.delete(accountId);
+    if ((result.eligible === null || !result.menuOffer) && shared.get(accountId) === entry) shared.delete(accountId);
     return result;
   });
   shared.set(accountId, entry);
@@ -85,7 +95,7 @@ export function usePublicVipIntroOffer(enabled = true) {
  * `enabled: false` asks nothing, for a prompt that is not on screen.
  */
 export function useVipIntroOffer(accountId, { enabled = true } = {}) {
-  const [state, setState] = useState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER });
+  const [state, setState] = useState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
   const requestRef = useRef(0);
   // A visitor (no account) is shown the offer only while the catalog has it on.
   const publicOffer = usePublicVipIntroOffer(enabled && !accountId);
@@ -93,11 +103,13 @@ export function useVipIntroOffer(accountId, { enabled = true } = {}) {
   const load = useCallback(async (force) => {
     const requestId = ++requestRef.current;
     if (!accountId || !enabled) {
-      setState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER });
+      setState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
       return null;
     }
-    const { eligible, reason, phoneOffer } = await sharedIntroOffer(accountId, force);
-    if (requestRef.current === requestId) setState({ accountId, eligible, reason, phoneOffer: phoneOffer || NO_PHONE_OFFER });
+    const { eligible, reason, phoneOffer, menuOffer, checkoutOpensAt } = await sharedIntroOffer(accountId, force);
+    if (requestRef.current === requestId) {
+      setState({ accountId, eligible, reason, phoneOffer: phoneOffer || NO_PHONE_OFFER, menuOffer: menuOffer || null, checkoutOpensAt: checkoutOpensAt || null });
+    }
     return eligible;
   }, [accountId, enabled]);
 
@@ -113,7 +125,9 @@ export function useVipIntroOffer(accountId, { enabled = true } = {}) {
   /* The phone verification welcome offer for this account (free VIP month +
      welcome diamonds). Only an explicit server `eligible: true` counts. */
   const phoneOffer = current ? state.phoneOffer : NO_PHONE_OFFER;
-  return { eligible, reason, phoneOffer, publicOffer, display: accountId ? eligible === true : publicOffer === true, refresh };
+  const menuOffer = current ? state.menuOffer : null;
+  const checkoutOpensAt = current ? state.checkoutOpensAt : null;
+  return { eligible, reason, phoneOffer, menuOffer, checkoutOpensAt, loaded: current, publicOffer, display: accountId ? eligible === true : publicOffer === true, refresh };
 }
 
 /**
@@ -142,4 +156,36 @@ export function useVipIntroPrompt(accountId, { enabled = true } = {}) {
     publicOffer: offer.publicOffer,
   };
   return { state: vipIntroPromptState(input), copy: vipIntroPromptCopy(input), accountId: resolvedId, phoneOffer: offer.phoneOffer };
+}
+
+/**
+ * The Sign Up For VIP row's answer for the signed-in account (contract
+ * /home/claude/wt/CONTRACT.md section 2, written down in vipMenuOffer.mjs).
+ * Re-read when the drawer opens (the shared cache keeps an answer 60 seconds)
+ * and at once when the app's live VIP flag changes, so a payment that just
+ * went through, or a renewal that just failed, is never answered from before.
+ */
+export function useVipMenuOffer(accountId, { open = true, liveVip = null } = {}) {
+  const offer = useVipIntroOffer(accountId, { enabled: Boolean(accountId) && open });
+  const lastVip = useRef(liveVip);
+  const { refresh } = offer;
+  useEffect(() => {
+    if (lastVip.current === liveVip) return;
+    lastVip.current = liveVip;
+    if (accountId) refresh();
+  }, [accountId, liveVip, refresh]);
+  /* A free-month member who pays the $1 was VIP before and after, so the
+     live flag does not move. The verified payment announces itself instead
+     (vip-status-changed in this tab, smarter_poker_vip_sync in every tab). */
+  useEffect(() => {
+    if (!accountId || typeof window === 'undefined') return undefined;
+    const reread = () => refresh();
+    window.addEventListener('vip-status-changed', reread);
+    const stopListening = listenBroadcast('smarter_poker_vip_sync', reread);
+    return () => {
+      window.removeEventListener('vip-status-changed', reread);
+      stopListening?.();
+    };
+  }, [accountId, refresh]);
+  return offer;
 }

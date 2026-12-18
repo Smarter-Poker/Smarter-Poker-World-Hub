@@ -210,6 +210,9 @@ const EXPECTED_PG17_SUITES = [
   {
     name: 'Owner Operational Notification PostgreSQL Contracts',
     commandMatch: /python3 scripts\/ci\/test-owner-operational-notification-postgres\.py/,
+  },  {
+    name: 'VIP Card Signup Over Any Running Term PostgreSQL 17',
+    commandMatch: /node --test __tests__\/vip-card-signup-over-any-running-term\.test\.mjs/,
   },
 ];
 

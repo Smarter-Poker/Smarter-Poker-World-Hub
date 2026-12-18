@@ -35,16 +35,3 @@ export function captureStoreEvent(event, properties = {}) {
     // Analytics never blocks a purchase, route change, or page render.
   }
 }
-
-export function createCheckoutRequestId(scope = 'store') {
-  const safeScope = String(scope || 'store')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .slice(0, 24);
-
-  if (typeof window !== 'undefined' && window.crypto?.randomUUID) {
-    return `${safeScope}-${window.crypto.randomUUID()}`;
-  }
-
-  return `${safeScope}-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
-}

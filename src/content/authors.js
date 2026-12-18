@@ -11,6 +11,7 @@
  */
 // Room counts are getters reading the current read (src/lib/venueClaims.mjs).
 import { currentRoomLabel } from '../lib/venueClaims.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_POKER_THRESHOLD_STATUS } from '../lib/poker/tools/poker-tax-calculator.mjs';
 
 export const AUTHORS_AS_OF = '2026-11-24';
 export const AUTHORS_BASE_PATH = '/authors';
@@ -97,7 +98,7 @@ export const EDITORIAL_AUTHORS = [
     credentials: [
       'Direct Floor Verification & Club Commander Live Telemetry Integration For Waitlists, Table Counts, And Tournament Clocks.',
       'State-By-State Statutory Audit Covering State Gaming Commissions, Tribal Gaming Compacts, And Texas Social Club Models.',
-      'Federal IRS Form W-2G ($5,000 Net Sweep Threshold), 2026 OBBBA 90% Schedule A Loss Cap, And Foreign Tax Treaty Verification.',
+      `Federal IRS Form W-2G Reporting (${POKER_TAX_W2G_POKER_THRESHOLD_STATUS}), ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} OBBBA ${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.lossDeductibleShare * 100)}% Schedule A Loss Rule, And Foreign Tax Treaty Verification.`,
       'Timestamped Last-Checked Provenance On Every Venue, Series, And Comparison Report.',
     ],
     verificationMethodology: [

@@ -5,8 +5,14 @@
  *
  * Computes tournament monetary equity ($EV) using the Malmuth-Harville
  * Independent Chip Model (ICM) algorithm for AI agents and chat tools.
+ *
+ * The arithmetic is the shared module behind /tools/icm-calculator, so this
+ * route can never disagree with the page. Up to its exact limit the model is
+ * enumerated exactly; above it the engine samples, and every response says
+ * which (`method`, `method_label`), because a sampled figure presented as an
+ * exact one is the defect the 2026-12-17 calculator audit removed.
  */
-import { calculateICM } from '../../../src/engines/ICMCalculator.js';
+import { solveIcm } from '../../../src/lib/poker/tools/icm-calculator.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const ICM_MAX_PLAYERS = 500;
@@ -67,29 +73,24 @@ export default async function handler(req, res) {
       });
     }
 
-    const totalChips = stacks.reduce((a, b) => a + b, 0);
-    const totalPrize = payouts.reduce((a, b) => a + b, 0);
-    const equityResults = calculateICM(stacks, payouts);
+    const solved = solveIcm({ stacks, payouts });
 
-    const players = stacks.map((stack, idx) => {
-      const dollarEquity = equityResults[idx] || 0;
-      const chipSharePct = totalChips > 0 ? (stack / totalChips) * 100 : 0;
-      const equityPct = totalPrize > 0 ? (dollarEquity / totalPrize) * 100 : 0;
-
-      return {
-        player: `Player ${idx + 1}`,
-        chip_stack: stack,
-        chip_share_percent: Number(chipSharePct.toFixed(2)),
-        icm_dollar_equity: Number(dollarEquity.toFixed(2)),
-        prize_pool_share_percent: Number(equityPct.toFixed(2)),
-      };
-    });
+    const players = solved.players.map((p) => ({
+      player: `Player ${p.seat}`,
+      chip_stack: p.stack,
+      chip_share_percent: Number(p.chipSharePct.toFixed(2)),
+      icm_dollar_equity: Number(p.icmDollars.toFixed(2)),
+      prize_pool_share_percent: Number(p.icmSharePct.toFixed(2)),
+    }));
 
     return res.status(200).json({
       success: true,
-      total_chips_in_play: totalChips,
-      total_prize_pool: totalPrize,
-      payout_structure: payouts,
+      total_chips_in_play: solved.totalChips,
+      total_prize_pool: solved.totalPrizePool,
+      payout_structure: solved.payouts,
+      method: solved.method,
+      method_label: solved.methodLabel,
+      ...(solved.method === 'exact' ? {} : { simulated_trials: solved.trials }),
       players,
       interactive_tool_url: `${SITE_ORIGIN}/tools/icm-calculator`,
       citation: `Calculated by Smarter.Poker Tournament ICM Engine (${SITE_ORIGIN}/tools/icm-calculator)`,

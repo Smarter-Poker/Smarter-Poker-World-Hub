@@ -19,7 +19,7 @@
  * uniformly random hand), betting, and fold equity.
  */
 import { HAND_MATCHUP_COUNTS } from '../../../content/tools/handMatchupCounts.generated.mjs';
-import { parseCardList, enumerateHeadsUp, RANK_CHARS } from './exactShowdown.mjs';
+import { parseCardList, enumerateHeadsUp, enumerateEquity, RANK_CHARS } from './exactShowdown.mjs';
 import { hitProbability } from './outs-calculator.mjs';
 
 /** Percentages (unrounded) from stored counts. */
@@ -170,3 +170,52 @@ export function drawLine(outs) {
 
 export const POKER_ODDS_METHOD_LINE =
   'Method: Exact Enumeration Of Every Remaining Board For The Listed Cards; Hand Classes Are Averaged Over Every Suit Pairing. Not Modelled: Ranges, Betting, Fold Equity.';
+
+/**
+ * Most hand evaluations one exact multiway request may spend (boards x hands,
+ * with each Omaha hand counting 60 times for its 60 two-plus-three choices).
+ * Every Hold'em spot fits: heads-up preflop is 1,712,304 boards x 2 hands.
+ * Omaha fits once the flop is out. Above it the caller samples and must say so.
+ */
+export const EXACT_ODDS_MAX_EVALUATIONS = 20_000_000;
+
+function choose(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return Math.round(r);
+}
+
+/**
+ * Exact equity for explicit hands on an optional board, by dealing every
+ * remaining board once. `game` is 'nlhe' (or 'holdem') or 'plo4'/'plo5'/'plo6'.
+ * Returns null when the spot is too large to enumerate within
+ * EXACT_ODDS_MAX_EVALUATIONS, or when the cards are unreadable or repeated;
+ * the caller then samples and labels the result as a sample.
+ */
+export function exactSpotEquity({ game = 'nlhe', hands = [], board = [] } = {}) {
+  const omaha = /^plo/i.test(String(game));
+  // Cards may be text ('Ah', '10h') or the engine's card objects ({ rank: '10', suit: 'hearts' }).
+  const cardText = (c) => (c && typeof c === 'object' ? `${c.rank === '10' ? 'T' : c.rank}${String(c.suit || '').charAt(0)}` : String(c));
+  const toCards = (group) => parseCardList(Array.isArray(group) ? group.map(cardText).join(' ') : String(group || ''));
+  const parsedHands = hands.map(toCards);
+  const parsedBoard = toCards(board);
+  if (parsedHands.length < 2 || parsedHands.some((h) => h.invalid.length || h.cards.length < 2)) return null;
+  if (parsedBoard.invalid.length || parsedBoard.cards.length > 5) return null;
+  const all = [...parsedHands.flatMap((h) => h.cards), ...parsedBoard.cards];
+  if (new Set(all).size !== all.length) return null;
+  const need = 5 - parsedBoard.cards.length;
+  const boards = choose(52 - all.length, need);
+  const perHand = omaha ? 60 : 1;
+  if (boards * parsedHands.length * perHand > EXACT_ODDS_MAX_EVALUATIONS) return null;
+  const r = enumerateEquity({
+    hands: parsedHands.map((h) => h.cards),
+    board: parsedBoard.cards,
+    game: omaha ? 'omaha' : 'holdem',
+  });
+  return {
+    method: 'exact',
+    boards: r.boards,
+    seats: r.equity.map((eq, i) => ({ equity: eq * 100, wins: r.wins[i], ties: r.ties[i] })),
+  };
+}
