@@ -208,9 +208,10 @@ export const PLAYER_ARCHETYPES_MD_CATALOG = PLAYER_ARCHETYPES.map((a) => ({
 export const BOARD_TEXTURES_MD_CATALOG = BOARD_TEXTURES.map((t) => ({
   slug: t.slug,
   name: t.name,
-  cbetFreq: t.gtoCbetFreq,
-  sizing: t.optimalCbetSize,
-  xrPct: t.checkRaiseFreq,
+  cbetGuidelineLabel: t.cbetGuidelineLabel,
+  cbetFreq: t.cbetFrequency,
+  sizing: t.cbetSize,
+  defenderCheckRaise: t.defenderCheckRaise,
   advantage: t.rangeAdvantage,
   turnPlan: t.bestTurnBarrels,
 }));
@@ -2557,7 +2558,7 @@ export function buildHumansTxt() {
     'Famous Hands Solver Archive: 12 Iconic Hands (https://smarter.poker/learn/famous-hands)',
     'Player Progression Roadmaps: 5 90-Day Curriculums (https://smarter.poker/learn/roadmaps)',
     'Player Archetype Exploits: 8 Player Profiles (https://smarter.poker/learn/player-types)',
-    'Canonical Flop Board Textures: 12 Solver Guides (https://smarter.poker/learn/board-textures)',
+    'Flop Board Texture Strategy Guides: 12 Archetypes (https://smarter.poker/learn/board-textures)',
     'Poker Math Formulas Encyclopedia: 15 Equations & Proofs (https://smarter.poker/learn/formulas)',
     'MTT Tournament Stages Playbook: 8 Phases (https://smarter.poker/learn/tournament-stages)',
     'Poker Leak Diagnosis & Cure Directory: 12 Leaks (https://smarter.poker/learn/leaks)',

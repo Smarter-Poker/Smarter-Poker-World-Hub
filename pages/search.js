@@ -786,7 +786,7 @@ export const SEARCH_INDEX = [
     href: boardTexturePath(bt.slug),
     title: bt.title,
     summary: bt.summary,
-    badge: `${bt.code} (${bt.optimalCbetSize})`,
+    badge: `${bt.code} (C-Bet Guideline ${bt.cbetTotalBetPct}%)`,
   })),
   ...US_POKER_STATES.map((st) => ({
     category: 'US State Guides',
@@ -1124,7 +1124,7 @@ export default function UniversalPokerSearchPage() {
       ).map((bt) => ({
         title: bt.title,
         href: boardTexturePath(bt.slug),
-        badge: `${bt.code} (${bt.optimalCbetSize})`,
+        badge: `${bt.code} (C-Bet Guideline ${bt.cbetTotalBetPct}%)`,
         summary: bt.summary,
       })),
     ];
