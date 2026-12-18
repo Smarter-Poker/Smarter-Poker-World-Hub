@@ -86,6 +86,7 @@ import {
     isValidPhoneE164,
     checkPreludeVerification,
     PRELUDE_VERIFY_MARKER,
+    OTP_MAX_ATTEMPTS,
 } from '../../../src/lib/phoneVerification.mjs';
 
 const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
@@ -116,7 +117,7 @@ function getSupabase() {
     return _supabase;
 }
 
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = OTP_MAX_ATTEMPTS;
 
 /* ── Phone verification pays 500 Diamonds, never VIP (Dan, 2026-12-17). The
       free VIP month it used to pay (90 days, then 30) is retired: VIP starts
