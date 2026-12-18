@@ -164,7 +164,34 @@ export async function mintVipMenuQaSession({ admin, anon }) {
   const session = verified.data?.session;
   if (verified.error || !session) throw new VipMenuQaError('sign-in-refused', 'the fixture sign-in was refused');
   assert.equal(assertVipMenuQaUser(session.user), userId, 'the minted session belongs to another account');
+  await ensureVipMenuQaAgeStated(anon);
   return { session, userId };
+}
+
+/** The adult date of birth the fixture states, as any adult player does once. */
+export const VIP_MENU_QA_BIRTHDAY = '1990-01-01';
+
+/**
+ * Poker Arena opens an age gate (an alertdialog over the whole page) for any
+ * account that has not stated a date of birth, so a brand-new fixture never
+ * reached its menu (first live run, 2026-12-18: "<div role=alertdialog>
+ * intercepts pointer events"). The fixture answers it the way a player does:
+ * through its own session, with the player's own RPCs, once. It never writes
+ * the profile with the service credential.
+ */
+export async function ensureVipMenuQaAgeStated(client) {
+  const read = async () => {
+    const { data, error } = await client.rpc('fn_my_age_gate_status');
+    if (error || !data || data.ok !== true) {
+      throw new VipMenuQaError('could-not-tell', `the fixture age gate status could not be read (${error?.message || data?.reason || 'no answer'})`);
+    }
+    return data.verified === true;
+  };
+  if (await read()) return { stated: false };
+  const { error } = await client.rpc('fn_set_my_birthday', { p_birthday: VIP_MENU_QA_BIRTHDAY });
+  if (error) throw new VipMenuQaError('could-not-tell', `the fixture could not state its date of birth (${error.message})`);
+  if (!(await read())) throw new VipMenuQaError('could-not-tell', 'the fixture stated its date of birth but the age gate still asks');
+  return { stated: true };
 }
 
 function writeFailureReport(error) {
