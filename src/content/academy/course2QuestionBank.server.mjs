@@ -11,7 +11,8 @@
  *   - TOTAL: 60 server-graded questions
  *
  * Every figure is computed by src/lib/learn/pokerMath.js or
- * src/lib/learn/course2Math.mjs. Each question names the lesson it reviews by
+ * src/lib/learn/course2Math.mjs; satellite seat figures by the exact satellite
+ * module, src/lib/poker/satelliteIcm.mjs, on the lesson's own stacks. Each question names the lesson it reviews by
  * topic (reviewTopic); the slot id is resolved at load. The public versionId
  * digest covers the release, id, prompt and options and never the key.
  * Never import this file from a page or component.
@@ -20,6 +21,8 @@
 
 import { createHash } from 'node:crypto';
 import { COURSE2_LESSONS } from './course2/course2Curriculum.mjs';
+import { C_SAT_STACKS } from './course2/unitC.mjs';
+import { solveSatelliteSpot } from '../../lib/poker/satelliteIcm.mjs';
 import {
   bountyRequiredEquity,
   combosWithDead,
@@ -84,8 +87,8 @@ const FT_STACKS = [40000, 25000, 20000, 10000, 5000];
 const FT_PAY = [35, 25, 18, 12, 10];
 const FT_BIG = pct(icmCallThreshold(FT_STACKS, FT_PAY, 1, 0).icm);
 const FT_SHORT = pct(icmCallThreshold(FT_STACKS, FT_PAY, 1, 4).icm);
-const SAT = icmCallThreshold([20000, 25000, 9000, 9000, 9000, 9000, 9000, 9000, 9000, 9000, 2000], new Array(10).fill(1), 0, 1);
-const SAT_NEED = pct(SAT.icm);
+const SAT = solveSatelliteSpot({ stacks: [...C_SAT_STACKS], seats: 10, heroIndex: 0, villainIndex: 1 });
+const SAT_NEED = pct(SAT.requiredEquity);
 const BOUNTY_WITH = pct(bountyRequiredEquity(10000, 11500, 5000));
 const BOUNTY_PLAIN = pct(bountyRequiredEquity(10000, 11500, 0));
 const PLO_SHOWDOWN = omahaShowdownHands();
@@ -642,7 +645,7 @@ export const COURSE2_FINAL_EXAM_QUESTIONS = Object.freeze([
     category: 'satellites', conceptTag: 'satellite_flat_prize', reviewTopic: 'c2-satellites-and-bounties',
     options: o('50%', '85%', '68.7%', SAT_NEED),
     correctOptionId: 'd',
-    explanation: `Your seat is already about ${pct(SAT.now)} likely, so a call needs about ${SAT_NEED}. No hand is that strong: fold.`,
+    explanation: `Your seat is already about ${pct(SAT.seatProbability)} likely, so a call needs about ${SAT_NEED}. No hand is that strong: fold.`,
   },
   {
     id: 'c2f-q13',

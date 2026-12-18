@@ -1963,6 +1963,24 @@
       "sha256": "67971a0632a03e107d3b70fd9737bcc27869ca55c16afa03941bbc46329dd5de",
       "installedVersion": "20261218044652",
       "installedName": "phone_verified_catalog_pays_500_diamonds"
+    },
+    {
+      "path": "supabase/migrations/20261218041000_home_game_round3_schema.sql",
+      "sha256": "7433f7644c3a4063f2585e001c901773f26dfa3f416749d9c1b218fc62407375",
+      "installedVersion": "20261218041000",
+      "installedName": "home_game_round3_schema"
+    },
+    {
+      "path": "supabase/migrations/20261218041100_home_game_round3.sql",
+      "sha256": "c2bb5807a456deeb1da7e54026d5234d07a04a22b89deedaae77a8ceef95eed2",
+      "installedVersion": "20261218041100",
+      "installedName": "home_game_round3"
+    },
+    {
+      "path": "supabase/migrations/20261218041200_home_game_group_gates_attach.sql",
+      "sha256": "4fcd5ecaf63b8c6678a487d6887f201c92212ae41b6408f92b150cd37d4ccb57",
+      "installedVersion": "20261218041200",
+      "installedName": "home_game_group_gates_attach"
     }
   ]
 }
