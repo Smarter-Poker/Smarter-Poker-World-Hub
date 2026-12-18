@@ -111,7 +111,7 @@ export default async function handler(req, res) {
             session.user_id
                 ? client
                     .from('profiles')
-                    .select('display_name, username, is_horse')
+                    .select('display_name, username')
                     .eq('id', session.user_id)
                     .maybeSingle()
                 : Promise.resolve({ data: null }),

@@ -9,27 +9,6 @@
 import { opponentDisplayName } from './opponentLabel.mjs';
 import { isPvpOpponentKey, pvpAvatarUrl } from './pvpMatchmakingPolicy.mjs';
 
-export function isPvpHorseOpponent(opponentOrRow) {
-    if (!opponentOrRow || typeof opponentOrRow !== 'object') return false;
-    const opponent = opponentOrRow.opponent && typeof opponentOrRow.opponent === 'object'
-        ? opponentOrRow.opponent
-        : opponentOrRow;
-    const matchType = String(
-        opponentOrRow.match_type ?? opponentOrRow.matchType ?? opponentOrRow.kind ?? '',
-    ).trim().toLowerCase();
-    const displayName = String(
-        opponent?.displayName ?? opponent?.display_name ?? opponent?.label ?? '',
-    ).trim().toLowerCase();
-    return Boolean(
-        opponent?.isHorse === true
-        || opponent?.is_horse === true
-        || opponent?.kind === 'horse'
-        || matchType === 'human_horse'
-        || matchType === 'horse'
-        || displayName === 'smarter horse',
-    );
-}
-
 export function resolvePvpOpponentKey(opponentOrRow) {
     if (!opponentOrRow || typeof opponentOrRow !== 'object') return null;
     const opponent = opponentOrRow.opponent && typeof opponentOrRow.opponent === 'object'
@@ -53,9 +32,9 @@ export function resolvePvpOpponentKey(opponentOrRow) {
         opponent?.displayName ?? opponent?.display_name ?? opponentOrRow.opponentName ?? opponentOrRow.opponent_name ?? '',
     ).trim();
     if (!name) return null;
-    const lower = name.toLowerCase();
-    if (lower === 'player' || lower === 'smarter horse') return null;
-    return name;
+    // A name the label helper refuses (empty, generic or a retired server
+    // label) is not an identity to group by.
+    return opponentDisplayName({ displayName: name }) === 'Player' ? null : name;
 }
 
 // Compatibility with historical rows. Every current response has a viewer-scoped key.
@@ -93,7 +72,6 @@ export function buildPvpRivalryCards(historyRows, { maxCards = 4 } = {}) {
         if (!existing) {
             byKey.set(normKey, {
                 opponentKey: key,
-                isHorse: isPvpHorseOpponent(row),
                 avatarUrl: pvpAvatarUrl(opponent?.avatarUrl ?? opponent?.avatar_url),
                 opponentName: rawName,
                 played: 1,

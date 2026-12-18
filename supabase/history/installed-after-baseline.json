@@ -1933,6 +1933,18 @@
       "sha256": "355e756813b895c3215e293d6e3305e944634943fc20412899de39c9aeebc11a",
       "installedVersion": "20261218023611",
       "installedName": "vip_card_signup_open_to_every_member_never_subscribed"
+    },
+    {
+      "path": "supabase/migrations/20261218031557_trivia_players_are_never_labelled_in_the_browser.sql",
+      "sha256": "094689ec525e75194a7b717671191b3f997ea3c24d3af10eff8db7ecfae1985e",
+      "installedVersion": "20261218031557",
+      "installedName": "trivia_players_are_never_labelled_in_the_browser"
+    },
+    {
+      "path": "supabase/migrations/20261218031815_trivia_weekly_pvp_quest_counts_every_opponent.sql",
+      "sha256": "5da67c403bd59f441dcdd3e0a35fe4ef65525a01e2425c407eb0ae5c06947763",
+      "installedVersion": "20261218031815",
+      "installedName": "trivia_weekly_pvp_quest_counts_every_opponent"
     }
   ]
 }

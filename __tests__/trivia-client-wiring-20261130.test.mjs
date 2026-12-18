@@ -233,30 +233,30 @@ function extractFunction(src, name) {
     return new Function(match[1], match[2]);
 }
 
-test('(4) the PvP ratings route includes horses unless includeHorses=false is explicit', () => {
+// Ledger 190 (2026-12-17): there is no "people only" board any more. Diffing
+// it against the full board named every horse, so both routes ignore any
+// includeHorses value and always rank every player.
+test('(4) the PvP ratings route always ranks every player and ignores includeHorses', () => {
     const route = read('pages/api/trivia/pvp/ratings.js');
-    const includeHorsesFromQuery = extractFunction(route, 'includeHorsesFromQuery');
-    for (const value of [undefined, null, '', 'true', 'TRUE', '1', 'yes', 'sometimes']) {
-        assert.equal(includeHorsesFromQuery(value), true, `includeHorses=${JSON.stringify(value)} keeps every player`);
-    }
-    for (const value of ['false', 'FALSE', ' false ']) {
-        assert.equal(includeHorsesFromQuery(value), false, `includeHorses=${JSON.stringify(value)} opts out`);
-    }
-    assert.match(route, /const includeHorses = includeHorsesFromQuery\(req\.query\?\.includeHorses\);/);
-    assert.doesNotMatch(route, /includeHorses === 'true'/);
+    assert.doesNotMatch(route, /function includeHorsesFromQuery|req\.query\?\.includeHorses/);
+    assert.match(route, /p_include_horses: true,/);
+    assert.doesNotMatch(route, /is_horse/);
+    assert.doesNotMatch(route, /scope: includeHorses/);
     assert.doesNotMatch(route, /humans-only default/);
 });
 
-test('(4) the championship route includes horses unless includeHorses=false is explicit', () => {
+test('(4) the championship route always ranks every player and ignores includeHorses', () => {
     const route = read('pages/api/trivia/championship.js');
-    assert.match(route, /const includeHorses = String\(req\.query\?\.includeHorses \?\? ''\)\.trim\(\)\.toLowerCase\(\) !== 'false';/);
-    assert.doesNotMatch(route, /includeHorses \|\| 'false'/);
-    assert.match(route, /p_include_horses: includeHorses,/);
+    assert.doesNotMatch(route, /req\.query\?\.includeHorses/);
+    assert.match(route, /p_include_horses: true,/);
+    assert.doesNotMatch(route, /participant_kind|participantKind:/);
+    assert.match(route, /\.\.\.toPublicStandings\(standingsPayload\)/);
 });
 
 test('(4) the championship panel shows every player by default and takes qualification from the server', () => {
     const panel = read('src/components/trivia/MonthlyChampionshipPanel.jsx');
-    assert.match(panel, /championship\?includeHorses=true/);
+    assert.match(panel, /\/api\/trivia\/championship\?limit=/);
+    assert.doesNotMatch(panel, /includeHorses/);
     assert.doesNotMatch(panel, /Humans Only \(Default\)/);
     assert.doesNotMatch(panel, /setIncludeHorses|Show Humans Only/);
     assert.match(panel, /const qualifiers = Array\.isArray\(eventStatus\?\.qualifiers\) \? eventStatus\.qualifiers : \[\];/);

@@ -10,8 +10,8 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull } from '../../../../src/lib/server/serviceRoleKey.js';
-import { opponentDisplayName } from '../../../../src/lib/trivia/opponentLabel.mjs';
-import { isPvpOpponentKey, pvpAvatarUrl, toPvpHistoryDto } from '../../../../src/lib/trivia/pvpMatchmakingPolicy.mjs';
+import { toPvpHistoryDto } from '../../../../src/lib/trivia/pvpMatchmakingPolicy.mjs';
+import { mapRpcRivalryCard } from '../../../../src/lib/trivia/playerFacingProjections.mjs';
 import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
@@ -37,36 +37,6 @@ function isMissingRpcError(err) {
     return code === '42883'
         || code === 'PGRST202'
         || /Could not find the function|function .* does not exist/i.test(msg);
-}
-
-function mapRpcRivalryCard(row) {
-    if (!row || typeof row !== 'object') return null;
-    if (!isPvpOpponentKey(row.opponentKey)) return null;
-    const rawName = opponentDisplayName(row);
-    const played = Math.max(0, Math.trunc(Number(row.matchesPlayed) || 0));
-    const wins = Math.max(0, Math.trunc(Number(row.wins) || 0));
-    const losses = Math.max(0, Math.trunc(Number(row.losses) || 0));
-    const ties = Math.max(0, Math.trunc(Number(row.ties) || 0));
-    const rawStake = Number(row.lastStakeAmount);
-    const lastStakeAmount = Number.isInteger(rawStake) && rawStake > 0 ? rawStake : null;
-    const lastMatchId = typeof row.lastMatchId === 'string' && row.lastMatchId.trim() ? row.lastMatchId.trim() : null;
-    return {
-        opponentKey: row.opponentKey,
-        isHorse: row.isHorse === true,
-        opponentName: rawName,
-        displayName: rawName,
-        avatarUrl: pvpAvatarUrl(row.avatarUrl),
-        played,
-        matchesPlayed: played,
-        wins,
-        losses,
-        ties,
-        netDiamonds: Math.trunc(Number(row.netDiamonds) || 0),
-        lastStake: lastStakeAmount,
-        lastStakeAmount,
-        lastMatchId,
-        lastPlayedAt: typeof row.lastPlayedAt === 'string' ? row.lastPlayedAt : null,
-    };
 }
 
 function parseMaxCards(raw) {

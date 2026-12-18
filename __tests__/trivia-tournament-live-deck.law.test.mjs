@@ -82,7 +82,7 @@ const NOW = Date.parse('2026-12-03T01:47:30.000Z');
 const TOURNAMENT = {
     tournamentId: 't1', state: 'registration', startsAt: '2026-12-03T02:00:00.000Z',
     registrationOpensAt: '2026-12-02T02:00:00.000Z', registrationClosesAt: '2026-12-03T02:00:00.000Z',
-    entryFee: 100, bracketCapacity: 256, humansEntered: 31, horsesEntered: 118, humanSeatsRemaining: 100,
+    entryFee: 100, bracketCapacity: 256, playersEntered: 149, seatsRemaining: 100,
     prizePoolBasis: 'projected', projectedPrizePool: 23040, estimatedPrizePool: 2790, viewer: { entered: false },
 };
 
@@ -260,7 +260,7 @@ test('the round-start splash only draws the server countdown and never holds a r
 
 test('the celebration shows the receipt amount only, once per event', async () => {
     const { buildCelebrationModel } = await import('../src/components/trivia/tournaments/tournamentModel.mjs');
-    const tournament = { tournamentId: 't1', name: 'Tonight', humansEntered: 31, horsesEntered: 118 };
+    const tournament = { tournamentId: 't1', name: 'Tonight', playersEntered: 149 };
     const champ = buildCelebrationModel({ tournament, myRun: { entered: true, entrant: { status: 'champion' }, history: [{ result: 'won' }, { result: 'bye' }] }, receipt: { payout: { amount: 9216, rank: 1 } } });
     assert.equal(champ.kind, 'champion');
     assert.equal(champ.amount, 9216);
