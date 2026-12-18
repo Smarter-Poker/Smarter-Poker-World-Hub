@@ -214,9 +214,9 @@ test('the reads are flat service-role queries over every player, horses included
     };
     const data = await readMoneyWatch(client, { nowMs: NOW });
     assert.deepEqual(Object.keys(data).sort(), ['decided', 'decidedMatches', 'escrows', 'matches', 'overdueMatches',
-        'ratedMatchIds', 'ratingFailures', 'tournaments']);
+        'ratedMatchIds', 'ratingFailures', 'stalledRounds', 'tournaments']);
     const tables = calls.map((c) => c.table);
-    for (const t of ['trivia_ledger_accounts', 'trivia_pvp_matches', 'trivia_pvp_settlement_decisions', 'trivia_pvp_rating_events', 'trivia_pvp_match_events']) {
+    for (const t of ['trivia_tournament_bracket_rounds', 'trivia_ledger_accounts', 'trivia_pvp_matches', 'trivia_pvp_settlement_decisions', 'trivia_pvp_rating_events', 'trivia_pvp_match_events']) {
         assert.ok(tables.includes(t), t);
     }
     const escrow = calls.find((c) => c.table === 'trivia_ledger_accounts');
@@ -230,3 +230,19 @@ test('the producer declares its resolve path', () => {
     const manifest = JSON.parse(fs.readFileSync('docs/reliability-controller/worldhub-alert-producers.json', 'utf8'));
     assert.equal(manifest.sources[MONEY_WATCH_SOURCE]?.kind, 'twin-event');
 });
+
+test('a tournament round still open past its deadline fails the run (ledger 189)', () => {
+    const T = '33333333-3333-4333-8333-333333333333';
+    const stalledRounds = [
+        { tournament_id: T, round_number: 1, status: 'open', deadline_at: minutesAgo(25) },
+        { tournament_id: T, round_number: 2, status: 'open', deadline_at: minutesAgo(5) },
+    ];
+    const out = assessMoneyWatch({ ...healthyData(), stalledRounds, sweep: OK_SWEEP, nowMs: NOW });
+    const c = out.conditions.find((x) => x.alertname === 'TriviaTournamentRoundStalled');
+    assert.ok(c && c.failing && c.severity === 'critical');
+    assert.deepEqual(c.identity, [`tournament:${T}:round:1`], 'a round inside the grace is not stalled');
+    assert.equal(out.metrics.stalled_rounds, 1);
+    const fine = assessMoneyWatch({ ...healthyData(), stalledRounds: [stalledRounds[1]], sweep: OK_SWEEP, nowMs: NOW });
+    assert.ok(!fine.conditions.some((x) => x.alertname === 'TriviaTournamentRoundStalled'));
+});
+

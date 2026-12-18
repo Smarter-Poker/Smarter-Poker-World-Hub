@@ -23,6 +23,11 @@
  *       completed on or after the first rating event has no rating row GRACE
  *       after it completed.
  *   TriviaPvpRatingFailed    warning   'rating_failed' match events in 24 h.
+ *   TriviaTournamentRoundStalled critical  a Trivia tournament round is still
+ *       open GRACE after its deadline (ledger 189: on 2026-12-18 a scheduler
+ *       tick that overran its statement limit rolled back every minute and the
+ *       Nightly's rounds sat open past their deadlines with nothing reporting
+ *       it; a round normally closes within a minute of its deadline).
  *   TriviaMoneyWatchFailed   critical  the watch could not read the tables.
  *       "Could not tell" is never a pass.
  *
@@ -56,6 +61,7 @@ export const MONEY_WATCH_ALERTS = Object.freeze({
     sweep: 'TriviaPvpSweepFailed',
     unrated: 'TriviaPvpRatingMissing',
     ratingFailed: 'TriviaPvpRatingFailed',
+    roundStalled: 'TriviaTournamentRoundStalled',
     watch: 'TriviaMoneyWatchFailed',
 });
 const PAGE = 1000;
@@ -100,7 +106,7 @@ export function escrowDueAt(account, { match, tournament } = {}) {
  */
 export function assessMoneyWatch({
     escrows = [], matches = [], tournaments = [], overdueMatches = [], decided = [], decidedMatches = [],
-    ratedMatchIds = [], ratingFailures = [], sweep = null, nowMs = Date.now(),
+    ratedMatchIds = [], ratingFailures = [], stalledRounds = [], sweep = null, nowMs = Date.now(),
     graceMinutes = MONEY_WATCH_GRACE_MINUTES,
 } = {}) {
     const graceMs = graceMinutes * 60_000;
@@ -173,6 +179,21 @@ export function assessMoneyWatch({
         });
     }
 
+    const stalled = stalledRounds
+        .filter((r) => r && r.status === 'open' && nowMs - ms(r.deadline_at) > graceMs)
+        .map((r) => ({ subject: `tournament:${r.tournament_id}:round:${r.round_number}`,
+            minutes_past_deadline: Math.round((nowMs - ms(r.deadline_at)) / 60_000) }))
+        .sort((x, y) => x.subject.localeCompare(y.subject));
+    if (stalled.length > 0) {
+        conditions.push({
+            alertname: MONEY_WATCH_ALERTS.roundStalled, severity: 'critical', failing: true,
+            identity: stalled.map((x) => x.subject),
+            summary: `${stalled.length} Trivia tournament round(s) still open more than ${graceMinutes} minutes past the deadline `
+                + `(oldest ${Math.max(...stalled.map((x) => x.minutes_past_deadline))} min): the tournament scheduler is not advancing`,
+            detail: { stalled_rounds: stalled.slice(0, 50) },
+        });
+    }
+
     return {
         healthy: conditions.length === 0,
         failing: conditions.some((c) => c.failing),
@@ -180,6 +201,7 @@ export function assessMoneyWatch({
         metrics: {
             stuck_escrow: stuck.length, stuck_escrow_total: stuck.reduce((s, x) => s + x.balance, 0),
             overdue_matches: overdue.length, unrated: unrated.length, rating_failed_24h: ratingFailures.length,
+            stalled_rounds: stalled.length,
             sweep_pvp_settled: Number(sweep?.pvp_settled) || 0, sweep_pvp_failed: pvpFailed,
         },
     };
@@ -232,7 +254,10 @@ export async function readMoneyWatch(supabase, { nowMs = Date.now(), graceMinute
     const ratingFailures = await one(supabase.from('trivia_pvp_match_events')
         .select('id,match_id,occurred_at').eq('event_type', 'rating_failed')
         .gt('occurred_at', new Date(nowMs - 24 * 3600_000).toISOString()).limit(200), 'rating failures');
-    return { escrows, matches, tournaments, overdueMatches, decidedMatches, decided, ratedMatchIds, ratingFailures };
+    const stalledRounds = await one(supabase.from('trivia_tournament_bracket_rounds')
+        .select('tournament_id,round_number,status,deadline_at').eq('status', 'open')
+        .lt('deadline_at', dueBefore).order('deadline_at').limit(200), 'stalled tournament rounds');
+    return { escrows, matches, tournaments, overdueMatches, decidedMatches, decided, ratedMatchIds, ratingFailures, stalledRounds };
 }
 
 /** Firing event for a condition. Same stuck set, same key: an hourly repeat bumps one inbox row. */
