@@ -60,12 +60,12 @@ const INITIAL_PROMO_DRAFT = {
 };
 
 const WELCOME_BACK_PROMO_DRAFT = {
-    subject: 'We Miss You At The Tables: Accept 25 Free Chips, 500 Free Diamonds & 1-Month Free VIP',
-    headline: '25 Free Chips + 500 Free Diamonds + 1-Month Free VIP',
-    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips, 500 Free Diamonds, and 1 Month of Free VIP Access.',
+    subject: 'We Miss You At The Tables: Accept 25 Free Chips & 500 Free Diamonds',
+    headline: '25 Free Chips + 500 Free Diamonds',
+    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips and 500 Free Diamonds.',
     ctaLabel: 'Accept Your Offer',
     ctaUrl: 'https://smarter.poker/promo/welcome-back',
-    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips, 500 Diamonds + 1-Month Free VIP: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips + 500 Diamonds: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
     postalAddress: 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453',
     channels: 'both',
     scope: 'inactive_21d',

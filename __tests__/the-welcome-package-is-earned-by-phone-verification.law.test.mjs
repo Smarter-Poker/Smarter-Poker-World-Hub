@@ -136,7 +136,9 @@ test('the welcome screen exists, is a hub page with the global header, and is re
   assert.match(menus, /createMenuItem\.navigation\(\s*\n\s*'Verify Phone Number',\s*\n\s*'\/hub\/verify-phone\?choice=phone'/, 'unverified players get the menu item, on the phone-only path');
   assert.match(hubIndex, /router\.replace\('\/hub\/verify-phone\?welcome=1'\)/, 'the hub sends a young unverified player to the welcome screen');
   assert.match(hubIndex, /phone_prompt_dismissed_at/, 'the hub honours a dismissed prompt');
-  assert.match(avatarCtx, /data\.welcomePackage\?\.granted === true/, 'the "500 Diamonds + VIP" popup only fires once the package was granted');
+  // Superseded 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): the popup's art announces a free
+  // 30-Day VIP Card, so it never opens at all (__tests__/vip-is-only-ever-bought.law.test.mjs).
+  assert.doesNotMatch(avatarCtx, /setShowWelcomeModal\(\s*true\s*\)/, 'the "500 Diamonds + 30-Day VIP Card" popup never opens');
   assert.doesNotMatch(appRoot, /<PhoneVerifyGate/, 'the retired 90-day popup gate stays retired');
 });
 
