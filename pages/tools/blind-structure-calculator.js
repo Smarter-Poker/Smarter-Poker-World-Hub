@@ -19,6 +19,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -176,8 +178,14 @@ export default function BlindStructureCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> As A Rule Of Thumb, A No-Limit Hold'Em Tournament Usually Ends When <strong>Total Chips In Play Equal About 25 Big Blinds</strong> (20 To 30 Is The Usual Range). This Calculator Grows The Blinds Geometrically From Level 1 To That Big Blind Across <strong>Your Target Hours</strong>, Snaps Each Level To A Chip-Friendly Size, And Lists <strong>The Starting Chips Per Player</strong> And When Each Denomination Can Be Coloured Up.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -185,23 +193,14 @@ export default function BlindStructureCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1040, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Blind Structure Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Tournament Blind Structure &amp; Chip Distribution Generator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          <strong>Direct Answer:</strong> As A Rule Of Thumb, A No-Limit Hold'Em Tournament Usually Ends When <strong>Total Chips In Play Equal About 25 Big Blinds</strong> (20 To 30 Is The Usual Range). This Calculator Grows The Blinds Geometrically From Level 1 To That Big Blind Across <strong>Your Target Hours</strong>, Snaps Each Level To A Chip-Friendly Size, And Lists <strong>The Starting Chips Per Player</strong> And When Each Denomination Can Be Coloured Up.
-        </p>
-
+      <ToolPageShell
+        slug="blind-structure-calculator"
+        crumb="Blind Structure Calculator"
+        heading="Poker Tournament Blind Structure & Chip Distribution Generator"
+        helpAnswer={directAnswer}
+        faqs={BLIND_STRUCTURE_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Tournament Blind Structure And Chip Calculator"
           toolPath={canonicalPath}
@@ -221,243 +220,152 @@ export default function BlindStructureCalculatorPage({
         />
 
         {/* Interactive Blind Generator Panel */}
-        <section
-          aria-label="Interactive Blind Structure Generator"
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: 0,
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#38bdf8', margin: '0 0 18px 0' }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Blind Structure Generator">
+          <h2 className="sd-section-title">
             Interactive Tournament Clock &amp; Blind Schedule Builder
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Players / Entries
-                <input
-                  type="number"
-                  min="2"
-                  max="500"
-                  value={players}
-                  onChange={(e) => setPlayers(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#070b14',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Total Players / Entries</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="2"
+                max="500"
+                value={players}
+                onChange={(e) => setPlayers(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Starting Chip Stack
-                <select
-                  value={startingStack}
-                  onChange={(e) => setStartingStack(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#070b14',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {STACK_OPTIONS.map((chips) => (
-                    <option key={chips} value={chips}>
-                      {chips.toLocaleString('en-US')} Chips ({(chips / LEVEL_ONE_BIG_BLIND).toFixed(0)} BB At Level 1)
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Starting Chip Stack</span>
+              <select
+                className="sd-select"
+                value={startingStack}
+                onChange={(e) => setStartingStack(Number(e.target.value))}
+              >
+                {STACK_OPTIONS.map((chips) => (
+                  <option key={chips} value={chips}>
+                    {chips.toLocaleString('en-US')} Chips ({(chips / LEVEL_ONE_BIG_BLIND).toFixed(0)} BB At Level 1)
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Level Duration (Minutes)
-                <select
-                  value={levelMinutes}
-                  onChange={(e) => setLevelMinutes(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#070b14',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value={10}>10 Minutes (Turbo)</option>
-                  <option value={15}>15 Minutes (Fast Home Game)</option>
-                  <option value={20}>20 Minutes (Standard Club)</option>
-                  <option value={30}>30 Minutes (Deepstack Series)</option>
-                  <option value={40}>40 Minutes (Championship)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Level Duration (Minutes)</span>
+              <select
+                className="sd-select"
+                value={levelMinutes}
+                onChange={(e) => setLevelMinutes(Number(e.target.value))}
+              >
+                <option value={10}>10 Minutes (Turbo)</option>
+                <option value={15}>15 Minutes (Fast Home Game)</option>
+                <option value={20}>20 Minutes (Standard Club)</option>
+                <option value={30}>30 Minutes (Deepstack Series)</option>
+                <option value={40}>40 Minutes (Championship)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Target Hours Of Play
-                <select
-                  value={targetHours}
-                  onChange={(e) => setTargetHours(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#070b14',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  {(HOUR_OPTIONS.includes(Number(targetHours)) ? HOUR_OPTIONS : [...HOUR_OPTIONS, Number(targetHours)].sort((x, y) => x - y)).map((h) => (
-                    <option key={h} value={h}>{h} Hours</option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Target Hours Of Play</span>
+              <select
+                className="sd-select"
+                value={targetHours}
+                onChange={(e) => setTargetHours(Number(e.target.value))}
+              >
+                {(HOUR_OPTIONS.includes(Number(targetHours)) ? HOUR_OPTIONS : [...HOUR_OPTIONS, Number(targetHours)].sort((x, y) => x - y)).map((h) => (
+                  <option key={h} value={h}>{h} Hours</option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Ante Format
-                <select
-                  value={anteFormat}
-                  onChange={(e) => setAnteFormat(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#070b14',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="bb-ante">Big Blind Ante (1x BB)</option>
-                  <option value="no-ante">No Ante (Blinds Only)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Ante Format</span>
+              <select
+                className="sd-select"
+                value={anteFormat}
+                onChange={(e) => setAnteFormat(e.target.value)}
+              >
+                <option value="bb-ante">Big Blind Ante (1x BB)</option>
+                <option value="no-ante">No Ante (Blinds Only)</option>
+              </select>
+            </label>
           </div>
 
           {/* KPI Summary Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Total Chips In Play
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.totalChipsInPlay.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-                {metrics.safePlayers} Entries By {metrics.safeStack.toLocaleString('en-US')} Chips
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Chips In Play</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.totalChipsInPlay.toLocaleString('en-US')}</span>
+              <span className="sd-metric-note">{metrics.safePlayers} Entries By {metrics.safeStack.toLocaleString('en-US')} Chips</span>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Projected Final Big Blind
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.estimatedEndBigBlind.toLocaleString('en-US')} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-                Rule Of Thumb: About 25 Big Blinds Left In Play
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Projected Final Big Blind</span>
+              <span className="sd-metric-value">{metrics.estimatedEndBigBlind.toLocaleString('en-US')}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Rule Of Thumb: About 25 Big Blinds Left In Play</span>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Estimated Finish Level
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                Level {metrics.finishLevel} (~{(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs Of Play)
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-                {(metrics.clockMinutesToFinish / 60).toFixed(1)} Hrs With Breaks. {metrics.targetFitText}.
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Estimated Finish Level</span>
+              <span className="sd-metric-value sd-emphasis">Level {metrics.finishLevel}<span className="sd-metric-unit">(~{(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs Of Play)</span></span>
+              <span className="sd-metric-note">{(metrics.clockMinutesToFinish / 60).toFixed(1)} Hrs With Breaks. {metrics.targetFitText}.</span>
             </div>
           </div>
 
           {/* Generated Blind Schedule Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 {metrics.schedule.length}-Level Tournament Blind Progression With Orbit Costs And Total Big Blinds In Play (Estimated Finish Level Highlighted)
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Level</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Small Blind</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Big Blind</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>BB Ante</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Orbit Cost</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Start Stack (BBs)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Total BBs In Play</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Elapsed Clock</th>
+                <tr>
+                  <th scope="col">Level</th>
+                  <th scope="col">Small Blind</th>
+                  <th scope="col">Big Blind</th>
+                  <th scope="col">BB Ante</th>
+                  <th scope="col">Orbit Cost</th>
+                  <th scope="col">Start Stack (BBs)</th>
+                  <th scope="col">Total BBs In Play</th>
+                  <th scope="col">Elapsed Clock</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.schedule.map((row) => (
                   <React.Fragment key={row.level}>
-                    <tr
-                      style={{
-                        borderBottom: '1px solid #1e293b',
-                        background: row.isEstimatedFinishLevel ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
-                      }}
-                    >
-                      <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>
+                    <tr className={row.isEstimatedFinishLevel ? r3.finishRow : undefined}>
+                      <td className="sd-cell-head" data-label="Level">
                         Level {row.level}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                      <td data-label="Small Blind">
                         {row.sb.toLocaleString('en-US')}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                      <td className="sd-cell-emphasis" data-label="Big Blind">
                         {row.bb.toLocaleString('en-US')}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td data-label="BB Ante">
                         {row.ante.toLocaleString('en-US')}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                      <td data-label="Orbit Cost">
                         {row.orbitCost.toLocaleString('en-US')}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>
+                      <td className="sd-cell-value" data-label="Start Stack (BBs)">
                         {row.startStackBbs} BB
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                      <td className="sd-cell-emphasis" data-label="Total BBs In Play">
                         {row.totalBbsInPlay} BB
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td data-label="Elapsed Clock">
                         {row.elapsedMinutes} Mins
                       </td>
                     </tr>
                     {row.breakAfter && (
-                      <tr style={{ borderBottom: '1px solid #1e293b', background: '#0f172a' }}>
-                        <td colSpan={8} style={{ padding: '8px 14px', color: '#38bdf8', fontWeight: 700, fontSize: 13 }}>
+                      <tr className={r3.breakRow}>
+                        <td colSpan={8} className="sd-cell-head" data-label="Break">
                           Scheduled Tournament Break: {row.breakAfter}
                         </td>
                       </tr>
@@ -467,56 +375,54 @@ export default function BlindStructureCalculatorPage({
               </tbody>
             </table>
           </div>
-          <p data-blind-structure-method-line="true" style={{ fontSize: 13, lineHeight: 1.55, color: '#94a3b8', margin: '12px 0 0 0' }}>
+          <p data-blind-structure-method-line="true" className="sd-tool-note">
             {BLIND_STRUCTURE_METHOD_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="blind-structure-calculator"
-            toolName="Tournament Blind Structure Calculator"
-            eyebrow="Free Director Cloud Sync"
-            title="Save This Tournament Blind Structure Free"
-            description="Store Custom Blind Schedules, Ante Transitions & Starting Chip Breakdowns In Your Free Account."
-            ctaLabel="Save Blind Structure Free"
-            summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-blind-structure-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="blind-structure-calculator"
+          toolName="Tournament Blind Structure Calculator"
+          eyebrow="Free Director Cloud Sync"
+          title="Save This Tournament Blind Structure Free"
+          description="Store Custom Blind Schedules, Ante Transitions & Starting Chip Breakdowns In Your Free Account."
+          ctaLabel="Save Blind Structure Free"
+          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-blind-structure-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table: Starting Chips And Colour-Up Schedule, Generated For The Selected Stack */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
-Starting Chips &amp; Colour-Up Schedule ({metrics.safeStack.toLocaleString('en-US')} Stack, {metrics.chipsPerPlayer} Chips Per Player)
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
+            Starting Chips &amp; Colour-Up Schedule ({metrics.safeStack.toLocaleString('en-US')} Stack, {metrics.chipsPerPlayer} Chips Per Player)
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Starting Chips For The Selected Stack And The Level After Which Each Denomination Is No Longer Needed By This Schedule. Colours Are A Common Convention; Chip Sets Vary.
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chip Denomination</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Common Colour</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Chips Per Player</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Stack Value</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Color-Up Removal Timing</th>
+                <tr>
+                  <th scope="col">Chip Denomination</th>
+                  <th scope="col">Common Colour</th>
+                  <th scope="col">Chips Per Player</th>
+                  <th scope="col">Stack Value</th>
+                  <th scope="col">Color-Up Removal Timing</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.chipRows.map((chip) => (
-                  <tr key={chip.denom} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{chip.denom}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{chip.color}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{chip.qty}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{chip.value}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{chip.colorUp}</td>
+                  <tr key={chip.denom}>
+                    <td className="sd-cell-head" data-label="Chip Denomination">{chip.denom}</td>
+                    <td className="sd-cell-emphasis" data-label="Common Colour">{chip.color}</td>
+                    <td className="sd-cell-value" data-label="Chips Per Player">{chip.qty}</td>
+                    <td data-label="Stack Value">{chip.value}</td>
+                    <td data-label="Color-Up Removal Timing">{chip.colorUp}</td>
                   </tr>
                 ))}
               </tbody>
@@ -525,27 +431,27 @@ Starting Chips &amp; Colour-Up Schedule ({metrics.safeStack.toLocaleString('en-U
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Run Your Tournament On Smarter.Poker Or Explore Related Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/hub/commander/home-games" className="sd-button sd-primary">
               Host A Home Game On Smarter.Poker
             </Link>
-            <Link href="/hub/commander/tournaments" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/commander/tournaments" className="sd-button">
               Club Commander Tournament Software
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               All Poker Calculators
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" className="sd-button">
               Push/Fold Nash Charts
             </Link>
-            <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/side-pot-calculator" className="sd-button">
               Side Pot Calculator
             </Link>
           </div>
@@ -579,8 +485,8 @@ Starting Chips &amp; Colour-Up Schedule ({metrics.safeStack.toLocaleString('en-U
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
