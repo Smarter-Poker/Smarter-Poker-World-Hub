@@ -167,7 +167,7 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                         <div style={{ width: '100%', height: 3, background: 'rgba(255,255,255,0.08)', flexShrink: 0 }}>
                             <div style={{
                                 height: '100%',
-                                background: 'linear-gradient(90deg, #d4af37, #f0d060)',
+                                background: 'linear-gradient(90deg, #1877F2, #60a5fa)',
                                 borderRadius: 2,
                                 animation: 'sp-progress 3s ease-out forwards',
                             }} />
