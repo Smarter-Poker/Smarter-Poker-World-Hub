@@ -1816,8 +1816,8 @@ export function buildPromoBlockForSegment(
     if (segment === 'inactive_21d') {
         return {
             eyebrow: 'Exclusive Welcome-Back Invitation',
-            headline: '25 Free Chips + 500 Free Diamonds + 1-Month Free VIP',
-            body: 'Your seat in Kings Club (Code 25450) is waiting. Click below to accept your personal Welcome-Back Offer and unlock all three rewards immediately.',
+            headline: '25 Free Chips + 500 Free Diamonds',
+            body: 'Your seat in Kings Club (Code 25450) is waiting. Click below to accept your personal Welcome-Back Offer and unlock both rewards immediately.',
             ctaLabel: 'Accept Your Offer',
             ctaUrl: buildWelcomeBackOfferUrl(`${siteUrl}/promo/welcome-back`, { userId, siteUrl }),
         };

@@ -266,7 +266,8 @@ test('DEEP AUDIT 2026-12-11 LAW 5: Lobby discovery, live gameplay a11y CSS, real
     assert.match(modePage, /arcadeTicketCount=\{/);
 
     const resultComp = readRepoFile('src/components/trivia/TriviaResult.jsx');
-    assert.match(resultComp, /Play Again \(Free VIP\)/);
+    // 'Free For VIP' since 2026-12-17: 'Free VIP' read as a free VIP offer (VIP is only ever bought).
+    assert.match(resultComp, /Play Again \(Free For VIP\)/);
     assert.match(resultComp, /Play Again \(Free Ticket\)/);
 
     const strategy = readRepoFile('src/components/trivia/StrategyTrivia.jsx');
