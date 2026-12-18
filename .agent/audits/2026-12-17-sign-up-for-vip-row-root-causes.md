@@ -22,14 +22,16 @@ Scope: the World Hub side of the menu row (PR "Sign Up For VIP row states"), wit
 
 ## 2. Members on a free or prepaid VIP term never saw the offer
 
-- What: the phone-verification free month (and diamond passes) make the account VIP, so the row was hidden until
-  the term had already lapsed; and Checkout refuses Card checkout while the term runs (VIP_ENTITLEMENT_ACTIVE), so
-  a member who found the plan page was refused without being told when it would open.
-- How: visibility was `!isVip`; the purchase page never read `introOffer.checkoutOpensAt`, which the route has
-  published since the $1 offer shipped.
-- Fix: `term_ending` ("Keep Your VIP") in the term's last 7 days, priced by what follows it; the purchase page
-  reads `checkoutOpensAt`, disables the Card button and says the date.
-- Guard: law pins the 7-day window, the after-term price and the page's disabled state and notice.
+- What: the phone-verification free month made the account VIP, so the row (visibility `!isVip`) hid the $1
+  offer from exactly the players it was built for; and a paid Diamond/gift term made Checkout refuse Card
+  checkout (VIP_ENTITLEMENT_ACTIVE) without the plan page saying when it would open.
+- How: visibility read "is VIP now", which conflates VIP access with a VIP signup. Migration 20261127074620
+  already lets a complimentary term buy the $1 Card plan; the row never asked the server that question.
+- Fix: the row shows whatever the server's `menuOffer` says. A free-month member gets `intro` (owner ruling
+  2026-12-17, CLAUDE.md 10.46 "VIP access is not a VIP signup"). A paid term gets `term_ending` ("Keep Your VIP")
+  in its last 7 days; the plan page reads `checkoutOpensAt`, disables the Card button and names the date.
+- Guard: the law pins free month vs paid term vs Lifetime, the 7-day window and the page's blocked notice;
+  `vip-free-month-is-not-a-diamond-pass` (the other session's law) stays green on top.
 
 ## 3. The row could stay up after paying, and could flash at a member
 
@@ -68,7 +70,19 @@ request id (same plan, different entry), which Stripe rejects. The entry goes to
 
 ## 8. Not built, with reasons
 
-- World Hub home plate: the owner's 2026-08-29 rule in pages/hub/index.js forbids adverts on the hub home (the
-  fixed carousel means any in-flow strip covers the cards).
+- Direct-to-checkout from the row: dropped. The owner's renewal-disclosure ruling (a $1 buyer must read that
+  month two is $20 with 20 promo chips, 500 diamonds and VIP before paying) means the row opens the plan page,
+  never Stripe. `start=checkout` is refused by the law in both apps.
+- Double charge: never possible. Checkout already refuses a second subscription (ACTIVE_SUBSCRIPTION_EXISTS);
+  the defect was a dead end for a member, fixed in 1 and 3.
+- World Hub home plate: the owner's 2026-08-29 rule in pages/hub/index.js forbids adverts on the hub home.
+- Club Arena lobby plate: the lobby promo strip was retired (tests/an-advert-is-a-picture.law.test.ts).
 - Club Commander staff back office: staff are venue operators, not the VIP audience; Commander's player pages
   under /hub already use this drawer and get the row.
+
+## 9. The live check copied the words it checks (caught before shipping)
+
+- What: the nightly check carried its own hand copy of the row's words; it was stale within the hour the copy
+  changed (pill moved, free-month rule).
+- Fix and guard: `scripts/qualification/vipMenuLiveExpectations.mjs` imports `vipSignupRowCopy` and
+  `vipSignupRowHref` from `src/lib/store/vipMenuOffer.mjs`, and its law refuses a literal row string in that file.
