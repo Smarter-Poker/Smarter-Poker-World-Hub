@@ -1,0 +1,255 @@
+/* #SMARTERDESIGN rollout batch R2 (docs/SMARTERDESIGN.md): the page-only
+   pieces the odds, outs and preflop all-in tool pages need on top of the shell
+   (ToolPageShell.module.css) and the shared .sd-* sources. Imported only by
+   those pages, so the site-wide _app stylesheet budget does not pay for it.
+     .scale       the three-step hand grid (full cobalt, hatched steel-blue
+                  mid step, dark fold) and its legend swatches
+     .cards       linked sub-panel cards (related spots, link mesh)
+     .chips       compact 44px link chips (every sibling spot)
+     .list        bulleted notes inside a panel
+     .bar         the two-hand equity bar (its widths come from the data)
+     .gain/.loss  green and red, only for money won or lost
+   Rims are the approved nine-slice chrome only (chrome-stat for sub-panels).
+   Inks: white, silver, ice and cobalt; never yellow, gold, purple or pink.
+   Law: __tests__/tool-pages-smarterdesign-rollout-R2.law.test.mjs */
+
+/* ── Text helpers ─────────────────────────────────────────────────────── */
+.eyebrow {
+  margin: 0;
+  color: var(--sd-ice);
+  font: 700 0.9rem/1.3 var(--sd-type, sans-serif);
+  letter-spacing: 0.03em;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.formula {
+  justify-self: start;
+  padding: 6px 10px;
+  border: 1px solid #2f5f8c;
+  background: #071a2e;
+  color: var(--sd-ice);
+  font: 700 0.86rem/1.3 var(--sd-type, sans-serif);
+  letter-spacing: 0.02em;
+}
+.lead code,
+.formula code {
+  padding: 1px 5px;
+  border: 1px solid #2f4862;
+  background: #04101d;
+  color: var(--sd-ice-strong);
+  font-size: 0.92em;
+}
+/* A metric whose value is a name or a short sentence, not a figure. */
+.metricText {
+  color: var(--sd-white-ink);
+  font: 750 clamp(1.05rem, 2.4vw, 1.25rem)/1.25 var(--sd-type, sans-serif);
+  overflow-wrap: anywhere;
+}
+.metricRange {
+  color: var(--sd-silver);
+  font: 600 0.86rem/1.5 var(--font-inter, Inter), sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* Money won or lost: the only place green and red appear. */
+.gain { color: var(--sd-house-green, #4dc660) !important; }
+.loss { color: var(--sd-error-red, #ff5b6e) !important; }
+
+/* An input error: red rule, white ink. */
+.error {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--sd-error-rule, #f02849);
+  border-left-width: 4px;
+  background: #1a0a12;
+  color: var(--sd-white-ink);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* A sub-panel inside a steel panel: the lighter chrome-stat rim. */
+.sub {
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #0c1d30, #071423);
+}
+.sub > * { margin: 0; }
+.subTitle { color: var(--sd-ice); font: 700 0.95rem/1.3 var(--sd-type, sans-serif); }
+.sub p { color: var(--sd-silver); font-size: 0.92rem; line-height: 1.6; }
+.sub strong { color: var(--sd-white-ink); }
+
+/* ── Lists ────────────────────────────────────────────────────────────── */
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--sd-silver);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+.list strong { color: var(--sd-white-ink); }
+.list li::marker { color: var(--sd-ice); }
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+
+/* ── FAQs written into a page (programmatic guides) ──────────────────── */
+.faqs { display: grid; gap: 10px; }
+.faqs > div { display: grid; gap: 4px; padding: 0 0 10px; border-bottom: 1px solid #1d3249; }
+.faqs > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.faqs h3 {
+  margin: 0;
+  color: var(--sd-white-ink);
+  font: 700 1.05rem/1.3 var(--sd-type, sans-serif);
+  /* !important: a site-wide phone rule sizes every h3 !important
+     (src/index.css); a question must sit under its section title. */
+  font-size: 1.05rem !important;
+  line-height: 1.3 !important;
+}
+.faqs p { margin: 0; color: var(--sd-silver); font-size: 0.92rem; line-height: 1.6; }
+
+/* ── Linked cards and chips ───────────────────────────────────────────── */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.card {
+  box-sizing: border-box;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(180deg, #0f2237, #071423);
+  color: var(--sd-white-ink);
+  text-decoration: none;
+}
+.card:hover { background: linear-gradient(180deg, #14304d, #0a1b2e); }
+.card:hover .cardTitle { text-decoration: underline; }
+.cardTool { border-image-source: url('/images/smarterdesign/chrome-active-v2.webp'); }
+.cardEyebrow { color: var(--sd-ice); font: 700 0.82rem/1.25 var(--sd-type, sans-serif); letter-spacing: 0.03em; }
+.cardTitle { color: var(--sd-white-ink); font: 750 1.02rem/1.25 var(--sd-type, sans-serif); }
+.cardNote { color: var(--sd-silver); font-size: 0.84rem; line-height: 1.5; }
+.chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.chips > a {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-inter, Inter), sans-serif;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-align: left;
+}
+.inlineLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding-top: 10px;
+  border-top: 1px solid #2f4862;
+  color: var(--sd-silver);
+  font-size: 0.9rem;
+}
+.inlineLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sd-ice);
+  font-weight: 700;
+  text-decoration: none;
+}
+.inlineLinks a:hover { text-decoration: underline; }
+
+/* ── Two-hand equity bar ──────────────────────────────────────────────── */
+.bar {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 40px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: #030a12;
+}
+.barA,
+.barB {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 800 0.9rem/1 var(--sd-type, sans-serif);
+}
+.barA { background: linear-gradient(180deg, #1981ec, #0c55c0 45%, #07377e); color: #fff; }
+.barTie {
+  min-width: 4px;
+  background: repeating-linear-gradient(135deg, #5d7790 0 3px, #33465a 3px 6px);
+}
+.barB { flex: 1; background: linear-gradient(180deg, #2a4258, #15263a 55%, #0b1828); color: var(--sd-white-ink); }
+
+/* ── Three-step hand grid ─────────────────────────────────────────────── */
+/* Full (cobalt) and fold (dark) come from the shell's .sd-hand-cell and
+   .is-active. The middle step is a lighter steel-blue with a diagonal hatch,
+   so it reads apart from both by pattern as well as by tone, and each cell
+   still carries its action in words for screen readers. */
+.scale :global(.sd-hand-cell).mid {
+  border-color: #a6dcff;
+  background: repeating-linear-gradient(135deg, #3f7fb3 0 3px, #1b4266 3px 6px);
+  color: #eaf6ff;
+}
+.scale :global(.sd-hand-cell) { cursor: default; }
+.legend i.swatchMid {
+  border-color: #a6dcff;
+  background: repeating-linear-gradient(135deg, #3f7fb3 0 3px, #1b4266 3px 6px);
+}
+/* A grid whose cells carry only the hand: tighter type on phones. */
+.handOnly :global(.sd-hand-label) { font-size: clamp(0.56rem, 2.5vw, 0.8rem); }
+
+/* ── Range slider ─────────────────────────────────────────────────────── */
+.range {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  accent-color: #1981ec;
+  cursor: pointer;
+}
+/* A field that takes the whole row (a long select). */
+.fullRow { grid-column: 1 / -1; }
+.headText { display: grid; gap: 6px; min-width: 0; }
+.headText > * { margin: 0; }
+.playbook { display: grid; gap: 10px; }
+.barWrap { display: grid; gap: 8px; }
+.barLegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--sd-white-ink);
+  font: 750 1rem/1.2 var(--sd-type, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.barLegend > span { display: inline-flex; align-items: center; gap: 8px; }
+.barLegend i { display: inline-block; width: 14px; height: 14px; border: 1px solid #5aa8ff; }
+.barLegend i.barB { border-color: #5d7790; }
