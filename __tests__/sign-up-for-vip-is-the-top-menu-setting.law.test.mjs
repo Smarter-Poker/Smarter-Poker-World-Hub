@@ -240,12 +240,14 @@ test('the purchase page never starts a checkout on its own, and says when a refu
   assert.match(hook, /addEventListener\('vip-status-changed', reread\)/);
 });
 
-test('the plate carries no gold or yellow and a drawn chrome crown, never a stock icon', () => {
+test('the plate carries no gold or yellow and the VIP page\'s own crest, never another crown', () => {
   /* Dan, 2026-12-17: "we don't use yellow anywhere on smarter.poker" and
      "crown is fine, you just need a more dynamic icon... that one is very
-     generic". The first plate shipped a gold rim and a lucide line crown. */
+     generic", then, of a hand-drawn chrome crown, "use what we already use in
+     the vip page". The first plate shipped a gold rim and a lucide line crown;
+     the second a drawn SVG crown. Both are refused here. */
   const row = readFileSync(new URL('../src/components/ui/VipSignupMenuRow.jsx', import.meta.url), 'utf8');
-  const crown = readFileSync(new URL('../src/components/ui/VipChromeCrown.jsx', import.meta.url), 'utf8');
+  const crest = readFileSync(new URL('../src/components/store/StoreCards.js', import.meta.url), 'utf8');
   const css = row.match(/VIP_SIGNUP_PLATE_CSS = `([\s\S]*?)`;/)[1];
   const amber = (text) => {
     const hits = [];
@@ -260,10 +262,12 @@ test('the plate carries no gold or yellow and a drawn chrome crown, never a stoc
     return hits;
   };
   assert.deepEqual(amber(css), [], 'gold/yellow in the plate CSS');
-  assert.deepEqual(amber(crown), [], 'gold/yellow in the crown');
   assert.doesNotMatch(row, /import \{[^}]*\bCrown\b[^}]*\} from 'lucide-react'/);
-  assert.match(row, /import VipChromeCrown from '\.\/VipChromeCrown'/);
-  assert.match(row, /<VipChromeCrown size=\{36\} \/>/);
-  assert.match(crown, /useId/);
-  assert.doesNotMatch(row + crown, /tone: 'gold'|data-tone='gold'/);
+  // The row wears the exact crest the VIP plan cards wear, and nothing else.
+  assert.match(row, /VIP_SIGNUP_CREST_SRC = '\/images\/smarterdesign\/headers\/vip-crest\.webp'/);
+  assert.ok(crest.includes('/images/smarterdesign/headers/vip-crest.webp'), 'the VIP page no longer uses this crest');
+  assert.match(row, /<img src=\{VIP_SIGNUP_CREST_SRC\}/);
+  assert.doesNotMatch(row, /<svg|VipChromeCrown|from 'lucide-react';[\s\S]*\bCrown\b/);
+  assert.ok(existsSync(new URL('../public/images/smarterdesign/headers/vip-crest.webp', import.meta.url)));
+  assert.doesNotMatch(row, /tone: 'gold'|data-tone='gold'/);
 });

@@ -28,7 +28,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import VipChromeCrown from './VipChromeCrown';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser } from '../../lib/authUtils';
 import { useVipMenuOffer, usePublicVipIntroOffer } from '../../lib/store/useVipIntroOffer';
@@ -79,6 +78,11 @@ export function vipSignupMenuAudience({
   return storedUserId ? 'unknown' : 'visitor';
 }
 
+/* The VIP crest the VIP page's plan cards wear (src/components/store/StoreCards.js).
+   Dan, 2026-12-17: "use what we already use in the vip page". Club Arena draws
+   the same file from the same origin. */
+export const VIP_SIGNUP_CREST_SRC = '/images/smarterdesign/headers/vip-crest.webp';
+
 export const VIP_SIGNUP_PLATE_CSS = `
 .sp-vip-signup-row {
   position: relative; display: flex; align-items: center; gap: 12px;
@@ -122,14 +126,10 @@ export const VIP_SIGNUP_PLATE_CSS = `
 .sp-vip-signup-row:active { transform: translateY(1px); filter: brightness(0.92); }
 .sp-vip-signup-row:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
 .sp-vip-signup-crown {
-  flex: none; width: 46px; height: 46px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background:
-    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 42%),
-    radial-gradient(circle at 50% 60%, #2b333d 0%, #161b22 62%, #0a0d12 100%);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.8),
-    0 0 0 1px #b0bcca, 0 0 0 2px #0a0d12, 0 0 12px rgba(58, 160, 255, 0.55);
+  flex: none; width: 52px; height: 41px; display: block;
+  filter: drop-shadow(0 3px 4px #000);
 }
+.sp-vip-signup-crown img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sp-vip-signup-copy { flex: 1; min-width: 0; }
 .sp-vip-signup-label {
   display: block; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap;
@@ -170,7 +170,7 @@ export function VipSignupPlate({ copy, href, state, onActivate, ariaPrefix = '' 
       onClick={onActivate}
     >
       <span className="sp-vip-signup-crown" aria-hidden="true">
-        <VipChromeCrown size={36} />
+        <img src={VIP_SIGNUP_CREST_SRC} alt="" width="168" height="132" decoding="async" />
       </span>
       <span className="sp-vip-signup-copy">
         <span className="sp-vip-signup-label">{copy.label}</span>
