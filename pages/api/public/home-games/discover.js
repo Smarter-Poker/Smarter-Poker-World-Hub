@@ -26,7 +26,7 @@
  *  Current publication is rechecked on every request.
  */
 
-import { hostVerified } from '../../../../src/lib/home-games/hostVerification.mjs';
+import { readVerifiedHosts } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from '../../../../src/lib/home-games/listingOptions.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
@@ -451,6 +451,8 @@ export default async function handler(req, res) {
     const nextGames = await addPublicHomeGameSeatCounts(supabase, Object.values(nextByGroupId));
     for (const game of nextGames) nextByGroupId[game.group_id] = game;
 
+    const verifiedHosts = await readVerifiedHosts(supabase, groupIds);
+
     // ── 4. Shape response. Use social_page slug for canonical URL when present;
     //      fall back to club_code so the card never has a null href.
     let out = groupList.map((g) => {
@@ -524,7 +526,7 @@ export default async function handler(req, res) {
         typical_day: g.typical_day || null,
         typical_time: g.typical_time || null,
         page_verified: page?.is_verified === true,
-        host_verified: hostVerified(g, listing),
+        host_verified: verifiedHosts.has(String(g.id)),
         amenities,
         host_confirmed: current,
         new_players_welcome: current && listing?.accepting === true && !amenities.some(k => k === 'invite' || k === 'invite_only'),

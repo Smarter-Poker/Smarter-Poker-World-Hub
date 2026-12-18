@@ -20,7 +20,7 @@ export default function AddressViews({ gameId, db = supabase }) {
     {rows && !rows.length && <p>No One Has Opened The Address Yet.</p>}
     {rows?.length > 0 && <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>{rows.map((r) => <li key={r.key} style={{ overflowWrap: 'normal', wordBreak: 'normal' }}>
       <strong style={{ display: 'block' }}>{r.name}</strong>{new Date(r.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-      {r.views > 1 ? ' · ' + r.views + ' Views' : ''}{r.approved === false && <strong style={{ display: 'block', color: '#ffb36b' }}>Not An Approved Player</strong>}
+      {r.views > 1 ? ' · ' + r.views + ' Views' : ''}{r.approved === false && <strong style={{ display: 'block', color: '#ff9a9a' }}>Not An Approved Player</strong>}
     </li>)}</ul>}
   </details>;
 }

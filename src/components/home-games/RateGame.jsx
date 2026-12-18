@@ -5,9 +5,9 @@ import { trustErrorMessage } from '../../lib/home-games/trustMessages.mjs';
 
 const pill = (on, tone) => ({
   minHeight: 44, minWidth: 64, padding: '6px 14px', borderRadius: 999, cursor: 'pointer', fontWeight: 800, color: '#fff',
-  border: '1px solid ' + (on ? (tone === 'up' ? '#7fe3a5' : '#ff9a9a') : '#8099b6'),
-  background: on ? (tone === 'up' ? 'linear-gradient(#2e9c5c,#0f4d2b)' : 'linear-gradient(#c43a3a,#6d1111)') : 'linear-gradient(#234564,#0b1b33)',
-  boxShadow: 'inset 0 1px #c7edff70' + (on ? ', 0 0 10px ' + (tone === 'up' ? '#36d17a66' : '#ff3b3b55') : ''),
+  border: '1px solid ' + (on ? (tone === 'up' ? '#9fd4ff' : '#ff9a9a') : '#8099b6'),
+  background: on ? (tone === 'up' ? 'linear-gradient(#2f8cff,#0b3c7a)' : 'linear-gradient(#c43a3a,#6d1111)') : 'linear-gradient(#234564,#0b1b33)',
+  boxShadow: 'inset 0 1px #c7edff70' + (on ? ', 0 0 10px ' + (tone === 'up' ? '#2f8cff88' : '#ff3b3b55') : ''),
 });
 
 // Thumbs up or down for each person of a completed game. `people` is

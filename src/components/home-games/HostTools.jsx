@@ -7,7 +7,9 @@ const button = {
   minHeight: 44, padding: '8px 14px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, color: '#fff',
   border: '1px solid #8099b6', background: 'linear-gradient(#234564,#0b1b33)', boxShadow: 'inset 0 1px #c7edff70',
 };
-const warn = { ...button, border: '1px solid #ffb36b', background: 'linear-gradient(#9a5a16,#4a2606)', boxShadow: 'inset 0 1px #ffe1b870, 0 0 8px #ff9a3c44' };
+// The consequential actions (age flag, ownership) use the red of Report A Problem.
+const warn = { ...button, border: '1px solid #ff9a9a', background: 'linear-gradient(#c43a3a,#6d1111)', boxShadow: 'inset 0 1px #ffd1d170, 0 0 8px #ff3b3b44' };
+const field = { minHeight: 44, width: '100%', padding: '8px 12px', borderRadius: 10, color: '#fff', border: '1px solid #8099b6', background: '#0b1b33', boxShadow: 'inset 0 1px 4px #000a', font: 'inherit' };
 const panel = { padding: 16, borderRadius: 14, border: '1px solid #6d86a3', background: 'linear-gradient(160deg,#2a3a4f,#101b2b 60%,#1b2a3d)', boxShadow: 'inset 0 1px #d6ecff55, 0 0 14px #2f8cff22', display: 'grid', gap: 10 };
 const fail = (error, fallback) => trustErrorMessage(error) || fallback;
 
@@ -26,7 +28,7 @@ export function FlagUnderage({ groupId, userId, name, db = supabase }) {
       catch (error) { setState(fail(error, 'The Flag Was Not Sent. Try Again.')); }
     }}>
       <p>Our Team Reviews {name || 'This Player'}. Until Then They Cannot Join Other Home Games. They Are Not Told Who Flagged Them.</p>
-      <label>What Did You Notice? <textarea maxLength={UNDERAGE_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <label style={{ display: 'grid', gap: 6 }}>What Did You Notice? <textarea style={{ ...field, minHeight: 88 }} maxLength={UNDERAGE_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <button type="submit" style={warn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send For Age Review'}</button>
       {state && !['sending'].includes(state) && <p role="alert">{state}</p>}
     </form>}
@@ -42,7 +44,7 @@ export function TransferGroup({ groupId, members, ownerId, onDone, db = supabase
     <h3 style={{ margin: 0 }}>Transfer Group</h3>
     <p style={{ margin: 0, color: '#cfe3ff' }}>{'Hand Your Group To A Co-Host. They Become The Owner, And You Stay As A Co-Host. Members, Games And History Stay As They Are.'}</p>
     {!choices.length ? <p>{'Make A Member A Co-Host First. Only Co-Hosts Can Receive The Group.'}</p> : <>
-      <label>New Owner <select value={to} onChange={(e) => setTo(e.target.value)}>
+      <label style={{ display: 'grid', gap: 6 }}>New Owner <select style={field} value={to} onChange={(e) => setTo(e.target.value)}>
         <option value="">{'Choose A Co-Host'}</option>
         {choices.map((m) => <option key={m.user_id} value={m.user_id}>{m.profiles?.display_name || 'Co-Host'}</option>)}
       </select></label>

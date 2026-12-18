@@ -11,7 +11,7 @@
  *  Current privacy is checked on every request; public projections are not cached.
  */
 
-import { hostVerified } from '../../../../src/lib/home-games/hostVerification.mjs';
+import { readVerifiedHosts } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -270,6 +270,7 @@ export default async function handler(req, res) {
       }));
     }
 
+    const verifiedHosts = await readVerifiedHosts(supabase, [group.id]);
     return res.status(200).json({
       success: true,
       data: {
@@ -291,7 +292,7 @@ export default async function handler(req, res) {
         group: {
           id: group.id,
           name: group.name,
-          host_verified: hostVerified(group, page.metadata?.home_listing),
+          host_verified: verifiedHosts.has(String(group.id)),
           description: group.description || group.tagline || '',
           tagline: group.tagline,
           default_game_type: group.default_game_type,

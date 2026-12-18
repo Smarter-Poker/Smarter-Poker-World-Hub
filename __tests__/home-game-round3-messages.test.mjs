@@ -6,11 +6,17 @@ import { TRUST_CODES, trustErrorMessage } from '../src/lib/home-games/trustMessa
 import { FEATURE_SWITCHES, pausedMessage } from '../src/lib/home-games/featureSwitches.mjs';
 
 test('every round three code has a message', () => {
-  for (const code of ['HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'FEATURE_PAUSED', 'NOT_A_COHOST', 'RATING_CLOSED']) {
-    assert.ok(TRUST_CODES.includes(code), code);
-    assert.ok(trustErrorMessage({ message: code }), code);
+  // Read from the installed migration, never retyped: the first version listed
+  // NOT_A_COHOST, which no function raises (it raises TARGET_NOT_COHOST).
+  const sql = readFileSync(new URL('../supabase/migrations/20261218041100_home_game_round3.sql', import.meta.url), 'utf8');
+  const raised = [...new Set([...sql.matchAll(/RAISE EXCEPTION '{1,2}([A-Z][A-Z_]+)'{1,2}/g)].map((m) => m[1]))];
+  assert.ok(raised.length >= 12, 'the scan found the codes');
+  // Answered by the screen's own fallback sentence: sign-in, and things that are gone or staff only.
+  const own = ['AUTH_REQUIRED', 'NOT_ALLOWED', 'GROUP_UNAVAILABLE', 'GAME_UNAVAILABLE', 'ALERT_UNAVAILABLE', 'FLAG_UNAVAILABLE', 'INVALID_SOURCE', 'INVALID_REQUEST', 'INVALID_SWITCH', 'REASON_REQUIRED', 'UNKNOWN_SWITCH'];
+  for (const code of raised.filter((c) => !own.includes(c))) {
+    assert.ok(TRUST_CODES.includes(code), code + ' has no wording');
+    assert.ok(trustErrorMessage({ code: 'P0001', message: code }), code);
   }
-  assert.match(trustErrorMessage({ code: 'P0001', message: 'AGE_REVIEW_PENDING' }), /Confirm Your Age/);
 });
 
 test('the growth brake has two switches and the screens name them', () => {

@@ -1,13 +1,26 @@
 // "Verified Host" on a Home Games listing (2026-12-18).
 //
-// The database lane decides who is verified (a host who confirmed a phone
-// number through Prelude) and publishes it as `host_verified` on the listing
-// projection. The public APIs pass that boolean through unchanged; anything
+// The database decides who is verified (a host who confirmed a phone number
+// through Prelude): `hg_hosts_verified` answers for active public groups only.
+// The public APIs stamp its answer on each group as `host_verified`; anything
 // but a literal true reads as not verified, so a missing field never shows
-// a badge. Public listing without it is refused by the database with
+// a badge and a host cannot claim one from listing text. Public listing without it is refused by the database with
 // HOST_VERIFICATION_REQUIRED (src/lib/home-games/trustMessages.mjs).
-export function hostVerified(group, listing) {
-  return group?.host_verified === true || listing?.host_verified === true;
+export function hostVerified(group) {
+  return group?.host_verified === true;
+}
+
+// Reads the database's answer for a page of groups, 200 at a time (its limit).
+// A failed read shows no badges rather than failing the listing.
+export async function readVerifiedHosts(db, groupIds) {
+  const verified = new Set();
+  const ids = [...new Set((groupIds || []).filter(Boolean).map(String))];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await db.rpc('hg_hosts_verified', { p_groups: ids.slice(i, i + 200) });
+    if (error) { console.warn('[home-games] host verification unavailable:', error.message); continue; }
+    for (const [id, yes] of Object.entries(data || {})) if (yes === true) verified.add(id);
+  }
+  return verified;
 }
 
 // Where host setup sends a host to confirm a phone number before a public

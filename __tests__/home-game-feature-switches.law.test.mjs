@@ -21,7 +21,7 @@ const later = readdirSync(resolve(root, 'supabase/migrations')).sort()
   .filter((f) => f > '20261218020023' && /home_game/.test(f))
   .map((f) => read('supabase/migrations/' + f));
 const allSql = [schema, functions, ...later].join('\n');
-const lastCheck = [schema, ...later].map((sql) => /hg_feature_switches[\s\S]*?key IN \(([^)]*)\)/.exec(sql)?.[1]).filter(Boolean).at(-1)
+const lastCheck = [schema, ...later].map((sql) => /CHECK \(key IN \(([^)]*)\)\)/.exec(sql)?.[1]).filter(Boolean).at(-1)
   || /key IN \(([^)]*)\)/.exec(schema)[1];
 
 test('the code, the CHECK list and the seeded rows name the same switches', () => {
@@ -42,8 +42,8 @@ test('every switch has a reader that pauses its feature', () => {
     stream_the_room: [['pages/api/live/room-camera.js', "featureOn(db, 'stream_the_room')"], ['src/components/home-games/GameDesk.jsx', 'switches.stream_the_room&&']],
     alert_email_fallback: [['src/lib/push/homeGameEmail.mjs', "featureOn(db, 'alert_email_fallback')"]],
     // The database refuses (FEATURE_PAUSED); the screens say which feature.
-    new_groups: [[allSql, "hg_feature_on(''new_groups'')"], ['pages/hub/commander/home-games/create.js', "pausedMessage('new_groups')"]],
-    joins: [[allSql, "hg_feature_on(''joins'')"], ['pages/hub/home-games/[slug].js', "pausedMessage('joins')"]],
+    new_groups: [[allSql, "hg_feature_on('new_groups')"], ['pages/hub/commander/home-games/create.js', "pausedMessage('new_groups')"]],
+    joins: [[allSql, "hg_feature_on('joins')"], ['pages/hub/home-games/[slug].js', "pausedMessage('joins')"]],
   };
   assert.deepEqual(Object.keys(readers).sort(), Object.keys(FEATURE_SWITCHES).sort(), 'a new switch needs a reader here');
   for (const [key, list] of Object.entries(readers)) {
