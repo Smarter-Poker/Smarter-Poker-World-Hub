@@ -1252,6 +1252,7 @@ import './trivia-nightly-fair-horse-field.test.mjs';
 import './trivia-live-player-proof.test.mjs';
 // 2026-12-17: the live PvP proof plays only as its isolated password-less fixture.
 import './trivia-pvp-proof-uses-an-isolated-player.law.test.mjs';
+import './vip-menu-check-uses-an-isolated-non-member.law.test.mjs';
 import './trivia-pvp-horse-knowledge.law.test.mjs';
 import './trivia-nightly-retention-screens.test.mjs';
 import './trivia-daily-seat-ticket.test.mjs';
@@ -1319,6 +1320,7 @@ import './the-mini-player-is-never-a-scroll-anchor.law.test.mjs';
 import './bankroll-chart-ticks-in-display-currency.test.mjs';
 import './repo-traps-stay-fixed.law.test.mjs';
 import './vercel-build-test-deps-survive-vercelignore.law.test.mjs';
+import './vercel-upload-holds-only-build-tests.law.test.mjs';
 import './bankroll-restore-puts-links-back.test.mjs';
 import './bankroll-access-follows-the-feature-matrix.test.mjs';
 import './bankroll-accessibility.law.test.mjs';
