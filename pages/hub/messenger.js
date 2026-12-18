@@ -3283,7 +3283,7 @@ function MessengerPage() {
                             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, color: C.blue }}>Messenger</h1>
                             {/* M6: Unread badge on sidebar header */}
                             {totalUnreadCount > 0 && (
-                                <div style={{
+                                <div key="header-unread-badge" style={{
                                     minWidth: 22, height: 22, borderRadius: 11,
                                     background: C.red, color: 'white',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -3291,7 +3291,7 @@ function MessengerPage() {
                                 }}>{totalUnreadCount > 99 ? '99+' : totalUnreadCount}</div>
                             )}
                             {totalUnreadCount > 0 && (
-                                <button type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
+                                <button key="header-mark-all-read" type="button" onClick={markAllConversationsRead} disabled={markingAllRead}
                                     aria-label="Mark All Messages As Read" style={{ ...continuityButtonStyle, opacity: markingAllRead ? 0.6 : 1 }}>
                                     <span key={markingAllRead ? 'marking' : 'idle'}>{markingAllRead ? 'Marking...' : 'Mark All Read'}</span>
                                 </button>
@@ -3351,7 +3351,7 @@ function MessengerPage() {
 
                     {/* Message Requests Banner — Facebook-style */}
                     {!clubDrawerOpen && messageRequestCount > 0 && (
-                        <Link href="/hub/messenger/requests" style={{
+                        <Link key="message-requests-banner" href="/hub/messenger/requests" style={{
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                             padding: '12px 16px', margin: '0 12px 8px', borderRadius: 10,
                             background: 'linear-gradient(135deg, rgba(0, 132, 255, 0.08), rgba(0, 132, 255, 0.04))',
@@ -3393,14 +3393,14 @@ function MessengerPage() {
                                     for both reads as a bug the first time a club
                                     inbox is opened. */}
                                 <div style={{ color: C.text, fontWeight: 500, marginBottom: 4 }}>
-                                    {workspaceSelection.folder === 'invoices' ? 'No Issued Invoices Yet' : isClubMode
+                                    <span>{workspaceSelection.folder === 'invoices' ? 'No Issued Invoices Yet' : isClubMode
                                         ? `No Messages In ${selectedClub?.name || 'This Club'} Yet`
-                                        : 'No Conversations Yet'}
+                                        : 'No Conversations Yet'}</span>
                                 </div>
                                 <div style={{ fontSize: 13, color: C.textSec, marginBottom: 20 }}>
-                                    {workspaceSelection.folder === 'invoices' ? 'Issued Invoices And Invoice Discussions Appear Here.' : isClubMode
+                                    <span>{workspaceSelection.folder === 'invoices' ? 'Issued Invoices And Invoice Discussions Appear Here.' : isClubMode
                                         ? 'Conversations you start while messaging as this club appear here. Your personal messages stay in your own inbox.'
-                                        : 'Search For People To Start Messaging!'}
+                                        : 'Search For People To Start Messaging!'}</span>
                                 </div>
                                 {workspaceSelection.folder !== 'invoices' && <button
                                     onClick={() => {
@@ -3704,6 +3704,7 @@ function MessengerPage() {
                                 }}>
                                     {isMobile && (
                                         <button
+                                            key="mobile-back-btn"
                                             onClick={() => {
                                                 setShowSidebar(true);
                                                 setActiveConversation(null);
@@ -3724,13 +3725,13 @@ function MessengerPage() {
                                     )}
 
                                     {activeConversation.isAccounting || !otherUser?.username
-                                        ? <div style={{ flexShrink: 0 }}><Avatar name={activeTitle} size={isMobile ? 36 : 40} showOnline={false} /></div>
-                                        : <Link href={`/hub/user/${otherUser.username}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
+                                        ? <div key="header-avatar-plain" style={{ flexShrink: 0 }}><Avatar name={activeTitle} size={isMobile ? 36 : 40} showOnline={false} /></div>
+                                        : <Link key="header-avatar-link" href={`/hub/user/${otherUser.username}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ color: C.text, fontWeight: 600, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeTitle}</div>
-                                        {activeConversation.relationshipTags?.length > 0 && <div aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+                                        <div style={{ color: C.text, fontWeight: 600, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{activeTitle}</span></div>
+                                        {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
                                         </div>}
                                         <div style={{ fontSize: 12, color: isActiveOtherOnline ? C.green : C.textSec, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -4038,7 +4039,7 @@ function MessengerPage() {
                                             return (
                                                 <Fragment key={msg.id}>
                                                     {showDateDivider && (
-                                                        <div style={{
+                                                        <div key="date-divider" style={{
                                                             display: 'flex', alignItems: 'center', gap: 12,
                                                             padding: '12px 16px', margin: '4px 0',
                                                         }}>
@@ -4051,7 +4052,7 @@ function MessengerPage() {
                                                             <div style={{ flex: 1, height: 1, background: C.border }} />
                                                         </div>
                                                     )}
-                                                    <div data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
+                                                    <div key="message-row" data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
                                                     <MessageBubble
                                                         message={msg}
                                                         isOwn={isOwn}
@@ -4087,14 +4088,14 @@ function MessengerPage() {
                                         </div>
                                     )}
                                     {/* Typing indicator */}
-                                    {otherTyping && <TypingIndicator name={otherUser?.display_name || otherUser?.username} theme={C} />}
-                                    {hasNewerMessages && <button type="button" disabled={loadingNewerMessages} onClick={loadNewerMessages}
+                                    {otherTyping && <TypingIndicator key="other-typing" name={otherUser?.display_name || otherUser?.username} theme={C} />}
+                                    {hasNewerMessages && <button key="load-newer-btn" type="button" disabled={loadingNewerMessages} onClick={loadNewerMessages}
                                         style={{ ...continuityButtonStyle, display: 'block', margin: '12px auto' }}>
                                         <span key={loadingNewerMessages ? 'loading-newer' : 'load-newer'}>
                                             {loadingNewerMessages ? 'Loading Newer Messages...' : 'Load Newer Messages'}
                                         </span>
                                     </button>}
-                                    <div ref={messagesEndRef} />
+                                    <div key="messages-end-anchor" ref={messagesEndRef} />
                                 </div>
 
                                 {/* Phase 3: Scroll-to-bottom FAB */}

@@ -228,7 +228,7 @@ function stopReconnectTimers(realtime) {
  * Idempotently hardens a Supabase client instance so synchronous Realtime
  * connection/subscription failures degrade cleanly instead of crashing React.
  */
-export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce } = {}) {
+export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce, win, doc } = {}) {
     if (!client || typeof client !== 'object') return client;
     if (client[HARDENED_CLIENT]) return client;
 
@@ -255,6 +255,52 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce } = 
                 stopReconnectTimers(client.realtime);
             });
         });
+    };
+
+    const recoverRealtime = () => {
+        const wasDegraded = degradedError !== null;
+        if (!wasDegraded) return false;
+        degradedError = null;
+        try {
+            const isOffline =
+                typeof navigator !== 'undefined' &&
+                navigator &&
+                navigator.onLine === false;
+            const rt = client.realtime;
+            const hasChannels = Array.isArray(rt?.channels) && rt.channels.length > 0;
+            if (!isOffline && hasChannels && typeof rt?.connect === 'function') {
+                rt.connect();
+            }
+        } catch (err) {
+            markDegraded(err);
+            return false;
+        }
+        return degradedError === null;
+    };
+
+    const targetWin = win !== undefined ? win : (typeof window !== 'undefined' ? window : null);
+    const targetDoc = doc !== undefined ? doc : (typeof document !== 'undefined' ? document : null);
+    const onOnlineOrShow = () => { recoverRealtime(); };
+    const onVisibilityChange = () => {
+        if (!targetDoc || targetDoc.visibilityState === 'visible') {
+            recoverRealtime();
+        }
+    };
+    if (targetWin && typeof targetWin.addEventListener === 'function') {
+        targetWin.addEventListener('online', onOnlineOrShow);
+        targetWin.addEventListener('pageshow', onOnlineOrShow);
+    }
+    if (targetDoc && typeof targetDoc.addEventListener === 'function') {
+        targetDoc.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    const detachRecoveryListeners = () => {
+        if (targetWin && typeof targetWin.removeEventListener === 'function') {
+            targetWin.removeEventListener('online', onOnlineOrShow);
+            targetWin.removeEventListener('pageshow', onOnlineOrShow);
+        }
+        if (targetDoc && typeof targetDoc.removeEventListener === 'function') {
+            targetDoc.removeEventListener('visibilitychange', onVisibilityChange);
+        }
     };
 
     const realtime = client.realtime;
@@ -367,10 +413,28 @@ export function hardenSupabaseRealtime(client, { onRefused, warn, _warnOnce } = 
     }
 
     Object.defineProperty(client, HARDENED_CLIENT, {
-        value: { markDegraded, getDegradedError: () => degradedError },
+        value: {
+            markDegraded,
+            recoverRealtime,
+            detachRecoveryListeners,
+            getDegradedError: () => degradedError,
+        },
         enumerable: false,
     });
     return client;
+}
+
+/**
+ * Clears any latched Realtime degradation state on a hardened client (for
+ * example when returning online or becoming visible) and reconnects active
+ * channels if online.
+ */
+export function recoverHardenedRealtime(client) {
+    return Boolean(client?.[HARDENED_CLIENT]?.recoverRealtime?.());
+}
+
+export function isHardenedRealtimeDegraded(client) {
+    return Boolean(client?.[HARDENED_CLIENT]?.getDegradedError?.());
 }
 
 /**
@@ -410,5 +474,10 @@ export function createHardenedSupabaseClient(createClientFn, url, key, options =
     };
 
     clientRef = createClientFn(safeUrl, safeKey, mergedOptions);
-    return hardenSupabaseRealtime(clientRef, { warn: guardOpts.warn, _warnOnce: warnOnce });
+    return hardenSupabaseRealtime(clientRef, {
+        warn: guardOpts.warn,
+        _warnOnce: warnOnce,
+        win: guardOpts.win,
+        doc: guardOpts.doc,
+    });
 }

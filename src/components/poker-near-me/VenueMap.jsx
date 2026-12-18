@@ -14,7 +14,7 @@
  * - /public/data/us-mask-outer.json
  */
 
-import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
+import { mapPoint, toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import React, { useRef, useState, useEffect, useId, useMemo, useCallback } from 'react';
 import { haversineMiles, radiusToZoom } from './pnm-utils';
 import MapPreferenceChooser from './MapPreferenceChooser';
@@ -482,9 +482,9 @@ export default function VenueMap({
       const bounds = map.getBounds();
       const count = venuesRef.current.filter(function(venue) {
         if (!isVenueMapEligible(venue)) return false;
-        const lat = Number(venue && venue.latitude);
-        const lng = Number(venue && venue.longitude);
-        return Number.isFinite(lat) && Number.isFinite(lng) && !venue.hideOnMap && bounds.contains([lat, lng]);
+        if (venue.hideOnMap) return false;
+        const coords = toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
+        return Boolean(coords) && bounds.contains(coords);
       }).length;
       setViewportCount(count);
       setZoomLevel(map.getZoom());
@@ -511,10 +511,11 @@ export default function VenueMap({
     updateCoverage();
 
     // ═══ SHOW USER LOCATION PIN IMMEDIATELY IF AVAILABLE ═══
-    if (userLocation) {
+    const initialUserLatLng = userLocation ? toLeafletLatLng(userLocation.lat, userLocation.lng) : null;
+    if (initialUserLatLng) {
       const userIcon = createPokerUserLocationIcon(L);
 
-      userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], {
+      userMarkerRef.current = L.marker(initialUserLatLng, {
         icon: userIcon,
         zIndexOffset: 1000,
         keyboard: true,
@@ -582,18 +583,27 @@ export default function VenueMap({
     // (The full nearest-venue sort that used to live here fed a `nearestVenue` state nothing
     // ever read — the "Navigate to Nearest" button was never rendered — so it is gone.)
     const distanceMap = new Map();
-    if (userLocation) {
+    if (userLocation && Number.isFinite(Number(userLocation.lat)) && Number.isFinite(Number(userLocation.lng))) {
+      const uLat = Number(userLocation.lat);
+      const uLng = Number(userLocation.lng);
       validVenues.forEach(function(v) {
-        distanceMap.set(v.id, haversineMiles(userLocation.lat, userLocation.lng, v.latitude, v.longitude));
+        const vLat = Number(v.latitude ?? v.lat);
+        const vLng = Number(v.longitude ?? v.lng);
+        if (Number.isFinite(vLat) && Number.isFinite(vLng)) {
+          distanceMap.set(v.id, haversineMiles(uLat, uLng, vLat, vLng));
+        }
       });
     }
 
     // Update visible count
     setVisibleCount(validVenues.length);
+    const userLatLng = userLocation ? toLeafletLatLng(userLocation.lat, userLocation.lng) : null;
 
     const clusteredMarkers = [];
     const tourMarkers = [];
     validVenues.forEach(function(venue) {
+      const venueCoords = toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
+      if (!venueCoords) return;
       // ═══ TOUR STOPS — NEVER clustered, always distinct red/gold pins ═══
       const isTourStop = isPokerTourStop(venue);
       const venueIcon = isTourStop
@@ -619,7 +629,7 @@ export default function VenueMap({
       // and left it visibly detached from its own geofence circle (drawn at true coords).
       // Visual precedence is already guaranteed by the never-clustered tourLayer plus the
       // zIndexOffset below, so tour pins now render at their real position.
-      const marker = L.marker([venue.latitude, venue.longitude], {
+      const marker = L.marker(venueCoords, {
         icon: finalIcon,
         zIndexOffset: isTourStop ? 1000 : isFav ? 500 : 0,
         keyboard: true,
@@ -631,7 +641,7 @@ export default function VenueMap({
       if (!isTourStop) {
         const radius = getGeofenceRadius(venue.venue_type);
         const circleColor = pokerVenueTheme(venue.venue_type, normalizedUniformColor).fill;
-        const circle = L.circle([venue.latitude, venue.longitude], {
+        const circle = L.circle(venueCoords, {
           radius: radius,
           color: circleColor,
           weight: 1,
@@ -697,19 +707,24 @@ export default function VenueMap({
     if (!centerLocation && !radiusMiles && validVenues.length > 0
       && geographySignature !== fittedGeographyRef.current) {
       fittedGeographyRef.current = geographySignature;
-      const framePoints = validVenues.map(function(venue) {
-        return [Number(venue.latitude), Number(venue.longitude)];
-      });
-      if (userLocation) framePoints.push([userLocation.lat, userLocation.lng]);
-      const resultBounds = L.latLngBounds(framePoints);
-      if (resultBounds.isValid()) {
-        mapInstanceRef.current.fitBounds(resultBounds, { padding: [34, 34], maxZoom: 12 });
+      const framePoints = validVenues
+        .map(function(venue) {
+          return toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
+        })
+        .filter(Boolean);
+      if (userLatLng) framePoints.push(userLatLng);
+      if (framePoints.length > 0) {
+        const resultBounds = L.latLngBounds(framePoints);
+        if (resultBounds.isValid()) {
+          mapInstanceRef.current.fitBounds(resultBounds, { padding: [34, 34], maxZoom: 12 });
+        }
       }
     }
 
     const bounds = mapInstanceRef.current.getBounds();
     setViewportCount(validVenues.filter(function(venue) {
-      return bounds.contains([Number(venue.latitude), Number(venue.longitude)]);
+      const coords = toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
+      return Boolean(coords) && bounds.contains(coords);
     }).length);
     setZoomLevel(mapInstanceRef.current.getZoom());
     if (!telemetrySentRef.current) {
@@ -745,10 +760,11 @@ export default function VenueMap({
       userMarkerRef.current = null;
     }
 
-    if (userLocation) {
+    const nextUserLatLng = userLocation ? toLeafletLatLng(userLocation.lat, userLocation.lng) : null;
+    if (nextUserLatLng) {
       const userIcon = createPokerUserLocationIcon(L);
 
-      userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], {
+      userMarkerRef.current = L.marker(nextUserLatLng, {
         icon: userIcon,
         zIndexOffset: 1000,
         keyboard: true,
@@ -788,16 +804,19 @@ export default function VenueMap({
       return;
     }
     const center = centerLocation || userLocation;
-    if (!center) return;
+    if (!center || center.lat === null || center.lng === null || center.lat === '' || center.lng === '') return;
+    const cLat = Number(center.lat);
+    const cLng = Number(center.lng);
+    if (!Number.isFinite(cLat) || !Number.isFinite(cLng) || Math.abs(cLat) > 90 || Math.abs(cLng) > 180 || (cLat === 0 && cLng === 0)) return;
     if (!Number.isFinite(Number(radiusMiles)) || Number(radiusMiles) <= 0) return;
     
     const zoom = radiusToZoom(radiusMiles);
-    map.setView([center.lat, center.lng], zoom, { animate: true, duration: 0.8 });
+    map.setView([cLat, cLng], zoom, { animate: true, duration: 0.8 });
     
     // ═══ VISUAL RADIUS CIRCLE OVERLAY ═══
     // Draw a prominent gold circle showing the search boundary
     const radiusMeters = Number(radiusMiles) * 1609.34; // miles → meters
-    radiusCircleRef.current = L.circle([center.lat, center.lng], {
+    radiusCircleRef.current = L.circle([cLat, cLng], {
       radius: radiusMeters,
       color: '#ffffff',
       weight: 2.5,

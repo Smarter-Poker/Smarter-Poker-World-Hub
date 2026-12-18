@@ -5,7 +5,7 @@ export default function ClubArenaWorkspace({ clubs, open, clubId, folder, onEnte
     const club = clubs.find(c => c.id === clubId);
     const activeClubId = club ? club.id : null;
     const button = { background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 8px', cursor: 'pointer', font: 'inherit' };
-    const badge = (count, label = 'Unread') => count > 0 ? <span aria-label={`${count} ${label}`} style={{ display: 'inline-block', marginLeft: 6, minWidth: 20, padding: '1px 5px', borderRadius: 12, background: C.red || '#E4405F', color: '#fff', fontSize: 12, fontWeight: 700 }}>{count > 99 ? '99+' : count}</span> : null;
+    const badge = (count, label = 'Unread') => count > 0 ? <span key="tab-badge" aria-label={`${count} ${label}`} style={{ display: 'inline-block', marginLeft: 6, minWidth: 20, padding: '1px 5px', borderRadius: 12, background: C.red || '#E4405F', color: '#fff', fontSize: 12, fontWeight: 700 }}>{count > 99 ? '99+' : count}</span> : null;
     const effectiveClubUnread = activeClubId && unreadCounts !== undefined && unreadCounts !== null
         ? { ...(clubUnread || {}), [activeClubId]: unreadCounts }
         : (clubUnread || {});
@@ -26,7 +26,7 @@ export default function ClubArenaWorkspace({ clubs, open, clubId, folder, onEnte
         <button type="button" aria-expanded={open} aria-controls="club-arena-workspace"
             style={{ ...button, width: '100%', textAlign: 'left', fontWeight: 700 }}
             onClick={() => open ? onExit() : onEnter(clubs[0])}>
-            ♠ Club Arena {badge(clubTotal)}<span style={{ float: 'right' }}>{open ? '▾' : '▸'}</span>
+            <span key="club-arena-label">♠ Club Arena </span>{badge(clubTotal)}<span key="club-arena-chevron" style={{ float: 'right' }}>{open ? '▾' : '▸'}</span>
         </button>
         {open && <div id="club-arena-workspace" style={{ paddingTop: 10 }}>
             <label style={{ display: 'block', color: C.textSec, fontSize: 12 }}>

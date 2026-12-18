@@ -416,17 +416,21 @@ export default function LoginPage() {
         setError(err.message);
         return;
       }
-      reportAuthError('login_form_submit', err);
-
       // ── [Phase 6.1.19] Account enumeration defense ──────────────────
       // Supabase normalises both "email not found" and "wrong password"
       // to a single `invalid login credentials` error, so the backend
-      // itself is enumeration-safe. The legacy copy said "Invalid
-      // Password" which implied the email was valid — we replace it
-      // with neutral wording. For rate limit / server errors we still
-      // show a generic message.
+      // itself is enumeration-safe. Expected user credential entry typos
+      // render inline validation only and are NOT logged to client_crash_log.
       const msg = (err?.message || '').toLowerCase();
-      if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) {
+      const isExpectedInvalidCredentials =
+        err?.code === 'invalid_credentials' ||
+        msg.includes('invalid login credentials') ||
+        msg.includes('invalid credentials');
+      if (!isExpectedInvalidCredentials) {
+        reportAuthError('login_form_submit', err);
+      }
+
+      if (isExpectedInvalidCredentials) {
         setError(
           "Email Or Password Doesn't Match. Use The Magic Link Below To Sign In Without A Password."
         );
