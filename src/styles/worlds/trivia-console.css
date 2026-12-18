@@ -78,7 +78,10 @@
     margin: 0;
 }
 
-.tc-help-body section {
+/* The block the help sheet prints, not the panels inside it: a descendant
+   selector here took the padding and the solid ground off every steel panel
+   in the summary (hub-page-summary-smarterdesign.law). */
+.tc-help-body > section {
     padding: 0 !important;
     margin: 0 !important;
     max-width: none !important;

@@ -1981,6 +1981,12 @@
       "sha256": "4fcd5ecaf63b8c6678a487d6887f201c92212ae41b6408f92b150cd37d4ccb57",
       "installedVersion": "20261218041200",
       "installedName": "home_game_group_gates_attach"
+    },
+    {
+      "path": "supabase/migrations/20261218035500_home_game_terms_satisfy_the_onboarding_gate.sql",
+      "sha256": "b8afcde851c399ff8d936c99a85106d602668abe2fd317aebf7de3c38ff71545",
+      "installedVersion": "20261218035500",
+      "installedName": "home_game_terms_satisfy_the_onboarding_gate"
     }
   ]
 }

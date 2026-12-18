@@ -1781,3 +1781,6 @@ import './the-guides-live-on-smarter-poker.law.test.mjs';
 // 2026-12-17: verified marketplace profiles are the company's and Club
 // Commander's sameAs, from one list. Imported so CHECK 8 runs it.
 import './listing-profiles-are-verified-and-wired.law.test.mjs';
+// 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
+// Imported so CHECK 8 runs it on every pull request.
+import './hub-page-summary-smarterdesign.law.test.mjs';
