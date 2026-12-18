@@ -15,6 +15,7 @@ import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
 import { RFI, RANKS } from '../../../src/config/solverRanges';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
+import styles from '../../../src/components/seo/PreflopRangeMatrixHub.module.css';
 
 const VALID_POSITIONS = new Set(['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB']);
 
@@ -349,59 +350,28 @@ export default function PositionalPreflopRangeMatrixPage({
         <>
           <section
             aria-label="Preflop Range Interactive Mode"
-            style={{
-              background: '#0b1120',
-              border: '1px solid #1e3a5f',
-              borderRadius: 0,
-              padding: 16,
-              marginBottom: 20,
-            }}
+            className={'sd-panel ' + styles.quiz}
           >
             <div
               data-testid="preflop-quiz-toggle"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
+              className={styles.quizHead}
             >
-              <div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.08em',
-                    textTransform: 'uppercase',
-                    color: '#38bdf8',
-                    marginBottom: 4,
-                  }}
-                >
+              <div className={styles.quizIntro}>
+                <div className={styles.quizEyebrow}>
                   Interactive 100BB Range Trainer
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#e2e8f0' }}>
+                <div className={styles.quizLine}>
                   Test Your {pos} Opening Decisions Against Real 100BB Frequencies
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <div className={styles.quizModes}>
                 <button
                   type="button"
                   data-testid="preflop-mode-chart"
                   aria-pressed={viewMode === 'chart'}
                   onClick={() => setViewMode('chart')}
-                  style={{
-                    minHeight: 44,
-                    padding: '10px 16px',
-                    borderRadius: 0,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: viewMode === 'chart' ? '#2563eb' : '#0f172a',
-                    border: viewMode === 'chart' ? '1px solid #38bdf8' : '1px solid #1e3a5f',
-                    color: viewMode === 'chart' ? '#ffffff' : '#cbd5e1',
-                  }}
+                  className="sd-button"
                 >
                   Chart View
                 </button>
@@ -410,17 +380,7 @@ export default function PositionalPreflopRangeMatrixPage({
                   data-testid="preflop-mode-quiz"
                   aria-pressed={viewMode === 'quiz'}
                   onClick={() => setViewMode('quiz')}
-                  style={{
-                    minHeight: 44,
-                    padding: '10px 16px',
-                    borderRadius: 0,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: viewMode === 'quiz' ? '#2563eb' : '#0f172a',
-                    border: viewMode === 'quiz' ? '1px solid #38bdf8' : '1px solid #1e3a5f',
-                    color: viewMode === 'quiz' ? '#ffffff' : '#38bdf8',
-                  }}
+                  className="sd-button"
                 >
                   Quiz Yourself (Tap Any Hand)
                 </button>
@@ -430,37 +390,16 @@ export default function PositionalPreflopRangeMatrixPage({
             {viewMode === 'quiz' && (
               <div
                 data-testid="preflop-quiz-panel"
-                style={{
-                  marginTop: 16,
-                  paddingTop: 16,
-                  borderTop: '1px solid #1e3a5f',
-                }}
+                className={styles.quizPanel}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    marginBottom: 14,
-                  }}
-                >
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#ffffff' }}>
+                <div className={styles.quizStatus}>
+                  <div className={styles.quizSpot}>
                     Active Spot: {pos} 100BB 6-Max | Selected Hand:{' '}
-                    <span style={{ color: '#38bdf8' }}>{activeQuizHand}</span>
+                    <span className={styles.quizHand}>{activeQuizHand}</span>
                   </div>
                   <div
                     data-testid="preflop-quiz-score"
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 0,
-                      background: '#0f172a',
-                      border: '1px solid #1e3a5f',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: '#39E9A5',
-                    }}
+                    className={styles.quizScore}
                   >
                     {score.correct}/{score.total} Correct
                   </div>
@@ -469,15 +408,9 @@ export default function PositionalPreflopRangeMatrixPage({
                 {/* Quick Hand Prompts */}
                 <div
                   data-testid="preflop-quiz-prompts"
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginBottom: 14,
-                  }}
+                  className={styles.quizPrompts}
                 >
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8' }}>
+                  <span className={styles.quizPromptLabel}>
                     Quick Hand Prompts:
                   </span>
                   {quickPrompts.map((promptHand) => {
@@ -488,18 +421,8 @@ export default function PositionalPreflopRangeMatrixPage({
                         type="button"
                         data-testid={`preflop-quiz-prompt-${promptHand}`}
                         onClick={() => handleSelectQuizHand(promptHand)}
-                        style={{
-                          minHeight: 44,
-                          minWidth: 48,
-                          padding: '8px 12px',
-                          borderRadius: 0,
-                          fontSize: 13,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          background: isActive ? '#1d4ed8' : '#0f172a',
-                          border: isActive ? '1px solid #38bdf8' : '1px solid #1e3a5f',
-                          color: isActive ? '#ffffff' : '#cbd5e1',
-                        }}
+                        aria-pressed={isActive}
+                        className="sd-button"
                       >
                         {promptHand}
                       </button>
@@ -508,30 +431,12 @@ export default function PositionalPreflopRangeMatrixPage({
                 </div>
 
                 {/* Action Buttons: Open Raise Vs Fold */}
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 10,
-                    marginBottom: 14,
-                  }}
-                >
+                <div className={styles.quizActions}>
                   <button
                     type="button"
                     data-testid="preflop-quiz-open-btn"
                     onClick={() => handleQuizDecision('open')}
-                    style={{
-                      minHeight: 44,
-                      flex: '1 1 160px',
-                      padding: '12px 18px',
-                      borderRadius: 0,
-                      fontSize: 14,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      background: '#2563eb',
-                      border: '1px solid #38bdf8',
-                      color: '#ffffff',
-                    }}
+                    className="sd-button sd-primary"
                   >
                     Open Raise
                   </button>
@@ -539,40 +444,21 @@ export default function PositionalPreflopRangeMatrixPage({
                     type="button"
                     data-testid="preflop-quiz-fold-btn"
                     onClick={() => handleQuizDecision('fold')}
-                    style={{
-                      minHeight: 44,
-                      flex: '1 1 160px',
-                      padding: '12px 18px',
-                      borderRadius: 0,
-                      fontSize: 14,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      background: '#0f172a',
-                      border: '1px solid #334155',
-                      color: '#e2e8f0',
-                    }}
+                    className="sd-button"
                   >
                     Fold
                   </button>
                 </div>
 
-                {/* Instant Solver Frequency Feedback */}
+                {/* Instant Solver Frequency Feedback: green and red mark a
+                    graded answer (right or wrong), the one place they belong. */}
                 {lastResult && (
                   <div
                     data-testid="preflop-quiz-feedback"
                     role="status"
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 0,
-                      marginBottom: 14,
-                      background: lastResult.isCorrect ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                      border: lastResult.isCorrect ? '1px solid #22c55e' : '1px solid #ef4444',
-                      color: '#e2e8f0',
-                      fontSize: 13,
-                      lineHeight: 1.5,
-                    }}
+                    className={styles.quizFeedback + ' ' + (lastResult.isCorrect ? styles.isRight : styles.isWrong)}
                   >
-                    <strong style={{ color: lastResult.isCorrect ? '#4ade80' : '#f87171', marginRight: 8 }}>
+                    <strong className={styles.quizVerdict}>
                       {lastResult.isCorrect ? 'Correct:' : 'Review Spot:'}
                     </strong>
                     <span>{lastResult.verdict}</span>
@@ -583,29 +469,19 @@ export default function PositionalPreflopRangeMatrixPage({
 
                 {/* Peak-Dopamine 1-Tap Save + Viral Scorecard Share CTA After 2+ Quiz Answers */}
                 {score.total >= 2 && (
-                  <div style={{ marginBottom: 16, display: 'grid', gap: 10 }}>
+                  <div className={styles.quizCtas}>
                     <button
                       type="button"
                       data-testid="preflop-quiz-save-cta"
                       onClick={handleSaveQuizCta}
-                      style={{
-                        width: '100%',
-                        minHeight: 48,
-                        padding: '12px 18px',
-                        borderRadius: 0,
-                        fontSize: 14,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: '#2563eb',
-                        border: '1px solid #38bdf8',
-                        color: '#ffffff',
-                      }}
+                      className="sd-button sd-primary"
                     >
                       Save Your GTO Quiz Score &amp; Play 107 Games Free
                     </button>
                     <button
                       type="button"
                       data-testid="preflop-quiz-share-btn"
+                      data-state={shareCopied ? 'done' : undefined}
                       onClick={async () => {
                         const refCode = readStoredReferralCode();
                         const pct = Math.round((score.correct / Math.max(1, score.total)) * 100);
@@ -634,18 +510,7 @@ export default function PositionalPreflopRangeMatrixPage({
                         setShareCopied(true);
                         setTimeout(() => setShareCopied(false), 2600);
                       }}
-                      style={{
-                        width: '100%',
-                        minHeight: 44,
-                        padding: '10px 16px',
-                        borderRadius: 0,
-                        fontSize: 13.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        background: shareCopied ? '#0f2e1f' : '#0b1120',
-                        border: shareCopied ? '1px solid #22c55e' : '1px solid #38bdf8',
-                        color: shareCopied ? '#4ade80' : '#38bdf8',
-                      }}
+                      className={'sd-button ' + styles.quizShare}
                     >
                       {shareCopied ? 'Quiz Scorecard Link Copied' : `Share My ${pos} Quiz Scorecard (${score.correct}/${score.total})`}
                     </button>
@@ -653,41 +518,21 @@ export default function PositionalPreflopRangeMatrixPage({
                 )}
 
                 {/* Blind 13x13 Tap-Any-Hand Matrix */}
-                <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>
+                <div className={styles.quizMatrixLabel}>
                   Tap Any Cell In The 13x13 Matrix To Quiz That Hand:
                 </div>
                 <div
                   data-testid="preflop-quiz-matrix"
-                  style={{
-                    overflowX: 'auto',
-                    background: '#0f172a',
-                    border: '1px solid #1e3a5f',
-                    borderRadius: 0,
-                    padding: 8,
-                  }}
+                  className="sd-hand-grid-frame"
                 >
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(13, minmax(28px, 1fr))',
-                      gap: 2,
-                      minWidth: 400,
-                    }}
-                  >
+                  <div className="sd-hand-grid">
                     {quizMatrix.map((row) =>
                       row.map((hand) => {
                         const graded = answeredMap[hand];
                         const isSelected = activeQuizHand === hand;
-                        let bg = '#111827';
-                        let color = '#cbd5e1';
-                        if (graded) {
-                          bg = graded.isCorrect ? 'rgba(34, 197, 94, 0.25)' : 'rgba(239, 68, 68, 0.25)';
-                          color = '#ffffff';
-                        }
-                        if (isSelected) {
-                          bg = '#1d4ed8';
-                          color = '#ffffff';
-                        }
+                        let tone = '';
+                        if (graded) tone = graded.isCorrect ? styles.gradedRight : styles.gradedWrong;
+                        if (isSelected) tone = 'is-active ' + styles.selected;
                         return (
                           <button
                             key={hand}
@@ -695,22 +540,10 @@ export default function PositionalPreflopRangeMatrixPage({
                             data-testid={`preflop-quiz-cell-${hand}`}
                             onClick={() => handleSelectQuizHand(hand)}
                             aria-label={`Quiz Hand ${hand}`}
-                            style={{
-                              aspectRatio: '1/1',
-                              borderRadius: 0,
-                              border: isSelected ? '2px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.2)',
-                              background: bg,
-                              color,
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              padding: 0,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
+                            aria-pressed={isSelected}
+                            className={'sd-hand-cell ' + styles.cell + (tone ? ' ' + tone : '')}
                           >
-                            {hand}
+                            <span className="sd-hand-label">{hand}</span>
                           </button>
                         );
                       }),
