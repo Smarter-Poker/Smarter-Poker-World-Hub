@@ -484,7 +484,9 @@ test('restricted: a batch spot the engine rejects carries a fixed sentence, not 
 });
 
 async function odds(engine, request) {
-    const route = await loadModule('pages/api/ai/odds.js', { pokerOddsEngine: { calculateEquity: engine }, mcpServer }, routeContext());
+    // Exact enumeration (src/lib/poker/tools/poker-odds-calculator.mjs) is stubbed to
+    // decline, so these cases still drive the engine double they are testing.
+    const route = await loadModule('pages/api/ai/odds.js', { pokerOddsEngine: { calculateEquity: engine }, mcpServer, 'poker-odds-calculator': { exactSpotEquity: () => null } }, routeContext());
     const res = response();
     await route.namespace.default(request, res);
     return res;
