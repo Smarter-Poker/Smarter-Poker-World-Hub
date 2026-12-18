@@ -6,6 +6,8 @@
  * comparison: a code capped at 2 uses paid 5 accounts and recorded 1 use.
  * The same routes wrote "now plus N days" over an existing VIP expiry, which
  * shortened a longer membership and dated a lifetime one.
+ * Since 2026-12-17 a promo code grants no VIP at all (Dan: "$1 VIP ONLY COVERS
+ * EVERYTHING"); the VIP cases at the end now prove the refusal.
  *
  * These cases run the two real handlers and the real helper
  * (src/lib/promo/promoRedemption.js) against a stand-in database whose every
@@ -335,57 +337,41 @@ test('legitimate: redeem-promo-code.js keeps the phone gate for a large diamond 
 });
 
 
-// ── VIP dates ──────────────────────────────────────────────────────────────
+// ── No VIP from a promo code ───────────────────────────────────────────────
+//
+// Until 2026-12-17 these cases proved a VIP promo code (vip_days, free_trial)
+// never shortened or dated an existing membership while it granted its days.
+// Dan, 2026-12-17: "$1 VIP ONLY COVERS EVERYTHING" - VIP is only ever bought,
+// so a promo code grants no VIP at all. A code still carrying a VIP reward is
+// refused with 410, its use is given back (no redemption row, times_used
+// unchanged) and the profile is untouched, whatever VIP it already holds.
+// Pinned also by __tests__/vip-is-only-ever-bought.law.test.mjs.
 const vipCode = (reward_type, days) => diamondsCode({ id: 'promo-vip', code: 'VIPCODE', reward_type, reward_value: days, max_uses: null });
-const VIP_GRANTS = [
-    ['pages/api/promo/redeem-promo-code.js', 'vip_days'],
-    ['pages/api/promo/redeem.js', 'free_trial'],
+const VIP_ROUTES = ROUTES;
+const VIP_REWARD_TYPES = ['vip_days', 'vip_trial', 'free_trial', 'lifetime_commander_club_vip'];
+const START_STATES = [
+    ['a non-member', { is_vip: false, vip_expires_at: null }],
+    ['a lapsed member', { is_vip: false, vip_expires_at: new Date(Date.now() - 30 * DAY).toISOString() }],
+    ['a current member', { is_vip: true, vip_expires_at: new Date(Date.now() + 20 * DAY).toISOString() }],
+    ['a lifetime member', { is_vip: true, vip_expires_at: null }],
 ];
 
-for (const [path, rewardType] of VIP_GRANTS) {
-    const name = `${path.split('/').at(-1)} ${rewardType}`;
-
-    test(`restricted: ${name} never shortens a longer VIP membership`, async () => {
-        const longExpiry = new Date(Date.now() + 300 * DAY).toISOString();
-        const db = database({ promo: vipCode(rewardType, 7), profiles: players(1, { is_vip: true, vip_expires_at: longExpiry }) });
-        const res = await (await loadRoute(path, db))(userId(1), 'VIPCODE');
-        assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-        assert.equal(db.tables.profiles[0].vip_expires_at, longExpiry);
-        assert.equal(db.tables.profiles[0].is_vip, true);
-    });
-
-    test(`restricted: ${name} never puts an end date on a lifetime membership`, async () => {
-        const db = database({ promo: vipCode(rewardType, 7), profiles: players(1, { is_vip: true, vip_expires_at: null }) });
-        const res = await (await loadRoute(path, db))(userId(1), 'VIPCODE');
-        assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-        assert.equal(db.tables.profiles[0].vip_expires_at, null);
-        assert.equal(db.tables.profiles[0].is_vip, true);
-    });
-
-    test(`legitimate: ${name} gives a non-member the days, and replaces a lapsed date`, async () => {
-        for (const start of [null, new Date(Date.now() - 30 * DAY).toISOString()]) {
-            const db = database({ promo: vipCode(rewardType, 7), profiles: players(1, { is_vip: false, vip_expires_at: start }) });
-            const res = await (await loadRoute(path, db))(userId(1), 'VIPCODE');
-            assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-            const granted = new Date(db.tables.profiles[0].vip_expires_at).getTime() - Date.now();
-            assert.ok(granted > 6.9 * DAY && granted < 7.1 * DAY, `about seven days, got ${granted / DAY}`);
-            assert.equal(db.tables.profiles[0].is_vip, true);
-        }
-    });
+for (const path of VIP_ROUTES) {
+    for (const rewardType of VIP_REWARD_TYPES) {
+        const name = `${path.split('/').at(-1)} ${rewardType}`;
+        test(`restricted: ${name} grants no VIP, gives the use back and leaves every membership exactly as it was`, async () => {
+            for (const [label, start] of START_STATES) {
+                const db = database({ promo: vipCode(rewardType, 7), profiles: players(1, start) });
+                const before = { ...db.tables.profiles[0] };
+                const res = await (await loadRoute(path, db))(userId(1), 'VIPCODE');
+                assert.equal(res.statusCode, 410, `${label}: ${JSON.stringify(res.body)}`);
+                assert.equal(res.body.success, false);
+                assert.equal(res.body.vipIsOnlyBought, true);
+                assert.equal(db.tables.profiles[0].is_vip, before.is_vip, `${label}: is_vip unchanged`);
+                assert.equal(db.tables.profiles[0].vip_expires_at, before.vip_expires_at, `${label}: expiry unchanged`);
+                assert.equal(db.tables.promo_code_redemptions.length, 0, `${label}: the claim is given back`);
+                assert.equal(db.tables.promo_codes[0].times_used, 0, `${label}: no use is spent`);
+            }
+        });
+    }
 }
-
-test('legitimate: redeem.js vip_days still adds the days to the end of a current membership', async () => {
-    const current = new Date(Date.now() + 20 * DAY).toISOString();
-    const db = database({ promo: vipCode('vip_days', 7), profiles: players(1, { is_vip: true, vip_expires_at: current }) });
-    const res = await (await loadRoute('pages/api/promo/redeem.js', db))(userId(1), 'VIPCODE');
-    assert.equal(res.statusCode, 200);
-    const added = new Date(db.tables.profiles[0].vip_expires_at).getTime() - new Date(current).getTime();
-    assert.ok(Math.abs(added - 7 * DAY) < 1000);
-});
-
-test('restricted: redeem.js vip_days leaves a lifetime membership undated', async () => {
-    const db = database({ promo: vipCode('vip_days', 7), profiles: players(1, { is_vip: true, vip_expires_at: null }) });
-    const res = await (await loadRoute('pages/api/promo/redeem.js', db))(userId(1), 'VIPCODE');
-    assert.equal(res.statusCode, 200);
-    assert.equal(db.tables.profiles[0].vip_expires_at, null);
-});

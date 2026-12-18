@@ -1,3 +1,4 @@
+import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
 // Keep the same operation identity after a timeout or unreadable response.
 export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit, revision, client }, attempt) {
   if (!token) throw new Error('Sign in again to send this announcement.');
@@ -37,6 +38,8 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     if (response.error?.message==='Preview changed') {
       throw Object.assign(new Error('The Game Or Audience Changed. Preview Again Before Sending.'),{code:'STALE_PREVIEW'});
     }
+    // Fill My Game paused by staff (hg_feature_switches): the database refused before sending anything.
+    if (response.error?.message==='FEATURE_PAUSED') throw Object.assign(new Error(pausedMessage('fill_my_game')),{code:'FEATURE_PAUSED'});
     if (response.error?.code==='42501') throw new Error('Only group staff can send this announcement.');
     if (response.error?.message==='Announcement limit reached') throw new Error('Announcement limit reached. Try again later.');
     if (response.error?.message==='Game or table unavailable') throw new Error('This game or table is no longer available.');

@@ -311,21 +311,23 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
    (2026-11-27). Legacy inline-styled surfaces get one continuous steel rim, an
    ink-navy fill and square corners; inline-styled controls become console
    buttons with cobalt selection. Round controls, image buttons (cards, chips)
-   and the painted help icon are left alone.
+   and the painted help icon are left alone. The World Command drawer
+   (.sp-drawer, HamburgerMenu) renders inside this stage but is not a Training
+   surface: it wears its own world scheme, so every rule here leaves it alone.
    ═══════════════════════════════════════════════════════════════════════════ */
-.sp-training-page-stage:has(.sp-training-head) :is(div, section, article, form, li):is([style*="border-radius: 1"], [style*="border-radius: 2"]):is([style*="border: 1px"], [style*="border: 2px"], [style*="border-width"]):not([style*="50%"], [style*="aspect-ratio"]) {
+.sp-training-page-stage:has(.sp-training-head) :is(div, section, article, form, li):is([style*="border-radius: 1"], [style*="border-radius: 2"]):is([style*="border: 1px"], [style*="border: 2px"], [style*="border-width"]):not([style*="50%"], [style*="aspect-ratio"]):not(.sp-drawer *) {
   border: 3px solid transparent !important;
   border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch !important;
   border-radius: 0 !important;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32) !important;
 }
-.sp-training-page-stage:has(.sp-training-head) :is(div, section, article, form, li):is([style*="border-radius: 1"], [style*="border-radius: 2"]):is([style*="rgba(255, 255, 255, 0.0"], [style*="rgba(255,255,255,0.0"]):not([style*="50%"], [style*="aspect-ratio"]) {
+.sp-training-page-stage:has(.sp-training-head) :is(div, section, article, form, li):is([style*="border-radius: 1"], [style*="border-radius: 2"]):is([style*="rgba(255, 255, 255, 0.0"], [style*="rgba(255,255,255,0.0"]):not([style*="50%"], [style*="aspect-ratio"]):not(.sp-drawer *) {
   background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%) !important;
 }
-.sp-training-page-stage:has(.sp-training-head) :is(div, section, article):is([style*="border-radius: 6px"], [style*="border-radius: 8px"]):is([style*="border: 1px"]):not([style*="50%"], [style*="aspect-ratio"]) {
+.sp-training-page-stage:has(.sp-training-head) :is(div, section, article):is([style*="border-radius: 6px"], [style*="border-radius: 8px"]):is([style*="border: 1px"]):not([style*="50%"], [style*="aspect-ratio"]):not(.sp-drawer *) {
   border-radius: 0 !important;
 }
-.sp-training-page-stage:has(.sp-training-head) button[style]:not(.sd-button, [aria-label^="Help For"], [style*="50%"], :has(img), [data-action], [data-training-raw-control="true"]) {
+.sp-training-page-stage:has(.sp-training-head) button[style]:not(.sd-button, [aria-label^="Help For"], [style*="50%"], :has(img), [data-action], [data-training-raw-control="true"]):not(.sp-drawer *) {
   border: 3px solid transparent !important;
   border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch !important;
   border-radius: 0 !important;
@@ -334,16 +336,16 @@ body.world-training .sp-training-head button[aria-haspopup='dialog'][aria-label^
   box-shadow: none !important;
   text-shadow: 0 1px 1px #000;
 }
-.sp-training-page-stage:has(.sp-training-head) button[style]:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]):not(.sd-button, [style*="50%"], :has(img), [data-action], [data-training-raw-control="true"]) {
+.sp-training-page-stage:has(.sp-training-head) button[style]:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]):not(.sd-button, [style*="50%"], :has(img), [data-action], [data-training-raw-control="true"]):not(.sp-drawer *) {
   border-image: url('/images/smarterdesign/chrome-active.webp') 11 / 4px stretch !important;
   background: linear-gradient(180deg, #1981ec, #0c55c0 26%, #07377e 76%, #125bba) !important;
   color: #fff !important;
 }
-.sp-training-page-stage:has(.sp-training-head) button[style]:disabled:not(.sd-button, [data-action], [data-training-raw-control="true"]) {
+.sp-training-page-stage:has(.sp-training-head) button[style]:disabled:not(.sd-button, [data-action], [data-training-raw-control="true"]):not(.sp-drawer *) {
   color: #a7b7c8 !important;
   background: #13202c !important;
 }
-.sp-training-page-stage:has(.sp-training-head) :is(input, select, textarea)[style] {
+.sp-training-page-stage:has(.sp-training-head) :is(input, select, textarea)[style]:not(.sp-drawer *) {
   border-radius: 0 !important;
 }
 

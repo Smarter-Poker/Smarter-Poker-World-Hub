@@ -66,7 +66,9 @@ test('an already verified account does not claim unobserved VIP or diamond grant
 test('confirmation toast reports only actual grants and preserves a partial package message', () => {
   const text = f => f.all.map(n => typeof n === 'string' || typeof n === 'number' ? n : '').join(' ').replace(/\s+/g, ' ');
   const granted = fixture({stage:'done', bonusDiamonds:25, doneLead:'Your Phone Number Is Verified.', continueLabel:'Continue To The Club'});
-  assert.match(text(granted), /500 Welcome Diamonds Added/);
+  assert.match(text(granted), /500 Phone Verification Diamonds Added/);
+  // Phone verification grants no VIP since 2026-12-17 (Dan): the toast never says so.
+  assert.doesNotMatch(text(granted), /VIP Activated/);
   assert.match(text(granted), /25 Verification Diamonds Added/);
   assert.match(text(granted), /Opening Your Club/);
   const partial = fixture({stage:'done', vipDays:0, welcomeDiamonds:0, bonusDiamonds:0, doneLead:'Your Welcome Diamonds Are Pending.'});

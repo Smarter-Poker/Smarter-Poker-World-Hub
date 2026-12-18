@@ -275,11 +275,11 @@ export default function SmarterCalculatorSaveBar({
       redirectPath,
       eyebrow: 'Session Study Milestone',
       title: 'Save All Your Studied Spots Free',
-      subtitle: `You Have Studied ${engagementCount} Spots This Session. Save Your Study History & Claim 30-Day Free VIP In 10 Seconds.`,
+      subtitle: `You Have Studied ${engagementCount} Spots This Session. Save Your Study History & Claim 500 Free Diamonds In 10 Seconds.`,
       benefits: [
         '100% Free Forever - Zero Credit Card Required',
         'Save Every Studied Spot & Custom Range To Your Cloud Library',
-        'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+        '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
       ],
     });
   };
@@ -395,7 +395,7 @@ export default function SmarterCalculatorSaveBar({
           className="sd-save-milestone"
         >
           <span className="sd-save-milestone-text">
-            {`Session Milestone: ${engagementCount} Spots Studied - Save Your Study History & Claim 30-Day Free VIP`}
+            {`Session Milestone: ${engagementCount} Spots Studied - Save Your Study History & Claim 500 Free Diamonds`}
           </span>
           <div className="sd-save-milestone-actions">
             <button

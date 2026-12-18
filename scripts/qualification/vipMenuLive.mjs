@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
-import { assertVipMenuQaUser } from '../ci/vip-menu-qa-identity.mjs';
+import { assertVipMenuQaUser, VIP_MENU_QA_DEVICE_ID } from '../ci/vip-menu-qa-identity.mjs';
 import {
   copyMismatch,
   expectedVipRowCopy,
@@ -66,11 +66,33 @@ async function checkSurface(context, surface, menuOffer, userId) {
     try {
       await trigger.waitFor({ state: 'visible', timeout: 45_000 });
     } catch {
-      throw new Named('could-not-tell', `${surface.entry}: the menu trigger ${surface.trigger} never appeared`);
+      await shot(page, `${surface.entry}-no-menu-trigger`);
+      throw new Named('could-not-tell', `${surface.entry}: the menu trigger ${surface.trigger} never appeared on ${page.url()}`);
+    }
+    // The first night on the fixed device id, Poker Arena asks which device
+    // this is; the fixture answers as a player on a new device would, once.
+    const sameDevice = page.getByRole('alertdialog').filter({ hasText: 'Is This The Same Device?' });
+    if (await sameDevice.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true, () => false)) {
+      await sameDevice.getByRole('button', { name: 'This Is A New Device' }).click();
+      await sameDevice.waitFor({ state: 'hidden', timeout: 30_000 });
     }
     const fromUrl = new URL(page.url());
     const fromPath = `${fromUrl.pathname}${fromUrl.search}`;
-    await trigger.click();
+    try {
+      await trigger.click({ timeout: 20_000 });
+    } catch {
+      // Name what covers the menu instead of a bare click timeout (2026-12-18:
+      // an alertdialog covered the Poker Arena menu twice before anyone could
+      // see which one). Only the dialog's own label and first words are logged.
+      const covering = await page.evaluate(() => [...document.querySelectorAll('[role="alertdialog"], [role="dialog"], [aria-modal="true"]')]
+        .filter((el) => el.getClientRects().length)
+        .map((el) => ({
+          label: el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent || '',
+          text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160),
+        })));
+      await shot(page, `${surface.entry}-menu-covered`);
+      throw new Named('could-not-tell', `${surface.entry}: the menu trigger is covered by ${JSON.stringify(covering)}`);
+    }
     const row = page.locator('[data-menu-top="vip-signup"]').filter({ visible: true }).first();
     try {
       await row.waitFor({ state: 'visible', timeout: 20_000 });
@@ -179,9 +201,15 @@ try {
 
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block', isMobile: true, hasTouch: true });
-  await context.addInitScript(({ authSession }) => {
+  // The fixture always signs in on the SAME device: Poker Arena allows one
+  // active physical device per account and asks "Is This The Same Device?"
+  // when a new browser id appears (src/lib/activeLogin.ts there), so a fresh
+  // random id every night meant that question covered the menu every night
+  // (2026-12-18). The id is fixed and only ever used by this fixture.
+  await context.addInitScript(({ authSession, deviceId }) => {
     localStorage.setItem('smarter-poker-auth', JSON.stringify(authSession));
-  }, { authSession: session });
+    localStorage.setItem('ca_device_id', deviceId);
+  }, { authSession: session, deviceId: VIP_MENU_QA_DEVICE_ID });
   // Nothing that could charge, subscribe or change the fixture ever leaves the browser.
   await context.route('**/api/store/**', async (route) => {
     const request = route.request();
@@ -195,7 +223,10 @@ try {
 
   const surfaces = [
     { entry: 'wh_menu', url: `${base}/hub`, trigger: '[data-world-menu-trigger]', below: '[data-menu-top="notifications"]' },
-    { entry: 'ca_menu', url: `${base}/hub/club-arena/`, trigger: 'button[aria-label="Open Menu"]', below: '[aria-label="Open Table Studio"]' },
+    // The Help Center always carries the global header and its menu, for a
+    // brand-new account too; the lobby route can open on first-run onboarding
+    // with no header (first live run, 2026-12-18: "Open Menu never appeared").
+    { entry: 'ca_menu', url: `${base}/hub/club-arena/help`, trigger: 'button[aria-label="Open Menu"]', below: '[aria-label="Open Table Studio"]' },
   ];
   for (const surface of surfaces) {
     try {

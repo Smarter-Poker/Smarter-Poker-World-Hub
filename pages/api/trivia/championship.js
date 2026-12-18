@@ -4,7 +4,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { hasAuthCredentialHeader } from '../../../src/lib/trivia/authCookieHelper.mjs';
-import { toPublicStandings } from '../../../src/lib/trivia/playerFacingProjections.mjs';
+import { toPublicEventStatus, toPublicStandings } from '../../../src/lib/trivia/playerFacingProjections.mjs';
 
 const MONTH_RE = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 const VALID_SLOTS = new Set(['all', 'matinee', 'nightly']);
@@ -245,14 +245,16 @@ export default async function handler(req, res) {
         }
 
         const data = standingsRes.data;
-        const eventStatus = eventRes.data;
-        if (!data || data.success !== true || !eventStatus || eventStatus.success !== true) {
+        const rawEventStatus = eventRes.data;
+        if (!data || data.success !== true || !rawEventStatus || rawEventStatus.success !== true) {
             res.setHeader('Cache-Control', 'no-store');
             return res.status(400).json({
                 success: false,
-                error: data?.error || eventStatus?.error || 'championship_standings_failed',
+                error: data?.error || rawEventStatus?.error || 'championship_standings_failed',
             });
         }
+        // Qualifiers are standings rows; they leave through the same allowlist (ledger 191).
+        const eventStatus = toPublicEventStatus(rawEventStatus);
 
         let standingsPayload = data;
         if (slot !== 'all') {
@@ -294,7 +296,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
             ...toPublicStandings(standingsPayload),
             slot,
-            awards: Array.isArray(eventStatus.awards) ? eventStatus.awards : [],
+            awards: eventStatus.awards,
             eventStatus,
         });
     } catch (error) {

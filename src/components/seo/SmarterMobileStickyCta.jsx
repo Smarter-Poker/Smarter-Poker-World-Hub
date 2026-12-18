@@ -119,7 +119,7 @@ export default function SmarterMobileStickyCta() {
   return (
     <div
       role="region"
-      aria-label="Free VIP Signup Bar"
+      aria-label="Free Account Signup Bar"
       data-testid="smarter-mobile-sticky-cta"
       className={'smarterdesign sd-panel ' + styles.bar}
     >
@@ -128,7 +128,7 @@ export default function SmarterMobileStickyCta() {
         onClick={handleOpen}
         className={'sd-button sd-primary ' + styles.action}
       >
-        Save Progress &amp; Claim 30 Days Free VIP
+        Save Progress &amp; Claim 500 Free Diamonds
       </button>
       <button
         type="button"

@@ -1120,6 +1120,7 @@ import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
+import './the-world-menu-references-follow-the-approved-drawer.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
 import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
@@ -1665,7 +1666,12 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+// 2026-12-17: phone verification pays 500 Diamonds once, never a VIP month; no surface advertises a phone VIP month.
+import './phone-verification-pays-diamonds-not-vip.law.test.mjs';
 import './vip-promo-enhancements.law.test.mjs';
+// 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): VIP is only ever bought; no promotion, promo code,
+// bonus, referral or profile write grants VIP, and no copy advertises free VIP.
+import './vip-is-only-ever-bought.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

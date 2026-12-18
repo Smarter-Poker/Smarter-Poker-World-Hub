@@ -4,7 +4,7 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
-import { claimPromoCode, releasePromoCode, recordRewardApplied, grantVipUntil } from '../../../src/lib/promo/promoRedemption';
+import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
 let _supabase = null;
 function getSupabase() {
@@ -124,6 +124,13 @@ export default async function handler(req, res) {
           // verified phone, the gate is applied to what will be paid.
           promo.reward_type = claim.rewardType;
           promo.reward_value = claim.rewardValue;
+          // A promo code never grants VIP (Dan, 2026-12-17: "$1 VIP ONLY COVERS
+          // EVERYTHING"). A code still carrying a VIP reward is refused and
+          // its use given back; nothing is written to the profile.
+          if (promoRewardGrantsVip(promo.reward_type)) {
+              await undoRedemption('vip reward retired: VIP is only ever bought');
+              return res.status(410).json({ success: false, error: VIP_IS_ONLY_BOUGHT_MESSAGE, vipIsOnlyBought: true });
+          }
           if (phoneVerified !== true && needsPhone(promo.reward_type, promo.reward_value) && !(await readPhoneVerified())) {
               await undoRedemption('phone verification required');
               return phoneRefusal();
@@ -153,47 +160,6 @@ export default async function handler(req, res) {
                   }
 
                   bonusApplied = `${promo.reward_value} diamonds added`;
-                  break;
-              }
-
-              case 'vip_trial':
-              case 'vip_days': {
-                  // Grant VIP for X days (reward_value = number of days).
-                  // Until 2026-12-10 this wrote "now plus N days" over whatever
-                  // was there, which shortened a longer membership and put a
-                  // date on a lifetime one. The later date is kept.
-                  const trialEnd = new Date();
-                  trialEnd.setDate(trialEnd.getDate() + promo.reward_value);
-                  const vipGrant = await grantVipUntil(getSupabase(), userId, { until: trialEnd });
-                  const vipErr = vipGrant.ok ? null : vipGrant.error;
-
-                  if (vipErr) {
-                      await undoRedemption('vip_trial/vip_days update failed');
-                      console.warn('[redeem-promo] vip_days update failed (released so user can retry):', vipErr);
-                      return res.status(500).json({ success: false, error: 'Failed to activate VIP - please retry' });
-                  }
-
-                  bonusApplied = `${promo.reward_value}-day VIP trial activated`;
-                  break;
-              }
-
-              case 'lifetime_commander_club_vip': {
-                  // Grant lifetime VIP status
-                  const { error: lifeErr } = await getSupabase()
-                      .from('profiles')
-                      .update({
-                          is_vip: true,
-                          vip_expires_at: null, // null = no expiration = lifetime
-                      })
-                      .eq('id', userId);
-
-                  if (lifeErr) {
-                      await undoRedemption('lifetime_commander_club_vip update failed');
-                      console.warn('[redeem-promo] lifetime VIP update failed (released so user can retry):', lifeErr);
-                      return res.status(500).json({ success: false, error: 'Failed to activate lifetime VIP - please retry' });
-                  }
-
-                  bonusApplied = 'Lifetime VIP Card + Club Commander Club Level activated';
                   break;
               }
 

@@ -401,13 +401,13 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
       source: 'gto-leak-finder',
       redirectPath: '/tools/gto-leak-finder?unlocked=1',
       eyebrow: 'Full GTO Leak Diagnostic',
-      title: 'Unlock Full Leak Report & 30-Day Free VIP',
+      title: 'Unlock Full Leak Report & 500 Free Diamonds',
       subtitle:
-        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim A Free VIP Month On Phone Verify.',
+        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim A 500 Free Diamonds On Phone Verify.',
       benefits: [
         'Instant Access To Your Full 5-Category GTO Leak Matrix',
         'Custom 107-Game GTO Drill Plan Matched To Your Exact Leaks',
-        'Cloud Spot Sync + Free VIP Month On Phone Verify',
+        'Cloud Spot Sync + 500 Free Diamonds On Phone Verify',
       ],
     });
   };
@@ -818,7 +818,7 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
                       Unlock Your 5-Category Leak Matrix &amp; Custom 107-Game Drill Plan
                     </h3>
                     <p className={r1.gradeWhy}>
-                      Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes A Free VIP Month On Phone Verify.
+                      Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes A 500 Free Diamonds On Phone Verify.
                     </p>
                     <button
                       type="button"
@@ -826,7 +826,7 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
                       data-testid="leak-finder-unlock-cta"
                       onClick={handleUnlockFullReport}
                     >
-                      <span>Unlock Full Leak Report &amp; 30-Day Free VIP</span>
+                      <span>Unlock Full Leak Report &amp; 500 Free Diamonds</span>
                     </button>
                   </div>
                 </div>

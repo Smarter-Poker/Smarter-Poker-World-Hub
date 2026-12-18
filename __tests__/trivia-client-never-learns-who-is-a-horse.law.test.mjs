@@ -47,6 +47,7 @@ import {
 import {
     mapRpcRivalryCard,
     toPublicStandings,
+    toPublicEventStatus,
     sanitizeFastestDraw,
     sanitizeBiggestUpset,
 } from '../src/lib/trivia/playerFacingProjections.mjs';
@@ -253,6 +254,15 @@ test('championship standings and tournament highlights carry no participant kind
         success: true, month: '2026-12', includeHorses: true, settledTournaments: 3,
         items: [{ rank: 1, participantId: U, participantKind: horse ? 'horse' : 'human', displayName: 'Clover', points: 10 }],
     }));
+    // Ledger 191: the event status repeats the standings as `qualifiers`; the
+    // first live check after row 190 found participantKind there.
+    assertBlind('toPublicEventStatus', (horse) => toPublicEventStatus({
+        success: true, month: '2026-12', qualifierCutoff: 20, viewerRank: null,
+        qualifiers: [{ rank: 1, participantId: U, participantKind: horse ? 'horse' : 'human', displayName: 'Clover', points: 10 }],
+        awards: [{ id: U, userId: U, displayName: 'Clover', rank: 1, participantKind: horse ? 'horse' : 'human' }],
+        viewerBadges: [], viewer_badges: [],
+    }));
+    assert.match(read('pages/api/trivia/championship.js'), /const eventStatus = toPublicEventStatus\(rawEventStatus\);/);
     assertBlind('sanitizeFastestDraw', (horse) => sanitizeFastestDraw({
         entrantId: 'ent-1', displayName: 'Clover', participantKind: horse ? 'horse' : 'human', finalRank: 1, avgMsPerCorrect: 900,
     }));

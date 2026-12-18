@@ -424,12 +424,12 @@ export default function SmarterQuickSignupSheet() {
     oauthProviderBusy === 'google'
       ? 'Connecting To Google...'
       : isVipOfferVariant
-        ? 'Unlock Free + 30-Day VIP With Google (1-Tap)'
+        ? 'Unlock Free + 500 Diamonds With Google (1-Tap)'
         : 'Continue With Google (1-Tap Free)';
 
   const welcomeOfferCopy = isVipOfferVariant
-    ? 'Welcome Bonus: Free VIP Month On Phone Verify'
-    : 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips';
+    ? 'Welcome Bonus: 500 Free Diamonds On Phone Verify'
+    : '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips';
 
   return (
     <div

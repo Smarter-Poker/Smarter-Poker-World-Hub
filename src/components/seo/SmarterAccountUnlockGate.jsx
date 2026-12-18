@@ -269,7 +269,7 @@ export default function SmarterAccountUnlockGate({
 
       <div data-testid="unlock-gate-welcome-ribbon" className={styles.unlockRibbon}>
         <span className={styles.unlockRibbonMark} aria-hidden="true">▸</span>
-        <span>Bonus: Free VIP Month On Phone Verify</span>
+        <span>Bonus: 500 Free Diamonds On Phone Verify</span>
       </div>
 
       <div className={styles.unlockActions}>
