@@ -1981,6 +1981,12 @@
       "sha256": "4fcd5ecaf63b8c6678a487d6887f201c92212ae41b6408f92b150cd37d4ccb57",
       "installedVersion": "20261218041200",
       "installedName": "home_game_group_gates_attach"
+    },
+    {
+      "path": "supabase/migrations/20261218160446_trivia_tournament_tick_always_commits.sql",
+      "sha256": "1450f7f806770955b4c6b9c27fc459c4b8fd640c64ebe1864adc83c5f5fe01d7",
+      "installedVersion": "20261218160446",
+      "installedName": "trivia_tournament_tick_always_commits"
     }
   ]
 }
