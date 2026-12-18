@@ -3,7 +3,7 @@
  *
  * Bridges the moment a guest finishes creating a free account from any SEO
  * unlock gate, calculator save bar, or quick-signup sheet directly into active
- * product usage (107 GTO Training Games + Claim A Free VIP Month On Phone Verify).
+ * product usage (107 GTO Training Games + Claim A 500 Free Diamonds On Phone Verify).
  *
  * Zero static analytics.js imports (uses lightweight sendBeacon telemetry).
  * House style: #SMARTERDESIGN, Title Case, zero em dashes.
@@ -297,7 +297,7 @@ const UNLOCK_COPY_MAP = {
   'gto-leak-finder-report': 'Your Full 5-Category GTO Leak Matrix & Custom 107-Game Drill Plan Are Unlocked.',
   'editorial-wire': 'Weekly GTO Strategy Polls, Full Wire Archives & Pro Alerts Are Now Active.',
   'masthead': 'Your Free Smarter.Poker Pro Console, 107 GTO Games & Live Venue Intel Are Active.',
-  'returning-guest-sync': 'Welcome Back - Your Saved Spots Are Synced & Your Free 30-Day VIP Offer Is Ready.',
+  'returning-guest-sync': 'Welcome Back - Your Saved Spots Are Synced & Your 500 Free Diamonds Offer Is Ready.',
   'google-one-tap': 'One-Tap Sign-In Complete - Your Free Account, Saved Spots & 107 GTO Games Are Active.',
   'guest-bar': 'Your Free Smarter.Poker Account Is Active - Explore 107 GTO Drills, Tools & Live Rooms.',
   'engaged-tools': 'Your Interactive Poker Tool Workspace & Cloud Spot Sync Are Now Unlocked.',
@@ -500,9 +500,9 @@ function resolveWelcomeBody(unlockKey) {
     if (key.includes(prefix)) return message;
   }
   if (key.includes('calc-save') || key.includes('preflop')) {
-    return 'Cloud Range & Calculation Sync Is Live. Claim Your Free VIP Month Or Jump Into GTO Drills.';
+    return 'Cloud Range & Calculation Sync Is Live. Claim Your 500 Free Diamonds Or Jump Into GTO Drills.';
   }
-  return 'Your Free Smarter.Poker Account Is Active. Claim Your Free VIP Month Or Start 107 GTO Games.';
+  return 'Your Free Smarter.Poker Account Is Active. Claim Your 500 Free Diamonds Or Start 107 GTO Games.';
 }
 
 export default function SmarterUnlockedWelcomeBanner() {
@@ -686,7 +686,7 @@ export default function SmarterUnlockedWelcomeBanner() {
             data-testid="unlocked-banner-claim-vip"
             onClick={() => dismiss('claim-vip')}
           >
-            Claim Your Free VIP Month
+            Claim Your 500 Free Diamonds
           </Link>
           <Link
             href="/hub/training"
@@ -888,7 +888,7 @@ export default function SmarterUnlockedWelcomeBanner() {
           >
             {copiedInvite
               ? 'Invite Link Copied'
-              : 'Invite A Poker Friend (Free 30-Day VIP)'}
+              : 'Invite A Poker Friend (500 Free Diamonds)'}
           </button>
         </div>
       </div>

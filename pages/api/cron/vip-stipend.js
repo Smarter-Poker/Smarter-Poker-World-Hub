@@ -24,7 +24,9 @@
  *  payment:
  *    • the 30-day signup trial writes vip_tier = 'monthly' with no payment at
  *      all (supabase/migrations/20260330120000_vip_paywall_30day_trial.sql),
- *    • /api/sms/verify-otp grants a free VIP window for verifying a phone,
+ *    • /api/sms/verify-otp granted a free VIP window for verifying a phone
+ *      until 2026-12-17 (it now pays 500 Diamonds and no VIP), and those
+ *      windows are still running for some accounts,
  *    • before the v2 migration, users could self-set is_vip / vip_tier
  *      directly through PostgREST.
  *  award_diamonds_v2's own vip_stipend guard only checks those profile
