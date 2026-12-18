@@ -28,7 +28,7 @@ export const NEWS_IMAGE_EXTRA_HOSTS = Object.freeze([
     'gg-global-cdn.com',    // WSOP
 ]);
 
-const MAX_BYTES = 12 * 1024 * 1024;
+const MAX_BYTES = 25 * 1024 * 1024; // publishers do post 12 MB originals; readers get a small WebP
 const MAX_PIXELS = 60_000_000;
 const TIMEOUT_MS = 9_000;
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
