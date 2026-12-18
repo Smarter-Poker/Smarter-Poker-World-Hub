@@ -28,17 +28,15 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 /* A minimal service client: `subscriptions` is the rows the first-subscription
    read returns (or an Error), `authUser` what auth.admin.getUserById returns,
    `rpc` the durable limiter. Every call is recorded. */
-/* `profile` is the VIP columns the running-term read returns (or an Error);
-   `complimentary` is what public.vip_running_term_is_complimentary answers. */
+/* `blocks` is what public.vip_running_term_blocks_card_checkout answers (the
+   rule Card checkout itself calls), or an Error. */
 function fakeSupabase({
   subscriptions = [],
   authUser = undefined,
   rpc = null,
-  profile = { vip_tier: null, vip_expires_at: null },
-  complimentary = true,
+  blocks = false,
 } = {}) {
   const calls = { tables: [], adminLookups: 0, rpc: [] };
-  const rows = (table) => (table === 'profiles' ? (profile instanceof Error ? profile : [profile]) : subscriptions);
   return {
     calls,
     from(table) {
@@ -47,10 +45,10 @@ function fakeSupabase({
         select: () => query,
         eq: () => query,
         not: () => query,
-        limit: async () => {
-          const data = rows(table);
-          return data instanceof Error ? { data: null, error: data } : { data, error: null };
-        },
+        limit: async () =>
+          subscriptions instanceof Error
+            ? { data: null, error: subscriptions }
+            : { data: subscriptions, error: null },
       };
       return query;
     },
@@ -67,10 +65,8 @@ function fakeSupabase({
     },
     async rpc(name, params) {
       calls.rpc.push({ name, params });
-      if (name === 'vip_running_term_is_complimentary') {
-        return complimentary instanceof Error
-          ? { data: null, error: complimentary }
-          : { data: complimentary, error: null };
+      if (name === 'vip_running_term_blocks_card_checkout') {
+        return blocks instanceof Error ? { data: null, error: blocks } : { data: blocks, error: null };
       }
       return rpc(name, params);
     },
@@ -140,70 +136,62 @@ test('one decision: first subscription, verified email, switch on', async () => 
 
 /* ---------- 1b. A running VIP term: the display asks what checkout asks ---------- */
 
-const soon = () => new Date(Date.now() + 20 * 86400e3).toISOString();
-
-test('a free VIP month never hides the $1 signup (Dan, 2026-12-17)', async () => {
-  // Phone verification: VIP is running, no paid record anywhere.
-  const supabase = fakeSupabase({ profile: { vip_tier: null, vip_expires_at: soon() }, complimentary: true });
+test('a member who never subscribed keeps the $1 month whatever term runs (Dan, 2026-12-17)', async () => {
+  const supabase = fakeSupabase({ blocks: false });
   assert.deepEqual(await resolveVipIntroOffer(supabase, verifiedUser, { env: {} }), { eligible: true, reason: null });
-  assert.equal(await readVipRunningTermBlocksCard(supabase, USER_ID), false);
-  assert.ok(supabase.calls.rpc.every((c) => c.name === 'vip_running_term_is_complimentary' && c.params.p_user_id === USER_ID));
+  assert.deepEqual(
+    supabase.calls.rpc.map((c) => [c.name, c.params.p_user_id]),
+    [['vip_running_term_blocks_card_checkout', USER_ID]],
+    'the decision asks the database rule, with the account it decides for'
+  );
 });
 
-test('a term paid on another rail is told the truth, not shown a $1 checkout would refuse', async () => {
-  const diamondTerm = fakeSupabase({ profile: { vip_tier: 'monthly', vip_expires_at: soon() }, complimentary: false });
-  assert.deepEqual(await resolveVipIntroOffer(diamondTerm, verifiedUser, { env: {} }), {
+test('a term checkout refuses is told the truth, never shown a $1 checkout would refuse', async () => {
+  assert.deepEqual(await resolveVipIntroOffer(fakeSupabase({ blocks: true }), verifiedUser, { env: {} }), {
     eligible: false,
     reason: VIP_TERM_RUNNING_REASON,
   });
-  const lifetime = fakeSupabase({ profile: { vip_tier: 'lifetime', vip_expires_at: null } });
-  assert.equal(await readVipRunningTermBlocksCard(lifetime, USER_ID), true);
-  assert.deepEqual(lifetime.calls.rpc, [], 'Lifetime needs no provenance lookup');
+  assert.equal(await readVipRunningTermBlocksCard(fakeSupabase({ blocks: true }), USER_ID), true);
 });
 
-test('no running term, or an expired one, never blocks and asks nothing more', async () => {
-  for (const vip_expires_at of [null, new Date(Date.now() - 86400e3).toISOString()]) {
-    const supabase = fakeSupabase({ profile: { vip_tier: 'monthly', vip_expires_at }, complimentary: false });
-    assert.equal(await readVipRunningTermBlocksCard(supabase, USER_ID), false);
-    assert.deepEqual(supabase.calls.rpc, []);
-  }
-});
-
-test('an unreadable running term is unknown and stops a $1 checkout, never a price', async () => {
-  for (const options of [
-    { profile: new Error('down') },
-    { profile: { vip_tier: null, vip_expires_at: 'not-a-date' } },
-    { profile: { vip_tier: null, vip_expires_at: soon() }, complimentary: new Error('rpc down') },
-    { profile: { vip_tier: null, vip_expires_at: soon() }, complimentary: 'yes' },
-  ]) {
-    assert.deepEqual(await resolveVipIntroOffer(fakeSupabase(options), verifiedUser, { env: {} }), {
+test('an unreadable rule is unknown and stops a $1 checkout, never a price', async () => {
+  for (const blocks of [new Error('rpc down'), null, 'no', 1]) {
+    assert.deepEqual(await resolveVipIntroOffer(fakeSupabase({ blocks }), verifiedUser, { env: {} }), {
       eligible: null,
       reason: 'term_unknown',
-    });
+    }, String(blocks));
   }
+  assert.equal(await readVipRunningTermBlocksCard(null, USER_ID), null);
+  assert.equal(await readVipRunningTermBlocksCard(fakeSupabase(), ''), null);
 });
 
-test('the running-term twin mirrors the installed checkout claim, word for word', async () => {
-  // If either side changes, the display and checkout could disagree again.
-  const migration = await read('supabase/migrations/20261127074620_vip_complimentary_term_does_not_block_card_subscription.sql');
-  const rule = /IF v_profile\.vip_tier = 'lifetime'\s+OR \(\s+v_profile\.vip_expires_at IS NOT NULL\s+AND v_profile\.vip_expires_at > now\(\)\s+AND public\.vip_running_term_is_complimentary\(p_user_id\) IS NOT TRUE\s+\) THEN/g;
-  assert.equal((migration.match(rule) || []).length, 2, 'claim and admit both enforce the running-term rule');
-  const later = (await readdir(new URL('supabase/migrations/', ROOT)))
-    .filter((name) => /^\d{14}_.*\.sql$/.test(name) && name.slice(0, 14) > '20261127074620')
-    .sort();
-  for (const name of later) {
-    const sql = await read(`supabase/migrations/${name}`);
-    assert.doesNotMatch(
-      sql,
-      /FUNCTION public\.(claim|admit)_vip_subscription_checkout/i,
-      `${name} redefines the checkout claim: update readVipRunningTermBlocksCard and this law with it`
-    );
-  }
+test('the rule lives in the database once: no JavaScript copy, and checkout calls the same function', async () => {
   const eligibility = await read('src/lib/store/vipIntroEligibility.js');
-  assert.match(eligibility, /profile\.vip_tier === 'lifetime'\) return true;/);
-  assert.match(eligibility, /rpc\('vip_running_term_is_complimentary', \{ p_user_id: userId \}\)/);
+  assert.match(eligibility, /rpc\('vip_running_term_blocks_card_checkout', \{ p_user_id: userId \}\)/);
+  assert.doesNotMatch(eligibility, /\.from\('profiles'\)\s*\.select\('vip_tier, vip_expires_at'\)/, 'no re-derived copy of the rule');
+  const migrations = (await readdir(new URL('supabase/migrations/', ROOT))).filter((n) => /^\d{14}_.*\.sql$/.test(n)).sort();
+  const installing = migrations.filter((n) => n.endsWith('_vip_card_signup_open_to_every_member_never_subscribed.sql'));
+  assert.equal(installing.length, 1, 'the rule has one installing migration');
+  const sql = await read(`supabase/migrations/${installing[0]}`);
+  const forward = sql.slice(0, sql.indexOf('\nCOMMIT;'));
+  for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
+    const at = forward.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
+    assert.ok(at > 0, `${fn} is replaced`);
+    const fnBody = forward.slice(at, forward.indexOf('$function$;', at));
+    assert.ok(fnBody.includes('public.vip_running_term_blocks_card_checkout(p_user_id) IS NOT FALSE'), `${fn} calls the rule`);
+  }
+  // Any later migration that redefines checkout must keep calling it.
+  for (const name of migrations.filter((n) => n.slice(0, 14) > installing[0].slice(0, 14))) {
+    const later = (await read(`supabase/migrations/${name}`)).replace(/--[^\n]*/g, '');
+    for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
+      const at = later.search(new RegExp(`FUNCTION\\s+public\\.${fn}\\(`, 'i'));
+      if (at < 0) continue;
+      assert.ok(later.slice(at, later.indexOf('$function$;', at)).includes('vip_running_term_blocks_card_checkout'),
+        `${name} redefines ${fn} without the shared rule`);
+    }
+  }
   const status = await read('pages/api/store/vip-membership-status.js');
-  assert.match(status, /await readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
+  assert.match(status, /readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
   assert.match(status, /const checkoutOpensAt = termBlocksCard === true \? profile\.vip_expires_at : null;/,
     'checkoutOpensAt is set only when checkout would really refuse');
 });

@@ -1121,6 +1121,7 @@ import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
+import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
