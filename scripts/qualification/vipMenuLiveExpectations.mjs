@@ -20,99 +20,57 @@ export const VIP_MENU_OUTCOMES = Object.freeze([
   'could-not-tell',
 ]);
 
-export const VIP_MENU_STATES = Object.freeze([
-  'member', 'intro', 'verify', 'comeback', 'regular', 'update_card', 'term_ending', 'unknown',
-]);
+/* The words and links are NOT copied here. They come from the module the
+   World Hub row renders from (src/lib/store/vipMenuOffer.mjs), so the check
+   cannot drift from the app, and Club Arena is held to the same words: a
+   hand-kept copy of the table went stale within the hour it was written
+   (2026-12-17). */
+import {
+  VIP_MENU_OFFER_STATES,
+  fnv1a32,
+  vipSignupCopyVariant,
+  vipSignupRowCopy,
+  vipSignupRowHref,
+  formatVipTermEnd,
+} from '../../src/lib/store/vipMenuOffer.mjs';
 
-/** fnv1a32 over the UTF-8 bytes (contract section 4). */
-export function fnv1a32(text) {
-  let hash = 0x811c9dc5;
-  for (const byte of new TextEncoder().encode(String(text))) {
-    hash ^= byte;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash >>> 0;
-}
-
-export function vipSignupCopyVariant(key) {
-  return fnv1a32(`vip-signup-copy-v1:${key}`) % 2 === 0 ? 'a' : 'b';
-}
+export { fnv1a32, vipSignupCopyVariant };
+export const VIP_MENU_STATES = VIP_MENU_OFFER_STATES;
 
 export function termEndLabel(termEndsAt) {
   const at = new Date(termEndsAt);
   if (!Number.isFinite(at.getTime())) return null;
-  return at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+  return formatVipTermEnd(termEndsAt);
 }
 
-/**
- * { label, line, pill } for a web (not native) menu row, or null when the row
- * must be hidden (member). Throws on a state the contract does not name.
- */
 export function expectedVipRowCopy(menuOffer, { userId } = {}) {
   const state = menuOffer?.state;
   if (!VIP_MENU_STATES.includes(state)) throw new Error(`unknown menuOffer state ${JSON.stringify(state)}`);
   if (state === 'member') return null;
-  if (state === 'intro') {
-    return vipSignupCopyVariant(userId) === 'a'
-      ? { label: 'Sign Up For VIP', line: 'Includes 25 Chips And 500 Diamonds', pill: '$1 First Month' }
-      : { label: 'Sign Up For VIP', line: 'Get 25 Chips And 500 Diamonds With VIP', pill: 'Just $1' };
+  if (state === 'term_ending' && !termEndLabel(menuOffer.termEndsAt)) {
+    throw new Error('term_ending without a readable termEndsAt');
   }
-  if (state === 'verify') return { label: 'Sign Up For VIP', line: 'Verify Your Phone For 1 Free Month Of VIP', pill: 'Free Month' };
-  if (state === 'comeback') return { label: 'Sign Up For VIP', line: 'Come Back For $10, Then $20/Month. Cancel Anytime.', pill: '$10 First Month' };
-  if (state === 'regular') return { label: 'Sign Up For VIP', line: '20 Promo Chips And 500 Diamonds Every Month', pill: '$20/Month' };
-  if (state === 'update_card') {
-    return { label: 'Update Your Card', line: 'Your VIP Renewal Payment Failed. Update Your Card To Turn VIP Back On.', pill: 'Action Needed' };
-  }
-  if (state === 'unknown') return { label: 'Sign Up For VIP', line: 'Unlimited Play And Every VIP Perk', pill: null };
-  // term_ending
-  const day = termEndLabel(menuOffer.termEndsAt);
-  if (!day) throw new Error('term_ending without a readable termEndsAt');
-  const after = menuOffer.afterTermState;
-  const tail = after === 'intro'
-    ? 'Keep It For $1 With 25 Chips And 500 Diamonds'
-    : after === 'comeback'
-      ? 'Keep It For $10, Then $20/Month'
-      : 'Keep It For $20/Month';
-  return { label: 'Keep Your VIP', line: `Your VIP Ends ${day}. ${tail}`, pill: `Ends ${day}` };
+  const variant = state === 'intro' ? vipSignupCopyVariant(userId) : 'a';
+  const { label, line, pill } = vipSignupRowCopy(menuOffer, { variant });
+  return { label, line, pill };
 }
 
-/**
- * Where a tap must land (contract section 5), as a predicate over the final
- * URL. `fromPath` is the path (and query) the menu was opened on; `entry` is
- * wh_menu or ca_menu.
- */
 export function expectedVipRowDestination(state, { entry, fromPath }) {
-  const params = (url) => new URL(url).searchParams;
-  const at = (url, pathname) => new URL(url).pathname === pathname;
-  if (state === 'intro') {
-    return {
-      describe: `/hub/vip-membership/monthly?start=checkout&entry=${entry}`,
-      matches: (url) => at(url, '/hub/vip-membership/monthly') && params(url).get('start') === 'checkout' && params(url).get('entry') === entry,
-      checkoutExpected: true,
-    };
-  }
-  if (['comeback', 'regular', 'unknown', 'term_ending'].includes(state)) {
-    return {
-      describe: `/hub/vip-membership/monthly?entry=${entry}`,
-      matches: (url) => at(url, '/hub/vip-membership/monthly') && params(url).get('entry') === entry && params(url).get('start') !== 'checkout',
-      checkoutExpected: false,
-    };
-  }
-  if (state === 'verify') {
-    return {
-      describe: `/hub/verify-phone?next=${encodeURIComponent(fromPath)}`,
-      matches: (url) => at(url, '/hub/verify-phone') && String(params(url).get('next') || '').split('?')[0] === String(fromPath).split('?')[0],
-      checkoutExpected: false,
-    };
-  }
-  if (state === 'update_card') {
-    return {
-      describe: `/hub/vip-membership/manage?entry=${entry}`,
-      matches: (url) => at(url, '/hub/vip-membership/manage') && params(url).get('entry') === entry,
-      checkoutExpected: false,
-    };
-  }
-  throw new Error(`no destination for state ${state}`);
+  if (!VIP_MENU_STATES.includes(state) || state === 'member') throw new Error(`no destination for state ${state}`);
+  const href = vipSignupRowHref({ state }, { entry, returnPath: fromPath });
+  const want = new URL(href, 'https://smarter.poker');
+  const next = (url) => String(new URL(url).searchParams.get('next') || '').split('?')[0];
+  return {
+    describe: href,
+    matches: (url) => {
+      const got = new URL(url);
+      if (got.pathname !== want.pathname) return false;
+      if (state === 'verify') return next(url) === String(fromPath).split('?')[0];
+      return [...want.searchParams].every(([key, value]) => got.searchParams.get(key) === value);
+    },
+    // The row never starts a checkout: the renewal terms come first.
+    checkoutExpected: false,
+  };
 }
 
 const squash = (text) => String(text || '').replace(/\s+/g, ' ').trim();
