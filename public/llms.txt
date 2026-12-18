@@ -331,7 +331,7 @@ Solver-grade poker calculators, range tools, and embeddable widgets for web brow
 - Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver: https://smarter.poker/tools/blind-vs-blind-calculator (Raw Markdown: https://smarter.poker/tools/blind-vs-blind-calculator.md)
 - Two-Tier Bankroll Shot-Taking & Stop-Loss Trigger Calculator: https://smarter.poker/tools/shot-taking-calculator (Raw Markdown: https://smarter.poker/tools/shot-taking-calculator.md)
 - Pre-Session Mental Warmup & Post-Session Tilt Cooldown Routine: https://smarter.poker/tools/warmup-cooldown-routine (Raw Markdown: https://smarter.poker/tools/warmup-cooldown-routine.md)
-- Private Home Game Tournament Director, Rebuy & Settlement Ledger: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
+- Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter: https://smarter.poker/tools/home-game-director (Raw Markdown: https://smarter.poker/tools/home-game-director.md)
 - Webmaster & Poker Site Embeds: https://smarter.poker/tools/embeds (Raw Markdown: https://smarter.poker/tools/embeds.md)
 
 ### 12. GTO Training Engine & Solver Baselines
@@ -400,7 +400,7 @@ Private online poker clubs with real-time cash games (Hold'em, Omaha, Short Deck
 - **Famous Historical Poker Hands Solver Breakdowns (12 Iconic Hands)**: https://smarter.poker/learn/famous-hands (Raw Markdown: https://smarter.poker/learn/famous-hands.md)
 - **90-Day Structured Poker Study Roadmaps**: https://smarter.poker/learn/roadmaps (Raw Markdown: https://smarter.poker/learn/roadmaps.md)
 - **Poker Player Archetypes & Exploitative Strategy Hub (8 Archetypes)**: https://smarter.poker/learn/player-types (Raw Markdown: https://smarter.poker/learn/player-types.md)
-- **Canonical Flop Board Textures & GTO C-Bet Encyclopedia (12 Textures)**: https://smarter.poker/learn/board-textures (Raw Markdown: https://smarter.poker/learn/board-textures.md)
+- **Flop Board Texture Strategy Guides & C-Bet Guideline (12 Textures)**: https://smarter.poker/learn/board-textures (Raw Markdown: https://smarter.poker/learn/board-textures.md)
 - **Poker Mental Game, Tilt Control & Peak Performance Guide**: https://smarter.poker/learn/mental-game (Raw Markdown: https://smarter.poker/learn/mental-game.md)
 - **Poker As A Business: Professional Bankroll, Schedule C Tax & Entity Guide**: https://smarter.poker/learn/poker-as-a-business (Raw Markdown: https://smarter.poker/learn/poker-as-a-business.md)
 - **Poker Math & Quantitative Formula Sheet (12 Core Equations)**: https://smarter.poker/learn/poker-math (Raw Markdown: https://smarter.poker/learn/poker-math.md)

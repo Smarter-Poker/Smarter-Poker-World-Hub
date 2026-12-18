@@ -26,6 +26,7 @@ import {
 } from '../../../src/content/guides/states';
 import { LISTED_VENUES_BY_STATE, listedVenueCount } from '../../../src/lib/venueCount.mjs';
 import { getVenueStats, VENUE_STATS_REVALIDATE_S } from '../../../src/lib/server/venueStats.mjs';
+import { POKER_TAX_W2G_RULE_LINE } from '../../../src/lib/poker/tools/poker-tax-calculator.mjs';
 
 // Listed Rooms per state come from the live listed set at ISR time, the same
 // rows each state page and /hub/poker-near-me/in/<state> read. The snapshot
@@ -53,7 +54,7 @@ const directoryFaqs = (byState) => [
   },
   {
     q: 'When Does A Casino Issue An IRS Form W-2G For Poker?',
-    a: 'US Casinos Issue IRS Form W-2G Automatically Whenever Net Poker Tournament Winnings (Payout Minus Buy-In) Exceed $5,000. Live Cash Game Chip Redemptions At The Cage Do Not Trigger W-2G Tax Withholding Forms, Though Currency Transaction Reports (CTRs) Apply To Cash Transactions Over $10,000.',
+    a: `${POKER_TAX_W2G_RULE_LINE} Live Cash Game Chip Redemptions At The Cage Do Not Trigger W-2G Tax Withholding Forms, Though Currency Transaction Reports (CTRs) Apply To Cash Transactions Over $10,000.`,
   },
 ];
 

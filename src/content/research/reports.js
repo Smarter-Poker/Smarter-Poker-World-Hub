@@ -41,6 +41,7 @@ import {
   SHORT_DECK_FLUSH_DRAW_FLOP_TO_RIVER,
   pct,
 } from '../../lib/research/shortDeckFacts.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_CONFIRM_LINE } from '../../lib/poker/tools/poker-tax-calculator.mjs';
 
 export const RESEARCH_BASE_PATH = '/research';
 export const RESEARCH_DATASET_DOI = '10.5281/zenodo.24115647';
@@ -85,6 +86,14 @@ export const RESEARCH_BASIS = Object.freeze({
 
 const EDITORIAL_METHOD =
   'Editorial Guide Written From Published House Rules, Game Rules And Standard Poker Strategy Principles. No Survey, Audit, Hand-History Sample Or Simulation Was Run, So This Page States No Survey Results Or Measured Frequencies.';
+
+// Tax figures come from the verified tax module (TX2, 2026-12-17). The poker
+// Form W-2G threshold for 2026 is not settled, so it is never stated as fact.
+const TAX_FIG = POKER_TAX_ILLUSTRATIVE_FIGURES;
+const taxDollars = (n) => `${Number(n).toLocaleString('en-US')} Dollars`;
+const TAX_LOSS_PCT = `${Math.round(TAX_FIG.lossDeductibleShare * 100)}%`;
+const W2G_POKER_RULE =
+  `Casinos Report A Poker Tournament Prize Minus The Buy-In On Form W-2G Once It Passes The Reporting Threshold. The ${TAX_FIG.taxYear} Poker Figure Is To Be Confirmed: A ${taxDollars(TAX_FIG.w2gGeneralMinimumThresholdDollars)} General Minimum Took Effect For ${TAX_FIG.taxYear} Payments, And It Is Not Settled Whether Poker Tournaments Stay At ${taxDollars(TAX_FIG.w2gTournamentNetThresholdDollars)}.`;
 
 const W2G_SOURCE = { label: 'IRS Instructions For Forms W-2G And 5754', url: 'https://www.irs.gov/instructions/iw2g' };
 const PUB_529_SOURCE = { label: 'IRS Topic 419, Gambling Income And Losses', url: 'https://www.irs.gov/taxtopics/tc419' };
@@ -381,22 +390,22 @@ const RAW_RESEARCH_REPORTS = [
     basis: 'statute',
     sources: [W2G_SOURCE, PUB_529_SOURCE, OBBBA_SOURCE, CTR_SOURCE],
     summary:
-      'US Casinos Issue Form W-2G When A Poker Tournament Prize Minus The Buy-In Exceeds 5,000 Dollars, And From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible Against Winnings.',
+      `${W2G_POKER_RULE} From Tax Year ${TAX_FIG.taxYear} Only ${TAX_LOSS_PCT} Of Gambling Losses Are Deductible Against Winnings.`,
     methodology:
       'Quoted From The IRS Instructions For Forms W-2G And 5754, IRS Topic 419, Internal Revenue Code Section 165(d) As Amended By Public Law 119-21, And FinCEN Currency Transaction Report Rules. This Is General Information, Not Tax Advice.',
     keyFindings: [
-      'Form W-2G Tournament Threshold: Casinos Report Poker Tournament Winnings When The Prize Minus The Buy-In Exceeds 5,000 Dollars. 24% Federal Withholding Applies When Winnings Exceed 5,000 Dollars, And Backup Withholding Applies If No Taxpayer ID Is Given.',
+      `Form W-2G Tournament Threshold: ${W2G_POKER_RULE} Backup Withholding Of ${Math.round(TAX_FIG.backupWithholdingRate * 100)}% Applies To A Reportable Payout If No Taxpayer ID Is Given.`,
       'Cash Games Do Not Produce A W-2G, But Cash Transactions Over 10,000 Dollars In One Gaming Day Require The Casino To File A FinCEN Currency Transaction Report.',
-      'Loss Deduction Cap: From Tax Year 2026, IRC Section 165(d) As Amended By Public Law 119-21 Lets You Deduct Only 90% Of Gambling Losses, And Never More Than Your Gambling Winnings.',
+      `Loss Deduction Cap: From Tax Year ${TAX_FIG.taxYear}, IRC Section 165(d) As Amended By Public Law 119-21 Lets You Deduct Only ${TAX_LOSS_PCT} Of Gambling Losses, And Never More Than Your Gambling Winnings.`,
       'Records: The IRS Expects A Contemporaneous Log Of Each Session (Date, Place, Game, Amounts Won And Lost) To Support Reported Winnings And Losses.',
     ],
     table: {
       caption: 'US Poker Tax Reporting Thresholds And Documentation (Primary Sources)',
       columns: ['Event / Filing Category', 'Threshold Or Rule', 'IRS / Treasury Form', 'Required Player Documentation'],
       rows: [
-        ['Poker Tournament Winnings', 'Over 5,000 Dollars Net Of Buy-In', 'IRS Form W-2G', 'Buy-In Receipt And W-2G Copy'],
+        ['Poker Tournament Winnings', `Net Of Buy-In, Over The Reporting Threshold (${TAX_FIG.taxYear} Poker Figure To Be Confirmed)`, 'IRS Form W-2G', 'Buy-In Receipt And W-2G Copy'],
         ['Cage Cash In Or Out', 'Over 10,000 Dollars Cash In One Gaming Day', 'FinCEN Form 112 (CTR)', 'Government ID And Matching Ledger Entry'],
-        ['Gambling Loss Deduction (Tax Year 2026 On)', '90% Of Losses, Capped At Winnings', 'Schedule A (Itemized)', 'Session-By-Session Log'],
+        [`Gambling Loss Deduction (Tax Year ${TAX_FIG.taxYear} On)`, `${TAX_LOSS_PCT} Of Losses, Capped At Winnings`, 'Schedule A (Itemized)', 'Session-By-Session Log'],
         ['Recreational Player Filing', 'All Gambling Winnings Are Income', 'Form 1040 Schedule 1', 'Session-By-Session Log'],
         ['Professional Player Filing', 'Trade Or Business Of Gambling', 'Form 1040 Schedule C', 'Session Log Plus Expense Receipts'],
       ],
@@ -404,7 +413,7 @@ const RAW_RESEARCH_REPORTS = [
     faq: [
       {
         q: 'When Does A Casino Issue A Form W-2G For A Poker Tournament?',
-        a: 'When Your Poker Tournament Prize Minus Your Buy-In Exceeds 5,000 Dollars, Per The IRS Instructions For Forms W-2G And 5754.',
+        a: `When Your Poker Tournament Prize Minus Your Buy-In Passes The Reporting Threshold In The IRS Instructions For Forms W-2G And 5754. ${POKER_TAX_W2G_CONFIRM_LINE}`,
       },
       {
         q: 'How Can I Track Poker Sessions And Form W-2G Receipts For Free?',

@@ -71,7 +71,7 @@ const CALCULATOR_BADGE_VALUES = {
   'blind-vs-blind-calculator': 'SB Vs BB Limp/Raise GTO Matrix',
   'shot-taking-calculator': 'Bankroll Shot-Taking & Stop-Loss',
   'warmup-cooldown-routine': 'Pre-Session Mental Game Diagnostic',
-  'home-game-director': 'Home Game Seat Draw & Ledger',
+  'home-game-director': 'Home Game Clock & Payouts',
 };
 
 const ADDITIONAL_NEW_CALCULATORS = [
@@ -140,10 +140,10 @@ const ADDITIONAL_NEW_CALCULATORS = [
   },
   {
     slug: 'home-game-director',
-    title: 'Smarter.Poker Home Game Host Director: Live Waitlist, Random Seat Draw & Payout Ledger',
+    title: 'Smarter.Poker Home Game Tournament Director, Blind Clock, Prize Pool & Payout Splitter',
     url: `${SITE_URL}/tools/home-game-director`,
-    summary: 'Browser-native home poker operations console with Fisher-Yates random seat draws, buy-in/rebuy ledger verification, and minimum-transfer net settlement.',
-    badgeValue: 'Home Game Seat Draw & Ledger',
+    summary: 'Browser home tournament console: a blind level clock with a big blind ante, a prize pool counter for buy-ins, rebuys and add-ons, a table average M-ratio monitor, and payouts split by a stated house rule for the field size.',
+    badgeValue: 'Home Game Clock & Payouts',
   },
 ];
 
