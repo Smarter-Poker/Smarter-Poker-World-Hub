@@ -250,3 +250,15 @@ test('the fixture answers the Poker Arena age gate as a player does, never with 
   assert.doesNotMatch(id, /admin\.rpc\('fn_set_my_birthday'/);
 });
 
+test('the fixture always signs in on one fixed device, and the check names whatever covers a menu', () => {
+  // Third live run (2026-12-18): Poker Arena's "Is This The Same Device?"
+  // alertdialog covered the menu, because every run was a new random device.
+  const live = fs.readFileSync(new URL('../scripts/qualification/vipMenuLive.mjs', import.meta.url), 'utf8');
+  const id = fs.readFileSync(new URL('../scripts/ci/vip-menu-qa-identity.mjs', import.meta.url), 'utf8');
+  assert.match(id, /export const VIP_MENU_QA_DEVICE_ID = '[0-9a-f-]{36}'/);
+  assert.match(live, /localStorage\.setItem\('ca_device_id', deviceId\)/);
+  assert.match(live, /deviceId: VIP_MENU_QA_DEVICE_ID/);
+  assert.match(live, /'This Is A New Device'/);
+  assert.match(live, /the menu trigger is covered by/);
+});
+
