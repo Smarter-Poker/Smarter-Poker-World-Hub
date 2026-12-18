@@ -8,6 +8,7 @@ import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
 import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 import HostHelp from './HostHelp';
+import useHomeFeatureSwitches from './useHomeFeatureSwitches';
 import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
 
 // The last few page errors travel with a host's support report (cleaned and
@@ -225,6 +226,7 @@ function Clock({row,game,act}){
 }
 
 function Command({row,game,act,draft,groupId,seating}){
+  const switches=useHomeFeatureSwitches();
   const [now,tick]=useState(Date.now);
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),15000);return ()=>clearInterval(t);},[]);
   const c=row.counts;
@@ -243,12 +245,12 @@ function Command({row,game,act,draft,groupId,seating}){
     <button key="confirm" type="button" onClick={()=>draft('confirmed','Game Is On · '+game.title)}>Review Follow-Up Message</button>:
     <button key="confirm" type="button" disabled={need>0} onClick={()=>act('commit')}>Confirm Game And Notify Opted-In Members</button>);
   const invite=!running&&<a key="invite" href="?tab=planner">Invite Players</a>;
-  const fill=!running&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
+  const fill=!running&&switches.fill_my_game&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
   const message=<button key="message" type="button" onClick={()=>draft('members','')}>Message Everyone</button>;
   const waitlist=<button key="waitlist" type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>;
   // Co-hosts stream too: the same staff flag hg_game_desk returns, the same
   // definition /api/live/room-camera checks (groupCameraHost in roomLive.mjs).
-  const stream=row.staff&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
+  const stream=row.staff&&switches.stream_the_room&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
   const toggle=<button key="toggle" type="button" style={floorTime&&!view.atRisk?lead:undefined} onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>;
   const seats=<button key="seats" type="button" onClick={()=>seating(false)}>Manage Seating</button>;
   const table=secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;

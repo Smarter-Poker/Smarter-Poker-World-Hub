@@ -1821,6 +1821,18 @@
       "installedName": "home_game_delivery_report_emails"
     },
     {
+      "path": "supabase/migrations/20261218015901_home_game_feature_switches_schema.sql",
+      "sha256": "4455fe8a0652a028f667fea5746a17cb51ba9023666f4524dcc53cda20912c5d",
+      "installedVersion": "20261218015901",
+      "installedName": "home_game_feature_switches_schema"
+    },
+    {
+      "path": "supabase/migrations/20261218020023_home_game_feature_switches.sql",
+      "sha256": "4b6618c2abb24d06b7970a0292d82372218622ac53659a74a09026ddcf886ce6",
+      "installedVersion": "20261218020023",
+      "installedName": "home_game_feature_switches"
+    },
+    {
       "path": "supabase/migrations/20261217160642_trivia_pvp_horses_are_rated_players.sql",
       "sha256": "01ea202daa4c37cd953d97f6623483211b144ffdd89b5cc5f045e211dff5fac4",
       "installedVersion": "20261217160642",
