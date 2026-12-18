@@ -98,6 +98,15 @@ test('a publisher that refuses browsers is asked again as an image client', asyn
   assert.equal(agents.length, 2);
 });
 
+test('a 15 MB original is served small, and an absurd one is refused', async () => {
+  const url = new URL('https://pnimg.net/big.png');
+  const padded = Buffer.concat([await png(900, 600), Buffer.alloc(15 * 1024 * 1024)]);
+  const served = await loadNewsImage(url, 256, { assertFetchable: ok, fetchImage: answer(padded) });
+  assert.ok(served.length < 100_000);
+  const declared = answer('x', { headers: { 'content-length': String(40 * 1024 * 1024) } });
+  await assert.rejects(loadNewsImage(url, 256, { assertFetchable: ok, fetchImage: declared }), { code: 'TOO_LARGE' });
+});
+
 const fakeImg = (over) => ({
   attrs: { src: '/photo' }, complete: true, naturalWidth: 0,
   getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; }, ...over,
