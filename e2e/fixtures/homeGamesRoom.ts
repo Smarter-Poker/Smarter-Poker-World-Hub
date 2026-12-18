@@ -322,12 +322,13 @@ export class HomeGamesRoom {
     await page.context().setOffline(false);
   }
 
+  /** Bars on the screen, but no request gets an answer. Open sockets stay open and the browser still says online. */
+  loseService(page: Page) { this.link(page).dead = true; }
+
   /** The phone says it is online again but nothing gets through yet. */
   async goOnlineWithoutService(page: Page) {
-    const link = this.link(page);
-    link.dead = true;
-    link.offline = false;
-    await page.context().setOffline(false);
+    this.loseService(page);
+    await this.goOnline(page);
   }
 
   serviceReturns(page: Page) { this.link(page).dead = false; }

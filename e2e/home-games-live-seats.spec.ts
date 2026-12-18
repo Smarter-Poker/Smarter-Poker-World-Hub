@@ -248,3 +248,26 @@ test('a host desk opened again without a signal keeps its waiting changes, and a
   await expect(seat(host, 2)).toHaveAccessibleName(/^Seat 2, Ana Rivers, Here/i);
   await sameDocument(host);
 });
+
+test('a host with bars but no service keeps working, and the phone recovers by itself', async ({ browser, baseURL }) => {
+  const room = new HomeGamesRoom();
+  room.reserve(ANA, 2);
+  const host = await hostDesk(browser, room, baseURL!);
+
+  // The browser never reports offline here: the desk learns it from a read
+  // that gets no answer, and no event announces that service is back.
+  room.loseService(host);
+  room.signal();
+  await banner(host, '0 Changes');
+  await checkIn(host, 2, ANA);
+  await banner(host, '1 Change');
+  await expect(seat(host, 2)).toHaveAccessibleName(/^Seat 2, Ana Rivers, Here/i);
+  expect(room.changes).toEqual([]);
+
+  room.serviceReturns(host);
+  await expect(lineup(host).getByText('1 Offline Change Sent.')).toBeVisible({ timeout: 25_000 });
+  await expect(lineup(host).getByText('Working From This Phone', { exact: false })).toHaveCount(0);
+  expect(room.changes.map((c) => [c.action, c.refused])).toEqual([['checkin', null]]);
+  await expect(seat(host, 2)).toHaveAccessibleName(/^Seat 2, Ana Rivers, Here/i);
+  await sameDocument(host);
+});
