@@ -6,7 +6,7 @@
 export const TRUST_CODES = Object.freeze([
   'HOST_TERMS_REQUIRED', 'AGE_CONFIRMATION_REQUIRED', 'LISTING_TEXT_NOT_ALLOWED', 'RATE_LIMITED',
   'TERMS_VERSION_STALE', 'TERMS_KIND_UNKNOWN', 'REPORT_UNAVAILABLE', 'OWN_GROUP', 'INVALID_REPORT',
-  'ONBOARDING_REQUIRED',
+  'ONBOARDING_REQUIRED', 'FEATURE_PAUSED', 'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING',
 ]);
 
 const LIMITS = Object.freeze({
@@ -28,6 +28,10 @@ const MESSAGES = Object.freeze({
   INVALID_REPORT: 'Choose A Reason And Keep The Note Under 500 Characters.',
   // The older onboarding gate; a current age or host terms acceptance satisfies it.
   ONBOARDING_REQUIRED: 'Confirm You Are At Least 21, Or The Legal Age For Poker Where You Live, To Use Home Games.',
+  // A Home Games feature staff paused from the operations page (hg_feature_switches).
+  FEATURE_PAUSED: 'This Feature Is Paused For A Moment While We Fix Something. Try Again Later.',
+  HOST_VERIFICATION_REQUIRED: 'Verify Your Phone Number To List Your Game In Poker Near Me.',
+  AGE_REVIEW_PENDING: 'Your Account Is Being Reviewed. You Can Join New Home Games Once The Review Is Done.',
 });
 
 function textOf(value) {
