@@ -422,7 +422,7 @@ export default function SignUpPage() {
   // PHONE VERIFICATION MOVED OUT OF SIGNUP (2026-10-07, Dan). The number is
   // no longer collected here. A new player verifies it on /hub/verify-phone
   // after email confirmation and first login, which is what pays out the
-  // free 30-day VIP month (the 500 diamonds now come with the paid one-dollar VIP signup); it can be skipped and
+  // 500 phone-verification Diamonds (never VIP since 2026-12-17; VIP comes with the paid one-dollar signup); it can be skipped and
   // reached later from the hub hamburger menu.
 
   // Promo Code Validation State

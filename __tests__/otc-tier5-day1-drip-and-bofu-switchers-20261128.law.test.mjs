@@ -247,7 +247,7 @@ test('OTC TIER 5 LAW 1 — runOrganicWelcomeDrip Phase B Day-1 nudge sends to 20
   assert.equal(day1Email1.idempotencyKey, 'organic-welcome-day1-day1-1');
   assert.deepEqual(day1Email1.headers, { 'List-Unsubscribe': `<${ORGANIC_DRIP_UNSUBSCRIBE_URL}>` });
   assert.match(day1Email1.subject, /1-Minute Challenge: Beat The Solver On This BTN 3-Bet Spot/);
-  assert.match(day1Email1.html, /Free 30-Day VIP On Phone Verify/);
+  assert.match(day1Email1.html, /500 Free Diamonds On Phone Verify/);
   assert.doesNotMatch(day1Email1.html + day1Email1.text, /[—–]/);
 
   // Verify metadata stamped with organic_day1_sent_at while preserving organic_welcome_sent_at & prior keys

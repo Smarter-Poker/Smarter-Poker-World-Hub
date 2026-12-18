@@ -221,7 +221,7 @@ export const FunnelEvents = Object.freeze({
     BANKROLL_FIRST_TRIP: 'bankroll_first_trip',
     BANKROLL_FIRST_RECEIPT_FILED: 'bankroll_first_receipt_filed',
     // Phone verification after login (2026-10-08). The welcome package
-    // (the free 30-day VIP month) is earned on /hub/verify-phone, so
+    // (500 Diamonds since 2026-12-17, never VIP) is earned on /hub/verify-phone, so
     // the question is how many new players reach it, verify, or skip.
     PHONE_VERIFY_SHOWN: 'phone_verify_shown',
     PHONE_VERIFY_CODE_SENT: 'phone_verify_code_sent',

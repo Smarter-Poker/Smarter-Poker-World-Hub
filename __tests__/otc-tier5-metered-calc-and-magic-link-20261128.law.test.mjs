@@ -196,7 +196,7 @@ test('OTC-T5 LAW 2: SmarterCalculatorSaveBar renders dismissible calc-metered-mi
     const milestoneText = milestone.findByType('span').children.join('');
     assert.equal(
       milestoneText,
-      'Session Milestone: 2 Spots Studied - Save Your Study History & Claim 30-Day Free VIP',
+      'Session Milestone: 2 Spots Studied - Save Your Study History & Claim 500 Free Diamonds',
     );
 
     const unlockCta = tree.root.findByProps({ 'data-testid': 'calc-milestone-unlock-cta' });

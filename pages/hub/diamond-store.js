@@ -3822,8 +3822,8 @@ export default function DiamondStorePage({
                   )}
 
                   {/* Phone verification reward first (Dan, 2026-11-27): an account
-                      that has not claimed its free VIP month (VIP only, no
-                      Diamonds or chips; Dan, 2026-12-14) sees that offer above the plans. Skip hides it;
+                      that has not claimed its 500 phone-verification Diamonds
+                      (never a VIP month; Dan, 2026-12-17) sees that offer above the plans. Skip hides it;
                       the plans below are unchanged either way. */}
                   {!isVip && !vipProduct?.gift && (
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>

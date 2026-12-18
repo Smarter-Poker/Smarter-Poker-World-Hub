@@ -19,8 +19,8 @@ function OutOfDiamondsModal({ isOpen, onClose, gameCost = 5, isVIP = false, user
     useModalHistory(!!isOpen, onClose);
     const scrim = useScrimDismiss(onClose);
     // Phone verification reward first (Dan, 2026-11-27): an eligible account
-    // sees the free VIP month (VIP only, Dan 2026-12-14) before the VIP price; Skip
-    // shows the popup below unchanged.
+    // sees the 500 phone-verification Diamonds (never a VIP month, Dan
+    // 2026-12-17) before the VIP price; Skip shows the popup below unchanged.
     const phoneStep = usePhoneOfferStep(userId, { enabled: !!isOpen && !isVIP });
 
     if (!isOpen) return null;
@@ -29,9 +29,9 @@ function OutOfDiamondsModal({ isOpen, onClose, gameCost = 5, isVIP = false, user
 
     if (sellVip && phoneStep.show) {
         return (
-            <VipDialog open onClose={onClose} scrim={scrim} parent="Diamond Entry" title="Claim Your Free VIP Month" closeLabel="Close">
+            <VipDialog open onClose={onClose} scrim={scrim} parent="Diamond Entry" title="Verify Your Phone For 500 Free Diamonds" closeLabel="Close">
                 <p className={kit.dialogLead}>
-                    You Need <strong>{gameCost} Diamonds</strong> To Play This Game. Verify Your Phone Number To Play Free With VIP.
+                    You Need <strong>{gameCost} Diamonds</strong> To Play This Game. Verify Your Phone Number To Get 500 Free Diamonds.
                 </p>
                 <VipPhoneOfferBody offer={phoneStep.offer} onSkip={phoneStep.skip} compact={false} />
             </VipDialog>

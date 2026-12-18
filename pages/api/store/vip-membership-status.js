@@ -133,8 +133,8 @@ export default async function handler(req, res) {
           : await resolveVipComebackOffer(getSupabase(), user);
     const checkoutOpensAt = termBlocksCard === true ? profile.vip_expires_at : null;
 
-    /* The phone verification welcome offer (free VIP month + welcome
-       diamonds), shown BEFORE any VIP or Diamond prompt to an account that
+    /* The phone verification offer (500 Diamonds, never VIP, since
+       2026-12-17), shown BEFORE any VIP or Diamond prompt to an account that
        has not claimed it (Dan, 2026-11-27). Mirrors what verify-otp pays.
        Fails closed: unknown is `eligible: false`, so the existing prompt
        shows and nothing stands in front of a purchase. Additive field. */
