@@ -203,7 +203,8 @@ test('the running-term twin mirrors the installed checkout claim, word for word'
   assert.match(eligibility, /profile\.vip_tier === 'lifetime'\) return true;/);
   assert.match(eligibility, /rpc\('vip_running_term_is_complimentary', \{ p_user_id: userId \}\)/);
   const status = await read('pages/api/store/vip-membership-status.js');
-  assert.match(status, /\(await readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)\) === true/,
+  assert.match(status, /await readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
+  assert.match(status, /const checkoutOpensAt = termBlocksCard === true \? profile\.vip_expires_at : null;/,
     'checkoutOpensAt is set only when checkout would really refuse');
 });
 
