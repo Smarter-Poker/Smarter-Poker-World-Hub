@@ -16,9 +16,13 @@ export async function readVerifiedHosts(db, groupIds) {
   const verified = new Set();
   const ids = [...new Set((groupIds || []).filter(Boolean).map(String))];
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await db.rpc('hg_hosts_verified', { p_groups: ids.slice(i, i + 200) });
-    if (error) { console.warn('[home-games] host verification unavailable:', error.message); continue; }
-    for (const [id, yes] of Object.entries(data || {})) if (yes === true) verified.add(id);
+    try {
+      const { data, error } = await db.rpc('hg_hosts_verified', { p_groups: ids.slice(i, i + 200) });
+      if (error) throw error;
+      for (const [id, yes] of Object.entries(data || {})) if (yes === true) verified.add(id);
+    } catch (error) {
+      console.warn('[home-games] host verification unavailable:', error?.message || 'unknown');
+    }
   }
   return verified;
 }

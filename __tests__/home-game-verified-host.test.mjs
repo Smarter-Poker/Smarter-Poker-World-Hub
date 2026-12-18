@@ -46,5 +46,6 @@ test('the APIs ask the database who is verified', async () => {
   assert.deepEqual([...await readVerifiedHosts(db, [...ids, 'g7', null])], ['g7']);
   assert.deepEqual(calls, [['hg_hosts_verified', 200], ['hg_hosts_verified', 50]], 'the database answers at most 200 groups at once');
   assert.equal((await readVerifiedHosts({ rpc: async () => ({ data: null, error: { message: 'down' } }) }, ['g7'])).size, 0, 'a failed read shows no badge');
+  assert.equal((await readVerifiedHosts({ rpc: async () => { throw new Error('network'); } }, ['g7'])).size, 0, 'a thrown read never takes the listing down with it');
   assert.equal((await readVerifiedHosts(db, [])).size, 0);
 });
