@@ -12,7 +12,11 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
 import { vipIntroOfferPublicTerms } from '../../../src/lib/store/vipIntroOffer.mjs';
-import { resolveVipIntroOffer, readVipRunningTermBlocksCard } from '../../../src/lib/store/vipIntroEligibility';
+import {
+  resolveVipIntroOffer,
+  readVipRunningTermBlocksCard,
+  readVipRunningTermIsComplimentary,
+} from '../../../src/lib/store/vipIntroEligibility';
 import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
 import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
@@ -97,20 +101,24 @@ export default async function handler(req, res) {
     const subscriptionRef = String(subscription?.stripe_subscription_id || '');
     const isCardSubscription = subscriptionRef.startsWith('sub_');
     const isLifetime = profile?.vip_tier === 'lifetime';
-    /* Whether Card checkout would refuse because a term is running: the same
-       rule as the checkout claim (readVipRunningTermBlocksCard). Asked only
-       for a running term that no Card subscription or Lifetime explains. */
-    const termBlocksCard =
-      !isLifetime && !isCardSubscription && entitlementIsActive(profile)
-        ? await readVipRunningTermBlocksCard(getSupabase(), user.id)
-        : null;
+    /* Whether Card checkout would refuse because a term is running: the
+       database function checkout itself calls
+       (vip_running_term_blocks_card_checkout). Asked only for a running term
+       that no Card subscription or Lifetime explains. */
+    const runningNonCardTerm = !isLifetime && !isCardSubscription && entitlementIsActive(profile);
+    const [termBlocksCard, termIsComplimentary] = runningNonCardTerm
+      ? await Promise.all([
+          readVipRunningTermBlocksCard(getSupabase(), user.id),
+          readVipRunningTermIsComplimentary(getSupabase(), user.id),
+        ])
+      : [null, null];
     /* A running term with no paid record anywhere is a free month (phone
        verification, a promotional grant). It was reported as a Diamond pass,
        so the Manage page and Settings told a free-month member their VIP was
        "Paid With Diamonds". Only a positive answer makes it complimentary;
        unknown keeps the old wording. */
     const isComplimentary =
-      termBlocksCard === false && !subscriptionRef.startsWith('diamond_');
+      termIsComplimentary === true && !subscriptionRef.startsWith('diamond_');
     const isDiamondPass = !isComplimentary && (subscriptionRef.startsWith('diamond_') || (
       entitlementIsActive(profile) && !isCardSubscription && !isLifetime
     ));
@@ -125,10 +133,9 @@ export default async function handler(req, res) {
          offer_off | already_subscribed | vip_term_running | verify_contact | lifetime
          (unknown:) eligibility_unknown | term_unknown | contact_unknown | switch_unknown
        `checkoutOpensAt` is set only while Card checkout would actually refuse
-       (VIP_ENTITLEMENT_ACTIVE): a running term paid on another rail
-       (Diamonds, a gift). A free month does not block Card checkout
-       (migration 20261127074620), so it never sets this. Same rule as the
-       checkout claim, through readVipRunningTermBlocksCard. */
+       (VIP_ENTITLEMENT_ACTIVE): Lifetime, or a running term on an account that
+       already subscribed. A member who never subscribed is never refused
+       (migration 20261218023611). Same database rule as the checkout claim. */
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);

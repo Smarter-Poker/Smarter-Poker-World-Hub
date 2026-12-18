@@ -428,18 +428,26 @@ month of VIP (`VIP_SIGNUP_PROMO_COPY.renewalDisclosure`).
 Never decide a $1 offer, a sign-up row or a "you are already a member" banner
 from `isVip` / `is_vip`. Read the server's first-month answer
 (`resolveVipIntroOffer`, through `/api/store/vip-membership-status`), which
-asks exactly what Card checkout asks, including the running-term rule
-(`readVipRunningTermBlocksCard`, the twin of the claim/admit check in migration
-20261127074620). A free month never blocks; a term paid with Diamonds or a gift,
-or Lifetime, does, and those members are not shown the $1 button.
+asks exactly what Card checkout asks: the running-term rule is ONE database
+function, `public.vip_running_term_blocks_card_checkout(uuid)`, called by
+`claim_vip_subscription_checkout`, `admit_vip_subscription_checkout` and (via
+`readVipRunningTermBlocksCard`) every display. Never copy it into JavaScript.
+A running term (free month, Diamonds, gift, unknown) never blocks a member who
+has not subscribed by Card; only Lifetime, Lifetime provenance, or an account
+that already holds or held a Card or in-app subscription is refused. No
+reversal may take back a live Card month: gift refund/dispute and the
+test-funding void floor at `public.vip_live_card_term(uuid)` (migration
+20261218023611).
 
-Why it broke: the World Hub and Club Arena menu rows used "not VIP", the store
+Why it broke: checkout only admitted a term it could prove free, so a
+Diamond-paid or gifted member who never subscribed was refused; the menu rows used "not VIP", the store
 showed "You Are Already A VIP Member" to every VIP, and the status route called
 every non-card term a Diamond pass, so Manage and Settings told free-month
 members their VIP was paid with Diamonds. Player Capalot reported it. Pinned by
 `__tests__/sign-up-for-vip-is-the-top-menu-setting.law.test.mjs`,
 `__tests__/vip-free-month-is-not-a-diamond-pass.law.test.mjs`,
-`__tests__/vip-first-month-hardening.test.mjs` and `vip-purchase-wiring.test.mjs`;
+`__tests__/vip-first-month-hardening.test.mjs`, `vip-purchase-wiring.test.mjs`
+and `__tests__/vip-card-signup-over-any-running-term.test.mjs` (real PostgreSQL);
 Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)

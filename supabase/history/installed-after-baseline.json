@@ -1927,6 +1927,12 @@
       "sha256": "633ffc5711cd395ee6c829face5e52e3c61bca7b6c625f8eadef2b4d54d8efd6",
       "installedVersion": "20261218030340",
       "installedName": "trivia_tournament_resolve_never_drives"
+    },
+    {
+      "path": "supabase/migrations/20261218023611_vip_card_signup_open_to_every_member_never_subscribed.sql",
+      "sha256": "355e756813b895c3215e293d6e3305e944634943fc20412899de39c9aeebc11a",
+      "installedVersion": "20261218023611",
+      "installedName": "vip_card_signup_open_to_every_member_never_subscribed"
     }
   ]
 }
