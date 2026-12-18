@@ -102,3 +102,35 @@ test('a net EV prints its true sign', () => {
   assert.doesNotMatch(widget, /\+\{insights\.netEv100BB\}/);
   assert.match(widget, /formatSignedBb\(insights\.netEv100BB\)/);
 });
+
+test('MCP board texture guide returns every guideline field, never a silently dropped blank', async () => {
+  // 2026-12-17: the guide dataset renamed its fields and the tool kept reading the
+  // old names; JSON dropped the undefined values and the tool returned no c-bet
+  // data at all while its test still passed. Every field must be present and filled.
+  const fields = [
+    'cbet_guideline_label', 'cbet_guideline', 'cbet_frequency', 'cbet_size',
+    'cbet_guideline_check_percent', 'cbet_guideline_small_bet_percent',
+    'cbet_guideline_big_bet_percent', 'cbet_guideline_total_bet_percent', 'defender_check_raise',
+  ];
+  const { BOARD_TEXTURES } = await import('../src/content/learn/boardTextures.js');
+  assert.ok(BOARD_TEXTURES.length >= 12);
+  for (const t of BOARD_TEXTURES) {
+    const r = JSON.parse((await executeMcpTool('get_flop_board_texture_guide', { slug: t.slug })).content[0].text);
+    for (const f of fields) {
+      assert.ok(r[f] !== undefined && r[f] !== null && r[f] !== '', `${t.slug}: ${f} missing`);
+    }
+    assert.match(r.cbet_guideline_label, /Not Solver Output/);
+  }
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  assert.doesNotMatch(src, /t\.(gtoCbetFreq|optimalCbetSize|checkRaiseFreq)\b/);
+});
+
+test('MCP tax description is built from the tax module, not typed', () => {
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  const i = src.indexOf("name: 'calculate_poker_taxes_w2g'");
+  assert.ok(i > 0);
+  const block = src.slice(i, i + 1500);
+  assert.match(block, /\$\{POKER_TAX_LOSS_RULE_SHORT\}/);
+  assert.match(block, /\$\{POKER_TAX_W2G_CONFIRM_LINE\}/);
+  assert.doesNotMatch(block, /5,000 dollars is a working figure/);
+});

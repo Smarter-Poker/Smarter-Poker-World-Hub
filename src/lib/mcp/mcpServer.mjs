@@ -99,7 +99,7 @@ import { solveSpr } from '../poker/tools/spr-calculator.mjs';
 import { solveBarrelLine } from '../poker/tools/multi-street-ev-calculator.mjs';
 
 // calculator-audit E2
-import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_LOSS_RULE_SHORT, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, normalizeTaxStatus } from '../poker/tools/poker-tax-calculator.mjs';
 import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, resolveBbjTierId, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 import { SHOT_TAKING_MODEL_LINE, finiteOr as shotFiniteOr, solveShotPlan } from '../poker/tools/shot-taking-calculator.mjs';
 
@@ -1082,7 +1082,7 @@ export const MCP_TOOLS = [
   },
   {
     name: 'calculate_poker_taxes_w2g',
-    description: 'Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: 90% of losses from tax year 2026, never more than winnings) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year 2026 single filer brackets verified against IRS sources on 2026-12-17. The poker Form W-2G threshold (5,000 dollars is a working figure; a 2,000 dollar minimum reporting threshold took effect for 2026 payments) and the self-employment tax figures are unverified and must be confirmed in IRS Publication 1099 and the current Form W-2G instructions. Not tax advice.',
+    description: `Estimates the US federal income tax a poker profit adds on top of other income (bracket by bracket, no state tax), net taxable gambling income under Schedule A (itemized session loss deduction: ${POKER_TAX_LOSS_RULE_SHORT} from tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear}) vs Schedule C (professional player business expenses + self-employment tax), and a Form W-2G tournament threshold check. Uses tax year ${POKER_TAX_ILLUSTRATIVE_FIGURES.taxYear} ${POKER_TAX_ILLUSTRATIVE_FIGURES.filingStatus} filer brackets verified against IRS sources on ${POKER_TAX_ILLUSTRATIVE_FIGURES.source.verifiedOn}. ${POKER_TAX_W2G_CONFIRM_LINE} Self-employment tax figures are unverified and must be confirmed in IRS Publication 1099. Not tax advice.`,
     annotations: {
       title: 'Calculate US Poker Taxes & Form W-2G Thresholds',
       readOnlyHint: true,
@@ -2063,7 +2063,7 @@ export const MCP_TOOLS = [
     name: 'get_flop_board_texture_guide',
     description: 'Returns a strategy guide for 12 canonical flop board textures: an approximate rule-of-thumb C-bet guideline taken from the board texture analyzer (not solver output), range and nut advantage notes, and a turn barrel plan.',
     annotations: {
-      title: 'Get Canonical Flop Board Texture Solver Guide',
+      title: 'Get Flop Board Texture Strategy Guide',
       readOnlyHint: true,
       destructiveHint: false,
       idempotentHint: true,
@@ -7511,9 +7511,15 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
         slug: t.slug,
         code: t.code,
         name: t.name,
-        pfr_cbet_freq_pct: t.gtoCbetFreq,
-        optimal_cbet_sizing: t.optimalCbetSize,
-        bb_check_raise_pct: t.checkRaiseFreq,
+        cbet_guideline_label: t.cbetGuidelineLabel,
+        cbet_guideline: t.cbetGuideline,
+        cbet_frequency: t.cbetFrequency,
+        cbet_size: t.cbetSize,
+        cbet_guideline_check_percent: t.cbetCheckPct,
+        cbet_guideline_small_bet_percent: t.cbetSmallBetPct,
+        cbet_guideline_big_bet_percent: t.cbetBigBetPct,
+        cbet_guideline_total_bet_percent: t.cbetTotalBetPct,
+        defender_check_raise: t.defenderCheckRaise,
         range_advantage: t.rangeAdvantage,
         turn_plan: t.bestTurnBarrels,
       }));
