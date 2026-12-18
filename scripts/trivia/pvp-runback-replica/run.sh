@@ -58,7 +58,22 @@ timing="${PVP_TIMING_MIGRATION-supabase/migrations/20261217230747_trivia_tournam
 # The replica's base bodies are the repository's; production identity is pinned by the
 # pre-flight and post-check, so the summoned-seat migration skips both here.
 [[ -z "$timing" ]] || sed '/^DO \$pre\$/,/^\$pre\$;/d' "$timing" | "${db[@]}"
+# Resolution never drives (ledger 187), on top of the timing migration.
+resolve_fix="${PVP_RESOLVE_FIX_MIGRATION-supabase/migrations/20261218030340_trivia_tournament_resolve_never_drives.sql}"
+[[ -z "$resolve_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$resolve_fix" | "${db[@]}"
 "${db[@]}" -f "$suite/tournament.sql"
+# A friend challenge can target a horse (ledger 187): the shipped friend-challenge
+# functions, then the migration, then the parity and acceptance qualification.
+# The replica's base bodies are the repository's; production identity is pinned
+# by the migration's pre-flight and post-check, so both are skipped here.
+"${db[@]}" -f "$suite/friend-horse-fixture.sql"
+node "$suite/friend-horse-extract.mjs" >"$work/friend-horse-predecessors.sql"
+"${db[@]}" -f "$work/friend-horse-predecessors.sql"
+friend_horse="${PVP_FRIEND_HORSE_MIGRATION-$(ls supabase/migrations/*_trivia_friend_challenge_horse_answers.sql supabase/migrations/*_trivia_friend_challenges_reach_horses.sql supabase/migrations/*_trivia_friend_challenge_horse_acceptance_is_announced.sql supabase/migrations/*_trivia_friend_challenge_horse_answers_service_role_revoked.sql)}"
+for f in $friend_horse; do
+    sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
+done
+"${db[@]}" -f "$suite/friend-horse.sql"
 # Two real connections accept the same invite at once. Both receive the
 # same bound match, exactly two distinct holds and zero open public tickets.
 clients=()

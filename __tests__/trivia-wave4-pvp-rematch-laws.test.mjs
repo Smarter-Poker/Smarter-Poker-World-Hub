@@ -15,9 +15,9 @@ import test from 'node:test';
 import {
     buildPvpCategoryBreakdown,
     computeHeadToHeadSeries,
-    isPvpHorseOpponent,
     resolvePvpOpponentKey,
 } from '../src/components/trivia/pvp/pvpModel.mjs';
+import * as pvpModel from '../src/components/trivia/pvp/pvpModel.mjs';
 import {
     DEFAULT_TRAINING_SPOT,
     TRAINING_SPOT_MAP,
@@ -101,8 +101,8 @@ test('Wave 4 PvP Law 1: computeHeadToHeadSeries aggregates W-L-T and netDiamonds
         assert.equal(result.opponentName, null);
     }
 
-    assert.equal(isPvpHorseOpponent({ match_type: 'human_horse' }), true);
-    assert.equal(isPvpHorseOpponent({ opponent: { isHorse: true } }), true);
+    // Ledger 190: the client has no horse predicate at all.
+    assert.equal('isPvpHorseOpponent' in pvpModel, false);
     assert.equal(resolvePvpOpponentKey({ opponent: { isHorse: true, displayName: 'Smarter Horse' } }), null);
     assert.equal(resolvePvpOpponentKey({ opponent: { isHorse: false, displayName: 'Player' } }), null);
     assert.equal(resolvePvpOpponentKey({ opponent: { isHorse: false, displayName: 'trivia_canary_2' } }), 'trivia_canary_2');
@@ -186,16 +186,17 @@ test('Wave 4 PvP Law 4: a rematch and a higher stake behave the same for every o
     const pvpExp = read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx');
     const pvpPage = read('pages/hub/trivia/pvp.js');
 
-    assert.match(pvpExp, /isPvpHorseOpponent\(/);
+    // Ledger 190: the rematch path no longer even knows who is a horse.
+    assert.doesNotMatch(pvpExp, /isPvpHorseOpponent|isHorse|human_horse|matchType:/);
     assert.doesNotMatch(pvpExp, /Play Another Match/);
     assert.match(pvpExp, /if \(!target.higherStake && isValidTriviaUuid\(target.matchId\)\) \{\s*setRematchTarget\(target.matchId\);\s*await loadQuote\(\);\s*return;/);
     assert.match(pvpExp, /<PvpRunback/);
     assert.doesNotMatch(pvpExp,/data-pvp-rematch-kind/);
-    assert.match(pvpExp,/isHorse: card.isHorse/);
-    assert.match(pvpExp,/isHorse: settledIsHorse/);
     // Higher Stake used to open a Friend Challenge against a person and only change
     // the stake against a horse, which told the player which one they had faced.
-    assert.match(pvpExp, /const openEntry = Boolean\(target\.higherStake \|\| /);
+    // Ledger 186: and the plain rematch draft no longer opens a new entry against a
+    // horse either; only a raised stake opens one, whoever the opponent was.
+    assert.match(pvpExp, /const openEntry = Boolean\(target\.higherStake\);/);
     assert.match(pvpExp, /if \(openEntry\) \{\s*onRequestRematch\?\.\(\{ openEntry: true, stake: validStake \}\);/);
     assert.match(
         pvpPage,

@@ -22,6 +22,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import { RESEARCH_REPORTS, researchPath, RESEARCH_ARCHIVE_NOTE } from '../../src/content/research/reports';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { POKER_TAX_LOSS_RULE_LINE, POKER_TAX_W2G_POKER_THRESHOLD_STATUS, POKER_TAX_W2G_RULE_LINE } from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
 import { currentRoomLabel, currentStateCount } from '../../src/lib/venueClaims.mjs';
 import { useRoomLabel, useWithVenueStats, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps, renderWithLiveVenueStats } from '../../src/lib/server/venueStats.mjs';
@@ -103,8 +104,8 @@ export const WHITEPAPER_FIGURES = [
     id: 'fig-08',
     domain: 'Federal W-2G & FinCEN CTR',
     basis: 'Statute',
-    metric: 'W-2G Over 5,000 Net; CTR Over 10,000 Cash',
-    claim: 'Form W-2G Reports Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In; A FinCEN CTR Covers Cash Over 10,000 Dollars In One Gaming Day. From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible.',
+    metric: `${POKER_TAX_W2G_POKER_THRESHOLD_STATUS}; CTR Over 10,000 Cash`,
+    claim: `${POKER_TAX_W2G_RULE_LINE} A FinCEN CTR Covers Cash Over 10,000 Dollars In One Gaming Day. ${POKER_TAX_LOSS_RULE_LINE}`,
   },
   {
     id: 'fig-09',

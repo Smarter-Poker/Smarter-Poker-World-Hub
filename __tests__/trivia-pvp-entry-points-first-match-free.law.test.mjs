@@ -40,8 +40,6 @@ const QUOTE_FIELDS = {
     joinsEnabled: true,
     horseFallbackEnabled: true,
     questionCount: 20,
-    humanFirst: true,
-    horseLabel: 'Smarter Horse',
     horseWaitSeconds: { min: 15, max: 30 },
     cancellation: 'search_only_before_match',
     tie: 'stake_refund',

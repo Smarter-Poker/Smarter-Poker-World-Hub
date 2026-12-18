@@ -2,12 +2,14 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  *  CANONICAL FLOP BOARD TEXTURE ENCYCLOPEDIA (/learn/board-textures)
  * ═══════════════════════════════════════════════════════════════════════════════
- * Interactive solver encyclopedia covering all 12 canonical No-Limit Hold'em
- * flop board textures with IP vs OOP range advantage, nut advantage, GTO C-bet
- * frequency %, optimal C-bet sizing (33%, 50%, 75%, Check), check-raise %,
- * and 1-click deep links into /tools/board-texture-analyzer.
+ * Strategy guides for 12 No-Limit Hold'em flop archetypes: range and nut
+ * advantage (qualitative), the c-bet guideline for each example board (read
+ * from src/lib/poker/tools/board-texture-analyzer.mjs through the dataset,
+ * labelled BOARD_TEXTURE_GUIDELINE_LABEL), check-raise tendencies, and
+ * 1-click deep links into /tools/board-texture-analyzer. No figure on this
+ * page claims to be solver output; none is (correction BT, 2026-12-17).
  *
- * House style: Title Case, zero em dashes.
+ * House style: Title Case, no em or en dashes.
  */
 
 import React, { useState, useMemo } from 'react';
@@ -24,8 +26,13 @@ import {
   BOARD_TEXTURES_AS_OF,
   BOARD_TEXTURES_BASE_PATH,
   BOARD_TEXTURES_URL,
+  BOARD_TEXTURE_GUIDELINE_LABEL,
+  BOARD_TEXTURE_GUIDES_METHOD_LINE,
   boardTexturePath,
 } from '../../../src/content/learn/boardTextures';
+
+const namesWhere = (pred) =>
+  BOARD_TEXTURES.filter((b) => pred(b)).map((b) => `${b.code} (${b.cbetFrequency})`).join(', ');
 
 const DIRECTORY_FAQS = [
   {
@@ -33,12 +40,12 @@ const DIRECTORY_FAQS = [
     a: 'Range Advantage Measures Which Player\'s Entire Range Has Higher Average Equity (50%+) On The Flop, Which Drives Continuation Bet Frequency. Nut Advantage Measures Which Player Holds A Higher Concentration Of Unbeatable Hands (Sets, Two Pairs, Straights, Flushes), Which Drives Bet Sizing (33% Small Vs. 75%+ Polarized).',
   },
   {
-    q: 'Which Flop Textures Should Be Range-C-Bet At 33% Pot In GTO?',
-    a: 'Static High-Card Dry Rainbow Boards (A-7-2r, K-7-2r), High-Paired Dry Flops (K-K-4r, A-A-6r), Disconnected Rag Flops (9-5-2r), And Monotone Single-Suit Flops (K-9-4sss) All Favor Small 25% To 33% Pot C-Bets Because A Small Bet Generates Maximum Fold Equity Against Unpaired Hands.',
+    q: 'Which Flop Textures Does The Guideline Bet Small With Most Of The Range?',
+    a: `By The Analyzer\'s ${BOARD_TEXTURE_GUIDELINE_LABEL}: ${namesWhere((b) => b.cbetSmallBetPct >= 50)}. These Are High-Card, Paired, Trips And Monotone Boards, Where A Small Bet Folds Out Unpaired Hands Or Hands Without The Suit Cheaply.`,
   },
   {
-    q: 'On Which Flop Textures Should The Preflop Raiser Check Most Often?',
-    a: 'Low Connected Dynamic Flops (8-7-6, 7-6-5, 6-5-4), Middling Connected Two-Tone Flops (J-T-8ss, T-9-7ss), And Wheel-Ace Low Connected Flops (A-5-4ss) Force The Preflop Raiser To Check 50% To 75% Of Their Range Because The Big Blind Defender Holds The Nut Advantage.',
+    q: 'On Which Flop Textures Does The Preflop Raiser Check Most Often?',
+    a: `By The Same Guideline, The Highest Checking Shares Are: ${namesWhere((b) => b.cbetCheckPct >= 40)}. On Connected And Monotone Boards The Big Blind Holds More Strong Hands And Draws, So Checking Protects The Raiser\'s Range.`,
   },
   {
     q: 'How Many Distinct Flops Exist In A 52-Card Deck?',
@@ -70,9 +77,9 @@ export default function BoardTexturesIndexPage() {
     {
       '@type': 'CollectionPage',
       '@id': `${BOARD_TEXTURES_URL}#collection`,
-      name: 'Canonical Flop Board Texture Encyclopedia: 12 GTO C-Bet Archetypes',
+      name: 'Flop Board Texture Strategy Guides: 12 C-Bet Archetypes',
       description:
-        'Complete 12-Archetype Poker Flop Board Texture Encyclopedia With Range Advantage, Nut Advantage, GTO C-Bet Frequencies, Optimal Sizing (33%, 50%, 75%, Check), And Check-Raise Benchmarks.',
+        'Strategy Guides For 12 Poker Flop Board Texture Archetypes With Range Advantage, Nut Advantage, An Approximate C-Bet Guideline Per Board From The Flop Board Texture Analyzer, And Check-Raise Tendencies.',
       url: BOARD_TEXTURES_URL,
       inLanguage: 'en-US',
       dateModified: BOARD_TEXTURES_AS_OF,
@@ -88,7 +95,7 @@ export default function BoardTexturesIndexPage() {
         itemListElement: BOARD_TEXTURES.map((b, idx) => ({
           '@type': 'ListItem',
           position: idx + 1,
-          name: `${b.name} GTO Strategy`,
+          name: `${b.name} Strategy`,
           url: `https://smarter.poker${boardTexturePath(b.slug)}`,
         })),
       },
@@ -120,7 +127,7 @@ export default function BoardTexturesIndexPage() {
     <div style={styles.page}>
       <SEOHead
         title="Poker Flop Board Texture Strategy Hub"
-        description="12-Archetype Poker Flop Board Texture Guide With Range Advantage, Nut Advantage, GTO C-Bet Frequencies, Optimal Bet Sizing, And Check-Raise Benchmarks."
+        description="12-Archetype Poker Flop Board Texture Guide With Range Advantage, Nut Advantage, An Approximate C-Bet Guideline Per Board, And Check-Raise Tendencies."
         canonical={BOARD_TEXTURES_BASE_PATH}
         jsonLd={jsonLd}
       />
@@ -143,15 +150,15 @@ export default function BoardTexturesIndexPage() {
         <header style={styles.heroPlate}>
           <div style={styles.badgeRow}>
             <span style={styles.cyanBadge}>12 CANONICAL FLOP ARCHETYPES (1,755 ISOMORPHIC FLOPS)</span>
-            <span style={styles.emeraldBadge}>GTO C-BET FREQUENCY, SIZING &amp; CHECK-RAISE MATRIX</span>
+            <span style={styles.emeraldBadge}>C-BET GUIDELINE, SIZING &amp; CHECK-RAISE MATRIX</span>
           </div>
 
           <h1 style={styles.h1}>
-            Canonical Flop Board Texture Encyclopedia: GTO C-Bet Frequency, Sizing &amp; Range Advantage
+            Flop Board Texture Strategy Guides: C-Bet Guideline, Sizing &amp; Range Advantage
           </h1>
 
           <p style={styles.lead}>
-            <strong>Direct Answer:</strong> All 22,100 Possible Three-Card Flops In No-Limit Texas Hold&apos;Em Cluster Into <strong>12 Canonical Board Texture Archetypes</strong>. Your Postflop Continuation Bet Frequency Is Dictated By <strong>Range Advantage</strong> (Overall Equity Lead), While Your Bet Size (<strong>33% Small</strong>, <strong>50% Medium</strong>, <strong>75%+ Polarized</strong>, Or <strong>High-Frequency Check</strong>) Is Dictated By <strong>Nut Advantage</strong> And Board Dynamism.
+            <strong>Direct Answer:</strong> All 22,100 Possible Three-Card Flops In No-Limit Texas {"Hold'em"} Cluster Into <strong>12 Canonical Board Texture Archetypes</strong>. Your Continuation Bet Frequency Follows <strong>Range Advantage</strong> (Overall Equity Lead), While Your Bet Size (<strong>Small</strong>, <strong>Big And Polarized</strong>, Or <strong>Check</strong>) Follows <strong>Nut Advantage</strong> And How Much The Board Can Change. The C-Bet Figures Below Are An <strong>{BOARD_TEXTURE_GUIDELINE_LABEL}</strong> From The Analyzer.
           </p>
 
           <div style={styles.quickCrossLinks}>
@@ -162,7 +169,7 @@ export default function BoardTexturesIndexPage() {
               Simulate Flop Equity In Odds Calculator
             </Link>
             <Link href="/tools/geometric-bet-calculator" style={styles.crossBtnOutline}>
-              3-Street Geometric Bet Sizing Solver
+              3-Street Geometric Bet Sizing Calculator
             </Link>
             <Link href="/tools/pot-odds-calculator" style={styles.crossBtnOutline}>
               Pot Odds &amp; MDF Calculator
@@ -170,21 +177,24 @@ export default function BoardTexturesIndexPage() {
           </div>
         </header>
 
-        {/* Master 12-Flop Solver Matrix Table */}
-        <section aria-label="12 Flop Board Textures Solver Matrix" style={styles.sectionPlate}>
+        {/* 12-Flop C-Bet Guideline Matrix Table */}
+        <section aria-label="12 Flop Board Textures C-Bet Guideline Matrix" style={styles.sectionPlate}>
           <h2 style={styles.h2}>
-            All 12 Canonical Flop Archetypes: Range Advantage, C-Bet % &amp; Optimal Sizing
+            All 12 Flop Archetypes: C-Bet Guideline, Sizing &amp; Check-Raise Tendency
           </h2>
+          <p style={styles.lead}>
+            <strong>{BOARD_TEXTURE_GUIDELINE_LABEL}:</strong> {BOARD_TEXTURE_GUIDES_METHOD_LINE}
+          </p>
           <div style={{ overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}>
             <table style={styles.table}>
               <thead>
                 <tr style={styles.trHead}>
                   <th style={styles.th}>Flop Archetype</th>
                   <th style={styles.th}>Board Example</th>
-                  <th style={styles.th}>GTO C-Bet %</th>
-                  <th style={styles.th}>Optimal Sizing</th>
-                  <th style={styles.th}>Defender XR %</th>
-                  <th style={styles.th}>Interactive Solver</th>
+                  <th style={styles.th}>C-Bet Guideline</th>
+                  <th style={styles.th}>C-Bet Size</th>
+                  <th style={styles.th}>Defender Check-Raise</th>
+                  <th style={styles.th}>Analyzer</th>
                 </tr>
               </thead>
               <tbody>
@@ -196,9 +206,9 @@ export default function BoardTexturesIndexPage() {
                       </Link>
                     </td>
                     <td style={styles.tdCode}>{b.exampleBoard}</td>
-                    <td style={styles.tdCyan}>{b.gtoCbetFreq}</td>
-                    <td style={styles.tdEmerald}>{b.optimalCbetSize}</td>
-                    <td style={styles.td}>{b.checkRaiseFreq}</td>
+                    <td style={styles.tdCyan}>{b.cbetFrequency}</td>
+                    <td style={styles.tdEmerald}>{b.cbetSize}</td>
+                    <td style={styles.td}>{b.defenderCheckRaise}</td>
                     <td style={styles.td}>
                       <Link
                         href={`/tools/board-texture-analyzer?board=${encodeURIComponent(b.analyzerQuery)}`}
@@ -255,16 +265,16 @@ export default function BoardTexturesIndexPage() {
                   <p style={styles.cardSummary}>{b.summary}</p>
                   <div style={styles.statMiniGrid}>
                     <div style={styles.statMiniBox}>
-                      <span style={styles.statMiniLabel}>C-BET FREQ</span>
-                      <span style={styles.statMiniValCyan}>{b.gtoCbetFreq}</span>
+                      <span style={styles.statMiniLabel}>C-BET GUIDELINE</span>
+                      <span style={styles.statMiniValCyan}>{b.cbetFrequency}</span>
                     </div>
                     <div style={styles.statMiniBox}>
-                      <span style={styles.statMiniLabel}>OPTIMAL SIZE</span>
-                      <span style={styles.statMiniValEmerald}>{b.optimalCbetSize}</span>
+                      <span style={styles.statMiniLabel}>C-BET SIZE</span>
+                      <span style={styles.statMiniValEmerald}>{b.cbetSize}</span>
                     </div>
                     <div style={styles.statMiniBox}>
-                      <span style={styles.statMiniLabel}>DEFENDER XR</span>
-                      <span style={styles.statMiniValCyan}>{b.checkRaiseFreq}</span>
+                      <span style={styles.statMiniLabel}>DEFENDER CHECK-RAISE</span>
+                      <span style={styles.statMiniValCyan}>{b.defenderCheckRaise}</span>
                     </div>
                   </div>
                 </div>
@@ -286,9 +296,9 @@ export default function BoardTexturesIndexPage() {
         </section>
         <AcademyContextualBridge topic="board-textures" />
         <SmarterAccountUnlockGate
-          variant="solver-matrix"
+          variant="study-deck"
           context="learn-board-textures-index"
-          title="Unlock All 12 Flop Board Texture Solver Matrices & C-Bet Drills Free"
+          title="Save All 12 Flop Board Texture Guides & C-Bet Drills Free"
           redirectPath={BOARD_TEXTURES_BASE_PATH}
         />
 
@@ -307,18 +317,18 @@ export default function BoardTexturesIndexPage() {
         </section>
 
         <CitationBacklinkBox
-          title="Smarter.Poker Canonical Flop Board Texture Encyclopedia (12 GTO Archetypes)"
+          title="Smarter.Poker Flop Board Texture Strategy Guides (12 Archetypes)"
           canonicalUrl={BOARD_TEXTURES_URL}
-          badgeType="gto"
-          badgeLabel="Postflop Solver Matrix"
+          badgeType="research"
+          badgeLabel="Flop C-Bet Guideline"
           badgeValue="12 Flop Archetypes"
-          summary="Complete solver guide to all 12 canonical No-Limit Hold'em flop textures with range advantage, nut advantage, C-bet frequency, optimal sizing, and check-raise rates."
+          summary="Strategy guides for 12 No-Limit Hold'em flop textures with range advantage, nut advantage, an approximate c-bet guideline per board from the analyzer (a rule of thumb, not solver output), and check-raise tendencies."
           publishedYear="2026"
           slug="poker-flop-board-textures-encyclopedia"
         />
 
         <AiPromptLauncher
-          title="Canonical Flop Board Texture Encyclopedia"
+          title="Flop Board Texture Strategy Guides"
           canonicalUrl={BOARD_TEXTURES_URL}
           canonicalPath={BOARD_TEXTURES_BASE_PATH}
         />

@@ -13,7 +13,7 @@ const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'
 
 const CANCELLED = {
     tournamentId: 't1', state: 'cancelled', startsAt: '2026-12-04T02:00:00.000Z', localDate: '2026-12-03',
-    humansEntered: 3, horsesEntered: 0, bracketCapacity: 256, entryFee: 100,
+    playersEntered: 3, bracketCapacity: 256, entryFee: 100,
     prizePoolBasis: 'projected', projectedPrizePool: 23040, estimatedPrizePool: 270, viewer: { entered: true },
 };
 

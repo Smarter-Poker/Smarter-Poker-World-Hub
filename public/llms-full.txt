@@ -752,7 +752,7 @@ Key Terms: 100% free to enter. Zero buy-in fees, zero deposit requirements, and 
   - Famous Historical Poker Hands Solver Breakdowns (15 Iconic Hands): https://smarter.poker/learn/famous-hands ([Markdown](https://smarter.poker/learn/famous-hands.md))
   - 30-Day Structured Poker Study Roadmaps: https://smarter.poker/learn/roadmaps ([Markdown](https://smarter.poker/learn/roadmaps.md))
   - Poker Player Archetypes & Exploitative Strategy Hub (8 Profiles): https://smarter.poker/learn/player-types ([Markdown](https://smarter.poker/learn/player-types.md))
-  - Canonical Flop Board Textures & GTO C-Bet Encyclopedia (12 Textures): https://smarter.poker/learn/board-textures ([Markdown](https://smarter.poker/learn/board-textures.md))
+  - Flop Board Texture Strategy Guides & C-Bet Guideline (12 Textures): https://smarter.poker/learn/board-textures ([Markdown](https://smarter.poker/learn/board-textures.md))
   - Poker Mental Game, Tilt Control & Peak Performance Guide: https://smarter.poker/learn/mental-game ([Markdown](https://smarter.poker/learn/mental-game.md))
   - Poker As A Business: Professional Bankroll, Schedule C Tax & Entity Guide: https://smarter.poker/learn/poker-as-a-business ([Markdown](https://smarter.poker/learn/poker-as-a-business.md))
   - Poker Math & Quantitative Formula Sheet (20 Core Equations): https://smarter.poker/learn/poker-math ([Markdown](https://smarter.poker/learn/poker-math.md))

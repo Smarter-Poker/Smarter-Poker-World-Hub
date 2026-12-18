@@ -428,19 +428,50 @@ month of VIP (`VIP_SIGNUP_PROMO_COPY.renewalDisclosure`).
 Never decide a $1 offer, a sign-up row or a "you are already a member" banner
 from `isVip` / `is_vip`. Read the server's first-month answer
 (`resolveVipIntroOffer`, through `/api/store/vip-membership-status`), which
-asks exactly what Card checkout asks, including the running-term rule
-(`readVipRunningTermBlocksCard`, the twin of the claim/admit check in migration
-20261127074620). A free month never blocks; a term paid with Diamonds or a gift,
-or Lifetime, does, and those members are not shown the $1 button.
+asks exactly what Card checkout asks: the running-term rule is ONE database
+function, `public.vip_running_term_blocks_card_checkout(uuid)`, called by
+`claim_vip_subscription_checkout`, `admit_vip_subscription_checkout` and (via
+`readVipRunningTermBlocksCard`) every display. Never copy it into JavaScript.
+A running term (free month, Diamonds, gift, unknown) never blocks a member who
+has not subscribed by Card; only Lifetime, Lifetime provenance, or an account
+that already holds or held a Card or in-app subscription is refused. No
+reversal may take back a live Card month: gift refund/dispute and the
+test-funding void floor at `public.vip_live_card_term(uuid)` (migration
+20261218023611).
 
-Why it broke: the World Hub and Club Arena menu rows used "not VIP", the store
+Why it broke: checkout only admitted a term it could prove free, so a
+Diamond-paid or gifted member who never subscribed was refused; the menu rows used "not VIP", the store
 showed "You Are Already A VIP Member" to every VIP, and the status route called
 every non-card term a Diamond pass, so Manage and Settings told free-month
 members their VIP was paid with Diamonds. Player Capalot reported it. Pinned by
 `__tests__/sign-up-for-vip-is-the-top-menu-setting.law.test.mjs`,
 `__tests__/vip-free-month-is-not-a-diamond-pass.law.test.mjs`,
-`__tests__/vip-first-month-hardening.test.mjs` and `vip-purchase-wiring.test.mjs`;
+`__tests__/vip-first-month-hardening.test.mjs`, `vip-purchase-wiring.test.mjs`
+and `__tests__/vip-card-signup-over-any-running-term.test.mjs` (real PostgreSQL);
 Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
+
+## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
+
+Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
+it: the $1 first month, the $10 comeback and $20 monthly Card subscription,
+paid Diamond and gift terms, in-app purchases and Lifetime. No promotion,
+signup or Reddit bonus, welcome-back offer, referral, promo code, trial or
+giveaway grants VIP time, and no copy advertises free VIP; their Diamonds and
+promo chips stay. Nobody who already holds VIP loses any of it (the "free
+month" in 10.46 now means only terms granted before this ruling).
+
+App code never writes `is_vip` / `vip_tier` / `vip_expires_at` onto a profile
+except the non-VIP birth state; every grant is a database purchase function
+named only by its purchase file. Promo codes refuse VIP reward types
+(`promoRewardGrantsVip`, `src/lib/promo/promoRedemption.js`).
+
+Why it broke: "every signup gets a 30-Day VIP Card" was copied into the Reddit
+/start bonus, the welcome-back offer, promo codes (VIP30, and the welcome-back
+claim row was a typeable unlimited 30-day code) and the profile seed/heal SQL,
+while funnel copy kept promising it. Audit:
+`.agent/audits/2026-12-18-vip-is-only-bought.md`; migration
+`20261218045322`. Pinned by `__tests__/vip-is-only-ever-bought.law.test.mjs`
+and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
 
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
@@ -897,6 +928,32 @@ GitHub's environment to execute:
   previous run's artifact, `actions: read`) proves the hourly sweep settled it
   on the committed answers, never as a win for the leaver. Pinned by
   `__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs`.
+
+- `vip-menu-nightly-live-check.yml` — daily 14:23 UTC (08:23 Central
+  standard, 09:23 daylight), added 2026-12-17 on Dan's instruction "BUILD ALL
+  OF THESE" (item: a live check that keeps running). It opens both hamburger
+  menus (World Hub at /hub, Poker Arena at /hub/club-arena/) at 375px as the
+  isolated non-member fixture `vip-menu@probe.smarter.poker`
+  (`scripts/ci/vip-menu-qa-identity.mjs`: app_metadata marker, ordinary
+  non-admin, not a horse, never VIP, no password, signed in password-less by a
+  separate mint step that alone holds the service credential), and checks the
+  Sign Up For VIP row's place, words and destination against the server's
+  `menuOffer` (`scripts/qualification/vipMenuLive.mjs`). Every checkout,
+  billing-portal and other non-GET `/api/store/` request is aborted in the
+  browser, so it never pays. It opens or closes one `vip-menu-nightly` GitHub
+  issue naming one outcome (pass, row-missing, wrong-copy, wrong-destination,
+  site-down, secret-missing, sign-in-refused, could-not-tell; "could not tell"
+  is never a pass). Its time avoids the 23:45-04:15 Central freeze, the 4-6 AM
+  Central games-closed window, the :50-:03 UTC break, the 07:00 and 10:00
+  Central engine cutovers and the other two nightly checks. CI-side browser
+  work with no application logic, the same reason as the Academy check. It
+  never deploys, retries, repairs or certifies a release. Its manual
+  `identity_setup` input only creates the fixture if absent; it never funds,
+  credits or subscribes anything. The only write a run makes is the one a
+  player makes: if Poker Arena's age gate has no date of birth for the
+  fixture, the mint step states one adult date through the fixture's own
+  session (`fn_set_my_birthday`), once (2026-12-18). Pinned
+  by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
 net-new workflow with a `schedule:` trigger is blocked by CI. To add one:

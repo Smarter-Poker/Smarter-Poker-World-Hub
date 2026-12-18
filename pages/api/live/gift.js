@@ -318,17 +318,24 @@ export default async function handler(req, res) {
   // below. Participation from day one, funnels still closed.
   //
   // Retained ONLY for accounts already flagged by a human as farming.
+  //
+  // The window is the account's first NEW_USER_BLOCK_DAYS (30) days of age,
+  // measured from created_at (senderAgeDays). Its copy used to call it the
+  // "30-Day VIP Card window", from when every signup got a free 30-day VIP
+  // card. Nothing grants VIP for free since 2026-12-17 (Dan: "$1 VIP ONLY
+  // COVERS EVERYTHING"), so the copy names the account-age window it always
+  // measured; the duration and the protection are unchanged.
   if (!isKingfish && !hasPaid && senderProfile?.is_farming_flagged && senderAgeDays < NEW_USER_BLOCK_DAYS) {
     const daysRemaining = Math.ceil(NEW_USER_BLOCK_DAYS - senderAgeDays);
     return res.status(403).json({
-      error: `New accounts cannot send live gifts until your 30-Day VIP Card expires. ${daysRemaining} day${daysRemaining !== 1 ? 's' : ''} remaining.`,
+      error: `New accounts cannot send live gifts during their first ${NEW_USER_BLOCK_DAYS} days. ${daysRemaining} day${daysRemaining !== 1 ? 's' : ''} remaining.`,
       daysRemaining,
       gateType: 'new_user_block',
       title: 'Account Cool Down',
       popup_message: 'Your Account Is In A 30-Day Cool Down Period',
-      popup_explanation: 'To maintain a secure network economy, new accounts cannot send diamond gifts until the 30-Day VIP Card window expires. Purchase diamonds or wait for the cool down to complete.',
+      popup_explanation: `To maintain a secure network economy, new accounts cannot send diamond gifts during their first ${NEW_USER_BLOCK_DAYS} days. Purchase diamonds or wait for the cool down to complete.`,
       next_send_message: 'Unlimited Gifting Unlocks After Purchase',
-      limits_lift_message: `Your VIP Card Window Expires In ${daysRemaining} Day${daysRemaining !== 1 ? 's' : ''}`,
+      limits_lift_message: `Your Cool Down Ends In ${daysRemaining} Day${daysRemaining !== 1 ? 's' : ''}`,
     });
   }
 

@@ -205,7 +205,7 @@ export default function TriviaResult({
     const resolvedModeTitle = modeTitle || MODE_TITLES[mode] || 'Poker Trivia';
     const showPlayAgain = isArcade || mode !== 'daily';
     const arcadePlayAgainLabel = isVip
-        ? 'Play Again (Free VIP)'
+        ? 'Play Again (Free For VIP)'
         : Number(arcadeTicketCount) > 0
             ? 'Play Again (Free Ticket)'
             : 'Play Again (10 Diamonds)';

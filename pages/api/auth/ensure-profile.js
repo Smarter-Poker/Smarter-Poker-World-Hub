@@ -181,6 +181,8 @@ export default async function handler(req, res) {
               // used to restart a refused phone welcome grant here is gone: the 500
               // Diamonds now come only with the paid $1 first month of VIP
               // (src/lib/store/vipSignupPromo.mjs, paid by the Stripe webhook).
+              // 2026-12-17 (Dan): the phone pays 500 Diamonds again and never VIP;
+              // that grant lives in pages/api/sms/verify-otp.js, not on login.
 
               // ── ANTIGRAVITY FIX: Detect if profile was JUST created by the DB trigger ──
               const createdTime = new Date(existingProfile.created_at).getTime();
@@ -377,13 +379,15 @@ export default async function handler(req, res) {
           // ═══════════════════════════════════════════════════════════════
           // 🛡️ WELCOME-PACKAGE ABUSE GATE
           // Throwaway-inbox farming is the cheapest attack on this economy: the
-          // package is 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card, granted
-          // unconditionally on first profile creation. A disposable address costs
-          // the attacker nothing and is infinitely repeatable.
+          // package was once 500 ◆ ($5 at 1 ◆ = $0.01) plus a 30-day VIP card,
+          // granted on first profile creation. Since 2026-12-17 nothing grants
+          // VIP for free (Dan: "$1 VIP ONLY COVERS EVERYTHING"); the gate still
+          // decides the free Diamonds. A disposable address costs the attacker
+          // nothing and is infinitely repeatable.
           //
           // Policy: NEVER block the signup — the profile is always created, the
-          // user keeps full app access. We withhold only the free money and the
-          // free VIP. Legitimate signups are completely unaffected.
+          // user keeps full app access. We withhold only the free money.
+          // Legitimate signups are completely unaffected.
           // ═══════════════════════════════════════════════════════════════
           const signupEmail = submittedEmail || (typeof authUser?.email === 'string' ? authUser.email.trim() : '');
           const isDisposable = isDisposableEmail(signupEmail);
@@ -400,7 +404,7 @@ export default async function handler(req, res) {
           if (isDisposable) {
               console.warn(
                   '[ANTI-ABUSE] Disposable signup domain detected - creating profile but WITHHOLDING welcome package ' +
-                  '(0 ◆ instead of 500 ◆, no 30-day VIP).',
+                  '(0 ◆ instead of 500 ◆).',
                   {
                       user_id,
                       domain: signupEmail.split('@')[1] || 'unknown',
@@ -462,14 +466,12 @@ export default async function handler(req, res) {
                   diamond_multiplier: 1.0,
                   skill_tier: 'Newcomer',
                   access_tier: 'Full_Access',
-                  // The 30-day VIP card is part of the welcome package, which is now
-                  // earned by verifying a phone on /hub/verify-phone (2026-10-07).
-                  // A profile with a server-side receipt (phoneVerified) still gets it.
-                  is_vip: !isDisposable && phoneVerified,
-                  vip_tier: (!isDisposable && phoneVerified) ? 'monthly' : null,
-                  vip_expires_at: (!isDisposable && phoneVerified)
-                      ? new Date(new Date().setDate(new Date().getDate() + 30)).toISOString()
-                      : null,
+                  // No VIP at birth. Phone verification grants no VIP since
+                  // 2026-12-17 (Dan: "its $1 VIP Only"); it pays 500 Diamonds in
+                  // pages/api/sms/verify-otp.js. VIP starts with the $1 signup.
+                  is_vip: false,
+                  vip_tier: null,
+                  vip_expires_at: null,
                   created_at: new Date().toISOString(),
                   last_login: new Date().toISOString(),
                   last_active: new Date().toISOString(),
@@ -580,7 +582,7 @@ export default async function handler(req, res) {
               welcomePackage: {
                   granted: !isDisposable && phoneVerified,
                   diamonds: 0, // VIP SIGNUP PROMO (2026-12-14): the 500 Diamonds come with the paid $1 VIP signup
-                  vipDays: (!isDisposable && phoneVerified) ? 30 : 0,
+                  vipDays: 0, // Phone verification grants no VIP (Dan, 2026-12-17); it pays 500 Diamonds in verify-otp
                   ...(isDisposable
                       ? { withheldReason: 'disposable_email_domain' }
                       : (!phoneVerified ? { withheldReason: 'phone_not_verified', claimAt: '/hub/verify-phone' } : {})),

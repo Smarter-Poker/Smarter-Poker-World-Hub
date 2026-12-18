@@ -124,7 +124,9 @@ test('the live rating writer and leaderboard treat horses as rated players', () 
     assert.equal((writer.match(/INSERT INTO public\.trivia_pvp_ratings \(/g) || []).length, 2);
     assert.match(sql, /trivia_pvp_ratings_leaderboard_v1\(p_include_horses boolean DEFAULT true/);
     assert.match(sql, /IF v_rows <> 10 OR v_games <> 17/);
-    assert.match(ratingsRoute, /Only an explicit includeHorses=false/);
+    // Ledger 190: the route always ranks every player; no includeHorses opt-out exists.
+    assert.match(ratingsRoute, /p_include_horses: true,/);
+    assert.doesNotMatch(ratingsRoute, /req\.query\?\.includeHorses/);
 });
 
 test('stake-tiered horse skill calibration maps 10/25/50/100 stakes cleanly', () => {
@@ -212,7 +214,7 @@ test('integrity-signal, pvp/ratings, and admin/trivia-integrity enforce auth, ra
     assert.doesNotMatch(ratingsRoute, /from\s+['"]@supabase\/supabase-js['"]/);
     assert.match(ratingsRoute, /LIMITS\.read/);
     assert.match(ratingsRoute, /from\('trivia_pvp_ratings'\)/);
-    assert.match(ratingsRoute, /profile\?\.is_horse === true/);
+    assert.doesNotMatch(ratingsRoute, /is_horse/);
     assert.match(ratingsRoute, /getServerUserWithFallback\(req,\s*sb\)/);
 
     // /api/admin/trivia-integrity

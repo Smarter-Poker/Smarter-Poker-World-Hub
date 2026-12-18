@@ -165,8 +165,8 @@ export function formatNightlyClock(seconds) {
 /**
  * The public facts a promotional surface may add to its countdown, read only
  * from the schedule DTO: the pool (projected or actual, as the server labels
- * it) and how many players are entered. Horses are players, so the count is
- * humans plus horses. A missing or zero value is left out, never guessed.
+ * it) and how many players are entered. The server sends one count for every
+ * player entered (ledger 190). A missing or zero value is left out, never guessed.
  */
 /**
  * The one pool reading every Nightly surface shows (2026-12-06 audit: the hub
@@ -187,7 +187,7 @@ export function nightlyPoolFact(event) {
 
 export function nightlyEventFacts(event) {
     if (!event) return { poolLabel: '', enteredLabel: '', entered: 0 };
-    const entered = Math.max(0, Number(event.humansEntered) || 0) + Math.max(0, Number(event.horsesEntered) || 0);
+    const entered = Math.max(0, Number(event.playersEntered) || 0);
     return {
         poolLabel: nightlyPoolFact(event).label,
         enteredLabel: entered > 0 ? `${entered.toLocaleString('en-US')} Entered` : '',

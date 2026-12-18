@@ -20,10 +20,16 @@
  *      eligibility, acquires the one-time unique claim row in
  *      `public.promo_code_redemptions` (`WELCOME_BACK_3WK_202611`), ensures
  *      active KINGS CLUB (`25450`) membership via `fn_join_club_atomic`,
- *      disburses 25 Free Chips via `fn_promo_disburse`, credits 500 Free
- *      Diamonds via `add_diamonds_to_balance`, and activates 30 days of VIP on
- *      `public.profiles` (rolling back the claim lock if any step fails before
- *      completion so transient errors never strand an eligible player).
+ *      disburses 25 Free Chips via `fn_promo_disburse` and credits 500 Free
+ *      Diamonds via `add_diamonds_to_balance` (rolling back the claim lock if
+ *      any step fails before completion so transient errors never strand an
+ *      eligible player).
+ *
+ * VIP IS NOT PART OF THE OFFER (Dan, 2026-12-17: "$1 VIP ONLY COVERS
+ * EVERYTHING"). Until then step 4 activated 30 days of VIP on
+ * `public.profiles`. VIP is only ever bought ($1 first month, $10 comeback,
+ * $20 monthly, Diamond/gift terms, Lifetime). The chips and Diamonds stay.
+ * Pinned by __tests__/vip-is-only-ever-bought.law.test.mjs.
  */
 import crypto from 'crypto';
 
@@ -33,7 +39,8 @@ export const WELCOME_BACK_STORAGE_KEY = 'sp_welcome_back_offer_token';
 export const WELCOME_BACK_INACTIVE_DAYS = 21;
 export const WELCOME_BACK_CHIPS = 25;
 export const WELCOME_BACK_DIAMONDS = 500;
-export const WELCOME_BACK_VIP_DAYS = 30;
+/* Retired 2026-12-17: the offer grants no VIP. 0 so a reader reports the truth. */
+export const WELCOME_BACK_VIP_DAYS = 0;
 export const WELCOME_BACK_TTL_DAYS = 30;
 
 export const MIDWAY_UNION_UUID = 'fade0000-0000-0000-0000-000000000001';
@@ -45,12 +52,12 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TOKEN_SHAPE_RE = /^[A-Za-z0-9_-]{8,320}\.[A-Za-z0-9_-]{16,128}$/;
 
 export const DEFAULT_WELCOME_BACK_DRAFT = {
-    subject: 'We Miss You At The Tables: Accept 25 Free Chips, 500 Free Diamonds & 1-Month Free VIP',
-    headline: '25 Free Chips + 500 Free Diamonds + 1-Month Free VIP',
-    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips, 500 Free Diamonds, and 1 Month of Free VIP Access.',
+    subject: 'We Miss You At The Tables: Accept 25 Free Chips & 500 Free Diamonds',
+    headline: '25 Free Chips + 500 Free Diamonds',
+    body: 'It has been a few weeks since we last saw you on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is waiting.\n\nClick below to accept your exclusive Welcome-Back Offer and unlock 25 Free Chips and 500 Free Diamonds.',
     ctaLabel: 'Accept Your Offer',
     ctaUrl: 'https://smarter.poker/promo/welcome-back',
-    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips, 500 Diamonds + 1-Month Free VIP: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
+    smsBody: 'Smarter.Poker: Accept your Welcome-Back Offer for 25 Free Chips + 500 Diamonds: https://smarter.poker/go/welcome-back Reply STOP to opt out.',
     postalAddress: 'PO Box 1905, 9624 Cicero Ave, Oak Lawn, IL 60453',
     channels: 'both',
     scope: 'inactive_21d',
@@ -214,10 +221,13 @@ async function ensureWelcomeBackPromoCode(sb) {
         .from('promo_codes')
         .insert({
             code: WELCOME_BACK_CODE,
-            description: '3-Week Inactive Player Welcome-Back Offer (25 Free Chips + 500 Free Diamonds + 30-Day Free VIP)',
-            reward_type: 'vip_days',
-            reward_value: WELCOME_BACK_VIP_DAYS,
-            is_active: true,
+            // The row is this offer's one-time claim lock, never a typeable
+            // code: it is born inactive (the redeem routes refuse it) and
+            // carries no VIP reward type (VIP is only ever bought, 2026-12-17).
+            description: '3-Week Inactive Player Welcome-Back Offer (25 Free Chips + 500 Free Diamonds)',
+            reward_type: 'diamonds',
+            reward_value: WELCOME_BACK_DIAMONDS,
+            is_active: false,
             max_uses: null,
             times_used: 0,
         })
@@ -548,30 +558,9 @@ export async function acceptWelcomeBackOffer(
             throw new Error(diamondErr?.message || diamondRes?.error || 'Unable To Credit 500 Free Diamonds.');
         }
 
-        // 4. Activate 1-Month (30-Day) Free VIP without overwriting a Lifetime VIP null expiry
-        const profile = check.profile;
-        const isLifetimeVip = profile?.is_vip === true && profile?.vip_expires_at === null;
-        let nextVipExpiresAt = null;
-
-        if (!isLifetimeVip) {
-            const existingExpMs = profile?.vip_expires_at ? Date.parse(String(profile.vip_expires_at)) : 0;
-            const baseMs = Number.isFinite(existingExpMs) && existingExpMs > nowMs ? existingExpMs : nowMs;
-            nextVipExpiresAt = new Date(baseMs + WELCOME_BACK_VIP_DAYS * 86_400_000).toISOString();
-
-            const { data: vipRows, error: vipErr } = await sb
-                .from('profiles')
-                .update({
-                    is_vip: true,
-                    vip_tier: profile?.vip_tier || 'monthly',
-                    vip_expires_at: nextVipExpiresAt,
-                })
-                .eq('id', user.id)
-                .select('id');
-
-            if (vipErr || !vipRows || vipRows.length === 0) {
-                throw new Error(vipErr?.message || 'Unable To Activate 1-Month Free VIP Access.');
-            }
-        }
+        // 4. No VIP. This step activated 30 days of VIP until 2026-12-17
+        //    (Dan: "$1 VIP ONLY COVERS EVERYTHING"). A member's existing VIP
+        //    is never touched.
 
         const receipt = {
             campaign: WELCOME_BACK_CODE,
@@ -582,7 +571,7 @@ export async function acceptWelcomeBackOffer(
             clubCode: KINGS_CLUB_CODE,
             chipTransactionId: chipRes?.transaction_id || null,
             diamondTransactionId: diamondRes?.transaction_id || null,
-            vipExpiresAt: nextVipExpiresAt,
+            vipExpiresAt: null,
             acceptedAt: new Date(nowMs).toISOString(),
         };
 

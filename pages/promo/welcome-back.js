@@ -188,10 +188,6 @@ export default function WelcomeBackOfferPage() {
                             <div style={{ color: '#60a5fa', fontSize: '22px', fontWeight: 800 }}>500 Diamonds</div>
                             <div style={{ color: '#8fa6bc', fontSize: '12.5px', marginTop: '4px' }}>Instant Wallet Credit</div>
                         </div>
-                        <div style={{ background: '#101a24', border: '1px solid #1f3347', borderRadius: '12px', padding: '16px 14px' }}>
-                            <div style={{ color: '#ffffff', fontSize: '22px', fontWeight: 800 }}>1-Month VIP</div>
-                            <div style={{ color: '#8fa6bc', fontSize: '12.5px', marginTop: '4px' }}>30 Days Full VIP Access</div>
-                        </div>
                     </div>
 
                     {errorMessage && (
@@ -267,7 +263,7 @@ export default function WelcomeBackOfferPage() {
                                 Offer Accepted - Your Rewards Are Live
                             </div>
                             <p style={{ margin: '0 0 18px 0', color: '#d6e3f0', fontSize: '14px', lineHeight: 1.55 }}>
-                                25 Free Chips In Kings Club, 500 Free Diamonds, And 30 Days Of Free VIP Access Have Been Credited To Your Account.
+                                25 Free Chips In Kings Club And 500 Free Diamonds Have Been Credited To Your Account.
                             </p>
                             <Link
                                 href={clubHref}

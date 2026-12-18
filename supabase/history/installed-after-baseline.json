@@ -1821,6 +1821,18 @@
       "installedName": "home_game_delivery_report_emails"
     },
     {
+      "path": "supabase/migrations/20261218015901_home_game_feature_switches_schema.sql",
+      "sha256": "4455fe8a0652a028f667fea5746a17cb51ba9023666f4524dcc53cda20912c5d",
+      "installedVersion": "20261218015901",
+      "installedName": "home_game_feature_switches_schema"
+    },
+    {
+      "path": "supabase/migrations/20261218020023_home_game_feature_switches.sql",
+      "sha256": "4b6618c2abb24d06b7970a0292d82372218622ac53659a74a09026ddcf886ce6",
+      "installedVersion": "20261218020023",
+      "installedName": "home_game_feature_switches"
+    },
+    {
       "path": "supabase/migrations/20261217160642_trivia_pvp_horses_are_rated_players.sql",
       "sha256": "01ea202daa4c37cd953d97f6623483211b144ffdd89b5cc5f045e211dff5fac4",
       "installedVersion": "20261217160642",
@@ -1897,6 +1909,60 @@
       "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
       "installedVersion": "20261217233635",
       "installedName": "trivia_solo_runs_settle_on_their_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217234253_trivia_friend_challenge_horse_answers.sql",
+      "sha256": "d623291a5e1652092838af1da7f25f19cba04a94498f7199e7c90cffd525d6bc",
+      "installedVersion": "20261217234253",
+      "installedName": "trivia_friend_challenge_horse_answers"
+    },
+    {
+      "path": "supabase/migrations/20261217234421_trivia_friend_challenges_reach_horses.sql",
+      "sha256": "d6273cf7248baf32091138b1b4c3f0fe57357dd19b32409a0cd4f548751bc24d",
+      "installedVersion": "20261217234421",
+      "installedName": "trivia_friend_challenges_reach_horses"
+    },
+    {
+      "path": "supabase/migrations/20261218000421_trivia_friend_challenge_horse_acceptance_is_announced.sql",
+      "sha256": "4a972b4619a31f9dde16e805d598d07e78b1c026b2c5c7fe51d7a0b237586450",
+      "installedVersion": "20261218000421",
+      "installedName": "trivia_friend_challenge_horse_acceptance_is_announced"
+    },
+    {
+      "path": "supabase/migrations/20261218014317_trivia_friend_challenge_horse_answers_service_role_revoked.sql",
+      "sha256": "212c3d453a6a44e713e3b00d8600d54b176f062e0ea944c586fe564e42a270a9",
+      "installedVersion": "20261218014317",
+      "installedName": "trivia_friend_challenge_horse_answers_service_role_revoked"
+    },
+    {
+      "path": "supabase/migrations/20261218030340_trivia_tournament_resolve_never_drives.sql",
+      "sha256": "633ffc5711cd395ee6c829face5e52e3c61bca7b6c625f8eadef2b4d54d8efd6",
+      "installedVersion": "20261218030340",
+      "installedName": "trivia_tournament_resolve_never_drives"
+    },
+    {
+      "path": "supabase/migrations/20261218023611_vip_card_signup_open_to_every_member_never_subscribed.sql",
+      "sha256": "355e756813b895c3215e293d6e3305e944634943fc20412899de39c9aeebc11a",
+      "installedVersion": "20261218023611",
+      "installedName": "vip_card_signup_open_to_every_member_never_subscribed"
+    },
+    {
+      "path": "supabase/migrations/20261218031557_trivia_players_are_never_labelled_in_the_browser.sql",
+      "sha256": "094689ec525e75194a7b717671191b3f997ea3c24d3af10eff8db7ecfae1985e",
+      "installedVersion": "20261218031557",
+      "installedName": "trivia_players_are_never_labelled_in_the_browser"
+    },
+    {
+      "path": "supabase/migrations/20261218031815_trivia_weekly_pvp_quest_counts_every_opponent.sql",
+      "sha256": "5da67c403bd59f441dcdd3e0a35fe4ef65525a01e2425c407eb0ae5c06947763",
+      "installedVersion": "20261218031815",
+      "installedName": "trivia_weekly_pvp_quest_counts_every_opponent"
+    },
+    {
+      "path": "supabase/migrations/20261218013911_phone_verified_catalog_pays_500_diamonds.sql",
+      "sha256": "67971a0632a03e107d3b70fd9737bcc27869ca55c16afa03941bbc46329dd5de",
+      "installedVersion": "20261218044652",
+      "installedName": "phone_verified_catalog_pays_500_diamonds"
     }
   ]
 }

@@ -66,7 +66,8 @@ test('Track 1 Unit: deriveOpponentProgressPulse returns answer-free live progres
 
     assert.ok(pulse, 'Pulse should be returned during active play');
     assert.equal(pulse.opponentName, 'AceShark');
-    assert.equal(pulse.isHorse, true);
+    // Ledger 190: the pulse is identical for every opponent and never says who is a horse.
+    assert.equal('isHorse' in pulse, false);
     assert.equal(pulse.answered, 6);
     assert.equal(pulse.questionCount, 10);
     assert.equal(pulse.progressPct, 60);

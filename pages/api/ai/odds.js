@@ -8,6 +8,7 @@
  */
 import { calculateEquity } from '../../../src/lib/poker/pokerOddsEngine.js';
 import { normalizeCardGroup } from '../../../src/lib/mcp/mcpServer.mjs';
+import { exactSpotEquity } from '../../../src/lib/poker/tools/poker-odds-calculator.mjs';
 
 const SITE_ORIGIN = 'https://smarter.poker';
 const ODDS_MAX_HANDS = 10;
@@ -77,7 +78,14 @@ export default async function handler(req, res) {
     const board = normalizeCardGroup(params.board);
     const iterations = Math.min(Math.max(parseInt(params.iterations, 10) || 5000, 100), 20000);
 
-    const results = calculateEquity({ game, hands, board, iterations });
+    // Exact whenever the spot can be enumerated (every Hold'em spot, Omaha with
+    // a flop): the same function the MCP odds tool uses, so the two never
+    // disagree. Only a spot too large to deal out is sampled, and says so.
+    const exact = exactSpotEquity({ game, hands, board });
+    const results = exact
+      ? exact.seats.map((r) => ({ equity: r.equity, wins: r.wins, ties: r.ties, total: exact.boards, exact: true }))
+      : calculateEquity({ game, hands, board, iterations });
+    const method = results[0]?.exact ? 'exact' : 'sampled';
     const seats = (Array.isArray(results) ? results : []).map((r, i) => ({
       seat: i === 0 ? 'Hero' : `Villain ${i}`,
       equity_percent: Number(r.equity.toFixed(2)),
@@ -91,8 +99,12 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       game,
-      simulated_iterations: results[0]?.exact ? 0 : iterations,
-                evaluated_runouts: results[0]?.total || 0,
+      method,
+      method_note: method === 'exact'
+        ? 'Every remaining board was dealt once.'
+        : `Random sample of ${iterations.toLocaleString('en-US')} deals; figures vary slightly between calls.`,
+      simulated_iterations: method === 'exact' ? 0 : iterations,
+      evaluated_runouts: results[0]?.total || 0,
       board_cards_count: board.length,
       seats,
       interactive_tool_url: `${SITE_ORIGIN}/tools/poker-odds-calculator`,

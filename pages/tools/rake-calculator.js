@@ -21,6 +21,8 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -248,8 +250,28 @@ function RakeCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Hourly Rake Is An Estimate Built From The Room's Rule And The Table's Pace. Example: <strong>{formatRakeNumber(DEFAULT_RAKE_INPUTS.rakePercent)}% Up To A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.rakeCap)} Cap Plus A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.promoDrop)} Promo Drop</strong>, {formatRakeNumber(DEFAULT_RAKE_INPUTS.handsPerHour)} Hands Per Hour With {formatRakeNumber(DEFAULT_RAKE_INPUTS.rakedHandSharePct)}% Raked And A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.avgRakedPot)} Average Raked Pot Costs An Equal-Share Player At A {DEFAULT_RAKE_INPUTS.players}-Handed Table <strong>${money(DEFAULT_RAKE_SPOT.hourlyPotRake)} Per Hour (${whole(DEFAULT_RAKE_SPOT.annualPotRake1000Hours)} Per 1,000 Hours)</strong>. A <strong>${formatRakeDollars(DEFAULT_RAKE_INPUTS.timeChargeHalfHour)} Per Half-Hour Timed Seat Charge</strong> Costs ${money(DEFAULT_RAKE_SPOT.hourlyTimeCharge)} Per Hour For Everyone.
+    </p>
+  );
+
+  // The ten inputs, in their original order with their original bounds.
+  const rakeFields = [
+    { label: 'Big Blind Size ($)', value: bigBlind, set: setBigBlind, min: '1', step: '1' },
+    { label: 'Rake Percentage (%)', value: rakePercent, set: setRakePercent, min: '0', max: '25', step: '1' },
+    { label: 'Max Pot Rake Cap ($)', value: rakeCap, set: setRakeCap, min: '0', step: '1' },
+    { label: 'Promo / BBJ Drop ($)', value: promoDrop, set: setPromoDrop, min: '0', step: '0.5' },
+    { label: 'Hands Dealt Per Hour', value: handsPerHour, set: setHandsPerHour, min: '10', max: '500' },
+    { label: 'Hands That Are Raked (%)', value: rakedHandSharePct, set: setRakedHandSharePct, min: '0', max: '100', step: '5' },
+    { label: 'Average Raked Pot ($)', value: avgRakedPot, set: setAvgRakedPot, min: '0', step: '5' },
+    { label: 'Players At The Table', value: players, set: setPlayers, min: '2', max: '10', step: '1' },
+    { label: 'Your Raked Pots Won / Hr (Optional)', value: potsWonPerHour, set: setPotsWonPerHour, min: '0', max: '100', step: '0.5', placeholder: 'Blank = Equal Share' },
+    { label: 'Time Charge / 30 Mins ($)', value: timeChargeHalfHour, set: setTimeChargeHalfHour, min: '0', step: '1' },
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -257,28 +279,19 @@ function RakeCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Live Cash Rake &amp; Time Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Cash Game Rake &amp; Time-Charge Comparison Calculator
-        </h1>
-
+      <ToolPageShell
+        slug="rake-calculator"
+        crumb="Live Cash Rake & Time Calculator"
+        heading="Live Cash Game Rake & Time-Charge Comparison Calculator"
+        helpAnswer={directAnswer}
+        faqs={RAKE_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <SmarterScheduleAlertBar
           variant="tool"
           label="Live Cash Rake Calculator"
           redirectPath="/tools/rake-calculator"
         />
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> Hourly Rake Is An Estimate Built From The Room's Rule And The Table's Pace. Example: <strong>{formatRakeNumber(DEFAULT_RAKE_INPUTS.rakePercent)}% Up To A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.rakeCap)} Cap Plus A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.promoDrop)} Promo Drop</strong>, {formatRakeNumber(DEFAULT_RAKE_INPUTS.handsPerHour)} Hands Per Hour With {formatRakeNumber(DEFAULT_RAKE_INPUTS.rakedHandSharePct)}% Raked And A ${formatRakeDollars(DEFAULT_RAKE_INPUTS.avgRakedPot)} Average Raked Pot Costs An Equal-Share Player At A {DEFAULT_RAKE_INPUTS.players}-Handed Table <strong>${money(DEFAULT_RAKE_SPOT.hourlyPotRake)} Per Hour (${whole(DEFAULT_RAKE_SPOT.annualPotRake1000Hours)} Per 1,000 Hours)</strong>. A <strong>${formatRakeDollars(DEFAULT_RAKE_INPUTS.timeChargeHalfHour)} Per Half-Hour Timed Seat Charge</strong> Costs ${money(DEFAULT_RAKE_SPOT.hourlyTimeCharge)} Per Hour For Everyone.
-        </p>
 
         <CalculatorShareAndPresets
           toolTitle="Live Cash Game Rake & Time Calculator"
@@ -290,277 +303,36 @@ function RakeCalculatorPage({
         />
 
         {/* Interactive Rake vs Time Calculator */}
-        <section
-          aria-label="Interactive Rake And Time-Charge Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section aria-label="Interactive Rake And Time-Charge Calculator" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Interactive Percentage Drop Rake Vs. Timed Seat Collection Estimator
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Big Blind Size ($)
+          <div className={'sd-tool-fields ' + r5.fields}>
+            {rakeFields.map((f) => (
+              <label key={f.label} className="sd-field">
+                <span className="sd-field-label">{f.label}</span>
                 <input
+                  className="sd-input"
                   type="number"
-                  min="1"
-                  step="1"
-                  value={bigBlind}
-                  onChange={(e) => setBigBlind(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
+                  inputMode="decimal"
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  placeholder={f.placeholder}
+                  value={f.value}
+                  onChange={(e) => f.set(e.target.value)}
                 />
               </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Rake Percentage (%)
-                <input
-                  type="number"
-                  min="0"
-                  max="25"
-                  step="1"
-                  value={rakePercent}
-                  onChange={(e) => setRakePercent(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Max Pot Rake Cap ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={rakeCap}
-                  onChange={(e) => setRakeCap(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Promo / BBJ Drop ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  value={promoDrop}
-                  onChange={(e) => setPromoDrop(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hands Dealt Per Hour
-                <input
-                  type="number"
-                  min="10"
-                  max="500"
-                  value={handsPerHour}
-                  onChange={(e) => setHandsPerHour(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hands That Are Raked (%)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="5"
-                  value={rakedHandSharePct}
-                  onChange={(e) => setRakedHandSharePct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Average Raked Pot ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="5"
-                  value={avgRakedPot}
-                  onChange={(e) => setAvgRakedPot(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Players At The Table
-                <input
-                  type="number"
-                  min="2"
-                  max="10"
-                  step="1"
-                  value={players}
-                  onChange={(e) => setPlayers(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Your Raked Pots Won / Hr (Optional)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  placeholder="Blank = Equal Share"
-                  value={potsWonPerHour}
-                  onChange={(e) => setPotsWonPerHour(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Time Charge / 30 Mins ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={timeChargeHalfHour}
-                  onChange={(e) => setTimeChargeHalfHour(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            ))}
           </div>
 
           {/* Side-by-Side Comparison Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Estimated Percentage Pot Drop Rake Cost
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 6 }}>
-                ${metrics.hourlyPotRakeDollars} / Hr
-              </div>
-              <ul style={{ margin: '10px 0 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.75, color: '#cbd5e1' }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Estimated Percentage Pot Drop Rake Cost</span>
+              <span className="sd-metric-value sd-emphasis">${metrics.hourlyPotRakeDollars}<span className="sd-metric-unit">/ Hr</span></span>
+              <ul className={r5.steps}>
                 <li><strong>Effective BB/100 Cost:</strong> {metrics.potRakeBbPer100} BB/100 ({metrics.hourlyPotRakeBb} BB/Hr)</li>
                 <li><strong>Rake Per Raked Pot:</strong> ${metrics.rakePerRakedPot} ({metrics.capBinds ? `$${metrics.safeCap} Cap Binds` : `${metrics.safePct}% Of $${metrics.safeAvgPot} = $${metrics.percentRakePerPot}`} + ${metrics.safePromo} Promo)</li>
                 <li><strong>Table Rake:</strong> ${metrics.tableRakePerHour} / Hr Across {metrics.rakedPotsPerHour} Raked Pots</li>
@@ -568,83 +340,71 @@ function RakeCalculatorPage({
                 <li><strong>1,000-Hour Annual Rake Paid:</strong> ${metrics.annualPotRake1000Hrs} / Year</li>
               </ul>
             </div>
-
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Timed Seat Collection Cost
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
-                ${metrics.hourlyTimeChargeDollars} / Hr
-              </div>
-              <ul style={{ margin: '10px 0 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.75, color: '#cbd5e1' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Timed Seat Collection Cost</span>
+              <span className="sd-metric-value">${metrics.hourlyTimeChargeDollars}<span className="sd-metric-unit">/ Hr</span></span>
+              <ul className={r5.steps}>
                 <li><strong>Effective BB/100 Cost:</strong> {metrics.timeChargeBbPer100} BB/100 ({metrics.hourlyTimeChargeBb} BB/Hr)</li>
                 <li><strong>Collection Schedule:</strong> ${metrics.safeHalfHour} Every 30 Minutes ($0 Pot Drop)</li>
                 <li><strong>1,000-Hour Annual Time Paid:</strong> ${metrics.annualTimeCharge1000Hrs} / Year</li>
               </ul>
             </div>
-
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                1,000-Hour Net Model Advantage
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 6 }}>
-                ${metrics.annualSavingsDollars} / 1,000 Hrs
-              </div>
-              <p style={{ fontSize: 13, color: '#cbd5e1', margin: '10px 0 0 0', lineHeight: 1.6 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">1,000-Hour Net Model Advantage</span>
+              <span className="sd-metric-value sd-emphasis">${metrics.annualSavingsDollars}<span className="sd-metric-unit">/ 1,000 Hrs</span></span>
+              <span className={r5.callout}>
                 <strong>Lowest-Cost Structure:</strong> {metrics.cheaperModel}, By <strong>${metrics.hourlyDiffDollars} Per Hour</strong> On These Inputs ({metrics.shareBasis}).
-              </p>
+              </span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '14px 0 0 0', lineHeight: 1.6 }}>
+          <p className="sd-tool-note">
             {RAKE_MODEL_LINE} {RAKE_NOT_MODELLED_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="rake-calculator"
-            toolName="Live Cash Rake Calculator"
-            eyebrow="Free Rake Study Sync"
-            title="Save This Live Rake & Time-Charge Comparison Free"
-            description="Save Room Drop Caps, Timed Seat Comparisons & Effective BB/100 Drag To Your Free Cloud Account."
-            ctaLabel="Save Rake Spot Free"
-            summaryText={`$${metrics.safeBb} BB Live Cash: Estimated Drop Rake $${metrics.hourlyPotRakeDollars}/Hr Vs Timed Seat $${metrics.hourlyTimeChargeDollars}/Hr (${metrics.cheaperModel})`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-rake-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="rake-calculator"
+          toolName="Live Cash Rake Calculator"
+          eyebrow="Free Rake Study Sync"
+          title="Save This Live Rake & Time-Charge Comparison Free"
+          description="Save Room Drop Caps, Timed Seat Comparisons & Effective BB/100 Drag To Your Free Cloud Account."
+          ctaLabel="Save Rake Spot Free"
+          summaryText={`$${metrics.safeBb} BB Live Cash: Estimated Drop Rake $${metrics.hourlyPotRakeDollars}/Hr Vs Timed Seat $${metrics.hourlyTimeChargeDollars}/Hr (${metrics.cheaperModel})`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-rake-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table: US Regional Rake Models */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Example Live Cash Game Rake &amp; Time Collection Structures
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 {RAKE_REFERENCE_CAPTION}
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Example Structure</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>House Collection Rule</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Table Cost Per Hour</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Per-Player Cost Per Hour</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Cost In BB/100</th>
+                <tr>
+                  <th scope="col">Example Structure</th>
+                  <th scope="col">House Collection Rule</th>
+                  <th scope="col">Table Cost Per Hour</th>
+                  <th scope="col">Per-Player Cost Per Hour</th>
+                  <th scope="col">Cost In BB/100</th>
                 </tr>
               </thead>
               <tbody>
                 {RAKE_REFERENCE_ROWS.map((row) => (
-                  <tr key={row.id} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.label}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.rule}{row.kind === 'pot' ? ` ($${formatRakeDollars(row.avgRakedPot)} Average Raked Pot)` : ''}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>${money(row.tablePerHour)} / Hr</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>${money(row.playerPerHour)} / Hr</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{money(row.bbPer100)} BB/100</td>
+                  <tr key={row.id}>
+                    <td className="sd-cell-head" data-label="Example Structure">{row.label}</td>
+                    <td data-label="House Collection Rule">{row.rule}{row.kind === 'pot' ? ` ($${formatRakeDollars(row.avgRakedPot)} Average Raked Pot)` : ''}</td>
+                    <td className="sd-cell-value" data-label="Table Cost Per Hour">${money(row.tablePerHour)} / Hr</td>
+                    <td className="sd-cell-emphasis" data-label="Per-Player Cost Per Hour">${money(row.playerPerHour)} / Hr</td>
+                    <td data-label="Cost In BB/100">{money(row.bbPer100)} BB/100</td>
                   </tr>
                 ))}
               </tbody>
@@ -653,24 +413,24 @@ function RakeCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Live Cash &amp; Regional Research Resources
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/research/us-live-poker-room-rake-and-jackpot-benchmark" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/research/us-live-poker-room-rake-and-jackpot-benchmark" className="sd-button sd-primary">
               US Live Poker Room Rake Study
             </Link>
-            <Link href="/tools/poker-winrate-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-winrate-calculator" className="sd-button">
               Poker Winrate &amp; BB/100 Calculator
             </Link>
-            <Link href="/poker-rooms/guides" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/guides" className="sd-button">
               12 US Regional Poker Market Guides
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               All Poker Calculators
             </Link>
           </div>
@@ -704,8 +464,8 @@ function RakeCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

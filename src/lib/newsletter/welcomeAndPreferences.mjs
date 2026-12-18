@@ -56,7 +56,7 @@ export function buildWelcomeEmail({
         });
 
     if (!hasExistingProfile) {
-        const subject = 'Welcome To Smarter.Poker: Claim A Free VIP Month, Or $1 VIP With 500 Diamonds + 25 Chips';
+        const subject = 'Welcome To Smarter.Poker: Claim 500 Free Diamonds, Or $1 VIP With 500 Diamonds + 25 Chips';
         const rawSignupUrl = buildPromoSignupUrl(
             `${cleanSite}/auth/signup?redirect=%2Fhub%2Fclub-arena%2F%3Fjoin%3D25450`,
             { siteUrl: cleanSite }
@@ -64,7 +64,7 @@ export function buildWelcomeEmail({
         const signupUrl = tagUrl(rawSignupUrl);
         const wireArchiveUrl = tagUrl(`${cleanSite}/hub/wire`);
         const toolsUrl = tagUrl(`${cleanSite}/tools`);
-        const preheader = 'Your Weekly Wire subscription is active - verify your phone for a free VIP month, or join VIP for $1 with 500 Diamonds and 25 Kings Club Chips.';
+        const preheader = 'Your Weekly Wire subscription is active - verify your phone for 500 free Diamonds, or join VIP for $1 with 500 Diamonds and 25 Kings Club Chips.';
         const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -87,9 +87,9 @@ export function buildWelcomeEmail({
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101a24;border:1px solid #1b2c3d;border-radius:12px;margin-bottom:22px;">
 <tr><td style="padding:20px;">
 <div style="color:#60a5fa;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;">EXCLUSIVE SUBSCRIBER REWARD</div>
-<div style="color:#ffffff;font-size:19px;font-weight:800;margin:6px 0 8px 0;line-height:1.3;">Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips</div>
-<div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Create your free Smarter.Poker account through this link and verify your phone number to get 1 month of VIP free, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.</div>
-<a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">Claim Your Free VIP Month</a>
+<div style="color:#ffffff;font-size:19px;font-weight:800;margin:6px 0 8px 0;line-height:1.3;">500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips</div>
+<div style="color:#b7cadc;font-size:14px;line-height:1.55;margin-bottom:16px;">Create your free Smarter.Poker account through this link and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month (then $20/month, cancel anytime) and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone.</div>
+<a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#4fc1b3;color:#05070a;text-decoration:none;font-weight:800;font-size:14px;padding:12px 22px;border-radius:8px;">Claim Your 500 Free Diamonds</a>
 </td></tr>
 </table>
 <p style="margin:0 0 10px 0;color:#b7cadc;font-size:13.5px;line-height:1.55;">While you wait for the next Weekly Wire edition, explore <a href="${escapeHtml(wireArchiveUrl)}" style="color:#4fc1b3;text-decoration:underline;">past Weekly Wire issues</a> or run math in our <a href="${escapeHtml(toolsUrl)}" style="color:#60a5fa;text-decoration:underline;">42 Free Poker Calculators</a>.</p>
@@ -111,7 +111,7 @@ export function buildWelcomeEmail({
             'SMARTER.POKER WEEKLY WIRE',
             '',
             'Welcome to the Smarter.Poker Weekly Wire.',
-            'Create your free account and verify your phone number to get 1 month of VIP free, no card needed. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone:',
+            'Create your free account and verify your phone number to get 500 free Diamonds, no card needed. Or join VIP for $1 for your first month and get 500 Diamonds plus 25 Chips in Kings Club (Code 25450), once per account with a verified phone:',
             signupUrl,
             '',
             `Web Archive: ${wireArchiveUrl}`,

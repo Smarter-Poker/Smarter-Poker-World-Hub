@@ -416,7 +416,7 @@ export function buildKnowledgeGraph() {
       {
         '@type': 'CollectionPage',
         '@id': `${SITE}/learn/board-textures#board-textures`,
-        name: 'Smarter.Poker 12 Canonical Flop Board Textures & GTO C-Bet Encyclopedia',
+        name: 'Smarter.Poker 12 Flop Board Texture Strategy Guides & C-Bet Guideline',
         url: `${SITE}/learn/board-textures`,
         dateModified: BOARD_TEXTURES_AS_OF,
         publisher: { '@id': `${SITE}/#organization` },

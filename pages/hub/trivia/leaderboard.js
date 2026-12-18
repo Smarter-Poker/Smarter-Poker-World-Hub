@@ -696,7 +696,7 @@ export default function TriviaLeaderboard() {
         async function loadSeason() {
             if (!online) throw new Error('offline');
             const slotQuery = `&slot=${encodeURIComponent(validEventSlot)}`;
-            const url = `/api/trivia/championship?includeHorses=true&limit=100${slotQuery}`;
+            const url = `/api/trivia/championship?limit=100${slotQuery}`;
             const response = currentUserId
                 ? await authedFetch(url)
                 : await fetch(url, { credentials: 'include', cache: 'no-store' });

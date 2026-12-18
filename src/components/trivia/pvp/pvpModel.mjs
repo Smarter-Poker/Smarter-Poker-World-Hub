@@ -3,11 +3,10 @@ import { NO_REPEAT_WINDOW_DAYS } from '../../../lib/trivia/noRepeatPolicy.mjs';
 import { opponentDisplayName } from '../../../lib/trivia/opponentLabel.mjs';
 import {
     buildPvpRivalryCards,
-    isPvpHorseOpponent,
     resolvePvpOpponentKey,
 } from '../../../lib/trivia/pvpRivalriesModel.mjs';
 
-export { buildPvpRivalryCards, isPvpHorseOpponent, resolvePvpOpponentKey };
+export { buildPvpRivalryCards, resolvePvpOpponentKey };
 
 const ACTIVE_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
 const POLLED_PVP_STATES = new Set(['searching', 'dealing', 'playing', 'waiting', 'settling']);
@@ -40,7 +39,6 @@ export function isAuthoritativePvpQuote(value) {
     if (typeof value.joinsEnabled !== 'boolean'
         || typeof value.horseFallbackEnabled !== 'boolean') return false;
     if (!isIntegerAtLeast(value.questionCount, 1)) return false;
-    if (value.humanFirst !== true || !['House Player', 'Smarter Horse'].includes(value.horseLabel)) return false;
     if (value.cancellation !== 'search_only_before_match' || value.tie !== 'stake_refund') return false;
     if (!isIntegerAtLeast(value.horseWaitSeconds?.min, 1)
         || !isIntegerAtLeast(value.horseWaitSeconds?.max, value.horseWaitSeconds.min)) return false;
@@ -534,7 +532,7 @@ function formatCategoryFallbackLabel(category) {
         .join(' ');
 }
 
-// `isPvpHorseOpponent`, `resolvePvpOpponentKey`, and `buildPvpRivalryCards`
+// `resolvePvpOpponentKey` and `buildPvpRivalryCards`
 // live in `src/lib/trivia/pvpRivalriesModel.mjs` and are re-exported above.
 
 /**

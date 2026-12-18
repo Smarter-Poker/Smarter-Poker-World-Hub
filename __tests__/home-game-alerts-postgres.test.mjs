@@ -27,9 +27,38 @@ async function portNumber() {
   await new Promise((done, reject) => server.close(error => error ? reject(error) : done()));
   return port;
 }
-test('Home Game automatic alerts, consent, audiences, replay and delivery reports on PostgreSQL 17', async () => {
+// PINNED CLOCKS (2026-12-18). This scenario derives game times, quiet hours,
+// local days and the fatigue summary's 30-minute quiet period from the
+// server's now(). Run only at the wall-clock time CI happened to start, it
+// passed for 23 hours a day and failed between about 00:00 and 00:30 UTC
+// ("You Have 1 More Home Game Update" for 2): the capped alert in the UTC
+// group had fallen on the previous UTC day, and hg_fatigue_summaries only
+// summarized capped alerts of the current local day, so an alert capped in the
+// last half hour before a group's midnight was never summarized at all. The
+// same hole at Chicago midnight was hidden by a clamp and an if() that skipped
+// the summary assertions. Both are gone. The server now runs under
+// libfaketime at fixed instants that sit just past each midnight the scenario
+// crosses, plus an ordinary afternoon and the real clock, so a time-of-day
+// regression fails on every run instead of once a day by chance.
+const CLOCKS = [
+  '2026-12-18 00:22:00', // the failing CI run: UTC midnight 22 minutes ago (group "Far Away" is UTC)
+  '2026-12-18 06:10:00', // America/Chicago midnight 10 minutes ago, standard time
+  '2026-07-18 05:10:00', // America/Chicago midnight 10 minutes ago, daylight time
+  '2026-12-18 23:40:00', // the quiet-hours window spans UTC midnight
+  '2026-12-18 15:00:00', // an ordinary afternoon
+  null,                  // the real clock
+];
+function fakeTimeLibrary() {
+  return [process.env.FAKETIME_LIB, '/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1',
+    '/usr/lib/aarch64-linux-gnu/faketime/libfaketime.so.1', '/usr/local/lib/faketime/libfaketime.so.1']
+    .filter(Boolean).find(existsSync);
+}
+for (const clock of CLOCKS) test(`Home Game automatic alerts, consent, audiences, replay and delivery reports on PostgreSQL 17 (${clock ? clock + ' UTC' : 'real clock'})`, () => scenario(clock));
+
+async function scenario(clock) {
   const base = process.env.HOME_GAMES_OWNER_POSTGRES_ROOT || scratchRoot();
   assert.ok(base && existsSync(base) && tool('initdb') && tool('pg_ctl') && tool('psql'), 'Required PostgreSQL tools/root must exist; no skipped proof');
+  assert.ok(!clock || fakeTimeLibrary(), 'libfaketime is required to pin the server clock (apt install libfaketime, or set FAKETIME_LIB); no skipped proof');
   assert.match(execFileSync(tool('postgres'), ['--version'], { encoding: 'utf8' }), /\b17\./);
   const scratch = mkdtempSync(join(base, 'run-')); const data = join(scratch, 'data');
   const port = await portNumber(); let started = false;
@@ -39,7 +68,10 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
   const caller = (id, sql) => query(`SET ROLE authenticated; SET request.jwt.claim.sub='${id}'; ${sql}`);
   try {
     execFileSync(tool('initdb'), ['-D',data,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8'], {stdio:'ignore'});
-    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:postgresEnv()}); started=true;
+    execFileSync(tool('pg_ctl'), ['-D',data,'-l',join(scratch,'postgres.log'),'-o',`-F -p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=''`,'-w','start'], {stdio:'ignore',env:clock
+      ? postgresEnv({...process.env, TZ:'UTC', LD_PRELOAD:fakeTimeLibrary(), FAKETIME:'@'+clock}) : postgresEnv()}); started=true;
+    if (clock) assert.ok(Math.abs(Number(query('SELECT extract(epoch FROM now())'))-Date.parse(clock.replace(' ','T')+'Z')/1000)<600,
+      `the server clock is pinned to ${clock} UTC`);
     const event = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const seat = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     const second='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -483,6 +515,14 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.equal(query("SELECT md5(pg_get_functiondef('smarter_private.hg_filter_alert(notifications)'::regprocedure))"),
       '7ebc6868e9e01b4a2ffb996bbcb7de3c', 'the local chain builds the production filter the migration replaces');
     apply(join(root,'supabase/migrations/20261217183142_home_game_alert_fatigue_and_email.sql'));
+    // 20261218032546 (a fixture here: production installs it from Club Arena's
+    // merged-migration applier, byte for byte): a capped alert stays pending
+    // until a summary covers it, so local midnight cannot drop it.
+    assert.equal(query("SELECT md5(pg_get_functiondef('public.hg_fatigue_summaries()'::regprocedure))"),
+      '27f61e7d43b362494fcf860110ccf23e','the local chain builds the production summary function the next migration replaces');
+    apply(join(root,'__tests__/fixtures/20261218032546_home_game_fatigue_summary_crosses_midnight.sql'));
+    assert.equal(query("SELECT md5(pg_get_functiondef('public.hg_fatigue_summaries()'::regprocedure))"),
+      'b6084e8b619474acbd947a1bc18c44e0','the post-image the migration declares as its live proof');
     const takeRequest=crypto.randomUUID();
     query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
     const takeSend=()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'Seats Open',true,'${takeRequest}')`);
@@ -524,14 +564,15 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.deepEqual(dispatchable([firstSix[0],seventh]),[firstSix[0]],'dispatch keeps the insert-time decision');
     assert.equal(flag(shout(p2)),'push/-','the cap is per player');
     assert.equal(query('SELECT hg_fatigue_summaries()'),'0','no summary while capped alerts are still arriving');
-    query(`UPDATE notifications SET created_at=greatest(now()-interval '31 minutes',
-       date_trunc('day',now() AT TIME ZONE 'America/Chicago') AT TIME ZONE 'America/Chicago')
-       WHERE user_id='${p1}' AND data->>'hg_capped'='true'`);
-    if (query(`SELECT max(created_at)<now()-interval '30 minutes' FROM notifications WHERE user_id='${p1}' AND data->>'hg_capped'='true'`)==='t') {
-      assert.equal(query('SELECT hg_fatigue_summaries()'),'1');
-      assert.equal(query('SELECT hg_fatigue_summaries()'),'0','at most one summary a day');
-      assert.equal(query(`SELECT title FROM notifications WHERE user_id='${p1}' AND type='home_game_digest'`),'You Have 2 More Home Game Updates');
-    }
+    // Quiet for 31 minutes. Under the pinned clocks just past midnight this
+    // puts one or both capped alerts on the previous local day of their group:
+    // they are still summarized, once.
+    query(`UPDATE notifications SET created_at=now()-interval '31 minutes' WHERE user_id='${p1}' AND data->>'hg_capped'='true'`);
+    assert.equal(query('SELECT hg_fatigue_summaries()'),'1','capped alerts are summarized whatever local day they fell on');
+    assert.equal(query('SELECT hg_fatigue_summaries()'),'0','at most one summary a day');
+    assert.equal(query(`SELECT title FROM notifications WHERE user_id='${p1}' AND type='home_game_digest'`),'You Have 2 More Home Game Updates');
+    assert.equal(query(`SELECT data->>'day' FROM notifications WHERE user_id='${p1}' AND type='home_game_digest'`),
+      query(`SELECT (now() AT TIME ZONE 'UTC')::date`),'dated on the day it is sent, in the zone of the latest capped alert (Far Away, UTC)');
     assert.throws(()=>caller(p1,'SELECT hg_fatigue_summaries()'),/permission denied/);
     // The local day of the alert's group: yesterday's pushes do not count today.
     query(`UPDATE notifications SET created_at=created_at-interval '1 day' WHERE user_id='${p1}' AND type<>'home_game_digest'`);
@@ -540,6 +581,8 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     const age=(id)=>query(`UPDATE hg_alert_log SET created_at=now()-interval '2 minutes' WHERE notification_id='${id}'`);
     const claim=()=>{ const out=query('SET ROLE service_role; SELECT coalesce(json_agg(c),\'[]\') FROM hg_claim_alert_emails() c'); return JSON.parse(out); };
     assert.throws(()=>caller(p1,'SELECT * FROM hg_claim_alert_emails()'),/permission denied/);
+    // Pin the alert's age instead of trusting the run to reach here within a minute.
+    query(`UPDATE hg_alert_log SET created_at=now()-interval '30 seconds' WHERE notification_id='${change}'`);
     assert.deepEqual(claim(),[],'an urgent alert younger than a minute waits for its push');
     age(change);
     const announcement=shout(p3); age(announcement);
@@ -587,4 +630,4 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.deepEqual(claim(),[]);
     assert.equal(query(`SELECT count(*) FROM hg_alert_emails WHERE notification_id='${accepted}'`),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
-});
+}

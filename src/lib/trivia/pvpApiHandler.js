@@ -132,6 +132,8 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             if (action === 'runback') {
                 return res.status(200).json({ success:true, runback:runbackView(data.runback) });
             }
+            // The server log keeps the operator's match kind; the client DTO never carries it.
+            let operatorMatchKind = typeof data.match?.kind === 'string' ? data.match.kind : undefined;
             let dto = action === 'quote'
                 ? toPvpQuoteDto(data, { horsesAllowed })
                 : action === 'history'
@@ -142,7 +144,10 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
                 if (delay > 0) {
                     await sleep(delay);
                     const again = await sb.rpc(rpc, args);
-                    if (!again.error && again.data?.success === true) dto = toPvpDto(again.data);
+                    if (!again.error && again.data?.success === true) {
+                        dto = toPvpDto(again.data);
+                        operatorMatchKind = typeof again.data.match?.kind === 'string' ? again.data.match.kind : undefined;
+                    }
                 }
             }
             if (dto?.state === 'result' && dto?.match?.id) {
@@ -198,7 +203,7 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             console.log(JSON.stringify({
                 event: 'trivia_pvp_api', action, state: dto.state,
                 join: dto.join || undefined, cancel: dto.cancel || undefined,
-                matchKind: dto.match?.kind || undefined, ms: totalMs,
+                matchKind: operatorMatchKind, ms: totalMs,
             }));
             return res.status(200).json(dto);
         } catch (e) {

@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r2 from '../../src/components/tools/ToolPagesR2.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderWhoWinsCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -32,6 +34,7 @@ import {
   whoWinsReferenceRows,
   WHO_WINS_METHOD_LINE,
 } from '../../src/lib/poker/tools/who-wins-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const PRESET_SCENARIOS = [
   {
@@ -136,19 +139,16 @@ function WhoWinsCalculatorPage() {
     const p2HandStr = best2.best5Display;
 
     let winnerBanner = 'Exact Split Pot Chop';
-    let winnerColor = '#38bdf8';
     let rulingExplanation = `Both Players Play Identical 5-Card Ranks (${best1.categoryName}). Under Official TDA Rules, Only The Best 5 Cards Count And The Pot Is Split Equally.`;
 
     if (r.winner === 0) {
       winnerBanner = 'Player 1 Wins The Pot';
-      winnerColor = '#34d399';
       rulingExplanation =
         best1.category !== best2.category
           ? `Player 1 Wins With ${best1.categoryName} (${p1HandStr}), Which Ranks Higher Than Player 2's ${best2.categoryName} (${p2HandStr}).`
           : `Both Players Hold The Same Hand Category, But Player 1 Wins On Higher Rank/Kicker Tie-Breaker: ${best1.categoryName} (${p1HandStr}) Defeats ${best2.categoryName} (${p2HandStr}).`;
     } else if (r.winner === 1) {
       winnerBanner = 'Player 2 Wins The Pot';
-      winnerColor = '#25c8ff';
       rulingExplanation =
         best1.category !== best2.category
           ? `Player 2 Wins With ${best2.categoryName} (${p2HandStr}), Which Ranks Higher Than Player 1's ${best1.categoryName} (${p1HandStr}).`
@@ -165,7 +165,6 @@ function WhoWinsCalculatorPage() {
       p1RankName: best1.categoryName,
       p2RankName: best2.categoryName,
       winnerBanner,
-      winnerColor,
       rulingExplanation: `${rulingExplanation} ${WHO_WINS_METHOD_LINE}`,
     };
   }, [boardInput, p1Input, p2Input]);
@@ -218,10 +217,16 @@ function WhoWinsCalculatorPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In Texas Holdem, Only The <strong>Best 5 Cards Out Of 7</strong> Count At Showdown. A 6th Or 7th Card Never Breaks A Tie, Suits Have Equal Rank, And Pairing The Board Higher Than Your Pocket Pair <strong>Counterfeits</strong> Your Lower Pair So The Highest Single Kicker Wins.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="What Beats What? Hold'em Showdown Resolver"
         description="Resolve Any 7-Card Texas Holdem Showdown Dispute With Exact 5-Card Hand Evaluation, Kicker Tie-Breakers, Counterfeited Two-Pair Rulings, And Split Pot Checks."
@@ -229,117 +234,75 @@ function WhoWinsCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>What Beats What Showdown Resolver</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          What Beats What? Interactive Texas Holdem Showdown &amp; Kicker Resolver
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="who-wins-calculator"
+        crumb="What Beats What Showdown Resolver"
+        heading="What Beats What? Interactive Texas Holdem Showdown & Kicker Resolver"
+        helpAnswer={directAnswer}
+        faqs={WHO_WINS_FAQS}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> In Texas Holdem, Only The <strong>Best 5 Cards Out Of 7</strong> Count At Showdown. A 6th Or 7th Card Never Breaks A Tie, Suits Have Equal Rank, And Pairing The Board Higher Than Your Pocket Pair <strong>Counterfeits</strong> Your Lower Pair So The Highest Single Kicker Wins.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="What Beats What? Hold'em Showdown Resolver"
-              toolPath={canonicalPath}
-              summaryText={`Board [${boardInput}] | P1 (${p1Input}) Vs P2 (${p2Input}): ${showdown.winnerBanner}`}
-              presets={[
-                { id: 'counterfeit_2p', label: 'Counterfeited Two Pair (Ks Kd 9h 9c 2s: As 4d Vs 7h 7c)', board: 'Ks Kd 9h 9c 2s', p1: 'As 4d', p2: '7h 7c' },
-                { id: '5card_chop', label: '5-Card Kicker Split Pot (As Kd Qc Jd 2h: Ah 8s Vs Ac 6d)', board: 'As Kd Qc Jd 2h', p1: 'Ah 8s', p2: 'Ac 6d' },
-                { id: 'flush_kicker', label: '6-Card Flush Tie-Breaker (As Ks 9s 4s 2d: Qs 3h Vs Js Tc)', board: 'As Ks 9s 4s 2d', p1: 'Qs 3h', p2: 'Js Tc' },
-              ]}
-              onSelectPreset={(p) => {
-                setBoardInput(p.board);
-                setP1Input(p.p1);
-                setP2Input(p.p2);
-              }}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
+        )}
+        embed={isEmbed}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="What Beats What? Hold'em Showdown Resolver"
+            toolPath={canonicalPath}
+            summaryText={`Board [${boardInput}] | P1 (${p1Input}) Vs P2 (${p2Input}): ${showdown.winnerBanner}`}
+            presets={[
+              { id: 'counterfeit_2p', label: 'Counterfeited Two Pair (Ks Kd 9h 9c 2s: As 4d Vs 7h 7c)', board: 'Ks Kd 9h 9c 2s', p1: 'As 4d', p2: '7h 7c' },
+              { id: '5card_chop', label: '5-Card Kicker Split Pot (As Kd Qc Jd 2h: Ah 8s Vs Ac 6d)', board: 'As Kd Qc Jd 2h', p1: 'Ah 8s', p2: 'Ac 6d' },
+              { id: 'flush_kicker', label: '6-Card Flush Tie-Breaker (As Ks 9s 4s 2d: Qs 3h Vs Js Tc)', board: 'As Ks 9s 4s 2d', p1: 'Qs 3h', p2: 'Js Tc' },
+            ]}
+            onSelectPreset={(p) => {
+              setBoardInput(p.board);
+              setP1Input(p.p1);
+              setP2Input(p.p2);
+            }}
+          />
         )}
 
         <section
           aria-label="Interactive Showdown And Kicker Resolver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive 7-Card Showdown &amp; Kicker Evaluator
             </h2>
             <button
               type="button"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
+              className="sd-button sd-primary"
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
           {/* Preset Showdown Scenarios */}
-          <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 8, textTransform: 'uppercase' }}>
+          <div className="sd-calc-share">
+            <p className="sd-calc-share-label">
               Quick-Load Tricky Showdown Scenarios
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            </p>
+            <div className="sd-calc-presets">
               {PRESET_SCENARIOS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={boardInput === preset.board}
                   onClick={() => {
                     setBoardInput(preset.board);
                     setP1Input(preset.p1);
                     setP2Input(preset.p2);
-                  }}
-                  style={{
-                    padding: '7px 12px',
-                    background: boardInput === preset.board ? '#25c8ff' : '#020608',
-                    color: boardInput === preset.board ? '#020608' : '#e2e8f0',
-                    border: '1px solid #334155',
-                    borderRadius: '2px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
                   }}
                 >
                   {preset.label}
@@ -348,132 +311,105 @@ function WhoWinsCalculatorPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                5 Community Board Cards
-                <input
-                  type="text"
-                  value={boardInput}
-                  onChange={(e) => setBoardInput(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">5 Community Board Cards</span>
+              <input
+                className="sd-input"
+                type="text"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={boardInput}
+                onChange={(e) => setBoardInput(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Player 1 Hole Cards
-                <input
-                  type="text"
-                  value={p1Input}
-                  onChange={(e) => setP1Input(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Player 1 Hole Cards</span>
+              <input
+                className="sd-input"
+                type="text"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={p1Input}
+                onChange={(e) => setP1Input(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Player 2 Hole Cards
-                <input
-                  type="text"
-                  value={p2Input}
-                  onChange={(e) => setP2Input(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Player 2 Hole Cards</span>
+              <input
+                className="sd-input"
+                type="text"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={p2Input}
+                onChange={(e) => setP2Input(e.target.value)}
+              />
+            </label>
           </div>
 
           {showdown.valid ? (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 18 }}>
-                <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: `1px solid ${showdown.winnerColor}` }}>
-                  <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+              <div className="sd-tool-metrics" aria-live="polite">
+                <div className="sd-metric">
+                  <span className="sd-metric-label">
                     Official Showdown Outcome
-                  </div>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: showdown.winnerColor, marginTop: 6 }}>
+                  </span>
+                  <span className={'sd-metric-value sd-emphasis sd-metric-status'}>
                     {showdown.winnerBanner}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+                  </span>
+                  <span className="sd-metric-note">
                     Board: {showdown.boardDisplay}
-                  </div>
+                  </span>
                 </div>
 
-                <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                  <div style={{ fontSize: 12, color: '#34d399', textTransform: 'uppercase' }}>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">
                     Player 1 Best 5-Card Hand ({showdown.p1Display})
-                  </div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 6 }}>
+                  </span>
+                  <span className={r2.metricText}>
                     {showdown.p1RankName}
-                  </div>
-                  <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+                  </span>
+                  <span className="sd-metric-note">
                     Playing 5 Cards: {showdown.p1Best5}
-                  </div>
+                  </span>
                 </div>
 
-                <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                  <div style={{ fontSize: 12, color: '#25c8ff', textTransform: 'uppercase' }}>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">
                     Player 2 Best 5-Card Hand ({showdown.p2Display})
-                  </div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 6 }}>
+                  </span>
+                  <span className={r2.metricText}>
                     {showdown.p2RankName}
-                  </div>
-                  <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+                  </span>
+                  <span className="sd-metric-note">
                     Playing 5 Cards: {showdown.p2Best5}
-                  </div>
+                  </span>
                 </div>
               </div>
 
-              <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
+              <div className={r2.sub}>
+                <p className={r2.subTitle}>
                   Plain-English Floor Ruling &amp; Kicker Explanation
-                </div>
-                <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+                </p>
+                <p>
                   {showdown.rulingExplanation}
-                </div>
+                </p>
               </div>
             </>
           ) : (
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171', color: '#f87171', fontWeight: 700 }}>
+            <div className={r2.error} role="alert">
               {showdown.winnerBanner}
             </div>
           )}
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="who-wins-calculator"
               toolName="Showdown & Kicker Resolver"
@@ -489,34 +425,34 @@ function WhoWinsCalculatorPage() {
               context="tools-who-wins-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Classic Showdown &amp; Kicker Dispute Reference Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
                 Official 5-Card Showdown Rulings For Counterfeited Two Pairs, Board Straights, And Flush Kickers
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Showdown Scenario</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Player 1 Hand</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Player 2 Hand</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Official Floor Ruling</th>
+                <tr>
+                  <th scope="col">Showdown Scenario</th>
+                  <th scope="col">Player 1 Hand</th>
+                  <th scope="col">Player 2 Hand</th>
+                  <th scope="col">Official Floor Ruling</th>
                 </tr>
               </thead>
               <tbody>
                 {SHOWDOWN_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.p1Hand}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.p2Hand}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.ruling}</td>
+                  <tr key={row.scenario}>
+                    <td className="sd-cell-head" data-label="Showdown Scenario">{row.scenario}</td>
+                    <td className="sd-cell-value" data-label="Player 1 Hand">{row.p1Hand}</td>
+                    <td className="sd-cell-value" data-label="Player 2 Hand">{row.p2Hand}</td>
+                    <td data-label="Official Floor Ruling">{row.ruling}</td>
                   </tr>
                 ))}
               </tbody>
@@ -525,24 +461,24 @@ function WhoWinsCalculatorPage() {
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Rules, Hand Rankings &amp; Equity Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/learn/poker-hand-rankings" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/learn/poker-hand-rankings" className="sd-button sd-primary">
               Official Poker Hand Rankings Cheat Sheet
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
               Multiway Poker Odds Calculator
             </Link>
-            <Link href="/tools/side-pot-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/side-pot-calculator" className="sd-button">
               Multi-Way Side Pot Calculator
             </Link>
-            <Link href="/rules" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/rules" className="sd-button">
               30 Official TDA Floor Rulings
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -580,8 +516,8 @@ function WhoWinsCalculatorPage() {
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

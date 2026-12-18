@@ -167,10 +167,13 @@ test('the checkout route and webhook still handle the unchanged state name', () 
   assert.match(checkout, /claim\?\.state === 'vip_entitlement_active'/);
   assert.match(checkout, /code: 'VIP_ENTITLEMENT_ACTIVE'/);
   assert.match(webhook, /VIP_COMPENSATED_ADMISSION_DENIALS = new Set\(\[\s+'vip_entitlement_active'/);
-  // The free phone-verification term is what must not block: same column, no paid record.
+  // The free phone-verification term (retired 2026-12-17: the phone now pays
+  // 500 Diamonds, never VIP) wrote the same column with no paid record; terms
+  // it already granted are still running and still must not block. New ones
+  // are never written.
   const verifyOtp = read('pages/api/sms/verify-otp.js');
-  assert.match(verifyOtp, /const PHONE_VIP_TRIAL_DAYS = 30;/);
-  assert.match(verifyOtp, /updateFields\.vip_expires_at = vipExpires\.toISOString\(\);/);
+  assert.doesNotMatch(verifyOtp, /PHONE_VIP_TRIAL_DAYS/);
+  assert.doesNotMatch(verifyOtp, /updateFields\.vip_expires_at/);
 });
 
 // ---------------------------------------------------------------------------

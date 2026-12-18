@@ -9,7 +9,7 @@
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -33,6 +35,7 @@ import {
   formatDirectorDollars,
   normalizeDirectorInputs,
 } from '../../src/lib/poker/tools/home-game-director.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const BLIND_LEVELS = HOME_GAME_DIRECTOR_BLIND_LEVELS;
 const DEFAULTS = HOME_GAME_DIRECTOR_DEFAULTS;
@@ -117,6 +120,27 @@ export default function HomeGameDirectorPage({
   const [playersRemaining, setPlayersRemaining] = useState(7);
   const [clockSecLeft, setClockSecLeft] = useState(initialLevelMins * 60);
   const [isClockRunning, setIsClockRunning] = useState(false);
+  // The page promises a full-screen blind clock for a TV or a laptop on the
+  // table: the clock panel itself goes full screen (Fullscreen API), and the
+  // button tracks the browser's own state so Escape keeps it in step.
+  const clockRef = useRef(null);
+  const [isClockFullScreen, setIsClockFullScreen] = useState(false);
+  const [canFullScreen, setCanFullScreen] = useState(false);
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    setCanFullScreen(Boolean(document.fullscreenEnabled));
+    const sync = () => setIsClockFullScreen(document.fullscreenElement === clockRef.current && clockRef.current !== null);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleClockFullScreen = () => {
+    if (typeof document === 'undefined' || !clockRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      clockRef.current.requestFullscreen?.().catch(() => {});
+    }
+  };
   const [activePresetId, setActivePresetId] = useState('single_table_9p_50');
 
   useSolvedSpotUrlSync(
@@ -251,10 +275,16 @@ export default function HomeGameDirectorPage({
   }, [pageDesc]);
 
   const summaryText = `Home Game Tournament Director (${metrics.safePlayers} Players + ${metrics.safeRebuys} Rebuys + ${metrics.safeAddons} Add-Ons @ $${metrics.safeBuyin}): Prize Pool = ${formatDirectorDollars(metrics.totalPrizePool)} | Level ${metrics.activeBlind.level} (${metrics.activeBlind.sb}/${metrics.activeBlind.bb}/${metrics.activeBlind.ante}) | Avg Stack = ${metrics.avgStackChips.toLocaleString('en-US')} (${metrics.avgStackBb} BB / M=${metrics.avgMRatio})`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Cast This <strong>Home Game Tournament Director Console</strong> To Any TV Or Tablet To Run A TDA-Compliant <strong>Big Blind Ante Level Clock</strong> While Tracking Live <strong>Rebuys, Add-Ons, Average M-Ratio, And Automatic Payout Splits That Always Add Up To The Prize Pool</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -262,228 +292,148 @@ export default function HomeGameDirectorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="home-game-director"
+        crumb="Home Game Tournament Director"
+        heading="Live Home Game Tournament Director Blind Clock, Rebuy & Payout Console"
+        helpAnswer={directAnswer}
+        faqs={DIRECTOR_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : directAnswer}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Home Game Tournament Director</span>
-          </nav>
+          <CalculatorShareAndPresets
+            toolTitle="Home Game Tournament Director"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={DIRECTOR_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Live Home Game Tournament Director Blind Clock, Rebuy &amp; Payout Console
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Cast This <strong>Home Game Tournament Director Console</strong> To Any TV Or Tablet To Run A TDA-Compliant <strong>Big Blind Ante Level Clock</strong> While Tracking Live <strong>Rebuys, Add-Ons, Average M-Ratio, And Automatic Payout Splits That Always Add Up To The Prize Pool</strong>.
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Home Game Tournament Director Console">
+          {/* High-Visibility TV Blind Clock */}
+          <div ref={clockRef} className={r3.clock} data-running={isClockRunning ? 'true' : 'false'} data-fullscreen={isClockFullScreen ? 'true' : 'false'}>
+            <p className={r3.clockEyebrow}>
+              Level {metrics.activeBlind.level} ({metrics.safeLevelMins}-Min Levels) • {metrics.safeRem} Of {metrics.safePlayers} Players Remaining
+            </p>
+            <p className={r3.clockTime} role="timer" aria-live="off">
+              {metrics.clockFormatted}
+            </p>
+            <p className={r3.clockBlinds}>
+              Blinds: {metrics.activeBlind.sb.toLocaleString('en-US')} / {metrics.activeBlind.bb.toLocaleString('en-US')} (BBA {metrics.activeBlind.ante.toLocaleString('en-US')})
+            </p>
+            <p className={r3.clockNext}>
+              Next Level {metrics.nextBlind.level}: {metrics.nextBlind.sb.toLocaleString('en-US')} / {metrics.nextBlind.bb.toLocaleString('en-US')} (BBA {metrics.nextBlind.ante.toLocaleString('en-US')})
             </p>
 
-            <CalculatorShareAndPresets
-              toolTitle="Home Game Tournament Director"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={DIRECTOR_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
-        )}
-
-        <section
-          aria-label="Interactive Home Game Tournament Director Console"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          {/* High-Visibility TV Blind Clock */}
-          <div
-            style={{
-              background: '#020608',
-              border: '2px solid #25c8ff',
-              borderRadius: '2px',
-              padding: '22px 18px',
-              textAlign: 'center',
-              marginBottom: 22,
-            }}
-          >
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#25c8ff', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              Level {metrics.activeBlind.level} ({metrics.safeLevelMins}-Min Levels) • {metrics.safeRem} Of {metrics.safePlayers} Players Remaining
-            </div>
-            <div style={{ fontSize: 64, fontWeight: 900, color: '#f8fafc', lineHeight: 1.05, margin: '8px 0' }}>
-              {metrics.clockFormatted}
-            </div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
-              Blinds: {metrics.activeBlind.sb.toLocaleString('en-US')} / {metrics.activeBlind.bb.toLocaleString('en-US')} (BBA {metrics.activeBlind.ante.toLocaleString('en-US')})
-            </div>
-            <div style={{ fontSize: 13.5, color: '#94a3b8', marginBottom: 16 }}>
-              Next Level {metrics.nextBlind.level}: {metrics.nextBlind.sb.toLocaleString('en-US')} / {metrics.nextBlind.bb.toLocaleString('en-US')} (BBA {metrics.nextBlind.ante.toLocaleString('en-US')})
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
+            <div className={r3.clockActions}>
               <button
                 type="button"
+                className="sd-button sd-primary"
                 onClick={() => setIsClockRunning((r) => !r)}
-                style={{
-                  padding: '10px 20px',
-                  background: isClockRunning ? '#38bdf8' : '#34d399',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 14,
-                  fontWeight: 900,
-                  cursor: 'pointer',
-                }}
               >
                 {isClockRunning ? 'Pause Level Clock' : 'Start Level Clock'}
               </button>
+              {canFullScreen && (
+                <button
+                  type="button"
+                  className="sd-button"
+                  aria-pressed={isClockFullScreen}
+                  onClick={toggleClockFullScreen}
+                  data-clock-fullscreen=""
+                >
+                  {isClockFullScreen ? 'Exit Full Screen' : 'Full Screen Clock'}
+                </button>
+              )}
               <button
                 type="button"
+                className="sd-button"
                 onClick={() => {
                   setCurrentLevelIdx((i) => Math.max(0, i - 1));
                   setClockSecLeft(metrics.safeLevelMins * 60);
-                }}
-                style={{
-                  padding: '10px 16px',
-                  background: '#101a20',
-                  color: '#e2e8f0',
-                  border: '1px solid #334155',
-                  borderRadius: '2px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
                 Prev Level
               </button>
               <button
                 type="button"
+                className="sd-button"
                 onClick={() => {
                   setCurrentLevelIdx((i) => Math.min(BLIND_LEVELS.length - 1, i + 1));
                   setClockSecLeft(metrics.safeLevelMins * 60);
-                }}
-                style={{
-                  padding: '10px 16px',
-                  background: '#101a20',
-                  color: '#25c8ff',
-                  border: '1px solid #25c8ff',
-                  borderRadius: '2px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
                 Next Level
               </button>
               <button
                 type="button"
+                className="sd-button"
                 onClick={() => setPlayersRemaining((p) => Math.max(1, p - 1))}
-                style={{
-                  padding: '10px 16px',
-                  background: '#101a20',
-                  color: '#f87171',
-                  border: '1px solid #f87171',
-                  borderRadius: '2px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
               >
                 Player Eliminated (-1)
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Initial Players Seated', val: players, set: setPlayers, step: 1, color: '#25c8ff' },
-              { label: 'Buy-In / Rebuy Amount ($)', val: buyin, set: setBuyin, step: 5, color: '#34d399' },
-              { label: 'Total Rebuys Logged', val: rebuys, set: setRebuys, step: 1, color: '#38bdf8' },
-              { label: 'Total Add-Ons Logged', val: addons, set: setAddons, step: 1, color: '#38bdf8' },
-              { label: 'Starting Chip Stack', val: stack, set: setStack, step: 5000, color: '#f8fafc' },
-              { label: 'Blind Level Duration (Mins)', val: levelMins, set: setLevelMins, step: 5, color: '#25c8ff' },
+              { label: 'Initial Players Seated', val: players, set: setPlayers, step: 1 },
+              { label: 'Buy-In / Rebuy Amount ($)', val: buyin, set: setBuyin, step: 5 },
+              { label: 'Total Rebuys Logged', val: rebuys, set: setRebuys, step: 1 },
+              { label: 'Total Add-Ons Logged', val: addons, set: setAddons, step: 1 },
+              { label: 'Starting Chip Stack', val: stack, set: setStack, step: 5000 },
+              { label: 'Blind Level Duration (Mins)', val: levelMins, set: setLevelMins, step: 5 },
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type="number"
-                    step={inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  step={inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Live Total Prize Pool
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {formatDirectorDollars(metrics.totalPrizePool)}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.safePlayers} Entries + {metrics.safeRebuys} Rebuys + {metrics.safeAddons} Add-Ons
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Live Total Prize Pool</span>
+              <span className="sd-metric-value sd-emphasis">{formatDirectorDollars(metrics.totalPrizePool)}</span>
+              <span className="sd-metric-note">{metrics.safePlayers} Entries + {metrics.safeRebuys} Rebuys + {metrics.safeAddons} Add-Ons</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Average Stack &amp; M-Ratio
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.avgStackBb} BB (M = {metrics.avgMRatio})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Average Stack &amp; M-Ratio</span>
+              <span className="sd-metric-value">{metrics.avgStackBb}<span className="sd-metric-unit">BB (M = {metrics.avgMRatio})</span></span>
+              <span className="sd-metric-note">
                 {metrics.avgStackChips.toLocaleString('en-US')} Avg Chips ({metrics.totalChipsInPlay.toLocaleString('en-US')} Total)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Live Payout Ladder Split
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#38bdf8', marginTop: 6, lineHeight: 1.55 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Live Payout Ladder Split</span>
+              <ul className={r3.ladder}>
                 {metrics.payouts.map((p) => (
-                  <div key={p.place}>
-                    {p.place}: <strong>{formatDirectorDollars(p.amount)}</strong>
-                  </div>
+                  <li key={p.place}>
+                    <span>{p.place}:</span> <strong>{formatDirectorDollars(p.amount)}</strong>
+                  </li>
                 ))}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 6 }}>
-                {metrics.payoutRule}
-              </div>
+              </ul>
+              <span className="sd-metric-note">{metrics.payoutRule}</span>
             </div>
           </div>
-          <p style={{ fontSize: 12.5, color: '#94a3b8', lineHeight: 1.6, margin: '14px 0 0 0' }}>
+          <p className="sd-tool-note">
             {HOME_GAME_DIRECTOR_MODEL_LINE} Split Rule By Field Size: {HOME_GAME_PAYOUT_RULES.map((r) => r.rule).join('; ')}.
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="home-game-director"
               toolName="Home Game Tournament Director"
@@ -499,24 +449,24 @@ export default function HomeGameDirectorPage({
               context="tools-home-game-director"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Home Game &amp; Tournament Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/home-game-kit" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/home-game-kit" className="sd-button sd-primary">
               Home Game Chip Set Kit
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/blind-structure-calculator" className="sd-button">
               Blind Schedule Generator
             </Link>
-            <Link href="/tools/shot-clock" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/shot-clock" className="sd-button">
               30s Action Shot Clock
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -556,8 +506,8 @@ export default function HomeGameDirectorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

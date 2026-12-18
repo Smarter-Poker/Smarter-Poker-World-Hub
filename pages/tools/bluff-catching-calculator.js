@@ -22,6 +22,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -34,6 +36,7 @@ import {
   BLUFF_CATCH_METHOD_LINE,
 } from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const BLUFF_CATCH_PRESETS = [
   {
@@ -206,10 +209,16 @@ export default function BluffCatchingCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `River Pot ${metrics.safePot} Facing ${metrics.safeBet} Bet (${metrics.reqBluffFreqPct}% Req Bluffs, ${metrics.mdfPct}% MDF): Villain ${metrics.safeVal} Value / ${metrics.safeBluff} Bluffs With ${metrics.safeBlocker}% Value Blocker -> ${metrics.blockerAdjBluffSharePct}% Bluff Share | Call EV = ${metrics.isProfitableCall ? '+' : ''}${metrics.callEv} BB`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Against A Polarized River Bet Of Size <strong>B</strong> Into Pot <strong>P</strong>, Your Bluff-Catcher Requires Villain Range To Contain At Least <strong>B / (P + 2B) Bluffs</strong>. When Your Hole Cards Block <strong>25% To 35% Of Villain Nut Value Combinations</strong> While Unblocking Missed Draws, A Marginally -EV Call Turns Into A Clear <strong>+EV Hero Call</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -217,155 +226,92 @@ export default function BluffCatchingCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="bluff-catching-calculator"
+        crumb="River Bluff-Catching Solver"
+        heading="River Bluff-Catching, Card-Removal Blockers & Overbet Polarization Solver"
+        helpAnswer={directAnswer}
+        faqs={BLUFF_CATCH_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>River Bluff-Catching Solver</span>
-          </nav>
+          <CalculatorShareAndPresets
+            toolTitle="River Bluff-Catching Solver"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={BLUFF_CATCH_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          River Bluff-Catching, Card-Removal Blockers &amp; Overbet Polarization Solver
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Against A Polarized River Bet Of Size <strong>B</strong> Into Pot <strong>P</strong>, Your Bluff-Catcher Requires Villain Range To Contain At Least <strong>B / (P + 2B) Bluffs</strong>. When Your Hole Cards Block <strong>25% To 35% Of Villain Nut Value Combinations</strong> While Unblocking Missed Draws, A Marginally -EV Call Turns Into A Clear <strong>+EV Hero Call</strong>.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="River Bluff-Catching Solver"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={BLUFF_CATCH_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
-        )}
-
-        <section
-          aria-label="Interactive River Bluff-Catching And Blocker Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section aria-label="Interactive River Bluff-Catching And Blocker Solver" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Configure River Pot, Villain Polarized Combos &amp; Hero Card-Removal Blockers
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'River Pot Before Bet (BB Or $)', val: pot, set: setPot, step: 10, color: '#25c8ff' },
-              { label: 'Villain River Bet Size (BB Or $)', val: bet, set: setBet, step: 10, color: '#38bdf8' },
-              { label: 'Villain Unblocked Value Combos', val: valueCombos, set: setValueCombos, step: 1, color: '#f87171' },
-              { label: 'Villain Bluff Combos', val: bluffCombos, set: setBluffCombos, step: 1, color: '#34d399' },
-              { label: 'Hero Value Blocker Removal (%)', val: blockerPct, set: setBlockerPct, step: 5, color: '#25c8ff' },
+              { label: 'River Pot Before Bet (BB Or $)', val: pot, set: setPot, step: 10 },
+              { label: 'Villain River Bet Size (BB Or $)', val: bet, set: setBet, step: 10 },
+              { label: 'Villain Unblocked Value Combos', val: valueCombos, set: setValueCombos, step: 1 },
+              { label: 'Villain Bluff Combos', val: bluffCombos, set: setBluffCombos, step: 1 },
+              { label: 'Hero Value Blocker Removal (%)', val: blockerPct, set: setBlockerPct, step: 5 },
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type="number"
-                    step={inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  step={inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Required Break-Even Bluff %
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.reqBluffFreqPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Hero Minimum Defense (MDF): {metrics.mdfPct}%
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Required Break-Even Bluff %</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.reqBluffFreqPct}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Hero Minimum Defense (MDF): {metrics.mdfPct}%</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Blocker-Adjusted Bluff Share
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.blockerAdjBluffSharePct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Blocker-Adjusted Bluff Share</span>
+              <span className="sd-metric-value">{metrics.blockerAdjBluffSharePct}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">
                 Unblocked Share: {metrics.unblockedBluffSharePct}% ({metrics.effValueCombos} Eff Value Combos)
-              </div>
+              </span>
             </div>
-
-            <div
-              style={{
-                background: '#020608',
-                padding: 16,
-                borderRadius: '2px',
-                border: `1px solid ${metrics.isProfitableCall ? '#34d399' : '#f87171'}`,
-              }}
-            >
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Net River Bluff-Catch Call EV
-              </div>
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 800,
-                  color: metrics.isProfitableCall ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
-                {metrics.isProfitableCall ? '+' : ''}{metrics.callEv} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Net River Bluff-Catch Call EV</span>
+              <span className={'sd-metric-value ' + (metrics.isProfitableCall ? r5.gain : r5.loss)}>
+                {metrics.isProfitableCall ? '+' : ''}{metrics.callEv}<span className="sd-metric-unit">BB</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.isProfitableCall ? 'Verdict: Profitable Call At These Combo Counts' : 'Verdict: Fold At These Combo Counts'}
-              </div>
+              </span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                EV Gained From Hero Blockers
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {Number(metrics.blockerEvGain) >= 0 ? '+' : ''}{metrics.blockerEvGain} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">EV Gained From Hero Blockers</span>
+              <span className="sd-metric-value">
+                {Number(metrics.blockerEvGain) >= 0 ? '+' : ''}{metrics.blockerEvGain}<span className="sd-metric-unit">BB</span>
+              </span>
+              <span className="sd-metric-note">
                 Unblocked Call EV: {Number(metrics.unblockedCallEv) >= 0 ? '+' : ''}{metrics.unblockedCallEv} BB
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {BLUFF_CATCH_METHOD_LINE}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="bluff-catching-calculator"
               toolName="River Bluff-Catching Solver"
@@ -381,35 +327,35 @@ export default function BluffCatchingCalculatorPage({
               context="tools-bluff-catching-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Polarized River Bet Sizing, MDF &amp; Blocker Selection Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Required Villain Bluff Thresholds And Card-Removal Priorities Across River Bet Sizings
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>River Bet Sizing</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Bluff %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Defender MDF</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Balanced Value : Bluff</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Card-Removal Blocker Rule</th>
+                <tr>
+                  <th scope="col">River Bet Sizing</th>
+                  <th scope="col">Required Bluff %</th>
+                  <th scope="col">Defender MDF</th>
+                  <th scope="col">Balanced Value : Bluff</th>
+                  <th scope="col">Card-Removal Blocker Rule</th>
                 </tr>
               </thead>
               <tbody>
                 {BLUFF_CATCH_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.betSizing} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.betSizing}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.reqBluffFreq}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.mdfPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.valueToBluffRatio}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.blockerGuidance}</td>
+                  <tr key={row.betSizing}>
+                    <td className="sd-cell-head" data-label="River Bet Sizing">{row.betSizing}</td>
+                    <td className="sd-cell-emphasis" data-label="Required Bluff %">{row.reqBluffFreq}</td>
+                    <td className="sd-cell-value" data-label="Defender MDF">{row.mdfPct}</td>
+                    <td className="sd-cell-value" data-label="Balanced Value : Bluff">{row.valueToBluffRatio}</td>
+                    <td data-label="Card-Removal Blocker Rule">{row.blockerGuidance}</td>
                   </tr>
                 ))}
               </tbody>
@@ -417,21 +363,21 @@ export default function BluffCatchingCalculatorPage({
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Postflop &amp; GTO Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/pot-odds-calculator" className="sd-button sd-primary">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/multi-street-ev-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/multi-street-ev-calculator" className="sd-button">
               Multi-Street Barrel EV Solver
             </Link>
-            <Link href="/tools/geometric-bet-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/geometric-bet-calculator" className="sd-button">
               Geometric Overbet Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -471,8 +417,8 @@ export default function BluffCatchingCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

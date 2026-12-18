@@ -168,7 +168,7 @@ export default function ReturningGuestSyncPill({ currentPath = '/', signedIn = f
     return null;
   }
 
-  const copy = `Welcome Back - Sync Your ${savedSpotCount} Saved Spot${savedSpotCount === 1 ? '' : 's'} & Claim Free 30-Day VIP`;
+  const copy = `Welcome Back - Sync Your ${savedSpotCount} Saved Spot${savedSpotCount === 1 ? '' : 's'} & Claim 500 Free Diamonds`;
 
   const handleSyncClick = () => {
     trackSeoFunnelEvent('seo_calculator_save_bar_click', {
