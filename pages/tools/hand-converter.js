@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderHandConverterMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -221,8 +223,14 @@ export default function HandConverterPage() {
 
   const isEmbed = router.query?.embed === 'true';
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Convert Raw Live Or Online Hand Notes Into Clean, Suit-Symbol <strong>Reddit Markdown</strong>, <strong>Discord &amp; X Share Cards</strong>, <strong>Deep-Link Permalinks</strong>, And <strong>ChatGPT / Claude Solver Review Prompts</strong> In Seconds.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Hand History Formatter And Converter"
         description="Format Live And Online Poker Hands Into Suit-Symbol Reddit Markdown, Discord/X Share Cards, Permalinks, And ChatGPT/Claude GTO Solver Prompts."
@@ -230,378 +238,189 @@ export default function HandConverterPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Poker Hand History Formatter</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Interactive Poker Hand History Formatter &amp; Share Card Generator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="hand-converter"
+        crumb="Poker Hand History Formatter"
+        heading="Interactive Poker Hand History Formatter & Share Card Generator"
+        helpAnswer={directAnswer}
+        faqs={HAND_CONVERTER_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Convert Raw Live Or Online Hand Notes Into Clean, Suit-Symbol <strong>Reddit Markdown</strong>, <strong>Discord &amp; X Share Cards</strong>, <strong>Deep-Link Permalinks</strong>, And <strong>ChatGPT / Claude Solver Review Prompts</strong> In Seconds.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Poker Hand History Formatter And Converter"
-              toolPath={canonicalPath}
-              summaryText={`${stakes} (${effectiveStack}): Hero (${heroPos}) ${outputs.prettyHeroCards} Vs Villain (${villainPos}) On [${outputs.prettyFlop}] [${outputs.prettyTurn}] [${outputs.prettyRiver}]`}
-              presets={[
-                { id: 'ak_royal_redraw', label: 'BTN Vs BB: As Ks Turn Nut Straight + Royal Redraw', stakes: '$2/$5 Live NLH', stack: '100BB ($500)', hero: 'BTN', villain: 'BB', cards: 'As Ks', flop: 'Qh Jd 4s', turn: 'Ts', river: '2d' },
-                { id: '3bp_overpair', label: 'CO Vs BTN 3-Bet Pot: Qc Qd On Low Connected 8h 7h 5c', stakes: '100BB 6-Max Online', stack: '100BB', hero: 'CO', villain: 'BTN', cards: 'Qc Qd', flop: '8h 7h 5c', turn: '2s', river: 'Kc' },
-                { id: 'mtt_icm_spot', label: 'Final Table Bubble: Ah Qh Facing 22BB Jam', stakes: '$500 MTT', stack: '24BB', hero: 'CO', villain: 'BTN', cards: 'Ah Qh', flop: 'Kh Tc 3h', turn: '9s', river: 'Jh' },
-              ]}
-              onSelectPreset={(p) => {
-                setStakes(p.stakes);
-                setEffectiveStack(p.stack);
-                setHeroPos(p.hero);
-                setVillainPos(p.villain);
-                setHeroCards(p.cards);
-                setFlopBoard(p.flop);
-                setTurnCard(p.turn);
-                setRiverCard(p.river);
-              }}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className={'sd-button ' + r1.inlineAction}>
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
+        )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Poker Hand History Formatter And Converter"
+            toolPath={canonicalPath}
+            summaryText={`${stakes} (${effectiveStack}): Hero (${heroPos}) ${outputs.prettyHeroCards} Vs Villain (${villainPos}) On [${outputs.prettyFlop}] [${outputs.prettyTurn}] [${outputs.prettyRiver}]`}
+            presets={[
+              { id: 'ak_royal_redraw', label: 'BTN Vs BB: As Ks Turn Nut Straight + Royal Redraw', stakes: '$2/$5 Live NLH', stack: '100BB ($500)', hero: 'BTN', villain: 'BB', cards: 'As Ks', flop: 'Qh Jd 4s', turn: 'Ts', river: '2d' },
+              { id: '3bp_overpair', label: 'CO Vs BTN 3-Bet Pot: Qc Qd On Low Connected 8h 7h 5c', stakes: '100BB 6-Max Online', stack: '100BB', hero: 'CO', villain: 'BTN', cards: 'Qc Qd', flop: '8h 7h 5c', turn: '2s', river: 'Kc' },
+              { id: 'mtt_icm_spot', label: 'Final Table Bubble: Ah Qh Facing 22BB Jam', stakes: '$500 MTT', stack: '24BB', hero: 'CO', villain: 'BTN', cards: 'Ah Qh', flop: 'Kh Tc 3h', turn: '9s', river: 'Jh' },
+            ]}
+            onSelectPreset={(p) => {
+              setStakes(p.stakes);
+              setEffectiveStack(p.stack);
+              setHeroPos(p.hero);
+              setVillainPos(p.villain);
+              setHeroCards(p.cards);
+              setFlopBoard(p.flop);
+              setTurnCard(p.turn);
+              setRiverCard(p.river);
+            }}
+          />
         )}
 
         <section
           aria-label="Interactive Poker Hand History Formatter"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Street-By-Street Hand Spot Builder
             </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div className={r1.actionGrid}>
               <button
                 type="button"
                 onClick={() => copyText(outputs.fullShareUrl, setCopiedLink)}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedLink ? '#059669' : '#25c8ff',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                className="sd-button sd-primary"
+                data-state={copiedLink ? 'done' : undefined}
               >
                 {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
               </button>
               <button
                 type="button"
                 onClick={() => copyText(outputs.solverPrompt, setCopiedPrompt)}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedPrompt ? '#059669' : '#020608',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="sd-button"
+                data-state={copiedPrompt ? 'done' : undefined}
               >
                 {copiedPrompt ? 'Copied Solver Prompt!' : 'Copy Prompt For ChatGPT / Claude Solver Review'}
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Game Format &amp; Stakes
-                <select
-                  value={stakes}
-                  onChange={(e) => setStakes(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {GAME_STAKES.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Game Format &amp; Stakes</span>
+              <select className="sd-select" value={stakes} onChange={(e) => setStakes(e.target.value)}>
+                {GAME_STAKES.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Effective Stack (BB Or $)
-                <input
-                  type="text"
-                  value={effectiveStack}
-                  onChange={(e) => setEffectiveStack(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Effective Stack (BB Or $)</span>
+              <input className="sd-input" type="text" value={effectiveStack} onChange={(e) => setEffectiveStack(e.target.value)} />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hero Position
-                <select
-                  value={heroPos}
-                  onChange={(e) => setHeroPos(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {POSITIONS.map((p) => (
-                    <option key={p} value={p}>
-                      Hero In {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Hero Position</span>
+              <select className="sd-select" value={heroPos} onChange={(e) => setHeroPos(e.target.value)}>
+                {POSITIONS.map((p) => (
+                  <option key={p} value={p}>
+                    Hero In {p}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Villain Position
-                <select
-                  value={villainPos}
-                  onChange={(e) => setVillainPos(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {POSITIONS.map((p) => (
-                    <option key={p} value={p}>
-                      Villain In {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Villain Position</span>
+              <select className="sd-select" value={villainPos} onChange={(e) => setVillainPos(e.target.value)}>
+                {POSITIONS.map((p) => (
+                  <option key={p} value={p}>
+                    Villain In {p}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hero Hole Cards (E.G. As Ks)
-                <input
-                  type="text"
-                  value={heroCards}
-                  onChange={(e) => setHeroCards(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                Preflop Action
-                <input
-                  type="text"
-                  value={preflopAction}
-                  onChange={(e) => setPreflopAction(e.target.value)}
-                  style={{ width: '100%', marginTop: 6, padding: '8px 10px', background: '#020608', color: '#f8fafc', border: '1px solid #334155', borderRadius: '2px' }}
-                />
-              </label>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                Flop Board (E.G. Qh Jd 4s) &amp; Flop Action
-                <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: 8, marginTop: 6 }}>
-                  <input
-                    type="text"
-                    value={flopBoard}
-                    onChange={(e) => setFlopBoard(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', fontWeight: 700 }}
-                  />
-                  <input
-                    type="text"
-                    value={flopAction}
-                    onChange={(e) => setFlopAction(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#f8fafc', border: '1px solid #334155', borderRadius: '2px' }}
-                  />
-                </div>
-              </label>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                Turn Card &amp; Turn Action
-                <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: 8, marginTop: 6 }}>
-                  <input
-                    type="text"
-                    value={turnCard}
-                    onChange={(e) => setTurnCard(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', fontWeight: 700 }}
-                  />
-                  <input
-                    type="text"
-                    value={turnAction}
-                    onChange={(e) => setTurnAction(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#f8fafc', border: '1px solid #334155', borderRadius: '2px' }}
-                  />
-                </div>
-              </label>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                River Card &amp; River Action
-                <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: 8, marginTop: 6 }}>
-                  <input
-                    type="text"
-                    value={riverCard}
-                    onChange={(e) => setRiverCard(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#25c8ff', border: '1px solid #334155', borderRadius: '2px', fontWeight: 700 }}
-                  />
-                  <input
-                    type="text"
-                    value={riverAction}
-                    onChange={(e) => setRiverAction(e.target.value)}
-                    style={{ padding: '8px 10px', background: '#020608', color: '#f8fafc', border: '1px solid #334155', borderRadius: '2px' }}
-                  />
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: 20 }}>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-              Strategic Question / Focus For Analysis
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                style={{ width: '100%', marginTop: 6, padding: '10px 12px', background: '#020608', color: '#f8fafc', border: '1px solid #334155', borderRadius: '2px' }}
-              />
+            <label className="sd-field">
+              <span className="sd-field-label">Hero Hole Cards (E.G. As Ks)</span>
+              <input className="sd-input" type="text" value={heroCards} onChange={(e) => setHeroCards(e.target.value)} />
             </label>
           </div>
 
+          <div className={'sd-tool-fields ' + r1.streetFields}>
+            <label className="sd-field">
+              <span className="sd-field-label">Preflop Action</span>
+              <input className="sd-input" type="text" value={preflopAction} onChange={(e) => setPreflopAction(e.target.value)} />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Flop Board (E.G. Qh Jd 4s) &amp; Flop Action</span>
+              <span className={r1.pairRow + ' ' + r1.pairWide}>
+                <input className="sd-input" type="text" value={flopBoard} onChange={(e) => setFlopBoard(e.target.value)} />
+                <input className="sd-input" type="text" value={flopAction} onChange={(e) => setFlopAction(e.target.value)} />
+              </span>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Turn Card &amp; Turn Action</span>
+              <span className={r1.pairRow}>
+                <input className="sd-input" type="text" value={turnCard} onChange={(e) => setTurnCard(e.target.value)} />
+                <input className="sd-input" type="text" value={turnAction} onChange={(e) => setTurnAction(e.target.value)} />
+              </span>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">River Card &amp; River Action</span>
+              <span className={r1.pairRow}>
+                <input className="sd-input" type="text" value={riverCard} onChange={(e) => setRiverCard(e.target.value)} />
+                <input className="sd-input" type="text" value={riverAction} onChange={(e) => setRiverAction(e.target.value)} />
+              </span>
+            </label>
+          </div>
+
+          <label className="sd-field">
+            <span className="sd-field-label">Strategic Question / Focus For Analysis</span>
+            <input className="sd-input" type="text" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          </label>
+
           {/* Formatted Output Panels */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#25c8ff' }}>
+          <div className={r1.outputGrid}>
+            <div className={r1.output}>
+              <div className={r1.outputHead}>
+                <span className={r1.outputTitle}>
                   Instant Reddit Markdown Format
                 </span>
                 <button
                   type="button"
                   onClick={() => copyText(outputs.redditMarkdown, setCopiedReddit)}
-                  style={{
-                    padding: '5px 10px',
-                    background: copiedReddit ? '#059669' : '#25c8ff',
-                    color: '#020608',
-                    border: 0,
-                    borderRadius: '2px',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
+                  className="sd-button sd-primary"
+                  data-state={copiedReddit ? 'done' : undefined}
                 >
                   {copiedReddit ? 'Copied Reddit Markdown!' : 'Copy Reddit Format'}
                 </button>
               </div>
-              <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 12, color: '#cbd5e1', fontFamily: 'monospace', lineHeight: 1.5 }}>
+              <pre className={r1.outputText}>
                 {outputs.redditMarkdown}
               </pre>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8' }}>
+            <div className={r1.output}>
+              <div className={r1.outputHead}>
+                <span className={r1.outputTitle}>
                   Instant Discord / X / TwoPlusTwo Format
                 </span>
                 <button
                   type="button"
                   onClick={() => copyText(outputs.discordFormat, setCopiedDiscord)}
-                  style={{
-                    padding: '5px 10px',
-                    background: copiedDiscord ? '#059669' : '#38bdf8',
-                    color: '#020608',
-                    border: 0,
-                    borderRadius: '2px',
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
+                  className="sd-button"
+                  data-state={copiedDiscord ? 'done' : undefined}
                 >
                   {copiedDiscord ? 'Copied Discord Card!' : 'Copy Discord / X Format'}
                 </button>
               </div>
-              <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: 12, color: '#cbd5e1', fontFamily: 'monospace', lineHeight: 1.5 }}>
+              <pre className={r1.outputText}>
                 {outputs.discordFormat}
               </pre>
             </div>
@@ -609,7 +428,7 @@ export default function HandConverterPage() {
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="hand-converter"
               toolName="Poker Hand History Formatter & Share Card"
@@ -625,28 +444,28 @@ export default function HandConverterPage() {
               context="tools-hand-converter"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Hand Analysis &amp; Equity Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/poker-odds-calculator" className="sd-button sd-primary">
               Multiway Poker Odds &amp; Equity Calculator
             </Link>
-            <Link href="/tools/board-texture-analyzer" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/board-texture-analyzer" className="sd-button">
               Flop Board Texture &amp; C-Bet Analyzer
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/who-wins-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/who-wins-calculator" className="sd-button">
               What Beats What? Showdown Resolver
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -684,8 +503,8 @@ export default function HandConverterPage() {
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
