@@ -192,7 +192,11 @@ test('PvP, Challenges, and Nightly Tournament API handlers emit sanitized server
     assert.match(challengesApi, /challenge_already_accepted/);
     assert.match(challengesApi, /const \{ broadcastTargets, \.\.\.publicData \} = data;/);
     assert.match(challengesApi, /trivia:pvp:user:\$\{challengerId\}/);
-    assert.match(challengesApi, /trivia:pvp:match:\$\{resolvedMatchId\}/);
+    // Ledger 186: an acceptance's signals are built in one shared place, so a
+    // challenged horse's acceptance sends exactly what a person's does.
+    const acceptanceLib = read('src/lib/trivia/friendChallengeAcceptance.mjs');
+    assert.match(challengesApi, /acceptanceBroadcasts\(\{\s*challengerId,\s*accepterId: user\.id,\s*matchId: resolvedMatchId,/);
+    assert.match(acceptanceLib, /trivia:pvp:match:\$\{matchId\}/);
 
     assert.match(nightlyHandler, /import \{ emitTriviaRealtimeBroadcast \} from '\.\/realtimeBroadcast\.mjs'/);
     assert.match(nightlyHandler, /trivia:tournament:\$\{tournamentId\}/);

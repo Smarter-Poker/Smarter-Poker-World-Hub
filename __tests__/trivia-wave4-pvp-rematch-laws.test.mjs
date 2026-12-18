@@ -195,7 +195,9 @@ test('Wave 4 PvP Law 4: a rematch and a higher stake behave the same for every o
     assert.match(pvpExp,/isHorse: settledIsHorse/);
     // Higher Stake used to open a Friend Challenge against a person and only change
     // the stake against a horse, which told the player which one they had faced.
-    assert.match(pvpExp, /const openEntry = Boolean\(target\.higherStake \|\| /);
+    // Ledger 186: and the plain rematch draft no longer opens a new entry against a
+    // horse either; only a raised stake opens one, whoever the opponent was.
+    assert.match(pvpExp, /const openEntry = Boolean\(target\.higherStake\);/);
     assert.match(pvpExp, /if \(openEntry\) \{\s*onRequestRematch\?\.\(\{ openEntry: true, stake: validStake \}\);/);
     assert.match(
         pvpPage,

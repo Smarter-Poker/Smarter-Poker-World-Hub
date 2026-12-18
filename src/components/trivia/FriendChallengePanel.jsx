@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
+import { computeJitteredPollDelay } from '../../lib/trivia/realtimeJitter.mjs';
 import { VALID_CHALLENGE_STAKES } from '../../lib/trivia/socialGrowthHelpers.mjs';
 import {
     DIAMOND_STORE_ROUTE,
@@ -11,6 +12,8 @@ import {
 
 const CHALLENGE_CODE_RE = /^[A-Z0-9]{6,16}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How often an open challenge's owner re-reads the list (jittered by 20 %). */
+export const OPEN_CHALLENGE_POLL_MS = 10_000;
 
 export default function FriendChallengePanel({
     signedIn = false,
@@ -109,7 +112,29 @@ export default function FriendChallengePanel({
         void loadMyChallenges();
     }, [loadMyChallenges]);
 
-    // Pre-fill the quoted stake when a human Rematch draft arrives.
+    // While this player has an open challenge out, re-read the list now and then,
+    // so an answer is seen within seconds whoever the invited player is. Reading
+    // is also what lets the server act on an answer that is due (ledger 187).
+    const hasOpenOwnChallenge = myChallenges.some((item) => item?.isOwner && item?.status === 'open');
+    useEffect(() => {
+        if (!signedIn || !hasOpenOwnChallenge || typeof window === 'undefined') return undefined;
+        let timer = null;
+        let disposed = false;
+        const tick = async () => {
+            if (disposed) return;
+            if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+                await loadMyChallenges();
+            }
+            if (!disposed) timer = window.setTimeout(tick, computeJitteredPollDelay(OPEN_CHALLENGE_POLL_MS));
+        };
+        timer = window.setTimeout(tick, computeJitteredPollDelay(OPEN_CHALLENGE_POLL_MS));
+        return () => {
+            disposed = true;
+            if (timer) window.clearTimeout(timer);
+        };
+    }, [hasOpenOwnChallenge, loadMyChallenges, signedIn]);
+
+    // Pre-fill the quoted stake when a Rematch draft arrives.
     // Never auto-create or auto-charge: the player must explicitly tap Create Rematch Link.
     useEffect(() => {
         if (!rematchDraft) return;
