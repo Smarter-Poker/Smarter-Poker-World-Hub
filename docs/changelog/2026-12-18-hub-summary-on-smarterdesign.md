@@ -23,9 +23,10 @@ the kit the tools rollout uses (`styles/smarterdesign.css`):
   `.sd-section-title`;
 - each link is a chrome-stat `.sd-metric` tile with a solid navy ground, and
   the whole tile opens its link;
-- layout lives in `HubPageSummary.module.css`, which ships with the pages that
-  use it and adds nothing to the site-wide stylesheet. Every colour in it is a
-  kit token.
+- layout is the marked HubPageSummary section of
+  `styles/tools-smarterdesign.css` (about 2.7 KB; `_app` CSS measures
+  1,454,091 bytes against the 1,460,000 budget). Every colour in it is a kit
+  token.
 
 No wording, heading level, heading id, link target, link order, SEO metadata
 or structured data changed. The server still renders the whole block, and
@@ -40,6 +41,7 @@ nothing in it is added or removed after hydration.
 | Inside the Trivia help sheets the alert panel and the account panel had no padding and a see-through ground (measured on production before this change: `padding: 0`, `background-image: none`) | `.helpSummary :global(section)` and `.tc-help-body section` were descendant selectors written to reset the summary block, so they also hit every panel inside it | Both are child selectors now; the law refuses the descendant form of each |
 | "Terms" and "Privacy" printed larger than the sentence they end | The site's link rule set a font size on them and the old inline style did not set one | The links inherit the sentence's font |
 | The module gate reported the new stylesheet as a missing import | `check-module-parse-and-bindings.mjs` resolves imports against tracked files, and the file was not yet added | Ran again after `git add`; the gate is part of the proof below |
+| The first release (PR #4315, merged as `2851663`) could not be published: the Vercel production build ended `out_of_memory` twice (`dpl_ydxeLHRufsgq1HojFEqqBWksmWKj`, then a redeploy of the same commit, `dpl_2nQaRy8DL3wJvMTgUvSq9wgJrx7m`), both with "Next.js webpack worker (client) exited with ... SIGKILL". Production kept serving the previous commit | That release shipped the layout as a CSS module imported by the component, so one more stylesheet module entered the client chunk graph of all 115 pages; the build before it (`7464579`) passed on the same 8 GB machine. The CI "Vercel Build Parity" job passed because its runner has 16 GB | The layout moved into the existing global sheet and the module was deleted, so the page chunk graph is what it was before the release. The law refuses any CSS import in the component and says why |
 | A first render sweep reported "no steel rim" on every Training page | Training gives every `.sd-panel` its own 2px chrome frame (`training.css`, rule 3). The panel was framed; the check only knew one frame | The sweep accepts the Training frame by name and still fails an unframed panel |
 
 ## Proof

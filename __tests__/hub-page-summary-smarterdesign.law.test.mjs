@@ -13,7 +13,11 @@
  *     yellow or anything else that is not a kit token) or a see-through tile
  *     in its stylesheet;
  *   - a page passing its own dress into the component;
- *   - a stylesheet outside the two reasoned ones restyling the block.
+ *   - a stylesheet outside the two reasoned ones restyling the block;
+ *   - a CSS import in the component. The first release shipped the layout as
+ *     a CSS module; shared by 115 pages' chunks it took the Vercel production
+ *     build (8 GB) out of memory twice, so main could not deploy. The layout
+ *     is a section of the global styles/tools-smarterdesign.css instead.
  * Record: docs/changelog/2026-12-18-hub-summary-on-smarterdesign.md
  */
 import test from 'node:test';
@@ -27,13 +31,17 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const COMPONENT = 'src/components/seo/HubPageSummary.js';
-const SHEET = 'src/components/seo/HubPageSummary.module.css';
+const SHEET = 'styles/tools-smarterdesign.css';
 const KIT = 'styles/smarterdesign.css';
 const src = read(COMPONENT);
 // Everything after the copy table: the lookup helpers and the render.
 const render = src.slice(src.indexOf('export default function HubPageSummary('));
 const code = src.slice(src.indexOf('const PATH_ALIAS_MAP'));
-const sheet = stripComments(read(SHEET));
+// The block's layout is one marked section of the shared global sheet.
+const sheetFile = read(SHEET);
+const sectionStart = sheetFile.indexOf('/* ── HubPageSummary ');
+const sectionEnd = sheetFile.indexOf('/* ── End HubPageSummary ');
+const sheet = stripComments(sheetFile.slice(sectionStart, sectionEnd));
 const kit = read(KIT);
 
 function walk(rel, keep, out = []) {
@@ -57,6 +65,7 @@ test('the component is built from the shared #SmarterDesign kit classes', () => 
     assert.match(kit, new RegExp(`\\.${cls}\\b[^{}]*\\{`), `${KIT} no longer defines .${cls}`);
   }
   assert.match(read('pages/_app.js'), /^import '\.\.\/styles\/smarterdesign\.css';$/m, 'pages/_app.js must import styles/smarterdesign.css');
+  assert.match(read('pages/_app.js'), /^import '\.\.\/styles\/tools-smarterdesign\.css';$/m, 'pages/_app.js must import styles/tools-smarterdesign.css (the block layout)');
   assert.match(kit, /\.sd-masthead, \.sd-panel[^{]*\{[^}]*border-image:\s*url\('\/images\/smarterdesign\/chrome-readout\.webp'\)/, '.sd-panel lost its steel rim');
   assert.match(kit, /\.sd-metric \{[^}]*border-image:\s*url\('\/images\/smarterdesign\/chrome-stat\.webp'\)/, '.sd-metric lost its chrome-stat rim');
   assert.match(kit, /\.sd-metric \{[^}]*background:\s*var\(--sd-navy/, '.sd-metric must keep a solid ground');
@@ -73,6 +82,20 @@ test('the component has one dress: no inline styles, no page-key list, no second
   assert.match(render, /data-hub-summary=\{page\}/, 'the render sweep finds the block by data-hub-summary');
 });
 
+test('the component imports no stylesheet: its layout is global, so the production build stays inside its memory', () => {
+  assert.doesNotMatch(src, /^import\s+[^;]*\.css['"];?$/m,
+    'HubPageSummary must not import CSS. A CSS module here is copied into the chunk graph of all 115 pages; on 2026-12-18 that took the Vercel build out of memory twice. Put layout in the HubPageSummary section of styles/tools-smarterdesign.css');
+  assert.ok(sectionStart > 0 && sectionEnd > sectionStart, `${SHEET} lost its HubPageSummary section markers`);
+  for (const hook of ['sd-hub-summary', 'sd-hub-summary__head', 'sd-hub-summary__title', 'sd-hub-summary__lead', 'sd-hub-summary__list', 'sd-hub-summary__tile', 'sd-hub-summary__link', 'sd-hub-summary__text', 'sd-hub-summary__terms', 'sd-hub-summary__legal']) {
+    assert.match(render, new RegExp(`\\b${hook}\\b`), `the render lost its ${hook} class`);
+    assert.match(sheet, new RegExp(`\\.${hook}\\b`), `the sheet lost its .${hook} rule`);
+  }
+  // Every rule of the section is scoped to the block.
+  for (const m of sheet.matchAll(/(^|})\s*([^{}]+)\{/g)) {
+    for (const sel of m[2].split(',')) assert.match(sel.trim(), /^\.sd-hub-summary\b/, `rule not scoped to the block: ${sel.trim()}`);
+  }
+});
+
 test('the stylesheet uses kit tokens only: no uppercase, no rounded corners, no colour literal, nothing see-through', () => {
   assert.doesNotMatch(sheet, /text-transform:\s*(uppercase|lowercase)/i, 'forward-facing text is Title Case at source, never transformed');
   assert.doesNotMatch(sheet, /font-variant(-caps)?:\s*(all-)?small-caps/i);
@@ -85,7 +108,7 @@ test('the stylesheet uses kit tokens only: no uppercase, no rounded corners, no 
   assert.doesNotMatch(sheet, /\bborder(-image)?:/, 'rims come from .sd-panel and .sd-metric, not from this sheet');
   // Nothing wider than the screen: tracks may shrink to the container.
   assert.match(sheet, /grid-template-columns:\s*repeat\(auto-fit, minmax\(min\(100%, 280px\), 1fr\)\)/, 'link tiles must be able to shrink below 280px');
-  assert.match(sheet, /\.summary \.link \{[^}]*min-height:\s*44px/, 'each link keeps a 44px touch target');
+  assert.match(sheet, /\.sd-hub-summary \.sd-hub-summary__link \{[^}]*min-height:\s*44px/, 'each link keeps a 44px touch target');
 });
 
 test('no page dresses the block itself, and every page that imports it renders it', () => {
