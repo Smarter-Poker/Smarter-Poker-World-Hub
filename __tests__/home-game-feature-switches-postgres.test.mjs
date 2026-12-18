@@ -58,6 +58,9 @@ test('feature switches pause Fill My Game sends and the sweep removes only expir
       CREATE TABLE public.hg_claim_failures_hourly(hour timestamptz, category text, attempts bigint);
       CREATE TABLE public.hg_trust_events(id bigint, kind text, at timestamptz);
       CREATE TABLE public.hg_setup_drafts(owner uuid PRIMARY KEY, updated_at timestamptz);
+      CREATE TABLE public.hg_invitations(id uuid PRIMARY KEY, expires_at timestamptz);
+      CREATE TABLE public.hg_seat_queue(id uuid PRIMARY KEY, game_id uuid, state text);
+      CREATE TABLE public.hg_message_receipts(outbox_id uuid, issued timestamptz);
       CREATE TABLE public.hg_listing_views(group_id uuid, day date, views bigint);`);
     execFileSync(tool('psql'), [...args,'-f',preimages], { stdio:['ignore','pipe','pipe'] });
     assert.equal(query(`SELECT md5(pg_get_functiondef('public.hg_smart_fill(uuid,text,jsonb)'::regprocedure))`), '6c44103a799cdbfed2284e9190c245f1', 'the fixture is production\'s body');
@@ -97,12 +100,20 @@ test('feature switches pause Fill My Game sends and the sweep removes only expir
       INSERT INTO public.hg_claim_failures_hourly VALUES (now()-interval '46 days','x',1),(now()-interval '44 days','x',1);
       INSERT INTO public.hg_trust_events VALUES (1,'join',now()-interval '3 days'),(2,'join',now()-interval '1 day');
       INSERT INTO public.hg_setup_drafts VALUES (gen_random_uuid(),now()-interval '91 days'),(gen_random_uuid(),now()-interval '89 days');
-      INSERT INTO public.hg_listing_views VALUES (gen_random_uuid(),current_date-401,1),(gen_random_uuid(),current_date-399,1);`);
+      INSERT INTO public.hg_listing_views VALUES (gen_random_uuid(),current_date-401,1),(gen_random_uuid(),current_date-399,1);
+      INSERT INTO public.hg_invitations VALUES (gen_random_uuid(),now()-interval '2 days'),(gen_random_uuid(),now()+interval '2 days');
+      INSERT INTO public.commander_home_games(id,scheduled_date) VALUES ('aaaaaaaa-0000-4000-8000-000000000001',current_date-31),('aaaaaaaa-0000-4000-8000-000000000002',current_date-29);
+      INSERT INTO public.hg_seat_queue VALUES
+        (gen_random_uuid(),'aaaaaaaa-0000-4000-8000-000000000001','expired'),
+        (gen_random_uuid(),'aaaaaaaa-0000-4000-8000-000000000001','claimed'),
+        (gen_random_uuid(),'aaaaaaaa-0000-4000-8000-000000000002','declined');
+      INSERT INTO public.hg_message_receipts VALUES (gen_random_uuid(),now()-interval '31 days'),(gen_random_uuid(),now()-interval '29 days');`);
     const first = JSON.parse(query(`SELECT smarter_private.hg_expire_old_rows()`));
-    assert.deepEqual(first, { ran: true, alert_emails: 1, fatigue: 1, claim_failures: 1, trust_events: 1, setup_drafts: 1, listing_views: 1 });
+    assert.deepEqual(first, { ran: true, alert_emails: 1, fatigue: 1, claim_failures: 1, trust_events: 1, setup_drafts: 1, listing_views: 1, invitations: 1, seat_offers: 1, message_receipts: 1 });
+    assert.equal(query(`SELECT count(*) FROM public.hg_seat_queue WHERE state='claimed'`), '1', 'a claimed place is attendance history and stays');
     assert.equal(query(`SELECT count(*) FROM public.hg_alert_emails WHERE status='pending'`), '1', 'a pending email is never swept');
     assert.deepEqual(JSON.parse(query(`SELECT smarter_private.hg_expire_old_rows()`)), { ran: false }, 'once a day');
-    for (const t of ['hg_alert_emails','hg_alert_fatigue','hg_claim_failures_hourly','hg_trust_events','hg_setup_drafts','hg_listing_views'])
+    for (const t of ['hg_alert_emails','hg_alert_fatigue','hg_claim_failures_hourly','hg_trust_events','hg_setup_drafts','hg_listing_views','hg_invitations','hg_seat_queue','hg_message_receipts'])
       assert.ok(Number(query(`SELECT count(*) FROM public.${t}`)) >= 1, `${t} keeps its recent rows`);
     // hg_ops_watch now calls the sweep after its five-minute gate.
     assert.match(query(`SELECT pg_get_functiondef('public.hg_ops_watch(boolean)'::regprocedure)`), /END IF;\n PERFORM smarter_private\.hg_expire_old_rows\(\);/);
