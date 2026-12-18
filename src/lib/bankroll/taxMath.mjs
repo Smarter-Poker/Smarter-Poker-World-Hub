@@ -15,6 +15,7 @@
 
 import { SESSION_CATEGORIES } from './ledgerReport.mjs';
 import { expenseCostCents } from './ledgerMath.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES } from '../poker/tools/poker-tax-calculator.mjs';
 
 // IRS single-filer brackets: upper bound of each band (taxable income).
 const BRACKETS = {
@@ -52,10 +53,14 @@ export function lossDeductionRate(year) {
   return Number(year) >= 2026 ? 0.9 : 1;
 }
 
-/** W-2G reporting thresholds for the tax year. */
+/**
+ * W-2G reporting thresholds for the tax year. The poker figure is the tax
+ * module's working figure: $5,000 through 2025, and for 2026 still to be
+ * confirmed against the IRS Form W-2G instructions (POKER_TAX_W2G_CONFIRM_LINE).
+ */
 export function w2gThresholds(year) {
   const slots = Number(year) >= 2026 ? 2000 : 1200;
-  return { poker: 5000, slots, bingo: slots, keno: Number(year) >= 2026 ? 2000 : 1500 };
+  return { poker: POKER_TAX_ILLUSTRATIVE_FIGURES.w2gTournamentNetThresholdDollars, slots, bingo: slots, keno: Number(year) >= 2026 ? 2000 : 1500 };
 }
 
 const cents = (v) => {
@@ -145,7 +150,8 @@ export function taxYearReport(rows = [], trips = [], year) {
     return { winnings: winnings / 100, losses: losses / 100, net: (winnings - losses) / 100 };
   };
 
-  // A poker tournament win is W-2G reportable at $5,000 or more net of the buy-in.
+  // A poker tournament win is flagged at the tax module's working W-2G figure
+  // net of the buy-in (the 2026 poker threshold is still to be confirmed).
   const w2gEvents = games
     .filter((row) => row.category === 'poker_mtt' && netCents(row) >= threshold * 100)
     .map((row) => ({ date: row.entry_date, type: 'Tournament', venue: venueOf(row), amount: netCents(row) / 100, threshold }));

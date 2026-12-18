@@ -121,7 +121,7 @@ import { potLimitRaise, parsePloQuery, ploProgressionRows, bombPotCall, PLO_PROG
 import { solveSpr, parseSprQuery, sprReferenceRows, SPR_METHOD_LINE } from '../poker/tools/spr-calculator.mjs';
 
 // calculator-audit E2
-import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
+import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_ILLUSTRATIVE_LINE, POKER_TAX_LOSS_RULE_LINE, POKER_TAX_MODEL_LINE, POKER_TAX_W2G_CONFIRM_LINE, POKER_TAX_W2G_RULE_LINE, estimatePokerTax, taxYearLabel } from '../poker/tools/poker-tax-calculator.mjs';
 import { PROMO_EV_MODEL_LINE, PROMO_EV_ODDS_LABEL, describePromoEv, formatOneIn, formatPromoMoney, promoEvBenchmarkRows, solvePromoEv } from '../poker/tools/promo-ev-calculator.mjs';
 
 // calculator-audit C1
@@ -4839,7 +4839,7 @@ export function renderAnnualStateOfPoker2026Markdown() {
     `- **Tournament Directory (Directory Data)**: ${TOURNAMENT_WEEK_EVENTS} Live Events At ${TOURNAMENT_WEEK_VENUES} Venues For ${TOURNAMENT_SNAPSHOT_WEEK_START} To ${TOURNAMENT_SNAPSHOT_WEEK_END}, Median Buy-In ${TOURNAMENT_WEEK_MEDIAN_BUY_IN}.`,
     '- **Bubble Factor (Computed)**: Calling An Even-Stack All-In With Bubble Factor B Needs B / (B + 1) Equity; B = 2.0 Needs 66.7%.',
     '- **River Bluffing (Computed)**: A Balanced 125% Pot River Bet Contains 35.7% Bluffs.',
-    '- **W-2G (Statute)**: Poker Tournament Winnings Net Of The Buy-In Are Reported On Form W-2G Once They Meet The Applicable Reporting Threshold; Confirm The 2026 Poker Figure In The Current IRS Form W-2G Instructions, Because A 2,000 Dollar Minimum Threshold Took Effect For 2026 Payments And It Is Not Settled Whether Poker Tournaments Stay At 5,000 Dollars. From Tax Year 2026 Only 90% Of Gambling Losses Are Deductible, And Never More Than Winnings.',
+    `- **W-2G (Statute)**: ${POKER_TAX_W2G_RULE_LINE} ${POKER_TAX_LOSS_RULE_LINE}`,
     '',
     `- **Canonical URL**: [${url}](${url})`,
     `- **Raw Markdown URL**: [${url}.md](${url}.md)`,

@@ -107,6 +107,49 @@ export const POKER_TAX_W2G_CONFIRM_LINE =
 export const POKER_TAX_LOSS_RULE_LINE =
   `From Tax Year ${FIG.taxYear} Only ${LOSS_SHARE_PCT} Of Gambling Losses Are Deductible, And Never More Than Winnings, So A Break-Even Year Still Leaves 10% Of The Losses As Taxable Income.`;
 
+/*
+ * SHARED WORDING FOR OTHER PAGES (2026-12-17, TX2). Every page, guide, digest
+ * and corpus entry that mentions the poker Form W-2G threshold or the loss
+ * rule takes its words from here, so no page can state an unsettled figure as
+ * settled or keep a superseded one. Pinned by
+ * __tests__/tax-figures-have-one-source.law.test.mjs.
+ */
+
+/** "$5,000" style, for prose that writes dollars with a sign. */
+export const formatTaxDollars = (n) => usd0(n);
+
+/** Short status for a table cell or metric: the poker threshold is not settled. */
+export const POKER_TAX_W2G_POKER_THRESHOLD_STATUS =
+  `Poker Tournament Form W-2G Threshold To Be Confirmed For ${FIG.taxYear}`;
+
+/** Inline phrase for "withholds X% on W-2G tournament payouts ___". */
+export const POKER_TAX_W2G_PAYOUT_PHRASE =
+  `Above The Federal Reporting Threshold (${FIG.taxYear} Poker Figure To Be Confirmed)`;
+
+/** Short tag for a compact label such as a corridor's withholding line. */
+export const POKER_TAX_W2G_SHORT_TAG = `(${FIG.taxYear} Poker Threshold To Be Confirmed)`;
+
+/** One sentence on the poker W-2G rule with no unsettled figure stated as settled. */
+export const POKER_TAX_W2G_RULE_LINE =
+  `Casinos Report A Poker Tournament Win Net Of The Buy-In On Form W-2G Once It Passes The Reporting Threshold. The ${FIG.taxYear} Poker Figure Is To Be Confirmed: A ${usd0(FIG.w2gGeneralMinimumThresholdDollars)} General Minimum Took Effect For ${FIG.taxYear} Payments, And It Is Not Settled Whether Poker Tournaments Stay At ${usd0(FIG.w2gTournamentNetThresholdDollars)}.`;
+
+/** The loss rule as a short table cell. */
+export const POKER_TAX_LOSS_RULE_SHORT =
+  `${LOSS_SHARE_PCT} Of Losses Deductible, Never More Than Winnings`;
+
+/**
+ * Worked example of the loss rule, computed rather than typed:
+ * deductible = min(wins, share x (losses + expenses)); taxable = wins - deductible.
+ */
+export function pokerTaxLossExample(wins, losses, expenses = 0, figures = POKER_TAX_ILLUSTRATIVE_FIGURES) {
+  const cap = wins * figures.lossDeductionCapShareOfWinnings;
+  const share = Math.round((losses + expenses) * figures.lossDeductibleShare * 100) / 100;
+  const deductible = Math.min(cap, share);
+  const taxable = Math.max(0, Math.round((wins - deductible) * 100) / 100);
+  const cashNet = wins - losses - expenses;
+  return { wins, losses, expenses, deductible, taxable, cashNet, sharePct: Math.round(figures.lossDeductibleShare * 100) };
+}
+
 export const POKER_TAX_MODEL_LINE =
   `Method: Extra Federal Income Tax The Poker Profit Adds On Top Of Your Other Income, Bracket By Bracket, Using Tax Year ${FIG.taxYear} Single Filer Brackets. Deductible Losses Are ${LOSS_SHARE_PCT} Of Losses, Never More Than Winnings. Leaves Out State Tax, The ${usd0(FIG.standardDeductionSingleDollars)} Single Filer Standard Deduction, Other Filing Statuses, Credits And The Social Security Wage Base.`;
 
