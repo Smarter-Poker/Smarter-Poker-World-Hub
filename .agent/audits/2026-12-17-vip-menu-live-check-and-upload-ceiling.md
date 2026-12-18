@@ -100,3 +100,25 @@ the wrong price or led nowhere would have been found by a player.
 The fixture does not exist yet. Dispatch the workflow once with
 `identity_setup` after the `menuOffer` field is live; until then a run reports
 `could-not-tell` ("carries no menuOffer"), which is correct and is not a pass.
+
+## 3. First live runs of the check (2026-12-18), and why each one failed
+
+The World Hub surface passed on the first run (state `intro`). The Poker Arena surface failed four times, each time
+on a first-time-account obstacle a real new player also meets, which the check had never been run against:
+
+1. **No menu on the lobby route.** `/hub/club-arena/` showed the brand-new fixture no global header. Fix: the check
+   opens Poker Arena's menu from `/hub/club-arena/help`, which always carries it (#4298).
+2. **Age gate.** Poker Arena's `AgeGate` (`role="alertdialog"`) covers every page until a date of birth is stated.
+   Fix: the mint step answers it through the fixture's own session with the player RPCs `fn_my_age_gate_status` and
+   `fn_set_my_birthday`, once (#4304).
+3. **One device per account.** Every CI browser had a new random `ca_device_id`, so `activeLogin.ts` asked "Is This
+   The Same Device?" every night. Fix: the fixture always uses one fixed device id and answers "This Is A New Device"
+   the first night only (#4305). The check also now names whatever covers a menu instead of a bare click timeout.
+4. **Welcome notice.** "Welcome To Poker Arena" (`ClubArenaWelcomeModal`) appears once per browser. Fix: the check
+   ticks "I Understand And Agree To These Terms" and presses "Enter Poker Arena", never writing the acceptance into
+   storage (#4306).
+
+Why it broke: the check was proven only against unit fakes and the signed-out site, never against a brand-new signed-in
+account, so every first-visit gate was unknown to it. Guard: each step is pinned in
+`__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`, and an unknown covering dialog is now reported by
+name, so the next one is fixed in one run instead of guessed.
