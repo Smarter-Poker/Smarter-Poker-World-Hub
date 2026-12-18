@@ -45,11 +45,13 @@ export function tomorrowInChicago(now = new Date()) {
 }
 
 /** The board's view of one game: every seat number taken, and the caller's own. */
+// hg_board's `mine` is the viewer's own reservation id on their seat and null
+// on every other seat; it is never a boolean.
 export function seatsOf(board, gameId) {
   const game = (board?.events || []).find((e) => e.id === gameId);
   if (!game) return null;
-  const seats = (game.tables || []).flatMap((t) => (t.seats || []).map((s) => ({ table: t.id, seat: s.seat, mine: s.mine === true })));
-  return { taken: seats.map((s) => s.seat), mine: seats.filter((s) => s.mine).map((s) => s.seat) };
+  const seats = (game.tables || []).flatMap((t) => (t.seats || []).map((s) => ({ table: t.id, seat: s.seat, mine: typeof s.mine === 'string' ? s.mine : null })));
+  return { taken: seats.map((s) => s.seat), mine: seats.filter((s) => s.mine).map((s) => s.seat), reservations: seats.map((s) => s.mine).filter(Boolean) };
 }
 
 async function call(session, method, route, body) {
@@ -123,6 +125,8 @@ export async function runHomeGamesLiveCheck({ sessions, createClient, anonKey, l
       const p = seatsOf(await board(playerDb), gameId);
       assert.ok(h && h.taken.includes(QA_SEAT), `host board does not show Seat ${QA_SEAT} taken`);
       assert.deepEqual(p?.mine, [QA_SEAT], `player board does not show Seat ${QA_SEAT} as theirs`);
+      assert.deepEqual(p.reservations, [reservationId], 'the player board carries another reservation');
+      assert.deepEqual(h.mine, [], 'the host board shows the player\'s seat as the host\'s own');
     });
     await step('the player\'s Seat Reserved alert arrives', async () => {
       for (let i = 0; i < 15; i += 1) {
