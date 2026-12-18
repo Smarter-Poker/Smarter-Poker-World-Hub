@@ -1,0 +1,282 @@
+/* ToolPageShell (#SMARTERDESIGN, docs/SMARTERDESIGN.md): the calculator page
+   layout. Ships only with pages that render the shell, so the site-wide _app
+   stylesheet budget (__tests__/site-wide-payload-budget.test.mjs) does not
+   pay for it. Every rule hangs off the shell root (.page); the class names
+   inside are the plain .sd-* names the pages write, so they are :global.
+   Rims are the approved nine-slice chrome: chrome-readout (panels, from
+   styles/smarterdesign.css), chrome-stat (metric tiles, hand grid) and
+   chrome-row (fields). The shared components' styles live in
+   styles/tools-smarterdesign.css because they also render outside the shell.
+   Law: __tests__/tool-pages-smarterdesign-shell.law.test.mjs */
+
+/* Page */
+.page {
+  min-height: 100vh;
+  background:
+    radial-gradient(90% 520px at 50% -120px, #12355c 0%, transparent 70%),
+    linear-gradient(180deg, #06111e 0%, #040b14 60%, #03080f 100%);
+  color: var(--sd-text);
+}
+.page.embed { min-height: 0; }
+.main {
+  box-sizing: border-box;
+  display: grid;
+  gap: 16px;
+  max-width: 1060px;
+  margin: 0 auto;
+  /* The bottom padding keeps the last action clear of a fixed footer. */
+  padding: 12px 12px calc(110px + env(safe-area-inset-bottom, 0px));
+  min-width: 0;
+}
+.main > * { min-width: 0; }
+.main.main > * { margin-top: 0; margin-bottom: 0; }
+.embed .main { padding: 12px; }
+@media (min-width: 700px) {
+  .main { gap: 22px; padding: 22px 22px calc(120px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Breadcrumb: its own row, above the image header. */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0 0 -8px;
+  color: var(--sd-silver);
+  font: 600 0.84rem/1.2 var(--font-inter, Inter), sans-serif;
+}
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--sd-ice);
+  font-weight: 700;
+  text-decoration: none;
+}
+.crumbs a:hover { text-decoration: underline; }
+.crumbs > span[aria-hidden] { color: #5d7790; }
+.crumbs > [aria-current] { color: var(--sd-silver); padding: 12px 0; }
+
+.header { margin: 0; }
+
+/* Help dialog body. */
+.help section + section { margin-top: 6px; border-top: 1px solid #344a62; }
+.help h3 {
+  margin: 12px 0 0;
+  color: var(--sd-white-ink);
+  font: 700 1.05rem/1.2 var(--sd-type, sans-serif);
+}
+.help strong { color: var(--sd-white-ink); }
+
+/* Intro panel with the page's own h1. */
+.intro { display: grid; gap: 10px; }
+.intro > * { margin: 0; }
+.page .h1 {
+  margin: 0;
+  color: var(--sd-white-ink);
+  font: 750 clamp(1.3rem, 3.4vw, 2rem)/1.14 var(--sd-type, sans-serif);
+  /* !important: a site-wide phone rule sets every h1 to 1.75rem !important
+     (src/index.css); the page h1 sits under the image header's own title and
+     must read as its headline, not shout over it. */
+  font-size: clamp(1.3rem, 3.4vw, 2rem) !important;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 0 #1c3049, 0 3px 6px #020914;
+}
+.page :global(.sd-tool-lead) { color: var(--sd-silver); font-size: 1rem; line-height: 1.6; }
+.page :global(.sd-tool-lead) strong { color: var(--sd-white-ink); }
+/* Section titles stay below the page h1 in weight. !important: the same
+   site-wide phone heading rule sets h2 sizes !important. */
+.page :global(.sd-section-title) {
+  font-size: clamp(1.08rem, 2.3vw, 1.4rem) !important;
+  line-height: 1.2 !important;
+}
+
+/* Panels and layout */
+.page :global(.sd-tool-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.page :global(.sd-tool-panel) { display: grid; gap: 14px; align-content: start; }
+.page :global(.sd-tool-panel) > * { margin: 0; }
+.page :global(.sd-tool-panel-head) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
+.page :global(.sd-tool-panel-head) > :global(.sd-button) { display: inline-flex; align-items: center; justify-content: center; padding-inline: 16px; }
+@media (max-width: 520px) { .page :global(.sd-tool-panel-head) > :global(.sd-button) { flex: 1 1 100%; } }
+.page :global(.sd-tool-note) { color: var(--sd-silver-dim); font-size: 0.8rem; line-height: 1.55; }
+.page :global(.sd-tool-readout) { color: var(--sd-silver); font-size: 0.9rem; line-height: 1.6; overflow-wrap: anywhere; }
+.page :global(.sd-tool-readout) strong { color: var(--sd-white-ink); }
+.page :global(.sd-tool-notice) { color: var(--sd-silver); font-size: 0.86rem; line-height: 1.55; }
+.page :global(.sd-tool-notice) strong { color: var(--sd-white-ink); }
+
+/* Fields */
+.page :global(.sd-tool-fields) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  /* A label that wraps to two lines never drops its input below the row. */
+  align-items: end;
+  gap: 12px 14px;
+}
+.page :global(.sd-field) { display: grid; gap: 6px; min-width: 0; }
+.page :global(.sd-field-label) { color: var(--sd-silver); font: 650 0.86rem/1.3 var(--font-inter, Inter), sans-serif; }
+.page :global(.sd-input),
+.page :global(.sd-select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  border-radius: 0;
+  background: linear-gradient(180deg, #02070d, #071423 70%, #0a1a2b);
+  box-shadow: inset 0 2px 6px #000a;
+  color: var(--sd-white-ink);
+  font: 700 1rem/1.2 var(--font-inter, Inter), sans-serif;
+  font-variant-numeric: tabular-nums;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.page :global(.sd-select) {
+  padding-right: 38px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2386daff' stroke-width='2.2'/%3E%3C/svg%3E") no-repeat right 13px center / 14px 9px,
+    linear-gradient(180deg, #02070d, #071423 70%, #0a1a2b);
+}
+.page :global(.sd-select) option { background: #0a1829; color: var(--sd-white-ink); }
+.page :global(.sd-input):focus-visible,
+.page :global(.sd-select):focus-visible { outline: 2px solid #9ee3ff; outline-offset: 2px; }
+.page :global(.sd-input):disabled { color: var(--sd-silver-dim); background: #0b1520; cursor: not-allowed; }
+
+/* Metric tiles (their text classes are global: the share panel uses them too). */
+.page :global(.sd-tool-metrics) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+.page :global(.sd-tool-metrics-compact) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.page :global(.sd-tool-metrics) > :global(.sd-metric) { display: grid; gap: 3px; align-content: start; }
+/* A status read as words, not a figure: sentence-length, so smaller. */
+.page :global(.sd-metric-status) { font-size: clamp(1.05rem, 2.4vw, 1.25rem); line-height: 1.25; }
+
+/* Tables: inside their panel's steel rim, so the container is frameless. */
+.page :global(.sd-tool-table-frame) {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: auto;
+  border-top: 1px solid #2f4862;
+  border-bottom: 1px solid #2f4862;
+}
+.page :global(.sd-tool-table) {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--sd-silver);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.page :global(.sd-tool-table) caption {
+  padding: 10px 12px;
+  color: var(--sd-silver-dim);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+.page :global(.sd-tool-table) th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #3a5672;
+  background: linear-gradient(180deg, #13304f, #0b1f35);
+  color: var(--sd-ice);
+  font: 700 0.84rem/1.25 var(--sd-type, sans-serif);
+  text-align: left;
+  vertical-align: bottom;
+}
+.page :global(.sd-tool-table) td { padding: 9px 12px; border-bottom: 1px solid #1d3249; vertical-align: top; }
+.page :global(.sd-tool-table) tbody tr:nth-child(even) td { background: #0a182866; }
+.page :global(.sd-tool-table) tbody tr:last-child td { border-bottom: 0; }
+.page :global(.sd-tool-table) :global(.sd-cell-head) { color: var(--sd-white-ink); font-weight: 750; }
+.page :global(.sd-tool-table) :global(.sd-cell-value) { color: var(--sd-white-ink); font-weight: 700; }
+.page :global(.sd-tool-table) :global(.sd-cell-emphasis) { color: var(--sd-ice-strong); font-weight: 750; }
+/* Phones: each row becomes a labelled card, heading beside its value. */
+@media (max-width: 640px) {
+  .page :global(.sd-stack) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .page :global(.sd-stack),
+  .page :global(.sd-stack) tbody,
+  .page :global(.sd-stack) tr,
+  .page :global(.sd-stack) td { display: block; }
+  .page :global(.sd-stack) caption { display: block; padding: 10px 12px 4px; }
+  .page :global(.sd-stack) tr { padding: 6px 0; border-bottom: 1px solid #2a4560; }
+  .page :global(.sd-stack) tbody tr:nth-child(even) td { background: none; }
+  .page :global(.sd-stack) tr:last-child { border-bottom: 0; }
+  .page :global(.sd-stack) td {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 12px;
+    border: 0;
+    text-align: right;
+  }
+  .page :global(.sd-stack) td::before {
+    content: attr(data-label);
+    color: var(--sd-silver-dim);
+    font-weight: 600;
+    text-align: left;
+  }
+  .page :global(.sd-stack) td:global(.sd-cell-head) { display: block; padding-top: 8px; text-align: left; font-size: 1rem; }
+  .page :global(.sd-stack) td:global(.sd-cell-head)::before { content: none; }
+  /* Text-only tables: the value goes under its label, full width. */
+  .page :global(.sd-stack-text) td { grid-template-columns: 1fr; gap: 2px; text-align: left; }
+}
+
+/* 13x13 hand grid */
+.page :global(.sd-hand-grid-frame) {
+  box-sizing: border-box;
+  /* Square cells: past about 700px wide the chart would outgrow the screen. */
+  width: 100%;
+  max-width: 700px;
+  justify-self: center;
+  padding: 6px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: #030a12;
+}
+.page :global(.sd-hand-grid) { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+.page :global(.sd-hand-cell) {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  padding: 1px;
+  border: 1px solid #1a2d42;
+  background: linear-gradient(180deg, #0b1828, #060f1a);
+  color: #8199b0;
+  text-align: center;
+}
+.page :global(.sd-hand-cell.is-active) {
+  border-color: #5aa8ff;
+  background: linear-gradient(180deg, #1981ec, #0c55c0 40%, #07377e);
+  box-shadow: inset 0 1px 0 #9fd2ff88;
+  color: #fff;
+}
+.page :global(.sd-hand-label) { font: 800 clamp(0.58rem, 2.6vw, 0.8rem)/1 var(--sd-type, sans-serif); letter-spacing: -0.02em; }
+.page :global(.sd-hand-action) { font: 600 0.62rem/1.1 var(--font-inter, Inter), sans-serif; color: inherit; opacity: 0.85; }
+@media (max-width: 640px) {
+  /* The action word moves to screen readers; the cobalt fill plus the legend
+     carry it visually, and the label stays readable at 13 columns. */
+  .page :global(.sd-hand-action) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .page :global(.sd-hand-grid) { gap: 1px; }
+}
+.page :global(.sd-hand-legend) { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--sd-silver); font-size: 0.82rem; }
+.page :global(.sd-hand-legend) > span { display: inline-flex; align-items: center; gap: 6px; }
+.page :global(.sd-hand-legend) i { display: inline-block; width: 14px; height: 14px; border: 1px solid #1a2d42; background: #0b1828; }
+.page :global(.sd-hand-legend) i:global(.is-active) { border-color: #5aa8ff; background: #1268d6; }
+
+/* Related links */
+.page :global(.sd-tool-related) { display: grid; gap: 12px; }
+.page :global(.sd-tool-related) > * { margin: 0; }
+.page :global(.sd-tool-links) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.page :global(.sd-tool-links) > :global(.sd-button) { display: flex; align-items: center; justify-content: center; font-size: 0.95rem; }
+
+@media print {
+  .page { background: #fff; color: #000; }
+}

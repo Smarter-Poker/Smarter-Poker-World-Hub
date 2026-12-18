@@ -1138,6 +1138,7 @@ import './calculator-audit-E2.law.test.mjs';
 import './calculator-audit-F1.law.test.mjs';
 import './calculator-audit-F2.law.test.mjs';
 import './tool-pages-state-their-method.law.test.mjs';
+import './tool-pages-smarterdesign-shell.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';

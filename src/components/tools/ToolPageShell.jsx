@@ -1,0 +1,99 @@
+/**
+ * ToolPageShell: the #SMARTERDESIGN frame every /tools/<slug> calculator page
+ * renders inside (docs/SMARTERDESIGN.md, "Image headers").
+ *
+ *   breadcrumb row      above the header, never inside it
+ *   image header        Cashier composition through BankrollImageHeader: the
+ *                       tool's chrome seal, its live title, its scene and the
+ *                       one painted chrome "?" in the upper-right corner
+ *   intro panel         the page's own h1 (its SEO heading, unchanged) and the
+ *                       intro text it already had
+ *   body                the calculator, inside the .smarterdesign scope
+ *
+ * The "?" opens the page's help: the direct answer the page already states,
+ * how the numbers are calculated (the same entry CitationBacklinkBox shows,
+ * from src/content/tools/toolMethods.mjs) and the page's FAQs. The dialog is
+ * the native <dialog> BankrollHelp renders, so it is keyboard reachable, traps
+ * focus while open, closes on Escape and returns focus to the "?".
+ *
+ * Header art comes from src/content/tools/toolHeaderArt.mjs, one entry per
+ * slug. Presentation only: the shell computes nothing and owns no URL keys,
+ * SEO metadata or structured data; the page keeps all of those.
+ *
+ * Embedded pages (?embed=true) render only the body and the h1: no breadcrumb
+ * and no image header, so an iframe on another site stays compact.
+ *
+ * Styles: ./ToolPageShell.module.css (layout, shipped only with tool pages)
+ * and styles/tools-smarterdesign.css (the shared components, global).
+ * Law: __tests__/tool-pages-smarterdesign-shell.law.test.mjs
+ */
+import Link from 'next/link';
+import BankrollImageHeader from '../bankroll/BankrollImageHeader';
+import { toolHeaderArtFor } from '../../content/tools/toolHeaderArt.mjs';
+import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
+import styles from './ToolPageShell.module.css';
+
+export default function ToolPageShell({
+  slug,
+  heading,
+  crumb,
+  title,
+  helpAnswer,
+  faqs = [],
+  intro,
+  embed = false,
+  children,
+}) {
+  const art = toolHeaderArtFor(slug);
+  const method = toolMethodFor(`/tools/${slug}`);
+  const headerTitle = title || art?.shortTitle || crumb;
+  return (
+    <div className={'smarterdesign sd-tool-page ' + styles.page + (embed ? ' ' + styles.embed : '')} data-tool-shell={slug}>
+      <main className={'sd-tool-main ' + styles.main}>
+        {!embed && (
+          <nav aria-label="Breadcrumb" className={styles.crumbs}>
+            <Link href="/">Smarter.Poker</Link>
+            <span aria-hidden="true">/</span>
+            <Link href="/tools">Poker Tools</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{crumb}</span>
+          </nav>
+        )}
+        {!embed && art && (
+          <BankrollImageHeader
+            art={art.art}
+            title={headerTitle}
+            heading="p"
+            parent="Poker Tools"
+            section={`tool-${slug}`}
+            faqs={faqs}
+            className={styles.header}
+            helpContent={(
+              <div className={styles.help}>
+                {helpAnswer && (
+                  <section aria-label="Direct Answer">
+                    {/* A page's answer element already opens with its own
+                        "Direct Answer:" label; a plain string gets a heading. */}
+                    {typeof helpAnswer === 'string' ? <><h3>Direct Answer</h3><p>{helpAnswer}</p></> : helpAnswer}
+                  </section>
+                )}
+                {method && (
+                  <section aria-label="How This Is Calculated">
+                    <h3>How This Is Calculated</h3>
+                    <p>{method.method}</p>
+                    <p><strong>Not Modelled: </strong>{method.notModelled}</p>
+                  </section>
+                )}
+              </div>
+            )}
+          />
+        )}
+        <section className={'sd-panel ' + styles.intro} aria-labelledby={`${slug}-title`}>
+          <h1 id={`${slug}-title`} className={'sd-tool-h1 ' + styles.h1}>{heading}</h1>
+          {intro}
+        </section>
+        {children}
+      </main>
+    </div>
+  );
+}

@@ -749,6 +749,19 @@
   max-width: 100%;
 }
 
+/* Phones: the three plates stack full width, so none is a stub beside a
+   wide neighbour (#SMARTERDESIGN, tools pilot 2026-12-17). */
+@media (max-width: 520px) {
+  .calcSaveActions {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calcSaveActions > * {
+    width: 100%;
+  }
+}
+
 /* ── Post-Signup Unlock Continuity & Activation Banner ──────────────── */
 .unlockedBanner {
   position: fixed;
