@@ -296,8 +296,9 @@
 /* Layout only for src/components/seo/HubPageSummary.js. Rims, grounds and inks
    come from the kit classes it names (.sd-panel, .sd-section-title,
    .sd-metric); every colour here is a kit token. Two-class selectors outrank
-   a single-class page rule. Global on purpose: as a CSS module shared by 115
-   pages it took the Vercel build out of memory (2026-12-18, two builds).
+   a single-class page rule. Global on purpose: with this as a CSS module
+   shared by 115 pages, two of three Vercel builds ran out of memory
+   (2026-12-18; cause not isolated, so that variable was removed).
    Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs */
 .sd-hub-summary {
   box-sizing: border-box;

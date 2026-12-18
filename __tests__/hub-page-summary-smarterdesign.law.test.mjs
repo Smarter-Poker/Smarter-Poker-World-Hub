@@ -15,9 +15,11 @@
  *   - a page passing its own dress into the component;
  *   - a stylesheet outside the two reasoned ones restyling the block;
  *   - a CSS import in the component. The first release shipped the layout as
- *     a CSS module; shared by 115 pages' chunks it took the Vercel production
- *     build (8 GB) out of memory twice, so main could not deploy. The layout
- *     is a section of the global styles/tools-smarterdesign.css instead.
+ *     a CSS module, one more stylesheet module in the chunk graph of 115
+ *     pages. Two of the three production builds that contained it ran out of
+ *     memory on Vercel's 8 GB machine. The cause was not isolated (that build
+ *     runs at its limit), so the one variable the release added was removed:
+ *     the layout is a section of the global styles/tools-smarterdesign.css.
  * Record: docs/changelog/2026-12-18-hub-summary-on-smarterdesign.md
  */
 import test from 'node:test';
@@ -82,9 +84,9 @@ test('the component has one dress: no inline styles, no page-key list, no second
   assert.match(render, /data-hub-summary=\{page\}/, 'the render sweep finds the block by data-hub-summary');
 });
 
-test('the component imports no stylesheet: its layout is global, so the production build stays inside its memory', () => {
+test('the component imports no stylesheet: its layout is one section of the global sheet', () => {
   assert.doesNotMatch(src, /^import\s+[^;]*\.css['"];?$/m,
-    'HubPageSummary must not import CSS. A CSS module here is copied into the chunk graph of all 115 pages; on 2026-12-18 that took the Vercel build out of memory twice. Put layout in the HubPageSummary section of styles/tools-smarterdesign.css');
+    'HubPageSummary must not import CSS. A CSS module here enters the chunk graph of all 115 pages; on 2026-12-18 two of three production builds that had one ran out of memory. Put layout in the HubPageSummary section of styles/tools-smarterdesign.css');
   assert.ok(sectionStart > 0 && sectionEnd > sectionStart, `${SHEET} lost its HubPageSummary section markers`);
   for (const hook of ['sd-hub-summary', 'sd-hub-summary__head', 'sd-hub-summary__title', 'sd-hub-summary__lead', 'sd-hub-summary__list', 'sd-hub-summary__tile', 'sd-hub-summary__link', 'sd-hub-summary__text', 'sd-hub-summary__terms', 'sd-hub-summary__legal']) {
     assert.match(render, new RegExp(`\\b${hook}\\b`), `the render lost its ${hook} class`);

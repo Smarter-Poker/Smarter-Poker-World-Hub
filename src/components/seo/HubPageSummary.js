@@ -1636,8 +1636,8 @@ const PATH_ALIAS_MAP = new Map(PATH_ALIAS_ENTRIES);
 // from styles/smarterdesign.css (the scope, the steel-rim panel, the section
 // title and the chrome-stat tile), and the layout in the HubPageSummary
 // section of styles/tools-smarterdesign.css. That layout is a global sheet on
-// purpose: as a CSS module imported here it reached 115 pages' chunks and the
-// Vercel build ran out of memory twice (2026-12-18). Do not import CSS here.
+// purpose: with a CSS module imported here (115 pages' chunks), two of three
+// Vercel builds ran out of memory on 2026-12-18. Do not import CSS here.
 // Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs
 export const HUB_SUMMARY_KIT_CLASSES = Object.freeze({
   scope: 'smarterdesign',
