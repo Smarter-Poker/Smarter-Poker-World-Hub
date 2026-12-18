@@ -7,7 +7,7 @@
 // (ONBOARDING_REQUIRED, Club Arena #13644). The live check found it on its
 // first run. These rules keep it safe to run after every deployment.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
   HOME_GAMES_QA_FIXTURES, assertHomeGamesQaUser, assertHomeGamesQaProfile, HOME_GAMES_QA_FORBIDDEN_ACCOUNT_IDS,
@@ -56,8 +56,8 @@ test('the workflow keeps the service credential out of the live step and sets up
 });
 
 test('helpers read the board and pick a future date', () => {
-  const board = { events: [{ id: 'g', tables: [{ id: 't', seats: [{ seat: 5, mine: true }, { seat: 2 }] }] }] };
-  assert.deepEqual(seatsOf(board, 'g'), { taken: [5, 2], mine: [5] });
+  const board = { events: [{ id: 'g', tables: [{ id: 't', seats: [{ seat: 5, mine: 'r-1' }, { seat: 2, mine: null }] }] }] };
+  assert.deepEqual(seatsOf(board, 'g'), { taken: [5, 2], mine: [5], reservations: ['r-1'] });
   assert.equal(seatsOf(board, 'other'), null);
   assert.equal(tomorrowInChicago(new Date('2026-12-18T05:30:00Z')), '2026-12-18');
   assert.equal(tomorrowInChicago(new Date('2026-12-18T07:30:00Z')), '2026-12-19');
@@ -85,7 +85,7 @@ function harness({ claimStatus = 201, alert = true } = {}) {
     },
     rpc: async () => {
       const who = opts.global.headers.Authorization;
-      const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') }] : [];
+      const seats = mine ? [{ seat: QA_SEAT, mine: who.endsWith('player') ? 'r-1' : null }] : [];
       return { data: { events: [{ id: 'game-1', tables: [{ id: 'table-1', seats }] }] }, error: null };
     },
   });
@@ -118,4 +118,14 @@ test('a Seat Reserved alert that never arrives fails the check and still cancels
   assert.equal(report.ok, false);
   assert.match(report.failure, /no Seat Reserved alert/);
   assert.equal(report.cancelled, true);
+});
+
+// REGRESSION (2026-12-18): the first full run on production claimed Seat 5 and
+// then failed itself, because it read `mine === true` while hg_board returns the
+// reservation id. The fake had been written with a boolean.
+test('the fake board has the shape the installed hg_board returns', () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const bodies = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => readFileSync(new URL(f, dir), 'utf8')).filter((sql) => /FUNCTION public\.hg_board\(/.test(sql));
+  assert.ok(bodies.length > 0, 'hg_board was found');
+  assert.match(bodies.at(-1), /'mine',\s*CASE WHEN r\.user_id=viewer[^\n]*THEN r\.id END/);
 });
