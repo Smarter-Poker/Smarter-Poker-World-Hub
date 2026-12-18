@@ -1,0 +1,28 @@
+/**
+ * Home Games card of the daily digest (2026-12-17), from
+ * public.hg_daily_summary(p_day) for the digest's Central day.
+ *
+ * It is a card, not a Needs Your Attention item. Home Games operational
+ * problems (seat claim failures, a push outage, a stuck game) already go to
+ * the internal alert fleet through operational_alert_events, and the owner's
+ * standing rule is that only real money-integrity problems need his
+ * attention. Failed alerts and open reports are shown in red here so the
+ * figure is visible without raising a second alert for the same fact.
+ */
+const int = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)).toLocaleString('en-US') : 'Unavailable');
+
+export function homeGamesRows(digest) {
+  const h = digest && digest.home_games;
+  if (!h) return [];
+  if (h.error) return [['Home Games Report', 'Unavailable', `hg_daily_summary could not be read: ${String(h.error).slice(0, 160)}`, true]];
+  const n = (key) => Number(h[key]) || 0;
+  return [
+    ['New Groups', int(h.newGroups), '', false],
+    ['Games Run', int(h.gamesRun), 'Games scheduled that day that started or finished', false],
+    ['Seats Filled', int(h.seatsFilled), 'Reserved or seated seats at those games', false],
+    ['Alerts Sent', int(h.alertsCreated), `${int(h.emailsSent)} by fallback email; ${int(h.cappedPushes)} kept in the bell by the daily cap`, false],
+    ['Failed Alerts', int(h.failedAlerts), 'Push jobs and fallback emails that failed', n('failedAlerts') > 0],
+    ['Support Reports', `${int(h.openSupport)} Open`, `${int(h.newSupport)} new that day`, n('openSupport') > 0],
+    ['Operational Alerts', `${int(h.openOpsAlerts)} Open`, 'Home Games checks recorded for the internal alert team', n('openOpsAlerts') > 0],
+  ];
+}

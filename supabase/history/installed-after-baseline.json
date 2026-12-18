@@ -1725,6 +1725,102 @@
       "installedName": "home_game_alert_categories"
     },
     {
+      "path": "supabase/migrations/20261217161320_home_game_group_timezone_source.sql",
+      "sha256": "c40dfb85e06055f3b0f9f337be661ca254e94d6fc18e9bdb79769f97d8f5c109",
+      "installedVersion": "20261217161320",
+      "installedName": "home_game_group_timezone_source"
+    },
+    {
+      "path": "supabase/migrations/20261217171640_home_game_trust_safety_schema.sql",
+      "sha256": "1b7c96aa920da5276974d24be39321d3009bc5ecd3c6071cd2dd90c1e00cc662",
+      "installedVersion": "20261217171640",
+      "installedName": "home_game_trust_safety_schema"
+    },
+    {
+      "path": "supabase/migrations/20261217183046_home_game_trust_safety.sql",
+      "sha256": "6c4822362c90aada5aa968cb22447235c41fb48abf40b9209728e67e2d306de2",
+      "installedVersion": "20261217183046",
+      "installedName": "home_game_trust_safety"
+    },
+    {
+      "path": "supabase/migrations/20261217183114_home_game_trust_safety_triggers.sql",
+      "sha256": "e28e5a9329aa4a646a3c5482b5f8bdf44bb41a7f30e1c803bbe0dc4a6231ec1f",
+      "installedVersion": "20261217183114",
+      "installedName": "home_game_trust_safety_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261217183142_home_game_alert_fatigue_and_email.sql",
+      "sha256": "21a7fb9bae988efd2c50bd88b4c92ad7903f83a4b12c1658b212790336caf26b",
+      "installedVersion": "20261217183142",
+      "installedName": "home_game_alert_fatigue_and_email"
+    },
+    {
+      "path": "supabase/migrations/20261217183212_home_game_operations_signals_schema.sql",
+      "sha256": "b58b33455fb147ea1a4dc801a197cc7bcfe5084a020305258fa19867ff524454",
+      "installedVersion": "20261217183212",
+      "installedName": "home_game_operations_signals_schema"
+    },
+    {
+      "path": "supabase/migrations/20261217183242_home_game_operations_signals.sql",
+      "sha256": "8c02c11208bf1b8f06a3debf23ca5acac977925eae3273552536760290af62a0",
+      "installedVersion": "20261217183242",
+      "installedName": "home_game_operations_signals"
+    },
+    {
+      "path": "supabase/migrations/20261217183311_home_game_operations_signals_trigger.sql",
+      "sha256": "44eb5c5f6fcee9f886e3abb3c5684e9b9f780ce8ec569c3cd5d7b7a1fc3f5b45",
+      "installedVersion": "20261217183311",
+      "installedName": "home_game_operations_signals_trigger"
+    },
+    {
+      "path": "supabase/migrations/20261217183340_home_game_one_board_signal.sql",
+      "sha256": "68788193fef4172a93a28f2b121bcf5889a6d658e59e69ed6a0c3bf88e16e8a6",
+      "installedVersion": "20261217183340",
+      "installedName": "home_game_one_board_signal"
+    },
+    {
+      "path": "supabase/migrations/20261217183409_home_game_claim_retry_is_idempotent.sql",
+      "sha256": "2c232ff14685815908583bd86db609b0dfc1b4a40639f4fd41898c359cf525ff",
+      "installedVersion": "20261217183409",
+      "installedName": "home_game_claim_retry_is_idempotent"
+    },
+    {
+      "path": "supabase/migrations/20261217183437_home_game_my_invitations.sql",
+      "sha256": "cd68044451bf9e0d7f271932ed253ab0ac8a531fe81c9ad33cfaba4b0f689443",
+      "installedVersion": "20261217183437",
+      "installedName": "home_game_my_invitations"
+    },
+    {
+      "path": "supabase/migrations/20261217183505_home_game_stale_move_is_refused.sql",
+      "sha256": "3601340d1e92ec751d807555ae032dd078f94cf4dca1eb75f0e66e628cb68301",
+      "installedVersion": "20261217183505",
+      "installedName": "home_game_stale_move_is_refused"
+    },
+    {
+      "path": "supabase/migrations/20261217183533_home_game_recap_card.sql",
+      "sha256": "22dfad23ad398e852f042d1b985f0e12b9a8887b82ec069eed03c32c085296da",
+      "installedVersion": "20261217183533",
+      "installedName": "home_game_recap_card"
+    },
+    {
+      "path": "supabase/migrations/20261217183602_home_game_setup_drafts_schema.sql",
+      "sha256": "766bfa94cdd804550604409ac6773e97b06bc4a0abcfb100b24f3b7a8d349a0e",
+      "installedVersion": "20261217183602",
+      "installedName": "home_game_setup_drafts_schema"
+    },
+    {
+      "path": "supabase/migrations/20261217183631_home_game_setup_drafts.sql",
+      "sha256": "b6341d2e002c14fa22a494cc6be55c7a27b3da94b6880e896e84e3ca1c991032",
+      "installedVersion": "20261217183631",
+      "installedName": "home_game_setup_drafts"
+    },
+    {
+      "path": "supabase/migrations/20261217183659_home_game_delivery_report_emails.sql",
+      "sha256": "5915e6922803443e8d6cf2b3fb1bc4abb6cab4c6d1f810c93c88d3793d84ea4e",
+      "installedVersion": "20261217183659",
+      "installedName": "home_game_delivery_report_emails"
+    },
+    {
       "path": "supabase/migrations/20261217160642_trivia_pvp_horses_are_rated_players.sql",
       "sha256": "01ea202daa4c37cd953d97f6623483211b144ffdd89b5cc5f045e211dff5fac4",
       "installedVersion": "20261217160642",

@@ -176,9 +176,14 @@ test('the desk uses the module for its phase, outlook, seats and percentages', (
   assert.ok(!desk.includes('Unconfirmed Seats'));
   assert.ok(!desk.includes('c.max-c.yes'), 'seat math lives in the module');
   assert.ok(!desk.includes('NaN'));
-  assert.ok(desk.includes('percent(m.cancelled,Number(m.completed)+Number(m.cancelled))'));
-  assert.ok(desk.includes('percent(r.returning,r.members)'));
-  assert.ok(desk.includes("cancelRate!=null&&") && desk.includes("returnRate!=null&&"), 'no figure is shown without a denominator');
+  // Since 2026-12-17 the Game Health lines are built in gameHealth.mjs, which
+  // prints a percentage only through percent() (null without a denominator).
+  const health = read('src/lib/home-games/gameHealth.mjs');
+  assert.ok(desk.includes('gameHealthSections({metrics:m,recent:r'));
+  assert.ok(health.includes("import { percent } from './gamePhase.mjs'"));
+  assert.ok(health.includes('pct(m.cancelled, Number(m.completed) + Number(m.cancelled))'));
+  assert.ok(health.includes('pct(r.returning, r.members)'));
+  assert.ok(health.includes("return p == null ? '' :"), 'no figure is shown without a denominator');
   assert.ok(desk.includes('rows.filter(t=>t.games>=3).length>=2'), 'plain-language insights keep their minimum data rule');
 });
 

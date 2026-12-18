@@ -72,22 +72,30 @@ async function handler(req, res) {
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
     if (req.query.home === '1') {
       if (closing) {
-        const id=req.body?.resolve;
+        // body.resolve closes a member help case (hg_help); body.resolveReport
+        // closes a listing or host report (hg_reports).
+        const report=typeof req.body?.resolveReport==='string';
+        const id=report?req.body.resolveReport:req.body?.resolve;
         if (typeof actor!=='string' || typeof id!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return res.status(400).json({success:false});
-        const result=await adm.rpc('hg_close_help',{p_id:id,p_admin:actor});
+        const result=await adm.rpc(report?'hg_close_report':'hg_close_help',{p_id:id,p_admin:actor});
         if (result.error) throw result.error;
         if (!result.data) return res.status(409).json({success:false});
       }
       const result = await adm.rpc('hg_desk_ops');
       if (result.error) throw result.error;
       const quality=await adm.rpc('hg_read_quality');
+      // Listing and host reports (keys: listingReports, listingReportsOpen,
+      // listingReportTopics). hg_plan_ops already returns 'reports'.
+      const reports=await adm.rpc('hg_report_ops');
+      // Player Journey over the requested window (?days=, 1 to 365). Counts only.
+      const journey=await adm.rpc('hg_journey_ops',{p_days:days});
       let timer;
       const streams=await Promise.race([
         streamMetrics().catch(()=>null),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
       ]).finally(()=>clearTimeout(timer));
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...streams} });
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

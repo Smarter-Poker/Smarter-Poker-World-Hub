@@ -169,9 +169,48 @@ test('the nightly proof is allowlisted, plain, outside every closed window and n
   assert.match(wf, /if: github\.event_name == 'workflow_dispatch' && inputs\.identity_setup/, 'setup and funding are manual only');
   assert.match(wf, /label trivia-pvp-nightly/);
   assert.match(wf, /gh issue close/);
-  assert.match(wf, /permissions:\n  contents: read\n  issues: write/);
+  assert.match(wf, /permissions:\n  contents: read\n  issues: write\n  actions: read\n/, 'actions: read only to find the last leave-early record');
   const releaseCommands = new RegExp([['vercel', 'deploy'], ['deploy', 'hook'], ['gh workflow', 'run'], ['gh pr', 'merge']].map((p) => p.join('[ -]')).join('|'), 'i');
   assert.doesNotMatch(wf, releaseCommands, 'it never deploys, retries or releases');
   assert.match(read('CLAUDE.md'), /`trivia-pvp-nightly-live-check\.yml`/, 'on the CLAUDE.md 11.4 schedule allowlist');
   assert.match(read('.github/workflows/build-safety-gate.yml'), /ALLOWLIST="[^"]*\btrivia-pvp-nightly-live-check\b/, 'on the CHECK 6c allowlist');
+});
+
+test('the same nightly run proves the leave-early path, and the next night proves its settlement', () => {
+  const wf = read('.github/workflows/trivia-pvp-nightly-live-check.yml');
+  const proof = read('scripts/qualification/triviaLive.mjs');
+  // No second schedule: one cron, one proof step carrying both cases.
+  assert.equal([...wf.matchAll(/- cron:/g)].length, 1);
+  assert.equal([...wf.matchAll(/run: node scripts\/qualification\/triviaLive\.mjs/g)].length, 1);
+  assert.match(wf, /TRIVIA_PVP_LEAVE_EARLY: '1'/);
+  assert.match(wf, /TRIVIA_PVP_PRIOR_LEAVE_FILE: \$\{\{ runner\.temp \}\}\/trivia-pvp-prior-leave\.json/);
+  // The prior record comes from the previous run's own artifact, found before the session is minted.
+  const find = wf.indexOf('name: Find the last leave-early match to verify');
+  assert.ok(find > 0 && find < wf.indexOf('mint-session'), 'found before the session exists');
+  const findStep = wf.slice(find, wf.indexOf('- name:', find + 10));
+  assert.match(findStep, /gh run download "\$id" --name "trivia-pvp-nightly-\$id"/);
+  assert.doesNotMatch(findStep, /SUPABASE|secrets\./, 'the lookup holds no database credential');
+  for (const name of ['leave-early-unsettled', 'leave-early-defect', 'leave-early-unknown']) {
+    assert.ok(wf.includes(name), `the issue explains ${name}`);
+    assert.ok(proof.includes(name), `the proof names ${name}`);
+  }
+  // Last night's leaver is checked BEFORE any page opens: the PvP page resumes, and would settle, an open match.
+  assert.ok(proof.indexOf('if (leaveEarly) await verifyPriorLeave();') < proof.indexOf('chromium.launch()'));
+  assert.ok(proof.indexOf('if (leaveEarly) await playLeaveEarly(context, crashes);') > proof.indexOf('else await playPvp(page, crashes);'),
+    'the existing full match is played first and unchanged');
+  // Server reads only, as the fixture's own bearer session.
+  assert.match(proof, /Authorization: `Bearer \$\{session\.access_token\}`/);
+  assert.match(proof, /serverRead\('\/api\/trivia\/pvp\/resume'\)/);
+  assert.match(proof, /\/api\/trivia\/pvp\/history\?limit=20/);
+  // Minimal stake, a few committed answers, and the outcomes that matter.
+  assert.match(proof, /const LEAVE_EARLY_ANSWERS = 3;/);
+  assert.match(proof, /assert\.match\(await entry\.first\(\)\.innerText\(\), \/\^Join For 10\$\/i\)/);
+  assert.match(proof, /assert\.notEqual\(item\.outcome, 'win'/, 'never a win for the player who left');
+  assert.match(proof, /assert\.equal\(item\.myAnswerCount, prior\.answered/, 'settled on the committed answers');
+  assert.match(proof, /settled >= deadline - 1000/, 'never settled before its deadline');
+  assert.match(proof, /const LEAVE_EARLY_SETTLE_WITHIN_MINUTES = 75;/, 'within one hourly sweep of its deadline');
+  assert.match(proof, /assert\.equal\(dto\.match\.status, 'active'/, 'open with its stake held right after leaving');
+  // The footer workflow's manual proof never runs the leave-early case.
+  const footer = read('.github/workflows/global-footer-e2e.yml');
+  assert.doesNotMatch(footer, /TRIVIA_PVP_LEAVE_EARLY/);
 });

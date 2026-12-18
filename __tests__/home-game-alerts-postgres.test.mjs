@@ -463,5 +463,128 @@ test('Home Game automatic alerts, consent, audiences, replay and delivery report
     assert.ok(addon(owner,'insights',arg).people.some(p=>p.acknowledged));
     query(`UPDATE commander_home_members SET status='declined' WHERE user_id='${pending}'`);
     assert.equal(query("SELECT count(*) FROM hg_match_choices"),'0');
+
+    // ---- 20261217183142: fatigue cap, one summary, urgent email fallback ----
+    query(`ALTER TABLE notifications ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+      ALTER TABLE push_outbox ADD COLUMN failure_reason text;
+      ALTER TABLE push_subscriptions ADD COLUMN failure_count int NOT NULL DEFAULT 0, ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE email_destinations(user_id uuid PRIMARY KEY, email text);
+      CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(p_user uuid,p_club uuid,p_kind text) RETURNS text
+        LANGUAGE sql STABLE AS $$SELECT email FROM public.email_destinations WHERE user_id=p_user$$;`);
+    // Stand-in for the trust lane's limiter (20261217183046): records each take, refuses past 20 per group.
+    query(`CREATE TABLE trust_takes(kind text,actor uuid,scope uuid);
+      CREATE FUNCTION smarter_private.hg_trust_take(p_kind text,p_actor uuid,p_scope uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
+      BEGIN
+        IF (SELECT count(*) FROM public.trust_takes WHERE kind=p_kind AND scope IS NOT DISTINCT FROM p_scope)>=20 THEN RAISE EXCEPTION 'RATE_LIMITED'; END IF;
+        INSERT INTO public.trust_takes VALUES(p_kind,p_actor,p_scope);
+      END $$;`);
+    assert.equal(query("SELECT md5(pg_get_functiondef('smarter_private.hg_deliver_alert(uuid,uuid,text,text,text,text,text,uuid,uuid,uuid,boolean,timestamptz)'::regprocedure))"),
+      '28d588a82eb1e0fa30f8c4a4e1a9de39', 'the local chain builds the production delivery function the migration replaces');
+    assert.equal(query("SELECT md5(pg_get_functiondef('smarter_private.hg_filter_alert(notifications)'::regprocedure))"),
+      '7ebc6868e9e01b4a2ffb996bbcb7de3c', 'the local chain builds the production filter the migration replaces');
+    apply(join(root,'supabase/migrations/20261217183142_home_game_alert_fatigue_and_email.sql'));
+    const takeRequest=crypto.randomUUID();
+    query(`UPDATE commander_home_members SET status='approved' WHERE user_id='${pending}'`);
+    const takeSend=()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'Seats Open',true,'${takeRequest}')`);
+    const takesBefore=Number(query("SELECT count(*) FROM trust_takes WHERE kind='announcement'"));
+    const sentOnce=takeSend();
+    assert.equal(takeSend(),sentOnce,'a replay returns the first result');
+    assert.equal(query(`SELECT count(*)||'/'||max(scope::text)||'/'||max(actor::text) FROM trust_takes WHERE kind='announcement'`),
+      `${takesBefore+1}/${group}/${owner}`,'one take per announcement, scoped to the group, never on replay');
+    query(`INSERT INTO trust_takes SELECT 'announcement','${owner}','${group}' FROM generate_series(1,25)`);
+    assert.throws(()=>caller(owner,`SELECT hg_target_announcement('${group}','${second}','unanswered',null,'More',true,'${crypto.randomUUID()}')`),/RATE_LIMITED/);
+    assert.equal(query(`SELECT count(*) FROM hg_alert_keys WHERE operation LIKE 'send:%' AND result IS NULL`),'0','a refused announcement leaves no key behind');
+    const [p1,p2,p3,p4,boss]=[1,2,3,4,5].map(()=>crypto.randomUUID());
+    const g2=crypto.randomUUID(), g3=crypto.randomUUID(), night2=crypto.randomUUID();
+    query(`INSERT INTO auth.users VALUES ('${p1}'),('${p2}'),('${p3}'),('${p4}'),('${boss}');
+      INSERT INTO commander_home_groups(id,name,owner_id,is_active,timezone) VALUES
+        ('${g2}','Tuesday Club','${boss}',true,'America/Chicago'),('${g3}','Far Away','${boss}',true,'UTC');
+      INSERT INTO commander_home_members(group_id,user_id,status,role) VALUES ('${g2}','${boss}','approved','owner'),
+        ('${g2}','${p1}','approved','member'),('${g2}','${p2}','approved','member'),('${g2}','${p3}','approved','member'),
+        ('${g2}','${p4}','approved','member'),('${g3}','${p1}','approved','member');
+      INSERT INTO commander_home_games(id,group_id,host_id,status,title,scheduled_date,start_time,timezone,address,location_notes)
+        VALUES ('${night2}','${g2}','${boss}','scheduled','Tuesday',current_date+3,'19:00','America/Chicago','12 Secret Street','Gate code 4321');
+      INSERT INTO email_destinations VALUES ('${p1}','p1@player.test'),('${p2}','p2@player.test'),('${p3}','p3@player.test');
+      DELETE FROM notifications WHERE type='home_game_new' AND data->>'game_id'='${night2}';`);
+    const shout=(who,grp=g2)=>query(`INSERT INTO notifications(user_id,type,title,message,data,read)
+      VALUES('${who}','home_group_announcement','News','Bring Snacks','{"group_id":"${grp}"}',false) RETURNING id`);
+    const urgent=(who,purpose)=>query(`INSERT INTO notifications(user_id,type,title,message,data,read)
+      VALUES('${who}','home_game_reminder','Schedule Changed','Check The Time',
+       '${JSON.stringify({group_id:g2,game_id:night2,alert_kind:'changed',...(purpose?{purpose}:{})})}',false) RETURNING id`);
+    const flag=(id)=>query(`SELECT coalesce(data->>'_push','push')||'/'||coalesce(data->>'hg_capped','-') FROM notifications WHERE id='${id}'`);
+    const firstSix=[1,2,3,4,5,6].map(()=>shout(p1));
+    assert.deepEqual(firstSix.map(flag),Array(6).fill('push/-'),'six non-urgent pushes a day go out');
+    const seventh=shout(p1);
+    assert.equal(flag(seventh),'in_app_only/true','the seventh stays in the bell only');
+    assert.equal(query(`SELECT count(*) FROM notifications WHERE user_id='${p1}'`),'7','capped alerts are still in the bell');
+    assert.equal(flag(shout(p1,g3)),'in_app_only/true','the cap counts every group');
+    const change=urgent(p1);
+    assert.equal(flag(change),'push/-','urgent alerts are never capped');
+    const dispatchable=(ids)=>Object.keys(JSON.parse(query(`SET ROLE service_role; SELECT hg_alert_dispatch(ARRAY['${ids.join("','")}']::uuid[])`)));
+    assert.deepEqual(dispatchable([firstSix[0],seventh]),[firstSix[0]],'dispatch keeps the insert-time decision');
+    assert.equal(flag(shout(p2)),'push/-','the cap is per player');
+    assert.equal(query('SELECT hg_fatigue_summaries()'),'0','no summary while capped alerts are still arriving');
+    query(`UPDATE notifications SET created_at=greatest(now()-interval '31 minutes',
+       date_trunc('day',now() AT TIME ZONE 'America/Chicago') AT TIME ZONE 'America/Chicago')
+       WHERE user_id='${p1}' AND data->>'hg_capped'='true'`);
+    if (query(`SELECT max(created_at)<now()-interval '30 minutes' FROM notifications WHERE user_id='${p1}' AND data->>'hg_capped'='true'`)==='t') {
+      assert.equal(query('SELECT hg_fatigue_summaries()'),'1');
+      assert.equal(query('SELECT hg_fatigue_summaries()'),'0','at most one summary a day');
+      assert.equal(query(`SELECT title FROM notifications WHERE user_id='${p1}' AND type='home_game_digest'`),'You Have 2 More Home Game Updates');
+    }
+    assert.throws(()=>caller(p1,'SELECT hg_fatigue_summaries()'),/permission denied/);
+    // The local day of the alert's group: yesterday's pushes do not count today.
+    query(`UPDATE notifications SET created_at=created_at-interval '1 day' WHERE user_id='${p1}' AND type<>'home_game_digest'`);
+    assert.equal(flag(shout(p1)),'push/-','a new local day starts a new allowance');
+    // Email fallback.
+    const age=(id)=>query(`UPDATE hg_alert_log SET created_at=now()-interval '2 minutes' WHERE notification_id='${id}'`);
+    const claim=()=>{ const out=query('SET ROLE service_role; SELECT coalesce(json_agg(c),\'[]\') FROM hg_claim_alert_emails() c'); return JSON.parse(out); };
+    assert.throws(()=>caller(p1,'SELECT * FROM hg_claim_alert_emails()'),/permission denied/);
+    assert.deepEqual(claim(),[],'an urgent alert younger than a minute waits for its push');
+    age(change);
+    const announcement=shout(p3); age(announcement);
+    const mail=claim();
+    assert.equal(mail.length,1,'only the urgent alert of a player with no device is emailed');
+    assert.equal(mail[0].notification_id,change);
+    assert.equal(mail[0].address,'p1@player.test');
+    assert.equal(mail[0].subject,'Tuesday Club: Schedule Changed');
+    assert.match(mail[0].body,new RegExp(`https://smarter\\.poker/hub/commander/home-games/${g2}\\?lineupEvent=${night2}#lineup`));
+    assert.doesNotMatch(JSON.stringify(mail),/Secret|4321|Gate|Bring Snacks/i,'no address, gate code or host text in an email');
+    assert.deepEqual(claim(),[],'one email per notification while it is being sent');
+    const finish=(id,c,provider)=>query(`SET ROLE service_role; SELECT hg_finish_alert_email('${id}','${c}',${provider?`'${provider}'`:'null'},'resend_500')`);
+    assert.equal(finish(change,crypto.randomUUID(),'re_x'),'f','a stale claim cannot finish');
+    assert.equal(finish(change,mail[0].claim,'re_1'),'t');
+    assert.equal(finish(change,mail[0].claim,'re_1'),'f');
+    assert.equal(query(`SELECT status||'/'||provider_id FROM hg_alert_emails WHERE notification_id='${change}'`),'sent/re_1');
+    // 20261217183659: the host's delivery report counts the email, so a player
+    // reached by email is not shown as unconfirmed. The migration edits the
+    // installed function in place and refuses a drifted definition.
+    apply(join(root,'supabase/migrations/20261217183659_home_game_delivery_report_emails.sql'));
+    const hostOf=query(`SELECT owner_id FROM commander_home_groups WHERE id='${g2}'`);
+    const reportRows=JSON.parse(caller(hostOf,`SELECT hg_alert_control('${g2}','report',null)`));
+    assert.equal(reportRows.reduce((t,r)=>t+Number(r.emailed),0),1,'one emailed update in the report');
+    assert.equal(reportRows.reduce((t,r)=>t+Number(r.email_failed),0),0);
+    assert.deepEqual(claim(),[],'a sent alert is never emailed again');
+    // Working device: no email. Every device failing recently: email.
+    query(`INSERT INTO push_subscriptions(user_id,is_active,last_receipt_at) VALUES ('${p2}',true,now())`);
+    const p2alert=urgent(p2); age(p2alert);
+    assert.deepEqual(claim(),[],'a working push device means no email');
+    query(`UPDATE push_subscriptions SET failure_count=2,updated_at=now() WHERE user_id='${p2}'`);
+    const retry=claim();
+    assert.equal(retry.length,1,'every device failing in the last day means email');
+    assert.equal(finish(p2alert,retry[0].claim,null),'t','a provider failure is recorded and retried later');
+    assert.equal(query(`SELECT status||'/'||reason FROM hg_alert_emails WHERE notification_id='${p2alert}'`),'sending/resend_500');
+    // Consent is rechecked when the email is about to go: a mute after the alert stops it.
+    const p3alert=urgent(p3); age(p3alert);
+    query(`INSERT INTO hg_alert_settings VALUES ('${g2}','${p3}',false,ARRAY['changed'],'all',NULL,NULL,'UTC')`);
+    const p4alert=urgent(p4); age(p4alert);
+    assert.deepEqual(claim(),[],'muted and address-less players get no email');
+    assert.equal(query(`SELECT string_agg(reason,',' ORDER BY reason) FROM hg_alert_emails WHERE notification_id IN ('${p3alert}','${p4alert}')`),
+      'alert_preferences,no_eligible_verified_destination');
+    // A push the provider accepted means no email even without a working device now.
+    const accepted=urgent(p1); age(accepted);
+    query(`INSERT INTO push_outbox(recipient_user_id,related_entity_id,status,event) VALUES ('${p1}','${accepted}','sent','home_game_reminder')`);
+    assert.deepEqual(claim(),[]);
+    assert.equal(query(`SELECT count(*) FROM hg_alert_emails WHERE notification_id='${accepted}'`),'0');
   } finally { if(started)execFileSync(tool('pg_ctl'),['-D',data,'-m','fast','-w','stop'],{stdio:'ignore'});rmSync(scratch,{recursive:true}); }
 });

@@ -57,7 +57,10 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
-import { draftKey, readSetup, writeSetup } from '../../../../src/lib/home-games/createDraft.mjs';
+import { draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
+import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import { publishPlannedHomeGameTournaments, submitHomeGameOccurrence } from '../../../../src/lib/home-games/tournamentPublication.mjs';
@@ -109,6 +112,8 @@ function SetupWizard({owner}) {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
+  // Host Terms must be agreed on the Ready step before the group is created.
+  const [termsAgreed, setTermsAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdGroup, setCreatedGroup] = useState(null);
@@ -273,7 +278,37 @@ function SetupWizard({owner}) {
       setStorageError('Draft Storage Is Unavailable On This Device.');
     }
     setReady(true);
+    // The account's server draft resumes on another device; it wins when it
+    // is newer than this device's copy. A pending local creation always wins.
+    let live=true;
+    import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_load')).then(({data,error})=>{
+      if (!live || error || !data || owner!==getAuthUserId()) return;
+      setSaved(local=>{
+        const choice=chooseDraft(local,data,owner);
+        if (choice?.source!=='server') return local;
+        return {...choice.draft,operation:submissionTokenRef.current,fromServer:true};
+      });
+    }).catch(()=>{});
+    return ()=>{live=false;};
   },[owner]);
+
+  // Server copy of the draft, a moment after the last change. Local storage
+  // stays the offline fallback; a failed save never blocks the wizard.
+  useEffect(()=>{
+    if (!ready || saved || submitting || createdGroup || step>WIZARD_STEPS.length || formData===blank.current || !owner) return;
+    const timer=setTimeout(()=>{
+      if (owner!==getAuthUserId()) return;
+      import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_save',
+        {p_draft:{step,fields:serverDraftFields(formData,owner)}})).then(({error})=>{
+        if (!error) setDraftNotice('Draft Saved To Your Account.');
+      }).catch(()=>{});
+    },1500);
+    return ()=>clearTimeout(timer);
+  },[formData,step,ready,saved,submitting,createdGroup,owner]);
+
+  function clearServerDraft() {
+    import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_clear')).catch(()=>{});
+  }
 
   function storeSetup(mode) {
     if (!owner || owner!==getAuthUserId() || !ready) return false;
@@ -292,7 +327,7 @@ function SetupWizard({owner}) {
     }
   }
   useEffect(()=>{
-    if (!ready || saved || submitting || createdGroup || step>3 || formData===blank.current) return;
+    if (!ready || saved || submitting || createdGroup || step>WIZARD_STEPS.length || formData===blank.current) return;
     if (storeSetup('save')) setDraftNotice('Draft Saved On This Device.');
   },[formData,step,ready,saved,submitting,createdGroup,owner]);
 
@@ -310,10 +345,13 @@ function SetupWizard({owner}) {
     if (!storeSetup('clear')) return;
     setFormData(blank.current);
     submissionTokenRef.current=makeToken();
-    setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);
+    clearServerDraft();
+    setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);setTermsAgreed(false);
     setDraftNotice('Draft Discarded.');
   }
   const previewTable=formData.tables_count>1?formData.tables[0]:formData;
+  // Same rule the database applies (LISTING_TEXT_NOT_ALLOWED), warned before saving.
+  const listingProblem=listingFieldsProblem({name:formData.name,description:formData.description});
   const playerPreview=(
     <section id="player-preview" className="cmd-panel p-4 space-y-2 break-words" aria-label="Review Your Listing">
       <h3 className="text-lg font-semibold text-white">Player Preview</h3>
@@ -619,6 +657,19 @@ function SetupWizard({owner}) {
         payloadKeys: Object.keys(payload),
         tokenLen: token ? token.length : 0,
       });
+      // Record the Host Terms first: the database refuses a new group without
+      // the current version (HOST_TERMS_REQUIRED).
+      if (!termsAgreed) {
+        setError('Agree To The Host Terms To Launch Your Game.');
+        setStep(6);
+        return;
+      }
+      try {
+        await acceptHomeGameTerms(sb, 'host');
+      } catch (termsErr) {
+        setError(trustErrorMessage(termsErr) || 'Your Host Terms Agreement Was Not Recorded. Try Again.');
+        return;
+      }
       if (owner!==getAuthUserId() || !storeSetup('pending')) {
         setError('Your Session Or Draft Changed. Reload And Check Your Dashboard Before Retrying.');
         return;
@@ -643,7 +694,7 @@ function SetupWizard({owner}) {
         console.error('[home-games-create] fetch threw:', fetchErr);
         // A lost response can follow a committed group. Leave the wizard and
         // offer dashboard readback, keeping the original operation identity.
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
@@ -652,7 +703,7 @@ function SetupWizard({owner}) {
       if ([400, 401, 403, 404, 422].includes(res.status)) {
         submissionTokenRef.current = makeToken();
       } else if (!res.ok) {
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
@@ -660,8 +711,9 @@ function SetupWizard({owner}) {
       // not a generic "Connection error" that hides 400s from the user.
       if (!res.ok) {
         let serverMsg = '';
+        let errBody = null;
         try {
-          const errBody = await res.json();
+          errBody = await res.json();
           serverMsg =
             errBody?.error?.message ||
             (typeof errBody?.error === 'string' ? errBody.error : '') ||
@@ -670,13 +722,17 @@ function SetupWizard({owner}) {
         } catch (_) {
           /* not JSON */
         }
-        throw new Error(serverMsg || `Request failed (${res.status})`);
+        // Trust refusals get their plain message and the step that fixes them.
+        const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
+        if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
+        else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
+        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request failed (${res.status})`);
       }
       let data;
       try {
         data = await res.json();
       } catch {
-        setStep(4);
+        setStep(RESULT_STEP);
         return;
       }
 
@@ -685,6 +741,7 @@ function SetupWizard({owner}) {
         setCreatedGroup(data.group);
         if (formData.first_date) setShowFirstGameForm(true);
         storeSetup('clear');
+        clearServerDraft();
 
         // The commander-groups API auto-creates the linked social_pages
         // row via trg_autocreate_home_group_social_page and attaches it
@@ -718,11 +775,11 @@ function SetupWizard({owner}) {
           }
         }
 
-        setStep(4);
+        setStep(RESULT_STEP);
       } else {
         // Unknown acknowledgement: keep operation identity, offer persisted
         // dashboard readback, and never announce a group we cannot identify.
-        setStep(4);
+        setStep(RESULT_STEP);
       }
     } catch (err) {
       // Phase 41/audit-fix-B8: keep the specific message when we have one;
@@ -764,16 +821,16 @@ function SetupWizard({owner}) {
             <div className="min-w-0">
               <h1>Host A Home Game</h1>
               <p className="text-sm">
-                {step <= 3 ? `Step ${step} Of 3` : 'Schedule First Game'}
+                {step <= WIZARD_STEPS.length ? `Step ${step} Of ${WIZARD_STEPS.length} · ${WIZARD_STEPS[step-1]}` : 'Schedule First Game'}
               </p>
             </div>
           </div>
         </header>
 
         {/* Progress Bar */}
-        <div className="max-w-2xl mx-auto px-4 mb-2" role="progressbar" aria-label="Setup Progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={Math.min(step, 3)}>
+        <div className="max-w-2xl mx-auto px-4 mb-2" role="progressbar" aria-label="Setup Progress" aria-valuemin={1} aria-valuemax={WIZARD_STEPS.length} aria-valuenow={Math.min(step, WIZARD_STEPS.length)} aria-valuetext={WIZARD_STEPS[Math.min(step, WIZARD_STEPS.length)-1]}>
           <div className="flex gap-1">
-            {[1, 2, 3].map((s) => (
+            {WIZARD_STEPS.map((_, i) => i + 1).map((s) => (
               <div
                 key={s}
                 className={`flex-1 h-1 rounded-full ${s <= step ? 'bg-[#22D3EE]' : 'bg-[#445E77]'}`}
@@ -890,10 +947,10 @@ function SetupWizard({owner}) {
             </div>
           )}
 
-          {step<=3 && <section className="cmd-panel p-4 mb-4 space-y-3" aria-label="Setup Checklist">
+          {step<=WIZARD_STEPS.length && <section className="cmd-panel p-4 mb-4 space-y-3" aria-label="Setup Checklist">
             <h2 className="font-semibold text-white">Setup Checklist</h2>
             {saved ? <>
-              <p>{saved.pending?'Creation Not Confirmed. Check Your Dashboard Before Starting Over.':'Resume Your Local Setup Draft?'} · {new Date(saved.savedAt).toLocaleString()}</p>
+              <p>{saved.pending?'Creation Not Confirmed. Check Your Dashboard Before Starting Over.':(saved.fromServer?'Resume The Setup Draft From Your Account?':'Resume Your Setup Draft?')} · {new Date(saved.savedAt).toLocaleString()}</p>
               {saved.pending ? <a className="cmd-btn cmd-btn-primary" href="/hub/commander/home-games">Review My Home Games</a> :
                 <button type="button" className="cmd-btn cmd-btn-primary" onClick={resumeSetup}>Resume Draft</button>}
             </> : <>
@@ -901,10 +958,10 @@ function SetupWizard({owner}) {
               <button className="cmd-btn cmd-btn-secondary" type="button" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(!previewOpen)}>
                 {previewOpen?'Hide Preview':'Preview As A Player'}
               </button>
-              {previewOpen && step<3 && playerPreview}
-              {previewOpen && step===3 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
+              {previewOpen && step<6 && playerPreview}
+              {previewOpen && step===6 && <a className="cmd-btn" href="#player-preview">View Preview Below</a>}
             </>}
-            {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device For Your Account. Recheck Your Location, Description And Photos When You Resume. Avoid Private Details In Names.</p>}
+            {owner && <p className="text-sm text-[#BDD0E2]">Drafts Save On This Device And To Your Account, So You Can Finish On Another Device. Street Addresses Are Never Saved In A Draft. Avoid Private Details In Names.</p>}
             {(saved || (owner && formData!==blank.current)) && <button type="button" disabled={submitting || uploadingLogo} className="cmd-btn cmd-btn-secondary" onClick={discardSetup}>Discard Draft</button>}
             {storageError ? <p role="alert">{storageError}</p> : draftNotice && <p role="status">{draftNotice}</p>}
           </section>}
@@ -915,7 +972,7 @@ function SetupWizard({owner}) {
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
                   <Home className="w-5 h-5 text-[#22D3EE]" />
-                  Group Details
+                  Name Your Game
                 </h2>
 
                 <div>
@@ -928,45 +985,12 @@ function SetupWizard({owner}) {
                     className="cmd-input w-full h-12 px-4"
                   />
                 </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-white mb-2">Description</label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => updateField('description', e.target.value)}
-                    placeholder="Tell Players About Your Game..."
-                    rows={3}
-                    className="cmd-input w-full px-4 py-3 resize-none"
-                  />
-                </div>
-
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">Who Can Join?</legend>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {[
-                      ['private',true,'Completely Private','Unlisted. Review Every Request, Including Invitations.'],
-                      ['private',false,'Invitation Only','A Private Invitation Can Grant Access. Share Links Still Need Approval.'],
-                      ['public',true,'Public With Approval','Players Can Find Your Game And Request Access.'],
-                      ['public',false,'Public And Open','Players Can Find And Join Your Game.'],
-                    ].map(([visibility,approval,title,copy])=>{
-                      const selected=formData.visibility===visibility && formData.requires_approval===approval;
-                      const Icon=visibility==='private'?Lock:Globe;
-                      return <button type="button" key={title} aria-pressed={selected}
-                        onClick={()=>setFormData(old=>({...old,visibility,requires_approval:approval}))}
-                        className={'rounded-lg p-3 text-left border '+(selected?'border-[#9ACCF4] bg-[#163661]':'border-[#445E77] bg-[#0D192E]')}>
-                        <Icon className="mb-1 w-4 h-4"/>
-                        <strong>{selected?'✓ ':''}{title}</strong>
-                        <p className="mt-1 text-sm text-[#BDD0E2]">{copy}</p>
-                      </button>;
-                    })}
-                  </div>
-                  <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
-                </fieldset>
+                {listingProblem?.field==='name' && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
               </div>
 
               <button
                 onClick={() => setStep(2)}
-                disabled={!formData.name.trim()}
+                disabled={!formData.name.trim() || listingProblem?.field==='name'}
                 className="cmd-btn cmd-btn-primary w-full h-12 transition-colors disabled:opacity-50"
               >
                 Continue
@@ -977,6 +1001,20 @@ function SetupWizard({owner}) {
           {/* Step 2: Game Setup */}
           {step === 2 && (
             <div className="space-y-6">
+              <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white">Describe Your Game</h2>
+                <div>
+                  <label className="block text-sm font-medium text-white mb-2">Description</label>
+                  <textarea
+                    value={formData.description}
+                    onChange={(e) => updateField('description', e.target.value)}
+                    placeholder="Tell Players About Your Game..."
+                    rows={3}
+                    className="cmd-input w-full px-4 py-3 resize-none"
+                  />
+                </div>
+                {listingProblem && <p role="alert" className="text-sm text-[#FECACA]">{listingProblem.problem}</p>}
+              </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
                   <DollarSign className="w-5 h-5 text-[#10B981]" />
@@ -1227,6 +1265,100 @@ function SetupWizard({owner}) {
                 </div>
               </div>
 
+              <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 text-[#22D3EE]" />
+                  Group Logo <span className="text-xs font-normal text-[#22D3EE]">· Required</span>
+                </h2>
+                <p className="text-sm text-[#A9BDD1]">
+                  Upload A Logo That Represents Your Home Game. This Appears On Your Public Page, In
+                  Push Notifications To Followers, And Across Poker Near Me / Daily Tournaments When
+                  Your Games Surface There. A Real Image Is Required Before You Can Finish Creating
+                  Your Group.
+                </p>
+
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  style={{ display: 'none' }}
+                  onChange={handleLogoSelected}
+                />
+
+                {!formData.profile_photo_url ? (
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={uploadingLogo || submitting}
+                    className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
+                  >
+                    {uploadingLogo ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
+                        <span>Uploading…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-5 h-5 text-[#22D3EE]" />
+                        <span>Choose Logo Image</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#10B981]/40 flex items-center gap-3">
+                    <img
+                      src={formData.profile_photo_url}
+                      alt="Group Logo Preview"
+                      style={{
+                        width: 56,
+                        height: 56,
+                        objectFit: 'cover',
+                        borderRadius: 8,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-[#10B981] flex items-center gap-1.5">
+                        <Check className="w-4 h-4" />
+                        Logo Uploaded
+                      </p>
+                      <p className="text-xs text-[#9FB3C8] truncate">
+                        Click Replace To Pick A Different Image
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={uploadingLogo || submitting}
+                      className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs flex items-center gap-1.5 flex-shrink-0"
+                    >
+                      {uploadingLogo ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      Replace
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h3 className="text-white font-semibold">Cover Photo (Optional)</h3>
+                  <p className="text-sm text-[#BDD0E2]">Uploaded Images Are Public. Keep Addresses, Faces And Entry Codes Out Of Photos.</p>
+                  <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden
+                    onChange={e=>handleLogoSelected(e,'cover_photo_url')}/>
+                  <button type="button" disabled={uploadingLogo || submitting} className="cmd-btn cmd-btn-secondary w-full"
+                    onClick={()=>coverInputRef.current?.click()}>{formData.cover_photo_url?'Replace Cover':'Choose Cover Image'}</button>
+                  {formData.cover_photo_url && <button type="button" disabled={uploadingLogo || submitting}
+                    onClick={()=>updateField('cover_photo_url','')} className="cmd-btn cmd-btn-secondary w-full">Omit Cover</button>}
+                </div>
+                {logoError && (
+                  <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-[#FECACA]">{logoError}</p>
+                  </div>
+                )}
+              </div>
               <div className="flex gap-3">
                 <button
                   onClick={() => setStep(1)}
@@ -1236,7 +1368,7 @@ function SetupWizard({owner}) {
                 </button>
                 <button
                   onClick={() => setStep(3)}
-                  disabled={!isStep2Valid()}
+                  disabled={!isStep2Valid() || !!listingProblem}
                   title={isStep2Valid() ? '' : 'Fix The Highlighted Fields To Continue'}
                   className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -1701,119 +1833,102 @@ function SetupWizard({owner}) {
                 )}
               </div>
 
-              <div className="cmd-panel p-6 space-y-4">
-                <h2 className="font-semibold text-white flex items-center gap-2">
-                  <ImageIcon className="w-5 h-5 text-[#22D3EE]" />
-                  Group Logo <span className="text-xs font-normal text-[#22D3EE]">· Required</span>
-                </h2>
-                <p className="text-sm text-[#A9BDD1]">
-                  Upload A Logo That Represents Your Home Game. This Appears On Your Public Page, In
-                  Push Notifications To Followers, And Across Poker Near Me / Daily Tournaments When
-                  Your Games Surface There. A Real Image Is Required Before You Can Finish Creating
-                  Your Group.
-                </p>
 
-                <input
-                  ref={logoInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/gif,image/webp"
-                  style={{ display: 'none' }}
-                  onChange={handleLogoSelected}
-                />
-
-                {!formData.profile_photo_url ? (
-                  <button
-                    type="button"
-                    onClick={() => logoInputRef.current?.click()}
-                    disabled={uploadingLogo || submitting}
-                    className="cmd-btn cmd-btn-secondary w-full h-14 flex items-center justify-center gap-2 border-dashed border-2 border-[#22D3EE]/50 hover:border-[#22D3EE] transition-colors"
-                  >
-                    {uploadingLogo ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin text-[#22D3EE]" />
-                        <span>Uploading…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-5 h-5 text-[#22D3EE]" />
-                        <span>Choose Logo Image</span>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#10B981]/40 flex items-center gap-3">
-                    <img
-                      src={formData.profile_photo_url}
-                      alt="Group Logo Preview"
-                      style={{
-                        width: 56,
-                        height: 56,
-                        objectFit: 'cover',
-                        borderRadius: 8,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#10B981] flex items-center gap-1.5">
-                        <Check className="w-4 h-4" />
-                        Logo Uploaded
-                      </p>
-                      <p className="text-xs text-[#9FB3C8] truncate">
-                        Click Replace To Pick A Different Image
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => logoInputRef.current?.click()}
-                      disabled={uploadingLogo || submitting}
-                      className="cmd-btn cmd-btn-secondary h-9 px-3 text-xs flex items-center gap-1.5 flex-shrink-0"
-                    >
-                      {uploadingLogo ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
-                      )}
-                      Replace
-                    </button>
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <h3 className="text-white font-semibold">Cover Photo (Optional)</h3>
-                  <p className="text-sm text-[#BDD0E2]">Uploaded Images Are Public. Keep Addresses, Faces And Entry Codes Out Of Photos.</p>
-                  <input ref={coverInputRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden
-                    onChange={e=>handleLogoSelected(e,'cover_photo_url')}/>
-                  <button type="button" disabled={uploadingLogo || submitting} className="cmd-btn cmd-btn-secondary w-full"
-                    onClick={()=>coverInputRef.current?.click()}>{formData.cover_photo_url?'Replace Cover':'Choose Cover Image'}</button>
-                  {formData.cover_photo_url && <button type="button" disabled={uploadingLogo || submitting}
-                    onClick={()=>updateField('cover_photo_url','')} className="cmd-btn cmd-btn-secondary w-full">Omit Cover</button>}
-                </div>
-                {logoError && (
-                  <div className="p-3 bg-[#EF4444]/10 rounded-lg border border-[#EF4444]/40 flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-[#EF4444] mt-0.5 flex-shrink-0" />
-                    <p className="text-sm text-[#FECACA]">{logoError}</p>
-                  </div>
-                )}
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(2)} className="cmd-btn cmd-btn-secondary flex-1 h-12 transition-colors">Back</button>
+                <button type="button" onClick={() => setStep(4)} className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors">Continue</button>
               </div>
+            </div>
+          )}
+          {/* Step 4: Privacy */}
+          {step === 4 && (
+            <div className="space-y-6">
+              <div className="cmd-panel p-6 space-y-4">
+                <h2 className="font-semibold text-white flex items-center gap-2"><Lock className="w-5 h-5 text-[#22D3EE]" />Privacy</h2>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">Who Can Join?</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {[
+                      ['private',true,'Completely Private','Unlisted. Review Every Request, Including Invitations.'],
+                      ['private',false,'Invitation Only','A Private Invitation Can Grant Access. Share Links Still Need Approval.'],
+                      ['public',true,'Public With Approval','Players Can Find Your Game And Request Access.'],
+                      ['public',false,'Public And Open','Players Can Find And Join Your Game.'],
+                    ].map(([visibility,approval,title,copy])=>{
+                      const selected=formData.visibility===visibility && formData.requires_approval===approval;
+                      const Icon=visibility==='private'?Lock:Globe;
+                      return <button type="button" key={title} aria-pressed={selected}
+                        onClick={()=>setFormData(old=>({...old,visibility,requires_approval:approval}))}
+                        className={'rounded-lg p-3 text-left border '+(selected?'border-[#9ACCF4] bg-[#163661]':'border-[#445E77] bg-[#0D192E]')}>
+                        <Icon className="mb-1 w-4 h-4"/>
+                        <strong>{selected?'✓ ':''}{title}</strong>
+                        <p className="mt-1 text-sm text-[#BDD0E2]">{copy}</p>
+                      </button>;
+                    })}
+                  </div>
+                  <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
+                </fieldset>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(3)} className="cmd-btn cmd-btn-secondary flex-1 h-12">Back</button>
+                <button type="button" onClick={() => setStep(5)} className="cmd-btn cmd-btn-primary flex-1 h-12">Continue</button>
+              </div>
+            </div>
+          )}
 
+          {/* Step 5: Invite */}
+          {step === 5 && (
+            <div className="space-y-6">
+              <div className="cmd-panel p-6 space-y-3">
+                <h2 className="font-semibold text-white">Invite Players</h2>
+                <p className="text-sm text-[#BDD0E2]">As Soon As Your Game Is Live You Can Send Invitations From The Next Screen And Any Time From Game Night Tools.</p>
+                <ul className="text-sm text-[#BDD0E2] list-disc pl-5 space-y-1">
+                  <li>Share Your Group Link Or Code. {formData.requires_approval ? 'You Approve Every Request.' : 'Players Join Without Approval.'}</li>
+                  <li>Create A One-Time Invitation That Works Once And Expires.</li>
+                  <li>Send A Smarter.Poker Friend A Single-Use Invitation In Messenger.</li>
+                </ul>
+                <p className="text-sm text-[#BDD0E2]">Invitations Never Include Your Address.</p>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setStep(4)} className="cmd-btn cmd-btn-secondary flex-1 h-12">Back</button>
+                <button type="button" onClick={() => setStep(6)} className="cmd-btn cmd-btn-primary flex-1 h-12">Continue</button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 6: Ready. Exactly what players will see, the Host Terms, then Launch. */}
+          {step === 6 && (
+            <div className="space-y-6">
               {playerPreview}
+              <section className="cmd-panel p-6 space-y-3" aria-labelledby="host-terms-title">
+                <h2 id="host-terms-title" className="font-semibold text-white">{HOST_TERMS_TITLE}</h2>
+                {HOST_TERMS.map(term => <div key={term.heading}>
+                  <h3 className="text-white font-semibold">{term.heading}</h3>
+                  <p className="text-sm text-[#BDD0E2]">{term.text}</p>
+                </div>)}
+                <label className="flex items-start gap-3 min-h-11">
+                  <input type="checkbox" checked={termsAgreed} onChange={e=>setTermsAgreed(e.target.checked)} className="mt-1 w-5 h-5"/>
+                  <span>{HOST_TERMS_AGREEMENT}</span>
+                </label>
+              </section>
               <div className="flex gap-3">
                 <button
-                  onClick={() => setStep(2)}
+                  type="button"
+                  onClick={() => setStep(5)}
                   className="cmd-btn cmd-btn-secondary flex-1 h-12 transition-colors"
                 >
                   Back
                 </button>
                 <button
+                  type="button"
                   onClick={handleSubmit}
-                  disabled={submitting || uploadingLogo || !formData.profile_photo_url}
-                  title={!formData.profile_photo_url ? 'Upload A Logo To Continue' : ''}
+                  disabled={submitting || uploadingLogo || !formData.profile_photo_url || !termsAgreed}
+                  title={!formData.profile_photo_url ? 'Upload A Logo To Continue' : !termsAgreed ? 'Agree To The Host Terms To Launch' : ''}
                   className="cmd-btn cmd-btn-primary flex-1 h-12 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      Creating...
+                      Launching...
                     </>
                   ) : !formData.profile_photo_url ? (
                     <>
@@ -1823,7 +1938,7 @@ function SetupWizard({owner}) {
                   ) : (
                     <>
                       <Check className="w-5 h-5" />
-                      Create Group
+                      Launch
                     </>
                   )}
                 </button>
@@ -1832,7 +1947,7 @@ function SetupWizard({owner}) {
           )}
           {/* An unidentified acknowledgement is not a confirmed creation.
               Offer durable dashboard readback without resubmitting. */}
-          {step === 4 && !createdGroup && (
+          {step === RESULT_STEP && !createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
@@ -1855,7 +1970,7 @@ function SetupWizard({owner}) {
           )}
 
           {/* Step 4: Group Created + Social Page + Schedule */}
-          {step === 4 && createdGroup && (
+          {step === RESULT_STEP && createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">

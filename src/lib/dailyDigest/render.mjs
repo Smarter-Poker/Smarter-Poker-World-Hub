@@ -6,6 +6,7 @@
  * __tests__/daily-digest.test.mjs. The look matches the Pep Nation Lab digest
  * (dark card, teal accent, red only where a rule fired).
  */
+import { homeGamesRows } from './homeGames.mjs';
 
 const C = {
     page: '#05070a',
@@ -1144,6 +1145,12 @@ export function tourSourceRows(digest) {
     return rows;
 }
 
+function homeGamesCard(digest) {
+    const rows = homeGamesRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Home Games') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function tourSourceCard(digest) {
     const rows = tourSourceRows(digest);
     if (!rows.length) return '';
@@ -1183,6 +1190,7 @@ export function buildHtml(digest, opts = {}) {
     }
     body += freeBuyFundingCard(digest);
     body += tourSourceCard(digest);
+    body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
 
@@ -1691,6 +1699,11 @@ export function buildText(digest, opts = {}) {
     if (tourRows.length) {
         lines.push('', 'TOUR SCHEDULE SOURCES');
         for (const [label, value, sub] of tourRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const homeRows = homeGamesRows(digest);
+    if (homeRows.length) {
+        lines.push('', 'HOME GAMES');
+        for (const [label, value, sub] of homeRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const roster = horseRosterRows(digest);
     if (roster.length) {

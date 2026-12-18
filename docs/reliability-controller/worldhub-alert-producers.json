@@ -29,6 +29,10 @@
     "worldhub.trivia-questions": {
       "kind": "twin-event",
       "via": "pages/api/cron/trivia-pool-guard.js posts :resolved twin when trivia question pool recovers"
+    },
+    "worldhub.trivia-money-watch": {
+      "kind": "twin-event",
+      "via": "src/lib/trivia/moneyWatch.mjs (called hourly by pages/api/cron/trivia-pool-guard.js) posts a resolved event naming every still-open firing row of an alert once its condition (escrow held past due, failed PvP sweep, unrated decided match, rating failures, unreadable watch) no longer holds"
     }
   }
 }

@@ -52,6 +52,18 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   // The renewal perk.
   renewalPerk: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
   renewalPerkShort: '20 Promo Chips + 500 Diamonds Each Renewal',
+  /* What the $1 buyer must know before paying (Dan, 2026-12-17: "user who
+     sign up for the $1 vip need to know that the following month, they will
+     be charged the $20, but they will receive 20 in promo chips, 500 diamonds
+     and the one month vip for there $20 monthly vip card charge."). */
+  renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime.',
+  renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime.',
+  /* A member whose VIP is already running (a free month from phone
+     verification, a promotion) may still take the $1 signup. It adds no VIP
+     time: the membership month restarts on the signup day (Dan, 2026-12-17). */
+  activeMemberTitle: 'Your VIP Is Active. The $1 Signup Is Still Yours.',
+  activeMemberLine: 'Pay $1 Today And Get 500 Diamonds And 25 Chips. No Extra VIP Time Is Added: Your Membership Month Restarts Today.',
+  activeMemberCta: 'Sign Up For $1',
 });
 
 /** Chip statuses that end in the 25 chips being paid later, not refused. */

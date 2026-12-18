@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../lib/supabase';
 import HomeAlertPreferences from './HomeAlertPreferences';
+import {GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
 
 export default function HomeTrust({groupId,owner,onChange}){
   const [row,set]=useState(null);
@@ -64,12 +65,7 @@ export default function HomeTrust({groupId,owner,onChange}){
             {row.history.length===0&&<p>No Changes Recorded Yet</p>}
             {row.history.map((h,i)=><p key={i}>{h.person||'Former Member'} · {h.state} · {new Date(h.changed_at).toLocaleString()}</p>)}
           </details>
-          {stats&&<details><summary>Jarvis · Recruiting And Retention</summary>
-            <p>Last 90 Days · {stats.minutes==null?'No Recorded Full Games':stats.minutes+' Minutes On Average From Scheduling To Full'}</p>
-            <p>{stats.responses} Replies After {stats.invitations} Targeted Invitations {stats.invitations>0&&'· '+Math.round(stats.responses*100/stats.invitations)+'%'}</p>
-            <p>{stats.never} Current Players Have No Recorded Visit.</p>
-            {stats.never>=5&&<p>Consider A Welcome Night For First-Time Players.</p>}
-          </details>}
+          {stats&&<p><a href={'/hub/commander/home-games/'+encodeURIComponent(groupId)+'/manage?tab=night#'+GAME_HEALTH_ANCHOR}>Recruiting And Retention Figures Are In Game Health And Insights</a></p>}
         </>}
       </fieldset>}
     </>}

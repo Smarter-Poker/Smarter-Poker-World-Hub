@@ -17,6 +17,16 @@ name: Trivia PvP Nightly Live Check
 # window and the :50-:03 UTC hourly break. The Academy check's 09:17 UTC slot
 # (03:17 Central) is inside the freeze, so this has its own schedule.
 #
+# The same run then plays a second 10-diamond match, answers three questions
+# and leaves (TRIVIA_PVP_LEAVE_EARLY=1). Through the server, never the UI, it
+# proves the left match stays open with its stake held and nothing more
+# recorded or settled early, and records the match id in its report. The next
+# night's run reads that record from the previous run's artifact (actions:
+# read) BEFORE any page opens, so nobody polls the match in between, and
+# proves the hourly trivia-pool-guard sweep settled it after its deadline on
+# the committed answers, never as a win for the leaver (leave-early-unsettled,
+# leave-early-defect, leave-early-unknown). No second schedule.
+#
 # A failure opens (or updates) one GitHub issue labelled trivia-pvp-nightly;
 # the next passing run closes it. It never deploys, retries, repairs or
 # certifies a release.
@@ -43,6 +53,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: read
 
 concurrency:
   group: trivia-pvp-nightly-live-check
@@ -78,6 +89,24 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/ci/trivia-pvp-qa-identity.mjs setup
 
+      - name: Find the last leave-early match to verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          out="$RUNNER_TEMP/trivia-pvp-prior-leave.json"
+          echo '{}' > "$out"
+          for id in $(gh run list --workflow trivia-pvp-nightly-live-check.yml --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            dir="$RUNNER_TEMP/prior-$id"
+            gh run download "$id" --name "trivia-pvp-nightly-$id" --dir "$dir" >/dev/null 2>&1 || continue
+            if node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(r.leaveEarly&&r.leaveEarly.matchId?0:1)' "$dir/trivia-live-pvp.json" 2>/dev/null; then
+              node -e 'const fs=require("fs");const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));const l=r.leaveEarly;fs.writeFileSync(process.argv[2],JSON.stringify({matchId:l.matchId,answered:l.answered,deadlineAt:l.deadlineAt,leftAt:l.leftAt,runId:process.argv[3]}))' "$dir/trivia-live-pvp.json" "$out" "$id"
+              break
+            fi
+          done
+          cat "$out"
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -92,6 +121,8 @@ jobs:
         env:
           TRIVIA_LIVE_MODE: pvp
           TRIVIA_RUNBACK: none
+          TRIVIA_PVP_LEAVE_EARLY: '1'
+          TRIVIA_PVP_PRIOR_LEAVE_FILE: ${{ runner.temp }}/trivia-pvp-prior-leave.json
           TRIVIA_LIVE_EVIDENCE_DIR: ${{ runner.temp }}/trivia-pvp-nightly
           TRIVIA_PVP_SESSION_FILE: ${{ runner.temp }}/trivia-pvp-session.json
           NEXT_PUBLIC_SUPABASE_URL: https://kuklfnapbkmacvwxktbh.supabase.co
@@ -120,7 +151,7 @@ jobs:
             reason=$(node -e 'const r=require(process.argv[1]);console.log((r.error||"no error recorded")+" (passed cases: "+(r.cases||[]).length+")")' "$REPORT")
           fi
           title="Trivia PvP Nightly Check Is Failing"
-          printf '## Trivia PvP Nightly Live Check Failed\n\n%s\n\nIf the run names fixture-missing or fixture-unfunded, dispatch this workflow with identity_setup.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          printf '## Trivia PvP Nightly Live Check Failed\n\n%s\n\nIf the run names fixture-missing or fixture-unfunded, dispatch this workflow with identity_setup.\nleave-early-unsettled: last night's abandoned match still holds its stake, so the hourly trivia-pool-guard sweep did not settle it; see the TriviaEscrowHeldPastDue Production Alert.\nleave-early-defect: the server recorded, settled or paid an abandoned match wrongly (for example a win for the player who left).\nleave-early-unknown: the server could not be read; this is not a pass.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
           open=$(gh issue list --label trivia-pvp-nightly --state open --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then
             gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"

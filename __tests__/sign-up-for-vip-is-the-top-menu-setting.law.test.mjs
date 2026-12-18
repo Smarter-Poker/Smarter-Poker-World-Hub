@@ -50,10 +50,25 @@ test('it opens the monthly purchase page, where the card subscription starts', (
   assert.doesNotMatch(row, /create-checkout-session|fetch\(/, 'the row starts no checkout of its own');
 });
 
-test('the price it promises is the server answer, and a member never sees the row', () => {
-  assert.match(row, /useVipIntroPrompt\(userId, \{ enabled: Boolean\(isOpen\) && shown \}\)/);
+test('the price it promises is the server answer, and only a Card or Lifetime member loses the row', () => {
+  // Dan, 2026-12-17: "make sure if they have never signed up for the $1 vip it
+  // is never hidden." A free VIP month is not a signup, so a member is asked
+  // too and keeps the row while the server says the $1 signup is still theirs.
+  assert.match(row, /const asks = audience === 'player' \|\| audience === 'visitor' \|\| audience === 'member';/);
+  assert.match(row, /useVipIntroPrompt\(userId, \{ enabled: Boolean\(isOpen\) && asks \}\)/);
+  assert.match(row, /if \(!vipSignupMenuShown\(audience, prompt\.state\)\) return null;/);
   assert.match(row, /VIP_SIGNUP_MENU_COPY\[prompt\.state\] \|\| VIP_SIGNUP_MENU_COPY\.regular/, 'unknown falls back to the regular price');
   assert.match(row, /if \(isVip === true\) return 'member';/);
   assert.match(row, /return vipResolved === true \? 'player' : 'unknown';/, 'an unanswered VIP check is unknown, not not-VIP');
-  assert.match(row, /if \(!shown\) return null;/);
+
+  // The rule itself, run rather than read.
+  const body = row.match(/export function vipSignupMenuShown\(audience, promptState\) \{([\s\S]*?)\n\}/);
+  assert.ok(body, 'vipSignupMenuShown must stay a pure exported function');
+  const shown = new Function('audience', 'promptState', body[1]);
+  assert.equal(shown('player', 'regular'), true);
+  assert.equal(shown('visitor', 'intro'), true);
+  assert.equal(shown('member', 'intro'), true, 'a free-month member who never signed up keeps the row');
+  assert.equal(shown('member', 'verify'), true);
+  assert.equal(shown('member', 'regular'), false, 'a Card or Lifetime member has nothing to sign up for');
+  assert.equal(shown('unknown', 'intro'), false, 'nothing is flashed while the VIP check loads');
 });

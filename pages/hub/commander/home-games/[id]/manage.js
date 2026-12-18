@@ -1,9 +1,14 @@
 import dynamic from 'next/dynamic';
-import HomePlanner, {planner} from '../../../../../src/components/home-games/HomePlanner';
-import HomeListing from '../../../../../src/components/home-games/HomeListing';
-import HomeRoster from '../../../../../src/components/home-games/HomeRoster';
-import HomeCommunity from '../../../../../src/components/home-games/HomeCommunity';
-import HomeAnnouncement from '../../../../../src/components/home-games/HomeAnnouncement';
+import {planner} from '../../../../../src/lib/home-games/plannerRpc';
+// Each tab's heavy component loads on demand (ssr:false), so the first load
+// carries only the active tab. Behaviour is unchanged: the same components
+// render with the same props when their tab or dialog opens.
+const tabChunk = (load) => dynamic(load, { ssr: false });
+const HomePlanner = tabChunk(() => import('../../../../../src/components/home-games/HomePlanner'));
+const HomeListing = tabChunk(() => import('../../../../../src/components/home-games/HomeListing'));
+const HomeRoster = tabChunk(() => import('../../../../../src/components/home-games/HomeRoster'));
+const HomeCommunity = tabChunk(() => import('../../../../../src/components/home-games/HomeCommunity'));
+const HomeAnnouncement = tabChunk(() => import('../../../../../src/components/home-games/HomeAnnouncement'));
 /**
  * Home Game Group Management Page
  * Host can manage members, schedule events, send announcements
@@ -22,12 +27,12 @@ function makeIdemKey() {
   return 'idem_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 import { ArrowLeft, Users, Calendar, Plus, Settings, UserMinus, Clock, DollarSign, Trash2, Loader2, X, Check, Wallet, ArrowUpRight, ArrowDownLeft, RefreshCw, AlertCircle, Heart, Megaphone, MessageSquare, Trophy } from 'lucide-react';
-import RSVPManager from '../../../../../src/components/commander/home-games/RSVPManager';
-import HomeGameLineup from '../../../../../src/components/home-games/HomeGameLineup';
-import HostRosterPickerModal from '../../../../../src/components/home-games/HostRosterPickerModal';
-import HostCreateTableModal from '../../../../../src/components/home-games/HostCreateTableModal';
-import TournamentList from '../../../../../src/components/home-games/TournamentList';
-import TournamentEditModal from '../../../../../src/components/home-games/TournamentEditModal';
+const RSVPManager = tabChunk(() => import('../../../../../src/components/commander/home-games/RSVPManager'));
+const HomeGameLineup = tabChunk(() => import('../../../../../src/components/home-games/HomeGameLineup'));
+const HostRosterPickerModal = tabChunk(() => import('../../../../../src/components/home-games/HostRosterPickerModal'));
+const HostCreateTableModal = tabChunk(() => import('../../../../../src/components/home-games/HostCreateTableModal'));
+const TournamentList = tabChunk(() => import('../../../../../src/components/home-games/TournamentList'));
+const TournamentEditModal = tabChunk(() => import('../../../../../src/components/home-games/TournamentEditModal'));
 import { supabase } from '../../../../../src/lib/supabase';
 import { useRequireAuth, getAccessToken, getSafeUser } from '../../../../../src/lib/authUtils';
 import useTrainingBus from '../../../../../src/hooks/useTrainingBus';
@@ -41,7 +46,7 @@ import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 
-const GameDesk=dynamic(()=>import('../../../../../src/components/home-games/GameDesk'),{ssr:false});
+const GameDesk=tabChunk(()=>import('../../../../../src/components/home-games/GameDesk'));
 
 function ScheduleEventModal({ isOpen, onClose, onSubmit, group, events }) {
   const [eventData, setEventData] = useState({
@@ -1268,7 +1273,7 @@ export default function ManageHomeGamePage() {
           )}
 
           {/* Members Tab */}
-          {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId}
+          {activeTab==='night' && isGroupStaff && <GameDesk manage key={id+currentUserId} groupId={id} userId={currentUserId} events={events} members={members}
             initialGame={router.query.lineupEvent} board={pageSlug||group.club_code?homeGameUrl({slug:pageSlug,club_code:group.club_code}):null}/>}
           {activeTab==='planner' && isGroupStaff && <HomePlanner key={id+currentUserId} groupId={id}/>}
           {activeTab === 'members' && (

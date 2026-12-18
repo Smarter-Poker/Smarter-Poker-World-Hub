@@ -67,20 +67,21 @@ test('actual creation response branch preserves unknown operation and only confi
   const start = source.indexOf('      let res;', source.indexOf('async function handleSubmit'));
   const end = source.indexOf('        setCreatedGroup(data.group);', start) + '        setCreatedGroup(data.group);'.length;
   assert.ok(start > 0 && end > start);
-  const branch = source.slice(start, end) + '\n} else { setStep(4); }';
+  // Since 2026-12-17 the result screen follows the six wizard steps (RESULT_STEP 7).
+  const branch = source.slice(start, end) + '\n} else { setStep(RESULT_STEP); }';
   const run = async ({ status = 200, payload = {}, network = false, parse = false }) => {
     const observed = { steps: [], groups: [], operation: { current: 'original-operation' } };
-    const evaluate = new Function('fetch', 'submissionTokenRef', 'setStep', 'makeToken', 'setCreatedGroup', 'console',
+    const evaluate = new Function('fetch', 'submissionTokenRef', 'setStep', 'makeToken', 'setCreatedGroup', 'console', 'RESULT_STEP', 'trustErrorCode', 'trustErrorMessage', 'setTermsAgreed',
       `return (async () => { const token = 'fixture'; const payload = {}; ${branch} })();`);
     await evaluate(async () => {
       if (network) throw new Error('lost acknowledgment');
       return { status, ok: status >= 200 && status < 300, json: async () => { if (parse) throw new Error('bad JSON'); return payload; } };
-    }, observed.operation, step => observed.steps.push(step), () => 'replacement-operation', group => observed.groups.push(group), { log() {}, error() {} });
+    }, observed.operation, step => observed.steps.push(step), () => 'replacement-operation', group => observed.groups.push(group), { log() {}, error() {} }, 7, () => null, () => null, () => {});
     return observed;
   };
   for (const fixture of [{ payload: null }, { payload: {} }, { payload: { group: { id: 'not-a-uuid' } } }, { status: 500 }, { status: 409 }, { status: 429 }, { network: true }, { parse: true }]) {
     const result = await run(fixture);
-    assert.deepEqual(result.steps, [4]);
+    assert.deepEqual(result.steps, [7]);
     assert.deepEqual(result.groups, []);
     assert.equal(result.operation.current, 'original-operation');
   }

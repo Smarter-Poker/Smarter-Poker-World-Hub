@@ -863,7 +863,12 @@ GitHub's environment to execute:
   a release. Its manual `identity_setup` input creates the fixture if absent
   and tops it up to 500 diamonds through `add_diamonds_to_balance` (type
   `adjustment`, per-month reference) only while it holds under 100; a
-  scheduled run never sets up or funds anything. Pinned by
+  scheduled run never sets up or funds anything. Since 2026-12-17 the same
+  run, with no second schedule, also plays a second 10-diamond match, answers
+  three questions and leaves, proves through the server that it stays open
+  with the stake held, and the next night (reading that match id from the
+  previous run's artifact, `actions: read`) proves the hourly sweep settled it
+  on the committed answers, never as a win for the leaver. Pinned by
   `__tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any

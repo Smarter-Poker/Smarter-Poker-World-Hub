@@ -6,6 +6,13 @@ import HomeGameLineup,{listenToLineup} from './HomeGameLineup';
 import HomeAnnouncement from './HomeAnnouncement';
 import HomePlanner from './HomePlanner';
 import {gamePhase,percent,PHASE_LABELS,OUTLOOK_LABELS} from '../../lib/home-games/gamePhase.mjs';
+import {gameHealthSections,GAME_HEALTH_ANCHOR} from '../../lib/home-games/gameHealth.mjs';
+import HostHelp from './HostHelp';
+import {collectDiagnostics,createErrorBuffer} from '../../lib/home-games/diagnostics.mjs';
+
+// The last few page errors travel with a host's support report (cleaned and
+// bounded on the device and again on the server).
+const deskErrors=createErrorBuffer();
 import styles from './HomeCommunity.module.css';
 
 async function continuity(game,action='read',payload={}) {
@@ -111,7 +118,7 @@ function Members({row,act}){
       </form>
       {row.pending?.map(m=><p key={m.id}>{m.person} · {m.referrer?'Recommended By '+m.referrer:'No Referral'}</p>)}
       <h3>Report An Issue</h3>
-      <p>Records Your Membership, Time And Topic For Support. Other Members And Hosts Cannot Read Your Report.</p>
+      <p>Records Your Membership, Time, Topic And Basic Device Details (Browser, Alert Permission, Recent Page Errors) For Support. Other Members And Hosts Cannot Read Your Report.</p>
       <form onSubmit={e=>{e.preventDefault();act('help',fields(e.currentTarget));}}>
         <label>Topic<select name="category">{['Joining','Invitations','Seat Reservation','Push Alerts','Streaming','Membership Dispute','Listing Accuracy','Host Conduct'].map(c=><option key={c}>{c}</option>)}</select></label>
         <button>Send To Support</button>
@@ -121,16 +128,29 @@ function Members({row,act}){
   </>;
 }
 
-function Insights({row}){
+// The single Game Health panel. Desk figures come with the desk read; the
+// planner and trust figures load from their own existing RPCs when opened.
+function Insights({row,groupId,gameId}){
   const m=row.metrics, r=row.recent;
+  const [extra,setExtra]=useState(null);
+  const seq=useRef(0);
+  useEffect(()=>()=>{seq.current++;},[]);
+  async function load(){
+    const n=++seq.current;
+    const [plan,trust]=await Promise.allSettled([
+      supabase.rpc('hg_planner',{p_group:groupId,p_game:gameId||null,p_action:'read',p_data:{}}),
+      row.owner?supabase.rpc('hg_trust',{p_group:groupId,p_action:'read',p_data:{}}):Promise.resolve({data:null}),
+    ]);
+    if(n!==seq.current)return;
+    const p=plan.status==='fulfilled'&&!plan.value.error?plan.value.data:null;
+    const t=trust.status==='fulfilled'&&!trust.value.error?trust.value.data:null;
+    setExtra({summary:p?.summary||null,feedback:p?.feedback||null,indicators:t?.indicators||null});
+  }
   if(!m||!r)return null;
-  const cancelRate=percent(m.cancelled,Number(m.completed)+Number(m.cancelled));
-  const returnRate=percent(r.returning,r.members);
-  return <details><summary>Game Health · Last 90 Days</summary>
-    <p>{m.completed} Completed · {m.cancelled} Cancelled{cancelRate!=null&&' ('+cancelRate+'% Of Games)'} · {m.average??'N/A'} Average Check-Ins</p>
-    <p>{m.attendanceByCapacity==null?'Capacity Not Recorded':m.attendanceByCapacity+'% Check-Ins Versus Capacity'} · {m.promoted} Of {m.queue} Waitlist Entries Claimed</p>
-    <p>{r.members} Members · {r.returning} Repeat Players{returnRate!=null&&' ('+returnRate+'% Of Members)'} · {r.new} Joined In 30 Days</p>
-    <p>Inactive For At Least 30 / 60 / 90 Days · {r.inactive30} / {r.inactive60} / {r.inactive90}</p>
+  const sections=gameHealthSections({metrics:m,recent:r,...(extra||{})});
+  return <details id={GAME_HEALTH_ANCHOR} onToggle={e=>{if(e.target===e.currentTarget&&e.currentTarget.open)void load();}}><summary>Game Health And Insights</summary>
+    {sections.map(sec=><article key={sec.title}><h3>{sec.title}</h3>{sec.lines.map((line,i)=><p key={i}>{line}</p>)}</article>)}
+    {!extra&&<p role="status">Loading Attendance, Feedback And Recruiting</p>}
     {[['Game Formats',m.formats],['Start Times',m.times]].map(([title,rows])=>rows?.length>0&&<article key={title}>
       <h3>{title}</h3>{rows.map((t,i)=><p key={i}>{t.game_type||t.start_time||'Unspecified'} · {t.games} Games · {t.players} Average Check-Ins</p>)}
       {rows.filter(t=>t.games>=3).length>=2&&<p>Best Average Attendance Across At Least Three Games · {rows.filter(t=>t.games>=3).sort((a,b)=>b.players-a.players).filter((t,i,a)=>t.players===a[0].players).map(t=>t.game_type||t.start_time||'Unspecified').join(', ')}</p>}
@@ -226,7 +246,9 @@ function Command({row,game,act,draft,groupId,seating}){
   const fill=!running&&<button key="fill" type="button" style={view.atRisk||!floorTime?lead:undefined} onClick={()=>draft('smart','Seats Available · '+game.title)}>{open===1?'Fill Last Seat':'Fill My Game'}</button>;
   const message=<button key="message" type="button" onClick={()=>draft('members','')}>Message Everyone</button>;
   const waitlist=<button key="waitlist" type="button" onClick={()=>draft('waiting','A Seat May Be Opening · '+game.title)}>Contact Waitlist</button>;
-  const stream=row.owner&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
+  // Co-hosts stream too: the same staff flag hg_game_desk returns, the same
+  // definition /api/live/room-camera checks (groupCameraHost in roomLive.mjs).
+  const stream=row.staff&&<a key="stream" href={'/room-live?group='+encodeURIComponent(groupId)}>Stream The Room</a>;
   const toggle=<button key="toggle" type="button" style={floorTime&&!view.atRisk?lead:undefined} onClick={()=>act(running?'complete':'start')}>{running?'End Game':'Start Game'}</button>;
   const seats=<button key="seats" type="button" onClick={()=>seating(false)}>Manage Seating</button>;
   const table=secondTable&&<button key="table" type="button" onClick={()=>seating(true)}>Open Second Table</button>;
@@ -274,7 +296,7 @@ function Command({row,game,act,draft,groupId,seating}){
   </>;
 }
 
-export default function GameDesk({groupId,userId,initialGame,manage=false,board}){
+export default function GameDesk({groupId,userId,initialGame,manage=false,board,events,members}){
   const [gameId,pick]=useState(typeof initialGame==='string'?initialGame:'');
   const [row,setRow]=useState(null);
   const [notice,tell]=useState('');
@@ -284,6 +306,11 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
   const [planning,plan]=useState(false);
   const locked=useRef(false);
   const seq=useRef(0);
+  useEffect(()=>{
+    const keep=e=>deskErrors.push(e?.error||e?.reason||e?.message);
+    window.addEventListener('error',keep);window.addEventListener('unhandledrejection',keep);
+    return()=>{window.removeEventListener('error',keep);window.removeEventListener('unhandledrejection',keep);};
+  },[]);
   const read=useCallback(async()=>{
     const token=++seq.current;
     if(document.hidden||!navigator.onLine){setRow(null);return;}
@@ -351,6 +378,10 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
       }else{
         await desk(groupId,gameId,action,payload);
         if(action==='commit')setDraft(null);
+        // Device details are added after the report is safely recorded, so a
+        // diagnostics failure never loses the report itself.
+        if(action==='help')collectDiagnostics(window,{errors:deskErrors.list()})
+          .then(d=>supabase.rpc('hg_help_diagnostics',{p_group:groupId,p_topic:payload?.category,p_diag:d})).catch(()=>{});
       }
       form?.reset();
       tell(action==='publish'?'Published To Members':action==='help'?'Report Recorded':'Saved');
@@ -401,7 +432,8 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board}
       {planning&&<HomePlanner key={'planner:'+gameId} groupId={groupId} initialGame={gameId}/>}
       <HomeTrust key={groupId+userId} groupId={groupId} owner={row.owner} onChange={read}/>
       <Members row={row} act={act}/>
-      {canManage&&<Insights row={row}/>}
+      {canManage&&<Insights row={row} groupId={groupId} gameId={gameId}/>}
+      {canManage&&<HostHelp groupId={groupId} row={row} gameId={gameId} events={events} members={members}/>}
     </fieldset>}
     {draft&&canManage&&<HomeAnnouncement groupId={groupId} initialGameId={draft.gameId??gameId} initialMessage={draft.message} initialAudience={draft.audience} onClose={()=>setDraft(null)}/>}
   </section>;

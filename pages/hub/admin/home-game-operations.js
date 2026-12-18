@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
-import { OPERATIONS_SECTIONS, attentionCount, figureText } from '../../../src/lib/home-games/operationsReport.mjs';
+import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
 
 const C = {
   bg: '#000000',
@@ -80,7 +80,7 @@ export default function HomeGameOperationsAdmin() {
   }
 
   const { report } = state;
-  const attention = report ? attentionCount(report) : 0;
+  const attention = report ? allAttentionCount(report) : 0;
   let body;
   if (state.loading && !report) {
     body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>Loading Home Game Operations...</p>;
@@ -102,7 +102,7 @@ export default function HomeGameOperationsAdmin() {
           {attention > 0 ? `${attention} Failure Or Support Items Need Review` : 'No Failures Or Open Support Items'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
         </p>
-        {OPERATIONS_SECTIONS.map((section) => (
+        {[...OPERATIONS_SECTIONS, ...DELIVERY_SECTIONS].map((section) => (
           <section key={section.title} aria-label={section.title} style={{ margin: '20px 0' }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>{section.title}</h2>
             <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 8, margin: 0 }}>
@@ -119,6 +119,24 @@ export default function HomeGameOperationsAdmin() {
             </dl>
           </section>
         ))}
+        <section aria-label="Player Journey" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>
+            Player Journey{report.journey ? ` · Last ${report.journey.days} Days` : ''}
+          </h2>
+          <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 8 }}>
+            {JOURNEY_FIGURES.map(([key, label], index) => {
+              const text = figureText(report.journey, key);
+              const rate = journeyRate(report.journey, index);
+              return (
+                <li key={key} style={{ padding: 12, borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, minWidth: 0 }}>
+                  <div style={{ fontSize: text === 'Unavailable' ? 14 : 24, fontWeight: 800, color: text === 'Unavailable' ? C.dim : C.text }}>{text}</div>
+                  <div style={{ fontSize: 12, color: C.dim, overflowWrap: 'anywhere' }}>{label}</div>
+                  {rate ? <div style={{ fontSize: 11, color: C.dim }}>{rate}</div> : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
         <section aria-label="Open Support Reports" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Open Support Reports</h2>
           {(report.topics || []).map((t) => <p key={t.topic} style={{ margin: '4px 0', fontSize: 14 }}>{t.topic} · {t.open_count}</p>)}
@@ -128,6 +146,16 @@ export default function HomeGameOperationsAdmin() {
               <summary style={{ minHeight: 44, cursor: 'pointer' }}>{t.topic} · {fmtTime(t.created_at)}</summary>
               <p style={{ fontSize: 13, color: C.dim }}>Group · {t.group_id}</p>
               <p style={{ fontSize: 13, color: C.dim }}>Membership · {t.member_id}</p>
+              {diagnosticRows(t.diagnostics).length > 0 ? (
+                <dl aria-label="Device Diagnostics" style={{ margin: '8px 0', fontSize: 13 }}>
+                  {diagnosticRows(t.diagnostics).map(([label, value]) => (
+                    <div key={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '2px 0' }}>
+                      <dt style={{ color: C.dim }}>{label}:</dt>
+                      <dd style={{ margin: 0, overflowWrap: 'anywhere', minWidth: 0 }}>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : <p style={{ fontSize: 13, color: C.dim }}>No Device Diagnostics Attached.</p>}
               <button type="button" disabled={state.loading} onClick={() => resolveCase(t.id)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>Mark Resolved</button>
             </details>
           ))}
