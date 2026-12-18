@@ -949,7 +949,10 @@ GitHub's environment to execute:
   work with no application logic, the same reason as the Academy check. It
   never deploys, retries, repairs or certifies a release. Its manual
   `identity_setup` input only creates the fixture if absent; it never funds,
-  credits or subscribes anything, and a scheduled run changes nothing. Pinned
+  credits or subscribes anything. The only write a run makes is the one a
+  player makes: if Poker Arena's age gate has no date of birth for the
+  fixture, the mint step states one adult date through the fixture's own
+  session (`fn_set_my_birthday`), once (2026-12-18). Pinned
   by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any
