@@ -1,41 +1,6 @@
--- @live-proof: to_regprocedure('smarter_private.hg_report_to_inbox()') IS NOT NULL
---
--- TIER:    3
--- AFFECTS: new trigger function smarter_private.hg_report_to_inbox.
--- NEEDS:   20261218041000_home_game_round3_schema (hg_safety_alerts,
---          hg_age_flags); public.live_help_tickets with its
---          zz_bug_report_reaches_owner trigger.
---
--- WHAT WAS WRONG: a Home Game safety report, age flag, listing or host report
--- and help request reached only the staff page (and, for two of them, the
--- automated alert queue). Every other report on the site arrives in the
--- owner's Messenger "Report A Bug" chat with a phone push. Nobody was told.
---
--- WHAT THIS DOES: one function writes the same [BUG] ticket the other reports
--- write, in the report's own transaction. That table's existing trigger
--- delivers it (fn_route_bug_report_to_owner) and keeps its own receipt and
--- fault handling. No second delivery path. The message names the game and the
--- player and never carries an address. 20261218182100 attaches it.
--- periodic-work: none.
--- @probe-exempt: smarter_private.hg_report_to_inbox is a trigger function and cannot be called directly; World Hub home-game-report-inbox-postgres.test.mjs fires it through all four tables.
---
--- UNDO: DROP FUNCTION smarter_private.hg_report_to_inbox() after the triggers.
-
-BEGIN;
-SET LOCAL lock_timeout='3s';
-SET LOCAL statement_timeout='10s';
-
-DO $pre$
-BEGIN
-  IF to_regclass('public.hg_safety_alerts') IS NULL OR to_regclass('public.hg_age_flags') IS NULL
-     OR to_regclass('public.hg_reports') IS NULL OR to_regclass('public.hg_help') IS NULL THEN
-    RAISE EXCEPTION 'pre-flight failed: a Home Games report table is missing';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'public.live_help_tickets'::regclass
-                  AND tgname = 'zz_bug_report_reaches_owner' AND tgenabled IN ('O','A')) THEN
-    RAISE EXCEPTION 'pre-flight failed: the bug report route is not attached';
-  END IF;
-END $pre$;
+-- The Home Games report route as production runs it (read 2026-12-18 4:37 PM Central).
+-- Club Arena owns and installed it: 20261218182000 and 20261218182100. The body is
+-- pinned by md5 in home-game-report-inbox-postgres.test.mjs.
 
 CREATE OR REPLACE FUNCTION smarter_private.hg_report_to_inbox()
  RETURNS trigger
@@ -98,4 +63,11 @@ END $function$;
 
 REVOKE ALL ON FUNCTION smarter_private.hg_report_to_inbox() FROM PUBLIC, anon, authenticated;
 
-COMMIT;
+CREATE TRIGGER zz_hg_report_reaches_inbox AFTER INSERT ON public.hg_safety_alerts
+  FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_report_to_inbox();
+CREATE TRIGGER zz_hg_report_reaches_inbox AFTER INSERT ON public.hg_age_flags
+  FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_report_to_inbox();
+CREATE TRIGGER zz_hg_report_reaches_inbox AFTER INSERT ON public.hg_reports
+  FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_report_to_inbox();
+CREATE TRIGGER zz_hg_report_reaches_inbox AFTER INSERT ON public.hg_help
+  FOR EACH ROW EXECUTE FUNCTION smarter_private.hg_report_to_inbox();

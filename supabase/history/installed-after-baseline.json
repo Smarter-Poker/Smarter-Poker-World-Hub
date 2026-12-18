@@ -2005,18 +2005,6 @@
       "sha256": "5f5d00de9dc44e55bc201dd2f7b7d9e6cfbffc5bc102fe6733e918780cfe44e0",
       "installedVersion": "20261218182257",
       "installedName": "trivia_health_reads_the_eligible_pool_once"
-    },
-    {
-      "path": "supabase/migrations/20261218182000_home_game_reports_reach_the_inbox.sql",
-      "sha256": "a938920789d7e17d79c488821733b55e0352e8d72507000a7084c02602543efa",
-      "installedVersion": "20261218182000",
-      "installedName": "home_game_reports_reach_the_inbox"
-    },
-    {
-      "path": "supabase/migrations/20261218182100_home_game_reports_reach_the_inbox_attach.sql",
-      "sha256": "c01496da5ac608f96ea2abdc30d64e49cb94a32b77696a954a9a9cc26b29167a",
-      "installedVersion": "20261218182100",
-      "installedName": "home_game_reports_reach_the_inbox_attach"
     }
   ]
 }

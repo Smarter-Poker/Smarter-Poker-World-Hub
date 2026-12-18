@@ -1,7 +1,7 @@
 // Home Game reports reach the owner's Messenger "Report A Bug" chat and phone
 // (Dan, 2026-12-18). Report A Problem, age flags, listing and host reports and
-// help requests first reached only a staff page. The exact Club Arena files run
-// on PostgreSQL 17 over production's table definitions, through production's own
+// help requests first reached only a staff page. The route Club Arena
+// installed, pinned by md5, runs on PostgreSQL 17 over production's table definitions, through production's own
 // delivery function.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -61,8 +61,8 @@ test('every Home Game report reaches the owner chat and phone on PostgreSQL 17',
     file(fx('home-game-report-inbox-route.sql'));
     for (const [fn, md5] of [['fn_route_bug_report_to_owner(text,uuid)', '6e85c446ebf8d77d100b7efcdae0bb40'], ['fn_bug_report_route_on_insert()', '499285318963e4f2cb823c4e7d19410c']])
       assert.equal(query(`SELECT md5(pg_get_functiondef('public.${fn}'::regprocedure))`), md5, fn + ' is the production body');
-    file(mig('20261218182000_home_game_reports_reach_the_inbox.sql'));
-    file(mig('20261218182100_home_game_reports_reach_the_inbox_attach.sql'));
+    file(fx('home-game-report-inbox-installed.sql'));
+    assert.equal(query(`SELECT md5(pg_get_functiondef('smarter_private.hg_report_to_inbox()'::regprocedure))`), 'd415a92d835f9a5033cca470a5b3d8f2', 'the report route is the production body');
 
     const MEMBER = id(501);
     query(`INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ('${H}','h@example.org',now()),('${P}','p@example.org',now()),('${A}','a@example.org',now()),('${O}','o@example.org',now()),('${V}','v@example.org',now());
