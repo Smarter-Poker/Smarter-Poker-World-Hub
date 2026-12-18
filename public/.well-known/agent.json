@@ -79,7 +79,7 @@
     {
       "id": "poker-equity-and-matchups",
       "name": "Poker Equity, Multiway All-In EV, Flop Texture, Showdown & Hand-Vs-Hand Matchup Solver",
-      "description": "Compute exact Hold'em/Omaha equities, 3-way/4-way all-in side pot EV, 7-card showdown winners, flop board texture C-Bet sizing, PLO straight wrap outs, hypergeometric draw outs, river bluff-catch EV, and 25 canonical preflop matchup breakdowns.",
+      "description": "Compute Hold'em/Omaha equities (exact enumeration; Omaha preflop is a labelled sample), 3-way/4-way all-in side pot EV, 7-card showdown winners, flop board texture with a rule-of-thumb C-bet guideline, PLO straight wrap outs, hypergeometric draw outs, river bluff-catch EV, and 25 canonical preflop matchup breakdowns.",
       "tags": ["poker", "odds", "outs", "matchups", "gto", "board-texture", "showdown", "plo"]
     },
     {

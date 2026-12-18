@@ -144,7 +144,7 @@ export default function ThreeBetCalculatorPage({
   const schema = useMemo(() => {
     return hubProductSchema({
       path: canonicalPath,
-      name: 'Smarter.Poker GTO 3-Bet, 4-Bet & Minimum Defense Calculator',
+      name: 'Smarter.Poker 3-Bet, 4-Bet & Minimum Defense Calculator',
       description: pageDesc,
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'GTO Preflop 3-Bet & 4-Bet Sizing Calculator',

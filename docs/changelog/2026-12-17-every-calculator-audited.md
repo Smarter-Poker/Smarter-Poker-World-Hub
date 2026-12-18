@@ -510,3 +510,71 @@ Three records were added to `/corrections` (`src/content/corrections/SAT2.mjs`).
 To state a new satellite figure in content: add the table to
 `satelliteFacts.mjs`, add its outputs to `publishedSatelliteFigures()`, and
 import the string. Do not type the number.
+
+## Fourth round, 2026-12-18: what machines read about the tools
+
+The tool pages have stated their method since 12-17. The copies that AI
+directories, crawlers, feeds and embeds read had not been brought into line,
+and neither had the separate `smarter-poker-mcp` repository, whose offline
+fallback still carried the pre-audit formulas.
+
+### What was found in this repository
+
+About 60 lines across 29 files still described a rule-of-thumb tool as exact:
+
+| Tool | Old wording (examples) | Now |
+| :--- | :--- | :--- |
+| Blind vs blind | "Small Blind Vs Big Blind (BvB) GTO Equilibrium Matrix Solver", "GTO Range & Limp-Raise Matrix", badge "SB Vs BB Equilibrium", manifest "Blind vs Blind Equilibrium" | "Pot Odds, MDF & Approximate Chart" |
+| Board texture | "GTO C-Bet Strategy Analyzer", "Optimal GTO C-Bet Sizing", "solver C-bet sizing", badge "Flop C-Bet Solver"; `/api/ai/rag-chunks` said raisers c-bet "85%+" on A-7-2 | "C-Bet Guideline", "approximate rule-of-thumb C-bet guideline"; the A-7-2 line reads the analyzer |
+| Push/fold | "Short-Stack Push/Fold Nash Equilibrium Chart ... across every table position" | "Push/Fold Chart By Seat: heads-up Nash for the small blind, approximate for other seats" |
+| Heads-up push/fold | Badge and manifest "1BB-25BB"; embed SDK "Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver" | "1BB-20BB"; "Heads-Up Push/Fold Nash Equilibrium Chart" |
+| 3-bet, isolation | "GTO", "Solver-Approved", "Solver-Backed", "Optimal" | "Standard-rule sizing (a convention)" |
+| Rake | Share card badge "LIVE CASH RAKE SOLVER" | "LIVE CASH RAKE ESTIMATE" |
+| Odds (MCP registry manifest, agent card) | "exact Holdem/PLO equity" | "exact enumeration; Omaha preflop is a labelled sample" |
+
+The MCP tool descriptions in `src/lib/mcp/mcpServer.mjs` had already been
+corrected on 12-17; one prompt ("GTO C-Bet sizing") and one instruction line
+("optimal" isolation sizing) had not.
+
+### Why it broke
+
+Cause 7 of the audit: catalogue copy written apart from the tools. The 12-17
+guard for it (`retired claims do not return in catalogue copy`) lists nine
+exact phrases and scans `pages`, `src/lib/seo`, `src/lib/mcp` and the llms
+files. A list of phrases only stops the phrases someone thought of, and it did
+not read `public/.well-known`, `public/embed-sdk.js` or `public/api/openapi.json`.
+
+### The guard
+
+`src/lib/mcp/toolMethodLabels.mjs` lists the tools whose headline output is a
+rule of thumb, and the test holds that list to the method entries the pages
+print: a tool whose page says "Rule Of Thumb", "Approximate", "A Convention"
+or "Estimate" must be on it.
+`__tests__/machine-descriptions-match-the-tool-methods.law.test.mjs` then:
+
+- fails an MCP tool, prompt or instruction that describes such a tool as GTO,
+  Nash, Solver, Equilibrium or Optimal, and requires its description to say
+  what it is;
+- scans every catalogue surface (pages, SEO and MCP libraries, the embed SDK,
+  llms files) for those words in the title, description, badge or summary of
+  an entry that points at such a tool, and proves the scan fires on six of the
+  corrected lines;
+- scans the static manifests, `openapi.json` and the llms files for the
+  retired claims, including the old example numbers (64.1%, half bluffs);
+- recomputes the published worked examples from the shared modules.
+
+`/.well-known/mcp-tool-methods.json` (written by
+`node scripts/generate-mcp-tool-methods.mjs --write`, checked by the test)
+publishes the labels and five worked examples computed by the tools: heads-up
+10 BB with no ante 58.1%, a pot-sized bet 33.33% bluffs, AKo against 22 46.96%
+to 53.04%, and the satellite table 56.9%, 93.5% and 75.9%. The
+`smarter-poker-mcp` repository checks its README and embedded descriptions
+against that file.
+
+Not changed: tools the site still labels GTO (the preflop range charts, the
+position guides, the HUD benchmarks) were not relabelled here; that would be
+a product decision about those datasets, not a wording fix. `/api/ai/rag-chunks`
+still carries typed population claims ("population check-raises only 6.5%")
+with no stated basis; only its board texture line was corrected.
+
+Five records were added to `/corrections` (`src/content/corrections/MD.mjs`).

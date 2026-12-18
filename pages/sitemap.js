@@ -318,7 +318,7 @@ export default function HtmlSitemapPage({
         <SitemapSection title="Poker Hand Matchup Odds" items={handMatchups} />
         <SitemapSection title="Featured Free Poker Calculators & Tools" items={FEATURED_TOOL_LINKS} />
         <SitemapSection title="PLO4, PLO5, PLO6 & PLO8 Matchup Equity Guides" items={ploMatchups} />
-        <SitemapSection title="Short-Stack (5BB To 20BB) Nash Push/Fold Charts" items={pushFoldCharts} />
+        <SitemapSection title="Short-Stack (5BB To 20BB) Push/Fold Charts By Seat" items={pushFoldCharts} />
         <SitemapSection title="Flagship Interactive GTO Training Drills" items={topGtoDrills} />
         <SitemapSection title="GTO Poker Strategy Lessons" items={lessons} />
         <SitemapSection title="Open Poker Industry Research & Data Studies" items={reports} />

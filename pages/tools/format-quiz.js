@@ -76,7 +76,7 @@ const FORMAT_PROFILES = {
     summary:
       'Designed For Players With 6-To-10+ Hour Session Blocks Who Thrive On Short-Stack Push/Fold Math, PKO Bounty Discounts, And Final Table ICM Pressure.',
     roadmap: [
-      { day: 'Day 1: Short-Stack Push/Fold Nash Equilibrium', task: 'Master 5BB To 20BB Shove And Call Charts With Big Blind Antes.', href: '/tools/push-fold-calculator', label: 'Open Push/Fold Charts' },
+      { day: 'Day 1: Short-Stack Push/Fold Charts', task: 'Master 5BB To 20BB Shove And Call Charts With Big Blind Antes.', href: '/tools/push-fold-calculator', label: 'Open Push/Fold Charts' },
       { day: 'Day 2: Malmuth-Harville ICM & Bubble Factors', task: 'Convert Chip Stacks Into Real Dollar Equity On Final Table Bubbles.', href: '/tools/icm-calculator', label: 'Open ICM Calculator' },
       { day: 'Day 3: PKO & Mystery Bounty Chip Equivalents', task: 'Discount Calling Thresholds Using The 33.3% Starting Stack Rule.', href: '/tools/bounty-calculator', label: 'Open Bounty Calculator' },
       { day: 'Day 4: Final Table ICM Vs. Chip Chop Deals', task: 'Compare Exact ICM Chops Against Linear Chip Chops And Trophy Saves.', href: '/tools/chop-calculator', label: 'Open Final Table Chop Tool' },
