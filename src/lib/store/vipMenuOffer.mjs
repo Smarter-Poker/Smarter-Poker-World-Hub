@@ -238,22 +238,25 @@ export function vipSignupRowCopy(offer, { variant = 'a', native = false } = {}) 
       tone: 'alert',
     };
   }
-  if (native) return { label, line: VIP_SIGNUP_ROW_UNKNOWN_LINE, pill: null, tone: 'gold' };
+  if (native) return { label, line: VIP_SIGNUP_ROW_UNKNOWN_LINE, pill: null, tone: 'chrome' };
   switch (state) {
     case 'intro':
       return variant === 'b'
-        ? { label, line: `Get ${CHIPS} Chips And ${DIAMONDS} Diamonds With VIP`, pill: `Just ${FIRST}`, tone: 'gold' }
-        : { label, line: `Includes ${CHIPS} Chips And ${DIAMONDS} Diamonds`, pill: `${FIRST} First Month`, tone: 'gold' };
+        ? { label, line: `Get ${CHIPS} Chips And ${DIAMONDS} Diamonds With VIP`, pill: `Just ${FIRST}`, tone: 'chrome' }
+        : { label, line: `Includes ${CHIPS} Chips And ${DIAMONDS} Diamonds`, pill: `${FIRST} First Month`, tone: 'chrome' };
     case 'verify':
-      return { label, line: 'Verify Your Phone For 1 Free Month Of VIP', pill: 'Free Month', tone: 'gold' };
+      /* The $1 first month waits on a verified email (resolveVipIntroOffer,
+         reason verify_contact). There is no phone free month (Dan,
+         2026-12-17: "that doesn't exist anymore, its $1 VIP Only"). */
+      return { label, line: 'Verify Your Email To Unlock It', pill: `${FIRST} First Month`, tone: 'chrome' };
     case 'comeback':
-      return { label, line: `Come Back For ${COMEBACK}, Then ${REGULAR}/Month`, pill: `${COMEBACK} First Month`, tone: 'gold' };
+      return { label, line: `Come Back For ${COMEBACK}, Then ${REGULAR}/Month`, pill: `${COMEBACK} First Month`, tone: 'chrome' };
     case 'regular':
       return {
         label,
         line: `${VIP_SIGNUP_PROMO.renewalChips} Promo Chips And ${VIP_SIGNUP_PROMO.renewalDiamonds} Diamonds Every Month`,
         pill: `${REGULAR}/Month`,
-        tone: 'gold',
+        tone: 'chrome',
       };
     case 'term_ending': {
       const ends = formatVipTermEnd(offer.termEndsAt);
@@ -263,11 +266,11 @@ export function vipSignupRowCopy(offer, { variant = 'a', native = false } = {}) 
         line: `Your VIP Ends ${ends}. ${after === 'intro' ? `Keep It With ${CHIPS} Chips And ${DIAMONDS} Diamonds` : 'Keep It Going'}`,
         pill:
           after === 'intro' ? `${FIRST} First Month` : after === 'comeback' ? `${COMEBACK} First Month` : after === 'regular' ? `${REGULAR}/Month` : null,
-        tone: 'gold',
+        tone: 'chrome',
       };
     }
     default:
-      return { label, line: VIP_SIGNUP_ROW_UNKNOWN_LINE, pill: null, tone: 'gold' };
+      return { label, line: VIP_SIGNUP_ROW_UNKNOWN_LINE, pill: null, tone: 'chrome' };
   }
 }
 
@@ -277,14 +280,13 @@ export const VIP_SIGNUP_ENTRIES = Object.freeze(['wh_menu', 'ca_menu', 'wh_home'
 export const VIP_MONTHLY_PATH = `/hub/vip-membership/${VIP_INTRO_OFFER.plan}`;
 export const VIP_MANAGE_PATH = '/hub/vip-membership/manage';
 
-export function vipSignupRowHref(offer, { entry, returnPath = '/hub' } = {}) {
+export function vipSignupRowHref(offer, { entry } = {}) {
   const tag = VIP_SIGNUP_ENTRIES.includes(entry) ? entry : 'wh_menu';
   const state = offer?.state || 'unknown';
   /* No direct checkout from the row: a $1 buyer must read the $20 renewal
      terms before paying (Dan, 2026-12-17: "user who sign up for the $1 vip
      need to know that the following month, they will be charged the $20"),
      and the monthly page is where they are stated. */
-  if (state === 'verify') return `/hub/verify-phone?next=${encodeURIComponent(returnPath || '/hub')}`;
   if (state === 'update_card') return `${VIP_MANAGE_PATH}?entry=${tag}`;
   return `${VIP_MONTHLY_PATH}?entry=${tag}`;
 }

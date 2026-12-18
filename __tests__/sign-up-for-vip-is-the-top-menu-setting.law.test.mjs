@@ -151,10 +151,19 @@ test('the words, exactly, with every price read from the offer terms', () => {
   assert.equal(VIP_SIGNUP_PROMO.diamonds, 500);
   const words = (offer, opts) => vipSignupRowCopy(offer, opts);
   assert.deepEqual(words({ state: 'intro' }, { variant: 'a' }),
-    { label: 'Sign Up For VIP', line: 'Includes 25 Chips And 500 Diamonds', pill: '$1 First Month', tone: 'gold' });
+    { label: 'Sign Up For VIP', line: 'Includes 25 Chips And 500 Diamonds', pill: '$1 First Month', tone: 'chrome' });
   assert.deepEqual(words({ state: 'intro' }, { variant: 'b' }),
-    { label: 'Sign Up For VIP', line: 'Get 25 Chips And 500 Diamonds With VIP', pill: 'Just $1', tone: 'gold' });
-  assert.equal(words({ state: 'verify' }).line, 'Verify Your Phone For 1 Free Month Of VIP');
+    { label: 'Sign Up For VIP', line: 'Get 25 Chips And 500 Diamonds With VIP', pill: 'Just $1', tone: 'chrome' });
+  // No phone free month exists (Dan, 2026-12-17: "its $1 VIP Only"): an
+  // account whose email is not verified yet is still sold the $1 first month.
+  assert.deepEqual(words({ state: 'verify' }),
+    { label: 'Sign Up For VIP', line: 'Verify Your Email To Unlock It', pill: '$1 First Month', tone: 'chrome' });
+  for (const state of ['intro', 'verify', 'comeback', 'regular', 'update_card', 'unknown']) {
+    for (const variant of ['a', 'b']) {
+      const all = Object.values(words({ state }, { variant })).join(' ');
+      assert.doesNotMatch(all, /phone|free month|free vip/i, `${state}/${variant}`);
+    }
+  }
   assert.equal(words({ state: 'comeback' }).pill, '$10 First Month');
   assert.equal(words({ state: 'regular' }).line, '20 Promo Chips And 500 Diamonds Every Month');
   assert.equal(words({ state: 'regular' }).pill, '$20/Month');
@@ -196,8 +205,7 @@ test('every state leads to the one page that can act on it; the row starts nothi
   // Never straight to Stripe: the $20 renewal terms are shown first.
   assert.equal(vipSignupRowHref({ state: 'intro' }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?entry=wh_menu');
   assert.equal(vipSignupRowHref({ state: 'update_card' }, { entry: 'wh_menu' }), '/hub/vip-membership/manage?entry=wh_menu');
-  assert.equal(vipSignupRowHref({ state: 'verify' }, { returnPath: '/hub/social' }), '/hub/verify-phone?next=%2Fhub%2Fsocial');
-  for (const state of ['intro', 'comeback', 'regular', 'term_ending', 'unknown']) {
+  for (const state of ['intro', 'verify', 'comeback', 'regular', 'term_ending', 'unknown']) {
     assert.equal(vipSignupRowHref({ state }, { entry: 'wh_menu' }), '/hub/vip-membership/monthly?entry=wh_menu', state);
   }
   assert.equal(readVipSignupEntry('ca_menu'), 'ca_menu');
@@ -230,4 +238,32 @@ test('the purchase page never starts a checkout on its own, and says when a refu
   const hook = read('src/lib/store/useVipIntroOffer.js');
   assert.match(hook, /listenBroadcast\('smarter_poker_vip_sync', reread\)/);
   assert.match(hook, /addEventListener\('vip-status-changed', reread\)/);
+});
+
+test('the plate carries no gold or yellow and a drawn chrome crown, never a stock icon', () => {
+  /* Dan, 2026-12-17: "we don't use yellow anywhere on smarter.poker" and
+     "crown is fine, you just need a more dynamic icon... that one is very
+     generic". The first plate shipped a gold rim and a lucide line crown. */
+  const row = readFileSync(new URL('../src/components/ui/VipSignupMenuRow.jsx', import.meta.url), 'utf8');
+  const crown = readFileSync(new URL('../src/components/ui/VipChromeCrown.jsx', import.meta.url), 'utf8');
+  const css = row.match(/VIP_SIGNUP_PLATE_CSS = `([\s\S]*?)`;/)[1];
+  const amber = (text) => {
+    const hits = [];
+    for (const m of text.matchAll(/#([0-9a-f]{6})\b/gi)) {
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+      if (r > 150 && g > 100 && b < g * 0.7 && r - b > 90 && !(r > 200 && g < 140)) hits.push(m[0]);
+    }
+    for (const m of text.matchAll(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/g)) {
+      const [r, g, b] = m.slice(1, 4).map(Number);
+      if (r > 150 && g > 100 && b < g * 0.7 && r - b > 90 && !(r > 200 && g < 140)) hits.push(m[0]);
+    }
+    return hits;
+  };
+  assert.deepEqual(amber(css), [], 'gold/yellow in the plate CSS');
+  assert.deepEqual(amber(crown), [], 'gold/yellow in the crown');
+  assert.doesNotMatch(row, /import \{[^}]*\bCrown\b[^}]*\} from 'lucide-react'/);
+  assert.match(row, /import VipChromeCrown from '\.\/VipChromeCrown'/);
+  assert.match(row, /<VipChromeCrown size=\{36\} \/>/);
+  assert.match(crown, /useId/);
+  assert.doesNotMatch(row + crown, /tone: 'gold'|data-tone='gold'/);
 });
