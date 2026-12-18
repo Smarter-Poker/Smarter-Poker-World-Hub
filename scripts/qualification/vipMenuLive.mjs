@@ -76,6 +76,16 @@ async function checkSurface(context, surface, menuOffer, userId) {
       await sameDevice.getByRole('button', { name: 'This Is A New Device' }).click();
       await sameDevice.waitFor({ state: 'hidden', timeout: 30_000 });
     }
+    // A browser that has never entered Poker Arena is shown its welcome notice
+    // (Club Arena src/components/modals/ClubArenaWelcomeModal.tsx). The fixture
+    // agrees and enters, exactly as a first-time player does (2026-12-18: the
+    // notice covered the menu on the fourth live run).
+    const welcome = page.locator('[role="dialog"], [role="alertdialog"], [aria-modal="true"]').filter({ hasText: 'Welcome To Poker Arena' }).first();
+    if (await welcome.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) {
+      await welcome.getByRole('checkbox', { name: 'I Understand And Agree To These Terms' }).click();
+      await welcome.getByRole('button', { name: 'Enter Poker Arena' }).click();
+      await welcome.waitFor({ state: 'hidden', timeout: 30_000 });
+    }
     const fromUrl = new URL(page.url());
     const fromPath = `${fromUrl.pathname}${fromUrl.search}`;
     try {
