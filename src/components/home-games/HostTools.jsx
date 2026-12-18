@@ -13,7 +13,8 @@ const field = { minHeight: 44, width: '100%', padding: '8px 12px', borderRadius:
 const panel = { padding: 16, borderRadius: 14, border: '1px solid #6d86a3', background: 'linear-gradient(160deg,#2a3a4f,#101b2b 60%,#1b2a3d)', boxShadow: 'inset 0 1px #d6ecff55, 0 0 14px #2f8cff22', display: 'grid', gap: 10 };
 const fail = (error, fallback) => trustErrorMessage(error) || fallback;
 
-// Host: "Flag Possible Underage Player" on an approved member.
+// Host: "Flag Age" on an approved member who may be underage. Only the final
+// send is red; the button sits beside every member.
 export function FlagUnderage({ groupId, userId, name, db = supabase }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -21,12 +22,13 @@ export function FlagUnderage({ groupId, userId, name, db = supabase }) {
   if (!groupId || !userId) return null;
   if (state === 'sent') return <p role="status" style={{ fontSize: '.85rem' }}>Flagged For Age Review</p>;
   return <div>
-    <button type="button" style={warn} aria-expanded={open} onClick={() => setOpen(!open)}>Flag Possible Underage Player</button>
+    <button type="button" style={{ ...button, padding: '6px 12px', fontSize: '.85rem', whiteSpace: 'nowrap' }} aria-expanded={open} aria-label={'Flag Age: ' + (name || 'This Player') + ' May Be Underage'} onClick={() => setOpen(!open)}>Flag Age</button>
     {open && <form style={{ ...panel, marginTop: 8 }} onSubmit={async (e) => {
       e.preventDefault(); setState('sending');
       try { await flagUnderage(db, { group: groupId, user: userId, note }); setState('sent'); }
       catch (error) { setState(fail(error, 'The Flag Was Not Sent. Try Again.')); }
     }}>
+      <strong>Flag Possible Underage Player</strong>
       <p>{name || 'This Player'} Will Be Reviewed By Our Team. Until Then They Cannot Join Other Home Games. They Are Not Told Who Flagged Them.</p>
       <label style={{ display: 'grid', gap: 6 }}>What Did You Notice? <textarea style={{ ...field, minHeight: 88 }} maxLength={UNDERAGE_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <button type="submit" style={warn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send For Age Review'}</button>
