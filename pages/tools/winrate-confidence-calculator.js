@@ -20,6 +20,7 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -254,8 +255,20 @@ export default function WinrateConfidenceCalculatorPage() {
 
   const summaryText = `Observed Winrate: ${metrics.safeWr} ${metrics.unitLabel} (SD ${metrics.safeSd} Over ${metrics.safeHands.toLocaleString('en-US')} Hands / ${metrics.hoursPlayed} Hrs) | 95% CI: [${metrics.ci95Low}, ${metrics.ci95High}] ${metrics.unitLabel} | P(True Winrate < 0): ${metrics.probTrueLosingPct}%`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Because Texas Holdem Carries An Average Standard Deviation Of <strong>85 To 100 BB/100</strong> (And Pot-Limit Omaha <strong>125 To 145 BB/100</strong>), Even A <strong>50,000-Hand Sample</strong> Still Has A 95% Confidence Margin Of <strong>+/- {margin95Bb100(MARGIN_TABLE_NLH_SD, 50000).toFixed(1)} BB/100</strong> At An {MARGIN_TABLE_NLH_SD} BB/100 Standard Deviation. Use This Calculator To Compute Your 70%, 95%, And 99% Winrate Bounds.
+    </p>
+  );
+  const fields = [
+    { key: 'wr', label: `Observed Winrate (${metrics.unitLabel})`, value: observedWinrate, set: setObservedWinrate, step: '0.5' },
+    { key: 'sd', label: `Standard Deviation (${metrics.unitLabel})`, value: stdDev, set: setStdDev, min: '5', step: '5' },
+    { key: 'hands', label: 'Total Hands Played', value: sampleHands, set: setSampleHands, min: '100', step: '1000' },
+    { key: 'hph', label: 'Hands Per Hour (30 Live / 250 Online)', value: handsPerHour, set: setHandsPerHour, min: '15', max: '1000', step: '5' },
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Winrate Confidence Calculator"
         description={pageDesc}
@@ -263,40 +276,23 @@ export default function WinrateConfidenceCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Winrate Confidence Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Winrate Confidence-Interval &amp; Sample Size Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> Because Texas Holdem Carries An Average Standard Deviation Of <strong>85 To 100 BB/100</strong> (And Pot-Limit Omaha <strong>125 To 145 BB/100</strong>), Even A <strong>50,000-Hand Sample</strong> Still Has A 95% Confidence Margin Of <strong>+/- {margin95Bb100(MARGIN_TABLE_NLH_SD, 50000).toFixed(1)} BB/100</strong> At An {MARGIN_TABLE_NLH_SD} BB/100 Standard Deviation. Use This Calculator To Compute Your 70%, 95%, And 99% Winrate Bounds.
-        </p>
-
+      <ToolPageShell
+        slug="winrate-confidence-calculator"
+        crumb="Winrate Confidence Calculator"
+        heading="Poker Winrate Confidence-Interval & Sample Size Calculator"
+        helpAnswer={directAnswer}
+        faqs={WINRATE_CONF_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Winrate Confidence Calculator"
           toolPath={canonicalPath}
@@ -308,236 +304,128 @@ export default function WinrateConfidenceCalculatorPage() {
 
         <section
           aria-label="Interactive Winrate Confidence Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+          <h2 className="sd-section-title">
             Enter Observed Winrate, Standard Deviation &amp; Hand Sample
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Measurement Mode
-                <select
-                  value={unitMode}
-                  onChange={(e) => setUnitMode(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="bb100">BB/100 Hands Mode</option>
-                  <option value="hourly">Live Hourly ($/Hr) Mode</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Measurement Mode</span>
+              <select
+                className="sd-select"
+                value={unitMode}
+                onChange={(e) => setUnitMode(e.target.value)}
+              >
+                <option value="bb100">BB/100 Hands Mode</option>
+                <option value="hourly">Live Hourly ($/Hr) Mode</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Observed Winrate ({metrics.unitLabel})
+            {fields.map((field) => (
+              <label key={field.key} className="sd-field">
+                <span className="sd-field-label">{field.label}</span>
                 <input
+                  className="sd-input"
                   type="number"
-                  step="0.5"
-                  value={observedWinrate}
-                  onChange={(e) => setObservedWinrate(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
+                  inputMode="decimal"
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  value={field.value}
+                  onChange={(e) => field.set(e.target.value)}
                 />
               </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Standard Deviation ({metrics.unitLabel})
-                <input
-                  type="number"
-                  min="5"
-                  step="5"
-                  value={stdDev}
-                  onChange={(e) => setStdDev(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Hands Played
-                <input
-                  type="number"
-                  min="100"
-                  step="1000"
-                  value={sampleHands}
-                  onChange={(e) => setSampleHands(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hands Per Hour (30 Live / 250 Online)
-                <input
-                  type="number"
-                  min="15"
-                  max="1000"
-                  step="5"
-                  value={handsPerHour}
-                  onChange={(e) => setHandsPerHour(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                70% Confidence Interval (1 SD)
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                [{metrics.ci70Low}, {metrics.ci70High}] {metrics.unitLabel}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">70% Confidence Interval (1 SD)</span>
+              <span className="sd-metric-value sd-metric-status">
+                [{metrics.ci70Low}, {metrics.ci70High}]<span className="sd-metric-unit">{metrics.unitLabel}</span>
+              </span>
+              <span className="sd-metric-note">
                 Standard Error: +/- {metrics.standardError} {metrics.unitLabel}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                95% Confidence Interval (1.96 SD)
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                [{metrics.ci95Low}, {metrics.ci95High}] {metrics.unitLabel}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">95% Confidence Interval (1.96 SD)</span>
+              <span className="sd-metric-value sd-emphasis sd-metric-status">
+                [{metrics.ci95Low}, {metrics.ci95High}]<span className="sd-metric-unit">{metrics.unitLabel}</span>
+              </span>
+              <span className="sd-metric-note">
                 99% CI Bounds: [{metrics.ci99Low}, {metrics.ci99High}]
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                P(True Winrate &lt; 0) Losing Risk
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.probTrueLosingPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">P(True Winrate &lt; 0) Losing Risk</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.probTrueLosingPct}<span className="sd-metric-unit">%</span>
+              </span>
+              <span className="sd-metric-note">
                 Normal CDF Probability You Are Actually Under 0
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                {metrics.sampleCard.title}
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">{metrics.sampleCard.title}</span>
+              <span className="sd-metric-value sd-metric-status">
                 {metrics.sampleCard.primary}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.sampleCard.secondary}
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ margin: '16px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {WINRATE_CONFIDENCE_MODEL_NOTE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="winrate-confidence-calculator"
-            toolName="Poker Winrate Confidence Calculator"
-            eyebrow="Free Sample Cloud Sync"
-            title="Save This Winrate Confidence Interval Free"
-            description="Store Observed BB/100 Winrates, Sample Sizes & True-Winrate Confidence Ranges Across Devices."
-            ctaLabel="Save Confidence Spot Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-winrate-confidence-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="winrate-confidence-calculator"
+          toolName="Poker Winrate Confidence Calculator"
+          eyebrow="Free Sample Cloud Sync"
+          title="Save This Winrate Confidence Interval Free"
+          description="Store Observed BB/100 Winrates, Sample Sizes & True-Winrate Confidence Ranges Across Devices."
+          ctaLabel="Save Confidence Spot Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-winrate-confidence-calculator"
+          redirectPath={canonicalPath}
+        />
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             95% Winrate Margin Of Error By Sample Size (NLH Vs PLO)
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Comparison Of 95% Confidence Margins Between NLH ({MARGIN_TABLE_NLH_SD} BB/100 SD) And PLO4 ({MARGIN_TABLE_PLO_SD} BB/100 SD), Computed As 1.96 × SD / Square Root Of (Hands / 100)
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hand Sample Size</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>NLH 95% Margin</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>PLO4 95% Margin</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Statistical Reliability</th>
+                <tr>
+                  <th scope="col">Hand Sample Size</th>
+                  <th scope="col">NLH 95% Margin</th>
+                  <th scope="col">PLO4 95% Margin</th>
+                  <th scope="col">Statistical Reliability</th>
                 </tr>
               </thead>
               <tbody>
                 {SAMPLE_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.sampleSize} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.sampleSize}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>+/- {row.nlhMargin95.toFixed(1)} BB/100</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>+/- {row.ploMargin95.toFixed(1)} BB/100</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.reliability}</td>
+                  <tr key={row.sampleSize}>
+                    <td className="sd-cell-head" data-label="Hand Sample Size">{row.sampleSize}</td>
+                    <td className="sd-cell-emphasis" data-label="NLH 95% Margin">+/- {row.nlhMargin95.toFixed(1)} BB/100</td>
+                    <td className="sd-cell-value" data-label="PLO4 95% Margin">+/- {row.ploMargin95.toFixed(1)} BB/100</td>
+                    <td data-label="Statistical Reliability">{row.reliability}</td>
                   </tr>
                 ))}
               </tbody>
@@ -573,8 +461,8 @@ export default function WinrateConfidenceCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

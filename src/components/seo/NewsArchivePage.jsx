@@ -4,6 +4,7 @@ import Link from 'next/link';
 import SEOHead from './SEOHead';
 import UniversalHeader from '../ui/UniversalHeader';
 import { newsImageUrl } from '../../lib/security/imageHosts.js';
+import { newsImageFallback } from '../news/newsImageFallback';
 import {
   SITE_ORIGIN,
   newsArchivePagePath,
@@ -201,7 +202,7 @@ export default function NewsArchivePage({
               ) : (
                 <section className="archive-list" aria-label="Published Poker News Articles">
                   {filteredArticles.map((article, idx) => {
-                    const thumbSrc = newsImageUrl(article.image_url) || FALLBACK_THUMB;
+                    const thumbSrc = newsImageUrl(article.image_url, { width: 640 }) || FALLBACK_THUMB;
                     return (
                       <article key={article.id} className="archive-card">
                         <Link
@@ -216,12 +217,7 @@ export default function NewsArchivePage({
                             height={200}
                             loading={idx < 4 ? 'eager' : 'lazy'}
                             decoding="async"
-                            onError={(ev) => {
-                              if (!ev.currentTarget.dataset.fb) {
-                                ev.currentTarget.dataset.fb = '1';
-                                ev.currentTarget.src = FALLBACK_THUMB;
-                              }
-                            }}
+                            {...newsImageFallback(FALLBACK_THUMB)}
                           />
                         </Link>
                         <div className="archive-card-body">

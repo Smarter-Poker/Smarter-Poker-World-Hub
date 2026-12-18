@@ -41,7 +41,7 @@
     },
     'push-fold-calculator': {
       path: '/tools/push-fold-calculator',
-      title: 'Short-Stack Push/Fold Nash Equilibrium Chart',
+      title: 'Short-Stack Push/Fold Chart By Seat',
       anchor: 'Smarter.Poker Push/Fold Nash Chart',
       height: 780
     },
@@ -101,7 +101,7 @@
     },
     '3bet-calculator': {
       path: '/tools/3bet-calculator',
-      title: 'GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
+      title: 'Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
       anchor: 'Smarter.Poker GTO 3-Bet & 4-Bet Calculator',
       height: 740
     },
@@ -155,7 +155,7 @@
     },
     'board-texture-analyzer': {
       path: '/tools/board-texture-analyzer',
-      title: 'Flop Board Texture & GTO C-Bet Strategy Analyzer',
+      title: 'Flop Board Texture Analyzer & C-Bet Guideline',
       anchor: 'Smarter.Poker Flop Board Texture & C-Bet Analyzer',
       height: 780
     },
@@ -299,7 +299,7 @@
     },
     'heads-up-push-fold-calculator': {
       path: '/tools/heads-up-push-fold-calculator',
-      title: 'Heads-Up & 3-Max Spin Push/Fold Nash Equilibrium Solver',
+      title: 'Heads-Up Push/Fold Nash Equilibrium Chart',
       anchor: 'Smarter.Poker Heads-Up Push/Fold Nash Solver',
       height: 820
     },

@@ -20,6 +20,9 @@ const dirs = [join(root, 'supabase/migrations'), join(root, '__tests__/fixtures'
 const FROM = '20261217183046';
 const files = dirs.flatMap(d => readdirSync(d).filter(f => /^\d{14}_home_game.*\.sql$/.test(f) && f >= FROM).map(f => ({ f, sql: readFileSync(join(d, f), 'utf8') })));
 const code = sql => sql.replace(/--[^\n]*/g, '');
+// `-- @probe-exempt: schema.fn <reason of 20+ characters>` excuses a function
+// Club Arena cannot call directly (a trigger function), as its checker does.
+const exempt = (sql, name) => new RegExp(`^--[ \\t]*@probe-exempt:[ \\t]*${esc(name)}[ \\t]+(.{20,})$`, 'm').test(sql);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function problems(sql) {
@@ -44,24 +47,64 @@ export function problems(sql) {
   for (const m of body.matchAll(/md5\(pg_get_functiondef\('([^']+)'::regprocedure\)\)\s+IS\s+DISTINCT\s+FROM/gi)) {
     const name = m[1].split('(')[0];
     if (!new RegExp(`^-- @live-proof: md5\\(pg_get_functiondef\\('${esc(name)}\\(`, 'm').test(sql)) out.push(`${name}: declare its post-image md5 as a live proof`);
+    // Rewritten in place (no CREATE in this file): Club Arena wants a probe for it.
+    if (!new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${esc(name)}\\s*\\(`, 'i').test(body) && !new RegExp(`^-- @probe-for: ${esc(name)}\\s*$`, 'm').test(sql) && !exempt(sql, name))
+      out.push(`${name}: a function rewritten in place needs a -- @probe-for: probe block`);
   }
+  // Club Arena law a-migration-proves-its-functions-before-commit: every
+  // plpgsql SECURITY DEFINER (not a trigger) created here runs in a probe.
+  for (const m of body.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+((?:public|smarter_private)\.[a-z0-9_]+)\s*\(([\s\S]*?)\$\w*\$/gi)) {
+    const head = m[2];
+    if (/SECURITY\s+DEFINER/i.test(head) && /LANGUAGE\s+plpgsql/i.test(head) && !/RETURNS\s+trigger/i.test(head) && !new RegExp(`^-- @probe-for: ${esc(m[1])}\\s*$`, 'm').test(sql))
+      out.push(`${m[1]}: a plpgsql definer needs a -- @probe-for: probe block`);
+  }
+  // 2026-12-18: Club Arena's security sweep refuses any table grant to anon or
+  // PUBLIC (a column list included) unless the line carries a reasoned
+  // -- security-ok: note; a USING (true) policy needs a -- public-ok: note;
+  // a new public table must enable RLS in the same file.
+  for (const line of sql.split('\n')) {
+    const c = line.replace(/--.*$/, '');
+    if (/\bGRANT\b[^;]*\bON\s+(?:TABLE\s+)?(?!FUNCTION\b|SCHEMA\b|SEQUENCE\b|ALL\s+FUNCTIONS\b)[^;]*\bTO\b[^;]*\b(anon|PUBLIC)\b/i.test(c) && !/--\s*security-ok:\s*\S/.test(line))
+      out.push(`table grant to anon/PUBLIC: ${c.trim()}`);
+    if (/\bUSING\s*\(\s*true\s*\)/i.test(c) && !/--\s*public-ok:\s*\S/.test(line)) out.push(`USING (true) needs a -- public-ok: note: ${c.trim()}`);
+  }
+  // 2026-12-18: plpgsql_check judges a trigger function against the first table
+  // it is attached to. One body that picks a column by TG_TABLE_NAME and reads
+  // NEW.<column> directly names columns the other tables lack (42703), so the
+  // onboarding fix missed its first window. Read the row as to_jsonb(NEW) ->> key.
+  for (const m of body.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+((?:public|smarter_private)\.[a-z0-9_]+)\s*\([^)]*\)\s*RETURNS\s+trigger\b[\s\S]*?(\$\w*\$)([\s\S]*?)\2/gi)) {
+    const picked = new Set([...m[3].matchAll(/\bTG_TABLE_NAME\s*=\s*'[a-z0-9_]+'\s+THEN\b[^;]*\bNEW\.([a-z0-9_]+)/gi)].map(x => x[1]));
+    if (picked.size > 1) out.push(`${m[1]}: one trigger body for several tables reads NEW.${[...picked].join(', NEW.')}; use to_jsonb(NEW) ->> key`);
+  }
+  for (const t of created) if (!new RegExp(`ALTER\\s+TABLE\\s+(?:public\\.)?${esc(t)}\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`, 'i').test(body) && !/^(temp|smarter_private)/.test(t)) out.push(`${t}: enable RLS in the same file`);
   return out;
 }
 
-test('the checker refuses each shape Club Arena refused on 2026-12-17', () => {
+test('the checker refuses each shape Club Arena refused on 2026-12-17 and 18', () => {
   const good = "-- @live-proof: true\nBEGIN;\nSET LOCAL lock_timeout='3s';\nCOMMIT;\n";
   assert.deepEqual(problems(good), []);
   assert.ok(problems(good + '-- Rollback: drop it\n').includes('nothing may follow COMMIT;'));
   assert.ok(problems(good.replace('-- @live-proof: true\n', '')).includes('declare a -- @live-proof: line'));
   assert.ok(problems(good.replace("SET LOCAL lock_timeout='3s';\n", '')).includes('SET LOCAL lock_timeout'));
   assert.ok(problems(good.replace('COMMIT;', 'CREATE INDEX a ON public.hg_alert_log(x);\nCOMMIT;')).some(p => p.startsWith('index a')));
-  assert.deepEqual(problems(good.replace('COMMIT;', 'CREATE TABLE public.t(x int);\nCREATE INDEX a ON public.t(x);\nCOMMIT;')), []);
+  assert.deepEqual(problems(good.replace('COMMIT;', 'CREATE TABLE public.t(x int);\nALTER TABLE public.t ENABLE ROW LEVEL SECURITY;\nCREATE INDEX a ON public.t(x);\nCOMMIT;')), []);
   const fn = 'CREATE OR REPLACE FUNCTION smarter_private.f() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n';
   assert.ok(problems(good.replace('COMMIT;', fn + 'COMMIT;')).some(p => p.startsWith('smarter_private.f')));
   assert.ok(problems(good.replace('COMMIT;', fn + 'REVOKE ALL ON FUNCTION smarter_private.g(), smarter_private.f() FROM PUBLIC;\nCOMMIT;')).some(p => p.startsWith('smarter_private.f')));
   assert.deepEqual(problems(good.replace('COMMIT;', fn + 'REVOKE ALL ON FUNCTION smarter_private.f() FROM PUBLIC, anon;\nCOMMIT;')), []);
-  const pin = "DO $$ BEGIN IF md5(pg_get_functiondef('public.f()'::regprocedure)) IS DISTINCT FROM 'x' THEN RAISE EXCEPTION 'drift'; END IF; END $$;\n";
+  const pin = "CREATE OR REPLACE FUNCTION public.f() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$;\nREVOKE ALL ON FUNCTION public.f() FROM PUBLIC;\nDO $$ BEGIN IF md5(pg_get_functiondef('public.f()'::regprocedure)) IS DISTINCT FROM 'x' THEN RAISE EXCEPTION 'drift'; END IF; END $$;\n";
   assert.ok(problems(good.replace('COMMIT;', pin + 'COMMIT;')).some(p => p.includes('post-image')));
+  assert.ok(problems(good.replace('COMMIT;', () => pin.replace(/^CREATE[^\n]*\n/, '') + 'COMMIT;')).some(p => p.includes('rewritten in place')));
+  assert.ok(!problems('-- @probe-exempt: public.f is a trigger function, fired by the block below\n' + good.replace('COMMIT;', () => pin.replace(/^CREATE[^\n]*\n/, '') + 'COMMIT;')).some(p => p.includes('rewritten in place')));
+  assert.ok(problems(good.replace('COMMIT;', () => fn.replace('LANGUAGE sql', 'LANGUAGE plpgsql SECURITY DEFINER') + 'REVOKE ALL ON FUNCTION smarter_private.f() FROM PUBLIC;\nCOMMIT;')).some(p => p.includes('plpgsql definer')));
+  assert.ok(problems(good.replace('COMMIT;', 'GRANT SELECT (key, enabled) ON TABLE public.t TO anon, authenticated;\nCOMMIT;')).some(p => p.startsWith('table grant')));
+  assert.ok(problems(good.replace('COMMIT;', 'GRANT SELECT ON public.t TO PUBLIC;\nCOMMIT;')).some(p => p.startsWith('table grant')));
+  assert.deepEqual(problems(good.replace('COMMIT;', 'GRANT SELECT (key) ON TABLE public.t TO authenticated;\nGRANT EXECUTE ON FUNCTION public.f() TO anon;\nCOMMIT;')), []);
+  assert.ok(problems(good.replace('COMMIT;', 'CREATE POLICY p ON public.t FOR SELECT USING (true);\nCOMMIT;')).some(p => p.startsWith('USING (true)')));
+  assert.ok(problems(good.replace('COMMIT;', 'CREATE TABLE public.t(x int);\nCOMMIT;')).some(p => p.includes('enable RLS')));
+  const shared = (read) => good.replace('COMMIT;', () => `CREATE OR REPLACE FUNCTION public.g()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $f$\nBEGIN\n${read}\n RETURN NEW;\nEND $f$;\nREVOKE ALL ON FUNCTION public.g() FROM PUBLIC;\nCOMMIT;`);
+  assert.ok(problems(shared("IF TG_TABLE_NAME = 'a' THEN v := NEW.owner_id; ELSIF TG_TABLE_NAME = 'b' THEN v := NEW.host_id; END IF;")).some(p => p.includes('to_jsonb(NEW)')));
+  assert.deepEqual(problems(shared("v := (to_jsonb(NEW) ->> (CASE TG_TABLE_NAME WHEN 'a' THEN 'owner_id' WHEN 'b' THEN 'host_id' END))::uuid;")), []);
 });
 
 test('every Home Games migration from round two on meets the applier laws', () => {

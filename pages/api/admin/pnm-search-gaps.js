@@ -9,11 +9,13 @@
  * anon key. Rows hold a query, filters and a coarse city/state, never a user.
  */
 import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 
+import { answerStaffReview, readStaffReview } from '../../../src/lib/home-games/staffReview.mjs';
 import {cameraHealth} from '../../../src/lib/home-games/cameraHealth.mjs';
 
 async function streamMetrics(){
@@ -74,12 +76,27 @@ async function handler(req, res) {
       if (closing) {
         // body.resolve closes a member help case (hg_help); body.resolveReport
         // closes a listing or host report (hg_reports).
+        // body.switch pauses or resumes one Home Games feature
+        // (hg_feature_switches); a pause needs a reason.
+        if (req.body?.switch && typeof req.body.switch==='object') {
+          const {key,enabled,reason}=req.body.switch;
+          if (typeof actor!=='string' || !Object.hasOwn(FEATURE_SWITCHES,key) || typeof enabled!=='boolean'
+              || (reason!=null && (typeof reason!=='string' || reason.length>200))) return res.status(400).json({success:false});
+          const set=await adm.rpc('hg_set_feature_switch',{p_key:key,p_enabled:enabled,p_reason:reason??null,p_admin:actor});
+          if (set.error?.message==='REASON_REQUIRED') return res.status(400).json({success:false,error:'Give A Reason To Pause A Feature.'});
+          if (set.error) throw set.error;
+        } else if (req.body?.review && typeof req.body.review==='object') {
+          // body.review answers a safety report or a possible underage flag.
+          const status=await answerStaffReview(adm,req.body.review,actor);
+          if (status!==200) return res.status(status).json({success:false});
+        } else {
         const report=typeof req.body?.resolveReport==='string';
         const id=report?req.body.resolveReport:req.body?.resolve;
         if (typeof actor!=='string' || typeof id!=='string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return res.status(400).json({success:false});
         const result=await adm.rpc(report?'hg_close_report':'hg_close_help',{p_id:id,p_admin:actor});
         if (result.error) throw result.error;
         if (!result.data) return res.status(409).json({success:false});
+        }
       }
       const result = await adm.rpc('hg_desk_ops');
       if (result.error) throw result.error;
@@ -89,13 +106,17 @@ async function handler(req, res) {
       const reports=await adm.rpc('hg_report_ops');
       // Player Journey over the requested window (?days=, 1 to 365). Counts only.
       const journey=await adm.rpc('hg_journey_ops',{p_days:days});
+      // Feature switches, with who paused each and why (staff only).
+      const switchRows=await adm.from('hg_feature_switches').select('key, enabled, reason, updated_at');
+      // Open safety reports and age flags, with the names staff need to act.
+      const review=await readStaffReview(adm).catch((error)=>{try{reportApiError(error,req);}catch(_){/* best effort */}return null;});
       let timer;
       const streams=await Promise.race([
         streamMetrics().catch(()=>null),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3500);})
       ]).finally(()=>clearTimeout(timer));
       res.setHeader('Cache-Control','private, no-store');
-      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data} });
+      return res.status(200).json({ success: true, home: {...result.data,...(quality.error?{}:quality.data),...(reports.error?{}:reports.data),...streams,journey:journey.error?null:journey.data,switches:switchRows.error?null:switchRows.data,review} });
     }
     const { data, error } = await adm
       .from('pnm_search_gaps')

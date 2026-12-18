@@ -57,11 +57,14 @@ test('starting hand pages wrap tables in overflowX auto to eliminate 90px mobile
 });
 
 test('preflop-ranges index uses 6-column responsive grid so SB tab never clips on 390px mobile', () => {
-  const src = read('src/components/seo/PreflopRangeMatrixHub.jsx');
+  // #SMARTERDESIGN rollout R1 (2026-12-17): the matrix's layout moved from
+  // inline style objects into its CSS module; the six-column rule moved with it.
+  const src = read('src/components/seo/PreflopRangeMatrixHub.module.css');
   assert.ok(
-    src.includes("repeat(6, minmax(0, 1fr))"),
-    'src/components/seo/PreflopRangeMatrixHub.jsx must use repeat(6, minmax(0, 1fr)) for position tabs',
+    src.includes('repeat(6, minmax(0, 1fr))'),
+    'src/components/seo/PreflopRangeMatrixHub.module.css must use repeat(6, minmax(0, 1fr)) for position tabs',
   );
+  assert.match(read('src/components/seo/PreflopRangeMatrixHub.jsx'), /className=\{'sd-panel ' \+ styles\.positions\}/);
 });
 
 test('qre-explorer and quiz-builder render semantic h1, wrap cleanly, and guard guest fetches', () => {

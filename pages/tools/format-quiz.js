@@ -20,12 +20,15 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderFormatQuizMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const FORMAT_PROFILES = {
   'live-cash': {
@@ -73,7 +76,7 @@ const FORMAT_PROFILES = {
     summary:
       'Designed For Players With 6-To-10+ Hour Session Blocks Who Thrive On Short-Stack Push/Fold Math, PKO Bounty Discounts, And Final Table ICM Pressure.',
     roadmap: [
-      { day: 'Day 1: Short-Stack Push/Fold Nash Equilibrium', task: 'Master 5BB To 20BB Shove And Call Charts With Big Blind Antes.', href: '/tools/push-fold-calculator', label: 'Open Push/Fold Charts' },
+      { day: 'Day 1: Short-Stack Push/Fold Charts', task: 'Master 5BB To 20BB Shove And Call Charts With Big Blind Antes.', href: '/tools/push-fold-calculator', label: 'Open Push/Fold Charts' },
       { day: 'Day 2: Malmuth-Harville ICM & Bubble Factors', task: 'Convert Chip Stacks Into Real Dollar Equity On Final Table Bubbles.', href: '/tools/icm-calculator', label: 'Open ICM Calculator' },
       { day: 'Day 3: PKO & Mystery Bounty Chip Equivalents', task: 'Discount Calling Thresholds Using The 33.3% Starting Stack Rule.', href: '/tools/bounty-calculator', label: 'Open Bounty Calculator' },
       { day: 'Day 4: Final Table ICM Vs. Chip Chop Deals', task: 'Compare Exact ICM Chops Against Linear Chip Chops And Trophy Saves.', href: '/tools/chop-calculator', label: 'Open Final Table Chop Tool' },
@@ -289,10 +292,16 @@ function FormatQuizPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Choosing The Right Primary Poker Format Depends On Five Quantitative Constraints: <strong>Session Block Duration</strong>, <strong>Bankroll Depth In Buy-Ins</strong>, <strong>Standard Deviation Tolerance</strong>, <strong>Mathematical Preference</strong>, And <strong>Live Vs. Online Environment</strong>. Use This 5-Parameter Diagnostic To Match Your Profile And Generate A Custom 7-Day Study Roadmap.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Format Selector & Study Plan Quiz"
         description="Interactive Poker Format Diagnostic Quiz Matching Your Bankroll, Session Schedule, And Risk Tolerance To Your Optimal Game Format And Study Plan."
@@ -300,268 +309,148 @@ function FormatQuizPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="format-quiz"
+        crumb="Poker Format Selector & Study Roadmap Quiz"
+        heading="Poker Format Selector & Study Roadmap Quiz"
+        helpAnswer={directAnswer}
+        faqs={FORMAT_QUIZ_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : directAnswer}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Format Selector &amp; Study Roadmap Quiz</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Format Selector &amp; Study Roadmap Quiz
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Choosing The Right Primary Poker Format Depends On Five Quantitative Constraints: <strong>Session Block Duration</strong>, <strong>Bankroll Depth In Buy-Ins</strong>, <strong>Standard Deviation Tolerance</strong>, <strong>Mathematical Preference</strong>, And <strong>Live Vs. Online Environment</strong>. Use This 5-Parameter Diagnostic To Match Your Profile And Generate A Custom 7-Day Study Roadmap.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Poker Format Selector And Study Plan Quiz"
-              toolPath={canonicalPath}
-              summaryText={`Primary Match: ${diagnosis.winner.profile.name} (${diagnosis.winner.matchPct}% Match) | Bankroll Cushion: ${diagnosis.winner.profile.bankrollCushion}`}
-              presets={[
-                { id: 'p_live_cash', label: 'Evening Live $1/$3-$2/$5 Grinder (3-5h / Low Variance)', hours: '3-5h', br: '20-30', var: 'low', focus: 'postflop', env: 'live' },
-                { id: 'p_online_6max', label: 'Online 6-Max Solver Grinder (1-2h / 50-100 BI)', hours: '1-2h', br: '50-100', var: 'balanced', focus: 'postflop', env: 'online' },
-                { id: 'p_mtt_pro', label: 'Weekend Circuit MTT Trophy Hunter (6-10h / 150+ BI)', hours: '6-10h', br: '150+', var: 'high', focus: 'icm', env: 'live' },
-                { id: 'p_plo_specialist', label: 'High-Action PLO4/PLO5 Specialist (3-5h / 150+ BI)', hours: '3-5h', br: '150+', var: 'high', focus: 'multiway', env: 'live' },
-              ]}
-              onSelectPreset={(p) => {
-                setHours(p.hours);
-                setBankroll(p.br);
-                setVariance(p.var);
-                setFocus(p.focus);
-                setEnv(p.env);
-              }}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Poker Format Selector And Study Plan Quiz"
+            toolPath={canonicalPath}
+            summaryText={`Primary Match: ${diagnosis.winner.profile.name} (${diagnosis.winner.matchPct}% Match) | Bankroll Cushion: ${diagnosis.winner.profile.bankrollCushion}`}
+            presets={[
+              { id: 'p_live_cash', label: 'Evening Live $1/$3-$2/$5 Grinder (3-5h / Low Variance)', hours: '3-5h', br: '20-30', var: 'low', focus: 'postflop', env: 'live' },
+              { id: 'p_online_6max', label: 'Online 6-Max Solver Grinder (1-2h / 50-100 BI)', hours: '1-2h', br: '50-100', var: 'balanced', focus: 'postflop', env: 'online' },
+              { id: 'p_mtt_pro', label: 'Weekend Circuit MTT Trophy Hunter (6-10h / 150+ BI)', hours: '6-10h', br: '150+', var: 'high', focus: 'icm', env: 'live' },
+              { id: 'p_plo_specialist', label: 'High-Action PLO4/PLO5 Specialist (3-5h / 150+ BI)', hours: '3-5h', br: '150+', var: 'high', focus: 'multiway', env: 'live' },
+            ]}
+            onSelectPreset={(p) => {
+              setHours(p.hours);
+              setBankroll(p.br);
+              setVariance(p.var);
+              setFocus(p.focus);
+              setEnv(p.env);
+            }}
+          />
         )}
 
         {/* Interactive 5-Parameter Diagnostic */}
         <section
           aria-label="Interactive Poker Format Diagnostic Quiz"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive 5-Parameter Poker Format Diagnostic
             </h2>
             <button
               type="button"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                1. Available Session Block Hours
-                <select
-                  value={hours}
-                  onChange={(e) => setHours(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="1-2h">1-2h (Stop Anytime Sprint)</option>
-                  <option value="3-5h">3-5h (Standard Evening Session)</option>
-                  <option value="6-10h">6-10h+ (Full Marathon Block)</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">1. Available Session Block Hours</span>
+              <select className="sd-select" value={hours} onChange={(e) => setHours(e.target.value)}>
+                <option value="1-2h">1-2h (Stop Anytime Sprint)</option>
+                <option value="3-5h">3-5h (Standard Evening Session)</option>
+                <option value="6-10h">6-10h+ (Full Marathon Block)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                2. Bankroll Comfort In Buy-Ins
-                <select
-                  value={bankroll}
-                  onChange={(e) => setBankroll(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="20-30">20-30 BI (Compact Roll)</option>
-                  <option value="50-100">50-100 BI (Professional Cushion)</option>
-                  <option value="150+">150+ BI (Deep Series Roll)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">2. Bankroll Comfort In Buy-Ins</span>
+              <select className="sd-select" value={bankroll} onChange={(e) => setBankroll(e.target.value)}>
+                <option value="20-30">20-30 BI (Compact Roll)</option>
+                <option value="50-100">50-100 BI (Professional Cushion)</option>
+                <option value="150+">150+ BI (Deep Series Roll)</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                3. Variance Tolerance
-                <select
-                  value={variance}
-                  onChange={(e) => setVariance(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="low">Low Steady Hourly</option>
-                  <option value="balanced">Balanced</option>
-                  <option value="high">High Trophy Hunting</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">3. Variance Tolerance</span>
+              <select className="sd-select" value={variance} onChange={(e) => setVariance(e.target.value)}>
+                <option value="low">Low Steady Hourly</option>
+                <option value="balanced">Balanced</option>
+                <option value="high">High Trophy Hunting</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                4. Mathematical Focus
-                <select
-                  value={focus}
-                  onChange={(e) => setFocus(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="postflop">Deep Postflop Tree</option>
-                  <option value="icm">ICM &amp; Short-Stack Math</option>
-                  <option value="multiway">Multiway Nut-Drawing</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">4. Mathematical Focus</span>
+              <select className="sd-select" value={focus} onChange={(e) => setFocus(e.target.value)}>
+                <option value="postflop">Deep Postflop Tree</option>
+                <option value="icm">ICM &amp; Short-Stack Math</option>
+                <option value="multiway">Multiway Nut-Drawing</option>
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                5. Preferred Environment
-                <select
-                  value={env}
-                  onChange={(e) => setEnv(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="live">Live Casino Social</option>
-                  <option value="online">Online Multi-Table</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">5. Preferred Environment</span>
+              <select className="sd-select" value={env} onChange={(e) => setEnv(e.target.value)}>
+                <option value="live">Live Casino Social</option>
+                <option value="online">Online Multi-Table</option>
+              </select>
+            </label>
           </div>
 
           {/* Primary Recommendation Banner */}
-          <div style={{ background: '#020608', border: '1px solid #25c8ff', borderRadius: '2px', padding: 20, marginBottom: 22 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 12, color: '#25c8ff', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Top Recommended Primary Format ({diagnosis.winner.matchPct}% Profile Match)
-                </div>
-                <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                  {diagnosis.winner.profile.name}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>Recommended Bankroll Cushion</div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#34d399', marginTop: 2 }}>
-                  {diagnosis.winner.profile.bankrollCushion}
-                </div>
-              </div>
+          <div className="sd-tool-metrics" aria-live="polite">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
+                Top Recommended Primary Format ({diagnosis.winner.matchPct}% Profile Match)
+              </span>
+              <span className="sd-metric-value sd-emphasis">
+                {diagnosis.winner.profile.name}
+              </span>
             </div>
-            <p style={{ fontSize: 14, color: '#cbd5e1', margin: '12px 0 8px 0', lineHeight: 1.6 }}>
-              {diagnosis.winner.profile.summary}
-            </p>
-            <div style={{ fontSize: 13, color: '#38bdf8', fontWeight: 600 }}>
-              Target Winrate: {diagnosis.winner.profile.targetWinrate} | Secondary Format Match: {diagnosis.runnerUp.profile.name} ({diagnosis.runnerUp.matchPct}%)
+            <div className="sd-metric">
+              <span className="sd-metric-label">Recommended Bankroll Cushion</span>
+              <span className="sd-metric-value sd-metric-status">
+                {diagnosis.winner.profile.bankrollCushion}
+              </span>
             </div>
           </div>
+          <p className="sd-tool-readout">
+            {diagnosis.winner.profile.summary}
+          </p>
+          <p className="sd-tool-readout">
+            <strong>Target Winrate: {diagnosis.winner.profile.targetWinrate} | Secondary Format Match: {diagnosis.runnerUp.profile.name} ({diagnosis.runnerUp.matchPct}%)</strong>
+          </p>
 
           {/* 7-Day Smarter.Poker Training & Tool Roadmap */}
-          <h3 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+          <h3 className="sd-section-title">
             7-Day Smarter.Poker Training &amp; Tool Roadmap For {diagnosis.winner.profile.name}
           </h3>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 12px', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
                 Structured 7-Day Curriculum Connecting Your Primary Format To Smarter.Poker Solvers And Calculators
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Study Day &amp; Module</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Daily Drill Objective</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Interactive Smarter.Poker Tool</th>
+                <tr>
+                  <th scope="col">Study Day &amp; Module</th>
+                  <th scope="col">Daily Drill Objective</th>
+                  <th scope="col">Interactive Smarter.Poker Tool</th>
                 </tr>
               </thead>
               <tbody>
                 {diagnosis.winner.profile.roadmap.map((step) => (
-                  <tr key={step.day} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{step.day}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{step.task}</td>
-                    <td style={{ padding: '10px 14px' }}>
-                      <Link
-                        href={step.href}
-                        style={{
-                          display: 'inline-block',
-                          padding: '6px 12px',
-                          background: '#101a20',
-                          border: '1px solid #25c8ff',
-                          borderRadius: '2px',
-                          color: '#25c8ff',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          textDecoration: 'none',
-                        }}
-                      >
+                  <tr key={step.day}>
+                    <td className="sd-cell-head" data-label="Study Day & Module">{step.day}</td>
+                    <td data-label="Daily Drill Objective">{step.task}</td>
+                    <td data-label="Interactive Smarter.Poker Tool">
+                      <Link href={step.href} className={'sd-button ' + r1.tableLink}>
                         {step.label}
                       </Link>
                     </td>
@@ -573,7 +462,7 @@ function FormatQuizPage({
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="format-quiz"
               toolName="Poker Format Selector & Study Plan Quiz"
@@ -589,36 +478,36 @@ function FormatQuizPage({
               context="tools-format-quiz"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* All 4 Format Comparison Table */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Complete Comparison Of Major Poker Formats
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack sd-stack-text">
+              <caption>
                 Side-By-Side Match Scores, Bankroll Requirements, Variance Profiles, And Winrate Benchmarks
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Poker Format</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Your Match Score</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Recommended Bankroll</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Variance Profile</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Target Winrate / ROI</th>
+                <tr>
+                  <th scope="col">Poker Format</th>
+                  <th scope="col">Your Match Score</th>
+                  <th scope="col">Recommended Bankroll</th>
+                  <th scope="col">Variance Profile</th>
+                  <th scope="col">Target Winrate / ROI</th>
                 </tr>
               </thead>
               <tbody>
                 {diagnosis.allRanked.map((item) => (
-                  <tr key={item.profile.id} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{item.profile.name}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 800 }}>{item.matchPct}% Match</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{item.profile.bankrollCushion}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.profile.stdDevProfile}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 600 }}>{item.profile.targetWinrate}</td>
+                  <tr key={item.profile.id}>
+                    <td className="sd-cell-head" data-label="Poker Format">{item.profile.name}</td>
+                    <td className="sd-cell-emphasis" data-label="Your Match Score">{item.matchPct}% Match</td>
+                    <td className="sd-cell-value" data-label="Recommended Bankroll">{item.profile.bankrollCushion}</td>
+                    <td data-label="Variance Profile">{item.profile.stdDevProfile}</td>
+                    <td data-label="Target Winrate / ROI">{item.profile.targetWinrate}</td>
                   </tr>
                 ))}
               </tbody>
@@ -627,24 +516,24 @@ function FormatQuizPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Explore All Smarter.Poker Training Hubs &amp; Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools" className="sd-button sd-primary">
               Explore All 52 Free Poker Calculators
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/variance-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/variance-calculator" className="sd-button">
               Variance &amp; Downswing Simulator
             </Link>
-            <Link href="/games" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/games" className="sd-button">
               15 Poker Variants Guide
             </Link>
-            <Link href="/learn" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn" className="sd-button">
               GTO Strategy Academy
             </Link>
           </div>
@@ -682,8 +571,8 @@ function FormatQuizPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

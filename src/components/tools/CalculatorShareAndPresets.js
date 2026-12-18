@@ -245,16 +245,15 @@ export default function CalculatorShareAndPresets({
     }
   };
 
+  // #SMARTERDESIGN (docs/SMARTERDESIGN.md): one steel-rim panel, console
+  // buttons (.sd-button), cobalt for the selected preset (aria-pressed) and
+  // for the main action (.sd-primary). The .smarterdesign scope travels with
+  // the component so its tokens apply on any page that renders it. Classes:
+  // styles/tools-smarterdesign.css. accentColor is accepted for older callers
+  // and no longer paints anything: the palette is the standard's.
+  void accentColor;
   return (
-    <div
-      style={{
-        background: '#020608',
-        border: '1px solid #1e293b',
-        borderRadius: '2px',
-        padding: '14px 16px',
-        marginBottom: 18,
-      }}
-    >
+    <div className="smarterdesign sd-panel sd-calc-share" data-calc-share="">
       <style
         dangerouslySetInnerHTML={{
           __html: '@media print { body { background: #fff !important; color: #000 !important; } }',
@@ -262,39 +261,22 @@ export default function CalculatorShareAndPresets({
       />
 
       {Array.isArray(presets) && presets.length > 0 && (
-        <div style={{ marginBottom: 12 }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 800,
-              color: '#94a3b8',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 8,
-            }}
-          >
+        <div role="group" aria-labelledby={`${resolvedToolSlug}-presets-label`}>
+          <p id={`${resolvedToolSlug}-presets-label`} className="sd-calc-share-label">
             Load Real-World Scenario Preset
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          </p>
+          <div className="sd-calc-presets">
             {presets.map((preset) => {
-              const isActive = activePresetId && activePresetId === preset.id;
+              const isActive = Boolean(activePresetId && activePresetId === preset.id);
               return (
                 <button
                   key={preset.id || preset.label}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={isActive}
                   onClick={() => {
                     notifyToolEngaged(resolvedToolSlug);
                     if (presetHandler) presetHandler(preset);
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '2px',
-                    border: isActive ? `1px solid ${accentColor}` : '1px solid #334155',
-                    background: isActive ? 'rgba(37, 200, 255, 0.14)' : '#101a20',
-                    color: isActive ? accentColor : '#e2e8f0',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
                   }}
                 >
                   {preset.label}
@@ -307,191 +289,84 @@ export default function CalculatorShareAndPresets({
 
       {/* Side-By-Side Comparison Bar when Baseline Spot A is pinned */}
       {baselineSpotA && (
-        <div
-          style={{
-            background: '#101a20',
-            border: `1px solid ${accentColor}`,
-            borderRadius: '2px',
-            padding: '12px 14px',
-            marginBottom: 12,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 8,
-            }}
-          >
-            <span style={{ fontSize: 11, fontWeight: 800, color: accentColor, textTransform: 'uppercase' }}>
-              Compare Spot A Vs. Spot B
-            </span>
-            <button
-              type="button"
-              onClick={handleClearBaselineSpotA}
-              style={{
-                padding: '4px 10px',
-                background: '#020608',
-                color: '#f87171',
-                border: '1px solid #f87171',
-                borderRadius: '2px',
-                fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
+        <div className="sd-calc-subpanel" aria-label="Compare Spot A Vs. Spot B" role="region">
+          <div className="sd-calc-subpanel-head">
+            <span className="sd-calc-subpanel-title">Compare Spot A Vs. Spot B</span>
+            <button type="button" className="sd-button" onClick={handleClearBaselineSpotA}>
               Clear Baseline
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
-            <div style={{ background: '#020608', padding: 10, borderRadius: '2px', border: '1px solid #334155' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', marginBottom: 4 }}>
-                Baseline Spot A
-              </div>
-              <div style={{ fontSize: 12.5, color: '#cbd5e1', lineHeight: 1.45 }}>
-                {baselineSpotA.summaryText}
-              </div>
+          <div className="sd-calc-compare">
+            <div className="sd-metric">
+              <div className="sd-metric-label">Baseline Spot A</div>
+              <div>{baselineSpotA.summaryText}</div>
             </div>
-            <div style={{ background: '#020608', padding: 10, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', marginBottom: 4 }}>
-                Current Spot B
-              </div>
-              <div style={{ fontSize: 12.5, color: '#f8fafc', lineHeight: 1.45 }}>
-                {summaryText || 'Adjust Controls Above To Compare Against Baseline Spot A'}
-              </div>
+            <div className="sd-metric">
+              <div className="sd-metric-label">Current Spot B</div>
+              <div>{summaryText || 'Adjust Controls Above To Compare Against Baseline Spot A'}</div>
             </div>
           </div>
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-        }}
-      >
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div className="sd-calc-share-row">
+        <div className="sd-calc-share-buttons">
           <button
             type="button"
+            className="sd-button sd-primary"
+            data-state={copiedLink ? 'done' : undefined}
             onClick={handleCopyScenarioLink}
-            style={{
-              padding: '7px 13px',
-              background: copiedLink ? '#059669' : accentColor,
-              color: '#020608',
-              border: 0,
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
           >
             {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
           </button>
 
           <button
             type="button"
+            className="sd-button"
+            data-state={copiedMarkdown ? 'done' : undefined}
             onClick={handleCopyMarkdown}
-            style={{
-              padding: '7px 13px',
-              background: copiedMarkdown ? '#059669' : '#101a20',
-              color: copiedMarkdown ? '#020608' : '#34d399',
-              border: '1px solid #34d399',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             {copiedMarkdown ? 'Copied Markdown Summary!' : 'Copy Reddit / Discord Markdown'}
           </button>
 
           <button
             type="button"
+            className="sd-button"
+            data-state={pinnedFeedback ? 'done' : undefined}
             onClick={handlePinSpotToFavorites}
-            style={{
-              padding: '7px 12px',
-              background: pinnedFeedback ? '#059669' : '#101a20',
-              color: pinnedFeedback ? '#ffffff' : '#38bdf8',
-              border: '1px solid rgba(56, 189, 248, 0.5)',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             {pinnedFeedback ? 'Pinned To Favorites!' : 'Pin Spot To Favorites'}
           </button>
 
           <button
             type="button"
+            className="sd-button"
+            aria-pressed={showSavedDrawer}
+            aria-expanded={showSavedDrawer}
             onClick={() => setShowSavedDrawer((prev) => !prev)}
-            style={{
-              padding: '7px 12px',
-              background: showSavedDrawer ? 'rgba(56, 189, 248, 0.16)' : '#101a20',
-              color: '#38bdf8',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             {`My Saved Spots (${savedSpots.length})`}
           </button>
 
           <button
             type="button"
+            className="sd-button"
+            aria-pressed={Boolean(baselineSpotA)}
             onClick={handlePinBaselineSpotA}
-            style={{
-              padding: '7px 12px',
-              background: baselineSpotA ? 'rgba(37, 200, 255, 0.16)' : '#101a20',
-              color: '#25c8ff',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             Pin As Baseline Spot A
           </button>
 
-          <button
-            type="button"
-            onClick={handlePrintPdfCard}
-            style={{
-              padding: '7px 12px',
-              background: '#101a20',
-              color: '#e2e8f0',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
+          <button type="button" className="sd-button" onClick={handlePrintPdfCard}>
             Print / Save PDF Card
           </button>
 
           <button
             type="button"
+            className="sd-button"
+            aria-pressed={showQrCard}
+            aria-expanded={showQrCard}
             onClick={() => setShowQrCard((prev) => !prev)}
-            style={{
-              padding: '7px 12px',
-              background: showQrCard ? 'rgba(52, 211, 153, 0.16)' : '#101a20',
-              color: '#34d399',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
           >
             Show QR Cheat-Card
           </button>
@@ -499,6 +374,7 @@ export default function CalculatorShareAndPresets({
           {!isSignedIn && (
             <button
               type="button"
+              className="sd-button"
               data-testid="calculator-cloud-save-cta"
               onClick={() =>
                 openQuickSignup({
@@ -512,149 +388,49 @@ export default function CalculatorShareAndPresets({
                   source: `calc-toolbar-${resolvedToolSlug}`,
                 })
               }
-              style={{
-                padding: '7px 13px',
-                background: 'linear-gradient(180deg, #1f6feb 0%, #11449e 100%)',
-                color: '#ffffff',
-                border: '1px solid #5bc0ff',
-                borderRadius: 0,
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               Save To Free Cloud Account
             </button>
           )}
         </div>
 
-        <Link
-          href="/search"
-          style={{
-            padding: '6px 11px',
-            background: '#101a20',
-            border: '1px solid #334155',
-            borderRadius: '2px',
-            color: '#38bdf8',
-            fontSize: 12,
-            fontWeight: 700,
-            textDecoration: 'none',
-          }}
-        >
+        <Link href="/search" className="sd-button">
           Open In Universal Search (Cmd+K)
         </Link>
       </div>
 
       {/* Inline Saved Spots Drawer */}
       {showSavedDrawer && (
-        <div
-          style={{
-            marginTop: 12,
-            padding: 12,
-            background: '#101a20',
-            border: '1px solid #334155',
-            borderRadius: '2px',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginBottom: 10,
-            }}
-          >
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-              Pinned Favorite Spots ({savedSpots.length})
-            </span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                onClick={handleExportSavedSpotsJson}
-                style={{
-                  padding: '4px 10px',
-                  background: '#020608',
-                  color: '#34d399',
-                  border: '1px solid #34d399',
-                  borderRadius: '2px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
+        <div className="sd-calc-subpanel" role="region" aria-label="Pinned Favorite Spots">
+          <div className="sd-calc-subpanel-head">
+            <span className="sd-calc-subpanel-title">Pinned Favorite Spots ({savedSpots.length})</span>
+            <div className="sd-tool-actions">
+              <button type="button" className="sd-button" onClick={handleExportSavedSpotsJson}>
                 Export JSON
               </button>
-              <button
-                type="button"
-                onClick={handleClearSavedSpots}
-                style={{
-                  padding: '4px 10px',
-                  background: '#020608',
-                  color: '#f87171',
-                  border: '1px solid #f87171',
-                  borderRadius: '2px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" className="sd-button" onClick={handleClearSavedSpots}>
                 Clear Saved
               </button>
             </div>
           </div>
 
           {savedSpots.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+            <p className="sd-calc-empty">
               No Pinned Spots Yet. Click Pin Spot To Favorites Above To Bookmark Any Solved Scenario Across Sessions.
-            </div>
+            </p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="sd-calc-spot-list">
               {savedSpots.map((spot) => (
-                <div
-                  key={spot.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '8px 10px',
-                    background: '#020608',
-                    border: '1px solid #1e293b',
-                    borderRadius: '2px',
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <a
-                      href={spot.url}
-                      style={{
-                        color: '#25c8ff',
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                        display: 'block',
-                      }}
-                    >
-                      {spot.toolName}
-                    </a>
-                    <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
-                      {spot.summaryText}
-                    </div>
+                <div key={spot.id} className="sd-calc-spot">
+                  <div>
+                    <a href={spot.url}>{spot.toolName}</a>
+                    <p>{spot.summaryText}</p>
                   </div>
                   <button
                     type="button"
+                    className="sd-button"
+                    aria-label={`Delete Saved Spot ${spot.toolName}`}
                     onClick={() => handleDeleteSavedSpot(spot.id)}
-                    style={{
-                      padding: '4px 8px',
-                      background: '#101a20',
-                      color: '#f87171',
-                      border: '1px solid #334155',
-                      borderRadius: '2px',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
                   >
                     Delete
                   </button>
@@ -667,44 +443,16 @@ export default function CalculatorShareAndPresets({
 
       {/* Toggleable QR Cheat-Card Preview */}
       {showQrCard && (
-        <div
-          style={{
-            marginTop: 12,
-            padding: 14,
-            background: '#101a20',
-            border: '1px solid #34d399',
-            borderRadius: '2px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 14,
-          }}
-        >
-          <div style={{ flex: '1 1 280px' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
-              Smarter.Poker Printable Spot Cheat-Card
-            </div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-              {resolvedToolName}
-            </div>
-            <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4, lineHeight: 1.5 }}>
+        <div className="sd-calc-subpanel sd-calc-qr" role="region" aria-label="Printable Spot Cheat-Card">
+          <div className="sd-calc-qr-copy">
+            <p className="sd-calc-subpanel-title">Smarter.Poker Printable Spot Cheat-Card</p>
+            <p className="sd-calc-qr-title">{resolvedToolName}</p>
+            <p className="sd-metric-note">
               {summaryText || 'Interactive GTO Solver & Quantitative Poker Reference Card'}
-            </div>
-            <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 6, fontFamily: 'monospace' }}>
-              {`https://smarter.poker${currentPath}`}
-            </div>
+            </p>
+            <p className="sd-calc-qr-url">{`https://smarter.poker${currentPath}`}</p>
           </div>
-          <div
-            style={{
-              background: '#ffffff',
-              padding: 6,
-              borderRadius: 4,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+          <div className="sd-calc-qr-code">
             <img
               src={'/api/seo/qr?path=' + encodeURIComponent(currentPath)}
               alt="Spot QR Code"
@@ -716,7 +464,7 @@ export default function CalculatorShareAndPresets({
       )}
       {/* Phase 36: Universal CRO conversion bar + zero-cookie embed backlink flywheel across all calculators */}
       {!SLUGS_WITH_CUSTOM_ALERT_BAR.has(resolvedToolSlug) && (
-        <div style={{ marginTop: 12 }}>
+        <div>
           <SmarterScheduleAlertBar
             variant="tool"
             label={resolvedToolName}

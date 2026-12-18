@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Eye, CheckCircle, Clock, Trophy, BookOpen, Briefcase, Newspaper, Monitor } from 'lucide-react';
 import { newsImageUrl } from '../../lib/security/imageHosts.js';
+import { newsImageFallback } from './newsImageFallback';
 import useHasMounted from '../../hooks/useHasMounted';
 
 // First-party CSP-compliant Smarter.Poker Vanguard fallback art (HTTP 200 guaranteed, zero 3rd-party CDN dependency)
@@ -126,7 +127,7 @@ export function newsBoxImage(article) {
     const rawImageUrl = typeof article?.image_url === 'string' ? article.image_url : '';
     const categoryFallback = pickOwn(FALLBACK_IMAGES, article?.category, FALLBACK_IMAGES.news);
     const fallbackUrl = typeof categoryFallback === 'string' ? categoryFallback : FALLBACK_IMAGES.news;
-    return { imageUrl: newsImageUrl(rawImageUrl) || fallbackUrl, fallbackUrl };
+    return { imageUrl: newsImageUrl(rawImageUrl, { width: 828 }) || fallbackUrl, fallbackUrl };
 }
 
 export class CardErrorBoundary extends React.Component {
@@ -296,18 +297,10 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
                     loading={priority ? 'eager' : 'lazy'}
                     fetchpriority={priority ? 'high' : 'auto'}
                     decoding="async"
-                    onError={(e) => {
-                        // Try first-party Vanguard fallback once (dataset.fb avoids relative-vs-absolute src loop)
-                        const img = e?.currentTarget || e?.target;
-                        if (!img) return;
-                        if (!img.dataset.fb && !String(img.getAttribute('src') || '').includes('fallback=1')) {
-                            img.dataset.fb = '1';
-                            img.src = fallbackUrl;
-                        } else {
-                            img.style.display = 'none';
-                            img.parentElement?.classList.add('no-image');
-                        }
-                    }}
+                    {...newsImageFallback(fallbackUrl, (img) => {
+                        img.style.display = 'none';
+                        img.parentElement?.classList.add('no-image');
+                    })}
                 />
                 <div className="image-placeholder" aria-hidden="true">
                     <span className="placeholder-icon"><CategoryIcon size={48} /></span>

@@ -85,6 +85,7 @@ import {
 // access during render, so it server-renders correctly.
 import PageTransition from '../../src/components/transitions/PageTransition';
 import { newsImageUrl } from '../../src/lib/security/imageHosts.js';
+import { newsImageFallback } from '../../src/components/news/newsImageFallback';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
@@ -2018,13 +2019,13 @@ function NewsHub() {
                                                                         config. The onError category fallback also needs the plain
                                                                         <img> src swap. */}
                                                                     <img
-                                                                        src={newsImageUrl(article.image_url) || FALLBACK_IMAGES[article.category] || FALLBACK_IMAGES.news}
+                                                                        src={newsImageUrl(article.image_url, { width: 256 }) || FALLBACK_IMAGES[article.category] || FALLBACK_IMAGES.news}
                                                                         alt=""
                                                                         className="list-thumb"
                                                                         width={60}
                                                                         height={45}
                                                                         loading="lazy"
-                                                                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = FALLBACK_IMAGES.news; }}
+                                                                        {...newsImageFallback(FALLBACK_IMAGES.news)}
                                                                     />
                                                                     <div className="list-content">
                                                                         <h4>
@@ -2407,13 +2408,13 @@ function NewsHub() {
                                                 next.config.js images config, and next/image throws at
                                                 runtime for an unconfigured domain. */}
                                             <img
-                                                src={newsImageUrl(article.image_url) || FALLBACK_IMAGES[article.category] || FALLBACK_IMAGES.news}
+                                                src={newsImageUrl(article.image_url, { width: 128 }) || FALLBACK_IMAGES[article.category] || FALLBACK_IMAGES.news}
                                                 alt=""
                                                 className="trend-thumb"
                                                 width={40}
                                                 height={30}
                                                 loading="lazy"
-                                                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = FALLBACK_IMAGES.news; }}
+                                                {...newsImageFallback(FALLBACK_IMAGES.news)}
                                             />
                                             <span className="title">{article.title}</span>
                                         </li>

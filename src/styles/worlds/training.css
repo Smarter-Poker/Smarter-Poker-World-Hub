@@ -2635,13 +2635,21 @@ body.world-training .sp-training-route-shell[data-training-art]:not([data-traini
         var(--sp-training-route-art) center top / cover fixed no-repeat;
 }
 
+/* THE WORLD COMMAND DRAWER IS NOT A TRAINING SURFACE (2026-12-17). The
+   drawer (.sp-drawer, HamburgerMenu) renders inside .sp-training-page-stage,
+   so every page-skin rule below that excludes the global header's subtree
+   also excludes the drawer's subtree. Without
+   that, the November 27 chrome polish (#3178) repainted the Training drawer
+   only: cobalt active tile, chrome-ringed buttons and rounded search where
+   every other World drawer wears its own scheme (training-pulse green here).
+   Pinned by __tests__/the-world-menu-references-follow-the-approved-drawer.law.test.mjs. */
 body.world-training .sp-training-page-stage .universal-header,
 body.world-training .sp-training-page-stage .universal-header * {
     text-transform: none;
 }
 
 /* Title Case for UI copy, with an explicit escape hatch for exact poker data. */
-body.world-training .sp-training-page-stage :where(h1, h2, h3, h4, h5, h6, button, label, legend, [role='tab'], [role='menuitem']):not(.no-capitalize):not(.universal-header *) {
+body.world-training .sp-training-page-stage :where(h1, h2, h3, h4, h5, h6, button, label, legend, [role='tab'], [role='menuitem']):not(.no-capitalize):not(.universal-header *, .sp-drawer *) {
     text-transform: capitalize !important;
 }
 
@@ -2649,21 +2657,21 @@ body.world-training .sp-training-page-stage :where(input, textarea, select, code
     text-transform: none !important;
 }
 
-body.world-training .sp-training-page-stage :where(h1, h2, h3):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(h1, h2, h3):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     font-family: var(--sd-type) !important;
     color: var(--sd-text) !important;
     letter-spacing: .015em;
     text-shadow: 0 2px 0 #040d18;
 }
 
-body.world-training .sp-training-page-stage :where(p, label, legend):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(p, label, legend):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     color: #b9d1de !important;
 }
 
 /* Straight 90-degree controls and cards: no clipped corners or ornamental boxes.
    Exclude the approved chrome Training Lobby (.sp-arena-lobby-shell) which owns
    its own rounded metallic-chrome border-box tokens in TrainingLobby.module.css. */
-body.world-training .sp-training-page-stage :where(button, [role='button'], .sp-card, .sp-card-sm, .sp-card-lg):not(.universal-header *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(button, [role='button'], .sp-card, .sp-card-sm, .sp-card-lg):not(.universal-header *, .sp-drawer *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
     border-radius: 0 !important;
     clip-path: none !important;
 }
@@ -2672,7 +2680,7 @@ body.world-training .sp-training-page-stage :where(button, [role='button'], .sp-
    transparent 44px target around its icon. It is not a control slab, so it never
    takes the square corners or the bevel and drop shadow below: on ICM, Hand Lab
    and Equity those drew a dark box around the icon. */
-body.world-training .sp-training-page-stage :where(button, [role='button']):not(.universal-header *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(button, [role='button']):not(.universal-header *, .sp-drawer *, .approved-global-header__button, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *, .sp-arena-lobby-shell *) {
     min-height: 44px;
     color: #eefbff !important;
     border-color: rgba(154, 226, 255, 0.52) !important;
@@ -2680,13 +2688,13 @@ body.world-training .sp-training-page-stage :where(button, [role='button']):not(
     text-shadow: 0 1px 1px #000;
 }
 
-body.world-training .sp-training-page-stage :where(.sp-card, .sp-card-sm, .sp-card-lg, article, fieldset):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(.sp-card, .sp-card-sm, .sp-card-lg, article, fieldset):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     border-color: var(--sp-console-line) !important;
     background: linear-gradient(145deg, rgba(24, 48, 63, 0.96), rgba(3, 13, 21, 0.98) 42%, rgba(12, 31, 43, 0.96)) !important;
     box-shadow: var(--sp-console-shadow) !important;
 }
 
-body.world-training .sp-training-page-stage :where(input, textarea, select):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(input, textarea, select):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     border-radius: 0 !important;
     border: 1px solid rgba(139, 234, 255, 0.42) !important;
     background: linear-gradient(180deg, rgba(1, 7, 12, 0.96), rgba(10, 26, 37, 0.96)) !important;
@@ -2698,7 +2706,7 @@ body.world-training .sp-training-page-stage :where(input, textarea)::placeholder
     color: #7893a3 !important;
 }
 
-body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], .sd-button):not(.universal-header *, .approved-global-header__button, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *) {
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], .sd-button):not(.universal-header *, .sp-drawer *, .approved-global-header__button, [data-training-raw-control='true'], [data-allow-small], .sp-club-gto-table *) {
     min-block-size: 44px;
     max-inline-size: 100%;
     overflow-wrap: normal;
@@ -2707,7 +2715,7 @@ body.world-training .sp-training-page-stage :where(button, [role='button'], [rol
 }
 
 /* Form fields retain the platform's single inset focus indicator. */
-body.world-training .sp-training-page-stage :where(button, a, summary, [role='button'], [role='tab']):focus-visible:not(.universal-header *, [data-focus-custom]) {
+body.world-training .sp-training-page-stage :where(button, a, summary, [role='button'], [role='tab']):focus-visible:not(.universal-header *, .sp-drawer *, [data-focus-custom]) {
     outline: 2px solid var(--sd-ice) !important;
     outline-offset: 2px;
 }
@@ -2721,7 +2729,7 @@ body.world-training .sp-training-page-stage .sd-button:is(.sd-primary, [aria-cur
     background: var(--sd-cobalt) !important;
 }
 
-body.world-training .sp-training-page-stage :where(button, [role='button']):is(:disabled, [aria-disabled='true']):not(.universal-header *) {
+body.world-training .sp-training-page-stage :where(button, [role='button']):is(:disabled, [aria-disabled='true']):not(.universal-header *, .sp-drawer *) {
     color: var(--sd-silver) !important;
     cursor: default;
 }
@@ -2813,7 +2821,7 @@ body.world-training .sp-training-tool--tournaments button[aria-pressed='true'] {
         max-width: 100%;
     }
 
-    body.world-training .sp-training-page-stage :where(h1):not(.universal-header *, [data-training-finder="home"] *) {
+    body.world-training .sp-training-page-stage :where(h1):not(.universal-header *, .sp-drawer *, [data-training-finder="home"] *) {
         font-size: clamp(24px, 8vw, 38px) !important;
         line-height: 1.05 !important;
     }
@@ -5385,7 +5393,7 @@ body.world-training {
    are excluded from the unselected dark face rule so Phase 8 analysis cyan
    states and Rule 2 cobalt active states are never clobbered back to unselected. */
 /* 1. Every Training button, tab, and action link across all sub-pages & popups */
-body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):not(.universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):not(.universal-header *, .sp-drawer *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
     min-height: 44px;
     border: 2px solid transparent !important;
     border-radius: 10px !important;
@@ -5397,16 +5405,16 @@ body.world-training .sp-training-page-stage :where(button, [role='button'], [rol
     transition: box-shadow 140ms ease, filter 140ms ease;
 }
 
-body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):hover:not(:disabled, [aria-disabled='true'], .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):hover:not(:disabled, [aria-disabled='true'], .universal-header *, .sp-drawer *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-analysis-primary-action, .sp-coach-module-card, .sp-casino-game-card, [data-setup-art-launch], [data-level-art-launch], .sp-coach-option, [data-action], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page'], [data-active='true'], [data-selected='true']) {
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(101, 211, 255, 0.65), 0 0 14px rgba(0, 138, 211, 0.25) !important;
 }
 
-body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):active:not(:disabled, [aria-disabled='true'], .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-coach-module-card, .sp-casino-game-card, [data-action]) {
+body.world-training .sp-training-page-stage :where(button, [role='button'], [role='tab'], a.sd-button, .sd-button, .sp-cta, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-mtt-cta-secondary):active:not(:disabled, [aria-disabled='true'], .universal-header *, .sp-drawer *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *):not([data-allow-small], .sd-header-help, [data-training-raw-control='true'], [data-allow-small] *, [data-hand-cell], .matrix-cell, .sp-coach-module-card, .sp-casino-game-card, [data-action]) {
     filter: brightness(0.9);
 }
 
 /* 2. Primary, active, pressed, and selected controls in cobalt #SMARTERDESIGN chrome */
-body.world-training .sp-training-page-stage.sp-training-page-stage :where(.sd-primary, .sp-cta-primary, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-arena-lobby__start, .sp-level-play, .sp-coach-primary, [data-launch-club-arena-cta='true'], button[aria-pressed='true'], button[aria-selected='true'], [role='tab'][aria-selected='true'], [role='radio'][aria-checked='true'], a[aria-current='page'], [data-active='true'], [data-selected='true']):not(.sp-training-tool--analysis *, .universal-header *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], [data-allow-small] *, [data-hand-cell], .matrix-cell, [data-action]) {
+body.world-training .sp-training-page-stage.sp-training-page-stage :where(.sd-primary, .sp-cta-primary, .sp-mtt-primary-cta, .sp-mtt-cta-primary, .sp-arena-lobby__start, .sp-level-play, .sp-coach-primary, [data-launch-club-arena-cta='true'], button[aria-pressed='true'], button[aria-selected='true'], [role='tab'][aria-selected='true'], [role='radio'][aria-checked='true'], a[aria-current='page'], [data-active='true'], [data-selected='true']):not(.sp-training-tool--analysis *, .universal-header *, .sp-drawer *, .approved-global-header__button, .sp-arena-lobby-shell *, .sp-club-gto-table *, .sd-header-help, [data-training-raw-control='true'], [data-allow-small], [data-allow-small] *, [data-hand-cell], .matrix-cell, [data-action]) {
     border: 2px solid transparent !important;
     border-radius: 10px !important;
     background: var(--sd-training-blue) padding-box, var(--sd-training-chrome) border-box !important;
@@ -5471,7 +5479,7 @@ body.world-training .sp-training-page-stage.sp-training-page-stage [data-quiz-an
 }
 
 /* 3. Every Training sub-page panel, card, fieldset, and disclosure */
-body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead, .sp-card, .sp-card-sm, .sp-card-lg, .sp-mtt-frame, .sp-mtt-row, .sp-level-card, .sp-arena-lobby__content, .sp-arena-lobby__panel, .sp-arena-review__score, .sp-arena-review__summary, .sp-arena-review__classification, details.sp-mtt-disclosure, fieldset):not(.universal-header *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) {
+body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead, .sp-card, .sp-card-sm, .sp-card-lg, .sp-mtt-frame, .sp-mtt-row, .sp-level-card, .sp-arena-lobby__content, .sp-arena-lobby__panel, .sp-arena-review__score, .sp-arena-review__summary, .sp-arena-review__classification, details.sp-mtt-disclosure, fieldset):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) {
     border: 2px solid transparent !important;
     border-radius: 14px !important;
     background: var(--sd-training-panel) padding-box, var(--sd-training-chrome) border-box !important;
@@ -5482,7 +5490,7 @@ body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead, .sp-
 /* 3a. That 2px chrome border is the image header's whole frame on Training, so
    the painted "?" keeps its 3px clearance from it (docs/SMARTERDESIGN.md,
    "The image-header question mark"): 2px border, all of it painted. */
-body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead):not(.universal-header *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) .sd-header-help {
+body.world-training .sp-training-page-stage :where(.sd-panel, .sd-masthead):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *, .sp-analysis-data-panel, .sp-training-analysis-dropzone) .sd-header-help {
     --sd-help-border: 2px;
     --sd-help-rim: 2px;
 }
@@ -5500,7 +5508,7 @@ body.world-training .sp-training-page-stage .sd-masthead > img {
 }
 
 /* 4. Every Training input, textarea, and select well */
-body.world-training .sp-training-page-stage :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training .sp-training-page-stage :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     min-height: 44px;
     border: 1px solid #91a5b2 !important;
     border-radius: 9px !important;
@@ -5510,7 +5518,7 @@ body.world-training .sp-training-page-stage :where(input:not([type='checkbox']):
 }
 
 /* 5. Every Training popup, modal, dialog, sheet, and drawer (including portals) */
-body.world-training :where(dialog, .sp-training-modal-surface, .sp-setup-console, .sp-trainer-config-modal):not(.universal-header *, .sp-arena-lobby-shell *) {
+body.world-training :where(dialog, .sp-training-modal-surface, .sp-setup-console, .sp-trainer-config-modal):not(.universal-header *, .sp-drawer *, .sp-arena-lobby-shell *) {
     border: 2px solid transparent !important;
     border-radius: 16px !important;
     background: var(--sd-training-panel) padding-box, var(--sd-training-chrome) border-box !important;

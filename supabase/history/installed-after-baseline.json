@@ -1821,6 +1821,18 @@
       "installedName": "home_game_delivery_report_emails"
     },
     {
+      "path": "supabase/migrations/20261218015901_home_game_feature_switches_schema.sql",
+      "sha256": "4455fe8a0652a028f667fea5746a17cb51ba9023666f4524dcc53cda20912c5d",
+      "installedVersion": "20261218015901",
+      "installedName": "home_game_feature_switches_schema"
+    },
+    {
+      "path": "supabase/migrations/20261218020023_home_game_feature_switches.sql",
+      "sha256": "4b6618c2abb24d06b7970a0292d82372218622ac53659a74a09026ddcf886ce6",
+      "installedVersion": "20261218020023",
+      "installedName": "home_game_feature_switches"
+    },
+    {
       "path": "supabase/migrations/20261217160642_trivia_pvp_horses_are_rated_players.sql",
       "sha256": "01ea202daa4c37cd953d97f6623483211b144ffdd89b5cc5f045e211dff5fac4",
       "installedVersion": "20261217160642",
@@ -1945,6 +1957,48 @@
       "sha256": "5da67c403bd59f441dcdd3e0a35fe4ef65525a01e2425c407eb0ae5c06947763",
       "installedVersion": "20261218031815",
       "installedName": "trivia_weekly_pvp_quest_counts_every_opponent"
+    },
+    {
+      "path": "supabase/migrations/20261218013911_phone_verified_catalog_pays_500_diamonds.sql",
+      "sha256": "67971a0632a03e107d3b70fd9737bcc27869ca55c16afa03941bbc46329dd5de",
+      "installedVersion": "20261218044652",
+      "installedName": "phone_verified_catalog_pays_500_diamonds"
+    },
+    {
+      "path": "supabase/migrations/20261218041000_home_game_round3_schema.sql",
+      "sha256": "7433f7644c3a4063f2585e001c901773f26dfa3f416749d9c1b218fc62407375",
+      "installedVersion": "20261218041000",
+      "installedName": "home_game_round3_schema"
+    },
+    {
+      "path": "supabase/migrations/20261218041100_home_game_round3.sql",
+      "sha256": "c2bb5807a456deeb1da7e54026d5234d07a04a22b89deedaae77a8ceef95eed2",
+      "installedVersion": "20261218041100",
+      "installedName": "home_game_round3"
+    },
+    {
+      "path": "supabase/migrations/20261218041200_home_game_group_gates_attach.sql",
+      "sha256": "4fcd5ecaf63b8c6678a487d6887f201c92212ae41b6408f92b150cd37d4ccb57",
+      "installedVersion": "20261218041200",
+      "installedName": "home_game_group_gates_attach"
+    },
+    {
+      "path": "supabase/migrations/20261218160446_trivia_tournament_tick_always_commits.sql",
+      "sha256": "1450f7f806770955b4c6b9c27fc459c4b8fd640c64ebe1864adc83c5f5fe01d7",
+      "installedVersion": "20261218160446",
+      "installedName": "trivia_tournament_tick_always_commits"
+    },
+    {
+      "path": "supabase/migrations/20261218035500_home_game_terms_satisfy_the_onboarding_gate.sql",
+      "sha256": "b8afcde851c399ff8d936c99a85106d602668abe2fd317aebf7de3c38ff71545",
+      "installedVersion": "20261218035500",
+      "installedName": "home_game_terms_satisfy_the_onboarding_gate"
+    },
+    {
+      "path": "supabase/migrations/20261218164159_trivia_economy_audit_proves_uniqueness_by_index.sql",
+      "sha256": "a0f6d831333e4aa30f63ed51048bb7a89a6fd73b18da92c8dfa95fe05eb8af53",
+      "installedVersion": "20261218164159",
+      "installedName": "trivia_economy_audit_proves_uniqueness_by_index"
     }
   ]
 }

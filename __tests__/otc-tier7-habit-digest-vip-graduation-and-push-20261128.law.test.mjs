@@ -115,7 +115,7 @@ test('OTC TIER 7 LAW 2 - buildVipTrialGraduationEmail links to /hub/vip-membersh
 
   assert.equal(
     email.subject,
-    'Your 30-Day Free VIP Access Wraps Up Soon - Keep Unlimited GTO & Live Tools',
+    'Unlock Unlimited GTO & Live Tools With Smarter.Poker VIP',
   );
   assert.equal(email.ctaUrl, 'https://smarter.poker/hub/vip-membership?src=vip-trial-day25');
   assert.ok(email.html.includes('https://smarter.poker/hub/vip-membership?src=vip-trial-day25'));
@@ -567,7 +567,7 @@ test('OTC TIER 7 LAW 4 - runOrganicWelcomeDrip Phase F (Day-25 VIP Trial Graduat
   assert.equal(sentEmails[0].idempotencyKey, 'organic-vip-day25-vip-low-576h');
   assert.equal(
     sentEmails[0].subject,
-    'Your 30-Day Free VIP Access Wraps Up Soon - Keep Unlimited GTO & Live Tools',
+    'Unlock Unlimited GTO & Live Tools With Smarter.Poker VIP',
   );
   assert.ok(sentEmails[0].text.includes('https://smarter.poker/hub/vip-membership?src=vip-trial-day25'));
   assert.ok(sentEmails[0].text.includes('3 saved spots'));

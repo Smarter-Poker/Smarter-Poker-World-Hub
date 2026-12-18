@@ -65,6 +65,30 @@ export function toPublicStandings(payload) {
     return out;
 }
 
+/**
+ * Allowlist projection of trivia_championship_event_status_v1 (ledger 191).
+ * Its `qualifiers` are the standings rows, which carry `participantKind`; they
+ * go through the same row allowlist as the standings. Awards and the viewer's
+ * own badges keep their fields, and nothing unknown passes.
+ */
+const EVENT_STATUS_KEYS = ['success', 'month', 'timezone', 'finalized', 'settledTournaments',
+    'monthEndChampionshipAt', 'month_end_championship_at', 'eventLocalDate', 'event_local_date',
+    'eventLocalTimeLabel', 'event_local_time_label', 'qualifierCutoff', 'qualifier_cutoff',
+    'viewerQualified', 'viewer_qualified', 'viewerRank', 'viewer_rank'];
+const AWARD_KEYS = ['id', 'seasonMonth', 'userId', 'displayName', 'rank', 'points', 'badgeCode', 'titleLabel', 'awardedAt'];
+
+const listOf = (value, keys) => (Array.isArray(value) ? value : []).map((item) => pickKeys(item, keys));
+
+export function toPublicEventStatus(eventStatus) {
+    const out = pickKeys(eventStatus, EVENT_STATUS_KEYS);
+    out.qualifiers = listOf(eventStatus?.qualifiers, STANDINGS_ITEM_KEYS);
+    out.awards = listOf(eventStatus?.awards, AWARD_KEYS);
+    const badges = listOf(eventStatus?.viewerBadges ?? eventStatus?.viewer_badges, AWARD_KEYS);
+    out.viewerBadges = badges;
+    out.viewer_badges = badges;
+    return out;
+}
+
 // One naming rule for every entrant (ledger 190): the browser is never told
 // which entrant is a horse, so the name rule cannot depend on it either.
 function sanitizeHighlightName(rawName) {

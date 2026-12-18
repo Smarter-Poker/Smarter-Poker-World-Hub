@@ -66,6 +66,20 @@ test('an unacknowledged finish is not counted as sent, and a failed claim throws
   await assert.rejects(deliverHomeGameAlertEmails({ rpc: async () => ({ data: null, error: { message: 'x' } }) }));
 });
 
+test('a paused fallback claims nothing and sends nothing; a failed switch read keeps it on', async () => {
+  const calls = [];
+  const paused = {
+    from: (table) => { assert.equal(table, 'hg_feature_switches'); return { select: async () => ({ data: [{ key: 'alert_email_fallback', enabled: false }], error: null }) }; },
+    rpc: async (fn) => { calls.push(fn); return { data: [], error: null }; },
+  };
+  let sends = 0;
+  assert.deepEqual(await deliverHomeGameAlertEmails(paused, async () => { sends++; return { ok: true, id: 'x' }; }), { sent: 0, unconfirmed: 0, paused: true });
+  assert.deepEqual(calls, [], 'hg_claim_alert_emails is never called while paused');
+  assert.equal(sends, 0);
+  const unreadable = { ...fakeDb([row()]), from: () => ({ select: async () => ({ data: null, error: { message: 'down' } }) }) };
+  assert.equal((await deliverHomeGameAlertEmails(unreadable, async () => ({ ok: true, id: 're_1' }))).sent, 1);
+});
+
 test('the html escapes every value and repeats no raw link text', () => {
   const html = homeGameEmailHtml({ subject: '<b>Club</b>: Game Is On', body: 'A & B\n\nOpen The Game: https://smarter.poker/x', link: 'https://smarter.poker/x' });
   assert.doesNotMatch(html, /<b>Club/);

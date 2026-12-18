@@ -19,6 +19,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -142,7 +144,7 @@ export default function ThreeBetCalculatorPage({
   const schema = useMemo(() => {
     return hubProductSchema({
       path: canonicalPath,
-      name: 'Smarter.Poker GTO 3-Bet, 4-Bet & Minimum Defense Calculator',
+      name: 'Smarter.Poker 3-Bet, 4-Bet & Minimum Defense Calculator',
       description: pageDesc,
       applicationCategory: 'GameApplication',
       applicationSubCategory: 'GTO Preflop 3-Bet & 4-Bet Sizing Calculator',
@@ -173,8 +175,14 @@ export default function ThreeBetCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> At 100BB Stack Depth, The Standard 3-Bet Sizing Rule Is <strong>3.0x The Open Size In Position (IP)</strong> And <strong>4.0x The Open Size Out Of Position (OOP)</strong>, Adding <strong>+1.0x Per Cold-Caller</strong> For Multiway Squeezes. When Facing A 3-Bet, The Standard 4-Bet Rule Is <strong>2.15x In Position</strong> And <strong>2.45x Out Of Position</strong>. These Sizes Are A Convention; The Fold Equity, MDF, Pot Odds And SPR Shown For Them Are Exact Arithmetic.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -182,23 +190,14 @@ export default function ThreeBetCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>3-Bet &amp; 4-Bet Sizing Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          GTO Preflop 3-Bet, Squeeze, 4-Bet &amp; Minimum Defense Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 28px 0' }}>
-          <strong>Direct Answer:</strong> At 100BB Stack Depth, The Standard 3-Bet Sizing Rule Is <strong>3.0x The Open Size In Position (IP)</strong> And <strong>4.0x The Open Size Out Of Position (OOP)</strong>, Adding <strong>+1.0x Per Cold-Caller</strong> For Multiway Squeezes. When Facing A 3-Bet, The Standard 4-Bet Rule Is <strong>2.15x In Position</strong> And <strong>2.45x Out Of Position</strong>. These Sizes Are A Convention; The Fold Equity, MDF, Pot Odds And SPR Shown For Them Are Exact Arithmetic.
-        </p>
-
+      <ToolPageShell
+        slug="3bet-calculator"
+        crumb="3-Bet & 4-Bet Sizing Calculator"
+        heading="GTO Preflop 3-Bet, Squeeze, 4-Bet & Minimum Defense Calculator"
+        helpAnswer={directAnswer}
+        faqs={THREE_BET_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <CalculatorShareAndPresets
           toolTitle="GTO 3-Bet, 4-Bet & Squeeze Sizing Calculator"
           toolPath={canonicalPath}
@@ -209,223 +208,137 @@ export default function ThreeBetCalculatorPage({
         />
 
         {/* Interactive 3-Bet / 4-Bet Solver */}
-        <section
-          aria-label="Interactive 3-Bet And 4-Bet Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section aria-label="Interactive 3-Bet And 4-Bet Calculator" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Interactive 3-Bet, Squeeze &amp; 4-Bet Sizing Calculator
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Original Open Raise Size (BB)
-                <input
-                  type="number"
-                  min="2.0"
-                  max="15.0"
-                  step="0.5"
-                  value={openSizeBb}
-                  onChange={(e) => setOpenSizeBb(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 16,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Cold-Callers In Between
-                <input
-                  type="number"
-                  min="0"
-                  max="7"
-                  step="1"
-                  value={callersBetween}
-                  onChange={(e) => setCallersBetween(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 16,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Effective Stack Depth (BB)
-                <input
-                  type="number"
-                  min="15"
-                  max="500"
-                  step="5"
-                  value={effectiveStackBb}
-                  onChange={(e) => setEffectiveStackBb(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 16,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hero Postflop Position
-                <select
-                  value={position}
-                  onChange={(e) => setPosition(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 16,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="IP">In Position (BTN / CO / HJ)</option>
-                  <option value="OOP">Out Of Position (SB / BB)</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Original Open Raise Size (BB)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="2.0"
+                max="15.0"
+                step="0.5"
+                value={openSizeBb}
+                onChange={(e) => setOpenSizeBb(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Cold-Callers In Between</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                max="7"
+                step="1"
+                value={callersBetween}
+                onChange={(e) => setCallersBetween(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Effective Stack Depth (BB)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="15"
+                max="500"
+                step="5"
+                value={effectiveStackBb}
+                onChange={(e) => setEffectiveStackBb(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Hero Postflop Position</span>
+              <select className="sd-select" value={position} onChange={(e) => setPosition(e.target.value)}>
+                <option value="IP">In Position (BTN / CO / HJ)</option>
+                <option value="OOP">Out Of Position (SB / BB)</option>
+              </select>
+            </label>
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Standard Sizing Rule {metrics.safeCallers > 0 ? 'Squeeze' : '3-Bet'} ({metrics.baseMultiplier}x)
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.recommendedThreeBetBb} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Flop Pot: {metrics.flopPotIfCalled} BB · Flop SPR: {metrics.flopSprIfCalled}
-              </div>
+              </span>
+              <span className="sd-metric-value sd-emphasis">{metrics.recommendedThreeBetBb}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Flop Pot: {metrics.flopPotIfCalled} BB · Flop SPR: {metrics.flopSprIfCalled}</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Pot Odds Offered To Opener
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.potOddsOfferedPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Opener Calls {metrics.callNeededByOpener} BB Into A Final Pot Of {metrics.potAfterOpenerCalls} BB
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Pot Odds Offered To Opener</span>
+              <span className="sd-metric-value">{metrics.potOddsOfferedPct}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Opener Calls {metrics.callNeededByOpener} BB Into A Final Pot Of {metrics.potAfterOpenerCalls} BB</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Villain Minimum Defense (MDF)
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.villainMdfPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Break-Even Bluff Fold %: {metrics.villainFoldEquityBreakEvenPct}%
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Villain Minimum Defense (MDF)</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.villainMdfPct}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Break-Even Bluff Fold %: {metrics.villainFoldEquityBreakEvenPct}%</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Villain Standard Rule 4-Bet
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {metrics.optimalFourBetBb} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Villain Standard Rule 4-Bet</span>
+              <span className="sd-metric-value">{metrics.optimalFourBetBb}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">
                 {metrics.isFourBetAllIn ? 'All-In: The Rule Size Reaches 36% Of The Stack' : `Guideline: ${metrics.valueToBluffRatio}`}
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {THREE_BET_MODEL_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="3bet-calculator"
-            toolName="3-Bet, 4-Bet & Squeeze Calculator"
-            eyebrow="Free Preflop Cloud Sync"
-            title="Save This 3-Bet & Squeeze Sizing Spot Free"
-            description="Sync 3-Bet Multipliers, Villain MDF Thresholds & Optimal 4-Bet Sizings Across Phone & Desktop."
-            ctaLabel="Save 3-Bet Spot Free"
-            summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Standard Rule 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Standard Rule 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-3bet-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="3bet-calculator"
+          toolName="3-Bet, 4-Bet & Squeeze Calculator"
+          eyebrow="Free Preflop Cloud Sync"
+          title="Save This 3-Bet & Squeeze Sizing Spot Free"
+          description="Sync 3-Bet Multipliers, Villain MDF Thresholds & Optimal 4-Bet Sizings Across Phone & Desktop."
+          ctaLabel="Save 3-Bet Spot Free"
+          summaryText={`${metrics.safeStack}BB ${position} Vs ${metrics.safeOpen}BB Open (+${metrics.safeCallers} Callers): Standard Rule 3-Bet = ${metrics.recommendedThreeBetBb}BB (${metrics.baseMultiplier}x) | Villain MDF = ${metrics.villainMdfPct}% | Standard Rule 4-Bet = ${metrics.optimalFourBetBb}BB | Flop SPR = ${metrics.flopSprIfCalled}`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-3bet-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             3-Bet, Squeeze &amp; 4-Bet Sizing Reference Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Standard Sizing Rule Multipliers With Computed Pot Odds, Minimum Defense Frequencies, And 4-Bet Counters
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Preflop Configuration</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Sizing Rule</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot Odds Offered</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Villain MDF</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Rule 4-Bet Counter</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Value : Bluff Guideline</th>
+                <tr>
+                  <th scope="col">Preflop Configuration</th>
+                  <th scope="col">Standard Sizing Rule</th>
+                  <th scope="col">Pot Odds Offered</th>
+                  <th scope="col">Villain MDF</th>
+                  <th scope="col">Standard Rule 4-Bet Counter</th>
+                  <th scope="col">Value : Bluff Guideline</th>
                 </tr>
               </thead>
               <tbody>
                 {THREE_BET_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.sizingRule}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.potOddsOffered}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.villainMdf}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.fourBetCounter}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.valueToBluffGuideline}</td>
+                  <tr key={row.scenario}>
+                    <td className="sd-cell-head" data-label="Preflop Configuration">{row.scenario}</td>
+                    <td className="sd-cell-emphasis" data-label="Standard Sizing Rule">{row.sizingRule}</td>
+                    <td className="sd-cell-value" data-label="Pot Odds Offered">{row.potOddsOffered}</td>
+                    <td className="sd-cell-value" data-label="Villain MDF">{row.villainMdf}</td>
+                    <td data-label="Standard Rule 4-Bet Counter">{row.fourBetCounter}</td>
+                    <td data-label="Value : Bluff Guideline">{row.valueToBluffGuideline}</td>
                   </tr>
                 ))}
               </tbody>
@@ -434,24 +347,24 @@ export default function ThreeBetCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Preflop Range &amp; GTO Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/preflop-ranges" className="sd-button sd-primary">
               13x13 GTO Preflop Range Matrix
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" className="sd-button">
               SPR &amp; Geometric Bet Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" className="sd-button">
               Short-Stack Push/Fold Charts
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               All Poker Calculators
             </Link>
           </div>
@@ -485,8 +398,8 @@ export default function ThreeBetCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

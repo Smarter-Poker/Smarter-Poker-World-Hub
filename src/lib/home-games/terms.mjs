@@ -19,23 +19,23 @@ export const HOST_TERMS_TITLE = 'Home Game Host Terms';
 export const HOST_TERMS = Object.freeze([
   Object.freeze({
     heading: 'No Rake Or Fees',
-    text: 'You may not take a rake, house cut, seat fee, time charge or any other payment for hosting. Every chip in play belongs to the players.',
+    text: 'You May Not Take A Rake, House Cut, Seat Fee, Time Charge Or Any Other Payment For Hosting. Every Chip In Play Belongs To The Players.',
   }),
   Object.freeze({
     heading: 'Follow Local Law',
-    text: 'Your game must comply with the laws where it is played. You are responsible for knowing those laws.',
+    text: 'Your Game Must Comply With The Laws Where It Is Played. You Are Responsible For Knowing Those Laws.',
   }),
   Object.freeze({
     heading: 'Players Must Be Of Legal Age',
-    text: 'Every player must be at least 21, or the legal age for poker where the game is played, whichever is higher.',
+    text: 'Every Player Must Be At Least 21, Or The Legal Age For Poker Where The Game Is Played, Whichever Is Higher.',
   }),
   Object.freeze({
     heading: 'You Are Responsible For The Venue',
-    text: 'You are responsible for the place you host, including its safety and who you let in.',
+    text: 'You Are Responsible For The Place You Host, Including Its Safety And Who You Let In.',
   }),
   Object.freeze({
     heading: 'Smarter.Poker Does Not Handle Money',
-    text: 'Smarter.Poker does not hold, collect, transfer or settle money for home games. Buy-ins and payouts stay between the players.',
+    text: 'Smarter.Poker Does Not Hold, Collect, Transfer Or Settle Money For Home Games. Buy-Ins And Payouts Stay Between The Players.',
   }),
 ]);
 
@@ -57,10 +57,10 @@ export function termsVersion(kind) {
 // trustErrorMessage(code).
 export async function acceptHomeGameTerms(supabase, kind) {
   const version = termsVersion(kind);
-  if (!version) throw Object.assign(new Error('Unknown terms'), { code: 'TERMS_KIND_UNKNOWN' });
+  if (!version) throw Object.assign(new Error('Unknown Terms'), { code: 'TERMS_KIND_UNKNOWN' });
   const { data, error } = await supabase.rpc('hg_accept_terms', { p_kind: kind, p_version: version });
-  if (error) throw Object.assign(new Error(error.message || 'Terms not recorded'), { code: error.message || 'TERMS_NOT_RECORDED' });
-  if (!data || data.accepted !== true) throw Object.assign(new Error('Terms not recorded'), { code: 'TERMS_NOT_RECORDED' });
+  if (error) throw Object.assign(new Error(error.message || 'Terms Not Recorded'), { code: error.message || 'TERMS_NOT_RECORDED' });
+  if (!data || data.accepted !== true) throw Object.assign(new Error('Terms Not Recorded'), { code: 'TERMS_NOT_RECORDED' });
   return data;
 }
 

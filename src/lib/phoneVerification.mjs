@@ -367,6 +367,10 @@ export function describeOtpDeliveryError(code, requestedChannel = 'sms') {
  * or Node-only built-ins are required.
  */
 export const PRELUDE_API_BASE = 'https://api.prelude.dev';
+/** One code per number per minute: the page's countdown and the route's repeat check share it. */
+export const OTP_RESEND_SECONDS = 60;
+/** Wrong guesses one code allows before verify-otp refuses it. */
+export const OTP_MAX_ATTEMPTS = 5;
 export const PRELUDE_VERIFY_MARKER = '__PRELUDE_VERIFY__';
 
 /** Map Smarter.Poker OTP channel ('sms' | 'call' | 'whatsapp') to Prelude v2 preferred_channel. */

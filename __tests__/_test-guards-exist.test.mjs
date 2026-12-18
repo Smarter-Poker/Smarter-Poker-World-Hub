@@ -408,6 +408,7 @@ import './messenger-prefs-sync.test.mjs';
 import './mobile-foundation.test.mjs';
 import './modal-history-core.test.mjs';
 import './news-intelligence-phase-7.test.mjs';
+import './news-images-always-load.law.test.mjs';
 import './no-slide-to-see.law.test.mjs';
 import './overlays-leave-room-to-close.law.test.mjs';
 import './page-tutorials.test.mjs';
@@ -1120,11 +1121,14 @@ import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
+import './the-world-menu-references-follow-the-approved-drawer.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
 import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
+import './satellite-content-matches-the-module.law.test.mjs';
+import './machine-descriptions-match-the-tool-methods.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
 import './calculator-surfaces-state-their-method.law.test.mjs';
@@ -1142,6 +1146,15 @@ import './calculator-audit-F2.law.test.mjs';
 import './tax-figures-have-one-source.law.test.mjs';
 import './matchup-prose-numbers-are-computed.law.test.mjs';
 import './tool-pages-state-their-method.law.test.mjs';
+import './tool-pages-smarterdesign-shell.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R2.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R3.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R4.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R5.law.test.mjs';
+import './embed-mode-has-one-reader.law.test.mjs';
+import './tool-pages-smarterdesign-everywhere.law.test.mjs';
+import './tool-header-art-is-its-own.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R1.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';
@@ -1657,7 +1670,16 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+// 2026-12-17: phone verification pays 500 Diamonds once, never a VIP month; no surface advertises a phone VIP month.
+import './phone-verification-pays-diamonds-not-vip.law.test.mjs';
 import './vip-promo-enhancements.law.test.mjs';
+// 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): VIP is only ever bought; no promotion, promo code,
+// bonus, referral or profile write grants VIP, and no copy advertises free VIP.
+import './vip-is-only-ever-bought.law.test.mjs';
+// 2026-12-18: asking for a phone code twice never spends the one already sent.
+import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
+// 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
+import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1766,3 +1788,6 @@ import './the-guides-live-on-smarter-poker.law.test.mjs';
 // 2026-12-17: verified marketplace profiles are the company's and Club
 // Commander's sameAs, from one list. Imported so CHECK 8 runs it.
 import './listing-profiles-are-verified-and-wired.law.test.mjs';
+// 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
+// Imported so CHECK 8 runs it on every pull request.
+import './hub-page-summary-smarterdesign.law.test.mjs';

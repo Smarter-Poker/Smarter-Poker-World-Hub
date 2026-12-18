@@ -443,7 +443,7 @@ html.reels-lock {
     height: auto;
   }
 
-  img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *) {
+  img:not(.sp-avatar):not([style*="border-radius: 50%"]):not([style*="borderRadius"]):not(.spm-sheet *, .news-hub *) {
     max-width: 100%;
     height: auto;
   }

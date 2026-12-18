@@ -240,19 +240,19 @@ export function renderLifecycleEmail({
         headline = 'Verify Your Phone To Unlock Kings Club (Code 25450)';
         paragraphs = [
             `${greeting} you created your Smarter.Poker account, and you are one quick step away from taking your seat at the tables.`,
-            'Verify your mobile phone number in 30 seconds to activate full account security, unlock your Kings Club (Club Code 25450) seat in Club Arena, and get 1 month of VIP free. No card needed.',
+            'Verify your mobile phone number in 30 seconds to activate full account security, unlock your Kings Club (Club Code 25450) seat in Club Arena, and get 500 free Diamonds. No card needed.',
         ];
         ctaLabel = 'Verify Your Phone Number';
         ctaUrl = `${cleanSite}/hub/verify-phone?next=${encodeURIComponent('/hub/club-arena/?join=25450')}`;
         secondaryNote = 'Once verified, you will enter Kings Club (Club Code 25450) inside Club Arena immediately.';
     } else if (trigger === 'welcome_back_21d') {
         badge = 'WELCOME-BACK OFFER';
-        baseSubject = 'We Miss You At The Tables: Claim 25 Free Chips, 500 Diamonds & 1-Month VIP';
-        preheader = 'Accept your Welcome-Back Offer for 25 Free Chips in Kings Club (Code 25450), 500 Free Diamonds, and 30-Day VIP.';
-        headline = '25 Free Chips + 500 Free Diamonds + 1-Month Free VIP';
+        baseSubject = 'We Miss You At The Tables: Claim 25 Free Chips & 500 Diamonds';
+        preheader = 'Accept your Welcome-Back Offer for 25 Free Chips in Kings Club (Code 25450), and 500 Free Diamonds.';
+        headline = '25 Free Chips + 500 Free Diamonds';
         paragraphs = [
             `${greeting} it has been a few weeks since your last session on Smarter.Poker, and your seat in Kings Club (Club Code 25450) is open.`,
-            'Click below to accept your personal Welcome-Back Offer and unlock 25 Free Chips in Kings Club, 500 Free Diamonds, and 1 Month of Free VIP Access.',
+            'Click below to accept your personal Welcome-Back Offer and unlock 25 Free Chips in Kings Club and 500 Free Diamonds.',
         ];
         ctaLabel = 'Accept Your Offer';
         ctaUrl = buildWelcomeBackOfferUrl(`${cleanSite}/promo/welcome-back`, {
@@ -390,7 +390,7 @@ ${htmlParagraphs}
 
 export function buildWelcomeBackLifecycleSms() {
     return ensureSmsStopFooter(
-        'Smarter.Poker: Your Kings Club (Code 25450) seat is waiting. Accept 25 Free Chips, 500 Diamonds + 1-Month Free VIP: https://smarter.poker/go/welcome-back Reply STOP to opt out.'
+        'Smarter.Poker: Your Kings Club (Code 25450) seat is waiting. Accept 25 Free Chips + 500 Diamonds: https://smarter.poker/go/welcome-back Reply STOP to opt out.'
     );
 }
 

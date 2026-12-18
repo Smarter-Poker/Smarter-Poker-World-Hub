@@ -27,6 +27,29 @@ async function openMenu(page: Page, world: WorldMenuVisualCase) {
   await expect(drawer).toHaveAttribute('data-world-menu-scheme', world.scheme);
   await expect(drawer).toHaveAttribute('data-world-menu-texture', world.texture);
   await expect(drawer.locator(`[data-world-primary-commands="${world.id}"] .sp-grid-tile`)).toHaveCount(6);
+  // The drawer wears its own world scheme, never the host page's skin. On
+  // 2026-11-27 the Training page's chrome polish (#3178) reached into the
+  // drawer it hosts and painted the current tile cobalt with chrome rims, and
+  // the 0.15 pixel tolerance absorbed it for three weeks. The current tile's
+  // rim must come from the drawer's own accent rule (Poker Near Me and Social
+  // Media carry their own approved tile skins and are compared by pixels).
+  if (world.id !== 'poker-near-me' && world.id !== 'social-media') {
+    const currentTile = await drawer.evaluate((element) => {
+      const tile = element.querySelector('[data-world-primary-commands] .sp-grid-tile[aria-current="page"]');
+      if (!tile) return null;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;border:1px solid color-mix(in srgb, var(--world-accent, #2e9bff) 74%, #dbe9f5);';
+      element.appendChild(probe);
+      const expected = getComputedStyle(probe).borderTopColor;
+      probe.remove();
+      const style = getComputedStyle(tile);
+      return { expected, actual: style.borderTopColor, width: style.borderTopWidth };
+    });
+    if (currentTile) {
+      expect(currentTile.actual, `${world.label}: the current command tile is painted by the host page, not the drawer`).toBe(currentTile.expected);
+      expect(currentTile.width, `${world.label}: the current command tile has a host page rim`).toBe('1px');
+    }
+  }
   // The open drawer is a modal: it must paint above the portaled global
   // header, the guest bar and the footer. A page wrapper that creates a
   // stacking context (the Training route shell is isolated) caps every

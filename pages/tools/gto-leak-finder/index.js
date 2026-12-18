@@ -20,13 +20,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead, { schemas } from '../../../src/components/seo/SEOHead';
 import { hubProductSchema } from '../../../src/lib/seo/hubPageSchema';
-import SmarterSeoMasthead from '../../../src/components/seo/SmarterSeoMasthead';
+import ToolPageShell from '../../../src/components/tools/ToolPageShell';
+import PlayingCard from '../../../src/components/poker/PlayingCard';
+import r1 from '../../../src/components/tools/ToolPagesR1.module.css';
 import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
 import AiPromptLauncher from '../../../src/components/seo/AiPromptLauncher';
-import { openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
+import { buildSignupUrl, openQuickSignup } from '../../../src/components/seo/SmarterQuickSignupSheet';
 import { SAVED_SPOTS_STORAGE_KEY } from '../../../src/components/seo/SmarterUnlockedWelcomeBanner';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import { setPublicSeoHtmlCache } from '../../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -34,7 +36,6 @@ import {
   GTO_LEAK_FINDER_SPOTS,
   scoreGtoLeakFinder,
 } from '../../../src/content/tools/gtoLeakFinderSpots';
-import styles from '../../../src/components/seo/SmarterSeoKit.module.css';
 
 const CANONICAL_PATH = '/tools/gto-leak-finder';
 const OG_IMAGE_URL =
@@ -142,6 +143,16 @@ const SUIT_META = {
   c: { glyph: '♣', color: '#22c55e', name: 'Clubs' },
 };
 
+// The intro the page used to show in its masthead: same lead, stats and calls to action.
+const MASTHEAD_LEAD =
+  'Play 5 Real 100BB Cash And Final-Table ICM Spots To Pinpoint Your Top GTO Leaks, Estimated BB/100 Loss Rate, And Custom 107-Game Drill Plan.';
+const MASTHEAD_STATS = [
+  { label: 'Diagnostic Length', value: '5 Real Spots' },
+  { label: 'Completion Time', value: '60 Seconds' },
+  { label: 'Leak Categories', value: '5 GTO Pillars' },
+  { label: 'Account Cost', value: '100% Free' },
+];
+
 const LEAK_FINDER_FAQS = [
   {
     question: 'How Does The 60-Second GTO Poker Leak Finder Calculate My BB/100 Leak Rate?',
@@ -222,34 +233,19 @@ function saveLeakFinderResultToLocalStorage(score, answers) {
   }
 }
 
+/** A real 4-color Arena playing card (#SMARTERDESIGN: drills show real cards). */
 function CardTile({ rank, suit }) {
   const meta = SUIT_META[suit] || SUIT_META.s;
   return (
-    <span
-      aria-label={`${rank} Of ${meta.name}`}
-      style={{
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 52,
-        height: 68,
-        borderRadius: 0,
-        border: '1px solid #3d5771',
-        background: 'linear-gradient(180deg, #111827 0%, #0b1120 100%)',
-        boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.22), 0 4px 10px rgba(0, 0, 0, 0.55)',
-        color: meta.color,
-        fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-        fontWeight: 800,
-        lineHeight: 1,
-        userSelect: 'none',
-      }}
-    >
-      <span style={{ fontSize: 22 }}>{rank}</span>
-      <span style={{ fontSize: 18, marginTop: 4 }} aria-hidden="true">
-        {meta.glyph}
-      </span>
-    </span>
+    <PlayingCard
+      rank={rank}
+      suit={suit}
+      width={52}
+      arena
+      priority
+      ariaLabel={`${rank} Of ${meta.name}`}
+      className={r1.card}
+    />
   );
 }
 
@@ -405,13 +401,13 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
       source: 'gto-leak-finder',
       redirectPath: '/tools/gto-leak-finder?unlocked=1',
       eyebrow: 'Full GTO Leak Diagnostic',
-      title: 'Unlock Full Leak Report & 30-Day Free VIP',
+      title: 'Unlock Full Leak Report & 500 Free Diamonds',
       subtitle:
-        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim A Free VIP Month On Phone Verify.',
+        'Create Your Free Account To Unlock Your 5-Category Leak Matrix, Auto-Sync Your Diagnostic Score, And Claim A 500 Free Diamonds On Phone Verify.',
       benefits: [
         'Instant Access To Your Full 5-Category GTO Leak Matrix',
         'Custom 107-Game GTO Drill Plan Matched To Your Exact Leaks',
-        'Cloud Spot Sync + Free VIP Month On Phone Verify',
+        'Cloud Spot Sync + 500 Free Diamonds On Phone Verify',
       ],
     });
   };
@@ -467,6 +463,26 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
     });
   };
 
+  // The intro's free-account call (the old masthead's primary action): a real
+  // sign-up link that opens the quick sheet on a plain click.
+  const mastheadSignupHref = buildSignupUrl({
+    redirectPath: '/tools/gto-leak-finder?unlocked=1',
+    unlockKey: 'gto-leak-finder-report',
+    source: 'masthead-tools',
+  });
+  const handleMastheadSignup = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    openQuickSignup({
+      unlockKey: 'gto-leak-finder-report',
+      eyebrow: 'Free 5-Hand Solver Diagnostic',
+      title: 'Create Your Free Smarter.Poker Account',
+      subtitle: MASTHEAD_LEAD,
+      redirectPath: '/tools/gto-leak-finder?unlocked=1',
+      source: 'masthead-tools',
+    });
+  };
+
   const progressPct = showReport
     ? 100
     : Math.round(((currentIndex + (currentAnswerId ? 1 : 0)) / GTO_LEAK_FINDER_SPOTS.length) * 100);
@@ -481,677 +497,373 @@ export default function GtoLeakFinderPage({ initialOgImage = OG_IMAGE_URL }) {
         jsonLd={[schemas.organization, ...schemaNodes]}
       />
 
-      <main
-        style={{
-          minHeight: '100vh',
-          background: '#0b1120',
-          color: '#f2f7ff',
-          padding: '24px 16px 72px',
-        }}
+      <ToolPageShell
+        slug="gto-leak-finder"
+        crumb="60-Second GTO Leak Finder"
+        heading="60-Second GTO Poker Leak Finder"
+        helpAnswer={MASTHEAD_LEAD}
+        faqs={LEAK_FINDER_FAQS}
+        intro={(
+          <>
+            <p className={r1.eyebrow}>Free 5-Hand Solver Diagnostic</p>
+            <p className="sd-tool-lead">{MASTHEAD_LEAD}</p>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              {MASTHEAD_STATS.map((s) => (
+                <div key={s.label} className="sd-metric">
+                  <span className="sd-metric-label">{s.label}</span>
+                  <span className="sd-metric-value sd-metric-status">{s.value}</span>
+                </div>
+              ))}
+            </div>
+            <p className="sd-tool-note">
+              Free Smarter.Poker Account: Save Ranges, Track Live Venues &amp; Drill 107 GTO Games
+            </p>
+            <div className={r1.actionGrid}>
+              <a href={mastheadSignupHref} rel="nofollow" onClick={handleMastheadSignup} className="sd-button sd-primary">
+                Unlock Full Leak Report Free
+              </a>
+              <Link href="/hub/training" className="sd-button">
+                Browse 107 GTO Games
+              </Link>
+            </div>
+          </>
+        )}
       >
-        <div style={{ maxWidth: 980, margin: '0 auto' }}>
-          <nav
-            aria-label="Breadcrumb"
-            style={{
-              fontSize: 13,
-              color: '#86daff',
-              marginBottom: 16,
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
+        <section
+          aria-label="Interactive 60-Second GTO Leak Finder"
+          className="sd-panel sd-tool-panel"
+          data-testid="gto-leak-finder-console"
+        >
+          <div className={r1.stepRow}>
+            <span className={r1.stepTag} data-testid="leak-finder-step-indicator">
+              {showReport
+                ? 'Diagnostic Complete (5 Of 5)'
+                : `Spot ${currentIndex + 1} Of ${GTO_LEAK_FINDER_SPOTS.length}`}
+            </span>
+            <span className={r1.stepCategory}>
+              {showReport ? score.playerGrade : currentSpot.category}
+            </span>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="GTO Leak Finder Progress"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className={r1.progress}
           >
-            <Link href="/" style={{ color: '#86daff', textDecoration: 'none' }}>
-              Home
-            </Link>
-            <span style={{ color: '#64748b' }}>/</span>
-            <Link href="/tools" style={{ color: '#86daff', textDecoration: 'none' }}>
-              Poker Tools
-            </Link>
-            <span style={{ color: '#64748b' }}>/</span>
-            <span style={{ color: '#f2f7ff', fontWeight: 700 }}>60-Second GTO Leak Finder</span>
-          </nav>
+            {/* The one inline style: the bar's width is the live progress. */}
+            <div className={r1.progressFill} style={{ width: `${progressPct}%` }} />
+          </div>
 
-          <SmarterSeoMasthead
-            vertical="tools"
-            eyebrow="Free 5-Hand Solver Diagnostic"
-            title="60-Second GTO Poker Leak Finder"
-            lead="Play 5 Real 100BB Cash And Final-Table ICM Spots To Pinpoint Your Top GTO Leaks, Estimated BB/100 Loss Rate, And Custom 107-Game Drill Plan."
-            stats={[
-              { label: 'Diagnostic Length', value: '5 Real Spots' },
-              { label: 'Completion Time', value: '60 Seconds' },
-              { label: 'Leak Categories', value: '5 GTO Pillars' },
-              { label: 'Account Cost', value: '100% Free' },
-            ]}
-            redirectPath="/tools/gto-leak-finder?unlocked=1"
-            unlockKey="gto-leak-finder-report"
-            primaryCtaLabel="Unlock Full Leak Report Free"
-            secondaryHref="/hub/training"
-            secondaryLabel="Browse 107 GTO Games"
-          />
+          {!showReport ? (
+            <div data-testid="leak-finder-spot-card" className={r1.spot}>
+              <div className={r1.spotHead}>
+                <h2 className="sd-section-title">
+                  {currentSpot.title}
+                </h2>
+                <span className={r1.formatTag}>
+                  {currentSpot.formatLabel}
+                </span>
+              </div>
 
-          <section
-            aria-label="Interactive 60-Second GTO Leak Finder"
-            className={`${styles.kit} ${styles.frameActive}`}
-            data-testid="gto-leak-finder-console"
-            style={{ marginTop: 24, padding: '20px 18px' }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                marginBottom: 14,
-              }}
-            >
-              <span className={styles.eyebrowTag} data-testid="leak-finder-step-indicator">
-                {showReport
-                  ? 'Diagnostic Complete (5 Of 5)'
-                  : `Spot ${currentIndex + 1} Of ${GTO_LEAK_FINDER_SPOTS.length}`}
-              </span>
-              <span
-                style={{
-                  color: '#38bdf8',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                }}
-              >
-                {showReport ? score.playerGrade : currentSpot.category}
-              </span>
-            </div>
-
-            <div
-              role="progressbar"
-              aria-label="GTO Leak Finder Progress"
-              aria-valuenow={progressPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              style={{
-                width: '100%',
-                height: 6,
-                background: '#111827',
-                border: '1px solid #2b4663',
-                marginBottom: 18,
-              }}
-            >
-              <div
-                style={{
-                  width: `${progressPct}%`,
-                  height: '100%',
-                  background: 'linear-gradient(90deg, #2563eb 0%, #38bdf8 100%)',
-                  transition: 'width 180ms ease',
-                }}
-              />
-            </div>
-
-            {!showReport ? (
-              <div data-testid="leak-finder-spot-card">
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    marginBottom: 12,
-                  }}
-                >
-                  <h2
-                    style={{
-                      margin: 0,
-                      fontSize: 'clamp(1.2rem, 2.8vw, 1.55rem)',
-                      fontWeight: 800,
-                      color: '#f2f7ff',
-                      fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                    }}
-                  >
-                    {currentSpot.title}
-                  </h2>
-                  <span
-                    style={{
-                      padding: '4px 10px',
-                      border: '1px solid #355270',
-                      background: '#111827',
-                      color: '#86daff',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    {currentSpot.formatLabel}
-                  </span>
+              <div className="sd-tool-metrics sd-tool-metrics-compact">
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Hero Position</span>
+                  <span className="sd-metric-value">{currentSpot.heroPos}</span>
                 </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-                    gap: 10,
-                    marginBottom: 16,
-                  }}
-                >
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Hero Position</span>
-                    <span className={styles.statValue}>{currentSpot.heroPos}</span>
-                  </div>
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Pot Size</span>
-                    <span className={styles.statValue}>{`${currentSpot.potBb} BB`}</span>
-                  </div>
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Effective Stack</span>
-                    <span className={styles.statValue}>{`${currentSpot.stackBb} BB`}</span>
-                  </div>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Pot Size</span>
+                  <span className="sd-metric-value">{currentSpot.potBb}<span className="sd-metric-unit">BB</span></span>
                 </div>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Effective Stack</span>
+                  <span className="sd-metric-value">{currentSpot.stackBb}<span className="sd-metric-unit">BB</span></span>
+                </div>
+              </div>
 
-                <div
-                  style={{
-                    padding: '16px',
-                    border: '1px solid #2b4663',
-                    background: '#0b1120',
-                    marginBottom: 16,
-                  }}
-                >
-                  <p
-                    style={{
-                      margin: '0 0 14px',
-                      color: '#e2ecf7',
-                      fontSize: 15,
-                      lineHeight: 1.55,
-                      fontWeight: 500,
-                    }}
-                  >
-                    {currentSpot.villainAction}
-                  </p>
+              <div className={r1.situation}>
+                <p className={r1.villainAction}>
+                  {currentSpot.villainAction}
+                </p>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 20,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <div>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: '#38bdf8',
-                          letterSpacing: '0.08em',
-                          textTransform: 'uppercase',
-                          marginBottom: 6,
-                        }}
-                      >
-                        Your Hand
+                <div className={r1.cardRows}>
+                  <div className={r1.cardGroup}>
+                    <div className={r1.cardLabel}>
+                      Your Hand
+                    </div>
+                    <div className={r1.cards}>
+                      {currentSpot.heroCards.map((card, idx) => (
+                        <CardTile key={`hero-${idx}`} rank={card.rank} suit={card.suit} />
+                      ))}
+                    </div>
+                  </div>
+
+                  {currentSpot.boardCards.length > 0 ? (
+                    <div className={r1.cardGroup}>
+                      <div className={r1.cardLabel}>
+                        Board Texture
                       </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        {currentSpot.heroCards.map((card, idx) => (
-                          <CardTile key={`hero-${idx}`} rank={card.rank} suit={card.suit} />
+                      <div className={r1.cards}>
+                        {currentSpot.boardCards.map((card, idx) => (
+                          <CardTile key={`board-${idx}`} rank={card.rank} suit={card.suit} />
                         ))}
                       </div>
                     </div>
+                  ) : null}
+                </div>
+              </div>
 
-                    {currentSpot.boardCards.length > 0 ? (
-                      <div>
-                        <div
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: '#86daff',
-                            letterSpacing: '0.08em',
-                            textTransform: 'uppercase',
-                            marginBottom: 6,
-                          }}
-                        >
-                          Board Texture
+              <div
+                role="group"
+                aria-label="Choose Your GTO Action"
+                className={r1.choiceGrid}
+              >
+                {currentSpot.options.map((option) => {
+                  const isPicked = currentAnswerId === option.id;
+                  const revealCorrect = Boolean(currentAnswerId) && option.isOptimal;
+                  let tone = '';
+                  if (revealCorrect) tone = ' ' + r1.isRight;
+                  else if (isPicked) tone = ' ' + r1.isWrong;
+
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      disabled={Boolean(currentAnswerId)}
+                      onClick={() => handleSelectOption(option)}
+                      data-testid={`leak-option-${option.id}`}
+                      aria-pressed={isPicked}
+                      className={'sd-button ' + r1.choice + tone}
+                    >
+                      <span>{option.label}</span>
+                      {currentAnswerId ? (
+                        <span className={r1.choiceFreq}>
+                          {`${option.solverFreqPct}% GTO`}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {currentChoice ? (
+                <div
+                  data-testid="leak-finder-micro-grade"
+                  className={r1.grade + ' ' + (currentChoice.isOptimal ? r1.isRight : r1.isNeutral)}
+                >
+                  <div className={r1.gradeHead}>
+                    <strong className={r1.gradeLabel}>
+                      {`${currentChoice.gradeLabel} (${currentChoice.solverFreqPct}% Solver Frequency)`}
+                    </strong>
+                    <span className={r1.gradeEv + ' ' + (currentChoice.isOptimal ? r1.gain : r1.loss)}>
+                      {currentChoice.evDeltaBb === 0
+                        ? '0.00 BB EV Loss'
+                        : `${currentChoice.evDeltaBb.toFixed(2)} BB EV Loss`}
+                    </span>
+                  </div>
+                  <p className={r1.gradeWhy}>
+                    {currentChoice.shortWhy}
+                  </p>
+                  <button
+                    type="button"
+                    className="sd-button sd-primary"
+                    data-testid="leak-finder-next-btn"
+                    onClick={handleAdvance}
+                  >
+                    {currentIndex + 1 < GTO_LEAK_FINDER_SPOTS.length
+                      ? `Next Spot (${currentIndex + 2} Of ${GTO_LEAK_FINDER_SPOTS.length})`
+                      : 'Reveal My GTO Leak Report'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div data-testid="leak-finder-report" className={r1.spot}>
+              <div className="sd-tool-metrics">
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Headline GTO Accuracy</span>
+                  <span
+                    className={'sd-metric-value ' + (score.accuracyPct >= 80 ? r1.gain : 'sd-emphasis')}
+                    data-testid="leak-report-accuracy"
+                  >
+                    {`${score.accuracyPct}%`}
+                  </span>
+                </div>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Estimated BB/100 Leak</span>
+                  <span
+                    className={'sd-metric-value ' + (score.estimatedLeakBb100 > 0 ? r1.loss : r1.gain)}
+                    data-testid="leak-report-bb100"
+                  >
+                    {score.estimatedLeakBb100 > 0
+                      ? `-${score.estimatedLeakBb100.toFixed(1)} BB/100`
+                      : '0.0 BB/100'}
+                  </span>
+                </div>
+                <div className="sd-metric">
+                  <span className="sd-metric-label">Solver Diagnostic Grade</span>
+                  <span className="sd-metric-value sd-metric-status" data-testid="leak-report-grade">
+                    {score.playerGrade}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                data-testid="leak-report-primary-leak"
+                className={r1.primaryLeak}
+              >
+                <span className={r1.stepTag}>Primary Leak #1</span>
+                {score.primaryLeak ? (
+                  <>
+                    <h2 className="sd-section-title">
+                      {`${score.primaryLeak.category}: ${score.primaryLeak.leakTitle}`}
+                    </h2>
+                    <p className={r1.gradeWhy}>
+                      {score.primaryLeak.shortWhy}
+                    </p>
+                    <div className={r1.leakCost}>
+                      {`Estimated Recurring Cost: -${score.primaryLeak.bb100Impact.toFixed(1)} BB/100`}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2 className={'sd-section-title ' + r1.gain}>
+                      Zero Major Leaks Detected Across All 5 Spots
+                    </h2>
+                    <p className={r1.gradeWhy}>
+                      You Matched The Solver Optimal Line On Every Spot. Push Further Inside 107 Interactive GTO Training Games.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className={r1.actionGrid}>
+                <button
+                  type="button"
+                  className="sd-button sd-primary"
+                  data-testid="leak-finder-share-card-btn"
+                  onClick={handleShareScorecardLink}
+                >
+                  {copiedShareLink ? 'Copied Share Link!' : 'Share My Leak Scorecard'}
+                </button>
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-testid="leak-finder-copy-share"
+                  onClick={handleCopyShareCard}
+                >
+                  {copiedShare ? 'Shareable Score Card Copied' : 'Copy Shareable Score Card'}
+                </button>
+                <button
+                  type="button"
+                  className="sd-button"
+                  data-testid="leak-finder-retake"
+                  onClick={handleRetake}
+                >
+                  Retake 5-Hand Diagnostic
+                </button>
+              </div>
+
+              {signedIn ? (
+                <div data-testid="leak-finder-unlocked-matrix" className={r1.matrix}>
+                  <h3 className="sd-section-title">
+                    Unlocked 5-Category Leak Matrix &amp; Custom 107-Game Drill Plan
+                  </h3>
+                  <div className={r1.matrixList}>
+                    {score.categoryBreakdown.map((item) => (
+                      <div
+                        key={item.spotId}
+                        className={r1.matrixRow + ' ' + (item.isOptimal ? r1.isRight : r1.isNeutral)}
+                      >
+                        <div className={r1.matrixCopy}>
+                          <div className={r1.matrixTitle}>
+                            <strong>{item.category}</strong>
+                            <span className={r1.matrixBadge + ' ' + (item.isOptimal ? r1.gain : r1.loss)}>
+                              {item.isOptimal ? 'Optimal (0.0 BB/100)' : `-${item.leakBb100.toFixed(1)} BB/100 Leak`}
+                            </span>
+                          </div>
+                          <div className={r1.matrixLine}>
+                            {`Optimal Solver Line: ${item.optimalLabel}`}
+                          </div>
+                          <p className={r1.gradeWhy}>
+                            {item.shortWhy}
+                          </p>
                         </div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                          {currentSpot.boardCards.map((card, idx) => (
-                            <CardTile key={`board-${idx}`} rank={card.rank} suit={card.suit} />
-                          ))}
-                        </div>
+                        <Link href={item.leakFixDrill} className="sd-button sd-primary">
+                          {item.leakFixLabel}
+                        </Link>
                       </div>
-                    ) : null}
+                    ))}
                   </div>
                 </div>
-
+              ) : (
                 <div
-                  role="group"
-                  aria-label="Choose Your GTO Action"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: 10,
-                  }}
+                  data-testid="leak-finder-locked-matrix"
+                  className={r1.locked}
                 >
-                  {currentSpot.options.map((option) => {
-                    const isPicked = currentAnswerId === option.id;
-                    const revealCorrect = Boolean(currentAnswerId) && option.isOptimal;
-                    const borderColor = revealCorrect
-                      ? '#22c55e'
-                      : isPicked
-                        ? '#f87171'
-                        : '#355270';
-                    const background = revealCorrect
-                      ? 'linear-gradient(180deg, rgba(22, 101, 52, 0.55) 0%, rgba(11, 24, 39, 0.95) 100%)'
-                      : isPicked
-                        ? 'linear-gradient(180deg, rgba(127, 29, 29, 0.5) 0%, rgba(11, 24, 39, 0.95) 100%)'
-                        : 'linear-gradient(180deg, #111827 0%, #0b1120 100%)';
+                  <div aria-hidden="true" className={r1.lockedBlur}>
+                    {score.categoryBreakdown.map((item) => (
+                      <div key={item.spotId} className={r1.lockedRow}>
+                        <span>{`${item.category} Solver Breakdown`}</span>
+                        <span>{item.leakFixLabel}</span>
+                      </div>
+                    ))}
+                  </div>
 
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        disabled={Boolean(currentAnswerId)}
-                        onClick={() => handleSelectOption(option)}
-                        data-testid={`leak-option-${option.id}`}
-                        style={{
-                          minHeight: 54,
-                          padding: '12px 16px',
-                          borderRadius: 0,
-                          border: `1px solid ${borderColor}`,
-                          background,
-                          color: '#f2f7ff',
-                          fontSize: 15,
-                          fontWeight: 800,
-                          fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                          letterSpacing: '0.02em',
-                          textAlign: 'left',
-                          cursor: currentAnswerId ? 'default' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                        }}
-                      >
-                        <span>{option.label}</span>
-                        {currentAnswerId ? (
-                          <span
-                            style={{
-                              fontSize: 12,
-                              color: option.isOptimal ? '#22c55e' : '#bdd0e2',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {`${option.solverFreqPct}% GTO`}
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {currentChoice ? (
-                  <div
-                    data-testid="leak-finder-micro-grade"
-                    style={{
-                      marginTop: 16,
-                      padding: '14px 16px',
-                      border: `1px solid ${currentChoice.isOptimal ? '#22c55e' : '#38bdf8'}`,
-                      background: '#111827',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        marginBottom: 6,
-                      }}
-                    >
-                      <strong
-                        style={{
-                          color: currentChoice.isOptimal ? '#22c55e' : '#38bdf8',
-                          fontSize: 15,
-                        }}
-                      >
-                        {`${currentChoice.gradeLabel} (${currentChoice.solverFreqPct}% Solver Frequency)`}
-                      </strong>
-                      <span
-                        style={{
-                          color: currentChoice.isOptimal ? '#22c55e' : '#f87171',
-                          fontSize: 13,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {currentChoice.evDeltaBb === 0
-                          ? '0.00 BB EV Loss'
-                          : `${currentChoice.evDeltaBb.toFixed(2)} BB EV Loss`}
-                      </span>
-                    </div>
-                    <p style={{ margin: '0 0 12px', color: '#bdd0e2', fontSize: 14, lineHeight: 1.5 }}>
-                      {currentChoice.shortWhy}
+                  <div className={r1.lockedOverlay}>
+                    <span className={r1.stepTag}>Full 5-Category Leak Matrix Ready</span>
+                    <h3 className="sd-section-title">
+                      Unlock Your 5-Category Leak Matrix &amp; Custom 107-Game Drill Plan
+                    </h3>
+                    <p className={r1.gradeWhy}>
+                      Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes A 500 Free Diamonds On Phone Verify.
                     </p>
                     <button
                       type="button"
-                      className={styles.btnSharpPrimary}
-                      data-testid="leak-finder-next-btn"
-                      onClick={handleAdvance}
+                      className="sd-button sd-primary"
+                      data-testid="leak-finder-unlock-cta"
+                      onClick={handleUnlockFullReport}
                     >
-                      {currentIndex + 1 < GTO_LEAK_FINDER_SPOTS.length
-                        ? `Next Spot (${currentIndex + 2} Of ${GTO_LEAK_FINDER_SPOTS.length})`
-                        : 'Reveal My GTO Leak Report'}
+                      <span>Unlock Full Leak Report &amp; 500 Free Diamonds</span>
                     </button>
                   </div>
-                ) : null}
-              </div>
-            ) : (
-              <div data-testid="leak-finder-report">
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                    gap: 12,
-                    marginBottom: 18,
-                  }}
-                >
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Headline GTO Accuracy</span>
-                    <span
-                      className={styles.statValue}
-                      data-testid="leak-report-accuracy"
-                      style={{ color: score.accuracyPct >= 80 ? '#22c55e' : '#38bdf8', fontSize: 28 }}
-                    >
-                      {`${score.accuracyPct}%`}
-                    </span>
-                  </div>
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Estimated BB/100 Leak</span>
-                    <span
-                      className={styles.statValue}
-                      data-testid="leak-report-bb100"
-                      style={{ color: score.estimatedLeakBb100 > 0 ? '#f87171' : '#22c55e', fontSize: 28 }}
-                    >
-                      {score.estimatedLeakBb100 > 0
-                        ? `-${score.estimatedLeakBb100.toFixed(1)} BB/100`
-                        : '0.0 BB/100'}
-                    </span>
-                  </div>
-                  <div className={styles.statTile}>
-                    <span className={styles.statLabel}>Solver Diagnostic Grade</span>
-                    <span className={styles.statValue} data-testid="leak-report-grade" style={{ fontSize: 20 }}>
-                      {score.playerGrade}
-                    </span>
-                  </div>
                 </div>
+              )}
+            </div>
+          )}
+        </section>
 
-                <div
-                  data-testid="leak-report-primary-leak"
-                  style={{
-                    padding: '16px',
-                    border: '1px solid #2563eb',
-                    background: 'linear-gradient(180deg, #111827 0%, #0b1120 100%)',
-                    marginBottom: 18,
-                  }}
-                >
-                  <span className={styles.eyebrowTag}>Primary Leak #1</span>
-                  {score.primaryLeak ? (
-                    <>
-                      <h2
-                        style={{
-                          margin: '10px 0 6px',
-                          fontSize: 20,
-                          fontWeight: 800,
-                          color: '#f2f7ff',
-                          fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                        }}
-                      >
-                        {`${score.primaryLeak.category}: ${score.primaryLeak.leakTitle}`}
-                      </h2>
-                      <p style={{ margin: '0 0 8px', color: '#bdd0e2', fontSize: 14, lineHeight: 1.55 }}>
-                        {score.primaryLeak.shortWhy}
-                      </p>
-                      <div style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700 }}>
-                        {`Estimated Recurring Cost: -${score.primaryLeak.bb100Impact.toFixed(1)} BB/100`}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <h2
-                        style={{
-                          margin: '10px 0 6px',
-                          fontSize: 20,
-                          fontWeight: 800,
-                          color: '#22c55e',
-                          fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                        }}
-                      >
-                        Zero Major Leaks Detected Across All 5 Spots
-                      </h2>
-                      <p style={{ margin: 0, color: '#bdd0e2', fontSize: 14, lineHeight: 1.55 }}>
-                        You Matched The Solver Optimal Line On Every Spot. Push Further Inside 107 Interactive GTO Training Games.
-                      </p>
-                    </>
-                  )}
-                </div>
+        <SmarterScheduleAlertBar
+          variant="tool"
+          label="GTO Leak Finder"
+          redirectPath="/tools/gto-leak-finder"
+        />
+        <SmarterAccountUnlockGate
+          variant="training-gto"
+          context="gto-leak-finder-report"
+          redirectPath="/tools/gto-leak-finder?unlocked=1"
+        />
 
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 10,
-                    marginBottom: 22,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className={styles.btnSharpPrimary}
-                    data-testid="leak-finder-share-card-btn"
-                    onClick={handleShareScorecardLink}
-                  >
-                    {copiedShareLink ? 'Copied Share Link!' : 'Share My Leak Scorecard'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.btnSharpSecondary}
-                    data-testid="leak-finder-copy-share"
-                    onClick={handleCopyShareCard}
-                  >
-                    {copiedShare ? 'Shareable Score Card Copied' : 'Copy Shareable Score Card'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.btnSharpSecondary}
-                    data-testid="leak-finder-retake"
-                    onClick={handleRetake}
-                  >
-                    Retake 5-Hand Diagnostic
-                  </button>
-                </div>
+        <FaqSection faqs={LEAK_FINDER_FAQS} title="60-Second GTO Leak Finder FAQ" />
 
-                {signedIn ? (
-                  <div data-testid="leak-finder-unlocked-matrix">
-                    <h3
-                      style={{
-                        margin: '0 0 12px',
-                        fontSize: 19,
-                        fontWeight: 800,
-                        color: '#f2f7ff',
-                        fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                      }}
-                    >
-                      Unlocked 5-Category Leak Matrix &amp; Custom 107-Game Drill Plan
-                    </h3>
-                    <div style={{ display: 'grid', gap: 10 }}>
-                      {score.categoryBreakdown.map((item) => (
-                        <div
-                          key={item.spotId}
-                          style={{
-                            padding: '14px 16px',
-                            border: `1px solid ${item.isOptimal ? '#22c55e' : '#355270'}`,
-                            background: '#111827',
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 12,
-                          }}
-                        >
-                          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-                            <div
-                              style={{
-                                display: 'flex',
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                                gap: 8,
-                                marginBottom: 4,
-                              }}
-                            >
-                              <strong style={{ color: '#f2f7ff', fontSize: 15 }}>{item.category}</strong>
-                              <span
-                                style={{
-                                  padding: '2px 8px',
-                                  border: `1px solid ${item.isOptimal ? '#22c55e' : '#38bdf8'}`,
-                                  color: item.isOptimal ? '#22c55e' : '#38bdf8',
-                                  fontSize: 11,
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {item.isOptimal ? 'Optimal (0.0 BB/100)' : `-${item.leakBb100.toFixed(1)} BB/100 Leak`}
-                              </span>
-                            </div>
-                            <div style={{ color: '#86daff', fontSize: 13, marginBottom: 4 }}>
-                              {`Optimal Solver Line: ${item.optimalLabel}`}
-                            </div>
-                            <p style={{ margin: 0, color: '#bdd0e2', fontSize: 13, lineHeight: 1.45 }}>
-                              {item.shortWhy}
-                            </p>
-                          </div>
-                          <Link href={item.leakFixDrill} className={styles.btnSharpPrimary}>
-                            {item.leakFixLabel}
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    data-testid="leak-finder-locked-matrix"
-                    style={{
-                      position: 'relative',
-                      border: '1px solid #2563eb',
-                      background: '#0b1120',
-                      padding: '18px',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        filter: 'blur(5px)',
-                        userSelect: 'none',
-                        pointerEvents: 'none',
-                        display: 'grid',
-                        gap: 10,
-                        opacity: 0.45,
-                      }}
-                    >
-                      {score.categoryBreakdown.map((item) => (
-                        <div
-                          key={item.spotId}
-                          style={{
-                            padding: '12px 14px',
-                            border: '1px solid #355270',
-                            background: '#111827',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                          }}
-                        >
-                          <span>{`${item.category} Solver Breakdown`}</span>
-                          <span>{item.leakFixLabel}</span>
-                        </div>
-                      ))}
-                    </div>
+        <CitationBacklinkBox
+          title="60-Second GTO Poker Leak Finder Diagnostic"
+          canonicalUrl={`https://smarter.poker${CANONICAL_PATH}`}
+          badgeType="gto"
+          badgeLabel="GTO Leak Diagnostic"
+          badgeValue="5-Hand Solver Assessment"
+          summary="Interactive 5-Hand 100BB Cash And Final-Table ICM Solver Diagnostic Measuring GTO Accuracy, Estimated BB/100 Leak Rate, And Primary Strategy Leaks."
+          slug="gto-leak-finder"
+        />
 
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        textAlign: 'center',
-                        padding: 20,
-                        background: 'rgba(11, 17, 32, 0.84)',
-                      }}
-                    >
-                      <span className={styles.eyebrowTag}>Full 5-Category Leak Matrix Ready</span>
-                      <h3
-                        style={{
-                          margin: '10px 0 6px',
-                          fontSize: 22,
-                          fontWeight: 800,
-                          color: '#f2f7ff',
-                          fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                        }}
-                      >
-                        Unlock Your 5-Category Leak Matrix &amp; Custom 107-Game Drill Plan
-                      </h3>
-                      <p
-                        style={{
-                          margin: '0 0 16px',
-                          maxWidth: 540,
-                          color: '#bdd0e2',
-                          fontSize: 14,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        Your 5-Hand Diagnostic Score Is Saved Locally And Syncs Automatically To Your Free Account. Includes A Free VIP Month On Phone Verify.
-                      </p>
-                      <button
-                        type="button"
-                        className={styles.ctaPrimary}
-                        data-testid="leak-finder-unlock-cta"
-                        onClick={handleUnlockFullReport}
-                      >
-                        <span>Unlock Full Leak Report &amp; 30-Day Free VIP</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          <div style={{ marginTop: 28 }}>
-            <SmarterScheduleAlertBar
-              variant="tool"
-              label="GTO Leak Finder"
-              redirectPath="/tools/gto-leak-finder"
-            />
-            <SmarterAccountUnlockGate
-              variant="training-gto"
-              context="gto-leak-finder-report"
-              redirectPath="/tools/gto-leak-finder?unlocked=1"
-            />
-          </div>
-
-          <FaqSection faqs={LEAK_FINDER_FAQS} title="60-Second GTO Leak Finder FAQ" />
-
-          <CitationBacklinkBox
-            title="60-Second GTO Poker Leak Finder Diagnostic"
-            canonicalUrl={`https://smarter.poker${CANONICAL_PATH}`}
-            badgeType="gto"
-            badgeLabel="GTO Leak Diagnostic"
-            badgeValue="5-Hand Solver Assessment"
-            summary="Interactive 5-Hand 100BB Cash And Final-Table ICM Solver Diagnostic Measuring GTO Accuracy, Estimated BB/100 Leak Rate, And Primary Strategy Leaks."
-            slug="gto-leak-finder"
-          />
-
-          <AiPromptLauncher
-            title="60-Second GTO Poker Leak Finder Diagnostic"
-            canonicalUrl={`https://smarter.poker${CANONICAL_PATH}`}
-            markdownUrl={`https://smarter.poker${CANONICAL_PATH}.md`}
-          />
-        </div>
-      </main>
+        <AiPromptLauncher
+          title="60-Second GTO Poker Leak Finder Diagnostic"
+          canonicalUrl={`https://smarter.poker${CANONICAL_PATH}`}
+          markdownUrl={`https://smarter.poker${CANONICAL_PATH}.md`}
+        />
+      </ToolPageShell>
     </>
   );
 }

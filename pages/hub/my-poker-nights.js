@@ -1,3 +1,6 @@
+import RateGame from '../../src/components/home-games/RateGame';
+import { MyHomeGamesData } from '../../src/components/home-games/HostTools';
+import { ratingOpen } from '../../src/lib/home-games/reputation.mjs';
 import { useState } from 'react';
 import Head from 'next/head';
 import { useRequireAuth } from '../../src/lib/authUtils';
@@ -98,7 +101,8 @@ function Schedule({userId}) {
     {pending.length>0 && <section><h2>Pending Join Requests</h2>
       {pending.map(g=><p key={g.id}>{g.name} · Awaiting Host Approval</p>)}</section>}
     {!items.length ? <p role="status">No Games In This View.</p> :
-      tab==='Past' ? items.map(e=><article key={e.id}><strong>{e.title} · {e.name}</strong><p>{e.scheduled_date} · {e.arrived?'Checked In':'RSVP Sent'}</p></article>) :
+      tab==='Past' ? items.map(e=><article key={e.id}><strong>{e.title} · {e.name}</strong><p>{e.scheduled_date} · {e.arrived?'Checked In':'RSVP Sent'}</p>
+        {e.arrived && e.host_id && e.host_id!==userId && ratingOpen(e) && <RateGame gameId={e.id} title="Rate This Game" people={[{userId:e.host_id,name:'The Host'}]}/>}</article>) :
       <PlayerSchedule key={tab} events={items} focus={focus} groups={groups} userId={userId} dashboard />}
     <OpenSeatsNearby exclude={rooms.map(g=>g.id)}/>
     {approved.length>0 && <section>
@@ -114,6 +118,7 @@ function Schedule({userId}) {
       </select>
       {approved.some(g=>g.id===preferences) && <HomeAlertPreferences key={preferences} groupId={preferences}/>}
     </section>}
+    <MyHomeGamesData/>
   </>;
 }
 

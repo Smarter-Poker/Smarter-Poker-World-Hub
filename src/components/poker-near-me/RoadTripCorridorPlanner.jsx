@@ -1,3 +1,4 @@
+import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { TRAVEL_HUB_PRESETS } from '../../lib/poker-near-me/homeMarket.mjs';
@@ -130,7 +131,7 @@ export default function RoadTripCorridorPlanner({ venues = [] }) {
       lines.push(`DTSTART;VALUE=DATE:${todayIso}`);
       lines.push(`SUMMARY:${cleanIcsLine(`${s.name || 'Poker Room'} (Corridor Stop ${idx + 1})`)}`);
       lines.push(`LOCATION:${cleanIcsLine([s.name, s.city, s.state].filter(Boolean).join(', '))}`);
-      if (Number.isFinite(Number(s.latitude)) && Number.isFinite(Number(s.longitude))) {
+      if (mapPoint({ lat: s.latitude, lng: s.longitude })) {
         lines.push(`GEO:${Number(s.latitude).toFixed(4)};${Number(s.longitude).toFixed(4)}`);
       }
       lines.push(`DESCRIPTION:${cleanIcsLine(`Detour ${s._detourMi ?? 0} mi off ${origin?.label || originId} to ${dest?.label || destId} corridor | https://smarter.poker/hub/venues/${s.slug || s.id}`)}`);

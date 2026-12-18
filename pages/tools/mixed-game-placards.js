@@ -21,10 +21,13 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderMixedGamePlacardsMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const GAME_LIBRARY = {
   FLHE: {
@@ -282,10 +285,16 @@ export default function MixedGamePlacardsPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Official Mixed Game Rotations Like <strong>HORSE (5-Game)</strong> And <strong>8-Game Mix (T-H-O-R-S-E-N-P)</strong> Switch Variants Every <strong>6 Or 8 Dealt Hands</strong> (Or Every 20-Minute Level), Requiring Clear Table Placards That Display The Active Betting Limit (<strong>Fixed-Limit, Pot-Limit, Or No-Limit</strong>) And Any <strong>8-Or-Better Low Qualifier</strong>.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Mixed Game Rotation Tracker And Placards"
         description="Track Live HORSE, 8-Game, 10-Game, And Dealer Choice Rotations With Orbit Hand Counters, Hi-Lo 8-Or-Better Qualifiers, And Printable Table Placards."
@@ -293,61 +302,45 @@ export default function MixedGamePlacardsPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Mixed Game Rotation Tracker &amp; Placards</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Mixed Game (HORSE / 8-Game / Dealer Choice) Rotation Tracker &amp; Printable Placards
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="mixed-game-placards"
+        crumb="Mixed Game Rotation Tracker & Placards"
+        heading="Mixed Game (HORSE / 8-Game / Dealer Choice) Rotation Tracker & Printable Placards"
+        helpAnswer={directAnswer}
+        faqs={MIXED_GAME_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Official Mixed Game Rotations Like <strong>HORSE (5-Game)</strong> And <strong>8-Game Mix (T-H-O-R-S-E-N-P)</strong> Switch Variants Every <strong>6 Or 8 Dealt Hands</strong> (Or Every 20-Minute Level), Requiring Clear Table Placards That Display The Active Betting Limit (<strong>Fixed-Limit, Pot-Limit, Or No-Limit</strong>) And Any <strong>8-Or-Better Low Qualifier</strong>.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Mixed Game Rotation Tracker And Placards"
-              toolPath={canonicalPath}
-              summaryText={`${tracker.presetObj.label} (Hand #${tracker.safeHand}): Active Game = ${tracker.currentGame.name} (${tracker.currentGame.limitType}) | Next Up = ${tracker.nextGame.name}`}
-              presets={[
-                { id: 'p_horse', label: 'HORSE 5-Game (8 Hands/Variant)', preset: 'HORSE', orbit: '8' },
-                { id: 'p_8game', label: 'WSOP 8-Game Mix (6 Hands/Variant)', preset: 'EIGHT_GAME', orbit: '6' },
-                { id: 'p_10game', label: 'Super 10-Game Mix (8 Hands/Variant)', preset: 'TEN_GAME', orbit: '8' },
-              ]}
-              onSelectPreset={(p) => {
-                setPresetId(p.preset);
-                setOrbitMode(p.orbit);
-                setHandCounter(1);
-              }}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className={'sd-button ' + r1.inlineAction}>
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Mixed Game Rotation Tracker And Placards"
+            toolPath={canonicalPath}
+            summaryText={`${tracker.presetObj.label} (Hand #${tracker.safeHand}): Active Game = ${tracker.currentGame.name} (${tracker.currentGame.limitType}) | Next Up = ${tracker.nextGame.name}`}
+            presets={[
+              { id: 'p_horse', label: 'HORSE 5-Game (8 Hands/Variant)', preset: 'HORSE', orbit: '8' },
+              { id: 'p_8game', label: 'WSOP 8-Game Mix (6 Hands/Variant)', preset: 'EIGHT_GAME', orbit: '6' },
+              { id: 'p_10game', label: 'Super 10-Game Mix (8 Hands/Variant)', preset: 'TEN_GAME', orbit: '8' },
+            ]}
+            onSelectPreset={(p) => {
+              setPresetId(p.preset);
+              setOrbitMode(p.orbit);
+              setHandCounter(1);
+            }}
+          />
+        )}
 
+        {/* Print: placards only, black on white. Hides the site chrome, every
+            button and the citation and AI panels; the steel rims print as
+            plain hairlines. */}
         <style
           dangerouslySetInnerHTML={{
             __html: `
@@ -360,36 +353,27 @@ export default function MixedGamePlacardsPage() {
                 color: #0f172a !important;
                 border-color: #cbd5e1 !important;
               }
+              .sd-panel, .sd-metric, .sd-button { border-image: none !important; border: 1px solid #cbd5e1 !important; }
+              .sd-tool-page *, .sd-tool-page *::before { color: #0f172a !important; text-shadow: none !important; background: transparent !important; }
+              .sd-tool-page a.sd-button { display: none !important; }
             }
           `,
           }}
         />
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '10px 14px',
-            background: '#081217',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            marginBottom: '24px',
-            maxWidth: '460px',
-          }}
-        >
+        <div className={'sd-panel ' + r1.qrCard}>
           <img
             src="/api/seo/qr?path=%2Ftools%2Fmixed-game-placards"
             alt="Scannable QR Code For Mixed Game Rotation Tracker And Table Placards"
             width="64"
             height="64"
-            style={{ display: 'block', borderRadius: '2px', background: '#ffffff' }}
+            className={r1.qrImage}
           />
-          <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#25c8ff' }}>
-              SCAN FOR LIVE MIXED-GAME ROTATION TRACKER
+          <div className={r1.qrCopy}>
+            <div className={r1.qrTitle}>
+              Scan For Live Mixed-Game Rotation Tracker
             </div>
-            <div style={{ fontSize: '10.5px', color: '#cbd5e1' }}>
+            <div className={r1.qrUrl}>
               {canonicalUrl}
             </div>
           </div>
@@ -397,48 +381,25 @@ export default function MixedGamePlacardsPage() {
 
         <section
           aria-label="Interactive Mixed Game Rotation Tracker"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Live Table Mixed Game Tracker
             </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <div className={r1.actionGrid}>
               <button
                 type="button"
                 onClick={handleCopyScenarioLink}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedLink ? '#059669' : '#25c8ff',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
+                className="sd-button sd-primary"
+                data-state={copiedLink ? 'done' : undefined}
               >
                 {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
               </button>
               <button
                 type="button"
                 onClick={() => typeof window !== 'undefined' && window.print()}
-                style={{
-                  padding: '8px 14px',
-                  background: '#020608',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
+                className="sd-button"
               >
                 Print Table Placard Cards
               </button>
@@ -446,97 +407,50 @@ export default function MixedGamePlacardsPage() {
           </div>
 
           {/* Controls */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Rotation Preset
-                <select
-                  value={presetId}
-                  onChange={(e) => {
-                    setPresetId(e.target.value);
-                    setHandCounter(1);
-                  }}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {ROTATION_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Rotation Preset</span>
+              <select
+                className="sd-select"
+                value={presetId}
+                onChange={(e) => {
+                  setPresetId(e.target.value);
+                  setHandCounter(1);
+                }}
+              >
+                {ROTATION_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hands Per Game Orbit
-                <select
-                  value={orbitMode}
-                  onChange={(e) => setOrbitMode(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="6">6 Hands Per Game</option>
-                  <option value="8">8 Hands Per Game</option>
-                  <option value="TIMED_20">Timed 20-Min Level (8-Hand Counter)</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Hands Per Game Orbit</span>
+              <select className="sd-select" value={orbitMode} onChange={(e) => setOrbitMode(e.target.value)}>
+                <option value="6">6 Hands Per Game</option>
+                <option value="8">8 Hands Per Game</option>
+                <option value="TIMED_20">Timed 20-Min Level (8-Hand Counter)</option>
+              </select>
+            </label>
 
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
+            <div className="sd-field" role="group" aria-label={`Current Hand Counter (#${tracker.safeHand})`}>
+              <span className="sd-field-label">
                 Current Hand Counter (#{tracker.safeHand})
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+              </span>
+              <div className={r1.counterRow}>
                 <button
                   type="button"
                   onClick={() => setHandCounter((c) => Math.max(1, Number(c) + 1))}
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    background: '#34d399',
-                    color: '#020608',
-                    border: 0,
-                    borderRadius: '2px',
-                    fontSize: 14,
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
+                  className="sd-button sd-primary"
                 >
                   Advance Hand (+1)
                 </button>
                 <button
                   type="button"
                   onClick={() => setHandCounter(1)}
-                  style={{
-                    padding: '10px 12px',
-                    background: '#020608',
-                    color: '#94a3b8',
-                    border: '1px solid #334155',
-                    borderRadius: '2px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
+                  className="sd-button"
                 >
                   Reset
                 </button>
@@ -545,55 +459,50 @@ export default function MixedGamePlacardsPage() {
           </div>
 
           {/* Active Game Banner */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '2px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+          <div className="sd-tool-metrics" aria-live="polite">
+            <div className={'sd-metric ' + r1.activeMetric}>
+              <span className="sd-metric-label">
                 Current Active Game (Hand {tracker.handWithinGame} Of {tracker.handsPerSwitch})
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#25c8ff', marginTop: 6 }}>
+              </span>
+              <span className="sd-metric-value sd-emphasis sd-metric-status">
                 [{tracker.currentGame.code}] {tracker.currentGame.name}
-              </div>
-              <div style={{ fontSize: 13, color: '#34d399', fontWeight: 700, marginTop: 4 }}>
-                Betting Structure: {tracker.currentGame.limitType}
-              </div>
-              <div style={{ marginTop: 8 }}>
-                <Link
-                  href={`/games/${tracker.currentGame.slug}`}
-                  style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textDecoration: 'none' }}
-                >
-                  Open Official {tracker.currentGame.name} Rules Guide
-                </Link>
-              </div>
+              </span>
+              <span className="sd-metric-note">
+                <strong>Betting Structure: {tracker.currentGame.limitType}</strong>
+              </span>
+              <Link href={`/games/${tracker.currentGame.slug}`} className={r1.inlineLink}>
+                Open Official {tracker.currentGame.name} Rules Guide
+              </Link>
             </div>
 
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Max Raises &amp; Hi-Lo Qualifier Reminder
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginTop: 6 }}>
+              </span>
+              <span className="sd-metric-value sd-metric-status">
                 {tracker.currentGame.maxRaises}
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 6, lineHeight: 1.45 }}>
+              </span>
+              <span className="sd-metric-note">
                 Qualifier: {tracker.currentGame.qualifier}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 18, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">
                 Next Game On Deck
-              </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
+              </span>
+              <span className="sd-metric-value sd-metric-status">
                 [{tracker.nextGame.code}] {tracker.nextGame.name}
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Switches In {tracker.handsPerSwitch - tracker.handWithinGame + 1} Hands ({tracker.nextGame.limitType})
-              </div>
+              </span>
             </div>
           </div>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="mixed-game-placards"
               toolName="Mixed Game Rotation & Placard Tracker"
@@ -609,51 +518,43 @@ export default function MixedGamePlacardsPage() {
               context="tools-mixed-game-placards"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Printable Table Placard Cards */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Printable Table Placard Cards ({tracker.presetObj.label})
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
+          <div className={r1.placards}>
             {tracker.placardList.map((card) => (
               <div
                 key={`${card.order}-${card.code}`}
-                style={{
-                  background: '#101a20',
-                  border: card.isActive ? '2px solid #25c8ff' : '1px solid #1e293b',
-                  borderRadius: '2px',
-                  padding: 18,
-                }}
+                className={r1.placard + (card.isActive ? ' ' + r1.placardActive : '')}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                <div className={r1.placardHead}>
+                  <span className={r1.placardOrder}>
                     Placard #{card.order} ({card.limitType})
                   </span>
                   {card.isActive && (
-                    <span style={{ fontSize: 11, fontWeight: 800, background: '#25c8ff', color: '#020608', padding: '2px 8px', borderRadius: '2px' }}>
+                    <span className={r1.placardBadge}>
                       Active Now
                     </span>
                   )}
                 </div>
-                <h3 style={{ fontSize: 18, fontWeight: 800, color: '#f8fafc', margin: '0 0 6px 0' }}>
+                <h3 className={r1.placardName}>
                   [{card.code}] {card.name}
                 </h3>
-                <div style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 4 }}>
+                <div className={r1.placardLine}>
                   <strong>Dealing:</strong> {card.cards}
                 </div>
-                <div style={{ fontSize: 13, color: '#cbd5e1', marginBottom: 4 }}>
+                <div className={r1.placardLine}>
                   <strong>Max Raises:</strong> {card.maxRaises}
                 </div>
-                <div style={{ fontSize: 13, color: '#34d399', marginBottom: 10 }}>
+                <div className={r1.placardLine}>
                   <strong>Qualifier:</strong> {card.qualifier}
                 </div>
-                <Link
-                  href={`/games/${card.slug}`}
-                  style={{ fontSize: 12, fontWeight: 700, color: '#25c8ff', textDecoration: 'none' }}
-                >
+                <Link href={`/games/${card.slug}`} className={r1.inlineLink}>
                   Read Complete {card.name} Guide
                 </Link>
               </div>
@@ -662,24 +563,24 @@ export default function MixedGamePlacardsPage() {
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Mixed Game &amp; Home Game Director Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/games" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/games" className="sd-button sd-primary">
               15 Poker Variants &amp; Mixed Games Encyclopedia
             </Link>
-            <Link href="/tools/home-game-kit" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/home-game-kit" className="sd-button">
               Home Game Chip Set &amp; Setup Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/blind-structure-calculator" className="sd-button">
               Tournament Blind Structure Generator
             </Link>
-            <Link href="/tools/plo-bet-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/plo-bet-calculator" className="sd-button">
               PLO Max Bet &amp; Bomb Pot Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -717,8 +618,8 @@ export default function MixedGamePlacardsPage() {
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

@@ -22,6 +22,8 @@ import {
     describeOtpDeliveryError,
     sendPreludeVerification,
     PRELUDE_VERIFY_MARKER,
+    OTP_RESEND_SECONDS,
+    OTP_MAX_ATTEMPTS,
 } from '../../../src/lib/phoneVerification.mjs';
 import { guardSmsSend, preludeSignalsFor } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
@@ -177,6 +179,14 @@ export default async function handler(req, res) {
           // Phone uniqueness is deliberately NOT checked here (Phase 6.1.19):
           // that would make this route an account-enumeration oracle. It is
           // enforced in verify-otp, where the number is written.
+          // ── Repeat tap: the code is already on its way (2026-12-18) ──────
+          // Prelude refuses a second send seconds after the first. Asking it
+          // anyway spent the caller's allowance, logged a failed send, and the
+          // clean-up below then deleted the marker of the code they had just
+          // received, so the good code was refused when they typed it.
+          const liveSend = await recentSend(supabase, authedUserId, cleanPhone);
+          if (liveSend) return sendAlreadySent(res, liveSend, channel, cleanPhone);
+
           const verdict = await guardSmsSend(supabase, {
               phone: cleanPhone,
               purpose: 'phone-verify',
@@ -202,7 +212,7 @@ export default async function handler(req, res) {
               .lt('expires_at', new Date().toISOString());
           if (purgeErr) console.warn('[send-otp] OTP purge failed:', purgeErr.message);
 
-          const { error: insertError } = await supabase
+          const { data: inserted, error: insertError } = await supabase
               .from('sms_otp_codes')
               .insert({
                   phone: cleanPhone,
@@ -211,12 +221,14 @@ export default async function handler(req, res) {
                   attempts: 0,
                   // verify-otp only matches a code on this account AND number.
                   user_id: authedUserId,
-              });
-          if (insertError) {
+              })
+              .select('id')
+              .maybeSingle();
+          if (insertError || !inserted?.id) {
               console.warn('[send-otp] DB insert error:', insertError);
               return res.status(500).json({ success: false, error: 'Failed to store verification code' });
           }
-          persistedOtp = { phone: cleanPhone, code: PRELUDE_VERIFY_MARKER, userId: authedUserId };
+          persistedOtp = { id: inserted.id, phone: cleanPhone, userId: authedUserId };
 
           const signals = preludeSignalsFor(req);
           const preludeVerification = await sendPreludeVerification({
@@ -244,20 +256,28 @@ export default async function handler(req, res) {
           if (sendServiceKeyMissing(res, error)) return;
           console.warn('[send-otp] Error:', error);
 
-          // ── Undo the stored marker if the code was never sent ────────────
+          // ── Undo THIS request's marker, and only this one ────────────────
+          // Deleting by number and account took the marker of an earlier code
+          // that HAD been sent with it (2026-12-17, two players).
           if (persistedOtp) {
               try {
                   const { error: rollbackErr } = await supabase
                       .from('sms_otp_codes')
                       .delete()
-                      .eq('phone', persistedOtp.phone)
-                      .eq('code', persistedOtp.code)
-                      .eq('user_id', persistedOtp.userId);
+                      .eq('id', persistedOtp.id);
                   if (rollbackErr) console.warn('[send-otp] OTP rollback failed:', rollbackErr.message);
               } catch (rollbackThrow) {
                   console.warn('[send-otp] OTP rollback threw:', rollbackThrow?.message || rollbackThrow);
               }
-              await logSendAttempt(supabase, 'failed', error?.code ?? null);
+              // Two taps that raced past the check above: the first one's code
+              // is on its way, so the second is a repeat, not a failed send.
+              if (error?.code === 'too_many_requests') {
+                  await logSendAttempt(supabase, 'rate_limited', error.code);
+                  const liveSend = await recentSend(supabase, persistedOtp.userId, persistedOtp.phone);
+                  if (liveSend) return sendAlreadySent(res, liveSend, requestedChannel, persistedOtp.phone);
+              } else {
+                  await logSendAttempt(supabase, 'failed', error?.code ?? null);
+              }
           }
 
           const described = describeOtpDeliveryError(error?.code, requestedChannel);
@@ -279,4 +299,40 @@ export default async function handler(req, res) {
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
+}
+
+/** Seconds left on this account's last code to this number, or null. */
+async function recentSend(supabase, userId, phone) {
+    const { data, error } = await supabase
+        .from('sms_otp_codes')
+        .select('created_at')
+        .eq('user_id', userId)
+        .eq('phone', phone)
+        .eq('code', PRELUDE_VERIFY_MARKER)
+        // A code spent on wrong guesses is not one to send anybody back to.
+        .lt('attempts', OTP_MAX_ATTEMPTS)
+        .gte('created_at', new Date(Date.now() - OTP_RESEND_SECONDS * 1000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) {
+        // Unreadable: carry on to the durable guard, which fails closed.
+        console.warn('[send-otp] recent send read failed:', error.message);
+        return null;
+    }
+    if (!data?.created_at) return null;
+    const left = Math.ceil((Date.parse(data.created_at) + OTP_RESEND_SECONDS * 1000 - Date.now()) / 1000);
+    return left > 0 ? { retryAfter: left } : null;
+}
+
+function sendAlreadySent(res, { retryAfter }, channel, phone) {
+    return res.status(200).json({
+        success: true,
+        alreadySent: true,
+        channel,
+        phone,
+        retryAfter,
+        message: `A Code Was Just Sent. Enter It Below, Or Ask For Another In ${retryAfter} Seconds.`,
+        messageId: null,
+    });
 }

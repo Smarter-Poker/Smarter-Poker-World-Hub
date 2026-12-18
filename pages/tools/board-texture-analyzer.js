@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderBoardTextureAnalyzerMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -35,6 +37,7 @@ import {
   BOARD_TEXTURE_GUIDELINE_BASIS,
   BOARD_TEXTURE_METHOD_LINE,
 } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const SUITS = [
@@ -241,12 +244,20 @@ export default function BoardTextureAnalyzerPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const getSuitObj = (code) => SUITS.find((s) => s.code === code) || SUITS[0];
+  // Four-colour deck ink for a suit (ToolPagesR5.module.css), read from the code.
+  const suitClass = (code) => ({ s: r5.suitS, h: r5.suitH, d: r5.suitD, c: r5.suitC }[code] || r5.suitS);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Optimal Flop Continuation Betting Is Dictated By <strong>Range Advantage</strong> (Overall Equity Across All Combos) And <strong>Nut Advantage</strong> (Concentration Of Top Sets, Two Pairs, And Straights). Static High-Card Boards Favor High-Frequency <strong>33% Small Range Bets</strong>, While Dynamic Connected Two-Tone Boards Demand <strong>66%-75% Polarized Bets</strong> Or High Check Frequencies.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Flop Board Texture And C-Bet Analyzer"
         description={pageDesc}
@@ -254,107 +265,60 @@ export default function BoardTextureAnalyzerPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Flop Board Texture Analyzer</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Interactive Flop Board Texture &amp; C-Bet Guideline Analyzer
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="board-texture-analyzer"
+        crumb="Flop Board Texture Analyzer"
+        heading="Interactive Flop Board Texture & C-Bet Guideline Analyzer"
+        helpAnswer={directAnswer}
+        faqs={BOARD_TEXTURE_FAQS}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Optimal Flop Continuation Betting Is Dictated By <strong>Range Advantage</strong> (Overall Equity Across All Combos) And <strong>Nut Advantage</strong> (Concentration Of Top Sets, Two Pairs, And Straights). Static High-Card Boards Favor High-Frequency <strong>33% Small Range Bets</strong>, While Dynamic Connected Two-Tone Boards Demand <strong>66%-75% Polarized Bets</strong> Or High Check Frequencies.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Flop Board Texture And C-Bet Analyzer"
-              toolPath={canonicalPath}
-              summaryText={`Flop ${analysis.flopString} (${analysis.suitTexture}, ${analysis.drawDensity}% Of Holdings Have A Strong Draw): Approximate Guideline ${analysis.strategyLabel} (${analysis.smallBetPct}% Small / ${analysis.bigBetPct}% Big / ${analysis.checkPct}% Check)`}
-              presets={PRESET_BOARDS}
-              onSelectPreset={applyPreset}
-              activePresetId={analysis.flopString}
-            />
+            {directAnswer}
+            <div className={r5.searchRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+        embed={isEmbed}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Flop Board Texture And C-Bet Analyzer"
+            toolPath={canonicalPath}
+            summaryText={`Flop ${analysis.flopString} (${analysis.suitTexture}, ${analysis.drawDensity}% Of Holdings Have A Strong Draw): Approximate Guideline ${analysis.strategyLabel} (${analysis.smallBetPct}% Small / ${analysis.bigBetPct}% Big / ${analysis.checkPct}% Check)`}
+            presets={PRESET_BOARDS}
+            onSelectPreset={applyPreset}
+            activePresetId={analysis.flopString}
+          />
+        )}
 
-        <section
-          aria-label="Interactive Flop Board Texture Analyzer"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+        <section aria-label="Interactive Flop Board Texture Analyzer" className="sd-panel sd-tool-panel">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive 3-Card Flop Texture &amp; C-Bet Guideline
             </h2>
             <button
               type="button"
+              className={'sd-button sd-primary' + (copiedLink ? ' ' + r5.copied : '')}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
           {/* Preset Flop Archetypes */}
-          <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 8, textTransform: 'uppercase' }}>
-              Quick-Load Canonical Flop Archetypes
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div className="sd-tool-panel">
+            <p className={r5.subhead}>Quick-Load Canonical Flop Archetypes</p>
+            <div className={r5.presets}>
               {PRESET_BOARDS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
+                  className="sd-button"
+                  aria-pressed={analysis.flopString.toLowerCase() === preset.id.toLowerCase()}
                   onClick={() => applyPreset(preset)}
-                  style={{
-                    padding: '7px 12px',
-                    background: analysis.flopString.toLowerCase() === preset.id.toLowerCase() ? '#25c8ff' : '#020608',
-                    color: analysis.flopString.toLowerCase() === preset.id.toLowerCase() ? '#020608' : '#e2e8f0',
-                    border: '1px solid #334155',
-                    borderRadius: '2px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   {preset.label}
                 </button>
@@ -363,40 +327,23 @@ export default function BoardTextureAnalyzerPage() {
           </div>
 
           {/* Card Selectors + Scenario Selector */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className={r5.cards}>
             {[
               { label: 'Flop Card 1', state: card1, setter: setCard1 },
               { label: 'Flop Card 2', state: card2, setter: setCard2 },
               { label: 'Flop Card 3', state: card3, setter: setCard3 },
             ].map((slot) => (
-              <div
-                key={slot.label}
-                style={{
-                  background: '#020608',
-                  border: '1px solid #1e293b',
-                  borderRadius: '2px',
-                  padding: 12,
-                }}
-              >
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#25c8ff', marginBottom: 8 }}>
-                  {slot.label}: {slot.state.rank}{getSuitObj(slot.state.suit).symbol}
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                    Rank
+              <div key={slot.label} className={r5.card}>
+                <p className={r5.cardTitle}>
+                  {slot.label}: {slot.state.rank}<span className={suitClass(slot.state.suit)}>{getSuitObj(slot.state.suit).symbol}</span>
+                </p>
+                <div className={r5.pair}>
+                  <label className="sd-field">
+                    <span className="sd-field-label">Rank</span>
                     <select
+                      className="sd-select"
                       value={slot.state.rank}
                       onChange={(e) => slot.setter({ ...slot.state, rank: e.target.value })}
-                      style={{
-                        width: '100%',
-                        marginTop: 4,
-                        padding: '8px',
-                        background: '#101a20',
-                        color: '#f8fafc',
-                        border: '1px solid #334155',
-                        borderRadius: '2px',
-                        fontWeight: 700,
-                      }}
                     >
                       {RANKS.map((r) => (
                         <option key={r} value={r}>
@@ -405,21 +352,12 @@ export default function BoardTextureAnalyzerPage() {
                       ))}
                     </select>
                   </label>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: '#cbd5e1' }}>
-                    Suit
+                  <label className="sd-field">
+                    <span className="sd-field-label">Suit</span>
                     <select
+                      className={'sd-select ' + suitClass(slot.state.suit)}
                       value={slot.state.suit}
                       onChange={(e) => slot.setter({ ...slot.state, suit: e.target.value })}
-                      style={{
-                        width: '100%',
-                        marginTop: 4,
-                        padding: '8px',
-                        background: '#101a20',
-                        color: getSuitObj(slot.state.suit).color,
-                        border: '1px solid #334155',
-                        borderRadius: '2px',
-                        fontWeight: 700,
-                      }}
                     >
                       {SUITS.map((s) => (
                         <option key={s.code} value={s.code}>
@@ -432,30 +370,13 @@ export default function BoardTextureAnalyzerPage() {
               </div>
             ))}
 
-            <div
-              style={{
-                background: '#020608',
-                border: '1px solid #1e293b',
-                borderRadius: '2px',
-                padding: 12,
-              }}
-            >
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 8 }}>
-                Pre-Flop Scenario
+            <div className={r5.card + ' ' + r5.cardAccent}>
+              <label className="sd-field">
+                <span className="sd-field-label">Pre-Flop Scenario</span>
                 <select
+                  className="sd-select"
                   value={scenario}
                   onChange={(e) => setScenario(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 10,
-                    padding: '10px',
-                    background: '#101a20',
-                    color: '#f8fafc',
-                    border: '1px solid #334155',
-                    borderRadius: '2px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                  }}
                 >
                   {PREFLOP_SCENARIOS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -468,79 +389,53 @@ export default function BoardTextureAnalyzerPage() {
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Texture Classification
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#25c8ff', marginTop: 6 }}>
-                {analysis.suitTexture}
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Texture Classification</span>
+              <span className="sd-metric-value sd-metric-status sd-emphasis">{analysis.suitTexture}</span>
+              <span className="sd-metric-note">
                 {analysis.pairTexture} | Straight Or Strong Straight Draw: {analysis.connectedness}% Of Holdings | Any Strong Draw: {analysis.drawDensity}%
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                C-Bet: {BOARD_TEXTURE_GUIDELINE_LABEL}
-              </div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#38bdf8', marginTop: 6 }}>
-                {analysis.strategyLabel}
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">C-Bet: {BOARD_TEXTURE_GUIDELINE_LABEL}</span>
+              <span className="sd-metric-value sd-metric-status sd-emphasis">{analysis.strategyLabel}</span>
+              <span className="sd-metric-note">
                 About Check {analysis.checkPct}% | Small 33% Bet {analysis.smallBetPct}% | Big 75% Bet {analysis.bigBetPct}%
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Range Advantage Vs Nut Advantage
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#34d399', marginTop: 6 }}>
-                {analysis.rangeAdvantage}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {analysis.nutAdvantage}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Range Advantage Vs Nut Advantage</span>
+              <span className="sd-metric-value sd-metric-status">{analysis.rangeAdvantage}</span>
+              <span className="sd-metric-note">{analysis.nutAdvantage}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Dynamic Vs Static Rating
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc', marginTop: 6, lineHeight: 1.45 }}>
-                {analysis.dynamicRating}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Dynamic Vs Static Rating</span>
+              <span className="sd-metric-value sd-metric-status">{analysis.dynamicRating}</span>
             </div>
           </div>
 
           {/* Turn Barrel Guidance */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 14, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#34d399', marginBottom: 4 }}>
-                Best Turn Barrel Cards For Pre-Flop Raiser
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
-                {analysis.bestTurnCards}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className={r5.calloutTitle}>Best Turn Barrel Cards For Pre-Flop Raiser</span>
+              <span className={r5.callout}>{analysis.bestTurnCards}</span>
             </div>
-            <div style={{ background: '#020608', padding: 14, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#f87171', marginBottom: 4 }}>
-                Worst Turn Cards (Slow Down / Check-Protect)
-              </div>
-              <div style={{ fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
-                {analysis.worstTurnCards}
-              </div>
+            <div className="sd-metric">
+              <span className={r5.calloutTitle}>Worst Turn Cards (Slow Down / Check-Protect)</span>
+              <span className={r5.callout}>{analysis.worstTurnCards}</span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {BOARD_TEXTURE_METHOD_LINE} {BOARD_TEXTURE_GUIDELINE_BASIS} Dynamic Means At Least 15% Of Holdings Have A Strong Draw Or A Made Straight Or Flush; Static Means Under 4%.
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="board-texture-analyzer"
               toolName="Flop Board Texture & C-Bet Analyzer"
@@ -556,36 +451,36 @@ export default function BoardTextureAnalyzerPage() {
               context="tools-board-texture-analyzer"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Flop Board Texture Archetypes &amp; C-Bet Guideline Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact Draw Density And An Approximate Rule Of Thumb C-Bet Mix For Five Flop Archetypes (BTN Vs BB); Not Solver Output
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Flop Archetype</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Draw Density (Exact)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Range &amp; Nut Advantage</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Approximate C-Bet Guideline</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Turn Cards To Respect</th>
+                <tr>
+                  <th scope="col">Flop Archetype</th>
+                  <th scope="col">Draw Density (Exact)</th>
+                  <th scope="col">Range &amp; Nut Advantage</th>
+                  <th scope="col">Approximate C-Bet Guideline</th>
+                  <th scope="col">Turn Cards To Respect</th>
                 </tr>
               </thead>
               <tbody>
                 {TEXTURE_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.archetype} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.archetype}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.connectedness}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.advantage}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.strategy}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.turnPlan}</td>
+                  <tr key={row.archetype}>
+                    <td className="sd-cell-head" data-label="Flop Archetype">{row.archetype}</td>
+                    <td className="sd-cell-emphasis" data-label="Draw Density (Exact)">{row.connectedness}</td>
+                    <td data-label="Range & Nut Advantage">{row.advantage}</td>
+                    <td className="sd-cell-value" data-label="Approximate C-Bet Guideline">{row.strategy}</td>
+                    <td data-label="Turn Cards To Respect">{row.turnPlan}</td>
                   </tr>
                 ))}
               </tbody>
@@ -594,24 +489,24 @@ export default function BoardTextureAnalyzerPage() {
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Postflop &amp; GTO Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/spr-calculator" className="sd-button sd-primary">
               SPR &amp; Geometric Bet Sizing Calculator
             </Link>
-            <Link href="/tools/pot-odds-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/pot-odds-calculator" className="sd-button">
               Pot Odds &amp; MDF Calculator
             </Link>
-            <Link href="/tools/outs-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/outs-calculator" className="sd-button">
               Postflop Outs &amp; Rule Of 4 And 2 Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Range Matrix
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -649,8 +544,8 @@ export default function BoardTextureAnalyzerPage() {
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

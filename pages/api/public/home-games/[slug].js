@@ -11,6 +11,7 @@
  *  Current privacy is checked on every request; public projections are not cached.
  */
 
+import { readVerifiedHosts } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
 
     if (req.method !== 'GET') {
       res.setHeader('Allow', ['GET']);
-      return res.status(405).json({ success: false, error: 'Method not allowed' });
+      return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     }
 
     res.setHeader('Cache-Control', 'private, no-store');
@@ -44,7 +45,7 @@ export default async function handler(req, res) {
     const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
     const slug = safeQ(req.query.slug);
     if (!slug || typeof slug !== 'string') {
-      return res.status(400).json({ success: false, error: 'slug required' });
+      return res.status(400).json({ success: false, error: 'Slug Required' });
     }
 
     const supabase = getSupabase();
@@ -61,13 +62,13 @@ export default async function handler(req, res) {
 
     if (pageErr) throw pageErr;
     if (!page) {
-      return res.status(404).json({ success: false, error: 'Home game not found' });
+      return res.status(404).json({ success: false, error: 'Home Game Not Found' });
     }
 
     // 2. Fetch linked commander_home_group for live data
     const groupId = page.linked_entity_id;
     if (!groupId || page.linked_entity_type !== 'home_group') {
-      return res.status(404).json({ success: false, error: 'Home game group link missing' });
+      return res.status(404).json({ success: false, error: 'Home Game Group Link Missing' });
     }
 
     const { data: group, error: groupErr } = await supabase
@@ -94,7 +95,7 @@ export default async function handler(req, res) {
     // for private groups broke the entire join-request flow and made private
     // game pages unreachable.
     if (!group || !group.is_active) {
-      return res.status(404).json({ success: false, error: 'Home game not available' });
+      return res.status(404).json({ success: false, error: 'Home Game Not Available' });
     }
 
     // Player Journey (2026-12-17): one count per group per local day in
@@ -163,7 +164,7 @@ export default async function handler(req, res) {
             : null,
           upcoming_games: [],
           posts: [],
-          message: 'This is a private group. Request an invite to see details.',
+          message: 'This Is A Private Group. Request An Invite To See Details.',
           links: {
             join_request: `/hub/commander/home-games/join?slug=${encodeURIComponent(page.slug)}`,
           },
@@ -269,6 +270,7 @@ export default async function handler(req, res) {
       }));
     }
 
+    const verifiedHosts = await readVerifiedHosts(supabase, [group.id]);
     return res.status(200).json({
       success: true,
       data: {
@@ -290,6 +292,7 @@ export default async function handler(req, res) {
         group: {
           id: group.id,
           name: group.name,
+          host_verified: verifiedHosts.has(String(group.id)),
           description: group.description || group.tagline || '',
           tagline: group.tagline,
           default_game_type: group.default_game_type,

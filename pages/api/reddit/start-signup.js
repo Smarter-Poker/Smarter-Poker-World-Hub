@@ -5,7 +5,7 @@
  * Creates the Supabase Auth user server-side with email_confirm: true (without
  * changing the global Supabase Auth email-confirmation setting), signs the user
  * in immediately so no email or phone verification is required, and grants the
- * idempotent Reddit Welcome Bonus (30 Days VIP, 500 Diamonds, 25 Chips) when
+ * idempotent Reddit Welcome Bonus (500 Diamonds, 25 Chips; no VIP since 2026-12-17) when
  * eligible.
  *
  * THE ADDRESS IS NOT PROVEN (2026-12-08, review finding F2.1). Nobody received

@@ -26,6 +26,7 @@ import '../src/styles/worlds/poker-near-me-lobby.css';
 import '../src/styles/worlds/personal-assistant.css';
 import '../src/styles/worlds/bankroll.css';
 import '../styles/smarterdesign.css';
+import '../styles/tools-smarterdesign.css';
 import '../src/styles/worlds/preflop-smarterdesign.css';
 import '../src/styles/worlds/training-lobby-arena.css';
 import '../src/styles/tutorial.css';
@@ -560,7 +561,7 @@ const ChunkLoadRecovery = dynamic(() => import('../src/components/ui/ChunkLoadRe
   ssr: false,
 });
 
-// Dynamic import for New User Welcome Modal (500 diamonds + 30-Day VIP announcement)
+// Dynamic import for New User Welcome Modal (never opened since 2026-12-17: its art announces a free VIP card)
 const NewUserWelcomeModal = dynamic(() => import('../src/components/gates/NewUserWelcomeModal'), {
   ssr: false,
 });
@@ -881,8 +882,8 @@ function NavigationGuard({ children }) {
  */
 // PHONE VERIFY VIP GATE — RETIRED (2026-10-07). Nothing set its
 // `needs_phone_verify` flag any more and its modal advertised a 90-day card.
-// Phone verification lives on /hub/verify-phone (30-day VIP card + 500
-// welcome diamonds), reached as a new player's first screen and from the hub
+// Phone verification lives on /hub/verify-phone (500 Diamonds, never VIP
+// since 2026-12-17), reached as a new player's first screen and from the hub
 // hamburger menu until verified.
 
 // ═══════════════════════════════════════════════════════════════════════════

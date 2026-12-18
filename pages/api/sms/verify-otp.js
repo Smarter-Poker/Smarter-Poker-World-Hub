@@ -46,6 +46,20 @@
         SUPERSEDED 2026-12-14 (Dan): the phone pays the free VIP month only.
         No catalog Diamonds, no welcome Diamonds, no signup chips; those come
         with the paid $1 first month of VIP (src/lib/store/vipSignupPromo.mjs).
+        SUPERSEDED 2026-12-17 (Dan, two rulings the same evening):
+          "eliminate the 'verify your phone number' for one month free vip,
+           that doesn't exist anymore, its $1 VIP Only." and then
+          "no don't retire it completly, they can still get 500 diamonds for
+           verifying there phone number... make that the promo and thing to
+           do to get more phone number validations."
+        Verifying a phone now pays 500 promotional Diamonds once per account
+        and grants NO VIP. This route never writes is_vip or vip_expires_at,
+        so nobody's existing VIP time is shortened or revoked. The 500 are
+        minted through fn_ca_mint under op signup:<uid> (the welcome package's
+        own lifetime-once op), so an account already paid under that op, or
+        at birth (src/lib/welcomePackage.js), is never paid twice. The $1 VIP
+        signup's 500 Diamonds are a separate op (vip-signup:<uid>) and neither
+        blocks the other.
      7. (2026-12-08, review F2.3 and F2.5) A number that is already someone's
         sign-in factor cannot be replaced on a session alone. When the account
         has two-factor on, moving it to another number needs the current
@@ -72,6 +86,7 @@ import {
     isValidPhoneE164,
     checkPreludeVerification,
     PRELUDE_VERIFY_MARKER,
+    OTP_MAX_ATTEMPTS,
 } from '../../../src/lib/phoneVerification.mjs';
 
 const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
@@ -89,6 +104,7 @@ import {
     CHECK_WINDOW_SECONDS,
 } from '../../../src/lib/mfaSmsCode';
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
+import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
 
 let _supabase = null;
@@ -101,11 +117,13 @@ function getSupabase() {
     return _supabase;
 }
 
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = OTP_MAX_ATTEMPTS;
 
-/* ── Free VIP granted for verifying a phone.
-      30 days — same length as the standard signup trial. Was 90. ────────── */
-const PHONE_VIP_TRIAL_DAYS = 30;
+/* ── Phone verification pays 500 Diamonds, never VIP (Dan, 2026-12-17). The
+      free VIP month it used to pay (90 days, then 30) is retired: VIP starts
+      with the $1 first month only. The response still carries
+      vipGranted:false / vipDays:0 so older clients keep working. ─────────── */
+const PHONE_VERIFY_DIAMONDS = 500;
 
 /**
  * Resolve the caller's identity from the Authorization header ONLY.
@@ -437,50 +455,53 @@ export default async function handler(req, res) {
           }
 
           // ═══════════════════════════════════════════════════════════════
-          // AUTHENTICATED PATH — persist verification and grant the free
-          // 30-day VIP month. NOTHING ELSE (Dan, 2026-12-14).
+          // AUTHENTICATED PATH — persist the verification and pay the 500
+          // phone-verification Diamonds. NEVER VIP.
           //
-          //   "if they verify there phone number they will still get 1 month
-          //    vip, but only vip. no diamonds, no 25 chips."
+          // Dan, 2026-12-17: "eliminate the 'verify your phone number' for
+          // one month free vip, that doesn't exist anymore, its $1 VIP Only."
+          // and minutes later: "no don't retire it completly, they can still
+          // get 500 diamonds for verifying there phone number... make that
+          // the promo and thing to do to get more phone number validations."
+          // (Supersedes 2026-12-14: "if they verify there phone number they
+          // will still get 1 month vip, but only vip.")
           //
-          // The 500 Diamonds and the 25 signup chips belong to the paid $1
-          // first month of VIP (src/lib/store/vipSignupPromo.mjs; paid by the
-          // Stripe webhook through public.fn_sp_vip_signup_promo_award). This
-          // route no longer pays the phone_verified catalog Diamonds, the
-          // signup:<uid> welcome mint or the promo-token chips. The one money
-          // call left asks for the 25 chips of a player who ALREADY paid the
-          // $1 signup and was waiting on a verified phone; the database pays
-          // nobody else.
+          // The phone pays 500 Diamonds once per account (first verification,
+          // non-disposable email). VIP, and the 25 signup chips, belong to
+          // the paid $1 first month (src/lib/store/vipSignupPromo.mjs; paid
+          // by the Stripe webhook through public.fn_sp_vip_signup_promo_award
+          // under its own op vip-signup:<uid>). The chips call below asks
+          // only for a player who ALREADY paid the $1 signup and was waiting
+          // on a verified phone; the database pays nobody else. is_vip and
+          // vip_expires_at are never written here, so existing VIP time is
+          // never shortened.
           // ═══════════════════════════════════════════════════════════════
-          let vipGranted      = false;
+          const vipGranted    = false;
           let diamondsAwarded = 0;
           let welcomeDiamonds = 0;
           let promoChipsGranted = 0;
           let promoChipsStatus  = null;
           let emailVerificationSent = false;
-          // What the phone earned, for an honest success screen:
-          //   'phone_vip_only'      the free VIP month (or none if already VIP
-          //                         for longer, or a re-verification)
-          //   'withheld_disposable' throwaway inbox: verified, nothing granted
-          let packageStatus   = 'phone_vip_only';
+          // What the verification did, for an honest success screen:
+          //   'granted'             the 500 Diamonds were minted now
+          //   'already_claimed'     this account was paid before (replayed)
+          //   'phone_verified'      a re-verification or number change: the
+          //                         Diamonds are for the first verification
+          //   'withheld_disposable' throwaway inbox: verified, nothing paid
+          //   'mint_refused'        the Mint refused or could not be asked
+          let packageStatus   = 'phone_verified';
 
-          // 🛡️ Same throwaway-inbox rule ensure-profile applies: the account
+          // Same throwaway-inbox rule ensure-profile applies: the account
           // keeps full access and a verified phone, but no free money.
           const isDisposable = isDisposableEmail(authedEmail || '');
 
           try {
-              const now        = new Date();
-              const vipExpires = new Date(now.getTime() + PHONE_VIP_TRIAL_DAYS * 24 * 60 * 60 * 1000);
-
-              // ── SAFETY: never shorten an existing longer/paid VIP ────────
               const { data: profile, error: profileReadErr } = await supabase
                   .from('profiles')
-                  .select('is_vip, vip_tier, vip_expires_at, phone_verified, email_verified, created_at')
+                  .select('phone_verified, email_verified, created_at')
                   .eq('id', authedUserId)
                   .maybeSingle();
-              // FAIL CLOSED (2026-10-08): with no profile read, the VIP safety
-              // checks below would treat a paid or lifetime card as absent and
-              // could shorten it. No row at all means nothing can be saved.
+              // FAIL CLOSED (2026-10-08): no row at all means nothing can be saved.
               if (profileReadErr || !profile) {
                   console.warn('[verify-otp] profile read failed:', profileReadErr?.message || 'no profile row');
                   return res.status(503).json({
@@ -489,30 +510,11 @@ export default async function handler(req, res) {
                   });
               }
 
-              // Lifetime VIP is never touched. Otherwise only extend, never shorten.
-              // FIRST VERIFICATION ONLY (2026-10-08): re-verifying your own number,
-              // or a new number on an already-verified account, used to hand out
-              // another 30 days every time. The card is part of a one-time
-              // welcome package; the catalog award below is lifetime-once for
-              // the same reason.
-              const existingExpiry   = profile?.vip_expires_at ? new Date(profile.vip_expires_at) : null;
-              const isLifetime       = profile?.vip_tier === 'lifetime';
-              const firstVerification = profile?.phone_verified !== true;
-              const shouldGrantVip = firstVerification
-                  && !isDisposable
-                  && !isLifetime
-                  && (!profile?.is_vip || !existingExpiry || existingExpiry < vipExpires);
-
               // Always update phone + phone_verified
               const updateFields = {
                   phone: cleanPhone,
                   phone_verified: true,
               };
-
-              if (shouldGrantVip) {
-                  updateFields.is_vip         = true;
-                  updateFields.vip_expires_at = vipExpires.toISOString();
-              }
 
               const { data: updatedRows, error: updateError } = await supabase
                   .from('profiles')
@@ -531,8 +533,6 @@ export default async function handler(req, res) {
                       error: 'Your Code Was Correct But We Could Not Save The Verification. Please Request A New Code And Try Again.',
                   });
               } else {
-                  vipGranted = shouldGrantVip;
-
                   // ── The number changed: move the factor, tell the holder ──
                   if (changingNumber) {
                       if (mfaOn) {
@@ -563,28 +563,53 @@ export default async function handler(req, res) {
 
                   if (isDisposable) {
                       packageStatus = 'withheld_disposable';
-                      console.warn('[ANTI-ABUSE] Disposable signup domain verified a phone - no VIP month granted.', { userId: authedUserId });
+                      console.warn('[ANTI-ABUSE] Disposable signup domain verified a phone - nothing granted.', { userId: authedUserId });
                   }
 
-                  // ── Audit trail for the VIP grant itself (no diamond value) ──
-                  // Kept as a ledger note only: the phone pays no Diamonds.
-                  if (shouldGrantVip) {
-                      const { error: err_diamond_transactions_tcij9 } = await supabase
-                        .from('diamond_transactions')
-                        .insert({
-                              user_id: authedUserId,
-                              amount: 0,
-                              transaction_type: 'bonus',
-                              description: `VIP Card Activated - ${PHONE_VIP_TRIAL_DAYS}-Day FREE VIP For Phone Verification`,
-                              metadata: {
-                                  source: 'phone_verification_vip',
-                                  phone: cleanPhone,
-                                  vip_expires_at: vipExpires.toISOString(),
-                                  trial_days: PHONE_VIP_TRIAL_DAYS,
-                              },
-                              balance_after: 0,
+                  // ── The 500 phone-verification Diamonds, through the Mint ──
+                  // First verification only. Idempotent on op signup:<uid>;
+                  // src/lib/welcomePackage.js answers "already paid" for the
+                  // older paths fn_ca_mint's replay check cannot see. Fail
+                  // closed: a read error pays nothing.
+                  const firstVerification = profile.phone_verified !== true;
+                  if (!isDisposable && firstVerification) {
+                      let alreadyPaid = { paid: false };
+                      try {
+                          alreadyPaid = await welcomePackageAlreadyPaid(supabase, authedUserId, profile.created_at);
+                      } catch (paidErr) {
+                          alreadyPaid = { paid: true, reason: 'unknown', error: paidErr?.message };
+                      }
+                      if (alreadyPaid.paid && alreadyPaid.reason !== 'unknown') {
+                          packageStatus = 'already_claimed';
+                      } else if (alreadyPaid.paid) {
+                          packageStatus = 'mint_refused';
+                          console.warn('[verify-otp] phone-diamonds paid check failed; not minting:', alreadyPaid.error);
+                      } else try {
+                          const { data: minted, error: mintErr } = await supabase.rpc('fn_ca_mint', {
+                              p_asset: 'diamonds',
+                              p_destination: 'player',
+                              p_target_id: authedUserId,
+                              p_amount: PHONE_VERIFY_DIAMONDS,
+                              p_reason: 'Phone verification: 500 Diamonds',
+                              p_op_id: `signup:${authedUserId}`,
+                              p_class: 'promotional',
                           });
-                      if (err_diamond_transactions_tcij9) console.warn('[Supabase] Silent mutation failed in diamond_transactions:', err_diamond_transactions_tcij9.message);
+                          if (mintErr) {
+                              packageStatus = 'mint_refused';
+                              console.warn('[verify-otp] phone-diamonds mint failed:', mintErr.message);
+                          } else if (minted?.ok && !minted?.replayed) {
+                              welcomeDiamonds = PHONE_VERIFY_DIAMONDS;
+                              packageStatus = 'granted';
+                          } else if (minted?.replayed) {
+                              packageStatus = 'already_claimed';
+                          } else {
+                              packageStatus = 'mint_refused';
+                              console.warn('[verify-otp] The Mint did not issue the phone Diamonds:', minted?.reason);
+                          }
+                      } catch (mintThrow) {
+                          packageStatus = 'mint_refused';
+                          console.warn('[verify-otp] phone-diamonds mint threw (non-blocking):', mintThrow?.message || mintThrow);
+                      }
                   }
 
                   // ── Email verification link (Dan 2026-12-02) ──
@@ -616,7 +641,7 @@ export default async function handler(req, res) {
           } catch (profileErr) {
               if (sendServiceKeyMissing(res, profileErr)) return;
               // Never answer "verified" on a path that may not have saved.
-              console.warn('[verify-otp] Profile/VIP update error:', profileErr);
+              console.warn('[verify-otp] Profile update error:', profileErr);
               return res.status(503).json({
                   success: false,
                   error: 'Your Code Was Correct But We Could Not Save The Verification. Please Request A New Code And Try Again.',
@@ -633,7 +658,7 @@ export default async function handler(req, res) {
               promoChipsGranted,
               promoChipsStatus,
               emailVerificationSent,
-              vipDays: vipGranted ? PHONE_VIP_TRIAL_DAYS : 0,
+              vipDays: 0,
               packageStatus,
           });
 

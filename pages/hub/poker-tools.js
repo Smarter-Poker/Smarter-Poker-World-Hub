@@ -24,6 +24,7 @@ import {
     buildCardListParam,
     buildOddsSpotSummary,
 } from '../../src/lib/poker/oddsPermalink';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 export {
     parseCardListFromParam,
@@ -190,7 +191,7 @@ function GameSelector({ game, onChange }) {
 
 export default function PokerToolsPage({ canonical = 'https://smarter.poker/hub/poker-tools' } = {}) {
     const router = useRouter();
-    const isEmbedMode = router.query?.embed === 'true';
+    const isEmbedMode = isEmbedQuery(router.query?.embed);
     const effectiveCanonical = router.pathname === '/tools/poker-odds-calculator' ? 'https://smarter.poker/tools/poker-odds-calculator' : canonical;
     const [game, setGame] = useState('nlhe');
     const [hands, setHands] = useState([[], []]);

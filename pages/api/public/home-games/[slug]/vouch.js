@@ -22,7 +22,7 @@ function getSupabase() {
     if (!_supabase) {
         const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
         const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY not configured');
+        if (!key) throw new Error('SUPABASE_SERVICE_ROLE_KEY Not Configured');
         _supabase = createClient(url, key);
     }
     return _supabase;
@@ -63,16 +63,16 @@ export default async function handler(req, res) {
 
         if (!['GET', 'POST', 'DELETE'].includes(method)) {
             res.setHeader('Allow', ['GET', 'POST', 'DELETE']);
-            return res.status(405).json({ success: false, error: 'Method not allowed' });
+            return res.status(405).json({ success: false, error: 'Method Not Allowed' });
         }
 
         const safeQ = (v) => v ? (Array.isArray(v) ? String(v[0]) : typeof v === 'object' ? null : String(v)) : v;
         const slug = safeQ(req.query.slug);
-        if (!slug) return res.status(400).json({ success: false, error: 'slug required' });
+        if (!slug) return res.status(400).json({ success: false, error: 'Slug Required' });
 
         const page = await resolvePage(slug);
-        if (!page || page.is_public !== true) return res.status(404).json({ success: false, error: 'Home game not found' });
-        if (!page.linked_entity_id) return res.status(400).json({ success: false, error: 'Home game not fully initialized' });
+        if (!page || page.is_public !== true) return res.status(404).json({ success: false, error: 'Home Game Not Found' });
+        if (!page.linked_entity_id) return res.status(400).json({ success: false, error: 'Home Game Not Fully Initialized' });
 
         const supabase = getSupabase();
 
@@ -88,7 +88,7 @@ export default async function handler(req, res) {
                 .maybeSingle();
             if (groupErr) throw groupErr;
             if (!group || group.is_private === true || group.is_active === false) {
-                return res.status(404).json({ success: false, error: 'Home game not found' });
+                return res.status(404).json({ success: false, error: 'Home Game Not Found' });
             }
 
             // Fetch recent vouches
@@ -162,7 +162,7 @@ export default async function handler(req, res) {
         // Auth required for POST and DELETE
         const user = await resolveUser(req);
         if (!user) {
-            return res.status(401).json({ success: false, error: 'Authentication required' });
+            return res.status(401).json({ success: false, error: 'Authentication Required' });
         }
 
         // ── POST: vouch (idempotent) ──────────────────────────────────────────
@@ -183,13 +183,13 @@ export default async function handler(req, res) {
                 .maybeSingle();
             if (groupErr) throw groupErr;
             if (!groupRow || groupRow.is_private === true || groupRow.is_active === false) {
-                return res.status(404).json({ success: false, error: 'Home game not found' });
+                return res.status(404).json({ success: false, error: 'Home Game Not Found' });
             }
 
             if (String(groupRow.owner_id) === String(user.id)) {
                 return res.status(403).json({
                     success: false,
-                    error: 'You cannot vouch for your own home game.',
+                    error: 'You Cannot Vouch For Your Own Home Game.',
                 });
             }
 
@@ -205,7 +205,7 @@ export default async function handler(req, res) {
             if (!membership || !ELIGIBLE_MEMBER_STATUSES.includes(membership.status)) {
                 return res.status(403).json({
                     success: false,
-                    error: 'Only approved members of this home game can vouch for it.',
+                    error: 'Only Approved Members Of This Home Game Can Vouch For It.',
                     code: 'NOT_A_MEMBER',
                     member_status: membership?.status || 'none',
                 });
@@ -246,7 +246,7 @@ export default async function handler(req, res) {
                 .eq('user_id', user.id);
             if (err_home_game_vouches_c800y) {
                 console.warn('[vouch] delete failed:', err_home_game_vouches_c800y.message);
-                return res.status(500).json({ success: false, error: 'Failed to remove vouch' });
+                return res.status(500).json({ success: false, error: 'Failed To Remove Vouch' });
             }
 
             const { data: group } = await supabase
@@ -268,7 +268,7 @@ export default async function handler(req, res) {
         console.warn('[public/home-games/slug/vouch]', err);
         if (!res.headersSent) {
             // Internal error text is logged above, never returned to the caller.
-            return res.status(500).json({ success: false, error: 'Internal server error' });
+            return res.status(500).json({ success: false, error: 'Internal Server Error' });
         }
     }
 }

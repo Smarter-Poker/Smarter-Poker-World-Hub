@@ -12,6 +12,7 @@ import { Clock, Eye, Calendar, Share2, Bookmark, User, BookOpen, ExternalLink } 
 import { supabase } from '../../src/lib/supabase';
 import { getAccessToken, getAuthUser } from '../../src/lib/authUtils';
 import { newsImageUrl } from '../../src/lib/security/imageHosts.js';
+import { newsImageFallback } from '../../src/components/news/newsImageFallback';
 import toast from '../../src/stores/toastStore';
 import { addNewsBookmark, removeNewsBookmark, isArticleBookmarked } from '../../src/services/newsBookmarks';
 import {
@@ -739,7 +740,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
     const publishedDate = formatDate(article.published_at);
     const newsArticleJsonLd = buildNewsArticleJsonLd(article);
     const editorialContext = buildArticleEditorialContext(article);
-    const guardedHeroSrc = newsImageUrl(article.image_url) || FALLBACK_HERO_IMAGE;
+    const guardedHeroSrc = newsImageUrl(article.image_url, { width: 1200 }) || FALLBACK_HERO_IMAGE;
     const externalSourceUrl =
         typeof article.source_url === 'string' &&
         /^https?:\/\//i.test(article.source_url.trim()) &&
@@ -825,12 +826,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         loading="eager"
                         fetchpriority="high"
                         decoding="async"
-                        onError={(ev) => {
-                            if (!ev.currentTarget.dataset.fb) {
-                                ev.currentTarget.dataset.fb = '1';
-                                ev.currentTarget.src = FALLBACK_HERO_IMAGE;
-                            }
-                        }}
+                        {...newsImageFallback(FALLBACK_HERO_IMAGE)}
                     />
                 </div>
 
@@ -996,7 +992,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         <h3>Related Articles</h3>
                         <div className="related-grid">
                             {related.map(item => {
-                                const relSrc = newsImageUrl(item.image_url) || FALLBACK_THUMB_IMAGE;
+                                const relSrc = newsImageUrl(item.image_url, { width: 640 }) || FALLBACK_THUMB_IMAGE;
                                 return (
                                     <Link key={item.id} href={`/hub/article?id=${item.id}`}>
                                         <div className="related-card">
@@ -1007,12 +1003,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                                                 height={300}
                                                 loading="lazy"
                                                 decoding="async"
-                                                onError={(ev) => {
-                                                    if (!ev.currentTarget.dataset.fb) {
-                                                        ev.currentTarget.dataset.fb = '1';
-                                                        ev.currentTarget.src = FALLBACK_THUMB_IMAGE;
-                                                    }
-                                                }}
+                                                {...newsImageFallback(FALLBACK_THUMB_IMAGE)}
                                             />
                                             <span>{item.title}</span>
                                         </div>

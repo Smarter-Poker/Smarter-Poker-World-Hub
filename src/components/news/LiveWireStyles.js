@@ -496,9 +496,9 @@ export default function LiveWireStyles() {
 
             .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child),
             .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .news-box {
-                height: 238px !important;
+                height: 100% !important;
                 min-height: 238px !important;
-                max-height: 238px !important;
+                max-height: none !important;
             }
 
             .live-wire .news-grid .news-card-wrap {
@@ -599,7 +599,12 @@ export default function LiveWireStyles() {
             }
 
             .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .box-image {
-                height: 148px !important;
+                /* Publishers draw these pictures 16:9 or 1.91:1, often with the
+                   headline in them. A fixed 148px slot, squeezed to 130px by
+                   the card, cut the last line off. */
+                flex: 0 0 auto;
+                height: auto !important;
+                aspect-ratio: 16 / 9 !important;
                 border-radius: 0 !important;
             }
 
@@ -1183,7 +1188,7 @@ export default function LiveWireStyles() {
                 }
                 .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .box-image {
                     height: auto !important;
-                    aspect-ratio: 16 / 10 !important;
+                    aspect-ratio: 16 / 9 !important;
                 }
 
                 .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .box-content {
