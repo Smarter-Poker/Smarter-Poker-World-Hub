@@ -512,6 +512,7 @@ test('on PostgreSQL: every never-subscribed member may take the $1 month, and no
 
 test('checkout claim and admit call the one rule, and no later migration drops it', () => {
   const migrations = readdirSync(join(repoRoot, 'supabase/migrations')).filter((n) => /^\d{14}_.*\.sql$/.test(n)).sort();
+  assert.ok(migrations.length > 100, 'the migrations directory was found');
   const installing = migrations.filter((n) => n.endsWith('_vip_card_signup_open_to_every_member_never_subscribed.sql'));
   assert.equal(installing.length, 1, 'the rule has one installing migration');
   const sql = read(`supabase/migrations/${installing[0]}`);
