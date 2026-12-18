@@ -881,8 +881,8 @@ function NavigationGuard({ children }) {
  */
 // PHONE VERIFY VIP GATE — RETIRED (2026-10-07). Nothing set its
 // `needs_phone_verify` flag any more and its modal advertised a 90-day card.
-// Phone verification lives on /hub/verify-phone (30-day VIP card + 500
-// welcome diamonds), reached as a new player's first screen and from the hub
+// Phone verification lives on /hub/verify-phone (500 Diamonds, never VIP
+// since 2026-12-17), reached as a new player's first screen and from the hub
 // hamburger menu until verified.
 
 // ═══════════════════════════════════════════════════════════════════════════

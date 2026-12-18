@@ -4,6 +4,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { roomScope, roomAccess, cameraPrefix, activeCamera, roomGrant, eligibleVenueMember } from '../../../src/lib/roomLive.mjs';
+import { featureOn, pausedMessage, FEATURE_PAUSED } from '../../../src/lib/home-games/featureSwitches.mjs';
 
 const clean = v => (v || '').replace(/\\n|\\r|[\r\n]/g, '').trim();
 
@@ -84,6 +85,10 @@ export default async function handler(req, res) {
     if (!access || (action === 'withdraw' && (scope.kind !== 'group' || access.host || req.body.inView !== true))
         || (action === 'stop' && !access.host) || (publish && (!access.host || consent !== true)))
       return res.status(403).json({ error: 'You do not have access to this camera action.' });
+    // Stream the Room switch (hg_feature_switches): a pause stops NEW cameras
+    // and pairings. A camera already live keeps running until its host stops it.
+    if ((publish || action === 'pair') && !(await featureOn(db, 'stream_the_room')))
+      return res.status(503).json({ error: pausedMessage('stream_the_room'), code: FEATURE_PAUSED });
     const url = clean(process.env.NEXT_PUBLIC_LIVEKIT_URL);
     const key = clean(process.env.LIVEKIT_API_KEY);
     const secret = clean(process.env.LIVEKIT_API_SECRET);

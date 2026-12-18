@@ -24,7 +24,7 @@ const CHANNEL_LABELS = {
  * occupy its measured input, plate, close and link faces at the native ratio. */
 export default function VerificationConsole({ checking, alreadyVerified, stage, busy, error,
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
-    sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, vipDays, welcomeDiamonds,
+    sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, welcomeDiamonds,
     bonusDiamonds, promoChips = 0, packageStatus, continueLabel,
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
@@ -44,9 +44,8 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
             <span className={styles.confirmationMark} aria-hidden="true" />
             <h1>Phone Verified</h1>
             <p>{doneLead}</p>
-            {(vipDays > 0 || welcomeDiamonds > 0 || bonusDiamonds > 0 || promoChips > 0) && <p className={styles.confirmationRewards}>
-                {vipDays > 0 && <span>{vipDays}-Day VIP Activated</span>}
-                {welcomeDiamonds > 0 && <span>{welcomeDiamonds} Welcome Diamonds Added</span>}
+            {(welcomeDiamonds > 0 || bonusDiamonds > 0 || promoChips > 0) && <p className={styles.confirmationRewards}>
+                {welcomeDiamonds > 0 && <span>{welcomeDiamonds} Phone Verification Diamonds Added</span>}
                 {bonusDiamonds > 0 && <span>{bonusDiamonds} Verification Diamonds Added</span>}
                 {promoChips > 0 && <span>{promoChips} Free Chips Added In Kings Club</span>}
             </p>}
@@ -81,28 +80,29 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     const destinationDisplay = normalizedPhone || `+1 ${formatPhone(phone)}`;
     const activeChannelLabel = CHANNEL_LABELS[channel] || 'SMS Text';
     const isInternational = countryCode !== '+1';
-    // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month
-    // only. The 500 Diamonds and 25 chips come with the paid $1 VIP signup, so the
-    // artwork's subtitle and its diamond plate are reprinted with live words.
+    // PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17: "they can
+    // still get 500 diamonds for verifying there phone number... make that the
+    // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
+    // the artwork's subtitle and its diamond plate are reprinted with live words.
     const isVipPick = choice === 'vip';
     const headline = isCode
-        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 1 Month Free VIP')
-        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : 'Verify Your Phone Number To Get 1 Month Of VIP Free');
+        ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 500 Free Diamonds')
+        : (isVipPick ? 'Verify Your Phone, Then Join VIP For $1' : 'Verify Your Phone Number To Get 500 Free Diamonds');
     return <main className={styles.page}>
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
             <h1 id="verification-title" className={styles.srOnly}>{complete ? 'Phone Verified' : 'Welcome To Smarter.Poker'}</h1>
-            <p className={styles.srOnly}>Verify Your Phone Number To Get 1 Month Of VIP Free. The $1 VIP Signup Also Includes 500 Diamonds And 25 Chips.</p>
+            <p className={styles.srOnly}>Verify Your Phone Number To Get 500 Free Diamonds. The $1 VIP Signup Adds Its Own 500 Diamonds And 25 Chips.</p>
             {!complete && !checking && <p className={styles.codeHeadline}><strong>{headline}</strong></p>}
             {!complete && !checking && <p className={styles.diamondPlate} data-diamond-plate="">
-                <strong>500 Diamonds + 25 Chips</strong>
-                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'With $1 VIP Signup Only'}</span>
+                <strong>{isVipPick ? '500 Diamonds + 25 Chips' : '500 Free Diamonds'}</strong>
+                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'For Verifying Your Phone'}</span>
             </p>}
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
             {complete && !alreadyVerified && <div className={styles.rewardStatus} role="status">
-                {packageStatus === 'withheld_disposable' ? 'Welcome Package Not Eligible' : <>
-                    <span>{vipDays > 0 ? `${vipDays}-Day VIP Activated` : 'VIP Already On Your Account'}</span>
+                {packageStatus === 'withheld_disposable' ? 'Phone Diamonds Not Eligible' : <>
+                    <span>Phone Verified</span>
                     {welcomeDiamonds > 0 && <span>+{welcomeDiamonds} Diamonds Added</span>}
                     {promoChips > 0 && <span>+{promoChips} Free Chips In Kings Club</span>}
                 </>}
@@ -163,7 +163,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 <p className={styles.choiceBarLine}>
                     {isVipPick
                         ? 'Your Pick: Join VIP For $1. Verify Your Phone, Then Pay $1 At Checkout.'
-                        : 'Your Pick: Verify Phone Only. 1 Month Of VIP Free, No Card Needed.'}
+                        : 'Your Pick: Verify Phone Only. 500 Free Diamonds, No Card Needed.'}
                 </p>
                 <div className={styles.choiceBarActions}>
                     {isVipPick && checkoutHref && (
