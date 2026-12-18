@@ -21,6 +21,12 @@
  * no entry or names a seal or scene file that does not exist.
  */
 
+import extraR1 from './toolHeaderArtExtra/R1.mjs';
+import extraR2 from './toolHeaderArtExtra/R2.mjs';
+import extraR3 from './toolHeaderArtExtra/R3.mjs';
+import extraR4 from './toolHeaderArtExtra/R4.mjs';
+import extraR5 from './toolHeaderArtExtra/R5.mjs';
+
 const entry = (art, fit, shortTitle) => Object.freeze({ art, fit, shortTitle });
 
 export const TOOL_HEADER_ART = Object.freeze({
@@ -82,7 +88,27 @@ export const TOOL_HEADER_ART = Object.freeze({
 
 export const TOOL_HEADER_ART_DIR = '/images/smarterdesign/headers/';
 
+/**
+ * Pages outside TOOL_METHODS (the /tools index, embeds, quizzes, dynamic page
+ * templates) keep their entries in ./toolHeaderArtExtra/, one file per rollout
+ * batch so parallel work never edits the same file. A key may appear once.
+ */
+export const TOOL_HEADER_ART_EXTRA = Object.freeze(
+  [extraR1, extraR2, extraR3, extraR4, extraR5].reduce((all, part) => {
+    for (const [key, value] of Object.entries(part)) {
+      if (Object.prototype.hasOwnProperty.call(all, key) || Object.prototype.hasOwnProperty.call(TOOL_HEADER_ART, key)) {
+        throw new Error(`toolHeaderArt: duplicate entry ${key}`);
+      }
+      all[key] = Object.freeze({ ...value });
+    }
+    return all;
+  }, {}),
+);
+
 /** The header art for a tool slug, or null when it has none. */
 export function toolHeaderArtFor(slug) {
-  return Object.prototype.hasOwnProperty.call(TOOL_HEADER_ART, slug) ? TOOL_HEADER_ART[slug] : null;
+  const own = Object.prototype.hasOwnProperty;
+  if (own.call(TOOL_HEADER_ART, slug)) return TOOL_HEADER_ART[slug];
+  if (own.call(TOOL_HEADER_ART_EXTRA, slug)) return TOOL_HEADER_ART_EXTRA[slug];
+  return null;
 }
