@@ -1891,6 +1891,12 @@
       "sha256": "c3d2296c3f4da710e4ea80753113aef4b976758b900a1f201425c92d27f18e11",
       "installedVersion": "20261217224820",
       "installedName": "trivia_free_entry_one_per_identity"
+    },
+    {
+      "path": "supabase/migrations/20261217233635_trivia_solo_runs_settle_on_their_answers.sql",
+      "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
+      "installedVersion": "20261217233635",
+      "installedName": "trivia_solo_runs_settle_on_their_answers"
     }
   ]
 }

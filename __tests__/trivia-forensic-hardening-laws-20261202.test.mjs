@@ -185,7 +185,8 @@ test('FORENSIC LAW 5: Session/OG/ICS/PvP APIs enforce early Cache-Control, owner
         'session-start must verify session ownership before reporting mode conflict',
     );
 
-    const sessionSubmit = read('pages/api/trivia/session-submit.js');
+    // The run clock moved into the shared solo formula module (ledger row 182).
+    const sessionSubmit = read('pages/api/trivia/session-submit.js') + read('src/lib/trivia/soloRunSettlement.js');
     assert.match(sessionSubmit, /Math\.max\(0,\s*Math\.floor\(ageMs \/ 1000\)\)/, 'elapsedSec must clamp negative clock skew to 0');
 
     const gtoPanel = read('pages/api/trivia/render-gto-panel.js');
