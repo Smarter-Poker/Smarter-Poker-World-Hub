@@ -48,8 +48,15 @@ test('only a horse tournament seat takes its planned instant; every other seat k
     assert.match(sql, /least\(v_now, coalesce\(\(SELECT t\.planned_answer/);
 });
 
-test('a matchup is never resolved before its horse seats are driven to their plan', () => {
-    assert.match(sql, /v_after_deadline := v_now >= rd\.deadline_at;\\n'[\s\S]*PERFORM public\.trivia_tournament_drive_horse_seat\(p_matchup_id, x\.seat_no, 40\);/);
+test('resolution never drives; it waits for the budgeted drive to write every planned answer (ledger 189)', () => {
+    const fix = migrations.filter((name) => name.endsWith('_trivia_tournament_resolve_never_drives.sql'));
+    assert.equal(fix.length, 1);
+    const later = read(`supabase/migrations/${fix[0]}`).replace(/--.*$/gm, '');
+    assert.match(later, /IS DISTINCT FROM '3298ffb6ae45cc21bf476904847ad300'/);
+    assert.match(later, /PERFORM public\.trivia_tournament_drive_horse_seat\(p_matchup_id, x\.seat_no, 40\);/, 'the unbudgeted loop is what is removed');
+    const replacement = later.slice(later.indexOf("E'    IF EXISTS (SELECT 1 FROM public.trivia_tournament_seats hs"));
+    assert.doesNotMatch(replacement.slice(0, replacement.indexOf('EXECUTE n;')), /drive_horse_seat/);
+    assert.match(later, /AND a\.outcome IS NULL AND t\.planned_open < rd\.deadline_at\) THEN\\n'\s*\|\| E'        RETURN false;/);
 });
 
 test('the PostgreSQL proof runs against the installed migration in CI', () => {
