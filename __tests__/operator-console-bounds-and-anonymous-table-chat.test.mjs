@@ -480,7 +480,20 @@ test('club-arena-admin: the ledger and revenue reports need money.read (FAILS be
 test('ai/icm and ai/odds: a signed-out caller cannot hand the calculators an unbounded list (FAILS before the fix)', async () => {
   let icmRuns = 0;
   const icm = await loadRoute('pages/api/ai/icm.js', {
-    doubles: { '../../../src/engines/ICMCalculator.js': { calculateICM: (stacks) => { icmRuns += 1; return stacks.map(() => 1); } } },
+    // The route reads the shared ICM module (calculator audit, 2026-12-17); the
+    // double counts its runs so the bound is proven to act before any work.
+    doubles: {
+      '../../../src/lib/poker/tools/icm-calculator.mjs': {
+        solveIcm: ({ stacks, payouts }) => {
+          icmRuns += 1;
+          return {
+            stacks, payouts, totalChips: stacks.reduce((a, b) => a + b, 0), totalPrizePool: payouts.reduce((a, b) => a + b, 0),
+            method: 'exact', methodLabel: 'Exact Malmuth-Harville ICM', trials: 0,
+            players: stacks.map((stack, i) => ({ seat: i + 1, stack, chipSharePct: 0, icmDollars: 1, icmSharePct: 0 })),
+          };
+        },
+      },
+    },
   });
   const big = fakeRes();
   await icm.default(fakeReq({ method: 'POST', body: { stacks: Array.from({ length: 501 }, (_v, i) => i + 1), payouts: [3, 2, 1] } }), big);
@@ -497,6 +510,8 @@ test('ai/icm and ai/odds: a signed-out caller cannot hand the calculators an unb
     doubles: {
       '../../../src/lib/poker/pokerOddsEngine.js': { calculateEquity: ({ hands }) => { oddsRuns += 1; return hands.map(() => ({ equity: 50, wins: 1, ties: 0, total: 2 })); } },
       '../../../src/lib/mcp/mcpServer.mjs': { normalizeCardGroup: (value) => (typeof value === 'string' && value ? [value] : []) },
+      // Exact enumeration is stubbed out so the test counts the engine's runs.
+      '../../../src/lib/poker/tools/poker-odds-calculator.mjs': { exactSpotEquity: () => null },
     },
   });
   const many = fakeRes();

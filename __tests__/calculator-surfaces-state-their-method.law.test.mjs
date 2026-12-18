@@ -161,3 +161,23 @@ test('MCP matchup lookup: fallback prose is computed and every link resolves', a
   assert.ok(fives.handB_equity_percent > fives.handA_equity_percent, 'JTs is the favourite over 55');
   assert.doesNotMatch(fives.category, /50\/50/);
 });
+
+test('/api/ai/odds enumerates exactly where it can and states its method', async () => {
+  // The public odds route sampled every preflop spot with 5,000 unseeded deals
+  // (about 0.7 points of noise) although an exact answer takes about 100 ms.
+  const { default: handler } = await import('../pages/api/ai/odds.js');
+  const call = async (query) => {
+    let body = null;
+    let status = 0;
+    const res = { setHeader() {}, status(c) { status = c; return this; }, json(b) { body = b; return this; }, end() { return this; } };
+    await handler({ method: 'GET', query, headers: {} }, res);
+    return { status, body };
+  };
+  const hu = await call({ hands: 'AhKd;2c2s' });
+  assert.equal(hu.status, 200);
+  assert.equal(hu.body.method, 'exact');
+  assert.deepEqual(hu.body.seats.map((s) => s.equity_percent), [46.96, 53.04]);
+  const plo = await call({ hands: 'AhAdKhQs;JcTc9d8d', game: 'plo4', iterations: '500' });
+  assert.equal(plo.body.method, 'sampled');
+  assert.match(plo.body.method_note, /^Random sample of 500 deals/);
+});

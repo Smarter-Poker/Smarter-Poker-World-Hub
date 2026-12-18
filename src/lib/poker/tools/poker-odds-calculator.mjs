@@ -195,7 +195,9 @@ function choose(n, k) {
  */
 export function exactSpotEquity({ game = 'nlhe', hands = [], board = [] } = {}) {
   const omaha = /^plo/i.test(String(game));
-  const toCards = (group) => parseCardList(Array.isArray(group) ? group.join(' ') : String(group || ''));
+  // Cards may be text ('Ah', '10h') or the engine's card objects ({ rank: '10', suit: 'hearts' }).
+  const cardText = (c) => (c && typeof c === 'object' ? `${c.rank === '10' ? 'T' : c.rank}${String(c.suit || '').charAt(0)}` : String(c));
+  const toCards = (group) => parseCardList(Array.isArray(group) ? group.map(cardText).join(' ') : String(group || ''));
   const parsedHands = hands.map(toCards);
   const parsedBoard = toCards(board);
   if (parsedHands.length < 2 || parsedHands.some((h) => h.invalid.length || h.cards.length < 2)) return null;

@@ -46,4 +46,15 @@ export default [
       'The Table Holds No Typed Prose: Its Equities Are Exact Suit-Averaged Counts, Its Flop Notes Come From The Tools Registry Where That Matchup Exists, And Each Answer Links To The Page That Carries It. 55 Vs JTs Reads 47.7% Vs 52.3% Equity, JTs Ahead.',
     guard: '__tests__/calculator-surfaces-state-their-method.law.test.mjs',
   },
+  {
+    id: 'odds-api-and-mcp-odds-are-exact',
+    date: '2026-12-17',
+    title: 'The AI Odds Tool And Odds API Now Deal Every Board Instead Of Sampling',
+    affected: ['/tools/poker-odds-calculator'],
+    whatWasWrong:
+      'The MCP Odds Tool Described Itself As Exact But Sampled Every Preflop Spot With An Unseeded Random Generator, And The Public Odds API Sampled 5,000 Deals Per Preflop Request, So The Same Question Could Return Different Answers About 0.7 Points Apart.',
+    whatItSaysNow:
+      'Both Enumerate Every Remaining Board For Every Hold\'em Spot And For Omaha With A Flop, Return The Same Answer Every Time (AKo Vs 22: 46.96% / 53.04%), And Say Method Exact. Only Omaha Before The Flop Is Sampled, And The Answer Says So.',
+    guard: '__tests__/calculator-surfaces-state-their-method.law.test.mjs',
+  },
 ];

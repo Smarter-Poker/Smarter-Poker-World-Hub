@@ -4305,12 +4305,7 @@ export async function executeMcpTool(rawName, args, { origin = SITE_ORIGIN, venu
       // Exact whenever the spot can be enumerated (calculator-audit follow-up,
       // 2026-12-17): the old path sampled every preflop spot with an unseeded
       // generator while this tool's description said "exact".
-      const cardText = (c) => `${c.rank === '10' ? 'T' : c.rank}${String(c.suit || '').charAt(0)}`;
-      const exactSpot = exactSpotEquity({
-        game,
-        hands: hands.map((h) => h.map(cardText)),
-        board: board.map(cardText),
-      });
+      const exactSpot = exactSpotEquity({ game, hands, board });
       let method = 'exact';
       let evaluated = 0;
       let seats;
