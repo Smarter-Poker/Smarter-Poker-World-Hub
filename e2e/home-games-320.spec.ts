@@ -165,11 +165,8 @@ test('the host manage page', async ({ browser, baseURL }) => {
 
 test('the create page, every step', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
-  // The form starts over once it knows whose draft it is, so type until it takes.
-  await expect(async () => {
-    await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Home Game');
-    await expect(page.getByRole('button', { name: called('Continue') })).toBeEnabled({ timeout: 1_000 });
-  }).toPass();
+  // Typed once: what a host types must never need typing again.
+  await page.getByPlaceholder('Friday Night Poker Club').fill('Fixture Home Game');
   for (const [i, name] of ['Name', 'Describe', 'Schedule', 'Privacy', 'Invite', 'Ready'].entries()) {
     await expect(page.getByText(`Step ${i + 1} Of 6 · ${name}`, { exact: true })).toBeVisible();
     await noSidewaysScroll(page, `create, step ${name}`);
@@ -180,6 +177,51 @@ test('the create page, every step', async ({ browser, baseURL }) => {
     await next.click();
   }
   await usable(page.getByRole('button', { name: /^(Upload Logo First|Launch)$/i }), 'create, step Ready: the last button');
+});
+
+// 2026-12-18: the form was rebuilt empty the moment the page learned who the
+// host was, so a name typed on a slow phone disappeared.
+test('a game name typed before the page finishes loading is kept', async ({ browser, baseURL }) => {
+  context = await browser.newContext({ viewport: { width: WIDTH, height: 640 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const page = await room.attach(context, HOST, baseURL!);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => { await held; await route.continue(); });
+  await page.goto('/hub/commander/home-games/create', { waitUntil: 'commit' });
+  const name = page.getByPlaceholder('Friday Night Poker Club');
+  await name.fill('Typed On A Slow Phone');
+  await expect(page.getByText(/^Drafts Save On This Device/)).toHaveCount(0);
+  release();
+  await expect(page.getByText(/^Drafts Save On This Device/)).toBeVisible();
+  await expect(name).toHaveValue('Typed On A Slow Phone');
+  await page.getByRole('button', { name: called('Continue') }).click();
+  await expect(page.getByText('Step 2 Of 6 · Describe', { exact: true })).toBeVisible();
+});
+
+test('signing in keeps what the host typed, and signing out clears it', async ({ browser, baseURL }) => {
+  const page = await open(browser, baseURL!, HOST, '/hub/commander/home-games/create');
+  const name = page.getByPlaceholder('Friday Night Poker Club');
+  const signedIn = page.getByText(/^Drafts Save On This Device/);
+  await expect(signedIn).toBeVisible();
+  const session = await page.evaluate(() => localStorage.getItem('smarter-poker-auth'));
+  const become = (value: string | null) => page.evaluate((next) => {
+    if (next) localStorage.setItem('smarter-poker-auth', next); else localStorage.removeItem('smarter-poker-auth');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'smarter-poker-auth' }));
+  }, value);
+
+  await name.fill('Private To The Host');
+  await become(null);
+  await expect(signedIn).toHaveCount(0);
+  await expect(name).toHaveValue('');
+
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('home-game-setup')).forEach((k) => localStorage.removeItem(k)));
+  await name.pressSequentially('Friday ');
+  await become(session);
+  await expect(signedIn).toBeVisible();
+  await expect(name).toBeFocused();
+  await page.keyboard.type('Night');
+  await expect(name).toHaveValue('Friday Night');
+  await expect(page.getByRole('button', { name: called('Continue') })).toBeEnabled();
 });
 
 test('the host guide', async ({ browser, baseURL }) => {
