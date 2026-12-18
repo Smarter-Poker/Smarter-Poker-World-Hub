@@ -86,3 +86,13 @@ request id (same plan, different entry), which Stripe rejects. The entry goes to
   changed (pill moved, free-month rule).
 - Fix and guard: `scripts/qualification/vipMenuLiveExpectations.mjs` imports `vipSignupRowCopy` and
   `vipSignupRowHref` from `src/lib/store/vipMenuOffer.mjs`, and its law refuses a literal row string in that file.
+
+## 10. Gold, and a crown nobody asked for (twice)
+
+- What: the plate shipped gold (the site uses none), a generic line crown, then a hand-drawn SVG crown, all
+  rejected by Dan on 2026-12-17 ("use what we already use in the vip page").
+- How: each look was invented instead of taken from the approved VIP surface.
+- Fix: chrome and blue LED plate; the row wears `vip-crest.webp`, the crest the VIP page's plan cards wear
+  (`src/components/store/StoreCards.js`). Club Arena imports a byte-identical copy.
+- Guard: the row law refuses gold/amber colours, an SVG or icon-set crown, and requires the crest path; the Club
+  Arena law pins the crest's sha256.
