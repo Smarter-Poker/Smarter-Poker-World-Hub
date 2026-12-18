@@ -34,7 +34,7 @@ import {
   MULTIWAY_METHOD_LINE_MANUAL,
 } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Presets carry hole cards; equities are computed from them by exact enumeration.
 const MULTIWAY_PRESETS = [

@@ -35,6 +35,9 @@ import { toolHeaderArtFor } from '../../content/tools/toolHeaderArt.mjs';
 import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
 import styles from './ToolPageShell.module.css';
 
+/** The slug the /tools directory passes; its breadcrumb has no Poker Tools level of its own. */
+export const TOOLS_INDEX_SLUG = 'tools';
+
 export default function ToolPageShell({
   slug,
   heading,
@@ -55,6 +58,7 @@ export default function ToolPageShell({
 }) {
   const router = useRouter();
   const embed = typeof embedProp === 'boolean' ? embedProp : isEmbedQuery(router?.query?.embed);
+  const isToolsIndex = slug === TOOLS_INDEX_SLUG;
   const art = toolHeaderArtFor(slug);
   // Append the attribution query to a link that may already carry its own.
   const withQuery = (href) => (!crumbQuery ? href : `${href}${href.includes('?') ? '&' : '?'}${crumbQuery.replace(/^\?/, '')}`);
@@ -65,16 +69,18 @@ export default function ToolPageShell({
       <main className={'sd-tool-main ' + styles.main}>
         {!embed && (
           <nav aria-label="Breadcrumb" className={styles.crumbs}>
-            <Link href={withQuery('/')}>Smarter.Poker</Link>
-            <span aria-hidden="true">/</span>
-            <Link href={withQuery('/tools')}>Poker Tools</Link>
-            {trail.map((level) => (
+            {/* Each level carries the separator after it and never breaks
+                inside, so a wrapped trail never starts a line with "/". */}
+            {[
+              { href: '/', label: 'Smarter.Poker' },
+              ...(isToolsIndex ? [] : [{ href: '/tools', label: 'Poker Tools' }]),
+              ...trail,
+            ].map((level) => (
               <span key={level.href} className={styles.crumbLevel}>
-                <span aria-hidden="true">/</span>
                 <Link href={withQuery(level.href)}>{level.label}</Link>
+                <span aria-hidden="true">/</span>
               </span>
             ))}
-            <span aria-hidden="true">/</span>
             <span aria-current="page">{crumb}</span>
           </nav>
         )}
@@ -83,7 +89,7 @@ export default function ToolPageShell({
             art={art.art}
             title={headerTitle}
             heading="p"
-            parent="Poker Tools"
+            parent={isToolsIndex ? 'Smarter.Poker' : 'Poker Tools'}
             section={`tool-${slug}`}
             faqs={faqs}
             className={styles.header}

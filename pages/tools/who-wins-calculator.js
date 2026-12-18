@@ -34,7 +34,7 @@ import {
   whoWinsReferenceRows,
   WHO_WINS_METHOD_LINE,
 } from '../../src/lib/poker/tools/who-wins-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const PRESET_SCENARIOS = [
   {

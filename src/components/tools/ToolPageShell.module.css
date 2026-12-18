@@ -47,6 +47,7 @@
 }
 .crumbLevel {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 0 8px;
 }

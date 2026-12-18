@@ -37,7 +37,7 @@ import {
   BOARD_TEXTURE_GUIDELINE_BASIS,
   BOARD_TEXTURE_METHOD_LINE,
 } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const SUITS = [

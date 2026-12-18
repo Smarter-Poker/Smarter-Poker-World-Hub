@@ -26,6 +26,7 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderHandConverterMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const GAME_STAKES = [
   '$1/$3 Live NLH',
@@ -221,7 +222,7 @@ export default function HandConverterPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

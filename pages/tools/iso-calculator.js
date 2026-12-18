@@ -35,7 +35,7 @@ import {
   normalizeIsoPosition,
   toNumber,
 } from '../../src/lib/poker/tools/iso-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Generated from the shared sizing function. Only the scenario inputs are written down.
 const ISO_BENCHMARK_TABLE = isoBenchmarkRows().map((row) => ({

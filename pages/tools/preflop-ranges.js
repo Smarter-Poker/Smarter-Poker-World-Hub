@@ -13,6 +13,7 @@ import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupShee
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import styles from '../../src/components/seo/PreflopRangeMatrixHub.module.css';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 function hasActiveSession() {
   if (typeof window === 'undefined') return false;
@@ -55,7 +56,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  const isEmbed = query?.embed === 'true' || query?.embed === '1';
+  const isEmbed = isEmbedQuery(query?.embed);
   return { props: { isEmbed } };
 }
 

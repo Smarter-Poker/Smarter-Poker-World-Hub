@@ -27,6 +27,7 @@ import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerIqTestMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const IQ_QUESTIONS = [
   {
@@ -330,7 +331,7 @@ export default function PokerIqTestPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

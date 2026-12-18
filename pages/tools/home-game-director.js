@@ -35,7 +35,7 @@ import {
   formatDirectorDollars,
   normalizeDirectorInputs,
 } from '../../src/lib/poker/tools/home-game-director.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const BLIND_LEVELS = HOME_GAME_DIRECTOR_BLIND_LEVELS;
 const DEFAULTS = HOME_GAME_DIRECTOR_DEFAULTS;

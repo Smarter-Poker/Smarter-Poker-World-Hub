@@ -36,7 +36,7 @@ import {
   BLUFF_CATCH_METHOD_LINE,
 } from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const BLUFF_CATCH_PRESETS = [
   {

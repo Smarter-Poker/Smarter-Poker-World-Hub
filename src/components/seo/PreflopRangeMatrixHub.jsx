@@ -216,6 +216,7 @@ export default function PreflopRangeMatrixHub({
       <ToolPageShell
         slug={isPositionalRoute ? 'preflop-ranges-position' : 'preflop-ranges'}
         crumb={isPositionalRoute ? `${posData.name} (${posData.abbrev})` : 'GTO Preflop Ranges'}
+        trail={isPositionalRoute ? [{ href: '/tools/preflop-ranges', label: 'GTO Preflop Ranges' }] : []}
         title={isPositionalRoute ? `${posData.abbrev} Preflop Range` : undefined}
         heading={`GTO Preflop Range Matrix: ${posData.name} (${posData.abbrev})`}
         helpAnswer={directAnswer}

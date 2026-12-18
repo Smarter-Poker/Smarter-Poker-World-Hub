@@ -32,7 +32,7 @@ import {
   solveMRatio,
   zoneReferenceRows,
 } from '../../src/lib/poker/tools/m-ratio-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Strategy wording per zone. The zone itself, its range, its big blind
 // equivalent and its orbit window come from the shared M-ratio module.

@@ -106,7 +106,6 @@
   color: var(--sk-ice);
   font: 700 12px/1.2 var(--sk-type);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .statValue {
@@ -620,7 +619,6 @@
   color: var(--sk-silver);
   font: 700 12px/1 var(--sk-type);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .sheetDivider::before,
@@ -684,7 +682,6 @@
   color: var(--sk-silver);
   font: 700 11.5px/1.2 var(--sk-type);
   letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 /* ── Engaged Scroll / Exit-Intent Hardware Conversion Nudge ─────────── */
@@ -867,4 +864,14 @@
     max-width: 100%;
     padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* A masthead without its own scene and seal (a /tools page whose image header
+   comes from ToolPageShell): the copy takes the full width instead of sitting
+   in the column the seal would have used. */
+.mastheadNoArt {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 12px 18px 4px;
+  background: none;
 }

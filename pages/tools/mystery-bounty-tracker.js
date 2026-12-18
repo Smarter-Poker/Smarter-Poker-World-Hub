@@ -33,7 +33,7 @@ import {
   solveMysteryBountySpot,
 } from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
 import { toNumber } from '../../src/lib/poker/tools/bounty-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const MYSTERY_PRESETS = [
   {

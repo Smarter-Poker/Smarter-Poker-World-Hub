@@ -33,7 +33,7 @@ import {
   parseBarrelQuery,
   solveBarrelLine,
 } from '../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const MULTI_STREET_PRESETS = [
   {

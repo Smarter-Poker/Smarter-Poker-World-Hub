@@ -38,7 +38,7 @@ import {
   satelliteReferenceLadder,
   solveSatelliteSpot,
 } from '../../src/lib/poker/satelliteIcm.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const SATELLITE_FAQS = [
   {

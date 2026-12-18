@@ -26,6 +26,7 @@ import r1 from '../../src/components/tools/ToolPagesR1.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const WARMUP_PRESETS = [
   {
@@ -258,7 +259,7 @@ export default function WarmupCooldownRoutinePage({
   }, [pageDesc]);
 
   const summaryText = `Pre-Session Readiness (${game}, ${metrics.safeDuration} Hrs, Focus ${metrics.safeFocus}/10, Tilt ${metrics.safeTilt}/10, Flash Drills ${metrics.correctDrills}/3): Readiness Score = ${metrics.readinessScore}/100 (${metrics.grade}) | Enforced Stop-Loss = ${metrics.stopLossBi}`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

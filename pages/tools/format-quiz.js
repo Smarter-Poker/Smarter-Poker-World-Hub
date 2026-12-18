@@ -28,6 +28,7 @@ import { renderFormatQuizMarkdown } from '../../src/lib/seo/markdownIngestion.mj
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const FORMAT_PROFILES = {
   'live-cash': {
@@ -291,7 +292,7 @@ function FormatQuizPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

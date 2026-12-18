@@ -45,7 +45,7 @@ import {
   straddleInputsFromQuery,
   straddleReferenceRows,
 } from '../../src/lib/poker/tools/straddle-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Every figure in the reference table is computed by
 // src/lib/poker/tools/straddle-calculator.mjs. Nothing here is typed in.

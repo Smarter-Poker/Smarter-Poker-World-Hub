@@ -39,7 +39,7 @@ import {
   shotReferenceRows,
   solveShotPlan,
 } from '../../src/lib/poker/tools/shot-taking-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const SHOT_TAKING_PRESETS = [
   {

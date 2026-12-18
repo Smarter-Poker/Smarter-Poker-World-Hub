@@ -258,5 +258,5 @@ test('the shared conversion components are converted at source and keep their be
   assert.doesNotMatch(stickyCss, /text-transform:\s*uppercase/);
 
   assert.ok(assertNoBannedHues(toolsCss, 'styles/tools-smarterdesign.css') >= 20);
-  assert.doesNotMatch(toolsCss + kit.replace(/\.(statLabel|sheetDivider|sheetTrustStrip) \{[^}]*\}/g, ''), /text-transform:\s*uppercase/);
+  assert.doesNotMatch(toolsCss + kit, /text-transform:\s*uppercase/);
 });

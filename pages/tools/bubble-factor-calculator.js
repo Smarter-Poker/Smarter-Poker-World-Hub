@@ -33,7 +33,7 @@ import {
   solveBubbleFactorTable,
 } from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // A stack must be positive; a prize of 0 is a real value (a place that pays
 // nothing), so it is kept instead of being replaced by the default.

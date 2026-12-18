@@ -131,7 +131,7 @@ export default function SmarterSeoMasthead({
 
   return (
     <header className={`${styles.kit} ${styles.frame} ${className}`} data-smarter-masthead={vertical} data-masthead-art={showArt ? 'shown' : 'none'}>
-      <div className={styles.masthead}>
+      <div className={showArt ? styles.masthead : `${styles.masthead} ${styles.mastheadNoArt}`}>
         {showArt && (<>
         <img
           src={art.scene}

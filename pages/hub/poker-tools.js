@@ -24,7 +24,7 @@ import {
     buildCardListParam,
     buildOddsSpotSummary,
 } from '../../src/lib/poker/oddsPermalink';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 export {
     parseCardListFromParam,

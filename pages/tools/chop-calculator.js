@@ -33,7 +33,7 @@ import {
   chopBenchmarkRows,
   solveChop,
 } from '../../src/lib/poker/tools/chop-calculator.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const DEFAULT_STACKS = [...CHOP_DEFAULTS.stacks];
 const DEFAULT_PAYOUTS = [...CHOP_DEFAULTS.payouts];

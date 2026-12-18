@@ -36,7 +36,7 @@ import {
   homeGameKitSummary,
   normalizeKitInputs,
 } from '../../src/lib/poker/tools/home-game-kit.mjs';
-import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 // Solved tubes, labels and stack values come from the shared module.
 const STAKE_PRESETS = CHIP_KIT_PRESETS;
