@@ -556,6 +556,15 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - name: Retain Home Games browser failure evidence
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-games-browser-failures
+          path: test-results/**/*home-games*/**
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Trivia owns the new release evidence in this shared production-build
       # job. Run it as soon as the server is ready so unrelated World/footer
       # failures cannot skip or delay the scoped Phase 11 certification.
