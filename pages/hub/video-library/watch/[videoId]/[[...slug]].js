@@ -431,7 +431,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             redirectPath: currentPath,
             eyebrow: 'Interactive Video To GTO Bridge',
             title: 'Practice This Strategy Spot In 107 GTO Games',
-            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Drill 107 Interactive GTO Games, Save Watch Progress, And Claim 30-Day Free VIP On Phone Verify.',
+            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Drill 107 Interactive GTO Games, Save Watch Progress, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
                 '100% Free Forever - Zero Credit Card Required',
                 '107 Interactive GTO Training Games & Solver Drills',
@@ -474,7 +474,7 @@ export default function VideoWatchPage({ unavailable, video, channel, channelHre
             redirectPath: currentPath,
             eyebrow: 'Video Study Streak Sync',
             title: 'Bookmark Video & Track Study Streak Free',
-            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save This Video Bookmark, Track Your Study Streak, And Claim 30-Day Free VIP On Phone Verify.',
+            subtitle: 'Create Your Free Smarter.Poker Account In 10 Seconds To Save This Video Bookmark, Track Your Study Streak, And Claim 500 Free Diamonds On Phone Verify.',
             benefits: [
                 '100% Free Forever - Zero Credit Card Required',
                 'Auto-Sync Bookmarked Strategy Videos & Study Streaks',

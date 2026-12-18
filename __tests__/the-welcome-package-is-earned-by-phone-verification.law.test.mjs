@@ -21,6 +21,17 @@
  * 25 chips belong to the paid $1 VIP signup
  * (__tests__/vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs).
  *
+ * PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
+ *   "eliminate the 'verify your phone number' for one month free vip, that
+ *    doesn't exist anymore, its $1 VIP Only."
+ *   "no don't retire it completly, they can still get 500 diamonds for
+ *    verifying there phone number... make that the promo and thing to do to
+ *    get more phone number validations."
+ * The phone package is now 500 promotional Diamonds once per account, minted
+ * by verify-otp under op signup:<uid>, and no VIP anywhere (verify-otp and
+ * ensure-profile's INSERT both). The full rule is pinned by
+ * __tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs.
+ *
  * This test reads source only. The installed database was read back when the
  * migration was applied; this keeps the repository from drifting away from it.
  */
@@ -90,8 +101,8 @@ test('the latest handle_new_user migration grants no VIP card and mints nothing 
   assert.doesNotMatch(fn, /is_vip\s*=\s*CASE/, 'ON CONFLICT must not re-grant VIP');
 });
 
-test('ensure-profile grants the VIP card only behind a server-side phone verification, and mints nothing', () => {
-  assert.match(ensureProfile, /is_vip: !isDisposable && phoneVerified,/, 'VIP on INSERT requires phoneVerified');
+test('ensure-profile grants no VIP card at birth (2026-12-17), and mints nothing', () => {
+  assert.match(ensureProfile, /is_vip: false,\s*\n\s*vip_tier: null,\s*\n\s*vip_expires_at: null,/, 'no VIP on INSERT, phone or not');
   assert.doesNotMatch(ensureProfile, /grantWelcomeDiamonds|rpc\(\s*'fn_ca_mint'/, 'no welcome diamonds are minted at profile creation or later login');
   assert.match(ensureProfile, /diamonds: 0,/, 'the response reports no welcome diamonds');
   assert.match(ensureProfile, /\.select\('[^']*phone_verified[^']*'\)/, 'the EXISTS read selects phone_verified (it did not, once)');
@@ -99,11 +110,13 @@ test('ensure-profile grants the VIP card only behind a server-side phone verific
   assert.match(ensureProfile, /const socialProfileCompleted = hadExplicitAlias;/, 'the social gate no longer requires a phone');
 });
 
-test('verify-otp is signed-in only, pays the VIP month once, and honours the throwaway-inbox rule', () => {
+test('verify-otp is signed-in only, pays the 500 Diamonds once, never VIP, and honours the throwaway-inbox rule', () => {
   assert.match(verifyOtp, /if \(!authedUserId\) \{\s*\n\s*return res\.status\(401\)/, 'no session is a hard 401');
-  assert.match(verifyOtp, /const firstVerification = profile\?\.phone_verified !== true;/, 'first verification is detected');
-  assert.match(verifyOtp, /const shouldGrantVip = firstVerification\s*\n\s*&& !isDisposable/, 'the VIP card is first-verification only and never for a disposable domain');
-  assert.doesNotMatch(verifyOtp, /rpc\(\s*['"](award_diamonds_v2|fn_ca_mint)['"]/, 'phone verification mints no diamonds');
+  assert.match(verifyOtp, /const firstVerification = profile\.phone_verified !== true;/, 'first verification is detected');
+  assert.match(verifyOtp, /if \(!isDisposable && firstVerification\) \{/, 'the Diamonds are first-verification only and never for a disposable domain');
+  assert.match(verifyOtp, /p_op_id: `signup:\$\{authedUserId\}`/, 'the Diamonds are minted under the lifetime-once welcome op');
+  assert.doesNotMatch(verifyOtp, /updateFields\.(is_vip|vip_expires_at|vip_tier)/, 'phone verification grants no VIP');
+  assert.doesNotMatch(verifyOtp, /rpc\(\s*['"]award_diamonds_v2['"]/, 'no catalog award on top of the 500');
   assert.match(verifyOtp, /return res\.status\(503\)\.json\(\{\s*\n\s*success: false,/, 'a failed profile write fails closed');
   assert.match(verifyOtp, /packageStatus,/, 'the response reports what happened to the package');
   assert.match(verifyOtp, /\.select\('id'\);/, 'the profile write must return its row; zero rows is not "verified"');

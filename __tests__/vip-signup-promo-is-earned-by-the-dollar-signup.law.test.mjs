@@ -8,6 +8,15 @@
  *    only vip. no diamonds, no 25 chips."
  *   "recurring billing should award 20 promo chips and 500 diamonds."
  *
+ * Dan, 2026-12-17, superseding the phone half: "eliminate the 'verify your
+ * phone number' for one month free vip, that doesn't exist anymore, its $1
+ * VIP Only." then "no don't retire it completly, they can still get 500
+ * diamonds for verifying there phone number... make that the promo and thing
+ * to do to get more phone number validations." The phone now pays its own
+ * 500 Diamonds (op signup:<uid>) and no VIP; the $1 signup's 500 Diamonds
+ * (op vip-signup:<uid>) and 25 chips are separate and unchanged. Pinned by
+ * __tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs.
+ *
  * The database side (the gate on both signup-chip doors and the two awards)
  * is pinned in Club Arena:
  * tests/vip-signup-promo-is-earned-by-the-dollar-signup.law.test.ts.
@@ -44,15 +53,18 @@ const invoice = (extra = {}) => ({
   ...extra,
 });
 
-test('the terms: $1 buys 500 Diamonds, 25 chips and a VIP month; the phone buys the month only', () => {
+test('the terms: $1 buys 500 Diamonds, 25 chips and a VIP month; the phone buys 500 Diamonds and no VIP', () => {
   assert.equal(VIP_SIGNUP_PROMO.priceUsd, 1);
   assert.equal(VIP_SIGNUP_PROMO.diamonds, 500);
   assert.equal(VIP_SIGNUP_PROMO.chips, 25);
   assert.equal(VIP_SIGNUP_PROMO.renewalChips, 20);
   assert.equal(VIP_SIGNUP_PROMO.renewalDiamonds, 500);
   assert.match(VIP_SIGNUP_PROMO_COPY.offerLine, /\$1 First Month.*500 Diamonds.*25 Chips/);
+  assert.equal(VIP_SIGNUP_PROMO.phoneDiamonds, 500);
+  assert.equal(VIP_SIGNUP_PROMO.phoneVipDays, 0);
   for (const key of ['phoneTitle', 'phoneLine', 'phoneShort', 'phoneMenu']) {
-    assert.doesNotMatch(VIP_SIGNUP_PROMO_COPY[key], /Diamond|Chip/i, `${key} must promise the VIP month only`);
+    assert.match(VIP_SIGNUP_PROMO_COPY[key], /500 Free Diamonds/, `${key} must promise the 500 Diamonds`);
+    assert.doesNotMatch(VIP_SIGNUP_PROMO_COPY[key], /VIP|Chip|Month/i, `${key} must promise no VIP and no chips`);
   }
 });
 
@@ -114,16 +126,17 @@ test('the webhook asks for the award after the membership is projected and befor
   assert.ok(projected > -1 && award > projected && notice > award);
 });
 
-test('verifying a phone pays the VIP month and nothing else', async () => {
+test('verifying a phone pays 500 Diamonds under the welcome op, no VIP and no chips of its own', async () => {
   const route = code(await read('pages/api/sms/verify-otp.js'));
   assert.doesNotMatch(route, /award_diamonds_v2/);
-  assert.doesNotMatch(route, /rpc\('fn_ca_mint'/);
-  assert.doesNotMatch(route, /signup:\$\{/);
+  assert.equal((route.match(/rpc\('fn_ca_mint'/g) || []).length, 1, 'one mint: the 500 phone Diamonds');
+  assert.match(route, /p_op_id: `signup:\$\{authedUserId\}`/, 'the phone mint uses the lifetime-once welcome op, never vip-signup:');
+  assert.doesNotMatch(route, /vip-signup:/);
   assert.doesNotMatch(route, /rpc\('fn_sp_grant_promo_signup_chips'/);
   assert.doesNotMatch(route, /rpc\('fn_ca_signup_bonus'/);
   // The only money call left asks for the chips of an already-paid $1 signup.
   assert.match(route, /requestVipSignupChips\(supabase, authedUserId\)/);
-  assert.match(route, /updateFields\.is_vip\s+= true;/);
+  assert.doesNotMatch(route, /updateFields\.(is_vip|vip_expires_at|vip_tier)/);
 });
 
 test('a login never pays welcome Diamonds any more', async () => {

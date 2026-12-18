@@ -169,7 +169,7 @@ function currentHubPath() {
  * prompted to do that first, or skip and sign up").
  *
  * `show` is true only when the server said this account is eligible (has not
- * verified a phone, has not had the free month, is not VIP) and the member
+ * verified a phone, has not had the 500 phone Diamonds) and the member
  * has not tapped Skip this session. Unknown is never eligible, so an error
  * shows the existing prompt.
  */
@@ -188,8 +188,8 @@ export function usePhoneOfferStep(accountId = null, { enabled = true } = {}) {
 }
 
 /**
- * The phone step's body: the free month on the price well, the welcome
- * diamonds beside it, "Verify Phone Number" on the cobalt primary action and
+ * The phone step's body: the 500 phone-verification Diamonds on the price
+ * well (never a VIP month, Dan 2026-12-17), "Verify Phone Number" on the cobalt primary action and
  * "Skip" on the chrome secondary action. `onSkip` reveals whatever the prompt would have shown.
  * `returnPath` is where the verification page sends the member back to.
  */

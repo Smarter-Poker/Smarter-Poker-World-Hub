@@ -269,8 +269,10 @@ export const MENU_CONFIGS = {
             // Shown to every player who has not verified a phone number
             // (2026-10-07, Dan). VIP SIGNUP PROMO (Dan, 2026-12-14): "allow them
             // to verify there phone number and not get the free 25 chips by not
-            // signing up and only taking the free vip (no diamonds)". The item
-            // opens the phone-only path: the free VIP month, nothing else.
+            // signing up and only taking the free vip (no diamonds)". Since
+            // 2026-12-17 (Dan) the phone pays 500 Diamonds and no VIP: "make that
+            // the promo and thing to do to get more phone number validations".
+            // The item opens the phone-only path.
             ...(state?.phoneUnverified
                 ? [
                     createMenuItem.navigation(
@@ -279,7 +281,7 @@ export const MENU_CONFIGS = {
                         MenuIcons.shield,
                         null,
                         null,
-                        { id: 'verify-phone', description: 'Get 1 Month Of VIP Free' }
+                        { id: 'verify-phone', description: 'Get 500 Free Diamonds' }
                     ),
                     createMenuItem.divider(),
                 ]

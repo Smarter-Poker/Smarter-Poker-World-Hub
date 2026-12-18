@@ -240,7 +240,7 @@ export function renderLifecycleEmail({
         headline = 'Verify Your Phone To Unlock Kings Club (Code 25450)';
         paragraphs = [
             `${greeting} you created your Smarter.Poker account, and you are one quick step away from taking your seat at the tables.`,
-            'Verify your mobile phone number in 30 seconds to activate full account security, unlock your Kings Club (Club Code 25450) seat in Club Arena, and get 1 month of VIP free. No card needed.',
+            'Verify your mobile phone number in 30 seconds to activate full account security, unlock your Kings Club (Club Code 25450) seat in Club Arena, and get 500 free Diamonds. No card needed.',
         ];
         ctaLabel = 'Verify Your Phone Number';
         ctaUrl = `${cleanSite}/hub/verify-phone?next=${encodeURIComponent('/hub/club-arena/?join=25450')}`;
