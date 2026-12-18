@@ -5,6 +5,10 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { emitTriviaRealtimeBroadcasts } from '../../../src/lib/trivia/realtimeBroadcast.mjs';
 import {
+    notifyTriviaChallengeAccepted,
+    notifyTriviaChallengeReceived,
+} from '../../../src/lib/trivia/challengeNotifications.mjs';
+import {
     isTriviaPvpReleased,
     rejectUnavailableTriviaPvp,
 } from '../../../src/lib/trivia/pvpReleaseControl.mjs';
@@ -199,6 +203,16 @@ export default async function handler(req, res) {
                 const code = data?.error || 'challenge_create_failed';
                 return res.status(errorStatus(code)).json({ success: false, error: code });
             }
+            if (challengedUserId) {
+                await notifyTriviaChallengeReceived(client, {
+                    challengedUserId,
+                    challengerName: data.challenge?.challengerDisplayName,
+                    stake: Number(data.challenge?.stakeAmount),
+                    code: data.challenge?.challengeCode,
+                    expiresMinutes,
+                    challengeId: data.challenge?.id ?? null,
+                });
+            }
             return res.status(200).json(data);
         }
 
@@ -261,6 +275,14 @@ export default async function handler(req, res) {
 
             const pvpHandoff = buildPvpHandoff(data.challenge, data.pvpHandoff);
             const challengeCode = data.challenge?.challengeCode || pvpHandoff?.challengeCode || null;
+            await notifyTriviaChallengeReceived(client, {
+                challengedUserId: opponentId,
+                challengerName: data.challenge?.challengerDisplayName,
+                stake: stakeAmount,
+                code: challengeCode,
+                expiresMinutes,
+                challengeId: data.challenge?.id ?? null,
+            });
             const resolvedMatchId = data.challenge?.matchId || pvpHandoff?.matchId || matchId;
             const rematchSignal = {
                 type: 'pvp_rematch_invite',
@@ -353,6 +375,16 @@ export default async function handler(req, res) {
             }
             if (broadcastEntries.length > 0) {
                 await emitTriviaRealtimeBroadcasts(broadcastEntries);
+            }
+            if (action === 'accept' && publicData.replayed !== true && challengerId && challengerId !== user.id) {
+                await notifyTriviaChallengeAccepted(client, {
+                    challengerId,
+                    accepterName: publicData.challenge?.challengedDisplayName,
+                    stake: Number(publicData.challenge?.stakeAmount),
+                    code: publicData.challenge?.challengeCode || challengeCode,
+                    matchId: resolvedMatchId,
+                    challengeId: publicData.challenge?.id ?? null,
+                });
             }
 
             if (action === 'accept') {
