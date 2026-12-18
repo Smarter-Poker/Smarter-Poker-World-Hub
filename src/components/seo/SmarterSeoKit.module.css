@@ -296,9 +296,9 @@
     inset 0 1px 0 rgb(134 218 255 / 45%),
     0 1px 0 #010509;
   color: var(--sk-ice);
-  font: 700 12px/1.2 var(--sk-type); /* never under 12px (mobile budget law) */
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font: 700 13px/1.2 var(--sk-type); /* never under 12px (mobile budget law) */
+  /* Title Case at source, never uppercased (docs/SMARTERDESIGN.md). */
+  letter-spacing: 0.02em;
 }
 
 /* ── 3D Masthead (matches Diamond Store / VipKit) ───────────────────── */
@@ -425,6 +425,13 @@
   letter-spacing: 0.01em;
 }
 
+/* The site-wide phone rule sets every h2 to 1.5rem !important (src/index.css,
+   specificity 0,1,1), which made this gate's headline shout over the page's
+   own section titles; two classes outrank it. */
+.kit .unlockTitle {
+  font-size: clamp(1.15rem, 2.8vw, 1.5rem) !important;
+}
+
 .unlockSubtitle {
   margin: 0;
   max-width: 66ch;
@@ -470,9 +477,8 @@
   border: 1px solid #4895d9;
   background: rgba(9, 28, 50, 0.92);
   color: var(--sk-ice);
-  font: 700 12px/1.2 var(--sk-type);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 700 13px/1.2 var(--sk-type);
+  letter-spacing: 0.02em;
 }
 
 .unlockBenefits {
@@ -499,6 +505,28 @@
   flex: none;
   color: var(--sk-cyan);
   font-weight: 800;
+}
+
+/* Welcome-offer ribbon: a steel row rim around a cobalt strip, so it reads as
+   part of the gate's hardware rather than a flat outlined box. */
+.unlockRibbon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-row.webp') 13 / 4px stretch;
+  background: linear-gradient(90deg, rgb(16 56 102 / 92%) 0%, rgb(7 25 48 / 92%) 100%);
+  box-shadow: inset 0 1px 0 rgb(134 218 255 / 34%);
+  color: var(--sk-text);
+  font: 700 13px/1.35 var(--sk-body);
+  letter-spacing: 0.02em;
+}
+
+.unlockRibbonMark {
+  flex: none;
+  color: var(--sk-ice);
 }
 
 .unlockActions {

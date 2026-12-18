@@ -18,6 +18,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -191,8 +193,14 @@ export default function SidePotCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In Any Multi-Way All-In Poker Hand, No Player May Win More Chips From An Opponent Than The Exact Stack Amount That Player Risked. Contributions Up To The Shortest All-In Stack Form The <strong>Main Pot</strong>, Including That Much Of Every Folded Player’s Chips, While Everything Above It Is Sliced Into Sequential <strong>Side Pots</strong> Contested Only By Players Still In The Hand Who Covered Those Tiers.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -200,23 +208,14 @@ export default function SidePotCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Side Pot Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Side Pot &amp; Multi-Way All-In Payout Calculator
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          <strong>Direct Answer:</strong> In Any Multi-Way All-In Poker Hand, No Player May Win More Chips From An Opponent Than The Exact Stack Amount That Player Risked. Contributions Up To The Shortest All-In Stack Form The <strong>Main Pot</strong>, Including That Much Of Every Folded Player’s Chips, While Everything Above It Is Sliced Into Sequential <strong>Side Pots</strong> Contested Only By Players Still In The Hand Who Covered Those Tiers.
-        </p>
-
+      <ToolPageShell
+        slug="side-pot-calculator"
+        crumb="Side Pot Calculator"
+        heading="Poker Side Pot & Multi-Way All-In Payout Calculator"
+        helpAnswer={directAnswer}
+        faqs={SIDE_POT_CALCULATOR_FAQS}
+        intro={directAnswer}
+      >
         <CalculatorShareAndPresets
           toolTitle="Poker Side Pot And Multi-Way All-In Payout Calculator"
           toolPath={canonicalPath}
@@ -235,73 +234,47 @@ export default function SidePotCalculatorPage({
         />
 
         {/* Interactive Side Pot Builder */}
-        <section
-          aria-label="Interactive Side Pot Calculator"
-          style={{
-            background: '#0f172a',
-            border: '1px solid #1e293b',
-            borderRadius: 0,
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#38bdf8', margin: 0 }}>
+        <section aria-label="Interactive Side Pot Calculator" className="sd-panel sd-tool-panel">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Multi-Way All-In Side Pot Solver (2 To 9 Players)
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
               onClick={addPlayer}
               disabled={stacks.length >= 9}
-              style={{
-                padding: '8px 14px',
-                borderRadius: 0,
-                border: '1px solid #38bdf8',
-                background: '#1f6feb',
-                color: '#ffffff',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: stacks.length >= 9 ? 'not-allowed' : 'pointer',
-              }}
             >
               + Add All-In Player ({stacks.length}/9)
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
+          <div className={r5.cards}>
             {stacks.map((amt, idx) => (
-              <div key={`player-stack-${idx}`} style={{ background: '#070b14', padding: 12, borderRadius: 0, border: '1px solid #1e293b' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#cbd5e1' }}>Player {idx + 1} Commitment</span>
+              <div key={`player-stack-${idx}`} className={r5.card}>
+                <div className={r5.cardHead}>
+                  <span className={r5.cardTitle}>Player {idx + 1} Commitment</span>
                   {stacks.length > 2 && (
                     <button
                       type="button"
+                      className={'sd-button ' + r5.cardRemove}
                       onClick={() => removePlayer(idx)}
-                      style={{ background: 'transparent', border: 'none', color: '#f87171', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}
                     >
                       Remove
                     </button>
                   )}
                 </div>
                 <input
+                  className="sd-input"
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   step="50"
                   aria-label={`Player ${idx + 1} Commitment`}
                   value={amt}
                   onChange={(e) => updateStack(idx, e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '8px 10px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>
+                <label className={r5.check}>
                   <input
                     type="checkbox"
                     checked={folded.includes(idx + 1)}
@@ -313,105 +286,86 @@ export default function SidePotCalculatorPage({
               </div>
             ))}
 
-            <div style={{ background: '#070b14', padding: 12, borderRadius: 0, border: '1px solid #38bdf8' }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>
-                Antes &amp; Folded Blinds (Each No Larger Than The Shortest All-In)
+            <div className={r5.card + ' ' + r5.cardAccent}>
+              <label className="sd-field">
+                <span className="sd-field-label">Antes &amp; Folded Blinds (Each No Larger Than The Shortest All-In)</span>
                 <input
+                  className="sd-input"
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   step="25"
                   value={deadMoney}
                   onChange={(e) => setDeadMoney(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '8px 10px',
-                    borderRadius: 0,
-                    border: '1px solid #334155',
-                    background: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
                 />
               </label>
             </div>
           </div>
 
           {/* Summary KPI Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Total Chips Committed
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.totalPotInPlay.toLocaleString('en-US')} Chips
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Chips Committed</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.totalPotInPlay.toLocaleString('en-US')}<span className="sd-metric-unit">Chips</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.totalInPots.toLocaleString('en-US')} In Pots After Any Uncalled Return; {metrics.foldedCount} Folded {metrics.foldedCount === 1 ? 'Player' : 'Players'}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Contested Pots Created
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.contestedPotCount} {metrics.contestedPotCount === 1 ? 'Pot' : 'Pots'}
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-                Awarded Highest Side Pot First Down To Main Pot
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Contested Pots Created</span>
+              <span className="sd-metric-value">
+                {metrics.contestedPotCount}<span className="sd-metric-unit">{metrics.contestedPotCount === 1 ? 'Pot' : 'Pots'}</span>
+              </span>
+              <span className="sd-metric-note">Awarded Highest Side Pot First Down To Main Pot</span>
             </div>
 
-            <div style={{ background: '#070b14', padding: 16, borderRadius: 0, border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Uncalled Overbet Return
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.uncalledReturn.toLocaleString('en-US')} Chips
-              </div>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-                Only The Part No Other Player, Folded Or Not, Matched
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Uncalled Overbet Return</span>
+              <span className="sd-metric-value">
+                {metrics.uncalledReturn.toLocaleString('en-US')}<span className="sd-metric-unit">Chips</span>
+              </span>
+              <span className="sd-metric-note">Only The Part No Other Player, Folded Or Not, Matched</span>
             </div>
           </div>
 
           {/* Step-by-Step Pot Breakdown Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#070b14', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact Step-By-Step Main Pot And Side Pot Breakdown For Active Commitments
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot Tier</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Per-Player Slice</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Cumulative Stack Cap</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Dead Money Added</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Total Pot Chips</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Eligible Contenders</th>
+                <tr>
+                  <th scope="col">Pot Tier</th>
+                  <th scope="col">Per-Player Slice</th>
+                  <th scope="col">Cumulative Stack Cap</th>
+                  <th scope="col">Dead Money Added</th>
+                  <th scope="col">Total Pot Chips</th>
+                  <th scope="col">Eligible Contenders</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.pots.map((pot) => (
-                  <tr key={pot.tier} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: pot.isUncalled ? '#38bdf8' : '#f8fafc' }}>
+                  <tr key={pot.tier}>
+                    <td className={pot.isUncalled ? 'sd-cell-head sd-cell-emphasis' : 'sd-cell-head'} data-label="Pot Tier">
                       {pot.tier}
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                    <td data-label="Per-Player Slice">
                       {pot.slicePerPlayer.toLocaleString('en-US')} Chips
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                    <td data-label="Cumulative Stack Cap">
                       {pot.cumulativeCap.toLocaleString('en-US')} Chips
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                    <td className="sd-cell-value" data-label="Dead Money Added">
                       {pot.deadAdded.toLocaleString('en-US')} Chips
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>
+                    <td className="sd-cell-emphasis" data-label="Total Pot Chips">
                       {pot.totalChips.toLocaleString('en-US')} Chips
                     </td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>
+                    <td data-label="Eligible Contenders">
                       {pot.eligibleNames} ({pot.eligibleCount} {pot.eligibleCount === 1 ? 'Player' : 'Players'})
                     </td>
                   </tr>
@@ -419,56 +373,54 @@ export default function SidePotCalculatorPage({
               </tbody>
             </table>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {SIDE_POT_METHOD_LINE}
           </p>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="side-pot-calculator"
-            toolName="Side Pot & Multi-Way All-In Calculator"
-            eyebrow="Free Side Pot Cloud Sync"
-            title="Save This Multi-Way Side Pot Breakdown Free"
-            description="Keep Main Pot Splits, Contested Side Pots & Uncalled Chip Returns Saved In Your Free Library."
-            ctaLabel="Save Side Pot Free"
-            summaryText={`${stacks.length}-Way All-In (${metrics.totalPotInPlay.toLocaleString('en-US')} Total Chips, ${metrics.safeDead} Dead): ${metrics.contestedPotCount} Contested Pots | Uncalled Return: ${metrics.uncalledReturn.toLocaleString('en-US')}`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-side-pot-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="side-pot-calculator"
+          toolName="Side Pot & Multi-Way All-In Calculator"
+          eyebrow="Free Side Pot Cloud Sync"
+          title="Save This Multi-Way Side Pot Breakdown Free"
+          description="Keep Main Pot Splits, Contested Side Pots & Uncalled Chip Returns Saved In Your Free Library."
+          ctaLabel="Save Side Pot Free"
+          summaryText={`${stacks.length}-Way All-In (${metrics.totalPotInPlay.toLocaleString('en-US')} Total Chips, ${metrics.safeDead} Dead): ${metrics.contestedPotCount} Contested Pots | Uncalled Return: ${metrics.uncalledReturn.toLocaleString('en-US')}`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-side-pot-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table: Standard Multi-Way Side Pot Scenarios */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Standard Multi-Way All-In Side Pot Reference Examples
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Main Pot And Side Pot Allocations Computed By This Calculator For Each Scenario
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>All-In Stack Scenario</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Main Pot Allocation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Side Pot 1 Allocation</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Further Side Pots / Uncalled Return</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Short Stack Limit</th>
+                <tr>
+                  <th scope="col">All-In Stack Scenario</th>
+                  <th scope="col">Main Pot Allocation</th>
+                  <th scope="col">Side Pot 1 Allocation</th>
+                  <th scope="col">Further Side Pots / Uncalled Return</th>
+                  <th scope="col">Short Stack Limit</th>
                 </tr>
               </thead>
               <tbody>
                 {SIDE_POT_BENCHMARKS.map((row) => (
-                  <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.mainPot}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.sidePot1}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8' }}>{row.sidePot2}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.ruleNote}</td>
+                  <tr key={row.scenario}>
+                    <td className="sd-cell-head" data-label="All-In Stack Scenario">{row.scenario}</td>
+                    <td className="sd-cell-emphasis" data-label="Main Pot Allocation">{row.mainPot}</td>
+                    <td className="sd-cell-value" data-label="Side Pot 1 Allocation">{row.sidePot1}</td>
+                    <td data-label="Further Side Pots / Uncalled Return">{row.sidePot2}</td>
+                    <td data-label="Short Stack Limit">{row.ruleNote}</td>
                   </tr>
                 ))}
               </tbody>
@@ -477,27 +429,27 @@ export default function SidePotCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Calculators &amp; Tournament Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools" className="sd-button sd-primary">
               All Poker Calculators
             </Link>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-odds-calculator" className="sd-button">
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/blind-structure-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/blind-structure-calculator" className="sd-button">
               Blind Structure Generator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/spr-calculator" className="sd-button">
               SPR &amp; Geometric Sizing
             </Link>
-            <Link href="/hub/commander/home-games" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/hub/commander/home-games" className="sd-button">
               Host A Home Game
             </Link>
           </div>
@@ -531,8 +483,8 @@ export default function SidePotCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
