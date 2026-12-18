@@ -1779,6 +1779,18 @@
       "installedName": "trivia_tournament_horse_answers_on_their_plan"
     },
     {
+      "path": "supabase/migrations/20261217231732_trivia_pvp_summoned_seat_no_contest.sql",
+      "sha256": "4097ffa026ee8e76a96370482acf2c890e246162ce3e0a7c6ea620ad96f0d42a",
+      "installedVersion": "20261217231732",
+      "installedName": "trivia_pvp_summoned_seat_no_contest"
+    },
+    {
+      "path": "supabase/migrations/20261217232326_trivia_pvp_rating_failure_is_recorded.sql",
+      "sha256": "b59e9678a71fea35b958015e7716d60558f7e34902a27280a8d328a52132d093",
+      "installedVersion": "20261217232326",
+      "installedName": "trivia_pvp_rating_failure_is_recorded"
+    },
+    {
       "path": "supabase/migrations/20261217233635_trivia_solo_runs_settle_on_their_answers.sql",
       "sha256": "77b98ea93f84359ee036c010cb7e83a690579335aebdb1b43107ca6328c84756",
       "installedVersion": "20261217233635",
