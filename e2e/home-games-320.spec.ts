@@ -46,7 +46,7 @@ async function noSidewaysScroll(page: Page, where: string) {
 async function usable(target: Locator, where: string) {
   await expect(target, where).toBeVisible();
   const result = await target.evaluate((el) => {
-    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     const box = el.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     const points = [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5]].map(([x, y]) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y));

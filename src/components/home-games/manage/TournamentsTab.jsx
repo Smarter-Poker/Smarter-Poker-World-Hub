@@ -12,7 +12,7 @@ import TournamentList from '../TournamentList';
 export default function TournamentsTab({ tournaments, currentUserId, setTournamentModal, fetchData }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-white">Tournaments</h2>
           <p className="text-sm text-[#9FB3C8] mt-0.5">
@@ -24,7 +24,7 @@ export default function TournamentsTab({ tournaments, currentUserId, setTourname
         <button
           type="button"
           onClick={() => setTournamentModal({ open: true, mode: 'create', target: null })}
-          className="cmd-btn cmd-btn-primary h-10 px-4 flex items-center gap-2"
+          className="cmd-btn cmd-btn-primary min-h-[44px] px-4 flex items-center gap-2 whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           Add Tournament
