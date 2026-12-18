@@ -336,6 +336,7 @@ jobs:
           __tests__/home-game-offline-queue.test.mjs
           __tests__/home-game-spanish.test.mjs
           __tests__/home-game-host-guide.test.mjs
+          __tests__/home-game-day-is-the-rooms-day.law.test.mjs
           __tests__/home-game-round3-rpc-contract.law.test.mjs
           __tests__/home-game-round3-messages.test.mjs
           __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs

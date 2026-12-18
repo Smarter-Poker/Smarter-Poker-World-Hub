@@ -45,7 +45,7 @@ import CommanderPageShell, { commanderPageLayout } from '../../../../../src/comp
 import CasinoActionDialog from '../../../../../src/components/poker-near-me/CasinoActionDialog';
 import useAccessibleDialog from '../../../../../src/hooks/useAccessibleDialog';
 
-import {getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
+import {gameClock, getLocalDateKey, nextGameDate} from '../../../../../src/lib/home-games/playerSchedule.mjs';
 import {homeGameUrl} from '../../../../../src/lib/home-games/urls';
 
 const GameDesk=tabChunk(()=>import('../../../../../src/components/home-games/GameDesk'));
@@ -1092,13 +1092,13 @@ export default function ManageHomeGamePage() {
                   </div>
                 ) : (
                   cashEvents.map((event) => {
-                  const eventDate = new Date(event.scheduled_date);
+                  const eventDate = gameClock(event);
                   return (
                     <div
                       key={event.id}
                       className="cmd-panel p-4"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <p className="font-semibold text-white">
                             {eventDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}

@@ -22,6 +22,7 @@ import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame
 import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
+import { gameClock, gameIsPast } from '../../../../src/lib/home-games/playerSchedule.mjs';
 import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
@@ -33,8 +34,8 @@ function makeIdemKey() {
 }
 
 function EventCard({ event, onRsvp, userRsvp }) {
-  const eventDate = new Date(event.scheduled_date);
-  const isPast = eventDate < new Date();
+  const eventDate = gameClock(event);
+  const isPast = gameIsPast(event);
   // B2 fix: use server-authoritative rsvp_yes counter (was rsvp_count before audit)
   const occupiedSeats = event.rsvp_seats ?? event.rsvp_yes ?? event.rsvp_count ?? 0;
   const isFull = occupiedSeats >= event.max_players;
@@ -366,7 +367,7 @@ export default function HomeGameDetailPage() {
   // Fetch reviews for past events
   useEffect(() => {
     if (events.length === 0) return;
-    const pastEvents = events.filter(e => new Date(e.scheduled_date) < new Date());
+    const pastEvents = events.filter(e => gameIsPast(e));
     if (pastEvents.length === 0) return;
 
     async function loadReviews() {
@@ -1045,20 +1046,20 @@ export default function HomeGameDetailPage() {
           )}
 
           {/* Leave a Review */}
-          {isMember && events.some(e => new Date(e.scheduled_date) < new Date()) && !userReview && (
+          {isMember && events.some(e => gameIsPast(e)) && !userReview && (
             <div>
               <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
                 <Star className="w-5 h-5 text-[#22D3EE]" />
                 Leave A Review
               </h3>
               <PlayerRating
-                event={events.find(e => new Date(e.scheduled_date) < new Date())}
+                event={events.find(e => gameIsPast(e))}
                 isLoading={reviewSubmitting}
                 existingReview={userReview}
                 onSubmit={async (reviewData) => {
                   setReviewSubmitting(true);
                   try {
-                    const pastEvent = events.find(e => new Date(e.scheduled_date) < new Date());
+                    const pastEvent = events.find(e => gameIsPast(e));
                     if (!pastEvent) return;
                     const token = getAccessToken();
                     const res = await fetch(`/api/commander/home-games/events/${pastEvent.id}/reviews`, {
