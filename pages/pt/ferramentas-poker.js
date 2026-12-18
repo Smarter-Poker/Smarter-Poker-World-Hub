@@ -45,8 +45,8 @@ const CORE_TOOLS = [
     cta: 'Explorar Ranges Preflop',
   },
   {
-    badge: 'Short-Stack Nash',
-    title: 'Tabelas Push/Fold De Equilibrio Nash (5BB A 20BB)',
+    badge: 'Short-Stack Push/Fold',
+    title: 'Tabelas Push/Fold Por Posicao (5BB A 20BB)',
     desc: 'Domine Spots De All-In Ou Fold Em Torneios Com Big Blind Ante No Botao, Small Blind, Cutoff, Hijack E Bolha De ICM.',
     href: `/tools/push-fold-calculator${SRC_TAG}`,
     cta: 'Abrir Calculadora Push/Fold',

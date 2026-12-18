@@ -119,10 +119,10 @@ const ADDITIONAL_NEW_CALCULATORS = [
   },
   {
     slug: 'blind-vs-blind-calculator',
-    title: 'Smarter.Poker Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
+    title: 'Smarter.Poker Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Approximate Chart Calculator',
     url: `${SITE_URL}/tools/blind-vs-blind-calculator`,
-    summary: 'Solves Small Blind versus Big Blind (BvB) limp, open-raise, iso-raise, and limp-3-bet equilibrium frequencies across 20BB to 100BB stack depths.',
-    badgeValue: 'SB Vs BB Limp/Raise GTO Matrix',
+    summary: 'Exact big blind pot odds and minimum defence frequency against a small blind open, plus an approximate rule-of-thumb hand chart for 25BB, 50BB or 100BB.',
+    badgeValue: 'SB Vs BB Pot Odds & MDF',
   },
   {
     slug: 'shot-taking-calculator',

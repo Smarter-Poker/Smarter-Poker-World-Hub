@@ -1127,6 +1127,7 @@ import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
 import './satellite-content-matches-the-module.law.test.mjs';
+import './machine-descriptions-match-the-tool-methods.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
 import './calculator-surfaces-state-their-method.law.test.mjs';

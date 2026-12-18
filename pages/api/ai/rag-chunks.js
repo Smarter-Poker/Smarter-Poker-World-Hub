@@ -25,6 +25,7 @@ import { OEMBED_CALCULATORS } from '../seo/oembed.js';
 import { RESEARCH_REPORTS, researchPath, RESEARCH_BASIS } from '../../../src/content/research/reports.js';
 import { POKER_TRAVEL_CORRIDORS, corridorGuidePath } from '../../../src/content/guides/corridors.js';
 import { POKER_TAX_ILLUSTRATIVE_FIGURES, POKER_TAX_W2G_RULE_LINE } from '../../../src/lib/poker/tools/poker-tax-calculator.mjs';
+import { analyzeFlop, guidelineLine, BOARD_TEXTURE_GUIDELINE_LABEL } from '../../../src/lib/poker/tools/board-texture-analyzer.mjs';
 
 const ADDITIONAL_TEN_CALCULATORS = [
   {
@@ -69,11 +70,12 @@ const ADDITIONAL_TEN_CALCULATORS = [
   },
   {
     id: 'cbet-frequency-calculator',
-    title: 'Flop Continuation-Bet Sizing & Range Advantage Solver',
-    description: 'Maps flop texture classification to solver-approved 33%, 75%, or check-range continuation-bet frequencies.',
+    title: 'Flop Board Texture & Rule-Of-Thumb C-Bet Guideline',
+    description: 'Classifies a flop by suit texture, pairing and exact draw density, and gives an approximate rule-of-thumb C-bet guideline by board class (not solver output).',
     landerUrl: 'https://smarter.poker/tools/board-texture-analyzer',
     formula: 'Polarized_Bluff_Share = Bet / (Pot + 2 * Bet)',
-    claim: 'On dry A-high disconnected flops (A-7-2 rainbow), IP preflop raisers C-bet 85%+ at 33% pot sizing.',
+    // Read from the board texture analyzer, which labels its c-bet mix a rule of thumb.
+    claim: `On A-7-2 Rainbow The Analyzer's ${BOARD_TEXTURE_GUIDELINE_LABEL} Is: ${guidelineLine(analyzeFlop('As7d2c'))}.`,
   },
   {
     id: 'cold-call-3bet-calculator',

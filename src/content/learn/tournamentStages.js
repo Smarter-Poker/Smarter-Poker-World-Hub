@@ -85,7 +85,7 @@ export const TOURNAMENT_STAGES = [
       'If Entering Or Playing At 20BB To 30BB As Late Registration Closes -> Then Replace Passive Preflop Flat-Calls With 3-Bet All-In Resteals Or Folds -> Because A 25BB Shove Over A 2.2x Open Captures 4.7BB Dead Money (+18.8% Stack Increase) Uncontested.',
     recommendedCalculators: [
       { name: 'Late-Registration ICM Equity Calculator', href: '/tools/late-reg-calculator' },
-      { name: 'Push/Fold Nash Equilibrium Chart', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart By Seat', href: '/tools/push-fold-calculator' },
       { name: '3-Bet & Resteal EV Calculator', href: '/tools/3bet-calculator' },
     ],
     faqs: [
@@ -166,7 +166,7 @@ export const TOURNAMENT_STAGES = [
     recommendedCalculators: [
       { name: 'Malmuth-Harville ICM Calculator', href: '/tools/icm-calculator' },
       { name: 'Satellite & Bubble Survival Calculator', href: '/tools/satellite-calculator' },
-      { name: 'Push/Fold Nash Equilibrium Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart Calculator', href: '/tools/push-fold-calculator' },
     ],
     faqs: [
       {
@@ -205,7 +205,7 @@ export const TOURNAMENT_STAGES = [
       'If The Money Bubble Just Burst And A 7BB Short Stack Open-Shoves Into Your Big Blind -> Then Call At Near-Chip-EV Pot Odds (35% To 38% Equity Required) -> Because Flat Early Pay Jumps Carry Less Than A 3% ICM Risk Premium.',
     recommendedCalculators: [
       { name: 'Tournament Payout Structure Calculator', href: '/tools/payout-calculator' },
-      { name: 'Push/Fold Nash Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Push/Fold Chart Calculator', href: '/tools/push-fold-calculator' },
       { name: 'Pot Odds & Breakeven Calculator', href: '/tools/pot-odds-calculator' },
     ],
     faqs: [
@@ -324,7 +324,7 @@ export const TOURNAMENT_STAGES = [
     ifThenBecause:
       'If The Tournament Reaches Heads-Up (2 Players Remaining) -> Then Revert Immediately To 1.00 Bubble Factor Chip-EV Thresholds And Open 80%+ Of Buttons -> Because 2nd Place Money Is Locked And You Are Playing A Pure Linear Match For The Top Differential.',
     recommendedCalculators: [
-      { name: 'Heads-Up Push/Fold Nash Calculator', href: '/tools/push-fold-calculator' },
+      { name: 'Heads-Up Push/Fold Nash Calculator', href: '/tools/heads-up-push-fold-calculator' },
       { name: 'Multi-Way & Heads-Up Odds Calculator', href: '/tools/poker-odds-calculator' },
       { name: 'Final Table Deal & Trophy Chop Tool', href: '/tools/chop-calculator' },
     ],

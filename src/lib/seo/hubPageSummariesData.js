@@ -1183,7 +1183,7 @@ export const HUB_PAGE_SUMMARIES = {
     links: [
       { name: 'Late-Reg ICM Calculator', href: '/tools/late-reg-calculator', text: 'Measure Instant Dollar Equity Gained By Entering At 15BB To 30BB.' },
       { name: 'Final Table ICM Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
-      { name: 'Push-Fold Nash Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
+      { name: 'Push-Fold Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
     ],
   },
   'learn-leaks': {
