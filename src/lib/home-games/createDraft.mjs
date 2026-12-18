@@ -23,11 +23,39 @@ export function setupFields(form) {
     })):[],
   };
 }
+// The six-step host setup wizard (2026-12-17). RESULT_STEP is the screen
+// after a creation attempt, confirmed or not.
+export const WIZARD_STEPS=Object.freeze(['Name','Describe','Schedule','Privacy','Invite','Ready']);
+export const RESULT_STEP=WIZARD_STEPS.length+1;
+
+// The server draft (hg_setup_draft_save) additionally keeps the description
+// and the caller's OWN uploaded logo and cover, so a host can finish on
+// another device. The server strips addresses and foreign media again.
+export function serverDraftFields(form,owner) {
+  const fields=setupFields(form);
+  if (typeof form?.description==='string') fields.description=form.description.slice(0,2000);
+  for (const key of ['profile_photo_url','cover_photo_url']) {
+    const url=form?.[key];
+    if (owner && typeof url==='string' && /^https:\/\/[A-Za-z0-9.-]+\/storage\/v1\/object\/public\//.test(url)
+      && url.includes('/social-pages/'+owner+'/')) fields[key]=url;
+  }
+  return fields;
+}
+
+/** Use the server draft when it is newer than the local one (or the only one). Never a pending local creation. */
+export function chooseDraft(local,server,owner=null) {
+  if (local?.pending) return {source:'local',draft:local};
+  const serverAt=Date.parse(server?.saved_at);
+  const usable=server && WIZARD_STEPS.some((_,i)=>i+1===server.step) && server.fields && Number.isFinite(serverAt);
+  if (usable && (!local || serverAt>local.savedAt)) return {source:'server',draft:{step:server.step,fields:serverDraftFields(server.fields,owner),savedAt:serverAt,pending:false}};
+  return local?{source:'local',draft:local}:null;
+}
+
 export const draftKey=owner=>owner?'home-game-setup:v1:'+owner:null;
 export function readSetup(owner,raw) {
   try {
     const draft=JSON.parse(raw);
-    if (!owner || draft?.owner!==owner || ![1,2,3].includes(draft.step)
+    if (!owner || draft?.owner!==owner || !WIZARD_STEPS.some((_,i)=>i+1===draft.step)
       || typeof draft.operation!=='string' || !/^[a-z0-9_-]{12,80}$/i.test(draft.operation)
       || typeof draft.pending!=='boolean' || !Number.isFinite(draft.savedAt)) return null;
     return {...draft,fields:setupFields(draft.fields)};

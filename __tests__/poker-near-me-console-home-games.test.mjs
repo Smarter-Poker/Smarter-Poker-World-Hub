@@ -702,6 +702,7 @@ test('GPS discovery behavior pages and returns more than 500 in-radius groups', 
       if (specifier.endsWith('/apiErrorHandler')) return { reportApiError: () => undefined };
       if (specifier.endsWith('/geoDirectoryServer.mjs')) return nodeRequire('../src/lib/home-games/geoDirectoryServer.mjs');
       if (specifier.endsWith('/publicScheduleServer.mjs')) return nodeRequire('../src/lib/home-games/publicScheduleServer.mjs');
+      if (specifier.endsWith('/listingOptions.mjs')) return nodeRequire('../src/lib/home-games/listingOptions.mjs');
       throw new Error(`Unexpected import in discover handler: ${specifier}`);
     },
     console,
@@ -930,7 +931,8 @@ test('the host dashboard checks membership status as well as role', () => {
 
 test('mutating home-game calls still carry an idempotency key', () => {
   const src = read('src/components/home-games/HomeGamesSeatReservation.jsx');
-  assert.ok(src.includes("'X-Idempotency-Key': makeIdemKey()"), 'a retried claim must not double-seat');
+  // A retry of one action reuses that action's key (src/lib/home-games/seatClaim.mjs).
+  assert.ok(src.includes("'X-Idempotency-Key': idempotencyKey || makeIdemKey()"), 'a retried claim must not double-seat');
 });
 
 test('the geography directory degrades to 503, never to a 500 or a lie', () => {

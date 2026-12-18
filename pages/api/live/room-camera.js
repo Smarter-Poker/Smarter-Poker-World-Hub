@@ -36,9 +36,11 @@ async function venueMember(db, venue, id) {
   return eligibleVenueMember(data);
 }
 
-async function allowedViewers(db, scope, secret, name, ownerId) {
+async function allowedViewers(db, scope, secret, name, publisherId, groupOwnerId) {
   if (!restricted(scope, name)) return undefined;
-  const viewers = new Set([viewerIdentity(secret, name, ownerId)]);
+  const viewers = new Set([viewerIdentity(secret, name, publisherId)]);
+  // A co-host may publish now; the group owner always watches their own room.
+  if (groupOwnerId) viewers.add(viewerIdentity(secret, name, groupOwnerId));
   const add = id => { if (id) viewers.add(viewerIdentity(secret, name, id)); };
   const size = 500;
   async function collect(query, include) {
@@ -134,7 +136,7 @@ export default async function handler(req, res) {
       }
       if (scope.kind === 'venue' && restricted(scope, session) && !access.host && !await venueMember(db, scope.id, user.id))
         return res.status(403).json({ error: 'Active venue membership required.' });
-      const allowed = publisher ? await allowedViewers(db, scope, secret, session, user.id) : undefined;
+      const allowed = publisher ? await allowedViewers(db, scope, secret, session, user.id, access.ownerId) : undefined;
       return res.json({ host: access.host, allowed, binding });
     }
     const { AccessToken, RoomServiceClient, TrackSource } = await import('livekit-server-sdk');
@@ -176,7 +178,7 @@ export default async function handler(req, res) {
       ttl: publish ? 25 : 60,
     });
     token.addGrant({ ...roomGrant(name, publish), ...(publish ? { canPublishSources: [TrackSource.CAMERA] } : {}) });
-    const allowed = publish ? await allowedViewers(db, scope, secret, name, user.id) : undefined;
+    const allowed = publish ? await allowedViewers(db, scope, secret, name, user.id, access.ownerId) : undefined;
     const games = publish && scope.kind === 'group' ? await liveGames(db, scope) : [];
     const binding = permission(secret, name, publish, user.id, games.length ? games : undefined);
     // The provider cannot see a publisher until it connects. Sign first so

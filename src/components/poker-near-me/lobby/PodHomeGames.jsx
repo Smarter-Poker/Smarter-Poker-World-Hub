@@ -176,6 +176,9 @@ export default function PodHomeGames({
   const [nextOffset, setNextOffset] = useState(null);
   const [discoverTotal, setDiscoverTotal] = useState(null);
   const requestRef = useRef(null);
+  // The query of the current search; the directory re-asks discover with the
+  // amenity and style choices added (see serverListingIds in NightDirectory).
+  const [discoverQuery, setDiscoverQuery] = useState(null);
   useEffect(() => () => { requestRef.current = null; }, []);
 
   // Only the canonical home-game feed populates this list. We no longer
@@ -234,6 +237,7 @@ export default function PodHomeGames({
 
   const handleClearSearch = useCallback(() => {
     requestRef.current = null;
+    setDiscoverQuery(null);
     setDiscovering(false);
     setDiscoverError('');
     setNextOffset(null);
@@ -271,6 +275,7 @@ export default function PodHomeGames({
     }
     const request = { params: params.toString(), rows: [], offsets: new Set(), next: null, busy: false };
     requestRef.current = request;
+    setDiscoverQuery(request.params);
     setPodHomeGames([]);
     setNextOffset(null);
     setDiscoverTotal(null);
@@ -301,7 +306,7 @@ export default function PodHomeGames({
     }
   }, [handleVenueNavigate]);
 
-  const { controls, matches, loading, failed, reset } = useNightDirectory(podHomeGames, userId);
+  const { controls, matches, loading, failed, reset } = useNightDirectory(podHomeGames, userId, undefined, discoverQuery);
   useEffect(() => { if (!hgHasSearched) reset(); }, [hgHasSearched]);
   const byLocation = !hgSearch.trim() && hgState === 'all' && userLocation?.lat != null && userLocation?.lng != null;
   return (

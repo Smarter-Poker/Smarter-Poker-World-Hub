@@ -4,6 +4,7 @@ import { elapsed } from './pvpProgress.mjs';
 import QuestionShow, { useQuestionRace } from '../QuestionShow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { PVP_VERIFY_PHONE_LABEL, PVP_VERIFY_PHONE_PATH } from '../../../lib/trivia/pvpEntryPointModel.mjs';
 import { useRouter } from 'next/router';
 import { getFreshAccessToken } from '../../../lib/authUtils';
 import { supabase } from '../../../lib/supabase';
@@ -2417,6 +2418,11 @@ export default function PvpCompetitiveExperience({
                                 : activeChallenge?.challengeCode
                                     ? `Friend Duel ${activeChallenge.challengeCode} (${formatDiamonds(activeChallenge.stakeAmount)} Diamonds). Review The Server Quote Below And Join When Ready.`
                                     : `Friend Challenge Link Detected (${queryChallengeCode}). Accept Below Or Review The Server Quote To Join.`}
+                        </p>
+                    ) : null}
+                    {quote?.firstMatchFree?.reason === 'phone_required' ? (
+                        <p className="trivia-pvp-notice" data-tone="info" data-pvp-verify-phone="true">
+                            <Link href={PVP_VERIFY_PHONE_PATH} prefetch={false} className="tc-ink--green">{PVP_VERIFY_PHONE_LABEL}</Link>
                         </p>
                     ) : null}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
