@@ -67,9 +67,10 @@ test('feature switches pause Fill My Game sends and the sweep removes only expir
     assert.equal(query(`SELECT count(*) FROM public.hg_feature_switches WHERE enabled`), '4');
     assert.equal(query(`SELECT smarter_private.hg_feature_on('no_such_switch')`), 't');
 
-    // Browsers may read the switches but never change them or call the setter.
-    assert.equal(query(`SET ROLE anon; SELECT count(*) FILTER (WHERE enabled) FROM public.hg_feature_switches`), '4');
-    assert.match(fails(`SET ROLE anon; SELECT reason, updated_by FROM public.hg_feature_switches`) || '', /permission denied/, 'who paused a feature and why stay with staff');
+    // Signed-in browsers may read the switches but never change them or call the setter.
+    assert.equal(query(`SET ROLE authenticated; SELECT count(*) FILTER (WHERE enabled) FROM public.hg_feature_switches`), '4');
+    assert.match(fails(`SET ROLE authenticated; SELECT reason, updated_by FROM public.hg_feature_switches`) || '', /permission denied/, 'who paused a feature and why stay with staff');
+    assert.match(fails(`SET ROLE anon; SELECT key FROM public.hg_feature_switches`) || '', /permission denied/, 'nothing is granted to anon');
     assert.match(fails(`SET ROLE authenticated; UPDATE public.hg_feature_switches SET enabled=false`) || '', /permission denied/);
     assert.match(fails(`SET ROLE authenticated; SELECT public.hg_set_feature_switch('fill_my_game',false,'x',gen_random_uuid())`) || '', /permission denied/);
     assert.match(fails(`SET ROLE authenticated; SELECT smarter_private.hg_feature_on('fill_my_game')`) || '', /permission denied/);
