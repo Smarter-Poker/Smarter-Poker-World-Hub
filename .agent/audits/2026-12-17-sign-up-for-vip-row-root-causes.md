@@ -96,3 +96,14 @@ request id (same plan, different entry), which Stripe rejects. The entry goes to
   (`src/components/store/StoreCards.js`). Club Arena imports a byte-identical copy.
 - Guard: the row law refuses gold/amber colours, an SVG or icon-set crown, and requires the crest path; the Club
   Arena law pins the crest's sha256.
+
+## 11. The Training drawer reference went red on main for every pull request
+
+- What: from #4257 (the first Sign Up For VIP row, 2026-12-17 22:40 UTC) the "Chromium and WebKit footer contract"
+  job failed on main and every PR: `e2e/022-world-menu-visual.spec.ts` Training drawer, ~28-29k pixels (0.16 > 0.15).
+- How: the row joined every World drawer; its words and presence depend on the account and a server answer that
+  lands after the drawer opens, so the fixed pixel references (made without it) could not hold it. The other
+  drawers stayed under the 15% tolerance by luck. The job kept no images, so the failure could not even be inspected.
+- Fix: the drawer screenshot hides `[data-menu-top="vip-signup"]` (the row has its own laws and the nightly live
+  check); the job now uploads a failed drawer snapshot's actual/expected/diff images (`world-menu-visual-diffs`).
+- Guard: the row law requires the spec's exclusion style.
