@@ -47,6 +47,7 @@ test('Cron health telemetry cannot outlive the dispatcher response budget', () =
     cronHealth.match(/const TELEMETRY_TIMEOUT_MS = (\d+);/)?.[1] ?? Number.NaN
   );
   assert.ok(Number.isFinite(telemetryTimeout), 'telemetry timeout must remain explicit');
-  assert.ok(telemetryTimeout <= 10000, 'telemetry may delay a cron response by at most 10 seconds');
+  const alertTimeout = Number(cronHealth.match(/const FAILURE_ALERT_TIMEOUT_MS = (\d+);/)?.[1] ?? Number.NaN);
+  assert.ok(telemetryTimeout + alertTimeout <= 10000, 'telemetry may delay a cron response by at most 10 seconds');
   assert.match(cronHealth, /\.abortSignal\(AbortSignal\.timeout\(TELEMETRY_TIMEOUT_MS\)\)/);
 });

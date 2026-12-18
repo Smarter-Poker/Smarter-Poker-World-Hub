@@ -1987,6 +1987,12 @@
       "sha256": "1450f7f806770955b4c6b9c27fc459c4b8fd640c64ebe1864adc83c5f5fe01d7",
       "installedVersion": "20261218160446",
       "installedName": "trivia_tournament_tick_always_commits"
+    },
+    {
+      "path": "supabase/migrations/20261218164159_trivia_economy_audit_proves_uniqueness_by_index.sql",
+      "sha256": "a0f6d831333e4aa30f63ed51048bb7a89a6fd73b18da92c8dfa95fe05eb8af53",
+      "installedVersion": "20261218164159",
+      "installedName": "trivia_economy_audit_proves_uniqueness_by_index"
     }
   ]
 }

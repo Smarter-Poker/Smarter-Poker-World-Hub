@@ -9,6 +9,10 @@
  * chat, and returns pending delivery bookkeeping. Tournament failures remain
  * in that durable chat route and never duplicate delivery to email or SMS.
  * Other critical page types retain their existing delivery policy.
+ *
+ * Before the scan it checks that Hetzner's every-minute jobs are still running
+ * (src/lib/ops/hetznerSilence.mjs). This route runs on Vercel, so it can still
+ * page when all of Hetzner is down.
  * ═══════════════════════════════════════════════════════════════════════════
  */
 import { createClient } from '@supabase/supabase-js';
@@ -16,6 +20,7 @@ import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { adminRecipients, sendEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { esc } from '../../../src/lib/dailyDigest/render.mjs';
+import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -52,6 +57,11 @@ async function handler(req, res) {
     const sb = admin();
     if (!sb) return res.status(500).json({ error: 'Supabase service role not configured' });
 
+    // A failed silence check never holds back the other pages; it is reported
+    // below as a failed run, which withCronHealth alerts on.
+    let hetzner;
+    try { hetzner = await watchHetznerSilence(sb); } catch (err) { hetzner = { error: err?.message || String(err) }; }
+
     const { data, error } = await sb.rpc('fn_sp_critical_scan');
     if (error) return res.status(500).json({ ok: false, error: `scan: ${error.message}` });
 
@@ -80,7 +90,7 @@ async function handler(req, res) {
         await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: emailed, p_sms: texted, p_error: errors.length ? errors.join(' | ') : null });
         results.push({ id: p.id, rule: p.rule, emailed, texted, errors });
     }
-    return res.status(200).json({ ok: true, new: data?.new ?? 0, sent: results });
+    return res.status(hetzner.error ? 500 : 200).json({ ok: !hetzner.error, new: data?.new ?? 0, sent: results, hetzner });
 }
 
 export default withCronHealth('critical-pager', handler);
