@@ -1143,6 +1143,7 @@ import './tax-figures-have-one-source.law.test.mjs';
 import './matchup-prose-numbers-are-computed.law.test.mjs';
 import './tool-pages-state-their-method.law.test.mjs';
 import './tool-pages-smarterdesign-shell.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R3.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';
