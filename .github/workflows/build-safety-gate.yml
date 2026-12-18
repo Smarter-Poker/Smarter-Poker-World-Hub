@@ -332,6 +332,7 @@ jobs:
           __tests__/home-game-verified-host.test.mjs
           __tests__/home-game-reputation.test.mjs
           __tests__/home-game-host-tools.test.mjs
+          __tests__/home-game-staff-review.test.mjs
           __tests__/home-game-address-views.test.mjs
           __tests__/home-game-offline-queue.test.mjs
           __tests__/home-game-spanish.test.mjs

@@ -8,7 +8,7 @@ named here is real and shipped unless it says **Pending**.
 
 | Place | What it shows |
 | --- | --- |
-| `/hub/admin/home-game-operations` | Staff only. Totals, the player journey, open support reports, delivery figures, and (once World Hub #4280 is live) the Feature Switches section. |
+| `/hub/admin/home-game-operations` | Staff only. Totals, the player journey, open support reports, delivery figures, Safety And Age Review, and the Feature Switches section. |
 | Production Alerts (`operational_alert_events`, source `home-games-ops`) | The four database checks below. Raised and resolved by `hg_ops_watch` every five minutes; routed to the internal alert inbox by the existing dispatcher, never to the owner. |
 | GitHub issues labelled `home-games-live` (World Hub) | The signed-in live check failed, or has not passed in 30 hours. |
 | GitHub issues labelled `home-games-live-check` (Commander) | A Commander release could not start the live check. |
@@ -34,6 +34,8 @@ and a missing switch reads as on.
 | `fill_my_game` | Fill My Game sends wrong or repeated invitations. | Hosts can preview but not send; a send answers FEATURE_PAUSED ("This Feature Is Paused For A Moment..."). |
 | `open_seats_nearby` | The nearby open seats list shows wrong, private or stale games. | The list is hidden. |
 | `stream_the_room` | Room cameras misbehave (wrong room, privacy, cost). | No new pairing or publishing; a stream already running can still be stopped. |
+| `new_groups` | New groups are being created for spam or abuse. | Create Group answers that New Groups is paused. Existing groups and games carry on. |
+| `joins` | Join requests are being abused, or a safety problem means growth must stop. | Join answers that Join Requests is paused. Members, seats and scheduled games carry on. |
 | `alert_email_fallback` | Urgent alert emails go wrong (wrong text, repeats, bounces). | Urgent alerts stay in the app and on push; nothing is queued, and on resume only alerts from the last two hours are considered. |
 
 After pausing: open an engineering task with the reason, tell affected hosts if
@@ -58,17 +60,18 @@ deployment and daily at 19:23 UTC.
 - Never sign in as the fixtures by hand, never give them a password, and never
   add them to a real group.
 
-## Safety Alerts And Age Flags (**Pending**, database lane, round three)
+## Safety Reports And Age Flags (`home-games-safety`)
 
-When the database lane ships the safety report and the host's "this person
-looked underage" flag:
-- A safety report goes to staff at once, not to the normal report queue. Read
-  it, contact the reporter, and if anyone may be in danger tell them to call
-  911; staff do not handle emergencies.
-- An age flag holds the account back from joining other groups
-  (AGE_REVIEW_PENDING) until staff review it. Review the profile and the
-  host's note; clear or keep the hold, and record why.
-This section is completed with exact page paths when those screens ship.
+Both wait on `/hub/admin/home-game-operations`, in **Safety And Age Review** at
+the top. They are the only named items on that page. If the section says it is
+unavailable, refresh; never read that as "nothing is waiting".
+
+| Item | Alert | What to do |
+| --- | --- | --- |
+| A player pressed Report A Problem on game night. | `HomeGameSafetyAlert` (critical) | Read it now; emergencies are listed first. Contact the player through their profile. If anyone may be in danger tell them to call 911: staff do not handle emergencies. If the host is the problem, pause the group from its listing report. **Mark Handled** only after following up; it closes the alert. |
+| A host flagged a possible underage player. | `HomeGameAgeFlag` (warning) | The account cannot join any new Home Game until you answer (AGE_REVIEW_PENDING), so answer the same day. Open the profile and read the host's note. **Clear Player** lifts the hold at once. **Confirm Underage** refuses the account in every Home Game (UNDERAGE_ACCOUNT). Both record your account and the time. Never tell the player which host flagged them. |
+
+Nothing here expires or clears itself.
 
 ## Refusals Players See
 

@@ -68,6 +68,14 @@ export function problems(sql) {
       out.push(`table grant to anon/PUBLIC: ${c.trim()}`);
     if (/\bUSING\s*\(\s*true\s*\)/i.test(c) && !/--\s*public-ok:\s*\S/.test(line)) out.push(`USING (true) needs a -- public-ok: note: ${c.trim()}`);
   }
+  // 2026-12-18: plpgsql_check judges a trigger function against the first table
+  // it is attached to. One body that picks a column by TG_TABLE_NAME and reads
+  // NEW.<column> directly names columns the other tables lack (42703), so the
+  // onboarding fix missed its first window. Read the row as to_jsonb(NEW) ->> key.
+  for (const m of body.matchAll(/\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+((?:public|smarter_private)\.[a-z0-9_]+)\s*\([^)]*\)\s*RETURNS\s+trigger\b[\s\S]*?(\$\w*\$)([\s\S]*?)\2/gi)) {
+    const picked = new Set([...m[3].matchAll(/\bTG_TABLE_NAME\s*=\s*'[a-z0-9_]+'\s+THEN\b[^;]*\bNEW\.([a-z0-9_]+)/gi)].map(x => x[1]));
+    if (picked.size > 1) out.push(`${m[1]}: one trigger body for several tables reads NEW.${[...picked].join(', NEW.')}; use to_jsonb(NEW) ->> key`);
+  }
   for (const t of created) if (!new RegExp(`ALTER\\s+TABLE\\s+(?:public\\.)?${esc(t)}\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY`, 'i').test(body) && !/^(temp|smarter_private)/.test(t)) out.push(`${t}: enable RLS in the same file`);
   return out;
 }
@@ -94,6 +102,9 @@ test('the checker refuses each shape Club Arena refused on 2026-12-17 and 18', (
   assert.deepEqual(problems(good.replace('COMMIT;', 'GRANT SELECT (key) ON TABLE public.t TO authenticated;\nGRANT EXECUTE ON FUNCTION public.f() TO anon;\nCOMMIT;')), []);
   assert.ok(problems(good.replace('COMMIT;', 'CREATE POLICY p ON public.t FOR SELECT USING (true);\nCOMMIT;')).some(p => p.startsWith('USING (true)')));
   assert.ok(problems(good.replace('COMMIT;', 'CREATE TABLE public.t(x int);\nCOMMIT;')).some(p => p.includes('enable RLS')));
+  const shared = (read) => good.replace('COMMIT;', () => `CREATE OR REPLACE FUNCTION public.g()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $f$\nBEGIN\n${read}\n RETURN NEW;\nEND $f$;\nREVOKE ALL ON FUNCTION public.g() FROM PUBLIC;\nCOMMIT;`);
+  assert.ok(problems(shared("IF TG_TABLE_NAME = 'a' THEN v := NEW.owner_id; ELSIF TG_TABLE_NAME = 'b' THEN v := NEW.host_id; END IF;")).some(p => p.includes('to_jsonb(NEW)')));
+  assert.deepEqual(problems(shared("v := (to_jsonb(NEW) ->> (CASE TG_TABLE_NAME WHEN 'a' THEN 'owner_id' WHEN 'b' THEN 'host_id' END))::uuid;")), []);
 });
 
 test('every Home Games migration from round two on meets the applier laws', () => {

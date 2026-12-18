@@ -27,7 +27,7 @@ export function FlagUnderage({ groupId, userId, name, db = supabase }) {
       try { await flagUnderage(db, { group: groupId, user: userId, note }); setState('sent'); }
       catch (error) { setState(fail(error, 'The Flag Was Not Sent. Try Again.')); }
     }}>
-      <p>Our Team Reviews {name || 'This Player'}. Until Then They Cannot Join Other Home Games. They Are Not Told Who Flagged Them.</p>
+      <p>{name || 'This Player'} Will Be Reviewed By Our Team. Until Then They Cannot Join Other Home Games. They Are Not Told Who Flagged Them.</p>
       <label style={{ display: 'grid', gap: 6 }}>What Did You Notice? <textarea style={{ ...field, minHeight: 88 }} maxLength={UNDERAGE_NOTE_LIMIT} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <button type="submit" style={warn} disabled={state === 'sending'}>{state === 'sending' ? 'Sending' : 'Send For Age Review'}</button>
       {state && !['sending'].includes(state) && <p role="alert">{state}</p>}

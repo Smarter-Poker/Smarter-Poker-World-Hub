@@ -57,7 +57,7 @@ export function attendeesToRate(listing, hostId) {
   for (const table of listing?.tables || []) {
     for (const r of table?.reservations || []) {
       const id = r?.user_id;
-      if (!id || id === hostId || r.is_guest || ['released', 'cancelled', 'no_show_released'].includes(r.status)) continue;
+      if (!id || id === hostId || r.is_guest || ['released', 'cancelled', 'no_show', 'no_show_released'].includes(r.status)) continue;
       if (!seen.has(id)) seen.set(id, { userId: id, name: r.display_name || r.player_name || r.name || 'Player' });
     }
   }
