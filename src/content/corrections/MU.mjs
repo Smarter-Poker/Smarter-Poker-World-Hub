@@ -35,4 +35,15 @@ export default [
       'Those Points Are Kept In Words (Half To Two-Thirds Of The Pot, Every Time, Deep Implied Odds) Without A Typed Figure, Because A Number That Cannot Be Computed Is Not Printed.',
     guard,
   },
+  {
+    id: 'mu-mcp-matchup-lookup-fallback-computed',
+    date: '2026-12-17',
+    title: 'The AI Matchup Lookup No Longer Carries Typed Flop Notes Or Broken Links',
+    affected: ['/tools/poker-odds-calculator', '/learn/matchups'],
+    whatWasWrong:
+      'For Ten Matchups Missing From The Learn Registry, The MCP Matchup Lookup Answered From A Table Of Typed Flop Shifts And Stack-Off Notes. Most Figures Were Wrong (KK Vs AKs Said An Ace Flop Makes AKs 89.4%; It Is 95.8% On Ad 9c 4h), 55 Vs JTs Named The Wrong Favourite And Was Labelled A True 50/50 Coinflip, And Every Answer Linked To A /learn/matchups Page That Does Not Exist For Those Ten.',
+    whatItSaysNow:
+      'The Table Holds No Typed Prose: Its Equities Are Exact Suit-Averaged Counts, Its Flop Notes Come From The Tools Registry Where That Matchup Exists, And Each Answer Links To The Page That Carries It. 55 Vs JTs Reads 47.7% Vs 52.3% Equity, JTs Ahead.',
+    guard: '__tests__/calculator-surfaces-state-their-method.law.test.mjs',
+  },
 ];

@@ -249,3 +249,35 @@ test('the TX2 correction record names real pages and this guard', async () => {
   const { RESEARCH_REPORTS } = await import('../src/content/research/reports.js');
   assert.ok(RESEARCH_REPORTS.some((r) => r.slug === 'us-poker-player-tax-w2g-reporting-and-session-accounting-benchmark'));
 });
+
+test('no page says 24% is withheld from every poker tournament win', async () => {
+  // IRS Instructions for Forms W-2G and 5754 (Rev. January 2026): when the payer
+  // files Form W-2G for a poker tournament winner, regular gambling withholding
+  // does not apply; 24% backup withholding applies only without a taxpayer ID.
+  // 13 travel-corridor labels said "24% Federal W-2G On Net Tournament Wins".
+  const { POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT } = await import('../src/lib/poker/tools/poker-tax-calculator.mjs');
+  assert.match(POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT, /Backup Withholding Only If No Taxpayer ID/);
+  const { readdirSync, statSync } = await import('node:fs');
+  const files = [];
+  const walk = (rel) => {
+    for (const name of readdirSync(path.join(ROOT, rel))) {
+      const child = `${rel}/${name}`;
+      if (statSync(path.join(ROOT, child)).isDirectory()) walk(child);
+      else if (/\.(js|jsx|mjs)$/.test(name)) files.push(child);
+    }
+  };
+  walk('pages');
+  walk('src');
+  files.push('public/llms.txt', 'public/llms-full.txt');
+  assert.ok(files.length > 3000, `scan read only ${files.length} files`);
+  const bad = [];
+  // Corrections records quote the retired wording on purpose; they are history, not a claim.
+  for (const rel of files.filter((f) => !f.startsWith('src/content/corrections'))) {
+    for (const line of readFileSync(path.join(ROOT, rel), 'utf8').split('\n')) {
+      if (/24% (Federal )?(W-2G|Withholding)|Withhold(s|ing)? 24%/i.test(line) && !/backup|no (ssn|tin|taxpayer)|without a/i.test(line)) {
+        bad.push(`${rel}: ${line.trim().slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});

@@ -135,33 +135,29 @@ test('MCP tax description is built from the tax module, not typed', () => {
   assert.doesNotMatch(block, /5,000 dollars is a working figure/);
 });
 
-test('no page says 24% is withheld from every poker tournament win', async () => {
-  // IRS Instructions for Forms W-2G and 5754 (Rev. January 2026): when the payer
-  // files Form W-2G for a poker tournament winner, regular gambling withholding
-  // does not apply; 24% backup withholding applies only without a taxpayer ID.
-  // 13 travel-corridor labels said "24% Federal W-2G On Net Tournament Wins".
-  const { POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT } = await import('../src/lib/poker/tools/poker-tax-calculator.mjs');
-  assert.match(POKER_TAX_TOURNAMENT_WITHHOLDING_SHORT, /Backup Withholding Only If No Taxpayer ID/);
-  const { readdirSync, statSync } = await import('node:fs');
-  const files = [];
-  const walk = (rel) => {
-    for (const name of readdirSync(path.join(root, rel))) {
-      const child = `${rel}/${name}`;
-      if (statSync(path.join(root, child)).isDirectory()) walk(child);
-      else if (/\.(js|jsx|mjs)$/.test(name)) files.push(child);
-    }
-  };
-  walk('pages');
-  walk('src');
-  files.push('public/llms.txt', 'public/llms-full.txt');
-  assert.ok(files.length > 3000, `scan read only ${files.length} files`);
-  const bad = [];
-  for (const rel of files) {
-    for (const line of read(rel).split('\n')) {
-      if (/24% (Federal )?(W-2G|Withholding)|Withhold(s|ing)? 24%/i.test(line) && !/backup|no (ssn|tin|taxpayer)|without a/i.test(line)) {
-        bad.push(`${rel}: ${line.trim().slice(0, 120)}`);
-      }
-    }
+test('MCP matchup lookup: fallback prose is computed and every link resolves', async () => {
+  // The fallback table carried typed flop shifts and stack-off notes; an audit
+  // found most wrong and 55 vs JTs with the favourite backwards. They are now
+  // taken from the tools registry's enumerated notes, and links go to the page
+  // that actually carries the matchup instead of a 404 under /learn/matchups.
+  const { CANONICAL_HAND_MATCHUPS_FALLBACK, matchupPagePath } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { getHandMatchupBySlug } = await import('../src/content/learn/matchups.js');
+  const { getToolHandMatchup } = await import('../src/content/tools/handMatchups.js');
+  assert.ok(CANONICAL_HAND_MATCHUPS_FALLBACK.length >= 20);
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  const table = src.slice(src.indexOf('export const CANONICAL_HAND_MATCHUPS_FALLBACK'), src.indexOf(']));', src.indexOf('export const CANONICAL_HAND_MATCHUPS_FALLBACK')));
+  assert.doesNotMatch(table, /flopShifts:|stackOffNotes:|\d+(\.\d+)?%/);
+  for (const m of CANONICAL_HAND_MATCHUPS_FALLBACK) {
+    const p = matchupPagePath(m.slug);
+    const slug = p.split('/').pop();
+    const ok = (p.startsWith('/learn/matchups/') && getHandMatchupBySlug(slug))
+      || (p.startsWith('/tools/odds/') && getToolHandMatchup(slug))
+      || p === '/tools/poker-odds-calculator';
+    assert.ok(ok, `${m.slug} links to ${p}, which does not exist`);
+    const r = JSON.parse((await executeMcpTool('lookup_hand_matchup', { slug: m.slug })).content[0].text);
+    assert.equal(r.citation_url, `https://smarter.poker${matchupPagePath(r.slug)}`);
   }
-  assert.deepEqual(bad, []);
+  const fives = JSON.parse((await executeMcpTool('lookup_hand_matchup', { slug: '55-vs-jts' })).content[0].text);
+  assert.ok(fives.handB_equity_percent > fives.handA_equity_percent, 'JTs is the favourite over 55');
+  assert.doesNotMatch(fives.category, /50\/50/);
 });

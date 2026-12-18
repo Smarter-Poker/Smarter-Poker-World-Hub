@@ -40,6 +40,6 @@ export default [
       'Thirteen Travel Corridor Labels Said 24% Federal W-2G On Net Tournament Wins, Which Reads As Regular Withholding On Every Reportable Poker Tournament Win.',
     whatItSaysNow:
       'Per The IRS Instructions For Forms W-2G And 5754 (Revised January 2026), Regular Gambling Withholding Does Not Apply When The Payer Files Form W-2G For A Poker Tournament Winner; 24% Backup Withholding Applies Only If The Winner Gives No Taxpayer ID. Every Label Now Takes That Wording From The Tax Module.',
-    guard: '__tests__/calculator-surfaces-state-their-method.law.test.mjs',
+    guard,
   },
 ];
