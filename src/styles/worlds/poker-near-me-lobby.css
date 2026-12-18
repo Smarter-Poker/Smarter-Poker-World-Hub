@@ -590,13 +590,22 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   color: #e4e7ec !important;
 }
 
-.pnm-lobby-summary .pnm-lobby-summary__body > section > :is(h1, h2) {
+/* The shared block frames its heading and lead in a steel-rim panel. Here the
+   painted chassis is already the frame, so that panel stands down too. */
+.pnm-lobby-summary .pnm-lobby-summary__body .sd-hub-summary__head {
+  padding: 0 !important;
+  border: 0 !important;
+  border-image: none !important;
+  background: none !important;
+}
+
+.pnm-lobby-summary .pnm-lobby-summary__body .sd-hub-summary__title {
   color: #e4e7ec !important;
   font-family: var(--font-rajdhani), 'Roboto Condensed', Inter, system-ui, sans-serif !important;
   letter-spacing: 0.04em !important;
 }
 
-.pnm-lobby-summary .pnm-lobby-summary__body > section > p {
+.pnm-lobby-summary .pnm-lobby-summary__body :is(.sd-hub-summary__lead, .sd-hub-summary__terms) {
   color: #9aa5b3 !important;
 }
 
@@ -621,6 +630,7 @@ body.world-poker-near-me .pnm-lobby-toast .pnm-lobby-toast__close:focus-visible 
   padding: 10px 0 14px !important;
   border: 0 !important;
   border-top: 1px solid rgb(154 165 179 / 16%) !important;
+  border-image: none !important;
   border-radius: 0 !important;
   background: none !important;
   box-shadow: none !important;
