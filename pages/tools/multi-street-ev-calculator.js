@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -217,8 +219,14 @@ export default function MultiStreetEvCalculatorPage({
   const summaryText = `Triple Barrel Into ${metrics.P0} BB Pot (${fBet}%/${tBet}%/${rBet}% Sizing, ${fFold}%/${tFold}%/${rFold}% Folds, ${eq}% Eq): Cumulative Fold Equity = ${metrics.cumulativeFoldPct}% | Final River Pot = ${metrics.P3} BB | Total Line EV = ${metrics.isPositiveEv ? '+' : ''}${metrics.totalLineEv} BB`;
   const isEmbed = router.query?.embed === 'true';
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Cumulative Fold Equity Across Three Streets Equals <strong>1 - ((1 - F<sub>Flop</sub>) &times; (1 - F<sub>Turn</sub>) &times; (1 - F<sub>River</sub>))</strong>. While Three Modest Street Fold Rates (32%, 42%, And 48%) Combine For <strong>79.5% Cumulative Fold Equity</strong>, The Exponentially Growing River Bet Demands Sufficient River Fold Frequency To Remain +EV.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -226,158 +234,91 @@ export default function MultiStreetEvCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="multi-street-ev-calculator"
+        crumb="Multi-Street Barrel EV Solver"
+        heading="Multi-Street Double & Triple-Barrel Cumulative Fold-Equity & EV Solver"
+        helpAnswer={directAnswer}
+        faqs={MULTI_STREET_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Multi-Street Barrel EV Solver</span>
-          </nav>
+          <CalculatorShareAndPresets
+            toolTitle="Multi-Street Barrel EV Solver"
+            toolPath={canonicalPath}
+            summaryText={summaryText}
+            presets={MULTI_STREET_PRESETS}
+            onSelectPreset={handleSelectPreset}
+            activePresetId={activePresetId}
+          />
         )}
 
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Multi-Street Double &amp; Triple-Barrel Cumulative Fold-Equity &amp; EV Solver
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-              <strong>Direct Answer:</strong> Cumulative Fold Equity Across Three Streets Equals <strong>1 - ((1 - F<sub>Flop</sub>) &times; (1 - F<sub>Turn</sub>) &times; (1 - F<sub>River</sub>))</strong>. While Three Modest Street Fold Rates (32%, 42%, And 48%) Combine For <strong>79.5% Cumulative Fold Equity</strong>, The Exponentially Growing River Bet Demands Sufficient River Fold Frequency To Remain +EV.
-            </p>
-
-            <CalculatorShareAndPresets
-              toolTitle="Multi-Street Barrel EV Solver"
-              toolPath={canonicalPath}
-              summaryText={summaryText}
-              presets={MULTI_STREET_PRESETS}
-              onSelectPreset={handleSelectPreset}
-              activePresetId={activePresetId}
-            />
-          </>
-        )}
-
-        <section
-          aria-label="Interactive Multi-Street Barrel EV Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 18px 0' }}>
+        <section aria-label="Interactive Multi-Street Barrel EV Solver" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Configure Flop, Turn &amp; River Bet Percentages And Fold Frequencies
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Starting Flop Pot (BB Or $)', val: pot, set: setPot, step: 0.5, color: '#25c8ff' },
-              { label: 'Flop Bet Sizing (% Of Pot)', val: fBet, set: setFBet, step: 5, color: '#25c8ff' },
-              { label: 'Villain Flop Fold (%)', val: fFold, set: setFFold, step: 2, color: '#34d399' },
-              { label: 'Turn Bet Sizing (% Of Pot)', val: tBet, set: setTBet, step: 5, color: '#25c8ff' },
-              { label: 'Villain Turn Fold (%)', val: tFold, set: setTFold, step: 2, color: '#34d399' },
-              { label: 'River Bet Sizing (% Of Pot)', val: rBet, set: setRBet, step: 5, color: '#25c8ff' },
-              { label: 'Villain River Fold (%)', val: rFold, set: setRFold, step: 2, color: '#34d399' },
-              { label: 'Hero Equity When Called (%)', val: eq, set: setEq, step: 1, color: '#38bdf8' },
+              { label: 'Starting Flop Pot (BB Or $)', val: pot, set: setPot, step: 0.5 },
+              { label: 'Flop Bet Sizing (% Of Pot)', val: fBet, set: setFBet, step: 5 },
+              { label: 'Villain Flop Fold (%)', val: fFold, set: setFFold, step: 2 },
+              { label: 'Turn Bet Sizing (% Of Pot)', val: tBet, set: setTBet, step: 5 },
+              { label: 'Villain Turn Fold (%)', val: tFold, set: setTFold, step: 2 },
+              { label: 'River Bet Sizing (% Of Pot)', val: rBet, set: setRBet, step: 5 },
+              { label: 'Villain River Fold (%)', val: rFold, set: setRFold, step: 2 },
+              { label: 'Hero Equity When Called (%)', val: eq, set: setEq, step: 1 },
             ].map((inp) => (
-              <div key={inp.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {inp.label}
-                  <input
-                    type="number"
-                    step={inp.step}
-                    value={inp.val}
-                    onChange={(e) => inp.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: inp.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={inp.label} className="sd-field">
+                <span className="sd-field-label">{inp.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  step={inp.step}
+                  value={inp.val}
+                  onChange={(e) => inp.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 14 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                3-Street Cumulative Fold Equity
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.cumulativeFoldPct}%
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Only {metrics.showdownReachPct}% Reaches River Showdown
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">3-Street Cumulative Fold Equity</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.cumulativeFoldPct}<span className="sd-metric-unit">%</span></span>
+              <span className="sd-metric-note">Only {metrics.showdownReachPct}% Reaches River Showdown</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Street Bet Progression
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.B1} -&gt; {metrics.B2} -&gt; {metrics.B3} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Total Risked Across 3 Barrels: {metrics.totalHeroInvestedAll3} BB
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Street Bet Progression</span>
+              <span className="sd-metric-value">
+                {metrics.B1} -&gt; {metrics.B2} -&gt; {metrics.B3}<span className="sd-metric-unit">BB</span>
+              </span>
+              <span className="sd-metric-note">Total Risked Across 3 Barrels: {metrics.totalHeroInvestedAll3} BB</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Final Called River Pot
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
-                {metrics.P3} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Turn Pot: {metrics.P1} BB | River Start Pot: {metrics.P2} BB
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Final Called River Pot</span>
+              <span className="sd-metric-value">{metrics.P3}<span className="sd-metric-unit">BB</span></span>
+              <span className="sd-metric-note">Turn Pot: {metrics.P1} BB | River Start Pot: {metrics.P2} BB</span>
             </div>
-
-            <div
-              style={{
-                background: '#020608',
-                padding: 16,
-                borderRadius: '2px',
-                border: `1px solid ${metrics.isPositiveEv ? '#34d399' : '#f87171'}`,
-              }}
-            >
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Total Multi-Street Line EV
-              </div>
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 800,
-                  color: metrics.isPositiveEv ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
-                {metrics.isPositiveEv ? '+' : ''}{metrics.totalLineEv} BB
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Multi-Street Line EV</span>
+              <span className={'sd-metric-value ' + (metrics.isPositiveEv ? r5.gain : r5.loss)}>
+                {metrics.isPositiveEv ? '+' : ''}{metrics.totalLineEv}<span className="sd-metric-unit">BB</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.isPositiveEv ? '+EV Multi-Street Barrel Line' : '-EV Barrel: Abort Early Or Check'}
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ fontSize: 12, color: '#94a3b8', margin: '12px 0 0 0', lineHeight: 1.5 }}>
+          <p className="sd-tool-note">
             {BARREL_METHOD_LINE}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="multi-street-ev-calculator"
               toolName="Multi-Street Barrel EV Solver"
@@ -393,35 +334,35 @@ export default function MultiStreetEvCalculatorPage({
               context="tools-multi-street-ev-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Multi-Street Pot-Growth &amp; Compound MDF Reference Table
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Pot Growth And Cumulative Folds If The Defender Continues At Exactly The Minimum Defence Frequency On Every Street, Computed By This Calculator
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>3-Street Sizing Line</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot-Growth Multipliers</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Per-Street MDF</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Showdown Reach</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Cumulative Fold % At MDF</th>
+                <tr>
+                  <th scope="col">3-Street Sizing Line</th>
+                  <th scope="col">Pot-Growth Multipliers</th>
+                  <th scope="col">Per-Street MDF</th>
+                  <th scope="col">Showdown Reach</th>
+                  <th scope="col">Cumulative Fold % At MDF</th>
                 </tr>
               </thead>
               <tbody>
                 {BARREL_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.line} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.line}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.potGrowth}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.perStreetMdf}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.cumulativeContinue}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.cumulativeFold}</td>
+                  <tr key={row.line}>
+                    <td className="sd-cell-head" data-label="3-Street Sizing Line">{row.line}</td>
+                    <td className="sd-cell-value" data-label="Pot-Growth Multipliers">{row.potGrowth}</td>
+                    <td className="sd-cell-value" data-label="Per-Street MDF">{row.perStreetMdf}</td>
+                    <td data-label="Showdown Reach">{row.cumulativeContinue}</td>
+                    <td className="sd-cell-emphasis" data-label="Cumulative Fold % At MDF">{row.cumulativeFold}</td>
                   </tr>
                 ))}
               </tbody>
@@ -429,21 +370,21 @@ export default function MultiStreetEvCalculatorPage({
           </div>
         </section>
 
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Postflop &amp; Geometric Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/geometric-bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/geometric-bet-calculator" className="sd-button sd-primary">
               Geometric 2e/3e Overbet Planner
             </Link>
-            <Link href="/tools/bluff-catching-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/bluff-catching-calculator" className="sd-button">
               River Bluff-Catching Solver
             </Link>
-            <Link href="/tools/board-texture-analyzer" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/board-texture-analyzer" className="sd-button">
               Flop Board Texture Analyzer
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#34d399', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -483,8 +424,8 @@ export default function MultiStreetEvCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

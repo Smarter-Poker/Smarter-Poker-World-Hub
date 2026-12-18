@@ -21,6 +21,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -203,8 +205,14 @@ export default function GeometricBetCalculatorPage() {
 
   const summaryText = `Pot ${metrics.P}BB, Stack ${metrics.S}BB (SPR ${metrics.spr}): ${metrics.n}-Street Geometric Sizing = ${metrics.gPct}% Of Pot Per Street | Villain MDF Per Street = ${metrics.mdfPerStreetPct}% | Balanced Bluff Share Of Betting Range = ${metrics.bluffSharePct}% | Break-Even Fold Frequency (Alpha) = ${metrics.alphaPct}%`;
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> The Exact Geometric Pot Fraction <strong>G = (((2S + P) / P)<sup>1/N</sup> - 1) / 2</strong> Computes The Constant Percentage Of The Pot You Must Bet Across <strong>N Streets</strong> So Your Final Chip Goes All-In On The River Without An Awkward Over-Shove Or Under-Bet.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="GTO Geometric Bet Sizing Calculator"
         description={pageDesc}
@@ -212,40 +220,23 @@ export default function GeometricBetCalculatorPage() {
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>GTO Geometric Bet Sizing Calculator</span>
-          </nav>
-          <Link
-            href="/search"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#38bdf8',
-              background: '#101a20',
-              border: '1px solid #334155',
-              borderRadius: '2px',
-              padding: '5px 10px',
-              textDecoration: 'none',
-            }}
-          >
-            Press Cmd+K To Search All 400+ Tools &amp; Guides
-          </Link>
-        </div>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          GTO Geometric Bet-Sizing &amp; Overbet Planner (2e / 3e)
-        </h1>
-
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 24px 0' }}>
-          <strong>Direct Answer:</strong> The Exact Geometric Pot Fraction <strong>G = (((2S + P) / P)<sup>1/N</sup> - 1) / 2</strong> Computes The Constant Percentage Of The Pot You Must Bet Across <strong>N Streets</strong> So Your Final Chip Goes All-In On The River Without An Awkward Over-Shove Or Under-Bet.
-        </p>
-
+      <ToolPageShell
+        slug="geometric-bet-calculator"
+        crumb="GTO Geometric Bet Sizing Calculator"
+        heading="GTO Geometric Bet-Sizing & Overbet Planner (2e / 3e)"
+        helpAnswer={directAnswer}
+        faqs={GEOMETRIC_FAQS}
+        intro={(
+          <>
+            {directAnswer}
+            <div className={r5.searchRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
+          </>
+        )}
+      >
         <CalculatorShareAndPresets
           toolTitle="GTO Geometric Bet Sizing Calculator"
           toolPath={canonicalPath}
@@ -255,157 +246,92 @@ export default function GeometricBetCalculatorPage() {
           activePresetId={activePresetId}
         />
 
-        <section
-          aria-label="Interactive GTO Geometric Bet Sizing Solver"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: '0 0 16px 0' }}>
+        <section aria-label="Interactive GTO Geometric Bet Sizing Solver" className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Enter Current Pot, Remaining Effective Stack &amp; Street Plan
           </h2>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Current Pot Size (BB Or $)
-                <input
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  value={potSize}
-                  onChange={(e) => setPotSize(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Effective Remaining Stack (BB Or $)
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={effectiveStack}
-                  onChange={(e) => setEffectiveStack(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Streets Remaining To Get All-In
-                <select
-                  value={streetMode}
-                  onChange={(e) => setStreetMode(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="3e">3 Streets: Flop-Turn-River (3e)</option>
-                  <option value="2e">2 Streets: Turn-River (2e)</option>
-                  <option value="check_2e">Flop Check -&gt; Turn/River 2e Overbet</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Current Pot Size (BB Or $)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0.5"
+                step="0.5"
+                value={potSize}
+                onChange={(e) => setPotSize(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Effective Remaining Stack (BB Or $)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="1"
+                step="1"
+                value={effectiveStack}
+                onChange={(e) => setEffectiveStack(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Streets Remaining To Get All-In</span>
+              <select className="sd-select" value={streetMode} onChange={(e) => setStreetMode(e.target.value)}>
+                <option value="3e">3 Streets: Flop-Turn-River (3e)</option>
+                <option value="2e">2 Streets: Turn-River (2e)</option>
+                <option value="check_2e">Flop Check -&gt; Turn/River 2e Overbet</option>
+              </select>
+            </label>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 20 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Constant Geometric Sizing (G)
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.gPct}% Of Pot
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Bet {metrics.gPct}% Across {metrics.n} Streets (SPR = {metrics.spr})
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Constant Geometric Sizing (G)</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.gPct}<span className="sd-metric-unit">% Of Pot</span></span>
+              <span className="sd-metric-note">Bet {metrics.gPct}% Across {metrics.n} Streets (SPR = {metrics.spr})</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Villain MDF Per Street
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.mdfPerStreetPct}% MDF
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Villain MDF Per Street</span>
+              <span className="sd-metric-value">{metrics.mdfPerStreetPct}<span className="sd-metric-unit">% MDF</span></span>
+              <span className="sd-metric-note">
                 Balanced Bluff Share Of Betting Range: {metrics.bluffSharePct}% · Break-Even Fold Frequency (Alpha): {metrics.alphaPct}%
-              </div>
+              </span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Vs Standard 33% / 75% / Jam Line
-              </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                River Jam = {metrics.stdRiverPct}% Pot
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Vs Standard 33% / 75% / Jam Line</span>
+              <span className="sd-metric-value sd-metric-status">River Jam = {metrics.stdRiverPct}% Pot</span>
+              <span className="sd-metric-note">
                 33% ({metrics.stdFlopBet}) -&gt; 75% ({metrics.stdTurnBet}) -&gt; Jam ({metrics.stdRiverBet})
-              </div>
+              </span>
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#020608', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Street-By-Street Geometric Pot Growth And Remaining Stack Progression. {GEOMETRIC_METHOD_LINE}
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Betting Street</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot Before Bet</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Geometric %</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Exact Bet Size</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot After Call</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Remaining Stack</th>
+                <tr>
+                  <th scope="col">Betting Street</th>
+                  <th scope="col">Pot Before Bet</th>
+                  <th scope="col">Geometric %</th>
+                  <th scope="col">Exact Bet Size</th>
+                  <th scope="col">Pot After Call</th>
+                  <th scope="col">Remaining Stack</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.rows.map((r) => (
-                  <tr key={r.street} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{r.street}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{r.potBefore}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{r.betPct}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 800 }}>{r.betAmt}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{r.potAfterCall}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{r.remainingStack}</td>
+                  <tr key={r.street}>
+                    <td className="sd-cell-head" data-label="Betting Street">{r.street}</td>
+                    <td data-label="Pot Before Bet">{r.potBefore}</td>
+                    <td className="sd-cell-value" data-label="Geometric %">{r.betPct}</td>
+                    <td className="sd-cell-emphasis" data-label="Exact Bet Size">{r.betAmt}</td>
+                    <td className="sd-cell-value" data-label="Pot After Call">{r.potAfterCall}</td>
+                    <td data-label="Remaining Stack">{r.remainingStack}</td>
                   </tr>
                 ))}
               </tbody>
@@ -413,23 +339,21 @@ export default function GeometricBetCalculatorPage() {
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="geometric-bet-calculator"
-            toolName="GTO Geometric Bet Sizing Calculator"
-            eyebrow="Free Sizing Cloud Sync"
-            title="Save This Geometric Bet Sizing Tree Free"
-            description="Sync Multi-Street Geometric Bet Percentages, SPR Trees & River All-In Ratios Across Devices."
-            ctaLabel="Save Geo Tree Free"
-            summaryText={summaryText}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-geometric-bet-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="geometric-bet-calculator"
+          toolName="GTO Geometric Bet Sizing Calculator"
+          eyebrow="Free Sizing Cloud Sync"
+          title="Save This Geometric Bet Sizing Tree Free"
+          description="Sync Multi-Street Geometric Bet Percentages, SPR Trees & River All-In Ratios Across Devices."
+          ctaLabel="Save Geo Tree Free"
+          summaryText={summaryText}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-geometric-bet-calculator"
+          redirectPath={canonicalPath}
+        />
 
         <SmarterConversionCta
           compact
@@ -459,8 +383,8 @@ export default function GeometricBetCalculatorPage() {
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

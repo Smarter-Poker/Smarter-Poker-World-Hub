@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r5 from '../../src/components/tools/ToolPagesR5.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderIsoCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -167,8 +169,14 @@ export default function IsoCalculatorPage({
 
   const isEmbed = router.query?.embed === 'true';
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> To Isolate Open-Limpers Profitably And Force Heads-Up Postflop Pots, Raise To <strong>3 BB (Online) Or 4 BB (Live) Plus 1 BB Per Limper</strong> When In Position, And Add An Extra <strong>+1.0 To +1.5 BB When Out Of Position</strong> In The Blinds.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Pre-Flop Isolation Raise Sizing Calculator"
         description="Calculate Standard Pre-Flop Isolation Raise Sizing Against Live And Online Limpers Based On Position, Number Of Limpers, And Effective Stack Depth."
@@ -176,260 +184,138 @@ export default function IsoCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="iso-calculator"
+        crumb="Pre-Flop Isolation Raise Sizing Calculator"
+        heading="Pre-Flop Isolation Raise Sizing Calculator"
+        helpAnswer={directAnswer}
+        faqs={ISO_CALCULATOR_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Pre-Flop Isolation Raise Sizing Calculator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Pre-Flop Isolation Raise Sizing Calculator
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> To Isolate Open-Limpers Profitably And Force Heads-Up Postflop Pots, Raise To <strong>3 BB (Online) Or 4 BB (Live) Plus 1 BB Per Limper</strong> When In Position, And Add An Extra <strong>+1.0 To +1.5 BB When Out Of Position</strong> In The Blinds.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Pre-Flop Isolation Raise Sizing Calculator"
-              toolPath={canonicalPath}
-              summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, $${metrics.safeBb} BB): Standard Rule ISO = ${metrics.optimalIsoBb} BB ($${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
-              presets={[
-                { id: 'live_2limp_ip', label: 'Live $2/$5: 2 Limpers In Position (6.0 BB / $30)', bb: 5, limpers: 2, pos: 'IP', stack: 100, env: 'live' },
-                { id: 'live_3limp_oop', label: 'Live $1/$3: 3 Limpers From SB/BB (8.5 BB / $26)', bb: 3, limpers: 3, pos: 'OOP', stack: 100, env: 'live' },
-                { id: 'online_1limp_ip', label: 'Online 6-Max: 1 Limper In Position (4.0 BB)', bb: 2, limpers: 1, pos: 'IP', stack: 100, env: 'online' },
-              ]}
-              onSelectPreset={(p) => {
-                setBigBlind(p.bb);
-                setLimpers(p.limpers);
-                setPosition(p.pos);
-                setStackBb(p.stack);
-                setEnvironment(p.env);
-              }}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Pre-Flop Isolation Raise Sizing Calculator"
+            toolPath={canonicalPath}
+            summaryText={`ISO Vs ${metrics.safeLimpers} Limper(s) (${metrics.isIp ? 'In Position' : 'Out Of Position'}, $${metrics.safeBb} BB): Standard Rule ISO = ${metrics.optimalIsoBb} BB ($${metrics.optimalIsoDollars}) | Flop SPR = ${metrics.flopSpr}`}
+            presets={[
+              { id: 'live_2limp_ip', label: 'Live $2/$5: 2 Limpers In Position (6.0 BB / $30)', bb: 5, limpers: 2, pos: 'IP', stack: 100, env: 'live' },
+              { id: 'live_3limp_oop', label: 'Live $1/$3: 3 Limpers From SB/BB (8.5 BB / $26)', bb: 3, limpers: 3, pos: 'OOP', stack: 100, env: 'live' },
+              { id: 'online_1limp_ip', label: 'Online 6-Max: 1 Limper In Position (4.0 BB)', bb: 2, limpers: 1, pos: 'IP', stack: 100, env: 'online' },
+            ]}
+            onSelectPreset={(p) => {
+              setBigBlind(p.bb);
+              setLimpers(p.limpers);
+              setPosition(p.pos);
+              setStackBb(p.stack);
+              setEnvironment(p.env);
+            }}
+          />
         )}
 
         {/* Interactive ISO Solver */}
-        <section
-          aria-label="Interactive Pre-Flop Isolation Raise Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+        <section aria-label="Interactive Pre-Flop Isolation Raise Calculator" className="sd-panel sd-tool-panel">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive ISO Raise Sizing &amp; Flop SPR Calculator
             </h2>
             <button
               type="button"
+              className={'sd-button sd-primary' + (copiedLink ? ' ' + r5.copied : '')}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Big Blind ($)
-                <input
-                  type="number"
-                  min="0.1"
-                  step="1"
-                  value={bigBlind}
-                  onChange={(e) => setBigBlind(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Number Of Limpers (1 To 6)
-                <select
-                  value={limpers}
-                  onChange={(e) => setLimpers(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value={1}>1 Limper</option>
-                  <option value={2}>2 Limpers</option>
-                  <option value={3}>3 Limpers</option>
-                  <option value={4}>4 Limpers</option>
-                  <option value={5}>5 Limpers</option>
-                  <option value={6}>6 Limpers (Family Pot)</option>
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Hero Position
-                <select
-                  value={position}
-                  onChange={(e) => setPosition(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="IP">In Position (BTN/CO)</option>
-                  <option value="OOP">Out Of Position (SB/BB)</option>
-                </select>
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Effective Stack (BB)
-                <input
-                  type="number"
-                  min="20"
-                  max="500"
-                  step="10"
-                  value={stackBb}
-                  onChange={(e) => setStackBb(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Game Environment
-                <select
-                  value={environment}
-                  onChange={(e) => setEnvironment(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value="live">Live Low-Stakes (4BB Base)</option>
-                  <option value="online">Online / Tight (3BB Base)</option>
-                </select>
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Big Blind ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="0.1"
+                step="1"
+                value={bigBlind}
+                onChange={(e) => setBigBlind(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Number Of Limpers (1 To 6)</span>
+              <select className="sd-select" value={limpers} onChange={(e) => setLimpers(Number(e.target.value))}>
+                <option value={1}>1 Limper</option>
+                <option value={2}>2 Limpers</option>
+                <option value={3}>3 Limpers</option>
+                <option value={4}>4 Limpers</option>
+                <option value={5}>5 Limpers</option>
+                <option value={6}>6 Limpers (Family Pot)</option>
+              </select>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Hero Position</span>
+              <select className="sd-select" value={position} onChange={(e) => setPosition(e.target.value)}>
+                <option value="IP">In Position (BTN/CO)</option>
+                <option value="OOP">Out Of Position (SB/BB)</option>
+              </select>
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Effective Stack (BB)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="20"
+                max="500"
+                step="10"
+                value={stackBb}
+                onChange={(e) => setStackBb(e.target.value)}
+              />
+            </label>
+            <label className="sd-field">
+              <span className="sd-field-label">Game Environment</span>
+              <select className="sd-select" value={environment} onChange={(e) => setEnvironment(e.target.value)}>
+                <option value="live">Live Low-Stakes (4BB Base)</option>
+                <option value="online">Online / Tight (3BB Base)</option>
+              </select>
+            </label>
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Standard Sizing Rule ISO Raise
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.optimalIsoBb} BB (${metrics.optimalIsoDollars})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.isoFormula}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Standard Sizing Rule ISO Raise</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.optimalIsoBb}<span className="sd-metric-unit">BB (${metrics.optimalIsoDollars})</span>
+              </span>
+              <span className="sd-metric-note">{metrics.isoFormula}</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Resulting Heads-Up Flop Pot
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.headsUpFlopPotBb} BB (${metrics.headsUpFlopPotDollars})
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Dead Money Captured: {metrics.deadMoneyBb} BB (${metrics.deadMoneyDollars})
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Resulting Heads-Up Flop Pot</span>
+              <span className="sd-metric-value">
+                {metrics.headsUpFlopPotBb}<span className="sd-metric-unit">BB (${metrics.headsUpFlopPotDollars})</span>
+              </span>
+              <span className="sd-metric-note">Dead Money Captured: {metrics.deadMoneyBb} BB (${metrics.deadMoneyDollars})</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Resulting Flop Stack-To-Pot Ratio
-              </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.flopSpr} SPR
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                At {metrics.safeStackBb} BB Effective Starting Depth
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Resulting Flop Stack-To-Pot Ratio</span>
+              <span className="sd-metric-value sd-emphasis">
+                {metrics.flopSpr}<span className="sd-metric-unit">SPR</span>
+              </span>
+              <span className="sd-metric-note">At {metrics.safeStackBb} BB Effective Starting Depth</span>
             </div>
-
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                ISO Range Guideline
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#f8fafc', marginTop: 6, lineHeight: 1.45 }}>
-                {metrics.rangeTier}
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">ISO Range Guideline</span>
+              <span className="sd-metric-value sd-metric-status">{metrics.rangeTier}</span>
             </div>
           </div>
-          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {ISO_MODEL_LINE}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="iso-calculator"
               toolName="Pre-Flop Isolation Raise Sizing Calculator"
@@ -445,36 +331,36 @@ export default function IsoCalculatorPage({
               context="tools-iso-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Pre-Flop Isolation Raise Sizing &amp; Range Construction Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Standard Pre-Flop Isolation Raise Formulas, Flop Pot Sizes, Resulting SPR, And Recommended Hand Ranges
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Limper Scenario</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Standard Sizing Rule</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Heads-Up Flop Pot</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Flop SPR (Stack)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>ISO Range Guideline</th>
+                <tr>
+                  <th scope="col">Limper Scenario</th>
+                  <th scope="col">Standard Sizing Rule</th>
+                  <th scope="col">Heads-Up Flop Pot</th>
+                  <th scope="col">Flop SPR (Stack)</th>
+                  <th scope="col">ISO Range Guideline</th>
                 </tr>
               </thead>
               <tbody>
                 {ISO_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.scenario} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.scenario}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.isoFormula}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.headsUpFlopPot}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.flopSpr}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.recommendedRange}</td>
+                  <tr key={row.scenario}>
+                    <td className="sd-cell-head" data-label="Limper Scenario">{row.scenario}</td>
+                    <td className="sd-cell-emphasis" data-label="Standard Sizing Rule">{row.isoFormula}</td>
+                    <td className="sd-cell-value" data-label="Heads-Up Flop Pot">{row.headsUpFlopPot}</td>
+                    <td className="sd-cell-value" data-label="Flop SPR (Stack)">{row.flopSpr}</td>
+                    <td data-label="ISO Range Guideline">{row.recommendedRange}</td>
                   </tr>
                 ))}
               </tbody>
@@ -483,24 +369,24 @@ export default function IsoCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Preflop &amp; Postflop Sizing Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/3bet-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/3bet-calculator" className="sd-button sd-primary">
               GTO 3-Bet, Squeeze &amp; 4-Bet Calculator
             </Link>
-            <Link href="/tools/spr-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/spr-calculator" className="sd-button">
               SPR &amp; Geometric Bet Sizing Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Range Matrix
             </Link>
-            <Link href="/tools/rake-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/rake-calculator" className="sd-button">
               Live Cash Game Rake Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -538,8 +424,8 @@ export default function IsoCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
