@@ -242,3 +242,18 @@
 /* The kit's scan card keeps the code beside its caption on phones too. */
 .qrRow.qrRow { flex-wrap: nowrap; justify-content: flex-start; }
 .qrRow.qrRow > :last-child { flex: 1 1 auto; min-width: 0; }
+
+/* Home Game Director: the clock panel on its own on a TV or laptop. */
+.clock:fullscreen {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2vh;
+  padding: 4vh 4vw;
+  background: var(--sd-navy, #091828);
+  text-align: center;
+}
+.clock:fullscreen .clockTime { font-size: clamp(5rem, 22vw, 18rem); line-height: 1; }
+.clock:fullscreen .clockBlinds { font-size: clamp(1.6rem, 5vw, 4rem); }
+.clock:fullscreen .clockEyebrow,
+.clock:fullscreen .clockNext { font-size: clamp(1rem, 2.6vw, 2rem); }

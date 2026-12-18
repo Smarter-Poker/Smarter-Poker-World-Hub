@@ -204,7 +204,7 @@ export default function BlindStructureCalculatorPage({
         <CalculatorShareAndPresets
           toolTitle="Poker Tournament Blind Structure And Chip Calculator"
           toolPath={canonicalPath}
-          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
+          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (About ${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
           presets={[
             { id: 'p_home_9p', label: '9-Player Home Game Turbo (10K Stack / 15-Min Levels / 3 Hours)', players: 9, stack: 10000, mins: 15, hours: 3, ante: 'bb-ante' },
             { id: 'p_club_27p', label: '27-Player Club Nightly (20K Stack / 20-Min Levels / 5 Hours)', players: 27, stack: 20000, mins: 20, hours: 5, ante: 'bb-ante' },
@@ -311,7 +311,7 @@ export default function BlindStructureCalculatorPage({
 
             <div className="sd-metric">
               <span className="sd-metric-label">Estimated Finish Level</span>
-              <span className="sd-metric-value sd-emphasis">Level {metrics.finishLevel}<span className="sd-metric-unit">(~{(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs Of Play)</span></span>
+              <span className="sd-metric-value sd-emphasis">Level {metrics.finishLevel}<span className="sd-metric-unit">(About {(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs Of Play)</span></span>
               <span className="sd-metric-note">{(metrics.clockMinutesToFinish / 60).toFixed(1)} Hrs With Breaks. {metrics.targetFitText}.</span>
             </div>
           </div>
@@ -387,7 +387,7 @@ export default function BlindStructureCalculatorPage({
           title="Save This Tournament Blind Structure Free"
           description="Store Custom Blind Schedules, Ante Transitions & Starting Chip Breakdowns In Your Free Account."
           ctaLabel="Save Blind Structure Free"
-          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (~${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
+          summaryText={`${metrics.safePlayers} Entries (${metrics.safeStack.toLocaleString('en-US')} Stack, ${metrics.safeMins}-Min Levels): Est Finish At Level ${metrics.finishLevel} (About ${(metrics.estimatedDurationMinutes / 60).toFixed(1)} Hrs)`}
           redirectPath={canonicalPath}
         />
         <SmarterAccountUnlockGate

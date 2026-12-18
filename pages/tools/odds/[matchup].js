@@ -146,6 +146,7 @@ export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = 
             title of its own. */}
         <SmarterSeoMasthead
           vertical="tools"
+          showArt={false}
           eyebrow={`${matchup.gameLabel} Preflop Equity`}
           stats={[
             { label: `${matchup.handA} Equity`, value: eqAPct },

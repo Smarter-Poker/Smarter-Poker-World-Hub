@@ -103,6 +103,10 @@ export default function SmarterSeoMasthead({
   secondaryLabel = '',
   asHeading = 'h1',
   className = '',
+  // false on a page that already has a #SmarterDesign image header (a /tools
+  // page rendered through ToolPageShell): the scene and seal are not repeated,
+  // because the standard allows one header image per page.
+  showArt = true,
 }) {
   const art = ART_MAP[vertical] || ART_MAP.learn;
   const HeadingTag = asHeading === 'h2' ? 'h2' : 'h1';
@@ -126,8 +130,9 @@ export default function SmarterSeoMasthead({
   };
 
   return (
-    <header className={`${styles.kit} ${styles.frame} ${className}`} data-smarter-masthead={vertical}>
+    <header className={`${styles.kit} ${styles.frame} ${className}`} data-smarter-masthead={vertical} data-masthead-art={showArt ? 'shown' : 'none'}>
       <div className={styles.masthead}>
+        {showArt && (<>
         <img
           src={art.scene}
           alt={title ? `${title} - Smarter.Poker` : art.alt}
@@ -141,6 +146,7 @@ export default function SmarterSeoMasthead({
         <div className={styles.mastheadSeal}>
           <img src={art.seal} alt="Smarter.Poker Official Emblem" width={56} height={56} loading="eager" decoding="async" />
         </div>
+        </>)}
         <div style={{ position: 'relative', minWidth: 0 }}>
           <span className={styles.eyebrowTag}>{eyebrow}</span>
           {title && <HeadingTag className={styles.mastheadTitle}>{title}</HeadingTag>}

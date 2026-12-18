@@ -165,6 +165,8 @@ export default function PloMatchupSpotPage({
       <ToolPageShell
         slug="plo-matchup"
         crumb={spot.title}
+        trail={[{ href: `/hub/training/equity-calculator?variant=${spot.variant}`, label: 'PLO Matchups' }]}
+        crumbQuery={`src=${srcParam}`}
         heading={spot.h1}
         helpAnswer={spot.description}
         faqs={helpFaqs}

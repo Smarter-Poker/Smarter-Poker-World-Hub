@@ -134,6 +134,8 @@ export default function PushFoldSpotPage({
       <ToolPageShell
         slug="push-fold-spot"
         crumb={spot.title}
+        trail={[{ href: '/tools/push-fold-calculator', label: 'Push/Fold Charts' }]}
+        crumbQuery={`src=${srcParam}`}
         title={`${spot.stackBb}BB ${spot.position}`}
         heading={spot.h1}
         helpAnswer={spot.description}

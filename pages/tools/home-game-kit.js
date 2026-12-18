@@ -290,7 +290,7 @@ export default function HomeGameKitPage({
           </span>
           <div className="sd-calc-qr-copy">
             <p className="sd-calc-qr-title">
-              SCAN FOR HOME GAME CHIP KIT &amp; FLOOR RULES
+              Scan For Home Game Chip Kit &amp; Floor Rules
             </p>
             <p className="sd-calc-qr-url">
               {canonicalUrl}

@@ -42,9 +42,16 @@ export default function ToolPageShell({
   faqs = [],
   intro,
   embed = false,
+  // Breadcrumb levels between "Poker Tools" and this page, e.g. a dynamic spot
+  // page's parent calculator: [{ href: '/tools/push-fold-calculator', label: 'Push/Fold Charts' }].
+  trail = [],
+  // Query appended to every breadcrumb link (a page's ?src= attribution).
+  crumbQuery = '',
   children,
 }) {
   const art = toolHeaderArtFor(slug);
+  // Append the attribution query to a link that may already carry its own.
+  const withQuery = (href) => (!crumbQuery ? href : `${href}${href.includes('?') ? '&' : '?'}${crumbQuery.replace(/^\?/, '')}`);
   const method = toolMethodFor(`/tools/${slug}`);
   const headerTitle = title || art?.shortTitle || crumb;
   return (
@@ -52,9 +59,15 @@ export default function ToolPageShell({
       <main className={'sd-tool-main ' + styles.main}>
         {!embed && (
           <nav aria-label="Breadcrumb" className={styles.crumbs}>
-            <Link href="/">Smarter.Poker</Link>
+            <Link href={withQuery('/')}>Smarter.Poker</Link>
             <span aria-hidden="true">/</span>
-            <Link href="/tools">Poker Tools</Link>
+            <Link href={withQuery('/tools')}>Poker Tools</Link>
+            {trail.map((level) => (
+              <span key={level.href} className={styles.crumbLevel}>
+                <span aria-hidden="true">/</span>
+                <Link href={withQuery(level.href)}>{level.label}</Link>
+              </span>
+            ))}
             <span aria-hidden="true">/</span>
             <span aria-current="page">{crumb}</span>
           </nav>

@@ -45,6 +45,11 @@
   color: var(--sd-silver);
   font: 600 0.84rem/1.2 var(--font-inter, Inter), sans-serif;
 }
+.crumbLevel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0 8px;
+}
 .crumbs a {
   display: inline-flex;
   align-items: center;

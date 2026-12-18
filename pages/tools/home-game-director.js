@@ -9,7 +9,7 @@
  * House style: Title Case, zero em dashes, #SmarterCasinoRealism theme.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -119,6 +119,27 @@ export default function HomeGameDirectorPage({
   const [playersRemaining, setPlayersRemaining] = useState(7);
   const [clockSecLeft, setClockSecLeft] = useState(initialLevelMins * 60);
   const [isClockRunning, setIsClockRunning] = useState(false);
+  // The page promises a full-screen blind clock for a TV or a laptop on the
+  // table: the clock panel itself goes full screen (Fullscreen API), and the
+  // button tracks the browser's own state so Escape keeps it in step.
+  const clockRef = useRef(null);
+  const [isClockFullScreen, setIsClockFullScreen] = useState(false);
+  const [canFullScreen, setCanFullScreen] = useState(false);
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    setCanFullScreen(Boolean(document.fullscreenEnabled));
+    const sync = () => setIsClockFullScreen(document.fullscreenElement === clockRef.current && clockRef.current !== null);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleClockFullScreen = () => {
+    if (typeof document === 'undefined' || !clockRef.current) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      clockRef.current.requestFullscreen?.().catch(() => {});
+    }
+  };
   const [activePresetId, setActivePresetId] = useState('single_table_9p_50');
 
   useSolvedSpotUrlSync(
@@ -292,7 +313,7 @@ export default function HomeGameDirectorPage({
 
         <section className="sd-panel sd-tool-panel" aria-label="Interactive Home Game Tournament Director Console">
           {/* High-Visibility TV Blind Clock */}
-          <div className={r3.clock} data-running={isClockRunning ? 'true' : 'false'}>
+          <div ref={clockRef} className={r3.clock} data-running={isClockRunning ? 'true' : 'false'} data-fullscreen={isClockFullScreen ? 'true' : 'false'}>
             <p className={r3.clockEyebrow}>
               Level {metrics.activeBlind.level} ({metrics.safeLevelMins}-Min Levels) • {metrics.safeRem} Of {metrics.safePlayers} Players Remaining
             </p>
@@ -314,6 +335,17 @@ export default function HomeGameDirectorPage({
               >
                 {isClockRunning ? 'Pause Level Clock' : 'Start Level Clock'}
               </button>
+              {canFullScreen && (
+                <button
+                  type="button"
+                  className="sd-button"
+                  aria-pressed={isClockFullScreen}
+                  onClick={toggleClockFullScreen}
+                  data-clock-fullscreen=""
+                >
+                  {isClockFullScreen ? 'Exit Full Screen' : 'Full Screen Clock'}
+                </button>
+              )}
               <button
                 type="button"
                 className="sd-button"
