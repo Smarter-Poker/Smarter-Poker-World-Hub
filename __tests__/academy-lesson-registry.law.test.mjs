@@ -215,6 +215,12 @@ test('swapping two topics in a copy of the registry moves every artifact with it
     for (const dir of ['src/content', 'src/lib/academy', 'src/lib/learn', 'src/components/training/academy']) {
       fs.cpSync(path.join(ROOT, dir), path.join(tmp, dir), { recursive: true });
     }
+    // Satellite seat figures in Course 2 and /learn come from the Satellite
+    // Calculator's own module, which lives outside the copied folders.
+    for (const file of ['src/lib/poker/satelliteIcm.mjs', 'src/lib/research/satelliteFacts.mjs']) {
+      fs.mkdirSync(path.dirname(path.join(tmp, file)), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, file), path.join(tmp, file));
+    }
     fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(tmp, 'package.json'));
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
 
