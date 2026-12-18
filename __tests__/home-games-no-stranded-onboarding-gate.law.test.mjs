@@ -54,6 +54,7 @@ function gatesIn(sql) {
 
 test('every profile-flag gate in a Home Games function can still be satisfied', () => {
   const latest = new Map();
+  assert.ok(files.length > 100, 'the migration history was found');
   for (const f of files) {
     const sql = readFileSync(join(dir, f), 'utf8');
     for (const g of gatesIn(sql)) latest.set(g.fn, { ...g, file: f });
