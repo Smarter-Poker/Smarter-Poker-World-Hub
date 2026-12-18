@@ -66,7 +66,7 @@ timing="${PVP_TIMING_MIGRATION-supabase/migrations/20261217230747_trivia_tournam
 "${db[@]}" -f "$suite/friend-horse-fixture.sql"
 node "$suite/friend-horse-extract.mjs" >"$work/friend-horse-predecessors.sql"
 "${db[@]}" -f "$work/friend-horse-predecessors.sql"
-friend_horse="${PVP_FRIEND_HORSE_MIGRATION-$(ls supabase/migrations/*_trivia_friend_challenge_horse_answers.sql supabase/migrations/*_trivia_friend_challenges_reach_horses.sql supabase/migrations/*_trivia_friend_challenge_horse_acceptance_is_announced.sql)}"
+friend_horse="${PVP_FRIEND_HORSE_MIGRATION-$(ls supabase/migrations/*_trivia_friend_challenge_horse_answers.sql supabase/migrations/*_trivia_friend_challenges_reach_horses.sql supabase/migrations/*_trivia_friend_challenge_horse_acceptance_is_announced.sql supabase/migrations/*_trivia_friend_challenge_horse_answers_service_role_revoked.sql)}"
 for f in $friend_horse; do
     sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
 done

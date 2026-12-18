@@ -1915,6 +1915,12 @@
       "sha256": "4a972b4619a31f9dde16e805d598d07e78b1c026b2c5c7fe51d7a0b237586450",
       "installedVersion": "20261218000421",
       "installedName": "trivia_friend_challenge_horse_acceptance_is_announced"
+    },
+    {
+      "path": "supabase/migrations/20261218014317_trivia_friend_challenge_horse_answers_service_role_revoked.sql",
+      "sha256": "212c3d453a6a44e713e3b00d8600d54b176f062e0ea944c586fe564e42a270a9",
+      "installedVersion": "20261218014317",
+      "installedName": "trivia_friend_challenge_horse_answers_service_role_revoked"
     }
   ]
 }
