@@ -20,8 +20,11 @@ export async function readStaffReview(db) {
     db.from('hg_age_flags').select('id, user_id, group_id, note, created_at').is('reviewed_at', null).order('created_at', { ascending: true }).limit(SHOWN),
   ]).then((all) => all.map(rowsOf));
   const ids = (list) => [...new Set(list.filter(Boolean))];
-  // in-list: at most two lists of SHOWN (100) rows feed each read
-  const read = async (table, columns, wanted) => (wanted.length ? rowsOf(await db.from(table).select(columns).in('id', wanted)) : []);
+  const read = async (table, columns, wanted) => {
+    const rows = [];
+    for (let i = 0; i < wanted.length; i += SHOWN) rows.push(...rowsOf(await db.from(table).select(columns).in('id', wanted.slice(i, i + SHOWN))));
+    return rows;
+  };
   const games = await read('commander_home_games', 'id, title, group_id', ids(safety.map((r) => r.game_id)));
   const [groups, people] = await Promise.all([
     read('commander_home_groups', 'id, name', ids([...games.map((g) => g.group_id), ...flags.map((r) => r.group_id)])),
