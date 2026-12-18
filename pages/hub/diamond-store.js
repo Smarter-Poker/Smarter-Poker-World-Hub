@@ -117,6 +117,7 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 import { VIPCard } from '../../src/components/store/StoreCards';
 import { VipMasthead, VipPricePlate, vipIntroPlateProps, VipPhoneOfferGate, VipSeal } from '../../src/components/vip/VipKit';
 import { VIP_INTRO_VERIFY_REASON } from '../../src/lib/store/vipIntroPrompt.mjs';
+import { readVipSignupEntry } from '../../src/lib/store/vipMenuOffer.mjs';
 import SmarterStoreShowcase, { SECTION_HEADERS } from '../../src/components/diamond-store/SmarterStoreShowcase';
 import { hasPhoneHeaderScene } from '../../src/components/diamond-store/StoreImageHeader';
 import CheckoutStatusPanel from '../../src/components/diamond-store/CheckoutStatusPanel';
@@ -793,6 +794,16 @@ function MerchStoreLoadingText() {
   return hasMounted ? <>Loading Merch Store...</> : null;
 }
 
+
+/** The Sign Up For VIP surface this tab came from, or null (2026-12-17). */
+function storedVipSignupEntry() {
+  try {
+    return readVipSignupEntry(window.sessionStorage.getItem('sp-vip-entry'));
+  } catch (_) {
+    return null;
+  }
+}
+
 export default function DiamondStorePage({
   initialTab,
   vipProduct = null,
@@ -911,6 +922,19 @@ export default function DiamondStorePage({
     ? contextUser?.id || (authInitializing ? user?.id || getAuthUser()?.id || null : null)
     : null;
   const vipIntro = useVipIntroOffer(committedStoreAccountId);
+  /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
+     itself in `entry`; it is kept for this tab so the completed checkout can
+     be tied back to it in the first-party funnel. A paid VIP term still
+     running (Diamonds, a gift; never a free month, which checkout admits)
+     means Card checkout opens only when it ends: say so on the page instead
+     of letting the button be refused. */
+  const vipEntryFromUrl = readVipSignupEntry(router?.query?.entry);
+  useEffect(() => {
+    if (!vipEntryFromUrl) return;
+    try { window.sessionStorage.setItem('sp-vip-entry', vipEntryFromUrl); } catch (_) { /* private mode */ }
+  }, [vipEntryFromUrl]);
+  const vipTermRunningUntil =
+    vipIntro.checkoutOpensAt && Date.parse(vipIntro.checkoutOpensAt) > Date.now() ? vipIntro.checkoutOpensAt : null;
   const clubShopAuthPending = !storeClientReady || authInitializing;
 
   useEffect(() => {
@@ -1438,9 +1462,18 @@ export default function DiamondStorePage({
             captureStoreEvent('checkout_complete', {
               route: activeTab,
               type: receipt.type,
+              ...(activeTab === 'vip' ? { entry: storedVipSignupEntry() || 'none' } : {}),
               payment_status: receipt.paymentStatus,
               verification_attempts: attempt + 1,
             });
+            /* A verified Card VIP payment tells every open tab at once, as the
+               diamond VIP purchase always has, so a Sign Up For VIP row in
+               another tab (Club Arena included) hides now, not at its next
+               refresh (2026-12-17). */
+            if (receipt.type === 'subscription' || receipt.type === 'vip_lifetime') {
+              broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+              try { window.dispatchEvent(new CustomEvent('vip-status-changed')); } catch (_) { /* no window */ }
+            }
             return;
           }
           if (status === 'failed') {
@@ -2291,6 +2324,7 @@ export default function DiamondStorePage({
         route: 'vip',
         type: checkoutType,
         product: plan.id,
+        entry: storedVipSignupEntry() || 'none',
         // The amount due today: $1 when the $1 terms were the terms reviewed.
         ...vipCheckoutAnalytics(plan, introReviewed),
       });
@@ -3603,9 +3637,11 @@ export default function DiamondStorePage({
       : { main: vipSubscribeLabel, sub: '' };
   })();
   const vipPrimaryBlocked =
+    (Boolean(vipTermRunningUntil) && vipCardReady && !lifetimeSelected) ||
     vipRecoveryBlocksPurchase ||
     (vipCardReady && selectedVipHasExactRecovery) ||
     (vipTier === 'lifetime' && (vipCardReady || !selectedVipHasExactRecovery));
+
   const clubShopBuyArt = clubShopBuyTarget ? resolveClubShopProductArt(clubShopBuyTarget) : null;
 
   const productSchema = vipProduct ? vipProductStructuredData(VIP_MEMBERSHIP, vipProduct.plan, vipProduct.gift) : null;
@@ -3862,6 +3898,11 @@ export default function DiamondStorePage({
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
                         )}
                       </div>
+                      {vipTermRunningUntil && vipCardReady && !lifetimeSelected && (
+                        <p className={vipStyles.termsNote} role="status">
+                          Your Current VIP Runs Until {new Date(vipTermRunningUntil).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}. Card Checkout For This Plan Opens That Day, So You Never Pay For Time You Already Have.
+                        </p>
+                      )}
                       <div className={vipStyles.paymentActions}>
                         <button type="button" className={`${vipStyles.action} ${vipStyles.primaryAction}`}
                           disabled={isProcessing || vipPrimaryBlocked} aria-busy={isProcessing}

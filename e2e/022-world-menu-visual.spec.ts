@@ -98,9 +98,18 @@ async function expectDrawerSnapshot(
   if (await dismissErrorNotice.isVisible().catch(() => false)) {
     await dismissErrorNotice.click();
   }
+  // The Sign Up For VIP row is decided per account by the server (visitor,
+  // intro, comeback, member...) and arrives after the drawer opens, so its
+  // pixels cannot be a fixed reference. It is pinned by its own laws
+  // (__tests__/sign-up-for-vip-is-the-top-menu-setting.law.test.mjs) and the
+  // nightly live check. When it joined every drawer on 2026-12-17 (#4257) the
+  // Training reference went red on main for every pull request; this keeps
+  // the drawer's theme reference about the theme; where the row sits is
+  // pinned by that law.
   const pixels = await page.screenshot({
     animations: 'disabled',
     caret: 'hide',
+    style: '[data-menu-top="vip-signup"]{display:none!important}',
     clip: { x: 0, y: 0, width: size.width, height: size.height },
     timeout: 20_000,
   });

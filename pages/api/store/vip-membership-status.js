@@ -20,6 +20,7 @@ import {
 import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs';
 import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
+import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -62,7 +63,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Authorization required' });
     }
 
-    const [profileResult, subscriptionResult] = await Promise.all([
+    const [profileResult, subscriptionResult, settlingResult] = await Promise.all([
       getSupabase()
         .from('profiles')
         .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
@@ -73,6 +74,18 @@ export default async function handler(req, res) {
         .select('tier, status, current_period_end, cancel_at_period_end, stripe_subscription_id, created_at')
         .eq('user_id', user.id)
         .in('status', ['active', 'trialing'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      /* A Card subscription that still blocks Checkout but serves no VIP: a
+         failed renewal (past_due, unpaid) or one still settling (incomplete,
+         paused). Read so the Sign Up For VIP row can send a failed renewal to
+         its card instead of to a checkout that refuses it (2026-12-17). */
+      getSupabase()
+        .from('vip_subscriptions')
+        .select('status, stripe_subscription_id, created_at')
+        .eq('user_id', user.id)
+        .in('status', ['past_due', 'unpaid', 'incomplete', 'paused'])
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -152,9 +165,28 @@ export default async function handler(req, res) {
       phoneOffer = { eligible: false, reason: 'unknown' };
     }
 
+    /* What the Sign Up For VIP row says (2026-12-17): one decision from the
+       same records and the same intro/comeback answers Checkout charges
+       from, read by both menus. See src/lib/store/vipMenuOffer.mjs. */
+    const settlingRow = settlingResult.error ? null : settlingResult.data || null;
+    const settlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
+      ? settlingRow.status
+      : null;
+    const menuOffer = resolveVipMenuOffer({
+          isLifetime,
+          activeCardStatus: isCardSubscription ? subscription?.status || null : null,
+          otherCardStatus: settlingCardStatus,
+          subscriptionsUnread: Boolean(subscriptionResult.error || settlingResult.error),
+          entitlementActive: !isLifetime && !isCardSubscription && entitlementIsActive(profile),
+          entitlementEndsAt: profile?.vip_expires_at || null,
+          introDecision,
+          comebackDecision,
+        });
+
     return res.status(200).json({
       success: true,
       phoneOffer,
+      menuOffer,
       introOffer: {
         ...vipIntroOfferPublicTerms(),
         eligible: introDecision.eligible,
@@ -187,6 +219,8 @@ export default async function handler(req, res) {
         canSwitch: !isLifetime && isCardSubscription && !cancelAtPeriodEnd && ['monthly', 'yearly'].includes(tier),
         canCancel: !isLifetime && isCardSubscription && !cancelAtPeriodEnd,
         partial: Boolean(subscriptionResult.error),
+        // A Card renewal failed and VIP is off until it is paid (2026-12-17).
+        renewalFailed: menuOffer.state === 'update_card',
       },
     });
   } catch (error) {
