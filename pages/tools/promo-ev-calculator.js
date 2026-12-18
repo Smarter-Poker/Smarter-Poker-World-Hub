@@ -24,6 +24,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPromoEvCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -244,8 +246,14 @@ function PromoEvCalculatorPage({
 
   const isEmbed = router.query?.embed === 'true';
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier. With A $1 Drop, 9 Players, No High Hand And Every Hand Reaching Showdown, That Is At Least <strong>{benchmarkFor('ACES_FULL_TENS').breakevenPool1Drop} For Aces Full Of Tens</strong>, <strong>{benchmarkFor('QUAD_2S').breakevenPool1Drop} For Quad 2s</strong>, And <strong>{benchmarkFor('QUAD_8S').breakevenPool1Drop} For Quad 8s</strong>. Real Rooms Need More, Because Hands Fold.
+    </p>
+  );
+
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Bad Beat Jackpot And High-Hand EV Calculator"
         description="Calculate Qualifier Hit Odds, Per-Hand And Hourly Expected Value ($EV) From Bad Beat Jackpots And High-Hand Promos, Plus Breakeven Pool Thresholds."
@@ -253,267 +261,180 @@ function PromoEvCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Bad Beat Jackpot &amp; Promo EV Calculator</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Bad Beat Jackpot (BBJ) &amp; High-Hand Promotion EV Calculator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="promo-ev-calculator"
+        crumb="Bad Beat Jackpot & Promo EV Calculator"
+        heading="Bad Beat Jackpot (BBJ) & High-Hand Promotion EV Calculator"
+        helpAnswer={directAnswer}
+        faqs={PROMO_EV_FAQS}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> Live Casino <strong>Bad Beat Jackpots</strong> And <strong>Hourly High-Hand Promotions</strong> Turn Mathematically Positive EV (+EV) Once The Progressive Pool Crosses The <strong>Breakeven Jackpot Threshold</strong> For Its Qualifier Tier. With A $1 Drop, 9 Players, No High Hand And Every Hand Reaching Showdown, That Is At Least <strong>{benchmarkFor('ACES_FULL_TENS').breakevenPool1Drop} For Aces Full Of Tens</strong>, <strong>{benchmarkFor('QUAD_2S').breakevenPool1Drop} For Quad 2s</strong>, And <strong>{benchmarkFor('QUAD_8S').breakevenPool1Drop} For Quad 8s</strong>. Real Rooms Need More, Because Hands Fold.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Bad Beat Jackpot And High-Hand EV Calculator"
-              toolPath={canonicalPath}
-              summaryText={promoSummaryText}
-              presets={[
-                { id: 'quad_2s_180k', label: '$180,000 BBJ (Quad 2s+ Beaten) + $500/Hr High Hand', pool: 180000, tier: 'QUAD_2S', hh: 500 },
-                { id: 'aces_full_65k', label: '$65,000 BBJ (Aces Full Of Tens+) + $300/Hr High Hand', pool: 65000, tier: 'ACES_FULL_TENS', hh: 300 },
-                { id: 'quad_8s_350k', label: '$350,000 Mega BBJ (Quad 8s+ Beaten)', pool: 350000, tier: 'QUAD_8S', hh: 400 },
-              ]}
-              onSelectPreset={(p) => {
-                setJackpotPool(p.pool);
-                setQualifier(p.tier);
-                setHighHandPrize(p.hh);
-              }}
-            />
+            {directAnswer}
+            <div className="sd-tool-actions">
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
+        )}
+        embed={isEmbed}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Bad Beat Jackpot And High-Hand EV Calculator"
+            toolPath={canonicalPath}
+            summaryText={promoSummaryText}
+            presets={[
+              { id: 'quad_2s_180k', label: '$180,000 BBJ (Quad 2s+ Beaten) + $500/Hr High Hand', pool: 180000, tier: 'QUAD_2S', hh: 500 },
+              { id: 'aces_full_65k', label: '$65,000 BBJ (Aces Full Of Tens+) + $300/Hr High Hand', pool: 65000, tier: 'ACES_FULL_TENS', hh: 300 },
+              { id: 'quad_8s_350k', label: '$350,000 Mega BBJ (Quad 8s+ Beaten)', pool: 350000, tier: 'QUAD_8S', hh: 400 },
+            ]}
+            onSelectPreset={(p) => {
+              setJackpotPool(p.pool);
+              setQualifier(p.tier);
+              setHighHandPrize(p.hh);
+            }}
+          />
         )}
 
         <section
           aria-label="Interactive Bad Beat Jackpot And High-Hand EV Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Bad Beat Jackpot &amp; High-Hand EV Solver
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Bad Beat Jackpot Pool ($)
-                <input
-                  type="number"
-                  min="10000"
-                  step="10000"
-                  value={jackpotPool}
-                  onChange={(e) => setJackpotPool(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+          <div className="sd-tool-fields">
+            <label className="sd-field">
+              <span className="sd-field-label">Bad Beat Jackpot Pool ($)</span>
+              <input
+                className="sd-input"
+                type="number"
+                inputMode="decimal"
+                min="10000"
+                step="10000"
+                value={jackpotPool}
+                onChange={(e) => setJackpotPool(e.target.value)}
+              />
+            </label>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Minimum Losing Qualifier Tier
-                <select
-                  value={qualifier}
-                  onChange={(e) => setQualifier(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  {QUALIFIER_TIERS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Minimum Losing Qualifier Tier</span>
+              <select
+                className="sd-select"
+                value={qualifier}
+                onChange={(e) => setQualifier(e.target.value)}
+              >
+                {QUALIFIER_TIERS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {[
-              { label: 'Loser Share % (40%-50%)', val: loserPct, set: setLoserPct, step: 5, color: '#f8fafc' },
-              { label: 'Winner Share % (20%-25%)', val: winnerPct, set: setWinnerPct, step: 5, color: '#f8fafc' },
-              { label: 'Table Share % (15%-20%)', val: tablePct, set: setTablePct, step: 5, color: '#f8fafc' },
-              { label: 'Room Share % (10%-20%)', val: roomPct, set: setRoomPct, step: 5, color: '#f8fafc' },
-              { label: 'Promo Drop Per Pot ($1 Or $2)', val: promoDrop, set: setPromoDrop, step: 1, color: '#f87171' },
-              { label: 'High-Hand Hourly Prize ($)', val: highHandPrize, set: setHighHandPrize, step: 100, color: '#38bdf8' },
-              { label: 'Active Tables In Room', val: activeTables, set: setActiveTables, step: 1, color: '#f8fafc' },
+              { label: 'Loser Share % (40%-50%)', val: loserPct, set: setLoserPct, step: 5 },
+              { label: 'Winner Share % (20%-25%)', val: winnerPct, set: setWinnerPct, step: 5 },
+              { label: 'Table Share % (15%-20%)', val: tablePct, set: setTablePct, step: 5 },
+              { label: 'Room Share % (10%-20%)', val: roomPct, set: setRoomPct, step: 5 },
+              { label: 'Promo Drop Per Pot ($1 Or $2)', val: promoDrop, set: setPromoDrop, step: 1 },
+              { label: 'High-Hand Hourly Prize ($)', val: highHandPrize, set: setHighHandPrize, step: 100 },
+              { label: 'Active Tables In Room', val: activeTables, set: setActiveTables, step: 1 },
             ].map((input) => (
-              <div key={input.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {input.label}
-                  <input
-                    type="number"
-                    min="0"
-                    step={input.step}
-                    value={input.val}
-                    onChange={(e) => input.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: input.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={input.label} className="sd-field">
+                <span className="sd-field-label">{input.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step={input.step}
+                  value={input.val}
+                  onChange={(e) => input.set(e.target.value)}
+                />
+              </label>
             ))}
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Active Players At Table (8 Or 9)
-                <select
-                  value={playersAtTable}
-                  onChange={(e) => setPlayersAtTable(Number(e.target.value))}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 14,
-                    fontWeight: 700,
-                  }}
-                >
-                  <option value={8}>8 Players At Table</option>
-                  <option value={9}>9 Players At Table</option>
-                </select>
-              </label>
-            </div>
+            <label className="sd-field">
+              <span className="sd-field-label">Active Players At Table (8 Or 9)</span>
+              <select
+                className="sd-select"
+                value={playersAtTable}
+                onChange={(e) => setPlayersAtTable(Number(e.target.value))}
+              >
+                <option value={8}>8 Players At Table</option>
+                <option value={9}>9 Players At Table</option>
+              </select>
+            </label>
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Qualifier Hit Probability
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Qualifier Hit Probability</span>
+              <span className="sd-metric-value sd-emphasis sd-metric-status">
                 {formatOneIn(metrics.oneInHands)}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Showdown Ceiling, {metrics.players}-Handed: Every Hand Sees The River, Both Hole Cards Play
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Gross Promo EV Per Hand
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                +${metrics.grossEvPerHand.toFixed(3)} / Hand
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Gross Promo EV Per Hand</span>
+              <span className="sd-metric-value">
+                +${metrics.grossEvPerHand.toFixed(3)}<span className="sd-metric-unit">/ Hand</span>
+              </span>
+              <span className="sd-metric-note">
                 BBJ +${metrics.bbjEvPerHand.toFixed(3)} | High-Hand +${metrics.highHandEvPerHand.toFixed(3)}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: metrics.netEvPerHour >= 0 ? '1px solid #34d399' : '1px solid #f87171' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Net Promo EV (After Drop)
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: metrics.netEvPerHour >= 0 ? '#34d399' : '#f87171', marginTop: 4 }}>
-                {metrics.netEvPerHour >= 0 ? '+' : '-'}${Math.abs(metrics.netEvPerHour).toFixed(2)} / Hr
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Net Promo EV (After Drop)</span>
+              <span className={'sd-metric-value ' + (metrics.netEvPerHour >= 0 ? ink.gain : ink.loss)}>
+                {metrics.netEvPerHour >= 0 ? '+' : '-'}${Math.abs(metrics.netEvPerHour).toFixed(2)}<span className="sd-metric-unit">/ Hr</span>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.netEvPerHand >= 0 ? '+' : '-'}${Math.abs(metrics.netEvPerHand).toFixed(3)}/Hand (Drop Cost -${metrics.dropCostPerHand.toFixed(3)}, {metrics.handsPerHour} Hands/Hr)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Breakeven Jackpot Pool Threshold
-              </div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Breakeven Jackpot Pool Threshold</span>
+              <span className="sd-metric-value">
                 {metrics.breakevenPool === null ? 'None' : formatPromoMoney(metrics.breakevenPool)}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Loser: {formatPromoMoney(metrics.loserPayout)} | Table Seat: {formatPromoMoney(metrics.tableSeatPayout)}
-              </div>
+              </span>
             </div>
           </div>
 
           {metrics.sharesScaled && (
-            <p style={{ fontSize: 12, lineHeight: 1.6, color: '#f87171', margin: '14px 0 0 0' }}>
+            <p className={'sd-tool-note ' + ink.loss} role="alert">
               Payout Shares Totalled {metrics.enteredSharePct.toFixed(0)}%. A Jackpot Cannot Pay Out More Than 100% Of The Pool, So The Shares Were Scaled Down To 100%.
             </p>
           )}
-          <p style={{ fontSize: 12, lineHeight: 1.6, color: '#94a3b8', margin: '14px 0 0 0' }}>
+          <p className="sd-tool-note">
             {PROMO_EV_MODEL_LINE} Qualifier Odds: {PROMO_EV_ODDS_LABEL}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="promo-ev-calculator"
               toolName="Bad Beat Jackpot & High-Hand Promo EV Calculator"
@@ -529,36 +450,36 @@ function PromoEvCalculatorPage({
               context="tools-promo-ev-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Bad Beat Jackpot Qualifier Odds &amp; Breakeven Pool Benchmark Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Enumerated Qualifier Frequencies And Breakeven Jackpot Pools (9 Players, Default Payout Shares, No High Hand). {PROMO_EV_ODDS_LABEL}
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Qualifier Tier</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>9-Handed Hit Odds (Showdown Ceiling)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Breakeven ($1 Drop)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Breakeven ($2 Drop)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Which Hands Can Qualify</th>
+                <tr>
+                  <th scope="col">Qualifier Tier</th>
+                  <th scope="col">9-Handed Hit Odds (Showdown Ceiling)</th>
+                  <th scope="col">Breakeven ($1 Drop)</th>
+                  <th scope="col">Breakeven ($2 Drop)</th>
+                  <th scope="col">Which Hands Can Qualify</th>
                 </tr>
               </thead>
               <tbody>
                 {PROMO_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.qualifier} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.qualifier}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.hitOdds}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.breakevenPool1Drop}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.breakevenPool2Drop}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.strategicNote}</td>
+                  <tr key={row.qualifier}>
+                    <td className="sd-cell-head" data-label="Qualifier Tier">{row.qualifier}</td>
+                    <td className="sd-cell-value" data-label="9-Handed Hit Odds (Showdown Ceiling)">{row.hitOdds}</td>
+                    <td className="sd-cell-emphasis" data-label="Breakeven ($1 Drop)">{row.breakevenPool1Drop}</td>
+                    <td className="sd-cell-value" data-label="Breakeven ($2 Drop)">{row.breakevenPool2Drop}</td>
+                    <td data-label="Which Hands Can Qualify">{row.strategicNote}</td>
                   </tr>
                 ))}
               </tbody>
@@ -567,24 +488,24 @@ function PromoEvCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Live Cash Game &amp; Rake Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/rake-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/rake-calculator" className="sd-button sd-primary">
               Live Cash Game Rake &amp; Drop Calculator
             </Link>
-            <Link href="/tools/session-planner" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/session-planner" className="sd-button">
               Live Cash Session &amp; Stop-Loss Planner
             </Link>
-            <Link href="/tools/poker-tax-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/poker-tax-calculator" className="sd-button">
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
-            <Link href="/poker-rooms/guides" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/poker-rooms/guides" className="sd-button">
               12 Regional Live Poker Market Guides
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -622,8 +543,8 @@ function PromoEvCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

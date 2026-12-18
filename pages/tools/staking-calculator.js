@@ -20,6 +20,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import ink from '../../src/components/tools/toolResultInk.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderStakingCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -236,8 +238,22 @@ export default function StakingCalculatorPage({
 
   const isEmbed = router.query?.embed === 'true';
 
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In Tournament Staking, An Investor Buying Share <strong>S%</strong> Of A Package At <strong>Markup M</strong> Pays <strong>Package * S% * M</strong> Upfront And Receives <strong>S% Of Gross Cashes</strong>. For An Investor To Break Even ($0 EV), The Player True ROI Must At Least Equal <strong>(Markup - 1) * 100%</strong>.
+    </p>
+  );
+  const fields = [
+    { label: 'Total Package Buy-Ins ($)', value: packageBuyIns, set: setPackageBuyIns, min: '100', step: '500' },
+    { label: 'Markup Multiplier (1.00x To 1.50x)', value: markup, set: setMarkup, min: '1.00', max: '1.50', step: '0.01' },
+    { label: 'Action Sold Percentage (10% To 90%)', value: actionSoldPct, set: setActionSoldPct, min: '10', max: '90', step: '5' },
+    { label: 'Investor Share Purchased (1% To 50%)', value: investorSharePct, set: setInvestorSharePct, min: '1', max: '50', step: '1' },
+    { label: 'Total Series Cashes ($)', value: totalCashes, set: setTotalCashes, min: '0', step: '1000' },
+    { label: 'Player True Estimated ROI (%)', value: trueRoiPct, set: setTrueRoiPct, min: '-50', max: '200', step: '5' },
+  ];
+
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Poker Staking & Markup Split Calculator"
         description="Calculate Tournament Staking Markup, Investor Share Cost, Package EV Breakeven ROI, And Post-Series Payout Splits With Copyable Backing Summaries."
@@ -245,320 +261,131 @@ export default function StakingCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
+      <ToolPageShell
+        slug="staking-calculator"
+        crumb="Poker Staking & Markup Split Calculator"
+        heading="Poker Staking & Markup Split Calculator"
+        helpAnswer={directAnswer}
+        faqs={STAKING_CALCULATOR_FAQS}
+        intro={isEmbed ? null : directAnswer}
+        embed={isEmbed}
+      >
         {!isEmbed && (
-          <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-            <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-            {' / '}
-            <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-            {' / '}
-            <span>Poker Staking &amp; Markup Split Calculator</span>
-          </nav>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Staking &amp; Markup Split Calculator
-        </h1>
-
-        {!isEmbed && (
-          <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> In Tournament Staking, An Investor Buying Share <strong>S%</strong> Of A Package At <strong>Markup M</strong> Pays <strong>Package * S% * M</strong> Upfront And Receives <strong>S% Of Gross Cashes</strong>. For An Investor To Break Even ($0 EV), The Player True ROI Must At Least Equal <strong>(Markup - 1) * 100%</strong>.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Poker Staking And Markup Split Calculator"
-              toolPath={canonicalPath}
-              summaryText={`$${metrics.safePackage.toLocaleString('en-US')} Package @ ${metrics.safeMarkup}x Markup (${metrics.safeSoldPct}% Sold): 1% Costs $${metrics.costPerOnePctAtMarkup} | Breakeven ROI = +${metrics.requiredBreakevenRoiPct}%`}
-              presets={[
-                { id: 'wsop_10k_pack', label: '$10,000 WSOP Package @ 1.15x Markup (50% Sold)', pkg: 10000, mu: 1.15, sold: 50, share: 10, cashes: 24000, roi: 25 },
-                { id: 'regional_5k', label: '$5,000 Circuit Series @ 1.08x Markup (40% Sold)', pkg: 5000, mu: 1.08, sold: 40, share: 10, cashes: 11000, roi: 22 },
-                { id: 'high_roller_25k', label: '$25,000 High Roller Shot @ 1.00x Par (60% Sold)', pkg: 25000, mu: 1.0, sold: 60, share: 20, cashes: 45000, roi: 15 },
-              ]}
-              onSelectPreset={(p) => {
-                setPackageBuyIns(p.pkg);
-                setMarkup(p.mu);
-                setActionSoldPct(p.sold);
-                setInvestorSharePct(p.share);
-                setTotalCashes(p.cashes);
-                setTrueRoiPct(p.roi);
-              }}
-            />
-          </>
+          <CalculatorShareAndPresets
+            toolTitle="Poker Staking And Markup Split Calculator"
+            toolPath={canonicalPath}
+            summaryText={`$${metrics.safePackage.toLocaleString('en-US')} Package @ ${metrics.safeMarkup}x Markup (${metrics.safeSoldPct}% Sold): 1% Costs $${metrics.costPerOnePctAtMarkup} | Breakeven ROI = +${metrics.requiredBreakevenRoiPct}%`}
+            presets={[
+              { id: 'wsop_10k_pack', label: '$10,000 WSOP Package @ 1.15x Markup (50% Sold)', pkg: 10000, mu: 1.15, sold: 50, share: 10, cashes: 24000, roi: 25 },
+              { id: 'regional_5k', label: '$5,000 Circuit Series @ 1.08x Markup (40% Sold)', pkg: 5000, mu: 1.08, sold: 40, share: 10, cashes: 11000, roi: 22 },
+              { id: 'high_roller_25k', label: '$25,000 High Roller Shot @ 1.00x Par (60% Sold)', pkg: 25000, mu: 1.0, sold: 60, share: 20, cashes: 45000, roi: 15 },
+            ]}
+            onSelectPreset={(p) => {
+              setPackageBuyIns(p.pkg);
+              setMarkup(p.mu);
+              setActionSoldPct(p.sold);
+              setInvestorSharePct(p.share);
+              setTotalCashes(p.cashes);
+              setTrueRoiPct(p.roi);
+            }}
+          />
         )}
 
         {/* Interactive Staking Calculator */}
         <section
           aria-label="Interactive Poker Staking Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
+          className="sd-panel sd-tool-panel"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
-              Interactive Staking Package, Markup EV &amp; Settlement Builder
-            </h2>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <button
-                type="button"
-                onClick={handleCopyStakingPackage}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedPackage ? '#059669' : '#020608',
-                  color: '#38bdf8',
-                  border: '1px solid #38bdf8',
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedPackage ? 'Copied X / Discord Post!' : 'Copy Staking Package For X / Discord'}
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyScenarioLink}
-                style={{
-                  padding: '8px 14px',
-                  background: copiedLink ? '#059669' : '#25c8ff',
-                  color: '#020608',
-                  border: 0,
-                  borderRadius: '2px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
-              </button>
-            </div>
+          <h2 className="sd-section-title">
+            Interactive Staking Package, Markup EV &amp; Settlement Builder
+          </h2>
+          <div className="sd-tool-links">
+            <button
+              type="button"
+              className="sd-button"
+              data-state={copiedPackage ? 'done' : undefined}
+              onClick={handleCopyStakingPackage}
+            >
+              {copiedPackage ? 'Copied X / Discord Post!' : 'Copy Staking Package For X / Discord'}
+            </button>
+            <button
+              type="button"
+              className="sd-button sd-primary"
+              data-state={copiedLink ? 'done' : undefined}
+              onClick={handleCopyScenarioLink}
+            >
+              {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
+            </button>
           </div>
 
           {/* 6 Interactive Inputs */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 22 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Package Buy-Ins ($)
+          <div className="sd-tool-fields">
+            {fields.map((field) => (
+              <label key={field.label} className="sd-field">
+                <span className="sd-field-label">{field.label}</span>
                 <input
+                  className="sd-input"
                   type="number"
-                  min="100"
-                  step="500"
-                  value={packageBuyIns}
-                  onChange={(e) => setPackageBuyIns(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
+                  inputMode="decimal"
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  value={field.value}
+                  onChange={(e) => field.set(e.target.value)}
                 />
               </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Markup Multiplier (1.00x To 1.50x)
-                <input
-                  type="number"
-                  min="1.00"
-                  max="1.50"
-                  step="0.01"
-                  value={markup}
-                  onChange={(e) => setMarkup(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#25c8ff',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Action Sold Percentage (10% To 90%)
-                <input
-                  type="number"
-                  min="10"
-                  max="90"
-                  step="5"
-                  value={actionSoldPct}
-                  onChange={(e) => setActionSoldPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Investor Share Purchased (1% To 50%)
-                <input
-                  type="number"
-                  min="1"
-                  max="50"
-                  step="1"
-                  value={investorSharePct}
-                  onChange={(e) => setInvestorSharePct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#38bdf8',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Total Series Cashes ($)
-                <input
-                  type="number"
-                  min="0"
-                  step="1000"
-                  value={totalCashes}
-                  onChange={(e) => setTotalCashes(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#34d399',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                Player True Estimated ROI (%)
-                <input
-                  type="number"
-                  min="-50"
-                  max="200"
-                  step="5"
-                  value={trueRoiPct}
-                  onChange={(e) => setTrueRoiPct(e.target.value)}
-                  style={{
-                    width: '100%',
-                    marginTop: 6,
-                    padding: '10px 12px',
-                    borderRadius: '2px',
-                    border: '1px solid #334155',
-                    background: '#020608',
-                    color: '#f8fafc',
-                    fontSize: 15,
-                    fontWeight: 700,
-                  }}
-                />
-              </label>
-            </div>
+            ))}
           </div>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Total Sold Action Collected
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Total Sold Action Collected</span>
+              <span className="sd-metric-value sd-emphasis">
                 ${metrics.totalSoldActionCollected.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Cost Per 1%: ${metrics.costPerOnePctAtMarkup} | Player Net Risk: ${metrics.playerNetOutOfPocket.toLocaleString('en-US')}
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Investor Breakeven ROI &amp; EV ({metrics.safeInvestorPct}%)
-              </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: metrics.investorExpectedNetEv >= 0 ? '#34d399' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
-                {metrics.investorExpectedNetEv >= 0 ? '+' : '-'}${Math.abs(metrics.investorExpectedNetEv).toLocaleString('en-US')} EV ({metrics.investorExpectedRoiPct}%)
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Investor Breakeven ROI &amp; EV ({metrics.safeInvestorPct}%)</span>
+              <span className={'sd-metric-value ' + (metrics.investorExpectedNetEv >= 0 ? ink.gain : ink.loss)}>
+                {metrics.investorExpectedNetEv >= 0 ? '+' : '-'}${Math.abs(metrics.investorExpectedNetEv).toLocaleString('en-US')}<span className="sd-metric-unit">EV ({metrics.investorExpectedRoiPct}%)</span>
+              </span>
+              <span className="sd-metric-note">
                 Share Cost: ${metrics.investorShareCost.toLocaleString('en-US')} | Breakeven ROI: +{metrics.requiredBreakevenRoiPct}%
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Post-Series Payout To Investors ({metrics.safeSoldPct}%)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Post-Series Payout To Investors ({metrics.safeSoldPct}%)</span>
+              <span className="sd-metric-value">
                 ${metrics.totalPayoutToAllInvestors.toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 {metrics.safeInvestorPct}% Investor Payout: ${metrics.singleInvestorPayout.toLocaleString('en-US')} (Net {metrics.singleInvestorNetProfit >= 0 ? '+' : '-'}${Math.abs(metrics.singleInvestorNetProfit).toLocaleString('en-US')})
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Player Retained Profit (After Splits)
-              </div>
-              <div
-                style={{
-                  fontSize: 26,
-                  fontWeight: 800,
-                  color: metrics.playerTotalNetProfit >= 0 ? '#38bdf8' : '#f87171',
-                  marginTop: 4,
-                }}
-              >
+            <div className="sd-metric">
+              <span className="sd-metric-label">Player Retained Profit (After Splits)</span>
+              <span className={'sd-metric-value ' + (metrics.playerTotalNetProfit >= 0 ? ink.gain : ink.loss)}>
                 {metrics.playerTotalNetProfit >= 0 ? '+' : '-'}${Math.abs(metrics.playerTotalNetProfit).toLocaleString('en-US')}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+              </span>
+              <span className="sd-metric-note">
                 Retained Cashes: ${metrics.playerRetainedCashes.toLocaleString('en-US')} + Markup: ${metrics.markupPremiumCollected.toLocaleString('en-US')}
-              </div>
+              </span>
             </div>
           </div>
-          <p style={{ margin: '16px 0 0 0', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
+          <p className="sd-tool-note">
             {STAKING_MODEL_NOTE}
           </p>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="staking-calculator"
               toolName="Poker Staking & Markup Split Calculator"
@@ -574,34 +401,34 @@ export default function StakingCalculatorPage({
               context="tools-staking-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Tournament Staking Markup &amp; Investor EV Benchmark Matrix
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 How Markup Multipliers Affect Investor Breakeven ROI And Net Expected Return
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Markup Tier</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Breakeven ROI</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Investor Net Return (At {MARKUP_TABLE_PAGE_ROI_PCT}% Player ROI)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Appropriate Tournament Environment</th>
+                <tr>
+                  <th scope="col">Markup Tier</th>
+                  <th scope="col">Required Breakeven ROI</th>
+                  <th scope="col">Investor Net Return (At {MARKUP_TABLE_PAGE_ROI_PCT}% Player ROI)</th>
+                  <th scope="col">Appropriate Tournament Environment</th>
                 </tr>
               </thead>
               <tbody>
                 {MARKUP_BENCHMARK_TABLE.map((row) => (
-                  <tr key={row.markup} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.markup}</td>
-                    <td style={{ padding: '10px 14px', color: '#25c8ff', fontWeight: 700 }}>{row.breakevenRoi}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.investorEvAt20Roi}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.recommendedField}</td>
+                  <tr key={row.markup}>
+                    <td className="sd-cell-head" data-label="Markup Tier">{row.markup}</td>
+                    <td className="sd-cell-emphasis" data-label="Required Breakeven ROI">{row.breakevenRoi}</td>
+                    <td className="sd-cell-value" data-label={`Investor Net Return (At ${MARKUP_TABLE_PAGE_ROI_PCT}% Player ROI)`}>{row.investorEvAt20Roi}</td>
+                    <td data-label="Appropriate Tournament Environment">{row.recommendedField}</td>
                   </tr>
                 ))}
               </tbody>
@@ -610,24 +437,24 @@ export default function StakingCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Tournament, Chop &amp; Tax Tools
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/chop-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/chop-calculator" className="sd-button sd-primary">
               Final Table Deal &amp; ICM Chop Calculator
             </Link>
-            <Link href="/tools/poker-tax-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/poker-tax-calculator" className="sd-button">
               US Poker Tax &amp; Form W-2G Calculator
             </Link>
-            <Link href="/tools/payout-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/payout-calculator" className="sd-button">
               Tournament Payout Calculator
             </Link>
-            <Link href="/tools/variance-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/variance-calculator" className="sd-button">
               Variance &amp; Downswing Simulator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -665,8 +492,8 @@ export default function StakingCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 
