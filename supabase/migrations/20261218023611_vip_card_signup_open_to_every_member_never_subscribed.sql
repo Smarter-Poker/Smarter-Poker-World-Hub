@@ -1,5 +1,5 @@
 -- ===========================================================================
--- 20261218015916_vip_card_signup_open_to_every_member_never_subscribed.sql
+-- 20261218023611_vip_card_signup_open_to_every_member_never_subscribed.sql
 -- ===========================================================================
 -- TIER:         3
 -- AUTHOR:       Claude (World Hub, VIP $1 signup for every member who never took it)

@@ -122,7 +122,7 @@ export default async function handler(req, res) {
        `checkoutOpensAt` is set only while Card checkout would actually refuse
        (VIP_ENTITLEMENT_ACTIVE): Lifetime, or a running term on an account that
        already subscribed. A member who never subscribed is never refused
-       (migration 20261218015916). Same database rule as the checkout claim. */
+       (migration 20261218023611). Same database rule as the checkout claim. */
     const introDecision = isLifetime
       ? { eligible: false, reason: 'lifetime' }
       : await resolveVipIntroOffer(getSupabase(), user);

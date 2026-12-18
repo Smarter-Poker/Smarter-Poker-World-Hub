@@ -31,7 +31,7 @@ export async function readVipIntroEligibility(supabase, userId) {
  * running? Asked of the database, never re-derived here:
  * public.vip_running_term_blocks_card_checkout is the SAME function
  * claim_vip_subscription_checkout and admit_vip_subscription_checkout call
- * (migration 20261218015916), so a display and checkout cannot disagree.
+ * (migration 20261218023611), so a display and checkout cannot disagree.
  *
  * Dan, 2026-12-17: "make sure if they have never signed up for the $1 vip it
  * is never hidden." A running term (a free month, Diamonds, a gift) never

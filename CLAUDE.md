@@ -437,7 +437,7 @@ has not subscribed by Card; only Lifetime, Lifetime provenance, or an account
 that already holds or held a Card or in-app subscription is refused. No
 reversal may take back a live Card month: gift refund/dispute and the
 test-funding void floor at `public.vip_live_card_term(uuid)` (migration
-20261218015916).
+20261218023611).
 
 Why it broke: checkout only admitted a term it could prove free, so a
 Diamond-paid or gifted member who never subscribed was refused; the menu rows used "not VIP", the store
