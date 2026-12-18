@@ -116,6 +116,8 @@ JOB_TIMEOUTS = {
     '/api/internal/login-bridge-probe': 90,   # relay: Commander's two-leg probe takes 10-30s, relay caps at 50s
     '/api/internal/commander-tournament-watch-live': 90,   # relay caps at 55s
     '/api/internal/commander-tournament-watch-money': 90,  # relay caps at 55s
+    '/api/internal/commander-cashier-probe': 90,          # relay caps at 55s
+    '/api/internal/commander-cage-reconciliation': 90,    # relay caps at 55s
     '/api/internal/commander-tournament-alerts': 45,       # relay caps at 25s
     '/api/cron/seo-indexnow':           45,   # fetches 5 XML sitemaps (6s cap) + IndexNow submission (8s/endpoint)
     '/api/internal/provider-account-watch': 90, # ~40 read-only provider calls, route caps at 60s
@@ -602,6 +604,16 @@ ALL_CRONS = [
     # short. Commander answers 500 when a check fails, which is what pages.
     ('/api/internal/commander-tournament-watch-live',  dict(minute=13)),
     ('/api/internal/commander-tournament-watch-money', dict(hour=9, minute=29)),
+    # Club Commander cashier probe and cage reconciliation (2026-12-18, owner
+    # instruction). PROBE (hourly at :42): in a sandbox room that can never be a
+    # real one, scan a card, register it into a tournament, take the buy-in, then
+    # undo both, through Commander's production route handlers. RECONCILIATION
+    # (daily 11:10 UTC, 5:10 AM Chicago standard): the Cashier page, Close Day,
+    # the Z report and the raw ledger must agree on yesterday's drawer; read-only.
+    # Hub relay with the same probe ticket as the login-bridge probe. Commander
+    # answers 500 when a step fails, which is what pages.
+    ('/api/internal/commander-cashier-probe',          dict(minute=42)),
+    ('/api/internal/commander-cage-reconciliation',    dict(hour=11, minute=10)),
     # Club Commander tournament player reminders (2026-12-14, Phase 6). Players
     # who pre-registered and left "Remind Me Before It Starts" on get an app
     # push, text or email shortly before the event starts. Same hub relay and
@@ -2036,6 +2048,8 @@ CRITICAL_JOBS = {
     '/api/internal/login-bridge-probe': 2,   # hourly; 2 = ~2h of broken sign-in, never a single blip
     '/api/internal/commander-floor-call-alerts': 5,  # every minute; 5 = five minutes in which an unclaimed urgent call could page nobody
     '/api/internal/commander-tournament-watch-live': 2,   # hourly; 2 = a tournament problem for two hours running
+    '/api/internal/commander-cashier-probe': 2,           # hourly; 2 = the cage could not register or refund for two hours running
+    '/api/internal/commander-cage-reconciliation': 1,     # daily; two screens disagreeing about the drawer pages the next morning
     '/api/internal/commander-tournament-watch-money': 1,  # daily; a closeout that does not balance pages the next morning
     '/api/internal/commander-tournament-alerts': 3,       # every five minutes; 3 = fifteen minutes in which reminders could go unsent
     '/api/internal/commander-member-messages': 3,         # hourly; 3 = three consecutive missed retention sweeps
@@ -2069,6 +2083,8 @@ CRITICAL_JOBS = {
     '/api/cron/seo-indexnow':           2,   # daily 06:17 UTC; 2 = two consecutive days of failed IndexNow search pings
 }
 CRITICAL_RUNBOOKS = {
+    '/api/internal/commander-cashier-probe': 'smarter-poker-commander/docs/runbooks/cashier.md section 2',
+    '/api/internal/commander-cage-reconciliation': 'smarter-poker-commander/docs/runbooks/cashier.md section 3',
     '/api/internal/login-bridge-probe': 'smarter-poker-commander/docs/runbooks/login-bridge.md',
     '/api/internal/pnm-integrity-refresh': 'World-Hub .agent/audits/2026-09-05-poker-near-me-phase-6-final-closeout.md',
     '/api/cron/video-library-scraper':  'World-Hub CLAUDE.md 11.3 + journalctl -u openclaw | grep video-library',
