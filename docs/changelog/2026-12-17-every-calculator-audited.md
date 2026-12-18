@@ -396,3 +396,28 @@ and each one is published at /corrections.
 - Was: The Markdown Route Read winrate While The Page Wrote wr, So A 9 BB/100, 95 SD, 15,000-Hand Link Printed 5 BB/100 And [-10.20, +20.20]. The Share Card Ignored Hourly Mode And Showed [-16.98, +106.98] BB/100 For A $45/Hr Result. The FAQ Said 694,300 Hands; The Formula Gives 693,889.
 - Now: The Same Link Prints 9 BB/100 And [-6.20, +24.20]. The Hourly Share Card Shows [-5.92, 95.92] $/Hr, Matching The Page. The FAQ And Table Say 693,889 Hands. In Hourly Mode The Sample Card No Longer Uses A Hidden 85 BB/100.
 - Guard: `__tests__/calculator-audit-E1.law.test.mjs`
+
+## What the merge itself caught
+
+The batch agents ran the unit tests for their tools but not the repository's
+own CI scripts, so the integrated branch failed four checks the first time.
+Each was fixed at its cause, not waived:
+
+- **Dead duplicate math.** Six functions were left behind with no caller,
+  among them a private ICM routine in the share-card engine and an unused
+  matchup accessor emitted by the generator. A second copy of math with no
+  caller is cause 1 waiting to happen, so each was deleted (the generator no
+  longer emits its accessor), not added to an allowlist. The Training surface
+  inventory (`scripts/training-surface-inventory.mjs`) is what finds these.
+- **A discovery loop with no floor.** The method-note test loops over
+  `pages/tools`; it now asserts at least 45 pages, so a moved folder fails
+  instead of passing over nothing
+  (`__tests__/a-test-that-reads-nothing-fails.law.test.mjs`).
+- **Crawler file out of sync.** `public/llms-full.txt` is generated; after
+  renaming catalogue titles run `node scripts/generate-llms-full.mjs --write`.
+- **Title case.** Formula copy used a lowercase `x`; it is now the
+  multiplication sign, and statute references read `165(D)` as elsewhere on
+  the site (`node scripts/ci/check-title-case.mjs`).
+
+Before pushing a calculator change, run those three scripts as well as the
+law tests.
