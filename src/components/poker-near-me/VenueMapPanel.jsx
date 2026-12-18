@@ -1,4 +1,4 @@
-import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
+import { mapPoint, toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { useState, useEffect, useRef, useId, useMemo, useCallback } from 'react';
 import { radiusToZoom } from './pnm-utils';
 import {
@@ -181,9 +181,8 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
       leafletRef.current = L;
       setClusteringAvailable(runtime.clusteringAvailable);
 
-      const center = userLocation
-        ? [userLocation.lat, userLocation.lng]
-        : [36.1699, -115.1398]; // Default: Las Vegas
+      const initialUserCoords = userLocation ? toLeafletLatLng(userLocation.lat, userLocation.lng) : null;
+      const center = initialUserCoords || [36.1699, -115.1398]; // Default: Las Vegas
 
       const session = createPokerMapSession({
         L,
@@ -191,7 +190,7 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         onTileStatus: ({ status }) => { if (mountedRef.current) setTileStatus(status); },
         mapOptions: {
           center,
-          zoom: userLocation ? 10 : 5,
+          zoom: initialUserCoords ? 10 : 5,
           dragging: true,
           tap: true,
           touchZoom: true,
@@ -240,9 +239,8 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         viewportBoundsRef.current = pokerMapBoundsFromLeaflet(bounds);
         const inFrame = activeVenuesRef.current.filter((venue) => {
           if (!isVenueMapEligible(venue)) return false;
-          const lat = Number(venue?.latitude);
-          const lng = Number(venue?.longitude);
-          return Number.isFinite(lat) && Number.isFinite(lng) && bounds.contains([lat, lng]);
+          const coords = toLeafletLatLng(venue?.latitude ?? venue?.lat, venue?.longitude ?? venue?.lng);
+          return Boolean(coords) && bounds.contains(coords);
         }).length;
         setViewportCount(inFrame);
         setZoomLevel(map.getZoom());
@@ -337,10 +335,10 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
         : buildPokerVenuePopupHtml(v, { variant: 'compact' });
 
       // Tour pins render at exact venue coordinates — tour takes visual precedence
-      const lat = v.latitude;
-      const lng = v.longitude;
+      const coords = toLeafletLatLng(v.latitude ?? v.lat, v.longitude ?? v.lng);
+      if (!coords) return;
 
-      const marker = L.marker([lat, lng], {
+      const marker = L.marker(coords, {
         icon: venueIcon,
         zIndexOffset: isTourStop ? 500 : 0,
         keyboard: true,
@@ -367,7 +365,10 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     scheduleKeyboardTargetSync();
     const currentBounds = map.getBounds();
     viewportBoundsRef.current = pokerMapBoundsFromLeaflet(currentBounds);
-    setViewportCount(validVenues.filter((venue) => currentBounds.contains([Number(venue.latitude), Number(venue.longitude)])).length);
+    setViewportCount(validVenues.filter((venue) => {
+      const coords = toLeafletLatLng(venue.latitude ?? venue.lat, venue.longitude ?? venue.lng);
+      return Boolean(coords) && currentBounds.contains(coords);
+    }).length);
     setZoomLevel(map.getZoom());
     if (!telemetrySentRef.current) {
       telemetrySentRef.current = true;
@@ -388,10 +389,11 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     }
 
     // Add user location marker
-    if (userLocation) {
+    const userCoords = userLocation ? toLeafletLatLng(userLocation.lat, userLocation.lng) : null;
+    if (userCoords) {
       const userIcon = createPokerUserLocationIcon(L);
 
-      userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], {
+      userMarkerRef.current = L.marker(userCoords, {
         icon: userIcon,
         zIndexOffset: 1000,
         keyboard: true,
@@ -406,15 +408,20 @@ export default function VenueMapPanel({ venues = [], userLocation: requestedUser
     // Fit bounds to show ALL venue markers — auto-expands when search widens.
     // Only when the geography actually changed (see geoSignature above).
     if (!geoChanged) return;
-    if (validVenues.length > 0) {
-      const bounds = L.latLngBounds(validVenues.map(v => [v.latitude, v.longitude]));
-      if (userLocation) bounds.extend([userLocation.lat, userLocation.lng]);
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13, animate: true, duration: 0.6 });
-    } else if (userLocation) {
+    const validVenueCoords = validVenues
+      .map(v => toLeafletLatLng(v.latitude ?? v.lat, v.longitude ?? v.lng))
+      .filter(Boolean);
+    if (validVenueCoords.length > 0) {
+      const bounds = L.latLngBounds(validVenueCoords);
+      if (userCoords) bounds.extend(userCoords);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13, animate: true, duration: 0.6 });
+      }
+    } else if (userCoords) {
       // No venues — just center on user
       const zoom = radiusMiles && radiusMiles !== 'any' && radiusMiles !== 'Any'
         ? radiusToZoom(radiusMiles) : 10;
-      map.setView([userLocation.lat, userLocation.lng], zoom, { animate: true, duration: 0.6 });
+      map.setView(userCoords, zoom, { animate: true, duration: 0.6 });
     }
   }, [activeVenues, userLocation, radiusMiles, mapReady, clusteringAvailable, integritySummary]);
 

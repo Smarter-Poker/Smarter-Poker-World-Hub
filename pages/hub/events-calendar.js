@@ -41,6 +41,7 @@ import VenueOfflineBanner from '../../src/components/poker-near-me/VenueOfflineB
 import SkipToMainLink from '../../src/components/poker-near-me/SkipToMainLink';
 import useDistanceUnit from '../../src/hooks/useDistanceUnit';
 import { formatDistance, formatRadiusOption } from '../../src/lib/poker-near-me/constants.mjs';
+import { mapPoint, aggregateEventsCalendarVenues } from '../../src/lib/poker-near-me/mapPoint.mjs';
 
 // AEO phase 3 (2026-09-17): this page had copy and no structured data.
 const EVENTS_CALENDAR_FAQS = [
@@ -573,7 +574,13 @@ function LocationModal({ isOpen, onClose, onSetLocation, currentLocation }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (!isMountedRef.current || request !== gpsRequestRef.current) return;
-        onSetLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'My Location (GPS)', source: 'gps' });
+        const pt = mapPoint({ lat: pos?.coords?.latitude, lng: pos?.coords?.longitude });
+        if (!pt) {
+          setGpsLoading(false);
+          setLocError('GPS Coordinates Invalid. Please Enter A City.');
+          return;
+        }
+        onSetLocation({ lat: Number(pt.lat), lng: Number(pt.lng), label: 'My Location (GPS)', source: 'gps' });
         setGpsLoading(false);
         closeModal();
       },
@@ -590,9 +597,9 @@ function LocationModal({ isOpen, onClose, onSetLocation, currentLocation }) {
     invalidateGps();
     setGpsLoading(false);
     setLocError('');
-    const coords = resolveCityCoords(cityStr);
+    const coords = mapPoint(resolveCityCoords(cityStr));
     if (coords) {
-      onSetLocation({ lat: coords.lat, lng: coords.lng, label: cityStr, source: 'city' });
+      onSetLocation({ lat: Number(coords.lat), lng: Number(coords.lng), label: cityStr, source: 'city' });
       closeModal();
     }
   };
@@ -603,9 +610,9 @@ function LocationModal({ isOpen, onClose, onSetLocation, currentLocation }) {
     setGpsLoading(false);
     setLocError('');
     const locationStr = stateInput ? `${cityInput}, ${stateInput}` : cityInput;
-    const coords = resolveCityCoords(locationStr);
+    const coords = mapPoint(resolveCityCoords(locationStr));
     if (coords) {
-      onSetLocation({ lat: coords.lat, lng: coords.lng, label: locationStr, source: 'manual' });
+      onSetLocation({ lat: Number(coords.lat), lng: Number(coords.lng), label: locationStr, source: 'manual' });
       closeModal();
     } else if (stateInput) {
       onSetLocation({ lat: null, lng: null, label: stateInput, source: 'state', state: stateInput });
@@ -797,12 +804,16 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed && ((parsed.coordinates && parsed.coordinates.lat) || (parsed.lat && parsed.lng))) {
-          const lat = parsed.coordinates ? parsed.coordinates.lat : parsed.lat;
-          const lng = parsed.coordinates ? parsed.coordinates.lng : parsed.lng;
+        const savedPoint = parsed
+          ? mapPoint({
+              lat: parsed.coordinates ? parsed.coordinates.lat : parsed.lat,
+              lng: parsed.coordinates ? parsed.coordinates.lng : parsed.lng,
+            })
+          : null;
+        if (savedPoint) {
           setUserLocation({
-            lat: lat,
-            lng: lng,
+            lat: Number(savedPoint.lat),
+            lng: Number(savedPoint.lng),
             label: parsed.location || parsed.label || 'My Location'
           });
           setDistance(parsed.radius || parsed.distance || '50');
@@ -817,9 +828,11 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           if (!isMounted || request !== locationRequestRef.current) return;
+          const gpsPoint = mapPoint({ lat: pos?.coords?.latitude, lng: pos?.coords?.longitude });
+          if (!gpsPoint) return;
           setUserLocation({
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
+            lat: Number(gpsPoint.lat),
+            lng: Number(gpsPoint.lng),
             label: 'My Location',
             source: 'gps',
           });
@@ -865,9 +878,10 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
       params.set('east', String(mapBounds.east));
       params.set('west', String(mapBounds.west));
     } else {
-      if (userLocation?.lat != null && userLocation?.lng != null) {
-        params.set('lat', userLocation.lat);
-        params.set('lng', userLocation.lng);
+      const geoPoint = mapPoint(userLocation);
+      if (geoPoint) {
+        params.set('lat', String(Number(geoPoint.lat)));
+        params.set('lng', String(Number(geoPoint.lng)));
         if (distance && distance !== 'any') params.set('radius', distance);
       }
       if (userLocation?.state) {
@@ -1143,47 +1157,13 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
 
   // Aggregate events by venue for Map View (respecting dayOfWeek filter + direct detailUrl)
   const mapEvents = useMemo(() => {
-    const venueMap = {};
-    const sourceEvents = !dayOfWeek
-      ? events
-      : events.filter(e => {
-          if (!e.event_date) return false;
-          const d = new Date(e.event_date + 'T12:00:00Z');
-          const dayName = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase();
-          if (dayOfWeek === 'weekend') {
-            return dayName === 'friday' || dayName === 'saturday' || dayName === 'sunday';
-          }
-          return dayName === dayOfWeek.toLowerCase();
-        });
-    sourceEvents.forEach(e => {
-      if (!e.latitude || !e.longitude) return;
-      const vKey = e.venue_name || e.event_name;
-      if (!vKey) return;
-
-      if (!venueMap[vKey]) {
-        const stableId = e.venue_id || e.series_id || e.tour_event_id ||
-          `loc-${e.latitude.toFixed(4)}-${e.longitude.toFixed(4)}`;
-        const detailUrl =
-          (e.venue_id && e.source === 'daily') ? `/hub/venues/${e.venue_slug || e.venue_id}` :
-          e.series_id ? `/hub/series/${e.series_id}` :
-          (e.tour_code && e.source === 'tour') ? `/hub/tours/${encodeURIComponent(e.tour_code)}` :
-          null;
-        venueMap[vKey] = {
-          id: stableId,
-          name: vKey,
-          venue_type: (e.source === 'series' || e.source === 'tour') ? 'poker_tour' : 'card_room',
-          tour_code: e.tour_code,
-          logo_url: e.logo_url,
-          latitude: e.latitude,
-          longitude: e.longitude,
-          city: e.city,
-          state: e.state,
-          trust_score: 5,
-          detailUrl,
-        };
-      }
+    return aggregateEventsCalendarVenues(events, dayOfWeek).map((venue) => {
+      const detailUrl = venue.detailUrl;
+      return {
+        ...venue,
+        detailUrl,
+      };
     });
-    return Object.values(venueMap || {});
   }, [events, dayOfWeek]);
 
   const clearFilters = () => {
@@ -1204,7 +1184,7 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const handleLocationChange = (loc) => {
     locationRequestRef.current += 1;
     setUserLocation(loc);
-    if (loc?.lat) setDistance('50');
+    if (mapPoint(loc)) setDistance('50');
   };
 
   // Month navigation
@@ -1511,8 +1491,8 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
             </select>
           </div>
 
-          {/* Distance (only when location is set) */}
-          {userLocation && (
+          {/* Distance (only when geographic coordinates are set) */}
+          {mapPoint(userLocation) && (
             <div className="ec-filter-group">
               <label className="ec-filter-label" htmlFor="ec-distance">Distance</label>
               <select
@@ -1622,7 +1602,22 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
                 mapEyebrow="Tournament Calendar Map"
                 mapTitle="Events Across The Country"
                 mapDetail={`${mapEvents.length} Scheduled Locations · Select A Marker For Event Details`}
-                onSearchBounds={(b) => setMapBounds({ north: b.north, south: b.south, east: b.east, west: b.west })}
+                onSearchBounds={(b) => {
+                  if (
+                    b &&
+                    Number.isFinite(Number(b.north)) &&
+                    Number.isFinite(Number(b.south)) &&
+                    Number.isFinite(Number(b.east)) &&
+                    Number.isFinite(Number(b.west))
+                  ) {
+                    setMapBounds({
+                      north: Number(b.north),
+                      south: Number(b.south),
+                      east: Number(b.east),
+                      west: Number(b.west),
+                    });
+                  }
+                }}
               />
             </div>
           )}
