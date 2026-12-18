@@ -27,8 +27,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/router';
-import { ChevronRight, Crown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import VipChromeCrown from './VipChromeCrown';
 import { useAvatar } from '../../contexts/AvatarContext';
 import { getAuthUser } from '../../lib/authUtils';
 import { useVipMenuOffer, usePublicVipIntroOffer } from '../../lib/store/useVipIntroOffer';
@@ -86,23 +86,23 @@ export const VIP_SIGNUP_PLATE_CSS = `
   box-sizing: border-box; border-radius: 10px; text-decoration: none;
   color: #f4f7fb; overflow: hidden; isolation: isolate;
   background:
-    radial-gradient(120% 150% at 0% 0%, rgba(255, 214, 120, 0.22), rgba(255, 214, 120, 0) 46%),
+    radial-gradient(120% 150% at 0% 0%, rgba(58, 160, 255, 0.2), rgba(58, 160, 255, 0) 46%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 46%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.34) 100%),
     linear-gradient(180deg, #2c333d 0%, #1a2029 48%, #10151c 52%, #070a0f 100%);
-  border: 1px solid rgba(232, 196, 110, 0.86);
+  border: 1px solid rgba(176, 188, 202, 0.9);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
     inset 0 -2px 0 rgba(0, 0, 0, 0.66),
     inset 0 0 0 1px rgba(2, 6, 12, 0.9),
-    inset 0 0 22px rgba(255, 196, 84, 0.12),
+    inset 0 0 22px rgba(58, 160, 255, 0.12),
     0 0 0 1px rgba(3, 8, 14, 0.92),
-    0 0 16px rgba(255, 190, 70, 0.3),
+    0 0 16px rgba(58, 160, 255, 0.32),
     0 8px 18px rgba(3, 7, 12, 0.42);
 }
 .sp-vip-signup-row::after {
   content: ''; position: absolute; inset: auto 14px 1px; height: 2px; border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #ffe08a, transparent);
-  box-shadow: 0 0 10px rgba(255, 196, 84, 0.95);
+  background: linear-gradient(90deg, transparent, #7cc4ff, transparent);
+  box-shadow: 0 0 10px rgba(58, 160, 255, 0.95);
 }
 .sp-vip-signup-row[data-tone='alert'] {
   border-color: rgba(255, 120, 120, 0.86);
@@ -120,13 +120,15 @@ export const VIP_SIGNUP_PLATE_CSS = `
   box-shadow: 0 0 10px rgba(255, 80, 80, 0.95);
 }
 .sp-vip-signup-row:active { transform: translateY(1px); filter: brightness(0.92); }
-.sp-vip-signup-row:focus-visible { outline: 2px solid #ffd978; outline-offset: 2px; }
+.sp-vip-signup-row:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
 .sp-vip-signup-crown {
-  flex: none; width: 40px; height: 40px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; color: #3a2606;
-  background: radial-gradient(circle at 32% 26%, #fff4c8 0%, #f2c65a 34%, #b9861f 70%, #6e4a0c 100%);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -2px 3px rgba(72, 44, 4, 0.75),
-    0 0 0 1px #2a1c05, 0 0 12px rgba(255, 200, 80, 0.5);
+  flex: none; width: 46px; height: 46px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 42%),
+    radial-gradient(circle at 50% 60%, #2b333d 0%, #161b22 62%, #0a0d12 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.8),
+    0 0 0 1px #b0bcca, 0 0 0 2px #0a0d12, 0 0 12px rgba(58, 160, 255, 0.55);
 }
 .sp-vip-signup-copy { flex: 1; min-width: 0; }
 .sp-vip-signup-label {
@@ -137,7 +139,7 @@ export const VIP_SIGNUP_PLATE_CSS = `
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.85));
 }
 .sp-vip-signup-description {
-  display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.3; font-weight: 600; color: #f3d78c;
+  display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.3; font-weight: 600; color: #cfe6ff;
 }
 .sp-vip-signup-row[data-tone='alert'] .sp-vip-signup-description { color: #ffc2c2; }
 .sp-vip-signup-pill {
@@ -168,7 +170,7 @@ export function VipSignupPlate({ copy, href, state, onActivate, ariaPrefix = '' 
       onClick={onActivate}
     >
       <span className="sp-vip-signup-crown" aria-hidden="true">
-        <Crown size={20} strokeWidth={2.4} />
+        <VipChromeCrown size={36} />
       </span>
       <span className="sp-vip-signup-copy">
         <span className="sp-vip-signup-label">{copy.label}</span>
@@ -186,7 +188,6 @@ export function VipSignupPlate({ copy, href, state, onActivate, ariaPrefix = '' 
  * wh_home) for the link and the funnel.
  */
 export function useVipSignupRow({ entry = 'wh_menu', open = true } = {}) {
-  const router = useRouter();
   const { user = null, isVip = false, vipResolved = false } = useAvatar() || {};
   const userId = user?.id || null;
   // The stored session is read after mount so server and first client render agree.
@@ -218,11 +219,10 @@ export function useVipSignupRow({ entry = 'wh_menu', open = true } = {}) {
 
   const variant = offer.state === 'intro' ? vipSignupCopyVariant(userId || stored.visitorKey) : null;
   const copy = vipSignupRowCopy(offer, { variant: variant || 'a' });
-  const returnPath = typeof router?.asPath === 'string' && router.asPath.startsWith('/') ? router.asPath : '/hub';
   const href =
     audience === 'visitor'
       ? vipSignInHref('vip-monthly', VIP_MONTHLY_PATH)
-      : vipSignupRowHref(offer, { entry, returnPath });
+      : vipSignupRowHref(offer, { entry });
   return { offer, copy, href, variant, entry };
 }
 
