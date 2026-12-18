@@ -43,6 +43,7 @@ import {
   normalizeTaxStatus,
   taxYearLabel,
 } from '../../src/lib/poker/tools/poker-tax-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const W2G_THRESHOLD_TEXT = `$${POKER_TAX_ILLUSTRATIVE_FIGURES.w2gTournamentNetThresholdDollars.toLocaleString('en-US')}`;
 const BACKUP_WITHHOLDING_TEXT = `${Math.round(POKER_TAX_ILLUSTRATIVE_FIGURES.backupWithholdingRate * 100)}%`;
@@ -208,7 +209,7 @@ export default function PokerTaxCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

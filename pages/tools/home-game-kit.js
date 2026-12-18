@@ -36,6 +36,7 @@ import {
   homeGameKitSummary,
   normalizeKitInputs,
 } from '../../src/lib/poker/tools/home-game-kit.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // Solved tubes, labels and stack values come from the shared module.
 const STAKE_PRESETS = CHIP_KIT_PRESETS;
@@ -201,7 +202,7 @@ export default function HomeGameKitPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
   const directAnswer = (
     <p className="sd-tool-lead">
       <strong>Direct Answer:</strong> For An 8-Player Home Game, A <strong>500-Piece Poker Chip Set</strong> Configured With <strong>30 To 36 Physical Chips Per Player Across 3 Active Denominations</strong> Ensures Fast Dealing Without Change-Making Bottlenecks While Reserving Over 200 High-Value Chips In The Bank For Rebuys And Color-Ups.

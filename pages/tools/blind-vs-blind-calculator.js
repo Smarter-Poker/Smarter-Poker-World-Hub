@@ -40,6 +40,7 @@ import {
   normalizeBvbStack,
   solveBlindVsBlind,
 } from '../../src/lib/poker/tools/blind-vs-blind-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // Presets, the reference table and the pot-odds table are generated from the module. Never typed in.
 const BVB_PRESET_IDS = ['bvb_100bb_sb_3bb_rfi', 'bvb_100bb_sb_mixed_limp', 'bvb_50bb_bb_defend_vs_3bb', 'bvb_25bb_bb_iso_vs_limp'];
@@ -158,7 +159,7 @@ export default function BlindVsBlindCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `Blind-Vs-Blind ${bvbChartLine({ stackBb: bb, action, sizing })} (Approximate Chart) | BB Needs ${metrics.bbReqEqPct}% Equity, MDF ${metrics.bbMdfPctText}%`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

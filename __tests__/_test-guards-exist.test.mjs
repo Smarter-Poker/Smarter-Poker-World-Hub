@@ -1147,6 +1147,7 @@ import './tool-pages-smarterdesign-rollout-R2.law.test.mjs';
 import './tool-pages-smarterdesign-rollout-R3.law.test.mjs';
 import './tool-pages-smarterdesign-rollout-R4.law.test.mjs';
 import './tool-pages-smarterdesign-rollout-R5.law.test.mjs';
+import './embed-mode-has-one-reader.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';

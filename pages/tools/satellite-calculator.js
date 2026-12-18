@@ -38,6 +38,7 @@ import {
   satelliteReferenceLadder,
   solveSatelliteSpot,
 } from '../../src/lib/poker/satelliteIcm.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const SATELLITE_FAQS = [
   {
@@ -229,7 +230,7 @@ export default function SatelliteCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

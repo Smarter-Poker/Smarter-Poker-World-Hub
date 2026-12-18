@@ -33,6 +33,7 @@ import {
   normalizeStackBb,
   solveHeadsUpPushFold,
 } from '../../src/lib/poker/tools/heads-up-push-fold-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const HU_PRESETS = [
   { id: 'hu_sb_10bb', label: '10 BB Small Blind Push (No Ante)', bb: 10, role: 'SB_PUSH', ante: 'none' },
@@ -145,7 +146,7 @@ export default function HeadsUpPushFoldCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `Heads-Up ${metrics.safeBb} BB (${metrics.roleLabel}, ${metrics.anteLabel}): Push Or Fold Nash ${metrics.safeRole === 'BB_CALL' ? 'Call' : 'Push'} Frequency = ${metrics.actionPctText}% (${metrics.actionCombos} Combos)`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

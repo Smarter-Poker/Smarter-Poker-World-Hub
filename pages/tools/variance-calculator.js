@@ -34,6 +34,7 @@ import {
   solveVariance,
   varianceBenchmarkRows,
 } from '../../src/lib/poker/tools/variance-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const SD_FORMAT_PRESETS = [
   { id: 'nlhe-6max', label: 'NLHE 6-Max (85 BB/100)', sd: 85 },
@@ -192,7 +193,7 @@ export default function VarianceCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

@@ -33,6 +33,7 @@ import {
   solveBubbleFactorTable,
 } from '../../src/lib/poker/tools/bubble-factor-calculator.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // A stack must be positive; a prize of 0 is a real value (a place that pays
 // nothing), so it is kept instead of being replaced by the default.
@@ -258,7 +259,7 @@ export default function BubbleFactorCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `4-Handed Final Table Bubble Factor Matrix (Stacks ${metrics.stacks.join('/')} BB): P2 Vs P1 Bubble Factor = ${metrics.p2VsP1Cell.bf}x (${metrics.p2VsP1Cell.reqEq}% Req Equity, +${metrics.p2VsP1Cell.riskPrem}% Risk Premium) | Peak Table Pressure: P${metrics.maxBfPair.hero} Vs P${metrics.maxBfPair.villain} = ${metrics.maxBfPair.bf}x (${metrics.maxBfPair.reqEq}% Eq)`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

@@ -39,6 +39,7 @@ import {
   shotReferenceRows,
   solveShotPlan,
 } from '../../src/lib/poker/tools/shot-taking-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const SHOT_TAKING_PRESETS = [
   {
@@ -232,7 +233,7 @@ export default function ShotTakingCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = describeShotPlan(plan);
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

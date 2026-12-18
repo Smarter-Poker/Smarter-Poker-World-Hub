@@ -36,6 +36,7 @@ import {
   sessionPlan,
   sessionBenchmarkRows,
 } from '../../src/lib/poker/tools/session-planner.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const STAKES = SESSION_STAKES;
 
@@ -217,7 +218,7 @@ export default function SessionPlannerPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

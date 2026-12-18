@@ -35,6 +35,7 @@ import {
   formatDirectorDollars,
   normalizeDirectorInputs,
 } from '../../src/lib/poker/tools/home-game-director.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const BLIND_LEVELS = HOME_GAME_DIRECTOR_BLIND_LEVELS;
 const DEFAULTS = HOME_GAME_DIRECTOR_DEFAULTS;
@@ -274,7 +275,7 @@ export default function HomeGameDirectorPage({
   }, [pageDesc]);
 
   const summaryText = `Home Game Tournament Director (${metrics.safePlayers} Players + ${metrics.safeRebuys} Rebuys + ${metrics.safeAddons} Add-Ons @ $${metrics.safeBuyin}): Prize Pool = ${formatDirectorDollars(metrics.totalPrizePool)} | Level ${metrics.activeBlind.level} (${metrics.activeBlind.sb}/${metrics.activeBlind.bb}/${metrics.activeBlind.ante}) | Avg Stack = ${metrics.avgStackChips.toLocaleString('en-US')} (${metrics.avgStackBb} BB / M=${metrics.avgMRatio})`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

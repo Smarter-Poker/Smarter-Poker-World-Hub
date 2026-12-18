@@ -36,6 +36,7 @@ import {
   BLUFF_CATCH_METHOD_LINE,
 } from '../../src/lib/poker/tools/bluff-catching-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const BLUFF_CATCH_PRESETS = [
   {
@@ -208,7 +209,7 @@ export default function BluffCatchingCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `River Pot ${metrics.safePot} Facing ${metrics.safeBet} Bet (${metrics.reqBluffFreqPct}% Req Bluffs, ${metrics.mdfPct}% MDF): Villain ${metrics.safeVal} Value / ${metrics.safeBluff} Bluffs With ${metrics.safeBlocker}% Value Blocker -> ${metrics.blockerAdjBluffSharePct}% Bluff Share | Call EV = ${metrics.isProfitableCall ? '+' : ''}${metrics.callEv} BB`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

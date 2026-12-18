@@ -46,6 +46,7 @@ import {
   resolveBbjTierId,
   solvePromoEv,
 } from '../../src/lib/poker/tools/promo-ev-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // The four tiers this page offers, read from the one shared qualifier table.
 const QUALIFIER_TIERS = PROMO_EV_PAGE_TIER_IDS.map((id) => BBJ_QUALIFIER_TIERS.find((t) => t.id === id));
@@ -244,7 +245,7 @@ function PromoEvCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

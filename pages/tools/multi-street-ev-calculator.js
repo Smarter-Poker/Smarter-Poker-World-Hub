@@ -33,6 +33,7 @@ import {
   parseBarrelQuery,
   solveBarrelLine,
 } from '../../src/lib/poker/tools/multi-street-ev-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const MULTI_STREET_PRESETS = [
   {
@@ -217,7 +218,7 @@ export default function MultiStreetEvCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `Triple Barrel Into ${metrics.P0} BB Pot (${fBet}%/${tBet}%/${rBet}% Sizing, ${fFold}%/${tFold}%/${rFold}% Folds, ${eq}% Eq): Cumulative Fold Equity = ${metrics.cumulativeFoldPct}% | Final River Pot = ${metrics.P3} BB | Total Line EV = ${metrics.isPositiveEv ? '+' : ''}${metrics.totalLineEv} BB`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

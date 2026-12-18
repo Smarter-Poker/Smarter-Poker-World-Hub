@@ -33,6 +33,7 @@ import {
   markupBenchmarkRows,
   solveStaking,
 } from '../../src/lib/poker/tools/staking-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // The page's sliders are narrower than the API. These narrow the accepted
 // ranges only; the math is the staking module's.
@@ -236,7 +237,7 @@ export default function StakingCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

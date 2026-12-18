@@ -37,6 +37,7 @@ import {
   hitProbability,
   OUTS_METHOD_LINE,
 } from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const DRAW_PRESETS = [
   { id: 'gutshot', label: 'Gutshot (4 Outs)', outs: 4 },
@@ -180,7 +181,7 @@ export default function OutsCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

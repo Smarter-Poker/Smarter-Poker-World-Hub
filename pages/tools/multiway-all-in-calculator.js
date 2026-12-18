@@ -34,6 +34,7 @@ import {
   MULTIWAY_METHOD_LINE_MANUAL,
 } from '../../src/lib/poker/tools/multiway-all-in-calculator.mjs';
 import { numberOr } from '../../src/lib/poker/tools/outs-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 // Presets carry hole cards; equities are computed from them by exact enumeration.
 const MULTIWAY_PRESETS = [
@@ -213,7 +214,7 @@ export default function MultiwayAllInCalculatorPage({
   }, [pageDesc]);
 
   const summaryText = `3-Way All-In (Stacks ${p1}/${p2}/${p3} BB, Dead ${dead} BB): Main Pot ${metrics.mainPot} BB | Side Pot 1 ${metrics.sidePot1} BB | P1 Net EV ${metrics.playerResults[0].netProfitEv} BB | P2 Net EV ${metrics.playerResults[1].netProfitEv} BB | P3 Net EV ${metrics.playerResults[2].netProfitEv} BB`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">

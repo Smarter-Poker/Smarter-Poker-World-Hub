@@ -28,6 +28,8 @@
  * Law: __tests__/tool-pages-smarterdesign-shell.law.test.mjs
  */
 import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { isEmbedQuery } from '../../lib/seo/embedMode.mjs';
 import BankrollImageHeader from '../bankroll/BankrollImageHeader';
 import { toolHeaderArtFor } from '../../content/tools/toolHeaderArt.mjs';
 import { toolMethodFor } from '../../content/tools/toolMethods.mjs';
@@ -41,7 +43,9 @@ export default function ToolPageShell({
   helpAnswer,
   faqs = [],
   intro,
-  embed = false,
+  // Omitted: read from the address (?embed=1 or ?embed=true), so a page that
+  // never checked the flag still renders compact inside an iframe.
+  embed: embedProp,
   // Breadcrumb levels between "Poker Tools" and this page, e.g. a dynamic spot
   // page's parent calculator: [{ href: '/tools/push-fold-calculator', label: 'Push/Fold Charts' }].
   trail = [],
@@ -49,6 +53,8 @@ export default function ToolPageShell({
   crumbQuery = '',
   children,
 }) {
+  const router = useRouter();
+  const embed = typeof embedProp === 'boolean' ? embedProp : isEmbedQuery(router?.query?.embed);
   const art = toolHeaderArtFor(slug);
   // Append the attribution query to a link that may already carry its own.
   const withQuery = (href) => (!crumbQuery ? href : `${href}${href.includes('?') ? '&' : '?'}${crumbQuery.replace(/^\?/, '')}`);

@@ -37,6 +37,7 @@ import {
   BOARD_TEXTURE_GUIDELINE_BASIS,
   BOARD_TEXTURE_METHOD_LINE,
 } from '../../src/lib/poker/tools/board-texture-analyzer.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const RANKS = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
 const SUITS = [
@@ -243,7 +244,7 @@ export default function BoardTextureAnalyzerPage() {
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const getSuitObj = (code) => SUITS.find((s) => s.code === code) || SUITS[0];
   // Four-colour deck ink for a suit (ToolPagesR5.module.css), read from the code.

@@ -33,6 +33,7 @@ import {
   solveMysteryBountySpot,
 } from '../../src/lib/poker/tools/mystery-bounty-tracker.mjs';
 import { toNumber } from '../../src/lib/poker/tools/bounty-calculator.mjs';
+import { isEmbedQuery } from '../src/lib/seo/embedMode.mjs';
 
 const MYSTERY_PRESETS = [
   {
@@ -224,7 +225,7 @@ export default function MysteryBountyTrackerPage({
   }, [pageDesc]);
 
   const summaryText = `Day-2 Mystery Bounty Drum ($${metrics.activePool.toLocaleString('en-US')} Pool Across ${metrics.activeEnvelopes} Envelopes): Avg Envelope = $${metrics.avgEnvelopeDollars.toLocaleString('en-US')} (+${metrics.bountyChipEquivalent.toLocaleString('en-US')} Chips) | Calling Equity Discount = -${metrics.equityDiscountPct}%`;
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
 
   const directAnswer = (
     <p className="sd-tool-lead">
