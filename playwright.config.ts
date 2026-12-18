@@ -130,6 +130,19 @@ export default defineConfig({
       use: { ...devices['Desktop Safari'], serviceWorkers: 'block' },
     },
     {
+      // Home Games with several signed-in phones on one in-memory room, a phone
+      // that loses its signal, and every page at 320 pixels. Offline fixtures
+      // and synthetic sessions (e2e/fixtures/homeGamesRoom.ts); no setup project.
+      name: 'home-games-chromium',
+      testMatch: /home-games-(live-seats|320)\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
+      name: 'home-games-webkit',
+      testMatch: /home-games-(live-seats|320)\.spec\.ts$/,
+      use: { ...devices['Desktop Safari'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
+    },
+    {
       name: 'world-menu-visual',
       testMatch: /022-world-menu-visual\.spec\.ts$/,
       fullyParallel: false,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QUEUEABLE, applyLocally, createOfflineQueue, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
+import { QUEUEABLE, applyLocally, createOfflineQueue, isRefusal, lineupSender } from '../../lib/home-games/offlineQueue.mjs';
 import { t } from '../../lib/home-games/i18n.mjs';
 import { supabase } from '../../lib/supabase';
 import Router from 'next/router';
@@ -63,30 +63,71 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
   // Host offline mode (src/lib/home-games/offlineQueue.mjs): only a host desk
   // keeps its last verified board and queues check-ins, late marks, moves and
   // releases while offline. Players never queue.
-  const offlineQueue = useMemo(() => createOfflineQueue({ groupId }), [groupId]);
+  const offlineQueue = useMemo(() => createOfflineQueue({ groupId, userId }), [groupId, userId]);
   const hosting = useRef(false);
+  const verified = useRef(null);
   const [offlineHost, setOfflineHost] = useState(false);
   const [waiting, setWaiting] = useState(0);
   const [replayNote, setReplayNote] = useState('');
   const { locale, tr, choose } = useHomeLocale();
+  // A host desk keeps working from the last verified board with its waiting
+  // changes applied, also after the phone was locked or the desk was reopened
+  // without a signal. Everybody else is told the lineup cannot be verified.
+  const workOffline = useCallback(() => {
+    request.current++;
+    const kept = embedded && !readOnly ? verified.current || offlineQueue.loadBoard()?.board : null;
+    hosting.current = Boolean(kept?.events?.some(g => g.host));
+    if (hosting.current) {
+      // The host keeps working from the last verified board.
+      setBoard(offlineQueue.pending().reduce((b, entry) => applyLocally(b, entry), kept));
+      setFailure('');
+      setOfflineHost(true);
+      setWaiting(offlineQueue.size());
+      return;
+    }
+    setBoard(null);
+    setFailure('Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.');
+  }, [embedded, readOnly, offlineQueue]);
+  // Waiting changes are always sent before the board is read, from whatever
+  // notices the connection first: the online event, the live channel, a
+  // reopened desk, the Refresh button or the retry below.
   const refresh = useCallback(async () => {
+    if (!navigator.onLine) { workOffline(); return; }
+    if (offlineQueue.size()) {
+      const result = await offlineQueue.replay(lineupSender(supabase));
+      setWaiting(offlineQueue.size());
+      setReplayNote(result.stopped ? 'Still Reconnecting · ' + result.left + (result.left === 1 ? ' Change' : ' Changes') + ' Waiting.'
+        : result.sent.length + ' Offline ' + (result.sent.length === 1 ? 'Change' : 'Changes') + ' Sent' + (result.refused.length ? ' · ' + result.refused.length
+          + (result.refused.length === 1 ? ' Needs' : ' Need') + ' Review, The Lineup Changed While You Were Offline.' : '.'));
+      if (result.stopped) { workOffline(); return; }
+    }
     const seq = ++request.current;
     try {
-      const { data, error } = await supabase.rpc('hg_board', { p_group_id: groupId });
+      const { data, error, status } = await supabase.rpc('hg_board', { p_group_id: groupId });
       if (seq !== request.current) return;
-      if (error) throw error;
+      if (error) throw Object.assign(new Error(error.message), { code: error.code, status });
       setBoard(data);
+      setOfflineHost(false);
       hosting.current = embedded && !readOnly && Boolean(data?.events?.some(g => g.host));
+      verified.current = hosting.current ? data : null;
       if (hosting.current) offlineQueue.saveBoard(data);
       setCached(null);
       setFailure('');
-    } catch {
+    } catch (error) {
       if (seq === request.current) {
+        // Bars on the screen but nothing gets through is offline for a host too.
+        if (verified.current && !isRefusal(error)) { workOffline(); return; }
         setBoard(null);
         setFailure('Seat Information Is Unavailable. Refresh To Try Again.');
       }
     }
-  }, [groupId, embedded, readOnly, offlineQueue]);
+  }, [groupId, embedded, readOnly, offlineQueue, workOffline]);
+  // Back online but the first send did not get through: keep trying.
+  useEffect(() => {
+    if (!offlineHost) return;
+    const id = setInterval(() => { if (navigator.onLine && !document.hidden) refresh(); }, 10000);
+    return () => clearInterval(id);
+  }, [offlineHost, refresh]);
   // A cached host board holds player names: it leaves with the session.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange?.((event) => { if (event === 'SIGNED_OUT') offlineQueue.clear(); }) || {};
@@ -103,27 +144,13 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
     function offline() {
       clearTimeout(timer);
       timer=null;
-      request.current++;
       setConnected(false);
-      if (hosting.current) {
-        // The host keeps working from the last verified board.
-        setOfflineHost(true);
-        setWaiting(offlineQueue.size());
-        return;
-      }
-      setBoard(null);
-      setFailure('Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.');
+      setReplayNote('');
+      workOffline();
     }
-    async function reconnect() {
+    function reconnect() {
       if (!active) return;
       setConnected(!!rooms.get(groupId)?.connected);
-      setOfflineHost(false);
-      if (offlineQueue.size()) {
-        const result = await offlineQueue.replay(lineupSender(supabase));
-        setWaiting(offlineQueue.size());
-        setReplayNote(result.stopped ? 'Still Reconnecting · ' + result.left + ' Changes Waiting.'
-          : result.sent.length + ' Offline Changes Sent' + (result.refused.length ? ' · ' + result.refused.length + ' Need Review, The Lineup Changed While You Were Offline.' : '.'));
-      }
       refresh();
     }
     function visibility() {
@@ -159,7 +186,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       window.removeEventListener('offline',offline);
       detach();
     };
-  }, [groupId, refresh, embedded, eventId]);
+  }, [groupId, refresh, workOffline, embedded, eventId]);
 
   const events = board?.events || [];
   const wanted = eventId || selected;
@@ -188,7 +215,7 @@ function Lineup({ groupId, userId, eventId, arrival, embedded, readOnly, pickerO
       {cached && (!wanted || wanted===cached.game) && <p>Last Verified At {cached.at} · {cached.date} · Table {cached.number} · Seat {cached.seat}. May Have Changed.</p>}
     </> : <>
       {offlineHost && <p role="status" className={styles.offline}>Offline · Working From This Phone · {waiting} {waiting === 1 ? 'Change' : 'Changes'} Waiting To Send</p>}
-      {!offlineHost && replayNote && <p role="status">{replayNote}</p>}
+      {replayNote && <p role="status">{replayNote}</p>}
       {!connected && !offlineHost && <p role="status">{tr('Live Updates Disconnected. Refresh For Current Seats.')}</p>}
       {!eventId && events.length > 0 && <select aria-label="Game Date" value={game?.id || ''} onChange={e => {
         setIntent('');
