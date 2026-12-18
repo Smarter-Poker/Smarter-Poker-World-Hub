@@ -309,7 +309,7 @@ export default function SocialProfileCompletionGate({ profile, onComplete }) {
                             </div>
                             {shouldOfferPhoneWelcome(profile) && (
                                 <div style={s.packageNote}>
-                                    Next: Verify Your Phone Number From The Hub Menu To Get 1 Month Of VIP Free. No Card Needed.
+                                    Next: Verify Your Phone Number From The Hub Menu To Get 500 Free Diamonds. No Card Needed.
                                 </div>
                             )}
                         </div>

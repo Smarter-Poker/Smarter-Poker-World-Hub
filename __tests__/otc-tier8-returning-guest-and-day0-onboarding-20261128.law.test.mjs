@@ -214,7 +214,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
     const copySingle = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-copy' });
     assert.equal(
       extractText(copySingle),
-      'Welcome Back - Sync Your 1 Saved Spot & Claim Free 30-Day VIP',
+      'Welcome Back - Sync Your 1 Saved Spot & Claim 500 Free Diamonds',
     );
     await renderer.act(async () => tree.unmount());
 
@@ -235,7 +235,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
     const copyPlural = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-copy' });
     assert.equal(
       extractText(copyPlural),
-      'Welcome Back - Sync Your 3 Saved Spots & Claim Free 30-Day VIP',
+      'Welcome Back - Sync Your 3 Saved Spots & Claim 500 Free Diamonds',
     );
 
     const ctaBtn = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-cta' });
@@ -408,7 +408,7 @@ test('OTC-T8 LAW 3: Day0IntentRouter (3 tiles + localStorage + F1 tracking) & Ti
     const fullBannerText = extractText(tree.toJSON());
     assert.match(
       fullBannerText,
-      /Welcome Back - Your Saved Spots Are Synced & Your Free 30-Day VIP Offer Is Ready\./,
+      /Welcome Back - Your Saved Spots Are Synced & Your 500 Free Diamonds Offer Is Ready\./,
       'UNLOCK_COPY_MAP must provide tailored copy for returning-guest-sync',
     );
 

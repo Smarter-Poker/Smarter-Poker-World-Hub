@@ -150,7 +150,7 @@ export default function SmarterMobileStickyCta() {
           textAlign: 'center',
         }}
       >
-        Save Progress &amp; Claim 30 Days Free VIP
+        Save Progress &amp; Claim 500 Free Diamonds
       </button>
       <button
         type="button"

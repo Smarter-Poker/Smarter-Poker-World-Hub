@@ -23,10 +23,18 @@ import {
      vip    verify the phone, then the $1 monthly VIP checkout (or straight to
             checkout). The Stripe webhook pays the 500 Diamonds and 25 chips
             when the $1 invoice is paid (src/lib/store/vipPromoAwards.mjs).
-     phone  verify the phone for the free 30-day VIP month, nothing else.
+     phone  verify the phone for 500 free Diamonds, nothing else.
      skip   no offer today.
    ?choice=vip|phone opens straight on that path (the hamburger's item opens
-   phone). pages/api/sms/verify-otp.js pays only the VIP month.
+   phone).
+
+   PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
+   "eliminate the 'verify your phone number' for one month free vip, that
+   doesn't exist anymore, its $1 VIP Only." then "no don't retire it
+   completly, they can still get 500 diamonds for verifying there phone
+   number... make that the promo and thing to do to get more phone number
+   validations." pages/api/sms/verify-otp.js pays the 500 Diamonds once per
+   account on the first verification; VIP comes only with the $1 signup.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -487,7 +495,7 @@ export default function VerifyPhonePage() {
         setError('');
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
-            // free VIP month on the authenticated path.
+            // 500 phone Diamonds on the authenticated path.
             const activeDial = countryCodeRef.current || '+1';
             const verifyPhone =
                 activeDial === '+1' && digits.length === 10
@@ -528,7 +536,7 @@ export default function VerifyPhonePage() {
                     window.dispatchEvent(new CustomEvent('vip-status-changed', { detail: { vipGranted: true } }));
                 }
                 if (welcome > 0) {
-                    busEmit.diamondsEarned(welcome, 'Welcome Package');
+                    busEmit.diamondsEarned(welcome, 'Phone Verified');
                 }
                 if (bonus > 0) {
                     busEmit.diamondsEarned(bonus, 'Phone Verified');
@@ -607,12 +615,11 @@ export default function VerifyPhonePage() {
         return () => clearTimeout(timer);
     }, [stage, goHub]);
 
-    const vipDays = result?.vipDays || (result?.vipGranted ? 30 : 0);
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
     const doneLead = packageStatus === 'withheld_disposable'
-        ? 'Your Phone Number Is Verified. The Free VIP Month Is Not Available To Accounts Registered With A Temporary Email Address.'
+        ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
         : choice === 'vip'
             ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
             : 'Your Phone Number Is Verified.';
@@ -620,8 +627,8 @@ export default function VerifyPhonePage() {
     return (
         <>
             <SEOHead
-                title="Verify Your Phone For A Free VIP Month"
-                description="Verify Your Phone Number On Smarter.Poker For 1 Month Of VIP Free, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
+                title="Verify Your Phone For 500 Free Diamonds"
+                description="Verify Your Phone Number On Smarter.Poker For 500 Free Diamonds, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
                 canonical="/hub/verify-phone"
                 noindex
             />
@@ -659,7 +666,7 @@ export default function VerifyPhonePage() {
                             {`Waiting Next: ${pendingDestinationLabel}`}
                         </span>
                         <span>
-                            {' · Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There'}
+                            {' · Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There'}
                         </span>
                     </div>
                 </div>
@@ -691,7 +698,7 @@ export default function VerifyPhonePage() {
                 sendCode={() => sendCode()}
                 sendViaChannel={(altChannel) => sendCode(altChannel)}
                 verifyCode={verifyCode}
-                skip={skip} goHub={goHub} doneLead={doneLead} vipDays={vipDays}
+                skip={skip} goHub={goHub} doneLead={doneLead}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
                     choice === 'vip'

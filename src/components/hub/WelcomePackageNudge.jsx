@@ -2,8 +2,8 @@
  * WELCOME PACKAGE NUDGE
  * ═══════════════════════════════════════════════════════════════════════════
  * A transient, tappable card for players who have not verified a phone number
- * and therefore have not claimed the free VIP month (phone verification pays
- * 1 month of VIP only, no Diamonds or chips; Dan, 2026-12-14). Shown on the hub once per session, in the same corner and with
+ * and therefore have not claimed the 500 phone-verification Diamonds (never
+ * VIP; Dan, 2026-12-17). Shown on the hub once per session, in the same corner and with
  * the same lifetime as DiamondToast, so it never sits on the artwork for long
  * and never covers the featured cards permanently (Dan, 2026-08-29: no ads in
  * random places or overlapping images).
@@ -68,11 +68,11 @@ export default function WelcomePackageNudge({ eligible, userId, isVip = false })
         router.push(isVip ? '/hub/verify-phone?choice=phone' : '/hub/verify-phone');
     };
 
-    const title = isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your Free VIP Month';
-    const sub = isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For A Free VIP Month';
+    const title = isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your 500 Free Diamonds';
+    const sub = isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For 500 Free Diamonds';
     const aria = isVip
         ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
-        : 'Claim Your Free VIP Month: Verify Your Phone Number';
+        : 'Claim Your 500 Free Diamonds: Verify Your Phone Number';
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">

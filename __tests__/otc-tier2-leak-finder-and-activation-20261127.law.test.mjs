@@ -147,7 +147,7 @@ test('OTC-T2 LAW 2: pages/tools/gto-leak-finder/index.js wires SEO, JSON-LD, fun
   assert.match(src, /unlockKey:\s*'gto-leak-finder-report'/);
   assert.match(src, /redirectPath:\s*'\/tools\/gto-leak-finder\?unlocked=1'/);
   assert.match(src, /SAVED_SPOTS_STORAGE_KEY/);
-  assert.match(src, /Unlock Full Leak Report &amp; 30-Day Free VIP/);
+  assert.match(src, /Unlock Full Leak Report &amp; 500 Free Diamonds/);
   assert.match(src, /Copy Shareable Score Card/);
 
   // Verify every styles.* reference exists in SmarterSeoKit.module.css
@@ -182,7 +182,7 @@ test('OTC-T2 LAW 3: pages/hub/verify-phone.js exports describePendingDestination
   assert.match(src, /export function appendSeoUnlockedParam\(/);
   assert.match(src, /data-testid="verify-phone-continuity-bar"/);
   // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month only.
-  assert.match(src, /Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There/);
+  assert.match(src, /Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There/);
   assert.doesNotMatch(src, BANNED_GOLD, 'verify-phone.js must not contain banned gold hexes');
 
   const compiled = ts.transpileModule(src, {

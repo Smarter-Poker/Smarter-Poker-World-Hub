@@ -88,7 +88,7 @@ export default function HubPage() {
 
     // ── PHONE VERIFICATION / WELCOME PACKAGE (2026-10-07, Dan) ────────────
     // The signup form no longer collects a phone. A brand-new player sees
-    // /hub/verify-phone first (claim the 30-day VIP card + 500 diamonds, or
+    // /hub/verify-phone first (claim the 500 phone Diamonds, never VIP since 2026-12-17, or
     // skip); anyone unverified keeps a "Verify Phone Number" menu item.
     useEffect(() => {
         const authUser = getAuthUser();
