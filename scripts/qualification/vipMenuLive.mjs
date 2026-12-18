@@ -66,7 +66,8 @@ async function checkSurface(context, surface, menuOffer, userId) {
     try {
       await trigger.waitFor({ state: 'visible', timeout: 45_000 });
     } catch {
-      throw new Named('could-not-tell', `${surface.entry}: the menu trigger ${surface.trigger} never appeared`);
+      await shot(page, `${surface.entry}-no-menu-trigger`);
+      throw new Named('could-not-tell', `${surface.entry}: the menu trigger ${surface.trigger} never appeared on ${page.url()}`);
     }
     const fromUrl = new URL(page.url());
     const fromPath = `${fromUrl.pathname}${fromUrl.search}`;
@@ -195,7 +196,10 @@ try {
 
   const surfaces = [
     { entry: 'wh_menu', url: `${base}/hub`, trigger: '[data-world-menu-trigger]', below: '[data-menu-top="notifications"]' },
-    { entry: 'ca_menu', url: `${base}/hub/club-arena/`, trigger: 'button[aria-label="Open Menu"]', below: '[aria-label="Open Table Studio"]' },
+    // The Help Center always carries the global header and its menu, for a
+    // brand-new account too; the lobby route can open on first-run onboarding
+    // with no header (first live run, 2026-12-18: "Open Menu never appeared").
+    { entry: 'ca_menu', url: `${base}/hub/club-arena/help`, trigger: 'button[aria-label="Open Menu"]', below: '[aria-label="Open Table Studio"]' },
   ];
   for (const surface of surfaces) {
     try {
