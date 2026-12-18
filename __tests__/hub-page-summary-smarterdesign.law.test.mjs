@@ -115,4 +115,6 @@ test('only the two reasoned stylesheets restyle the block', () => {
   assert.deepEqual(offenders, [], 'restyle HubPageSummary at its source, not from another file');
   const trivia = read('src/components/trivia/TriviaLobby.module.css');
   assert.doesNotMatch(trivia, /\.helpSummary :global\(section\)/, 'a descendant selector here strips the padding and ground from the panels inside the summary');
+  // The same rule in the shared Trivia help sheet (every other Trivia page).
+  assert.doesNotMatch(read('src/styles/worlds/trivia-console.css'), /\.tc-help-body section\b/, 'use .tc-help-body > section: the panels inside the summary keep their padding and solid ground');
 });
