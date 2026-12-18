@@ -226,7 +226,7 @@ export const OPENSEARCH_SUGGESTION_INDEX = [
   { title: 'Interactive Poker Software & Cardroom Decision Matrix', desc: 'Filterable feature, platform & pricing matrix comparing 20+ poker tools and apps', url: 'https://smarter.poker/compare/decision-matrix' },
   { title: 'Verified Atomic Poker Facts & AI Citation Ledger', desc: 'High-density citation-ready poker math, regulatory & industry facts with Zenodo DOIs', url: 'https://smarter.poker/facts' },
   { title: '8 Poker Player Archetypes & Exploitative Strategy Hub', desc: 'Counter OMC, Calling Station, Maniac, TAG, LAG, Short-Stack, Trapper & GTO', url: 'https://smarter.poker/learn/player-types' },
-  { title: '12 Canonical Flop Board Textures & GTO C-Bet Guide', desc: 'Solver C-bet frequency, sizing, check-raise % & turn barrel plans', url: 'https://smarter.poker/learn/board-textures' },
+  { title: '12 Flop Board Texture Strategy Guides', desc: 'Range and nut advantage, an approximate c-bet guideline per board & turn barrel plans', url: 'https://smarter.poker/learn/board-textures' },
   { title: 'Poker Mental Game, Tilt Control & Peak Performance Guide', desc: '7 types of tilt, Tendler logic injection, pre-session warmup & stop-loss rules', url: 'https://smarter.poker/learn/mental-game' },
   { title: 'Poker As A Business: Professional Bankroll & Tax Guide', desc: 'Risk capital vs living reserves, Schedule C vs Schedule A & staking contracts', url: 'https://smarter.poker/learn/poker-as-a-business' },
   { title: '10 International Live Poker Destinations & Global Tax Guide', desc: 'London, Barcelona, Rozvadov, Monte Carlo, Prague, Manila, Macau, Melbourne, Montreal & Nassau', url: 'https://smarter.poker/poker-rooms/international' },
