@@ -6,7 +6,7 @@ const original = readFileSync(new URL('../pages/api/cron/critical-pager.js', imp
 function load(pending, { auth = true, scanError = null } = {}) {
   const calls = [];
   const sb = { async rpc(name, args) { calls.push([name, args]); return name === 'fn_sp_critical_scan' ? { data: { pending, new: pending.length }, error: scanError } : { data: {} }; } };
-  const context = { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'isolated' } }, createClient: () => sb, validateCronAuth: () => auth, withCronHealth: (_, handler) => handler, adminRecipients: async () => [{ email: 'test@example.invalid' }], sendEmail: async () => { calls.push(['email']); return { ok: true }; }, sendSms: async () => { calls.push(['sms']); return { ok: true }; }, esc: String, Date, JSON };
+  const context = { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'isolated' } }, createClient: () => sb, validateCronAuth: () => auth, withCronHealth: (_, handler) => handler, adminRecipients: async () => [{ email: 'test@example.invalid' }], sendEmail: async () => { calls.push(['email']); return { ok: true }; }, sendSms: async () => { calls.push(['sms']); return { ok: true }; }, esc: String, watchHetznerSilence: async () => ({ silent: false }), Date, JSON };
   const source = original.replace(/^import .*;\n/gm, '').replace('export const config', 'const config').replace('export default withCronHealth', 'globalThis.handler = withCronHealth');
   vm.runInNewContext(source, context);
   return { calls, async run() { const res = { status(n) { this.code = n; return this; }, json(value) { this.body = value; return this; } }; await context.handler({}, res); return res; } };
