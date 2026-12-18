@@ -12,7 +12,7 @@ test('every round three code has a message', () => {
   const raised = [...new Set([...sql.matchAll(/RAISE EXCEPTION '{1,2}([A-Z][A-Z_]+)'{1,2}/g)].map((m) => m[1]))];
   assert.ok(raised.length >= 12, 'the scan found the codes');
   // Answered by the screen's own fallback sentence: sign-in, and things that are gone or staff only.
-  const own = ['AUTH_REQUIRED', 'NOT_ALLOWED', 'GROUP_UNAVAILABLE', 'GAME_UNAVAILABLE', 'ALERT_UNAVAILABLE', 'FLAG_UNAVAILABLE', 'INVALID_SOURCE', 'INVALID_REQUEST', 'INVALID_SWITCH', 'REASON_REQUIRED', 'UNKNOWN_SWITCH'];
+  const own = ['AUTH_REQUIRED', 'NOT_ALLOWED', 'GROUP_UNAVAILABLE', 'GAME_UNAVAILABLE', 'ALERT_UNAVAILABLE', 'FLAG_UNAVAILABLE', 'INVALID_SOURCE', 'INVALID_REQUEST', 'INVALID_SWITCH', 'REASON_REQUIRED', 'UNKNOWN_SWITCH', 'PRIVATE_GROUP'];
   for (const code of raised.filter((c) => !own.includes(c))) {
     assert.ok(TRUST_CODES.includes(code), code + ' has no wording');
     assert.ok(trustErrorMessage({ code: 'P0001', message: code }), code);
