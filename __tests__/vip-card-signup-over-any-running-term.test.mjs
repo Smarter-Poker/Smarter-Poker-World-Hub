@@ -509,3 +509,27 @@ test('on PostgreSQL: every never-subscribed member may take the $1 month, and no
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('checkout claim and admit call the one rule, and no later migration drops it', () => {
+  const migrations = readdirSync(join(repoRoot, 'supabase/migrations')).filter((n) => /^\d{14}_.*\.sql$/.test(n)).sort();
+  const installing = migrations.filter((n) => n.endsWith('_vip_card_signup_open_to_every_member_never_subscribed.sql'));
+  assert.equal(installing.length, 1, 'the rule has one installing migration');
+  const sql = read(`supabase/migrations/${installing[0]}`);
+  const forward = sql.slice(0, sql.indexOf('\nCOMMIT;'));
+  for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
+    const at = forward.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
+    assert.ok(at > 0, `${fn} is replaced`);
+    const fnBody = forward.slice(at, forward.indexOf('$function$;', at));
+    assert.ok(fnBody.includes('public.vip_running_term_blocks_card_checkout(p_user_id) IS NOT FALSE'), `${fn} calls the rule`);
+  }
+  // Any later migration that redefines checkout must keep calling it.
+  for (const name of migrations.filter((n) => n.slice(0, 14) > installing[0].slice(0, 14))) {
+    const later = (read(`supabase/migrations/${name}`)).replace(/--[^\n]*/g, '');
+    for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
+      const at = later.search(new RegExp(`FUNCTION\\s+public\\.${fn}\\(`, 'i'));
+      if (at < 0) continue;
+      assert.ok(later.slice(at, later.indexOf('$function$;', at)).includes('vip_running_term_blocks_card_checkout'),
+        `${name} redefines ${fn} without the shared rule`);
+    }
+  }
+});

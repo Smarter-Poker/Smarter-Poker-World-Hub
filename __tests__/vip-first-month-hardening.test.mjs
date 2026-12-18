@@ -169,27 +169,8 @@ test('the rule lives in the database once: no JavaScript copy, and checkout call
   const eligibility = await read('src/lib/store/vipIntroEligibility.js');
   assert.match(eligibility, /rpc\('vip_running_term_blocks_card_checkout', \{ p_user_id: userId \}\)/);
   assert.doesNotMatch(eligibility, /\.from\('profiles'\)\s*\.select\('vip_tier, vip_expires_at'\)/, 'no re-derived copy of the rule');
-  const migrations = (await readdir(new URL('supabase/migrations/', ROOT))).filter((n) => /^\d{14}_.*\.sql$/.test(n)).sort();
-  const installing = migrations.filter((n) => n.endsWith('_vip_card_signup_open_to_every_member_never_subscribed.sql'));
-  assert.equal(installing.length, 1, 'the rule has one installing migration');
-  const sql = await read(`supabase/migrations/${installing[0]}`);
-  const forward = sql.slice(0, sql.indexOf('\nCOMMIT;'));
-  for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
-    const at = forward.indexOf(`CREATE OR REPLACE FUNCTION public.${fn}(`);
-    assert.ok(at > 0, `${fn} is replaced`);
-    const fnBody = forward.slice(at, forward.indexOf('$function$;', at));
-    assert.ok(fnBody.includes('public.vip_running_term_blocks_card_checkout(p_user_id) IS NOT FALSE'), `${fn} calls the rule`);
-  }
-  // Any later migration that redefines checkout must keep calling it.
-  for (const name of migrations.filter((n) => n.slice(0, 14) > installing[0].slice(0, 14))) {
-    const later = (await read(`supabase/migrations/${name}`)).replace(/--[^\n]*/g, '');
-    for (const fn of ['claim_vip_subscription_checkout', 'admit_vip_subscription_checkout']) {
-      const at = later.search(new RegExp(`FUNCTION\\s+public\\.${fn}\\(`, 'i'));
-      if (at < 0) continue;
-      assert.ok(later.slice(at, later.indexOf('$function$;', at)).includes('vip_running_term_blocks_card_checkout'),
-        `${name} redefines ${fn} without the shared rule`);
-    }
-  }
+  // The installing migration's text is checked in vip-card-signup-over-any-running-term.test.mjs:
+  // this file also runs in the .vercelignore view, which has no migrations.
   const status = await read('pages/api/store/vip-membership-status.js');
   assert.match(status, /readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
   assert.match(status, /const checkoutOpensAt = termBlocksCard === true \? profile\.vip_expires_at : null;/,
