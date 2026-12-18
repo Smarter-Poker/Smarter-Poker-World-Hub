@@ -45,19 +45,23 @@ async function noSidewaysScroll(page: Page, where: string) {
 /** Whole, inside the screen, on top of everything else, and 44 pixels tall. */
 async function usable(target: Locator, where: string) {
   await expect(target, where).toBeVisible();
-  const result = await target.evaluate((el) => {
-    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    const box = el.getBoundingClientRect();
-    const width = document.documentElement.clientWidth;
-    const points = [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5]].map(([x, y]) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y));
-    return {
-      height: Math.round(box.height * 10) / 10,
-      insideTheScreen: box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= window.innerHeight,
-      onTop: points.every((hit) => !!hit && (el.contains(hit) || hit.contains(el))),
-    };
-  });
-  expect(result, where).toEqual({ height: expect.any(Number), insideTheScreen: true, onTop: true });
-  expect(result.height, `${where} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+  // The bottom bar slides off as the page scrolls, so the first reading can
+  // catch it passing over the button. A button that stays covered still fails.
+  await expect(async () => {
+    const result = await target.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      const box = el.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const points = [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5]].map(([x, y]) => document.elementFromPoint(box.left + box.width * x, box.top + box.height * y));
+      return {
+        height: Math.round(box.height * 10) / 10,
+        insideTheScreen: box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= window.innerHeight,
+        onTop: points.every((hit) => !!hit && (el.contains(hit) || hit.contains(el))),
+      };
+    });
+    expect(result, where).toEqual({ height: expect.any(Number), insideTheScreen: true, onTop: true });
+    expect(result.height, `${where} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+  }).toPass({ timeout: 5_000 });
 }
 
 async function buttons(scope: Page | Locator, names: string[], where: string) {
