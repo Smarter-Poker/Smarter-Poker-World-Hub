@@ -240,7 +240,7 @@ test('a row of a turned-off type is left out by the client predicate', () => {
     assert.equal(isNotificationTypeTurnedOff({ type: 'bankroll_challenge_ended' }, keys), true);
     assert.equal(isNotificationTypeTurnedOff({ type: 'like' }, keys), false);
     assert.equal(isNotificationTypeTurnedOff({ type: 'admin_test' }, keys), false);
-    assert.deepEqual(listTurnedOffNotificationTargets(keys).map((t) => t.label), ['Daily Challenges']);
+    assert.deepEqual(listTurnedOffNotificationTargets(keys).map((t) => t.label), ['Daily Missions']);
 });
 
 for (const rel of ['src/components/notifications/HubNotificationsFeed.jsx', 'pages/hub/social-media/index.js', 'src/components/club-arena/NotificationBell.js']) {

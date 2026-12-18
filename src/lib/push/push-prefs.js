@@ -85,7 +85,7 @@ export const PUSH_TYPES = [
     { key: 'diamond_received', group: 'Rewards and Account', label: 'Diamonds Received', desc: 'Someone sent you diamonds' },
     { key: 'bonus', group: 'Rewards and Account', label: 'Bonuses', desc: 'A bonus lands in your account' },
     { key: 'achievement', group: 'Rewards and Account', label: 'Achievements', desc: 'You unlock a badge or milestone' },
-    { key: 'daily_challenge', group: 'Rewards and Account', label: 'Daily Challenges', desc: 'A fresh set of daily challenges drops' },
+    { key: 'daily_challenge', group: 'Rewards and Account', label: 'Daily Missions', desc: 'Your daily missions reset and new ones are ready' },
     // Poker Academy reminders (registered 2026-12-05). One evening reminder a
     // day at most, sent by src/lib/academy/retentionReminderRunner.mjs when a
     // streak ends tonight or Mistake Vault cards are due. Its own key so the
