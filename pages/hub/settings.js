@@ -1810,6 +1810,7 @@ export default function SettingsPage() {
                                                             <div style={{ fontSize: 13, color: '#65676b', marginTop: 4 }}>
                                                                 {billingVipSub?.tier ? `${billingVipSub.tier.charAt(0).toUpperCase() + billingVipSub.tier.slice(1)} Plan` : 'Premium Plan'}
                                                                 {billingVipSub?.source === 'diamonds' ? ' · Paid With Diamonds' : ''}
+                                                                {billingVipSub?.source === 'complimentary' ? ' · Free VIP Month' : ''}
                                                                 {billingVipSub?.source === 'lifetime' ? ' · Lifetime Access' : ''}
                                                             </div>
                                                         </div>

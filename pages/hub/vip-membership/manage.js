@@ -19,6 +19,8 @@ import { authedFetch, ensureAuthReady, getAuthUser } from '../../../src/lib/auth
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { acquireScrollLock } from '../../../src/lib/scrollLock';
 import supabase from '../../../src/lib/supabase';
+import { VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
+import { VIP_MONTHLY_PURCHASE_PATH } from '../../../src/lib/store/vipIntroPrompt.mjs';
 
 const EMPTY_MEMBERSHIP = {
   isVip: false,
@@ -31,6 +33,8 @@ const EMPTY_MEMBERSHIP = {
   canSwitch: false,
   canCancel: false,
   partial: false,
+  /* The server's own answer: this account may still take the $1 signup. */
+  signupOffer: false,
 };
 
 const MEMBERSHIP_ACTION_TIMEOUT_MS = 20_000;
@@ -87,6 +91,7 @@ function verifiedBillingPortalUrl(value) {
 function sourceLabel(source) {
   if (source === 'card') return 'Card Subscription';
   if (source === 'diamonds') return 'Diamond Pass';
+  if (source === 'complimentary') return 'Free VIP Month';
   if (source === 'lifetime') return 'Lifetime Entitlement';
   return 'No Active Settlement';
 }
@@ -221,7 +226,11 @@ export default function VipManagePage() {
         commitIsCurrent()
           ? {
               status: 'ready',
-              membership: { ...EMPTY_MEMBERSHIP, ...body.membership },
+              membership: {
+                ...EMPTY_MEMBERSHIP,
+                ...body.membership,
+                signupOffer: body.introOffer?.eligible === true,
+              },
               message: '',
             }
           : current
@@ -690,10 +699,19 @@ export default function VipManagePage() {
                   {marketplaceCopy(
                     membership.source === 'lifetime'
                       ? 'Lifetime VIP has no recurring bill to manage.'
-                      : 'Diamond VIP passes expire automatically and never renew a card.'
+                      : membership.source === 'complimentary'
+                        ? 'Your free VIP month ends on its own and never charges a card.'
+                        : 'Diamond VIP passes expire automatically and never renew a card.'
                   )}
                 </p>
                 <p className={m.notice}>No Cancellation Is Needed For This Membership Source.</p>
+                {membership.signupOffer && (
+                  <>
+                    <p className={m.copy}>{VIP_SIGNUP_PROMO_COPY.activeMemberLine}</p>
+                    <p className={m.notice}>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure}</p>
+                    <VipCta href={VIP_MONTHLY_PURCHASE_PATH}>{VIP_SIGNUP_PROMO_COPY.activeMemberCta}</VipCta>
+                  </>
+                )}
               </>
             )}
 
