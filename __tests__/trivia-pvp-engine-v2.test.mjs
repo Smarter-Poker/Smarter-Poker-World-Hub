@@ -6,7 +6,7 @@ import test from 'node:test';
 import {
     PVP_HORSE_WAIT_MAX_SECONDS,
     PVP_HORSE_WAIT_MIN_SECONDS,
-    deadlineAlignDelayMs,
+    pvpSearchAlignDelayMs,
     parsePvpHistoryQuery,
     parseJoinBody,
     parseTicketId,
@@ -130,7 +130,10 @@ test('Phase 7 quote reports database join and horse capability without bypassing
     assert.match(handler, /rpc = 'trivia_pvp_quote_v3'/);
     assert.match(handler, /rpc = 'trivia_pvp_join_v3'/);
     assert.match(handler, /p_expected_rules_version: parsed\.rulesVersion/);
-    assert.match(handler, /toPvpQuoteDto\(data, \{ horsesAllowed \}\)/);
+    // Ledger 192: the quote never forwards horse capability; the release flag
+    // gates the server-side search alignment instead.
+    assert.match(handler, /toPvpQuoteDto\(data\)/);
+    assert.match(handler, /pvpSearchAlignDelayMs\(data, \{ horsesAllowed \}\)/);
 });
 
 test('Phase 7 history is viewer-scoped, bounded, service-only and receipt-backed', () => {
@@ -196,14 +199,18 @@ test('transport validation and DTO allowlist', () => {
     assert.equal(pvpErrorStatus('rules_quote_stale'), 409);
     assert.equal(pvpErrorStatus('match_quarantined'), 409);
     assert.equal(pvpErrorStatus('treasury_unavailable'), 503);
-    const dto = toPvpDto({
-        success: true, state: 'searching', server_now: '2026-09-30T00:00:00Z', poll_after_ms: 2000,
+    const rawSearching = {
+        success: true, state: 'searching', server_now: '2026-09-30T00:00:00Z', poll_after_ms: 2000, heartbeat_seconds: 5,
         ticket: { id: U, status: 'waiting', stake: 25, horse_wait_seconds: 31, horse_eligible_at: '2026-09-30T00:00:04Z',
                   presence: 'live', horse_fallback_enabled: true, queue_position: 3, other_user_id: U },
         match: null, plan: [{ c: true }], answer_key: [1], roster: [U],
-    });
+    };
+    const dto = toPvpDto(rawSearching);
     assert.equal(dto.state, 'searching');
-    assert.equal(dto.ticket.horseWaitSeconds, 31);
+    // Ledger 192: the search widening instant stays on the server, and the
+    // searching poll is the plain heartbeat, never shortened toward it.
+    assert.doesNotMatch(JSON.stringify(dto.ticket), /horse/i);
+    assert.equal(dto.pollAfterMs, 5000);
     for (const leak of ['plan', 'answer_key', 'roster']) assert.equal(leak in dto, false);
     assert.equal('queue_position' in dto.ticket || 'other_user_id' in dto.ticket, false);
     assert.throws(() => toPvpDto({ state: 'nonsense' }), /invalid_pvp_state/);
@@ -244,9 +251,10 @@ test('transport validation and DTO allowlist', () => {
         },
     });
     assert.equal(resultDto.result.settlementReference, 'pvp_settlement_match');
-    assert.equal(deadlineAlignDelayMs(dto), 4025);
-    assert.equal(deadlineAlignDelayMs({ ...dto, ticket: { ...dto.ticket, presence: 'lapsed' } }), 0);
-    assert.equal(deadlineAlignDelayMs({ ...dto, ticket: { ...dto.ticket, horseFallbackEnabled: false } }), 0);
+    assert.equal(pvpSearchAlignDelayMs(rawSearching, { horsesAllowed: true }), 4025);
+    assert.equal(pvpSearchAlignDelayMs(rawSearching, { horsesAllowed: false }), 0);
+    assert.equal(pvpSearchAlignDelayMs({ ...rawSearching, ticket: { ...rawSearching.ticket, presence: 'lapsed' } }, { horsesAllowed: true }), 0);
+    assert.equal(pvpSearchAlignDelayMs({ ...rawSearching, ticket: { ...rawSearching.ticket, horse_fallback_enabled: false } }, { horsesAllowed: true }), 0);
 
     const rawQuote = {
         serverNow: '2026-10-05T12:00:00Z', balance: 80, rulesVersion: 'pvp.standard@1',
@@ -255,11 +263,11 @@ test('transport validation and DTO allowlist', () => {
         questionCount: 20, humanFirst: true, horseWaitSeconds: { min: 20, max: 45 },
         horseLabel: 'anything', cancellation: 'search_only_before_match', tie: 'stake_refund', secret: 'drop',
     };
-    const quote = toPvpQuoteDto(rawQuote, { horsesAllowed: true });
+    const quote = toPvpQuoteDto(rawQuote);
     assert.deepEqual(quote.stakes[0], { stake: 25, pot: 50, rake: 5, possibleReturn: 45, netWin: 20 });
     assert.equal(quote.joinsEnabled, true);
-    assert.equal(quote.horseFallbackEnabled, true);
-    assert.equal(toPvpQuoteDto(rawQuote, { horsesAllowed: false }).horseFallbackEnabled, false);
+    // Ledger 192: no horse capability or wait window is quoted.
+    assert.equal('horseFallbackEnabled' in quote || 'horseWaitSeconds' in quote, false);
     // Ledger 190: no house label or human-first flag reaches a browser.
     assert.equal('horseLabel' in quote || 'humanFirst' in quote, false);
     assert.equal('secret' in quote, false);

@@ -62,6 +62,8 @@ const FORBIDDEN_KEYS = new Set([
     'opponentIsHorse', 'horsesEntered', 'humansEntered', 'horseTarget', 'humanSeatsRemaining', 'horsesDisclosed',
     'humans', 'horses', 'humanPrizeTotal', 'horsePrizeTotal', 'horseLabel', 'humanFirst', 'includeHorses',
     'humanAnswers', 'humanCorrectPct', 'scope',
+    // Ledger 192: when the search may seat a horse dates the opponent who appears then.
+    'horseWaitSeconds', 'horseEligibleAt', 'secondsUntilHorseEligible', 'horseFallbackEnabled',
 ]);
 // Values that say what kind of player someone is.
 const FORBIDDEN_VALUE = /^(?:horse|human|house|human_horse|human_human|smarter_horse|house player|smarter horse)$/i;
@@ -163,6 +165,39 @@ test('the PvP quote carries no house label and no human-first flag', () => {
         horseWaitSeconds: { min: 15, max: 30 }, cancellation: 'search_only_before_match', tie: 'stake_refund',
     }, { horsesAllowed: true });
     assert.deepEqual(horseIdentityIn(quote), []);
+});
+
+test('the PvP search names no moment a particular kind of opponent may be seated (ledger 192)', () => {
+    const raw = {
+        success: true, state: 'searching', server_now: '2026-12-18T00:00:00Z', poll_after_ms: 1050, heartbeat_seconds: 5,
+        ticket: {
+            id: U, status: 'waiting', stake: 25, joined_at: '2026-12-17T23:59:50Z', presence: 'live',
+            search_expires_at: '2026-12-18T00:01:50Z', horse_wait_seconds: 21,
+            horse_eligible_at: '2026-12-18T00:00:01Z', seconds_until_horse_eligible: 1, horse_fallback_enabled: true,
+        },
+        match: null,
+    };
+    const dto = toPvpDto(raw);
+    assert.deepEqual(horseIdentityIn(dto), []);
+    assert.doesNotMatch(JSON.stringify(dto), /horse/i);
+    // The database shortens the searching poll toward the horse instant; the
+    // browser gets the plain heartbeat whether or not a horse may be seated.
+    assert.equal(JSON.stringify(dto), JSON.stringify(toPvpDto({
+        ...raw, poll_after_ms: 5000,
+        ticket: { ...raw.ticket, horse_wait_seconds: null, horse_eligible_at: null, seconds_until_horse_eligible: null, horse_fallback_enabled: false },
+    })));
+    const resume = sanitizePvpResume({ ...dto, ticket: { ...dto.ticket, ...raw.ticket, horseEligibleAt: raw.ticket.horse_eligible_at, horseFallbackEnabled: true, secondsUntilHorseEligible: 1 } });
+    assert.doesNotMatch(JSON.stringify(resume), /horse/i);
+    const quote = toPvpQuoteDto({
+        success: true, serverNow: '2026-12-18T00:00:00Z', balance: 100, rulesVersion: 'pvp.standard@1',
+        joinsEnabled: true, horseFallbackEnabled: true, horseWaitSeconds: { min: 15, max: 30 },
+        stakes: [{ stake: 25, pot: 50, rake: 5, possibleReturn: 45, netWin: 20 }], questionCount: 10,
+        cancellation: 'search_only_before_match', tie: 'stake_refund',
+    }, { horsesAllowed: true });
+    assert.doesNotMatch(JSON.stringify(quote), /horse/i);
+    // And no screen copy announces the widening or labels the fleet.
+    const screen = stripComments(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'));
+    assert.doesNotMatch(screen, /AI Opponent|Opponent Gate|Search Expands|House Player|Eligible After/i);
 });
 
 test('client analytics never report an opponent kind', () => {
@@ -298,7 +333,7 @@ const PLAYER_ROUTES = [
     'pages/api/trivia/og-result-card.js',
     'pages/api/trivia/weekly-quests.js',
 ];
-const FORBIDDEN_IDENTIFIERS = /\b(?:isHorse|is_horse|isHouse|horse_side|horseSide|human_horse|smarter_horse|isPvpHorseOpponent|isHouseOpponent|includeHorses|opponent_kind|participantKind|participant_kind|horsesEntered|humansEntered|humanSeatsRemaining|horseTarget|horsesDisclosed|opponentIsHorse|horseLabel|humanFirst|matchKind|match_kind|winnerKind|loserKind|humanAnswers|humanCorrectPct)\b/;
+const FORBIDDEN_IDENTIFIERS = /\b(?:isHorse|is_horse|isHouse|horse_side|horseSide|human_horse|smarter_horse|isPvpHorseOpponent|isHouseOpponent|includeHorses|opponent_kind|participantKind|participant_kind|horsesEntered|humansEntered|humanSeatsRemaining|horseTarget|horsesDisclosed|opponentIsHorse|horseLabel|humanFirst|matchKind|match_kind|winnerKind|loserKind|humanAnswers|humanCorrectPct|horseWaitSeconds|horseEligibleAt|secondsUntilHorseEligible|horseFallbackEnabled)\b/;
 
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 
