@@ -896,15 +896,15 @@ export function MessageBubble({
         >
             {!isOwn && (
                 showAvatar ? (
-                    <Avatar src={sender?.avatar_url} name={sender?.username} size={28} showOnline={false} theme={C} />
+                    <Avatar key="sender-avatar" src={sender?.avatar_url} name={sender?.username} size={28} showOnline={false} theme={C} />
                 ) : (
-                    <div style={{ width: 28 }} />
+                    <div key="sender-spacer" style={{ width: 28 }} />
                 )
             )}
 
-            <div style={{ position: 'relative', maxWidth: isVisualMedia ? 'min(400px, 78%)' : '70%', minWidth: 0 }}>
+            <div key="bubble-column" style={{ position: 'relative', maxWidth: isVisualMedia ? 'min(400px, 78%)' : '70%', minWidth: 0 }}>
                 {showReactions && status !== 'sending' && (
-                    <div style={{
+                    <div key="reaction-picker" style={{
                         position: 'absolute',
                         bottom: '100%',
                         left: isOwn ? 'auto' : 0,
@@ -968,7 +968,7 @@ export function MessageBubble({
                 )}
 
                 {showMenu && (
-                    <div style={{
+                    <div key="context-menu" style={{
                         position: 'absolute',
                         // Anchored to the bubble's own edge so it opens on screen.
                         [isOwn ? 'right' : 'left']: 0,
@@ -1169,7 +1169,7 @@ export function MessageBubble({
                         if (replyMatch) {
                             const replyText = replyMatch[1];
                             return (
-                                <div style={isVisualMedia ? {
+                                <div key="reply-quote" style={isVisualMedia ? {
                                     padding: '8px 10px',
                                     marginBottom: 0,
                                     borderLeft: `3px solid ${C.blue}`,
@@ -1210,22 +1210,22 @@ export function MessageBubble({
                         const meta = message.media_metadata || message.metadata;
                         if (message.message_type === 'invoice' && meta?.kind === 'accounting_invoice' &&
                             (meta?.accounting_verified === true || isUnverifiedCorrectionPlaceholder(meta))) {
-                            return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
+                            return <AccountingInvoiceCard key="accounting-invoice" renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
                                 renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
                         }
                         // 48 hour nudge and 5 day flag for unpaid invoices.
                         const reminderMeta = invoiceReminderMessageMeta(message);
-                        if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} />;
+                        if (reminderMeta) return <InvoiceReminderCard key="invoice-reminder" meta={reminderMeta} theme={C} />;
                         // Weekly agent statement, sent with the Monday invoice. The
                         // card reads the live statement through the authorized reader.
                         if (meta?.kind === 'agent_weekly_statement') {
-                            return <AgentStatementCard meta={meta} content={content} theme={C} />;
+                            return <AgentStatementCard key="agent-statement" meta={meta} content={content} theme={C} />;
                         }
                         // Auto-sent cashout request from the player to their agent.
                         // The card reads the live request; Accept / Cancel are
                         // authorized server-side by the cashier transitions.
                         if (meta?.kind === 'cashout_request' && meta?.event_kind === 'hold' && meta?.cashout_id) {
-                            return <div style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 12, padding: 14, width: 'min(320px, 65vw)', maxWidth: '100%', boxSizing: 'border-box' }}>
+                            return <div key="cashout-request" style={{ background: C.card, color: C.text, border: `1px solid ${C.border}`, borderRadius: 12, padding: 14, width: 'min(320px, 65vw)', maxWidth: '100%', boxSizing: 'border-box' }}>
                                 <div style={{ fontSize: 12, color: C.textSec }}>Requested Payout</div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 0', fontSize: 15, fontWeight: 700 }}>
                                     <span>Amount</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatChips(meta.amount)} Chips</span>
@@ -1235,7 +1235,7 @@ export function MessageBubble({
                             </div>;
                         }
                         if (message.message_type === 'invoice' && meta?.accounting_verified && meta?.kind === 'union_invoice') {
-                            return <ClubStatementCard meta={meta} isOwn={isOwn} theme={C} />;
+                            return <ClubStatementCard key="club-statement" meta={meta} isOwn={isOwn} theme={C} />;
                         }
 
                         // 2026-08-15 audit: render live co-host invites as a
@@ -1245,7 +1245,7 @@ export function MessageBubble({
                         if (isLiveInvite(content)) {
                             const joinHref = liveInviteHref(content);
                             return (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+                                <div key="live-invite" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
                                     <span style={{ fontSize: 24 }}>🎥</span>
                                     <div style={{ flex: 1 }}>
                                         <div style={{ fontWeight: 600 }}>Live CO-Host Invite</div>
@@ -1296,7 +1296,7 @@ export function MessageBubble({
                                         : 'Cancelled Call';
 
                             return (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+                                <div key="call-receipt" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}>
                                     <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: '50%', background: 'rgba(127,127,127,0.18)', flexShrink: 0 }}>{icon}</span>
                                     <div>
                                         <div style={{ fontWeight: 600 }}>{legacyStr || title}</div>
@@ -1365,7 +1365,7 @@ export function MessageBubble({
                         }
                         const urls = content.match(URL_REGEX);
                         if (urls && urls.length > 0) {
-                            return <LinkPreviewCard url={urls[0]} isOwn={isOwn} theme={C} />;
+                            return <LinkPreviewCard key="link-preview" url={urls[0]} isOwn={isOwn} theme={C} />;
                         }
                         return null;
                     })()}
@@ -1374,6 +1374,7 @@ export function MessageBubble({
                         const controls = reliabilityIncidentControls(message);
                         if (!controls) return null;
                         return <ReliabilityMessageDelete
+                            key="reliability-delete"
                             onDelete={typeof onDelete === 'function' && !String(message.id).startsWith('temp-')
                                 ? () => onDelete(message.id, 'for_me') : null}
                             theme={C} />;
@@ -1382,6 +1383,7 @@ export function MessageBubble({
 
                 {status !== 'sending' && (
                     <div
+                        key="desktop-actions"
                         data-message-actions
                         className="sp-message-actions"
                         style={{
@@ -1488,7 +1490,7 @@ export function MessageBubble({
                 )}
 
                 {reactions.length > 0 && (
-                    <div style={{
+                    <div key="reactions-bar" style={{
                         position: 'absolute',
                         bottom: -12,
                         [isOwn ? 'left' : 'right']: 10,
@@ -1538,7 +1540,7 @@ export function MessageBubble({
             </div>
 
             {showTime && (
-                <span style={{
+                <span key="time-footer" style={{
                     fontSize: 11,
                     color: C.textSec,
                     whiteSpace: 'nowrap',

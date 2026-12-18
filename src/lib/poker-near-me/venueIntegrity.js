@@ -6,9 +6,16 @@ export function isPublicCanonicalVenue(venue) {
 }
 
 function coordinate(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 function normalizedPart(value) {
@@ -26,13 +33,14 @@ export function venueLocationState(venue) {
   if (venue?.venue_type === 'home_game') return 'approximate';
   const latitude = coordinate(venue?.latitude ?? venue?.lat);
   const longitude = coordinate(venue?.longitude ?? venue?.lng);
-  return latitude === null || longitude === null ? 'missing' : 'unverified';
+  return latitude === null || longitude === null || (latitude === 0 && longitude === 0) ? 'missing' : 'unverified';
 }
 
 export function isVenueMapEligible(venue) {
   const latitude = coordinate(venue?.latitude ?? venue?.lat);
   const longitude = coordinate(venue?.longitude ?? venue?.lng);
   if (latitude === null || longitude === null) return false;
+  if (latitude === 0 && longitude === 0) return false;
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return false;
   return venueLocationState(venue) !== 'conflict' && venue?.location_quality?.mappable !== false;
 }

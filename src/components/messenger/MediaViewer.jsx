@@ -12,6 +12,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSafePortalHost } from '../../lib/messenger/useSafePortalHost';
 import {
     MIN_SCALE, clampScale, clampOffset, nextIndex, offsetForScaleAbout,
     pinchScale, pointerDistance, pointerMidpoint, swipeIntent, toggleScale,
@@ -31,6 +32,7 @@ export function galleryFromDocument(scope) {
 
 export default function MediaViewer({ url, kind = 'image', label = 'Photo', onClose }) {
     const isVideo = kind === 'video';
+    const portalHost = useSafePortalHost(true, { name: 'media-viewer' });
     const gallery = useMemo(() => {
         if (isVideo) return [url];
         const found = galleryFromDocument();
@@ -128,7 +130,7 @@ export default function MediaViewer({ url, kind = 'image', label = 'Photo', onCl
         settle(target, offsetForScaleAbout(offset, { x: 0, y: 0 }, scale, target));
     };
 
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined' || !portalHost) return null;
     const arrow = side => ({
         position: 'fixed', top: '50%', [side]: 8, transform: 'translateY(-50%)',
         width: 44, height: 44, borderRadius: '50%', border: 'none', cursor: 'pointer',
@@ -166,6 +168,7 @@ export default function MediaViewer({ url, kind = 'image', label = 'Photo', onCl
             >
                 {failed ? (
                     <a
+                        key="viewer-fallback"
                         href={current}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -226,6 +229,7 @@ export default function MediaViewer({ url, kind = 'image', label = 'Photo', onCl
             )}
             {isVideo ? (
                 <button
+                    key="close-video"
                     type="button"
                     aria-label="Close Video"
                     onClick={event => { event.stopPropagation(); onClose?.(); }}
@@ -237,6 +241,7 @@ export default function MediaViewer({ url, kind = 'image', label = 'Photo', onCl
                 >×</button>
             ) : (
                 <button
+                    key="close-photo"
                     type="button"
                     aria-label="Close Photo"
                     onClick={event => { event.stopPropagation(); onClose?.(); }}
@@ -248,7 +253,7 @@ export default function MediaViewer({ url, kind = 'image', label = 'Photo', onCl
                 >×</button>
             )}
         </div>,
-        document.body,
+        portalHost,
     );
 }
 MediaViewer.displayName = 'MediaViewer';

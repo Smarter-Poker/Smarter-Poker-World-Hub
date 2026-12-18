@@ -3,6 +3,7 @@
  * Multi-stop trip builder with route overlay showing poker venues along the way.
  */
 import { useState, useCallback, useRef, useEffect, useId } from 'react';
+import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 import { useRouter } from 'next/router';
 import { getVenueLogoUrl, getVenueLogoFallback } from './pnm-utils';
 import { haversineMiles } from './pnm-utils';
@@ -471,8 +472,12 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                 map.on('zoomend', updateLabelVisibility);
 
                 // Draw route polyline
-                const latlngs = routeResult.routePoints.map(p => [p.lat, p.lng]);
-                L.polyline(latlngs, { color: '#ffffff', weight: 3, opacity: 0.8, dashArray: '8, 6' }).addTo(map);
+                const latlngs = (routeResult.routePoints || [])
+                    .map(p => toLeafletLatLng(p?.lat, p?.lng))
+                    .filter(Boolean);
+                if (latlngs.length > 0) {
+                    L.polyline(latlngs, { color: '#ffffff', weight: 3, opacity: 0.8, dashArray: '8, 6' }).addTo(map);
+                }
 
                 // Venue markers along route: the shared painted venue and tour
                 // machines, clustered by the shared density rules.
@@ -483,9 +488,10 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                     iconCreateFunction: (cluster) => createPokerClusterIcon(L, cluster, { variant: 'compact' }),
                     disableClusteringAtZoom: 9,
                 });
-                const venueMarkers = routeResult.venues
-                    .filter(v => Number.isFinite(parseFloat(v.latitude)) && Number.isFinite(parseFloat(v.longitude)))
-                    .map(v => {
+                const venueMarkers = (routeResult.venues || [])
+                    .map(v => ({ v, coords: toLeafletLatLng(v?.latitude ?? v?.lat, v?.longitude ?? v?.lng) }))
+                    .filter(entry => Boolean(entry.coords))
+                    .map(({ v, coords }) => {
                         const tourStop = isPokerTourStop(v);
                         const icon = tourStop
                             ? createPokerTourIcon(L, v, { variant: 'compact' })
@@ -493,7 +499,7 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                         const popupHtml = tourStop
                             ? buildPokerTourPopupHtml(v, { variant: 'compact' })
                             : buildPokerVenuePopupHtml(v, { variant: 'compact' });
-                        return L.marker([parseFloat(v.latitude), parseFloat(v.longitude)], {
+                        return L.marker(coords, {
                             icon,
                             keyboard: true,
                             title: v.name || 'Poker venue',
@@ -503,8 +509,10 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
                 addPokerMapLayers(venueLayer, venueMarkers);
 
                 // Stop markers: numbered painted machines above every venue pin.
-                routeResult.stops.forEach((stop, i) => {
-                    L.marker([stop.lat, stop.lng], {
+                (routeResult.stops || []).forEach((stop, i) => {
+                    const stopCoords = toLeafletLatLng(stop?.lat, stop?.lng);
+                    if (!stopCoords) return;
+                    L.marker(stopCoords, {
                         icon: createPokerRouteStopIcon(L, stop, i, routeResult.stops.length),
                         keyboard: true,
                         zIndexOffset: 1000,
@@ -517,7 +525,10 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
 
                 // Fit bounds
                 if (latlngs.length > 0) {
-                    map.fitBounds(L.latLngBounds(latlngs), { padding: [30, 30] });
+                    const routeBounds = L.latLngBounds(latlngs);
+                    if (routeBounds.isValid()) {
+                        map.fitBounds(routeBounds, { padding: [30, 30] });
+                    }
                 }
                 updateLabelVisibility();
                 scheduleKeyboardTargetSync();
@@ -549,9 +560,14 @@ export default function RoadTripPlanner({ venues = [], userLocation, dailyTourna
             const map = mapInstanceRef.current;
             if (!map) return;
             map.invalidateSize({ pan: false });
-            const routePoints = routeResult?.routePoints || [];
+            const routePoints = (routeResult?.routePoints || [])
+                .map(point => toLeafletLatLng(point?.lat, point?.lng))
+                .filter(Boolean);
             if (routePoints.length > 0 && window.L) {
-                map.fitBounds(window.L.latLngBounds(routePoints.map(point => [point.lat, point.lng])), { padding: [30, 30] });
+                const bounds = window.L.latLngBounds(routePoints);
+                if (bounds.isValid()) {
+                    map.fitBounds(bounds, { padding: [30, 30] });
+                }
             }
         });
         return () => cancelAnimationFrame(frame);

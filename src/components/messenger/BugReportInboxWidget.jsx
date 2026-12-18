@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSafePortalHost } from '../../lib/messenger/useSafePortalHost';
 import { reportedSpotLink } from '../../lib/academy/reportedSpot.mjs';
 import ReportBugWidget from '../ui/ReportBugWidget';
 import { authedFetch, getAuthUserId } from '../../lib/authUtils';
@@ -58,14 +59,13 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
     const [loadError, setLoadError] = useState(false);
     const [busy, setBusy] = useState(false);
     const [knownRecipient, setKnownRecipient] = useState(false);
-    const [portalReady, setPortalReady] = useState(false);
+    const portalHost = useSafePortalHost(open, { name: 'bug-report-inbox', childOverlay: true });
     const requestRef = useRef(0);
     const triggerRef = useRef(null);
     const dialogRef = useRef(null);
     const closeRef = useRef(null);
 
     useEffect(() => {
-        setPortalReady(true);
         setKnownRecipient(wasConfirmedRecipient());
     }, []);
 
@@ -260,12 +260,13 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                     fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                 }}
             >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg key="bug-trigger-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                Report A Bug
+                <span key="bug-trigger-label">Report A Bug</span>
                 {unreadCount > 0 && (
                     <span
+                        key="bug-unread-badge"
                         data-bug-report-unread-badge="true"
                         aria-hidden="true"
                         style={{
@@ -277,7 +278,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                 )}
             </button>
 
-            {open && portalReady && createPortal((
+            {open && portalHost && createPortal((
                 <div
                     onClick={handleClose}
                     style={{
@@ -309,6 +310,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                         }}>
                             {selected && (
                                 <button
+                                    key="bug-back-btn"
                                     type="button"
                                     aria-label="Back To Bug Reports"
                                     onClick={() => setSelectedId(null)}
@@ -336,13 +338,13 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
 
                         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
                             {loadError && (
-                                <div role="alert" style={{ padding: '6px 8px 6px 16px', fontSize: 12, color: '#fecaca', background: 'rgba(239,68,68,0.12)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div key="bug-load-error" role="alert" style={{ padding: '6px 8px 6px 16px', fontSize: 12, color: '#fecaca', background: 'rgba(239,68,68,0.12)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', gap: 8 }}>
                                     <span style={{ flex: 1 }}>Bug Inbox Unavailable. Showing The Last Loaded List.</span>
                                     <button type="button" onClick={load} disabled={busy} style={{ minHeight: 44, padding: '0 12px', background: 'none', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, color: '#fecaca', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Retry</button>
                                 </div>
                             )}
                             {selected ? (
-                                <div data-bug-report-detail="true" style={{ padding: 16 }}>
+                                <div key="bug-detail" data-bug-report-detail="true" style={{ padding: 16 }}>
                                     <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{selected.subject}</div>
                                     <dl style={{ margin: '14px 0 0', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 12px', fontSize: 13 }}>
                                         {[
@@ -379,11 +381,11 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                                     </div>
                                 </div>
                             ) : reports.length === 0 ? (
-                                <div style={{ padding: '32px 16px', textAlign: 'center', fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
-                                    No Bug Reports Yet
+                                <div key="bug-empty" style={{ padding: '32px 16px', textAlign: 'center', fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
+                                    <span>No Bug Reports Yet</span>
                                 </div>
                             ) : (
-                                <ul data-bug-report-list="true" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                                <ul key="bug-list" data-bug-report-list="true" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                                     {reports.map((report) => (
                                         <li key={report.id}>
                                             <button
@@ -440,7 +442,7 @@ export default function BugReportInboxWidget({ contextPath, theme = 'dark' }) {
                         )}
                     </div>
                 </div>
-            ), document.body)}
+            ), portalHost)}
         </>
     );
 }
