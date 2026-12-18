@@ -1156,10 +1156,15 @@ export default function EventsCalendarPage({ fallbackData, initialDateKey }) {
   const selectedCalTotal = dayOfWeek ? selectedCalEvents.length : (selectedDateData?.total ?? selectedCalEvents.length);
 
   // Aggregate events by venue for Map View (respecting dayOfWeek filter + direct detailUrl)
-  const mapEvents = useMemo(
-    () => aggregateEventsCalendarVenues(events, dayOfWeek),
-    [events, dayOfWeek]
-  );
+  const mapEvents = useMemo(() => {
+    return aggregateEventsCalendarVenues(events, dayOfWeek).map((venue) => {
+      const detailUrl = venue.detailUrl;
+      return {
+        ...venue,
+        detailUrl,
+      };
+    });
+  }, [events, dayOfWeek]);
 
   const clearFilters = () => {
     locationRequestRef.current += 1;
