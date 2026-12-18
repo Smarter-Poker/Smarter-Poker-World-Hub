@@ -344,131 +344,6 @@ function extractShellScriptSiblings(scriptFile, source, trackedSet) {
 }
 
 /**
- * Files a build:vercel module names by path rather than imports: the first
- * argument of `new URL('<relative>', import.meta.url)` and repo-root string
- * literals under `__tests__/` (a probe spawned by path, a fixture read by
- * path). Comments are stripped first, so a sentence that cites another test
- * does not count. Over-inclusion only costs an upload slot; missing one breaks
- * the Vercel build, so anything that looks like a path to a tracked file counts.
- */
-export function extractPathLiteralTargets(fromFile, source, trackedSet) {
-  const targets = new Set();
-  if (!source.includes('__tests__') && !source.includes('new URL(')) return [];
-  const cleaned = stripComments(source);
-  for (const m of cleaned.matchAll(/\bnew\s+URL\s*\(\s*['"`]([^'"`\n$]+)['"`]\s*,\s*import\.meta\.url\s*\)/g)) {
-    const spec = m[1];
-    if (!spec.startsWith('./') && !spec.startsWith('../')) continue;
-    const rel = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
-    if (trackedSet.has(rel)) targets.add(rel);
-  }
-  for (const m of cleaned.matchAll(/['"`]\/?(__tests__\/[A-Za-z0-9._/-]+\.[A-Za-z0-9]+)['"`]/g)) {
-    if (trackedSet.has(m[1])) targets.add(m[1]);
-  }
-  return [...targets];
-}
-
-/**
- * Everything the Vercel build executes or reads by import: the build:vercel
- * entry files and every module they reach, transitively. `edges` records how
- * each file was reached so a caller can name the importer of an ignored file.
- * `pathTargets` holds the files reached only by a path literal (see above).
- */
-export function collectBuildVercelClosure({ trackedSet, readFile, pkg, vercelCfg = null, prefetchFiles = null }) {
-  const { entryFiles } = collectBuildVercelEntryFiles(pkg, vercelCfg);
-  const closure = new Set();
-  const queue = [];
-  const edges = [];
-  const pathTargets = new Set();
-  for (const entry of entryFiles) {
-    if (!trackedSet.has(entry) || closure.has(entry)) continue;
-    closure.add(entry);
-    queue.push(entry);
-  }
-  const visit = (from, spec, target, kind) => {
-    edges.push({ from, spec, target, kind });
-    if (kind === 'path') pathTargets.add(target);
-    if (!closure.has(target)) {
-      closure.add(target);
-      queue.push(target);
-    }
-  };
-  while (queue.length > 0) {
-    const wave = queue.splice(0, queue.length);
-    if (typeof prefetchFiles === 'function') {
-      const readableWave = wave.filter((rel) => rel.endsWith('.sh') || CODE_EXT_RE.test(rel));
-      if (readableWave.length > 0) prefetchFiles(readableWave);
-    }
-    for (const current of wave) {
-      let src = '';
-      try {
-        src = readFile(current);
-      } catch {
-        continue;
-      }
-      if (current.endsWith('.sh')) {
-        for (const dep of extractShellScriptSiblings(current, src, trackedSet)) visit(current, dep, dep, 'shell');
-        continue;
-      }
-      if (!CODE_EXT_RE.test(current)) continue;
-      for (const spec of extractLocalImportSpecifiers(src)) {
-        const target = resolveTrackedSpecifier(current, spec, trackedSet);
-        if (target) visit(current, spec, target, 'import');
-      }
-      for (const target of extractPathLiteralTargets(current, src, trackedSet)) {
-        visit(current, target, target, 'path');
-      }
-    }
-  }
-  return { entryFiles, closure, edges, pathTargets };
-}
-
-/* ── The generated __tests__ upload allowlist (2026-12-17) ───────────────
- * .vercelignore excludes /__tests__/* and re-includes exactly the top-level
- * __tests__ files the Vercel build reaches. The lines between these markers
- * are written by `--write-test-allowlist` and must equal the derived set:
- * a missing line would break the build, an extra line spends an upload slot
- * on a test only GitHub runs. Hand-excluding one test family at a time kept
- * the upload pinned against the 14,000-file ceiling (2026-12-07, 12-14, 12-16,
- * 12-17); deriving the list removes the reason to touch it by hand. */
-export const TEST_ALLOWLIST_BEGIN =
-  '# >>> BEGIN GENERATED: __tests__ files the Vercel build needs. Do not edit; run: node scripts/ci/check-vercelignore-parity.mjs --write-test-allowlist';
-export const TEST_ALLOWLIST_END = '# <<< END GENERATED __tests__ allowlist';
-const TOP_LEVEL_TEST_FILE_RE = /^__tests__\/[^/]+$/;
-
-export function deriveBuildTestAllowlist(closure) {
-  return [...closure].filter((rel) => TOP_LEVEL_TEST_FILE_RE.test(rel)).sort();
-}
-
-export function readTestAllowlistBlock(vercelignoreText) {
-  const lines = String(vercelignoreText).split('\n');
-  const begin = lines.findIndex((line) => line.trim() === TEST_ALLOWLIST_BEGIN);
-  const end = lines.findIndex((line, index) => index > begin && line.trim() === TEST_ALLOWLIST_END);
-  if (begin === -1 || end === -1) return null;
-  const files = [];
-  const malformed = [];
-  for (const raw of lines.slice(begin + 1, end)) {
-    const line = raw.trim();
-    if (!line) continue;
-    // One literal file per line: a glob here would re-include files no derivation chose.
-    const m = line.match(/^!\/(__tests__\/[^/*?[\]!\\]+)$/);
-    if (m) files.push(m[1]);
-    else malformed.push(line);
-  }
-  return { begin, end, files, malformed };
-}
-
-export function renderTestAllowlistBlock(files) {
-  return [TEST_ALLOWLIST_BEGIN, ...files.map((rel) => `!/${rel}`), TEST_ALLOWLIST_END].join('\n');
-}
-
-export function writeTestAllowlist(vercelignoreText, files) {
-  const block = readTestAllowlistBlock(vercelignoreText);
-  if (!block) throw new Error('.vercelignore has no generated __tests__ allowlist markers.');
-  const lines = String(vercelignoreText).split('\n');
-  return [...lines.slice(0, block.begin), renderTestAllowlistBlock(files), ...lines.slice(block.end + 1)].join('\n');
-}
-
-/**
  * Pure virtual-tree validator usable for both working trees, `git merge-tree`
  * snapshots, and isolated unit tests.
  */
@@ -563,13 +438,9 @@ export function validateVercelIgnoreTree({
   }
 
   // 4. Expand ALL `build:vercel` + `ignoreCommand` entry files and walk transitive imports
-  const { entryFiles, closure: buildSeen, edges: buildEdges } = collectBuildVercelClosure({
-    trackedSet,
-    readFile,
-    pkg,
-    vercelCfg,
-    prefetchFiles,
-  });
+  const { entryFiles } = collectBuildVercelEntryFiles(pkg, vercelCfg);
+  const buildQueue = [];
+  const buildSeen = new Set();
 
   for (const entry of entryFiles) {
     if (!trackedSet.has(entry)) {
@@ -587,6 +458,10 @@ export function validateVercelIgnoreTree({
         message: `Executed during Vercel build/ignoreCommand but excluded by .vercelignore.`,
       });
     }
+    if (!buildSeen.has(entry)) {
+      buildSeen.add(entry);
+      buildQueue.push(entry);
+    }
   }
 
   const reportedEdges = new Set();
@@ -602,47 +477,47 @@ export function validateVercelIgnoreTree({
     });
   };
 
-  /* Path-literal edges (new URL(...), '__tests__/...' strings) feed the
-     __tests__ allowlist below; reporting them here would also flag reads that
-     only run outside the Vercel build (a live-schema branch, say), which the
-     real-build parity job decides better than a static scan. */
-  for (const edge of buildEdges) {
-    if (edge.kind === 'path') continue;
-    if (isIgnored(edge.target)) recordIgnoredImport(edge.from, edge.spec, edge.target, 'build');
-  }
+  while (buildQueue.length > 0) {
+    const wave = buildQueue.splice(0, buildQueue.length);
+    if (typeof prefetchFiles === 'function') {
+      const readableWave = wave.filter((rel) => rel.endsWith('.sh') || CODE_EXT_RE.test(rel));
+      if (readableWave.length > 0) prefetchFiles(readableWave);
+    }
 
-  // 4b. The generated __tests__ allowlist must equal what the build reaches,
-  //     and no top-level __tests__ file outside it may be uploaded.
-  const allowlistBlock = readTestAllowlistBlock(vercelignoreText);
-  if (allowlistBlock) {
-    const derived = deriveBuildTestAllowlist(buildSeen);
-    const listed = new Set(allowlistBlock.files);
-    const derivedSet = new Set(derived);
-    const missing = derived.filter((rel) => !listed.has(rel));
-    const extra = [...listed].filter((rel) => !derivedSet.has(rel)).sort();
-    if (allowlistBlock.malformed.length > 0) {
-      violations.push({
-        kind: 'malformed-test-allowlist',
-        file: '.vercelignore',
-        message: `The generated __tests__ allowlist holds lines that are not "!/__tests__/<file>": ${allowlistBlock.malformed.slice(0, 5).join(', ')}. Run --write-test-allowlist.`,
-      });
-    }
-    if (missing.length > 0 || extra.length > 0) {
-      violations.push({
-        kind: 'stale-test-allowlist',
-        file: '.vercelignore',
-        message: `The generated __tests__ allowlist does not match what build:vercel reaches (${missing.length} missing: ${missing.slice(0, 5).join(', ') || 'none'}; ${extra.length} not needed: ${extra.slice(0, 5).join(', ') || 'none'}). Run: node scripts/ci/check-vercelignore-parity.mjs --write-test-allowlist`,
-      });
-    }
-    const uploadedUnneeded = allTrackedFiles.filter(
-      (rel) => TOP_LEVEL_TEST_FILE_RE.test(rel) && !isIgnored(rel) && !derivedSet.has(rel),
-    );
-    if (uploadedUnneeded.length > 0) {
-      violations.push({
-        kind: 'unneeded-uploaded-test',
-        file: '.vercelignore',
-        message: `${uploadedUnneeded.length} top-level __tests__ file(s) reach the Vercel upload though build:vercel never reaches them (${uploadedUnneeded.slice(0, 5).join(', ')}). Only the generated allowlist may re-include __tests__ files.`,
-      });
+    for (const current of wave) {
+      let src = '';
+      try {
+        src = readFile(current);
+      } catch {
+        continue;
+      }
+
+      if (current.endsWith('.sh')) {
+        for (const dep of extractShellScriptSiblings(current, src, trackedSet)) {
+          if (isIgnored(dep)) {
+            recordIgnoredImport(current, dep, dep, 'build');
+          }
+          if (!buildSeen.has(dep)) {
+            buildSeen.add(dep);
+            buildQueue.push(dep);
+          }
+        }
+        continue;
+      }
+
+      if (!CODE_EXT_RE.test(current)) continue;
+
+      for (const spec of extractLocalImportSpecifiers(src)) {
+        const target = resolveTrackedSpecifier(current, spec, trackedSet);
+        if (!target) continue;
+        if (isIgnored(target)) {
+          recordIgnoredImport(current, spec, target, 'build');
+        }
+        if (!buildSeen.has(target)) {
+          buildSeen.add(target);
+          buildQueue.push(target);
+        }
+      }
     }
   }
 
@@ -969,14 +844,12 @@ function parseCliArgs(argv) {
     head: 'HEAD',
     mergeOnly: false,
     maxUploadFiles: MAX_VERCEL_UPLOAD_FILES,
-    writeTestAllowlist: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--merge-against' && argv[i + 1]) opts.mergeAgainst = argv[++i];
     else if (arg === '--head' && argv[i + 1]) opts.head = argv[++i];
     else if (arg === '--merge-only') opts.mergeOnly = true;
-    else if (arg === '--write-test-allowlist') opts.writeTestAllowlist = true;
     else if (arg === '--repo' && argv[i + 1]) opts.repoRoot = path.resolve(argv[++i]);
     else if (arg === '--max-upload-files' && argv[i + 1]) opts.maxUploadFiles = Number(argv[++i]);
   }
@@ -986,20 +859,6 @@ function parseCliArgs(argv) {
 function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const t0 = Date.now();
-
-  if (opts.writeTestAllowlist) {
-    const tracked = gitExec(opts.repoRoot, ['ls-files', '-z']).stdout.split('\0').filter(Boolean);
-    const trackedSet = new Set(tracked);
-    const read = (rel) => fs.readFileSync(path.join(opts.repoRoot, rel), 'utf8');
-    const pkg = JSON.parse(read('package.json'));
-    const vercelCfg = trackedSet.has('vercel.json') ? JSON.parse(read('vercel.json')) : null;
-    const { closure } = collectBuildVercelClosure({ trackedSet, readFile: read, pkg, vercelCfg });
-    const files = deriveBuildTestAllowlist(closure);
-    const target = path.join(opts.repoRoot, '.vercelignore');
-    fs.writeFileSync(target, writeTestAllowlist(fs.readFileSync(target, 'utf8'), files));
-    console.log(`[check-vercelignore-parity] wrote ${files.length} __tests__ allowlist entries to .vercelignore.`);
-    return;
-  }
 
   if (opts.mergeOnly) {
     if (!opts.mergeAgainst) {

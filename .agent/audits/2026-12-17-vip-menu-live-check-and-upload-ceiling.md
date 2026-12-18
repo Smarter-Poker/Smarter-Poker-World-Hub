@@ -39,48 +39,18 @@ the Vercel build needs". The parity checker already knew exactly which files
 those are: it walks `build:vercel`, the npm scripts it calls, and every import
 they reach, to refuse an upload that would break the build.
 
-### The fix
+### Not shipped: a generated test allowlist (withdrawn 2026-12-18)
 
-- `.vercelignore` excludes `/__tests__/*` and re-includes only `__tests__/helpers/`
-  and a GENERATED, marker-delimited block of the top-level `__tests__` files the
-  build reaches (244 today: 242 entry tests, one imported harness and the solver
-  probe the Training tests spawn by path). Every hand-written family exclusion
-  and every hand-written `!/__tests__/...` line is gone.
-- `scripts/ci/check-vercelignore-parity.mjs` derives the set
-  (`collectBuildVercelClosure`, `deriveBuildTestAllowlist`). It now also follows
-  files a build module names by path (`new URL('./x', import.meta.url)` and
-  repo-root `'__tests__/...'` literals, comments stripped), because the Training
-  suite spawns `__tests__/solver-matrix-trust-runtime-probe.cjs` by path and the
-  old hand list kept it only by remembering it.
-- `node scripts/ci/check-vercelignore-parity.mjs --write-test-allowlist`
-  regenerates the block. The checker (pre-push, CHECK 28/28b, the merge-tree
-  simulation) refuses: a block that is missing a file the build reaches
-  (`stale-test-allowlist`), a block that lists a test the build never runs (same
-  kind), a non-literal line inside the block (`malformed-test-allowlist`), and any
-  top-level `__tests__` file that reaches the upload outside the block
-  (`unneeded-uploaded-test`).
-- Measured on this branch: the upload falls from 11,992 to 11,335 files (912 to
-  255 `__tests__` files), 2,665 below the ceiling. A new CI-only test now costs
-  the upload nothing, so the ceiling no longer moves with the test count.
+A generated `.vercelignore` block that uploaded only the tests `build:vercel` runs cut the upload from 11,992 to
+11,336 files, but it broke the build itself: `__tests__/training-surface-inventory-classifier.test.mjs` runs inside
+`build:vercel` and counts every export's importers across the tree, tests included. With the other tests no longer
+uploaded, 38 exports used only by tests read as unused and the Training inventory failed in Vercel Build Parity
+(reproduced on a stripped copy: functionPhaseReview 0 locally, 38 on the upload set). The upload is a build input,
+so a test the build runs may read any test; "upload only the tests it runs" is wrong for this build.
 
-### What could still go wrong, and who sees it
-
-- A build test reading another `__tests__` file through a path the scanner cannot
-  see (a fully computed string). None exists today (searched: no
-  `join(..., '__tests__')` or templated `__tests__/` path in any build module).
-  The backstop is unchanged: the `Vercel Build Parity (webpack)` job runs the real
-  `npm run build:vercel` in a workspace stripped by `.vercelignore`
-  (`apply-vercelignore-for-parity.mjs`), and CHECK 29 runs the build tests in the
-  same stripped view.
-- A static scan reports path-literal reads only into the allowlist, not as ignore
-  violations elsewhere: it found `scripts/ci/check-migrations-applied.mjs`
-  reading `./private-function-contracts.json` (excluded from the upload) through
-  `new URL`. That read sits on a live-schema branch the Vercel build does not
-  take; reporting it as a violation would have failed a build that works. Noted,
-  not changed.
-- Pinned by `__tests__/vercel-upload-holds-only-build-tests.law.test.mjs`
-  (real-repo block equals the derivation; no stray test uploaded; each refusal
-  kind proved on a fixture; `--write-test-allowlist` rewrites only the block).
+What already stops the ceiling from being hit silently: `scripts/ci/check-vercelignore-parity.mjs` counts the
+upload (12,015 of 14,000 on 2026-12-18) and fails CI before a pull request crosses it, and the 2026-12-17 headroom
+work (#4260) excluded unread migrations and root Markdown. No new mechanism was shipped for it.
 
 ## 2. The Sign Up For VIP row had no live proof
 
