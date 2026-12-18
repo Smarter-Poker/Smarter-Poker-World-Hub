@@ -43,6 +43,12 @@ export const EXACT_WITH_A_RULE_OF_THUMB_PART = Object.freeze({
   'poker-trip-planner': 'The arithmetic is exact; the bankroll to bring is a rule of thumb.',
 });
 
+/** Tools whose answer is an estimate built on figures that still need confirming. */
+export const ESTIMATES_WITH_FIGURES_TO_CONFIRM = Object.freeze({
+  'poker-tax-calculator':
+    'A federal tax estimate from tax year 2026 single filer brackets. The 2026 poker Form W-2G threshold and the self-employment tax figures are still to be confirmed, and it is not tax advice.',
+});
+
 /** MCP tool name -> the /tools slug whose method entry governs its wording. */
 export const MCP_TOOL_METHOD_SLUG = Object.freeze({
   solve_blind_vs_blind_matrix: 'blind-vs-blind-calculator',
@@ -70,6 +76,7 @@ export const HONEST_QUALIFIER = /not (a |an )?(gto|nash|solver)|rule[- ]of[- ]th
 export function methodLabelForSlug(slug) {
   if (Object.hasOwn(HEADLINE_RULE_OF_THUMB_TOOLS, slug)) return 'rule-of-thumb';
   if (Object.hasOwn(EXACT_WITH_A_RULE_OF_THUMB_PART, slug)) return 'exact-with-a-rule-of-thumb-part';
+  if (Object.hasOwn(ESTIMATES_WITH_FIGURES_TO_CONFIRM, slug)) return 'estimate';
   return 'exact';
 }
 
@@ -149,7 +156,7 @@ export async function buildToolMethodManifest({ tools, executeMcpTool }) {
       page: `https://smarter.poker/tools/${slug}`,
       label: methodLabelForSlug(slug),
       method: TOOL_METHODS[slug]?.method ?? null,
-      rule_of_thumb: HEADLINE_RULE_OF_THUMB_TOOLS[slug] ?? EXACT_WITH_A_RULE_OF_THUMB_PART[slug] ?? null,
+      caveat: HEADLINE_RULE_OF_THUMB_TOOLS[slug] ?? EXACT_WITH_A_RULE_OF_THUMB_PART[slug] ?? ESTIMATES_WITH_FIGURES_TO_CONFIRM[slug] ?? null,
     }));
   return {
     description:

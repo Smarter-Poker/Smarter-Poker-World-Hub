@@ -268,8 +268,8 @@ test('every published example is what the tool returns, and equals the shared mo
   assert.equal(call.requiredEquityPct, 75.9);
 
   for (const entry of committed.methods) {
-    assert.ok(['exact', 'rule-of-thumb', 'exact-with-a-rule-of-thumb-part'].includes(entry.label));
-    if (entry.label !== 'exact') assert.ok(entry.rule_of_thumb, `${entry.tool} must say what its rule of thumb is`);
+    assert.ok(['exact', 'rule-of-thumb', 'exact-with-a-rule-of-thumb-part', 'estimate'].includes(entry.label));
+    if (entry.label !== 'exact') assert.ok(entry.caveat, `${entry.tool} must say what its rule of thumb or estimate is`);
   }
 });
 
@@ -278,6 +278,11 @@ test('the tax tool never states the 2026 poker W-2G threshold as settled', () =>
   assert.match(tool.description, /Confirm The 2026 Form W-2G Threshold/);
   assert.match(tool.description, /Only This Calculator's Working Figure/);
   assert.doesNotMatch(tool.description, /W-2G (is|are) (issued|required|triggered) (at|above|over) \$5,000/i);
+  // An estimate on figures still to be confirmed is never published as exact.
+  const published = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')).methods.find((m) => m.tool === 'calculate_poker_taxes_w2g');
+  assert.equal(published.label, 'estimate');
+  assert.match(published.caveat, /to be confirmed/);
+  assert.match(TOOL_METHODS['poker-tax-calculator'].method, /Tax Year 2026/);
 });
 
 test('the corrections are on the public log and name this guard', () => {
