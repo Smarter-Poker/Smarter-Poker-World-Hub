@@ -71,12 +71,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Risk Of Ruin = exp(-2 * Winrate * Bankroll_BB / Variance_BB)',
   },
   {
-    name: 'Short-Stack Push/Fold Nash Equilibrium Chart',
+    name: 'Short-Stack Push/Fold Chart By Seat',
     href: '/tools/push-fold-calculator',
     mdHref: '/tools/push-fold-calculator.md',
     badge: '5BB-20BB Jam',
     summary:
-      'Unexploitable Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB With Big Blind Antes Across Every 6-Max Seat.',
+      'Short-Stack Tournament All-In Shove And Call Ranges From 5BB To 20BB With Big Blind Antes: Heads-Up Nash For The Small Blind, An Approximate Single-Caller Chart For Every Other Seat.',
     formula: 'EV(Shove) = Fold% * Dead_Pot + Call% * (Equity * Final_Pot - Stack)',
   },
   {
@@ -152,12 +152,12 @@ const INTERACTIVE_TOOLS = [
     formula: 'Rake BB/100 = ((Pots_Won_Hr * Avg_Drop / Big_Blind) / Hands_Per_Hr) * 100',
   },
   {
-    name: 'GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
+    name: 'Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator',
     href: '/tools/3bet-calculator',
     mdHref: '/tools/3bet-calculator.md',
     badge: '3-Bet & 4-Bet Math',
     summary:
-      'Calculates Solver-Approved In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing In Big Blinds With Villain Minimum Defense Frequency (MDF).',
+      'Calculates In-Position And Out-Of-Position 3-Bet, Multiway Squeeze, And 4-Bet Sizing In Big Blinds From A Standard Sizing Rule (A Convention), With Villain Minimum Defense Frequency (MDF).',
     formula: '3-Bet Size = Open_BB * ((IP ? 3.0 : 4.0) + 1.0 * Callers)',
   },
   {
@@ -236,9 +236,9 @@ const INTERACTIVE_TOOLS = [
     name: 'Interactive Flop Board Texture & C-Bet Guideline Analyzer',
     href: '/tools/board-texture-analyzer',
     mdHref: '/tools/board-texture-analyzer.md',
-    badge: 'Flop C-Bet Solver',
+    badge: 'Flop C-Bet Guideline',
     summary:
-      'Analyzes Any 3-Card Flop For Connectedness (0-100), Dynamic Vs Static Rating, Range And Nut Advantage, And Optimal 33% Vs 75% GTO C-Bet Frequencies.',
+      'Analyzes Any 3-Card Flop For Suit Texture, Pairing, Connectedness And Exact Draw Density, With An Approximate Rule-Of-Thumb C-Bet Guideline By Board Class.',
     formula: 'Connectedness + Range Advantage -> Check% / Small 33% Bet% / Big 75% Bet%',
   },
   {
@@ -443,7 +443,7 @@ const INTERACTIVE_TOOLS = [
     name: 'Heads-Up Push/Fold Nash Equilibrium Chart',
     href: '/tools/heads-up-push-fold-calculator',
     mdHref: '/tools/heads-up-push-fold-calculator.md',
-    badge: '1BB-25BB HU Nash',
+    badge: '1BB-20BB HU Nash',
     summary:
       'Interactive 13x13 Heads-Up 1BB-20BB Nash Equilibrium Small Blind Push, Big Blind Call Hand Matrix Explorer.',
     formula: 'Unexploitable HU Nash Shove & Call Thresholds Across 169 Canonical Hands',
@@ -452,7 +452,7 @@ const INTERACTIVE_TOOLS = [
     name: 'Blind-Vs-Blind (SB Vs. BB) Limp, Open & 3-Bet Matrix Explorer',
     href: '/tools/blind-vs-blind-calculator',
     mdHref: '/tools/blind-vs-blind-calculator.md',
-    badge: 'SB Vs. BB GTO Matrix',
+    badge: 'SB Vs. BB Pot Odds & MDF',
     summary:
       'Explores 100BB, 50BB, And 25BB Blind-Vs-Blind Small Blind Limp/Raise Strategies And Big Blind Iso-Raise/3-Bet Defense Frequencies Across A 13x13 Grid.',
     formula: 'SB Strategy Mix (Limp / Open-Raise / Fold) Vs. BB Iso-Raise & 3-Bet Defense',

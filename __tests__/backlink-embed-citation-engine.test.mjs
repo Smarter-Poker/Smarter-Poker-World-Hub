@@ -161,7 +161,9 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
     );
   }
   assert.ok(md.includes('Pot Odds, Implied Odds & MDF Calculator'));
-  assert.ok(md.includes('Short-Stack Push/Fold Nash Equilibrium Chart'));
+  // Only heads-up is Nash; other seats are an approximate chart (2026-12-18).
+  assert.ok(md.includes('Short-Stack Push/Fold Chart By Seat'));
+  assert.ok(!md.includes('Short-Stack Push/Fold Nash Equilibrium Chart'));
   assert.ok(md.includes('Poker Bankroll & Risk Of Ruin Calculator'));
   assert.ok(md.includes('PKO & Mystery Bounty Chip Equity Calculator'));
   assert.ok(md.includes('Poker Winrate (BB/100 To $/Hr) & Volume Calculator'));
@@ -171,7 +173,9 @@ test('Webmaster Embed Portal (/tools/embeds) ships all 15 calculators, 12 SVG ba
   assert.ok(md.includes('Pot-Limit Omaha (PLO) Max Bet & Bomb Pot Calculator'));
   assert.ok(md.includes('Tournament Payout & Prize Pool Distribution Calculator'));
   assert.ok(md.includes('Live Cash Game Rake & Time-Charge Calculator'));
-  assert.ok(md.includes('GTO Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator'));
+  // 3-bet sizes follow a sizing convention, not solver output (2026-12-18).
+  assert.ok(md.includes('Preflop 3-Bet, Squeeze, 4-Bet & MDF Calculator'));
+  assert.ok(!md.includes('GTO Preflop 3-Bet'));
   assert.ok(md.includes('Dynamic SVG Authority, Partner & 2026 Annual Award Backlink Badges'));
   assert.ok(md.includes('Twitch & YouTube Streamer Chatbot Commands'));
 });

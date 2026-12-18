@@ -1,0 +1,207 @@
+{
+  "description": "How each Smarter.Poker MCP calculator tool computes its answer. A tool labelled rule-of-thumb must never be described as GTO, Nash, solver output or exact. The examples are what the tools return for the stated arguments.",
+  "source": "https://smarter.poker/corrections",
+  "banned_words_for_rule_of_thumb_tools": [
+    "GTO",
+    "Nash",
+    "Solver",
+    "Equilibrium",
+    "Optimal",
+    "Unexploitable"
+  ],
+  "methods": [
+    {
+      "tool": "solve_blind_vs_blind_matrix",
+      "page": "https://smarter.poker/tools/blind-vs-blind-calculator",
+      "label": "rule-of-thumb",
+      "method": "Big Blind Required Equity Is (Size - 1) / (2 x Size) And Minimum Defence Frequency Is 1.5 / (Size + 1), Both Exact With No Ante. The Hand Chart Is An Approximate Hand-Score Rule Of Thumb.",
+      "rule_of_thumb": "The hand chart is an approximate hand-score rule of thumb; only pot odds and MDF are exact."
+    },
+    {
+      "tool": "analyze_flop_board_texture",
+      "page": "https://smarter.poker/tools/board-texture-analyzer",
+      "label": "rule-of-thumb",
+      "method": "Suit Texture, Pairing And Draw Density Are Exact Counts Over All 1,176 Unseen Two-Card Holdings. The C-Bet Mix Is An Approximate Rule Of Thumb By Board Class.",
+      "rule_of_thumb": "The c-bet mix is an approximate rule of thumb by board class, not solver output."
+    },
+    {
+      "tool": "get_flop_board_texture_guide",
+      "page": "https://smarter.poker/tools/board-texture-analyzer",
+      "label": "rule-of-thumb",
+      "method": "Suit Texture, Pairing And Draw Density Are Exact Counts Over All 1,176 Unseen Two-Card Holdings. The C-Bet Mix Is An Approximate Rule Of Thumb By Board Class.",
+      "rule_of_thumb": "The c-bet mix is an approximate rule of thumb by board class, not solver output."
+    },
+    {
+      "tool": "score_live_table_selection",
+      "page": "https://smarter.poker/tools/table-selection-calculator",
+      "label": "rule-of-thumb",
+      "method": "One Stated Rule Of Thumb In BB Per Hour: (1.8 + 2.15 Per Recreational Player) x Depth Factor + Straddle And Bomb Pot Bonuses - Rake Of 3.3 Capped Pots Per Hour. Tier Letters Read Off That Number.",
+      "rule_of_thumb": "The grade is one stated rule-of-thumb estimate in BB per hour."
+    },
+    {
+      "tool": "calculate_preflop_isolation_raise",
+      "page": "https://smarter.poker/tools/iso-calculator",
+      "label": "rule-of-thumb",
+      "method": "Standard Sizing Rule, A Convention: 3 BB Online Or 4 BB Live, Plus 1 BB Per Limper, Plus 1.0 Or 1.5 BB Out Of Position, Plus 0.5 BB At 150 BB Or Deeper. Flop Pot And SPR Are Arithmetic.",
+      "rule_of_thumb": "The raise size is a standard sizing rule, a convention."
+    },
+    {
+      "tool": "generate_blind_structure",
+      "page": "https://smarter.poker/tools/blind-structure-calculator",
+      "label": "rule-of-thumb",
+      "method": "Blinds Grow Geometrically From Level 1 To The Finish Big Blind (Total Chips / 25, A Rule Of Thumb) Across The Target Hours, Snapped To Chip-Friendly Sizes. Colour-Ups Follow The Ladder.",
+      "rule_of_thumb": "The finish big blind (total chips / 25) is a rule of thumb."
+    },
+    {
+      "tool": "calculate_icm_payouts",
+      "page": "https://smarter.poker/tools/icm-calculator",
+      "label": "exact-with-a-rule-of-thumb-part",
+      "method": "Malmuth-Harville ICM, Enumerated Exactly For Up To 12 Players. The PKO Bounty Chip Value Is A Chip EV Rule Of Thumb: Half The Bounty Is Paid Now, Priced At A Starting Stack.",
+      "rule_of_thumb": "ICM is exact; the PKO bounty chip value is a chip EV rule of thumb."
+    },
+    {
+      "tool": "calculate_tournament_m_ratio",
+      "page": "https://smarter.poker/tools/m-ratio-calculator",
+      "label": "exact-with-a-rule-of-thumb-part",
+      "method": "Harrington M = Stack / (Small Blind + Big Blind + Antes Per Orbit); Effective M = M x Players / 10; Q = Stack / Average Stack. A Boundary Value Belongs To The Higher Zone.",
+      "rule_of_thumb": "M, Effective M and Q are arithmetic; the zone plan is a strategy rule of thumb."
+    },
+    {
+      "tool": "calculate_spr_sizing",
+      "page": "https://smarter.poker/tools/spr-calculator",
+      "label": "exact-with-a-rule-of-thumb-part",
+      "method": "SPR = Effective Stack / Pot, With Equal-Bet Sizing S = ((1 + 2 x SPR)^(1/N) - 1) / 2 For One, Two Or Three Called Streets.",
+      "rule_of_thumb": "SPR and geometric sizes are exact; the commitment zones are a rule of thumb."
+    },
+    {
+      "tool": "calculate_poker_trip_budget",
+      "page": "https://smarter.poker/tools/poker-trip-planner",
+      "label": "exact-with-a-rule-of-thumb-part",
+      "method": "Expense Rake = Travel Overhead / Total Action, Where Total Action Is Base Buy-Ins x Bullets Multiplier. Net Trip EV = Action x ROI + Cash Hours x Hourly - Overhead.",
+      "rule_of_thumb": "The arithmetic is exact; the bankroll to bring is a rule of thumb."
+    },
+    {
+      "tool": "solve_heads_up_push_fold_nash",
+      "page": "https://smarter.poker/tools/heads-up-push-fold-calculator",
+      "label": "exact",
+      "method": "Nash Equilibrium Of Heads-Up Push Or Fold (Chip EV), Computed By Fictitious Play Over Preflop All-In Equity Enumerated Exactly Across All 1,712,304 Boards For Every Pair Of Hands.",
+      "rule_of_thumb": null
+    },
+    {
+      "tool": "calculate_satellite_bubble_factor",
+      "page": "https://smarter.poker/tools/satellite-calculator",
+      "label": "exact",
+      "method": "Malmuth-Harville ICM, Enumerated Exactly. Seat Probability Is The Chance Of Finishing Inside The Seats; Calling Equity Compares Folding With Winning Or Losing One All-In.",
+      "rule_of_thumb": null
+    },
+    {
+      "tool": "calculate_poker_odds",
+      "page": "https://smarter.poker/tools/poker-odds-calculator",
+      "label": "exact",
+      "method": "Exact Enumeration Of Every Remaining Board For The Listed Cards; Hand Classes Are Averaged Over Every Suit Pairing. Omaha Against A Random Hand Is Sampled With 2,000,000 Seeded Deals.",
+      "rule_of_thumb": null
+    },
+    {
+      "tool": "calculate_pot_odds_and_mdf",
+      "page": "https://smarter.poker/tools/pot-odds-calculator",
+      "label": "exact",
+      "method": "Required Equity Is Bet / (Pot + 2 x Bet), MDF Is Pot / (Pot + Bet), Bluff Share Is Bet / (Pot + 2 x Bet), And Draw Odds Are Exact Hypergeometric.",
+      "rule_of_thumb": null
+    },
+    {
+      "tool": "calculate_poker_taxes_w2g",
+      "page": "https://smarter.poker/tools/poker-tax-calculator",
+      "label": "exact",
+      "method": "Extra Federal Income Tax Poker Profit Adds On Top Of Other Income, Using Tax Year 2026 Single Filer Brackets. Deductible Losses Are 90% Of Losses, Never More Than Winnings. Professionals Add Self-Employment Tax.",
+      "rule_of_thumb": null
+    }
+  ],
+  "examples": [
+    {
+      "id": "heads-up-10bb-no-ante",
+      "tool": "solve_heads_up_push_fold_nash",
+      "arguments": {
+        "stack_bb": 10,
+        "role": "sb_push",
+        "ante_pct_bb": 0
+      },
+      "result": {
+        "sb_push_frequency_percent": 58.1,
+        "bb_call_frequency_percent": 37.3,
+        "is_nash": true
+      },
+      "sentence": "Heads-up at 10 BB with no ante, the small blind pushes 58.1% of hands at Nash equilibrium."
+    },
+    {
+      "id": "pot-sized-bet",
+      "tool": "calculate_pot_odds_and_mdf",
+      "arguments": {
+        "pot": 100,
+        "bet": 100
+      },
+      "result": {
+        "required_calling_equity_percent": 33.33,
+        "minimum_defense_frequency_percent": 50,
+        "optimal_polarized_bluff_share_percent": 33.33
+      },
+      "sentence": "Against a pot-sized bet the caller needs 33.33% equity, and a balanced betting range is 33.33% bluffs (one third, not half)."
+    },
+    {
+      "id": "ako-vs-22",
+      "tool": "calculate_poker_odds",
+      "arguments": {
+        "hands": [
+          "AhKd",
+          "2c2s"
+        ]
+      },
+      "result": {
+        "method": "exact",
+        "evaluated_runouts": 1712304,
+        "seats.0.equity_percent": 46.96,
+        "seats.1.equity_percent": 53.04
+      },
+      "sentence": "Ah Kd against 2c 2s before the flop is 46.96% to 53.04%, enumerated over 1,712,304 boards."
+    },
+    {
+      "id": "satellite-short-stack",
+      "tool": "calculate_satellite_bubble_factor",
+      "arguments": {
+        "seats_awarded": 5,
+        "all_stacks": [
+          30000,
+          220000,
+          150000,
+          100000,
+          60000,
+          40000
+        ]
+      },
+      "result": {
+        "seat_win_probability_percent": 56.9
+      },
+      "sentence": "Six players, five seats, stacks of 220k, 150k, 100k, 60k, 40k and 30k: the 30k stack wins a seat 56.9% of the time."
+    },
+    {
+      "id": "satellite-call",
+      "tool": "calculate_satellite_bubble_factor",
+      "arguments": {
+        "seats_awarded": 5,
+        "all_stacks": [
+          100000,
+          60000,
+          220000,
+          150000,
+          40000,
+          30000
+        ],
+        "villain_stack": 60000
+      },
+      "result": {
+        "seat_win_probability_percent": 93.5,
+        "required_all_in_calling_equity_percent": 75.9
+      },
+      "sentence": "On the same table the 100k stack wins a seat 93.5% of the time and needs 75.9% equity to call the 60k all-in."
+    }
+  ]
+}
