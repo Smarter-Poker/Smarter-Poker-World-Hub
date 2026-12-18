@@ -55,17 +55,15 @@ export function expectedVipRowCopy(menuOffer, { userId } = {}) {
   return { label, line, pill };
 }
 
-export function expectedVipRowDestination(state, { entry, fromPath }) {
+export function expectedVipRowDestination(state, { entry } = {}) {
   if (!VIP_MENU_STATES.includes(state) || state === 'member') throw new Error(`no destination for state ${state}`);
-  const href = vipSignupRowHref({ state }, { entry, returnPath: fromPath });
+  const href = vipSignupRowHref({ state }, { entry });
   const want = new URL(href, 'https://smarter.poker');
-  const next = (url) => String(new URL(url).searchParams.get('next') || '').split('?')[0];
   return {
     describe: href,
     matches: (url) => {
       const got = new URL(url);
       if (got.pathname !== want.pathname) return false;
-      if (state === 'verify') return next(url) === String(fromPath).split('?')[0];
       return [...want.searchParams].every(([key, value]) => got.searchParams.get(key) === value);
     },
     // The row never starts a checkout: the renewal terms come first.

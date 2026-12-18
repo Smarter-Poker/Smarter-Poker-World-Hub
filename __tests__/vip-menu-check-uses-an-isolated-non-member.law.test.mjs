@@ -164,8 +164,10 @@ test('the expected copy and destinations cover every server state, and the wordi
   assert.equal(intro.checkoutExpected, false);
   assert.ok(intro.matches('https://smarter.poker/hub/vip-membership/monthly?entry=ca_menu'));
   assert.ok(!intro.matches('https://smarter.poker/hub/vip-membership/monthly?entry=wh_menu'));
+  // No phone free month (Dan, 2026-12-17): an unverified email is still sold the $1 plan page.
   const verify = expectedVipRowDestination('verify', { entry: 'ca_menu', fromPath: '/hub/club-arena/clubs/x' });
-  assert.ok(verify.matches(`https://smarter.poker/hub/verify-phone?next=${encodeURIComponent('/hub/club-arena/clubs/x')}`));
+  assert.ok(verify.matches('https://smarter.poker/hub/vip-membership/monthly?entry=ca_menu'));
+  assert.ok(!verify.matches('https://smarter.poker/hub/verify-phone?next=%2Fhub'));
   assert.ok(expectedVipRowDestination('update_card', { entry: 'wh_menu' }).matches('https://smarter.poker/hub/vip-membership/manage?entry=wh_menu'));
   assert.equal(copyMismatch('Sign Up For VIP Includes 25 Chips And 500 Diamonds $1 First Month', expectedVipRowCopy({ state: 'intro' }, { userId: 'c' })), null);
   assert.match(copyMismatch('Sign Up For VIP Unlimited Play And Every VIP Perk $1', expectedVipRowCopy({ state: 'unknown' })), /prints a price/);
