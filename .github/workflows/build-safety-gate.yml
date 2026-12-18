@@ -1788,6 +1788,8 @@ jobs:
             __tests__/trivia-tournament-horse-answers-on-their-plan.law.test.mjs \
             __tests__/trivia-pvp-summoned-seat-no-contest.law.test.mjs \
             __tests__/trivia-pvp-rating-failure-is-recorded.law.test.mjs \
+            __tests__/trivia-money-watch.law.test.mjs \
+            __tests__/trivia-pvp-proof-uses-an-isolated-player.law.test.mjs \
             __tests__/trivia-phase-8-custody-consumers.test.mjs \
             __tests__/trivia-phase-8-daily-ui.test.mjs \
             __tests__/trivia-phase-8-gto-ev-provenance.test.mjs \

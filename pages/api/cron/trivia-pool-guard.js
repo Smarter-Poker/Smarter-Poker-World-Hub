@@ -12,6 +12,15 @@
  * every day, and returns HTTP 200 with `healthy:false` (not an error status, so
  * Vercel does not retry a job that has nothing to retry).
  *
+ * MONEY IS DIFFERENT (2026-12-17). After the stale-session sweep, the Trivia
+ * money watch (src/lib/trivia/moneyWatch.mjs) checks for escrow held more than
+ * 15 minutes past due, a failed sweep (pvp_failed > 0) and unrated decided PvP
+ * matches. Any of those raises a self-clearing Production Alert and answers
+ * HTTP 503, so cron_health_log and the Trivia ops watchdog show the run as
+ * failing too. This job is a Vercel cron, not an Open Claw job, so the
+ * dispatcher's CRITICAL_JOBS paging does not see it; the inbox alert is the
+ * page.
+ *
  * DEPTH MATH
  *   required(category) = questionsServedPerDay(mode backed by that category)
  *                        x NO_REPEAT_WINDOW_DAYS
@@ -47,6 +56,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import { recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
 import { phase3HealthFailureEvent } from '../../../src/lib/trivia/phase3Engine.mjs';
+import { runMoneyWatch } from '../../../src/lib/trivia/moneyWatch.mjs';
 
 /** Operational inbox source for Trivia question/session domain alerts (Phase 3). */
 export const TRIVIA_QUESTIONS_ALERT_SOURCE = 'worldhub.trivia-questions';
@@ -363,8 +373,9 @@ async function handler(req, res) {
 
         if (seatTickets.error) actions.push(`Daily seat ticket issue failed: ${seatTickets.error}`);
         const phase3 = await runPhase3Health(supabase);
+        const moneyWatch = await runMoneyWatch(supabase, phase3?.sweep); // ledger 183, 184
         if (noShowReview.error) actions.push(`Nightly no-show review failed: ${noShowReview.error}`);
-        const phase3Healthy = !phase3?.error && phase3?.healthy !== false;
+        const phase3Healthy = !phase3?.error && phase3?.healthy !== false && moneyWatch.healthy;
         if (!phase3Healthy) {
             actions.push(phase3?.error
                 ? `Phase 3 engine health check failed: ${phase3.error}`
@@ -375,6 +386,9 @@ async function handler(req, res) {
         // A failed seat-ticket or no-show step is unhealthy, never silently 'healthy'.
         const stepsHealthy = !seatTickets.error && !noShowReview.error;
         const healthy = poolHealthy && phase3Healthy && stepsHealthy;
+        // Money held past due raised its own Production Alert above and fails this run (503 below).
+        for (const name of moneyWatch.conditions) actions.push(`Money watch: ${name}`);
+
 
         if (!healthy) {
             console.warn(
@@ -384,7 +398,8 @@ async function handler(req, res) {
             );
         }
 
-        return res.status(200).json({
+        return res.status(moneyWatch.failing ? 503 : 200).json({
+            moneyWatch,
             phase3,
             noShowReview,
             seatTickets,
