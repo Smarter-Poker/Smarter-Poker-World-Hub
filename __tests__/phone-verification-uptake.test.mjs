@@ -65,13 +65,13 @@ test('signup uses the recovering sign-up and explains a dropped connection', () 
 test('the post-signup screen leads with the welcome package and its perks', () => {
   const welcome = read('src/components/auth/SignupWelcome.jsx');
   // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month only.
-  assert.match(welcome, /Verify Your Phone Number To Get 1 Month Of VIP Free\. No Card Needed\./);
+  assert.match(welcome, /Verify Your Phone Number To Get 500 Free Diamonds\. No Card Needed\./);
   assert.doesNotMatch(welcome, /500 Diamonds/);
   assert.ok(welcome.indexOf('onClick={onVerifyPhone}') < welcome.indexOf('onClick={onContinue}'), 'Verify is the primary action, Skip the secondary');
   assert.match(welcome, /Skip For Now/);
   const console = read('src/components/gates/VerificationConsole.jsx');
-  assert.match(console, /Enter The Code To Claim 1 Month Free VIP'/);
-  assert.match(read('src/config/hamburgerMenus.js'), /description: 'Get 1 Month Of VIP Free'/);
+  assert.match(console, /Enter The Code To Claim 500 Free Diamonds'/);
+  assert.match(read('src/config/hamburgerMenus.js'), /description: 'Get 500 Free Diamonds'/);
 });
 
 test('a sign-in returning to Club Arena passes through the welcome offer first', () => {

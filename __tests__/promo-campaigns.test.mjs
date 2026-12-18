@@ -199,18 +199,20 @@ function createMockDb(initial = {}) {
     };
 }
 
-test('default Smarter.Poker promo draft offers the free VIP month on phone verify and the $1 VIP signup, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
-    // Dan, 2026-12-14: phone verification pays 1 month of VIP only; the 500
-    // Diamonds and 25 Chips come with the $1 first month of VIP.
+test('default Smarter.Poker promo draft offers 500 free Diamonds on phone verify and the $1 VIP signup, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
+    // Dan, 2026-12-17: phone verification pays 500 Diamonds and never a VIP
+    // month ("make that the promo and thing to do to get more phone number
+    // validations"); the $1 first month of VIP adds its own 500 Diamonds and
+    // 25 Chips. (2026-12-14 to 2026-12-17 the phone paid the VIP month only.)
     for (const field of ['subject', 'headline', 'body', 'smsBody']) {
         const text = DEFAULT_PROMO_DRAFT[field];
-        const vipIdx = text.search(/Free VIP Month|1 month of VIP free|Free VIP month/i);
+        const phoneIdx = text.search(/500 Free Diamonds|500 free Diamonds/);
         const dollarIdx = text.indexOf('$1');
-        assert.ok(vipIdx >= 0, `${field} must offer the free VIP month`);
-        assert.ok(dollarIdx > vipIdx, `${field} must name the $1 VIP signup after the free VIP month`);
-        assert.match(text, /500 Diamonds/, `${field} must name the 500 Diamonds of the $1 signup`);
+        assert.ok(phoneIdx >= 0, `${field} must offer the 500 phone Diamonds`);
+        assert.ok(dollarIdx > phoneIdx, `${field} must name the $1 VIP signup after the phone Diamonds`);
+        assert.match(text.slice(dollarIdx), /500 Diamonds/, `${field} must name the 500 Diamonds of the $1 signup`);
         assert.match(text, /25 Chips/, `${field} must name the 25 Chips of the $1 signup`);
-        assert.doesNotMatch(text, /25 Free Chips|500 Free Diamonds/, `${field} must not promise free chips or diamonds`);
+        assert.doesNotMatch(text, /25 Free Chips|Free VIP Month|month of VIP free|Free VIP month/i, `${field} must not promise free chips or a free VIP month`);
         assert.doesNotMatch(text, /\$25 Chips/, `${field} never writes chips with a currency symbol`);
     }
     assert.ok(DEFAULT_PROMO_DRAFT.smsBody.length <= 160, 'promo SMS fits one segment');

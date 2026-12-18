@@ -57,11 +57,11 @@ test('OTC TIER 6 LAW 1 — buildDay3VipUrgencyEmail covers all 6 tracks with dee
     assert.ok(email.html.length > 250, `html must be non-empty for ${track}`);
     assert.ok(email.text.length > 120, `text must be non-empty for ${track}`);
 
-    assert.match(email.subject, /Free 30-Day VIP/i);
+    assert.match(email.subject, /500 Free Diamonds/i);
     assert.match(email.html, /15 seconds/i);
     assert.match(email.text, /15 seconds/i);
-    assert.match(email.html, /Free 30-Day VIP On Phone Verify/);
-    assert.match(email.text, /Free 30-Day VIP On Phone Verify/);
+    assert.match(email.html, /500 Free Diamonds On Phone Verify/);
+    assert.match(email.text, /500 Free Diamonds On Phone Verify/);
     // Dan, 2026-12-14: phone verification pays the VIP month only.
     assert.doesNotMatch(email.subject + email.html + email.text, /500 Diamonds/);
     assert.ok(

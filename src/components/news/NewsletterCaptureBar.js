@@ -444,7 +444,7 @@ export default function NewsletterCaptureBar({
                 {subscribed ? (
                     <div className={styles.confirmedRow} role="status">
                         <div className={styles.confirmedText}>
-                            You Are Subscribed - Check Your Inbox For Your Free VIP Month Offer
+                            You Are Subscribed - Check Your Inbox For Your 500 Free Diamonds Offer
                         </div>
                         {!alwaysVisible && (
                             <button
@@ -464,14 +464,14 @@ export default function NewsletterCaptureBar({
                             <div className={styles.copyCol}>
                                 <div className={styles.eyebrowRow}>
                                     <span className={styles.eyebrow}>Smarter.Poker Weekly Wire</span>
-                                    <span className={styles.badge}>Free VIP Month</span>
+                                    <span className={styles.badge}>500 Free Diamonds</span>
                                 </div>
                                 <p className={styles.headline}>
                                     {deriveCaptureHeadline(cleanPath)}
                                 </p>
                                 {isInline && (
                                     <p className={styles.subcopy}>
-                                        New Subscribers Also Receive Instant Instructions For A Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips.
+                                        New Subscribers Also Receive Instant Instructions For A 500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips.
                                     </p>
                                 )}
                             </div>

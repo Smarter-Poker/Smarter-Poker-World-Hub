@@ -294,7 +294,7 @@ Available bundles(prices may vary):
 - ** Lifetime VIP **: $500, one payment, never renews
 - ** Diamond-funded month **: 2,000 Diamonds for 30 days, with no first-month discount
 - Cancel anytime. Every paid renewal gives 20 promo chips and 500 Diamonds; on the $1 offer it starts with the first full-price renewal
-- Verifying your phone number gives 1 month of VIP free, no card needed (VIP only, no Diamonds or chips).
+- Verifying your phone number gives 500 free Diamonds once per account, no card needed (Diamonds only, no VIP or chips).
 - Purchase at `/hub/vip-membership/monthly`
 
 ### How to Purchase

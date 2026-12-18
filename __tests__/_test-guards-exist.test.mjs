@@ -1651,6 +1651,8 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+// 2026-12-17: phone verification pays 500 Diamonds once, never a VIP month; no surface advertises a phone VIP month.
+import './phone-verification-pays-diamonds-not-vip.law.test.mjs';
 import './vip-promo-enhancements.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
