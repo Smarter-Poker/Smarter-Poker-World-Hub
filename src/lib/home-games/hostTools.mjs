@@ -13,11 +13,12 @@ export async function flagUnderage(db, { group, user, note }) {
   return data;
 }
 
-// Only an approved co-host (or admin) of the group can receive it; the owner
+// Only an approved co-host can receive it, by hg_transfer_group's own rule:
+// role 'admin' (how a co-host is stored) or can_host, never banned. The owner
 // is never offered themself.
 export function transferCandidates(members, ownerId) {
   return (members || []).filter((m) => m?.user_id && m.user_id !== ownerId && m.status === 'approved'
-    && ['co_host', 'admin'].includes(m.role));
+    && !m.banned_at && (m.role === 'admin' || m.can_host === true));
 }
 
 export async function transferGroup(db, { group, to }) {
@@ -44,8 +45,9 @@ export function rowsToCsv(rows) {
 export async function exportRoster(db, group) {
   const { data, error } = await db.rpc('hg_host_roster_export', { p_group: group });
   if (error) throw error;
-  const rows = Array.isArray(data) ? data : Array.isArray(data?.people) ? data.people : [];
-  return rowsToCsv(rows);
+  // A shape this cannot read is an error, never an empty file.
+  if (!Array.isArray(data?.members)) throw new Error('Unreadable roster');
+  return rowsToCsv(data.members);
 }
 
 export async function myDataExport(db) {

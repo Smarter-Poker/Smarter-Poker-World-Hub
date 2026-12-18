@@ -412,7 +412,7 @@ export default function GameDesk({groupId,userId,initialGame,manage=false,board,
         {canManage&&<Command key={'command:'+gameId} row={row} game={game} act={act} draft={announce} groupId={groupId} seating={seating}/>}
         {row.confirmed&&!canManage&&<b>Game Is On</b>}
         {canManage&&<ReviewAttendance key={gameId} game={game} refresh={read}/>}
-        {canManage&&<AddressViews gameId={gameId}/>}
+        {canManage&&<AddressViews gameId={gameId} groupId={groupId}/>}
         {canManage&&<div id="game-desk-seating" ref={lineup} tabIndex={-1} style={{minWidth:0}}><HomeGameLineup key={'lineup:'+gameId} embedded groupId={groupId} userId={userId} eventId={gameId}/></div>}
         <Supplies row={row} act={act}/>
       </>}
