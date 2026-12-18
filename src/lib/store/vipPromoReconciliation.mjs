@@ -47,12 +47,23 @@ export function findMissingVipPromoAwards({
     };
 }
 
+// Paid, or waiting on a step the player is already asked to take.
+const SETTLED = new Set(['granted', 'awarded', 'phone_not_verified', 'waiting_for_club_join']);
+
+/** Every other answer is money taken and a reward not delivered. */
+const isUnpaid = (status) => Boolean(status) && !SETTLED.has(status);
+
+/**
+ * Until 2026-12-18 this counted only the literal status 'failed', which the
+ * signup award never writes, so Capalot's 'existing_player' refusal was
+ * invisible in the daily digest.
+ */
 export function summarizeFailedVipPromoAwards({ signupAwards = [], renewalAwards = [] } = {}) {
     const failedSignup = (signupAwards || []).filter(
-        (row) => row?.diamonds_status === 'failed' || row?.chips_status === 'failed'
+        (row) => isUnpaid(row?.diamonds_status) || isUnpaid(row?.chips_status)
     );
     const failedRenewal = (renewalAwards || []).filter(
-        (row) => row?.status === 'failed'
+        (row) => isUnpaid(row?.status)
     );
     return {
         ok: failedSignup.length === 0 && failedRenewal.length === 0,

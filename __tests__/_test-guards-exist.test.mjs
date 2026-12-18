@@ -1126,6 +1126,8 @@ import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
+import './satellite-content-matches-the-module.law.test.mjs';
+import './machine-descriptions-match-the-tool-methods.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
 import './calculator-surfaces-state-their-method.law.test.mjs';
@@ -1781,3 +1783,6 @@ import './the-guides-live-on-smarter-poker.law.test.mjs';
 // 2026-12-17: verified marketplace profiles are the company's and Club
 // Commander's sameAs, from one list. Imported so CHECK 8 runs it.
 import './listing-profiles-are-verified-and-wired.law.test.mjs';
+// 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
+// Imported so CHECK 8 runs it on every pull request.
+import './hub-page-summary-smarterdesign.law.test.mjs';

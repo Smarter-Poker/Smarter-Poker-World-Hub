@@ -28,6 +28,7 @@ import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderPokerIqTestMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
 import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
+import { SATELLITE_IQ_QUESTION } from '../../src/lib/research/satelliteFacts.mjs';
 
 const IQ_QUESTIONS = [
   {
@@ -61,14 +62,14 @@ const IQ_QUESTIONS = [
   {
     id: 'icm_bubble',
     domain: 'ICM Bubble Factor',
-    question: 'In An Equal-Prize Satellite Where Your Stack Locks Up A Seat 98% Of The Time By Folding, What Is The Correct Play With Pocket Kings (KK) Facing A Covering Stack All-In?',
+    question: SATELLITE_IQ_QUESTION.question,
     options: [
-      'Fold Pocket Kings (KK) Immediately Because Your Satellite Bubble Factor Exceeds 6.5x',
-      'Always Call Because Pocket Kings Has 82% Raw Chip Equity Against A Wide Range',
+      SATELLITE_IQ_QUESTION.correctOption,
+      SATELLITE_IQ_QUESTION.wrongCallOption,
       'Min-Raise To Induce A Fold From The Covering Stack',
     ],
     correctIdx: 0,
-    explanation: 'When A Satellite Seat Is 98%+ Locked, Additional Chips Have Near-Zero Dollar Value And Required Calling Equity Exceeds 86%, Making KK A Mandatory Fold.',
+    explanation: SATELLITE_IQ_QUESTION.explanation,
     toolHref: '/tools/satellite-calculator',
     toolLabel: 'Satellite Seat-Bubble Calculator',
   },

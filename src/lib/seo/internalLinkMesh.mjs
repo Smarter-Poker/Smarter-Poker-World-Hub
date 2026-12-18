@@ -268,7 +268,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
         href: '/tools/board-texture-analyzer',
         eyebrow: 'Postflop Analyzer',
         label: 'Free Board Texture Analyzer',
-        description: 'Dial In Optimal Bet Sizes And Frequencies Across Dry And Wet Boards.',
+        description: 'Read Flop Texture And A Rule-Of-Thumb C-Bet Guideline Across Dry And Wet Boards.',
       }),
       Object.freeze({
         href: '/tools/spr-calculator',
@@ -580,7 +580,7 @@ const LEARN_CLUSTER_PRESETS = Object.freeze({
         href: '/tools/push-fold-calculator',
         eyebrow: 'Short-Stack Tool',
         label: 'Free Push-Fold Shoving Calculator',
-        description: 'Check Exact Nash Shoving And Calling Ranges Under 20BB.',
+        description: 'Check Push/Fold Ranges By Seat Under 20BB: Heads-Up Nash, Approximate Elsewhere.',
       }),
       Object.freeze({
         href: '/hub/tournaments/this-weekend',
