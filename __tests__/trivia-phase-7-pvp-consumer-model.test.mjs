@@ -36,9 +36,7 @@ const quote = Object.freeze({
         { stake: 50, pot: 100, rake: 10, possibleReturn: 90, netWin: 40 },
     ],
     questionCount: 20,
-    humanFirst: true,
     horseWaitSeconds: { min: 20, max: 45 },
-    horseLabel: 'House Player',
     cancellation: 'search_only_before_match',
     tie: 'stake_refund',
 });
@@ -48,8 +46,9 @@ test('pre-commit quote must be complete and remains server-owned', () => {
     assert.equal(defaultPvpStake(quote), 10);
     assert.equal(defaultPvpStake({ ...quote, balance: 27, stakes: quote.stakes.slice(1) }), 25);
     assert.equal(isAuthoritativePvpQuote({ ...quote, stakes: [{ stake: 10 }] }), false);
-    assert.equal(isAuthoritativePvpQuote({ ...quote, horseLabel: 'Bot' }), false);
-    assert.equal(isAuthoritativePvpQuote({ ...quote, humanFirst: false }), false);
+    // Ledger 190: the quote carries no house label or human-first flag, so
+    // neither can decide whether it is authoritative.
+    assert.equal(isAuthoritativePvpQuote({ ...quote, horseLabel: 'Bot', humanFirst: false }), true);
     assert.equal(isAuthoritativePvpQuote({ ...quote, cancellation: null }), false);
     assert.equal(isAuthoritativePvpQuote({ ...quote, joinsEnabled: null }), false);
     assert.equal(isAuthoritativePvpQuote({ ...quote, horseFallbackEnabled: null }), false);

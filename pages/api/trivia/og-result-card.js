@@ -141,7 +141,7 @@ export default async function handler(req, res) {
                 const [entryRes, tournamentRes] = await Promise.all([
                     client
                         .from('trivia_tournament_entrants')
-                        .select('id, tournament_id, participant_id, participant_kind, display_name, entry_state, eliminated_round, final_rank, final_payout')
+                        .select('id, tournament_id, participant_id, display_name, entry_state, eliminated_round, final_rank, final_payout')
                         .eq('id', rawEntryId)
                         .eq('tournament_id', rawTournamentId)
                         .maybeSingle(),

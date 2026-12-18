@@ -98,9 +98,13 @@ test('head-to-head DTOs never carry the legacy literal, whatever the database se
     assert.doesNotMatch(JSON.stringify(quote), /Smarter Horse/);
 });
 
-test('a page still open on the old build keeps working against the new server', () => {
-    const source = read('src/components/trivia/pvp/pvpModel.mjs');
-    assert.match(source, /\['House Player', 'Smarter Horse'\]\.includes\(value\.horseLabel\)/);
+// Ledger 190 (2026-12-17): the quote no longer carries a house label or a
+// human-first flag at all, so the validator no longer checks either. The
+// 2026-12-03 compatibility list existed because the validator pinned the label
+// text; with no label to pin, a later wording change cannot strand a page.
+test('the quote validator depends on no house label, so wording can never strand a page', () => {
+    const source = stripComments(read('src/components/trivia/pvp/pvpModel.mjs'));
+    assert.doesNotMatch(source, /horseLabel|humanFirst/);
     assert.equal(typeof isAuthoritativePvpQuote, 'function');
 });
 
@@ -110,7 +114,10 @@ test('a page still open on the old build keeps working against the new server', 
 // name now goes through one helper, and no screen may fall back to the raw
 // server label again.
 test('every opponent name goes through opponentDisplayName and never says Horse', async () => {
-    const { opponentDisplayName, isHouseOpponent } = await import('../src/lib/trivia/opponentLabel.mjs');
+    const labelModule = await import('../src/lib/trivia/opponentLabel.mjs');
+    const { opponentDisplayName } = labelModule;
+    // Ledger 190: there is no client-side "is this opponent a horse" helper.
+    assert.equal('isHouseOpponent' in labelModule, false);
     for (const opponent of [
         { label: 'Smarter Horse' },
         { kind: 'horse', displayName: 'RiverKing' },
@@ -118,7 +125,6 @@ test('every opponent name goes through opponentDisplayName and never says Horse'
         { isHorse: true },
         { displayName: '', label: 'Smarter Horse' },
     ]) {
-        assert.equal(isHouseOpponent(opponent), true);
         assert.equal(opponentDisplayName(opponent), opponent.displayName === 'RiverKing' ? 'RiverKing' : 'Player');
     }
     assert.equal(opponentDisplayName({ displayName: 'AlicePro', label: 'Player' }), 'AlicePro');
@@ -139,11 +145,12 @@ test('every opponent name goes through opponentDisplayName and never says Horse'
 
 test('public fields count confirmed players together and expose no player-type controls', async () => {
     const { formatPlayerCount } = await import('../src/lib/trivia/competitiveLobbyModel.mjs');
-    for (const [humansEntered, horsesEntered] of [[5, 11], [16, 0], [0, 16]]) {
-        assert.equal(formatPlayerCount({ humansEntered, horsesEntered, horseTarget: 97 }), '16');
-    }
-    assert.equal(formatPlayerCount({ humansEntered: 5 }), 'Pending');
-    assert.equal(formatPlayerCount({ humansEntered: 5, horsesEntered: -1 }), 'Pending');
+    // Ledger 190: the server sends one count for everyone entered; the client
+    // cannot split the field because it never receives the parts.
+    assert.equal(formatPlayerCount({ playersEntered: 16 }), '16');
+    assert.equal(formatPlayerCount({ humansEntered: 5, horsesEntered: 11 }), 'Pending');
+    assert.equal(formatPlayerCount({}), 'Pending');
+    assert.equal(formatPlayerCount({ playersEntered: -1 }), 'Pending');
     assert.doesNotMatch(read('pages/api/trivia/tournament-highlights.js'), /return 'House Player'/);
     for (const rel of PLAYER_SURFACES.filter(path =>
         /^(src\/components\/trivia|pages\/hub\/trivia)\//.test(path) && !path.includes('/admin/'))) {

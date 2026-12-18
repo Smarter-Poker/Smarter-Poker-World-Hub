@@ -75,7 +75,8 @@ test('horses: full fleet, persona/tier model, secret-seeded plan, no stake input
     assert.match(engineSql, /public\.trivia_session_answer_v3\(v_s\.id, v_plan\.horse_id/);
     const dto = toPvpDto({ state: 'playing', match: { id: U, opponent: { kind: 'horse', display_name: 'Clover', is_horse: true } } });
     assert.equal(dto.match.opponent.label, 'Clover');
-    assert.equal(dto.match.opponent.isHorse, true);
+    // Ledger 190: the browser DTO never says the opponent is a horse.
+    assert.equal('isHorse' in dto.match.opponent || 'kind' in dto.match.opponent || 'kind' in dto.match, false);
 });
 
 test('escrow and settlement go only through the Phase 2 ledger in one transaction', () => {
@@ -259,7 +260,8 @@ test('transport validation and DTO allowlist', () => {
     assert.equal(quote.joinsEnabled, true);
     assert.equal(quote.horseFallbackEnabled, true);
     assert.equal(toPvpQuoteDto(rawQuote, { horsesAllowed: false }).horseFallbackEnabled, false);
-    assert.equal(quote.horseLabel, 'House Player');
+    // Ledger 190: no house label or human-first flag reaches a browser.
+    assert.equal('horseLabel' in quote || 'humanFirst' in quote, false);
     assert.equal('secret' in quote, false);
 
     const history = toPvpHistoryDto({

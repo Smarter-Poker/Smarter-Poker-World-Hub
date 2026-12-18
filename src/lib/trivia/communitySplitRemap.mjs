@@ -90,8 +90,9 @@ async function callCommunitySplitRpc(sb, questionIds) {
 
 /**
  * Normalize one raw row from `trivia_question_community_split_v2` (or `v1`)
- * into a post-answer DTO with display-order `displayOptionPcts` and optional
- * human-only split stats (`humanAnswers`, `humanCorrectPct`).
+ * into a post-answer DTO with display-order `displayOptionPcts`. The split is
+ * every player's answers; the database's people-only columns are not sent to
+ * a browser (ledger 190: no payload separates horses from people).
  */
 export function buildPostAnswerCommunitySplit(row, permutation = null, { optionCount = null, includeCanonical = false } = {}) {
     if (!row || typeof row !== 'object') return null;
@@ -99,15 +100,6 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
     if (totalAnswers < MIN_COMMUNITY_ANSWERS) return null;
 
     const correctPct = clampPct(row.correct_pct);
-    const hasHumanAnswers = row.human_answers !== undefined
-        && row.human_answers !== null
-        && Number.isFinite(Number(row.human_answers));
-    const humanAnswers = hasHumanAnswers ? Math.max(0, Math.trunc(Number(row.human_answers))) : undefined;
-    const hasHumanCorrectPct = row.human_correct_pct !== undefined
-        && row.human_correct_pct !== null
-        && Number.isFinite(Number(row.human_correct_pct));
-    const humanCorrectPct = hasHumanCorrectPct ? clampPct(row.human_correct_pct) : undefined;
-
     const rawPcts = Array.isArray(row.option_pcts) ? row.option_pcts : [];
     const canonicalLen = Number.isInteger(optionCount) && optionCount > 0
         ? Math.min(optionCount, rawPcts.length)
@@ -121,8 +113,6 @@ export function buildPostAnswerCommunitySplit(row, permutation = null, { optionC
         totalAnswers,
         totalResponses: totalAnswers,
         correctPct,
-        ...(humanAnswers !== undefined ? { humanAnswers } : {}),
-        ...(humanCorrectPct !== undefined ? { humanCorrectPct } : {}),
         displayOptionPcts,
         ...(includeCanonical ? { optionPcts: canonicalOptionPcts } : {}),
     };
