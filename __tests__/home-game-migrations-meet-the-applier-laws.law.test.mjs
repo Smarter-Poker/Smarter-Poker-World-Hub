@@ -20,6 +20,9 @@ const dirs = [join(root, 'supabase/migrations'), join(root, '__tests__/fixtures'
 const FROM = '20261217183046';
 const files = dirs.flatMap(d => readdirSync(d).filter(f => /^\d{14}_home_game.*\.sql$/.test(f) && f >= FROM).map(f => ({ f, sql: readFileSync(join(d, f), 'utf8') })));
 const code = sql => sql.replace(/--[^\n]*/g, '');
+// `-- @probe-exempt: schema.fn <reason of 20+ characters>` excuses a function
+// Club Arena cannot call directly (a trigger function), as its checker does.
+const exempt = (sql, name) => new RegExp(`^--[ \\t]*@probe-exempt:[ \\t]*${esc(name)}[ \\t]+(.{20,})$`, 'm').test(sql);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function problems(sql) {
@@ -45,7 +48,7 @@ export function problems(sql) {
     const name = m[1].split('(')[0];
     if (!new RegExp(`^-- @live-proof: md5\\(pg_get_functiondef\\('${esc(name)}\\(`, 'm').test(sql)) out.push(`${name}: declare its post-image md5 as a live proof`);
     // Rewritten in place (no CREATE in this file): Club Arena wants a probe for it.
-    if (!new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${esc(name)}\\s*\\(`, 'i').test(body) && !new RegExp(`^-- @probe-for: ${esc(name)}\\s*$`, 'm').test(sql))
+    if (!new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+${esc(name)}\\s*\\(`, 'i').test(body) && !new RegExp(`^-- @probe-for: ${esc(name)}\\s*$`, 'm').test(sql) && !exempt(sql, name))
       out.push(`${name}: a function rewritten in place needs a -- @probe-for: probe block`);
   }
   // Club Arena law a-migration-proves-its-functions-before-commit: every
@@ -84,6 +87,7 @@ test('the checker refuses each shape Club Arena refused on 2026-12-17 and 18', (
   const pin = "CREATE OR REPLACE FUNCTION public.f() RETURNS int LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$;\nREVOKE ALL ON FUNCTION public.f() FROM PUBLIC;\nDO $$ BEGIN IF md5(pg_get_functiondef('public.f()'::regprocedure)) IS DISTINCT FROM 'x' THEN RAISE EXCEPTION 'drift'; END IF; END $$;\n";
   assert.ok(problems(good.replace('COMMIT;', pin + 'COMMIT;')).some(p => p.includes('post-image')));
   assert.ok(problems(good.replace('COMMIT;', () => pin.replace(/^CREATE[^\n]*\n/, '') + 'COMMIT;')).some(p => p.includes('rewritten in place')));
+  assert.ok(!problems('-- @probe-exempt: public.f is a trigger function, fired by the block below\n' + good.replace('COMMIT;', () => pin.replace(/^CREATE[^\n]*\n/, '') + 'COMMIT;')).some(p => p.includes('rewritten in place')));
   assert.ok(problems(good.replace('COMMIT;', () => fn.replace('LANGUAGE sql', 'LANGUAGE plpgsql SECURITY DEFINER') + 'REVOKE ALL ON FUNCTION smarter_private.f() FROM PUBLIC;\nCOMMIT;')).some(p => p.includes('plpgsql definer')));
   assert.ok(problems(good.replace('COMMIT;', 'GRANT SELECT (key, enabled) ON TABLE public.t TO anon, authenticated;\nCOMMIT;')).some(p => p.startsWith('table grant')));
   assert.ok(problems(good.replace('COMMIT;', 'GRANT SELECT ON public.t TO PUBLIC;\nCOMMIT;')).some(p => p.startsWith('table grant')));
