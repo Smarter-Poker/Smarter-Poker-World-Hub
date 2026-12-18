@@ -3,6 +3,8 @@
  * Pure zero-dependency module safe in both Next.js API routes and browser components.
  */
 
+import { mapPoint } from './mapPoint.mjs';
+
 export const POKER_ROOM_ALIASES = {
   'the bike': 'The Bicycle Casino',
   'bike': 'The Bicycle Casino',
@@ -347,11 +349,11 @@ export function findNearestFallbackVenues(venues, geoHint, limit = 6) {
   if (list.length === 0) return [];
   const cap = Math.max(1, Math.min(20, Number(limit) || 6));
 
-  if (geoHint && Number.isFinite(Number(geoHint.lat)) && Number.isFinite(Number(geoHint.lng))) {
+  if (mapPoint(geoHint)) {
     const lat = Number(geoHint.lat);
     const lng = Number(geoHint.lng);
     return list
-      .filter((v) => Number.isFinite(Number(v?.latitude)) && Number.isFinite(Number(v?.longitude)))
+      .filter((v) => mapPoint({ lat: v?.latitude, lng: v?.longitude }))
       .map((v) => ({
         ...v,
         distance_mi: Math.round(quickHaversineMiles(lat, lng, Number(v.latitude), Number(v.longitude)) * 10) / 10,

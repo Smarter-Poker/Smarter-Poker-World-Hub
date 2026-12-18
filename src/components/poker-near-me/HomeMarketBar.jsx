@@ -1,3 +1,4 @@
+import { mapPoint } from '../../lib/poker-near-me/mapPoint.mjs';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -100,7 +101,7 @@ export default function HomeMarketBar({ currentLocation, currentCity, currentSta
   };
 
   const handleSaveCurrentAsHome = () => {
-    if (!currentLocation || !Number.isFinite(Number(currentLocation.lat))) return;
+    if (!mapPoint(currentLocation)) return;
     const market = {
       label: [currentCity, currentState].filter(Boolean).join(', ') || 'My Home Market',
       city: currentCity || '',

@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mapPoint } from '../src/lib/poker-near-me/mapPoint.mjs';
+import { findNearestFallbackVenues } from '../src/lib/poker-near-me/searchIntelligence.mjs';
 
 test('only a location with both real coordinates is a point', () => {
     const real = { lat: 36.1, lng: -115.1 };
@@ -31,3 +32,13 @@ for (const file of ['VenueMap.jsx', 'VenueMapPanel.jsx']) {
         }
     });
 }
+
+test('a room with no coordinates is never "nearest", and a place with none measures nothing', () => {
+    const rooms = [
+        { id: 'nowhere', latitude: null, longitude: null },
+        { id: 'vegas', latitude: '36.1', longitude: '-115.1' },
+    ];
+    assert.deepEqual(findNearestFallbackVenues(rooms, { lat: 1, lng: 1 }).map((v) => v.id), ['vegas']);
+    const unplaced = findNearestFallbackVenues(rooms, { lat: null, lng: null, state: 'AR' });
+    assert.ok(unplaced.every((v) => v.distance_mi === undefined), 'no distance from a place with no coordinates');
+});
