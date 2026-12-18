@@ -44,11 +44,11 @@ function keysOf(value) {
 export function parseListingFilters(query = {}) {
   const amenities = keysOf(query.amenities);
   const styles = keysOf(query.styles);
-  if (amenities === null || styles === null) return { ok: false, error: 'Invalid listing filter.' };
-  if (amenities.length > MAX_KEYS || styles.length > MAX_KEYS) return { ok: false, error: 'Too many listing filters.' };
+  if (amenities === null || styles === null) return { ok: false, error: 'Invalid Listing Filter.' };
+  if (amenities.length > MAX_KEYS || styles.length > MAX_KEYS) return { ok: false, error: 'Too Many Listing Filters.' };
   const badAmenity = amenities.find((k) => !Object.hasOwn(LISTING_AMENITIES, k));
   const badStyle = styles.find((k) => !Object.hasOwn(LISTING_STYLES, k));
-  if (badAmenity || badStyle) return { ok: false, error: 'Unknown listing filter: ' + (badAmenity || badStyle) + '.' };
+  if (badAmenity || badStyle) return { ok: false, error: 'Unknown Listing Filter: ' + (badAmenity || badStyle) + '.' };
   return { ok: true, amenities, styles };
 }
 

@@ -68,10 +68,10 @@ test('targeted Home Game messages keep the request key through a timeout and nev
     }};
     const draft = {client,token:'test',groupId:CLUB,gameId:PLAYER,audience:'table',push:true,message:' Hello '};
     const state = {};
-    await assert.rejects(sendAnnouncement(draft,state),/audience/);
+    await assert.rejects(sendAnnouncement(draft,state),/Audience/);
     assert.equal(calls.length,0);
     draft.tableId=CLUB;
-    await assert.rejects(sendAnnouncement(draft,state),/unconfirmed/);
+    await assert.rejects(sendAnnouncement(draft,state),/Unconfirmed/);
     assert.equal((await sendAnnouncement(draft,state)).total,1);
     assert.deepEqual(calls[0],calls[1]);
     assert.equal(calls[0][0],'hg_target_announcement');
@@ -102,7 +102,7 @@ test('tag and standby audiences keep an exact request identity and cannot broade
         return {data:{success:true,total:1,members_notified:1,followers_notified:0}};
     }},token:'test',groupId:CLUB,gameId:PLAYER,push:false,audience:'tag',message:'A game'};
     const attempt={};
-    await assert.rejects(sendAnnouncement(draft,attempt),/audience/);
+    await assert.rejects(sendAnnouncement(draft,attempt),/Audience/);
     for (const tag of ['Riders','Riders','Dealers']) await sendAnnouncement({...draft,tag},attempt);
     await sendAnnouncement({...draft,tag:'Private',audience:'standby'},attempt);
     assert.deepEqual(calls[0],calls[1]);
@@ -125,10 +125,10 @@ test('Smart Fill requires a reviewed roster and replays the same operation on un
             if (requests.length===3) return {error:{message:'Preview changed'}};
             return {data:{success:true,total:1,members_notified:1,followers_notified:0}};
         }}};
-    await assert.rejects(sendAnnouncement(draft,attempt),/audience/);
+    await assert.rejects(sendAnnouncement(draft,attempt),/Audience/);
     draft.revision='reviewed';
-    await assert.rejects(sendAnnouncement({...draft,limit:51},attempt),/audience/);
-    await assert.rejects(sendAnnouncement(draft,attempt),/unconfirmed/);
+    await assert.rejects(sendAnnouncement({...draft,limit:51},attempt),/Audience/);
+    await assert.rejects(sendAnnouncement(draft,attempt),/Unconfirmed/);
     assert.equal((await sendAnnouncement(draft,attempt)).total,1);
     assert.deepEqual(requests[0],requests[1]);
     assert.equal(requests[0].p_input.revision,'reviewed');

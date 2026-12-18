@@ -11,7 +11,8 @@ export const SEAT_STATE_MARK = Object.freeze({
   Open: '+', Held: '~', Empty: '-', Reserved: 'R', 'En Route': '>', Late: '!', Here: 'H', Playing: 'P', Break: 'B',
 });
 
-export function seatAccessibleName({ seat, state, name = '', dealer = false, accessible = false, friend = false, mine = false, actionable = false }) {
+export function seatAccessibleName({ seat, state, name = '', dealer = false, accessible = false, friend = false, mine = false, actionable = false,
+  actionName = 'Select To Reserve' }) {
   const parts = ['Seat ' + seat];
   if (mine) parts.push('Your Seat');
   else if (name) parts.push(name);
@@ -19,7 +20,7 @@ export function seatAccessibleName({ seat, state, name = '', dealer = false, acc
   if (dealer) parts.push('Dealer');
   if (accessible) parts.push('Accessible');
   if (friend) parts.push('Friend');
-  parts.push(actionable ? 'Select To Reserve' : 'Not Available To Reserve');
+  parts.push(actionable ? actionName : 'Not Available To Reserve');
   return parts.join(', ');
 }
 

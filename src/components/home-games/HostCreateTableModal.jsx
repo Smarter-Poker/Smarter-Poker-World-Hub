@@ -22,10 +22,10 @@ import useAccessibleDialog from '../../hooks/useAccessibleDialog';
 
 const GAME_TYPES = [
   { value: 'NLH',    label: "No-Limit Hold'em" },
-  { value: 'PLO',    label: 'Pot-Limit Omaha (4-card)' },
-  { value: 'PLO5',   label: 'Pot-Limit Omaha (5-card)' },
+  { value: 'PLO',    label: 'Pot-Limit Omaha (4-Card)' },
+  { value: 'PLO5',   label: 'Pot-Limit Omaha (5-Card)' },
   { value: 'PLO8',   label: 'Omaha Hi/Lo' },
-  { value: 'MIXED',  label: 'Mixed games' },
+  { value: 'MIXED',  label: 'Mixed Games' },
   { value: 'STUD',   label: '7-Card Stud' },
   { value: 'OTHER',  label: 'Other' }
 ];
@@ -100,21 +100,21 @@ export default function HostCreateTableModal({
     e?.preventDefault?.();
     const seats = parseInt(maxSeats, 10);
     if (!Number.isFinite(seats) || seats < 2 || seats > 10) {
-      toast.error('Max seats must be 2-10');
+      toast.error('Max Seats Must Be 2-10');
       return;
     }
     const parsedMin = buyinMin === '' ? null : parseInt(buyinMin, 10);
     const parsedMax = buyinMax === '' ? null : parseInt(buyinMax, 10);
     if (parsedMin != null && !Number.isFinite(parsedMin)) {
-      toast.error('Minimum buy-in must be a number');
+      toast.error('Minimum Buy-In Must Be A Number');
       return;
     }
     if (parsedMax != null && !Number.isFinite(parsedMax)) {
-      toast.error('Maximum buy-in must be a number');
+      toast.error('Maximum Buy-In Must Be A Number');
       return;
     }
     if (parsedMin != null && parsedMax != null && parsedMin > parsedMax) {
-      toast.error('Minimum buy-in cannot exceed maximum');
+      toast.error('Minimum Buy-In Cannot Exceed Maximum');
       return;
     }
 
@@ -133,11 +133,11 @@ export default function HostCreateTableModal({
           buyinMax: parsedMax
         })
       });
-      toast.success('Table added');
+      toast.success('Table Added');
       onCreated?.();
       onClose?.();
     } catch (err) {
-      toast.error(err.message || 'Could not create table');
+      toast.error(err.message || 'Could Not Create Table');
     } finally {
       setSaving(false);
     }
@@ -172,7 +172,7 @@ export default function HostCreateTableModal({
             className="text-white/60 hover:text-white rounded-full p-1 -m-1"
             onClick={onClose}
             disabled={saving}
-            aria-label="Close add table dialog"
+            aria-label="Close Add Table Dialog"
           >
             <X className="w-5 h-5" />
           </button>
@@ -190,7 +190,7 @@ export default function HostCreateTableModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value.slice(0, 60))}
-              placeholder="Big table, short-handed, etc."
+              placeholder="Big Table, Short-Handed, Etc."
               className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-indigo-400/60"
               maxLength={60}
             />
@@ -240,7 +240,7 @@ export default function HostCreateTableModal({
               type="text"
               value={stakes}
               onChange={(e) => setStakes(e.target.value.slice(0, 100))}
-              placeholder="1/2, 2/5, $100 bounty, etc."
+              placeholder="1/2, 2/5, $100 Bounty, Etc."
               className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-sm focus:outline-none focus:border-indigo-400/60"
               maxLength={100}
             />
@@ -311,7 +311,7 @@ export default function HostCreateTableModal({
             className="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-500 hover:bg-indigo-400 text-white flex items-center gap-2 disabled:bg-indigo-500/40 disabled:cursor-not-allowed"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            {saving ? 'Creating…' : 'Add table'}
+            {saving ? 'Creating…' : 'Add Table'}
           </button>
         </div>
       </form>

@@ -4,6 +4,7 @@
  * Features: Posts, Events, Members, Game Schedule
  * UI: SmarterPoker color scheme, no emojis, Inter font
  */
+import { gameClock } from '../../src/lib/home-games/playerSchedule.mjs';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../src/components/seo/SEOHead';
@@ -39,11 +40,11 @@ import {
 // a colored pill identifying the format. Centralized here so the same
 // palette can be reused if tournaments are surfaced on other cards.
 const TOURNAMENT_STRUCTURE_LABELS = {
-  turbo:    { label: 'Turbo',    color: '#F97316' },
+  turbo:    { label: 'Turbo',    color: '#BDD0E2' },
   standard: { label: 'Standard', color: '#1877F2' },
-  deep:     { label: 'Deep',     color: '#A78BFA' },
-  bounty:   { label: 'Bounty',   color: '#EF4444' },
-  rebuy:    { label: 'Rebuy',    color: '#10B981' },
+  deep:     { label: 'Deep',     color: '#1981EC' },
+  bounty:   { label: 'Bounty',   color: '#74DFFF' },
+  rebuy:    { label: 'Rebuy',    color: '#86DAFF' },
 };
 
 const GAME_TYPE_LABELS = {
@@ -87,25 +88,25 @@ async function copyPublicUrl(value) {
   input.select();
   const copied = document.execCommand('copy');
   document.body.removeChild(input);
-  if (!copied) throw new Error('Copy is not supported in this browser');
+  if (!copied) throw new Error('Copy Is Not Supported In This Browser');
 }
 
 async function sharePublicHomeGame({ title, text, url }) {
   if (navigator.share) {
     try {
       await navigator.share({ title, text, url });
-      return 'Share sheet opened';
+      return 'Share Sheet Opened';
     } catch (error) {
       if (error?.name === 'AbortError') return '';
       // Fall through to a clipboard copy if native sharing is unavailable.
     }
   }
   await copyPublicUrl(url);
-  return 'Public link copied';
+  return 'Public Link Copied';
 }
 
 function UpcomingGameCard({ game }) {
-  const gameDate = new Date(game.scheduled_date);
+  const gameDate = gameClock(game);
   // Dan-fix/tournament-buildout: tournaments use max_players as their entries
   // cap (which may be null = unlimited). For cash games, an undefined
   // max_players is still rendered as 0 spots; preserved that behavior here.
@@ -178,8 +179,8 @@ function UpcomingGameCard({ game }) {
             {game.buyin_min != null && (
               <span className="flex items-center gap-1">
                 {isTournament
-                  ? `${game.buyin_min === 0 ? 'Free' : `$${Number(game.buyin_min).toLocaleString()}`} buy-in`
-                  : `$${game.buyin_min}${game.buyin_max && game.buyin_max !== game.buyin_min ? `-$${game.buyin_max}` : ''} buy-in`}
+                  ? `${game.buyin_min === 0 ? 'Free' : `$${Number(game.buyin_min).toLocaleString()}`} Buy-In`
+                  : `$${game.buyin_min}${game.buyin_max && game.buyin_max !== game.buyin_min ? `-$${game.buyin_max}` : ''} Buy-In`}
               </span>
             )}
             {isTournament && game.starting_stack != null && (
@@ -202,17 +203,17 @@ function UpcomingGameCard({ game }) {
               </div>
               <span className="text-sm text-[#6B7280]">
                 {game.rsvp_yes || 0} Going
-                {game.rsvp_maybe > 0 && ` | ${game.rsvp_maybe} maybe`}
+                {game.rsvp_maybe > 0 && ` | ${game.rsvp_maybe} Maybe`}
               </span>
             </div>
             <span className={`text-sm font-medium ${
               spotsLeft == null
                 ? 'text-[#6B7280]'
-                : spotsLeft > 0 ? 'text-[#10B981]' : 'text-[#EF4444]'
+                : spotsLeft > 0 ? 'text-[#86DAFF]' : 'text-[#EF4444]'
             }`}>
               {spotsLeft == null
-                ? 'Open registration'
-                : spotsLeft > 0 ? `${spotsLeft} spots left` : 'Full'}
+                ? 'Open Registration'
+                : spotsLeft > 0 ? `${spotsLeft} Spots Left` : 'Full'}
             </span>
           </div>
         </div>
@@ -228,8 +229,8 @@ function PostCard({ post, discussionHref, onShare }) {
     <div className="bg-white rounded-xl border border-[#E5E7EB] overflow-hidden">
       {/* Post Header */}
       <div className="p-4 flex items-center gap-3">
-        <div className="w-10 h-10 bg-[#10B981]/10 rounded-full flex items-center justify-center">
-          <Home className="w-5 h-5 text-[#10B981]" />
+        <div className="w-10 h-10 bg-[#86DAFF]/10 rounded-full flex items-center justify-center">
+          <Home className="w-5 h-5 text-[#86DAFF]" />
         </div>
         <div className="flex-1">
           <p className="font-semibold text-[#1F2937]">Group Post</p>
@@ -243,7 +244,7 @@ function PostCard({ post, discussionHref, onShare }) {
           </p>
         </div>
         {post.is_pinned && (
-          <span className="px-2 py-1 bg-[#10B981]/10 text-[#10B981] text-xs font-medium rounded">
+          <span className="px-2 py-1 bg-[#86DAFF]/10 text-[#86DAFF] text-xs font-medium rounded">
             Pinned
           </span>
         )}
@@ -282,7 +283,7 @@ function PostCard({ post, discussionHref, onShare }) {
           type="button"
           disabled
           aria-disabled="true"
-          title="Likes are read-only on this public page"
+          title="Likes Are Read-Only On This Public Page"
           className="home-game-code-page__readonly-action flex-1 flex items-center justify-center gap-2 py-2 text-[#6B7280] rounded-lg"
         >
           <ThumbsUp className="w-5 h-5" />
@@ -404,9 +405,9 @@ export default function HomeGamePage() {
         const res = await fetch(`/api/public/home-game/${encodeURIComponent(code)}`, {
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        if (!res.ok) throw new Error(`Request Failed (${res.status})`);
         const data = await res.json();
-        if (!data.success || !data.data?.group) throw new Error(data.error || 'Home game not found');
+        if (!data.success || !data.data?.group) throw new Error(data.error || 'Home Game Not Found');
         if (cancelled) return;
         const claim=new URLSearchParams(window.location.hash.slice(1)).get('claim');
         if (data.data.group?.id && /^[a-f0-9-]{36}$/i.test(claim||'')) {
@@ -457,7 +458,7 @@ export default function HomeGamePage() {
             signal: controller.signal,
           }
         );
-        if (!postsRes.ok) throw new Error(`Request failed (${postsRes.status})`);
+        if (!postsRes.ok) throw new Error(`Request Failed (${postsRes.status})`);
         const postsData = await postsRes.json();
         if (!cancelled) setPosts(postsData.success ? (postsData.data?.posts || []) : []);
       } catch (error) {
@@ -490,23 +491,23 @@ export default function HomeGamePage() {
     try {
       const result = await sharePublicHomeGame({
         title: `${group?.name || 'Home Game'} | Smarter.Poker`,
-        text: group?.tagline || group?.description || 'View this poker home game on Smarter.Poker.',
+        text: group?.tagline || group?.description || 'View This Poker Home Game On Smarter.Poker.',
         url: getPublicUrl(),
       });
       if (result) setShareStatus(result);
     } catch (error) {
       console.warn('[home-game] share failed:', error?.message || error);
-      setShareStatus('Unable to share this link on this device');
+      setShareStatus('Unable To Share This Link On This Device');
     }
   }
 
   async function handleCopy() {
     try {
       await copyPublicUrl(getPublicUrl());
-      setShareStatus('Public link copied');
+      setShareStatus('Public Link Copied');
     } catch (error) {
       console.warn('[home-game] copy failed:', error?.message || error);
-      setShareStatus('Unable to copy this link on this device');
+      setShareStatus('Unable To Copy This Link On This Device');
     }
   }
 
@@ -573,13 +574,13 @@ export default function HomeGamePage() {
                 label: 'Try Again',
                 ink: 'silver',
                 onClick: () => setReloadToken((n) => n + 1),
-                'aria-label': 'Try loading this home game again',
+                'aria-label': 'Try Loading This Home Game Again',
               },
               primary: {
                 label: 'Browse Games',
                 ink: 'blue',
                 onClick: () => router.push('/hub/home-games'),
-                'aria-label': 'Browse home games',
+                'aria-label': 'Browse Home Games',
               },
             }}
           >
@@ -612,13 +613,13 @@ export default function HomeGamePage() {
                 label: 'Browse Games',
                 ink: 'silver',
                 onClick: () => router.push('/hub/home-games'),
-                'aria-label': 'Browse home games',
+                'aria-label': 'Browse Home Games',
               },
               primary: {
                 label: 'Near Me',
                 ink: 'blue',
                 onClick: () => router.push('/hub/home-games/near-me'),
-                'aria-label': 'Find home games near me',
+                'aria-label': 'Find Home Games Near Me',
               },
             }}
           >
@@ -635,7 +636,7 @@ export default function HomeGamePage() {
     <>
       <SEOHead
         title={`${group.name} - Home Game`}
-        description={group.description || `${group.name} - Home game group in ${group.city}, ${group.state}. Join the group on Smarter.Poker.`}
+        description={group.description || `${group.name} - Home Game Group In ${group.city}, ${group.state}. Join The Group On Smarter.Poker.`}
         canonical={`/home-game/${group.club_code || code}`}
         ogImage={group.cover_photo_url || undefined}
         /*
@@ -658,9 +659,9 @@ export default function HomeGamePage() {
             kind="home_game"
             eyebrow="Private Game Network"
             title={group.name}
-            description={group.description || group.tagline || `A player-led poker community${group.city ? ` in ${group.city}, ${group.state}` : ''}.`}
+            description={group.description || group.tagline || `A Player-Led Poker Community${group.city ? ` In ${group.city}, ${group.state}` : ''}.`}
             image={group.cover_photo_url || group.profile_photo_url}
-            imageAlt={`${group.name} home game`}
+            imageAlt={`${group.name} Home Game`}
             breadcrumbs={[
               { label: 'Poker Near Me', href: '/hub/poker-near-me/lobby' },
               { label: 'Home Games', href: '/hub/home-games/near-me' },
@@ -709,8 +710,8 @@ export default function HomeGamePage() {
                   {group.profile_photo_url ? (
                     <img src={group.profile_photo_url} alt="" className="w-full h-full object-cover rounded-lg" loading="lazy" />
                   ) : (
-                    <div className="w-full h-full bg-[#10B981]/10 rounded-lg flex items-center justify-center">
-                      <Home className="w-12 h-12 text-[#10B981]" />
+                    <div className="w-full h-full bg-[#86DAFF]/10 rounded-lg flex items-center justify-center">
+                      <Home className="w-12 h-12 text-[#86DAFF]" />
                     </div>
                   )}
                 </div>
@@ -722,7 +723,7 @@ export default function HomeGamePage() {
                     {group.is_private ? (
                       <Lock className="w-5 h-5 text-[#6B7280]" />
                     ) : (
-                      <Unlock className="w-5 h-5 text-[#10B981]" />
+                      <Unlock className="w-5 h-5 text-[#86DAFF]" />
                     )}
                   </div>
                   {group.tagline && (
@@ -747,7 +748,7 @@ export default function HomeGamePage() {
                   {isMember ? (
                     <Link
                       href={`/hub/commander/home-games/${group.id}`}
-                      className="px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors"
+                      className="px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors"
                     >
                       Open Group
                     </Link>
@@ -755,10 +756,10 @@ export default function HomeGamePage() {
                     <button
                       type="button"
                       onClick={handleJoinRequest}
-                      className="px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors flex items-center gap-2"
+                      className="px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors flex items-center gap-2"
                     >
                       <UserPlus className="w-5 h-5" />
-                      {group.requires_approval ? 'Request to Join' : 'Join Group'}
+                      {group.requires_approval ? 'Request To Join' : 'Join Group'}
                     </button>
                   )}
                   <button
@@ -790,7 +791,7 @@ export default function HomeGamePage() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex border-t border-[#E5E7EB] overflow-x-auto" role="tablist" aria-label="Home game sections" aria-orientation="horizontal">
+            <div className="flex border-t border-[#E5E7EB] overflow-x-auto" role="tablist" aria-label="Home Game Sections" aria-orientation="horizontal">
               {PUBLIC_TABS.map((tab, index) => (
                 <button
                   key={tab.id}
@@ -802,7 +803,7 @@ export default function HomeGamePage() {
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                   className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === tab.id
-                    ? 'border-[#10B981] text-[#10B981]'
+                    ? 'border-[#86DAFF] text-[#86DAFF]'
                     : 'border-transparent text-[#6B7280] hover:text-[#1F2937]'
                     }`}
                 >
@@ -885,11 +886,11 @@ export default function HomeGamePage() {
               <div className="bg-white rounded-xl border border-[#E5E7EB] p-4">
                 <h3 className="font-semibold text-[#1F2937] mb-3">Host</h3>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-[#10B981]/10 rounded-full flex items-center justify-center">
+                  <div className="w-10 h-10 bg-[#86DAFF]/10 rounded-full flex items-center justify-center">
                     {group.host_avatar ? (
                       <img src={group.host_avatar} alt="" width={40} height={40} loading="lazy" decoding="async" className="w-10 h-10 rounded-full object-cover" style={{ borderRadius: '50%' }} />
                     ) : (
-                      <Users className="w-5 h-5 text-[#10B981]" />
+                      <Users className="w-5 h-5 text-[#86DAFF]" />
                     )}
                   </div>
                   <div>
@@ -933,7 +934,7 @@ export default function HomeGamePage() {
                       <button
                         type="button"
                         onClick={handleJoinRequest}
-                        className="mt-4 px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg hover:bg-[#059669] transition-colors"
+                        className="mt-4 px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg hover:bg-[#1981EC] transition-colors"
                       >
                         Request To Join
                       </button>
@@ -962,9 +963,9 @@ export default function HomeGamePage() {
                   ) : (
                     <p className="text-[#6B7280]">
                       {group.name} Is A Home Game Group
-                      {group.city && ` based in ${group.city}, ${group.state}`}.
-                      {group.frequency && ` Games are typically held ${FREQUENCY_LABELS[group.frequency]?.toLowerCase()}`}
-                      {group.typical_day && ` on ${group.typical_day}s`}.
+                      {group.city && ` Based In ${group.city}, ${group.state}`}.
+                      {group.frequency && ` Games Are Typically Held ${FREQUENCY_LABELS[group.frequency]?.toLowerCase()}`}
+                      {group.typical_day && ` On ${group.typical_day}s`}.
                     </p>
                   )}
 
@@ -984,7 +985,7 @@ export default function HomeGamePage() {
                         {group.is_private ? (
                           <>
                             <Lock className="w-4 h-4" />
-                            Private - {group.requires_approval ? 'Approval required to join' : 'Members only'}
+                            Private - {group.requires_approval ? 'Approval Required To Join' : 'Members Only'}
                           </>
                         ) : (
                           <>
@@ -1028,7 +1029,7 @@ export default function HomeGamePage() {
                       {isMember ? (
                         <Link
                           href={`/hub/commander/home-games/${group.id}`}
-                          className="mt-4 inline-flex items-center px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg"
+                          className="mt-4 inline-flex items-center px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg"
                         >
                           Open Private Discussion
                         </Link>
@@ -1036,7 +1037,7 @@ export default function HomeGamePage() {
                         <button
                           type="button"
                           onClick={handleJoinRequest}
-                          className="mt-4 px-4 py-2 bg-[#10B981] text-white font-medium rounded-lg"
+                          className="mt-4 px-4 py-2 bg-[#0C55C0] text-white font-medium rounded-lg"
                         >
                           {group.requires_approval ? 'Request To Join' : 'Join Group'}
                         </button>
@@ -1067,7 +1068,7 @@ export default function HomeGamePage() {
 
         {/* Footer */}
         <footer className="max-w-4xl mx-auto px-4 py-6 text-center text-sm text-[#6B7280]">
-          <p>Powered By <a href="https://smarter.poker" className="text-[#10B981]">Smarter Poker</a></p>
+          <p>Powered By <a href="https://smarter.poker" className="text-[#86DAFF]">Smarter Poker</a></p>
         </footer>
       </div>
     </>

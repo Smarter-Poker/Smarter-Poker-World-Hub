@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', ALLOWED_METHODS);
     return res.status(405).json({
       success: false,
-      error: { code: 'METHOD_NOT_ALLOWED', message: `${req.method} is not supported.` },
+      error: { code: 'METHOD_NOT_ALLOWED', message: `${req.method} Is Not Supported.` },
     });
   }
 
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
   if (!CODE_PATTERN.test(code)) {
     return res.status(400).json({
       success: false,
-      error: { code: 'INVALID_CODE', message: 'That invite code is not valid.' },
+      error: { code: 'INVALID_CODE', message: 'That Invite Code Is Not Valid.' },
     });
   }
 
@@ -109,7 +109,7 @@ export default async function handler(req, res) {
     console.warn('join-by-code proxy error:', err?.message || err);
     return res.status(502).json({
       success: false,
-      error: { code: 'UPSTREAM_ERROR', message: 'Could not reach the join service. Please try again.' },
+      error: { code: 'UPSTREAM_ERROR', message: 'Could Not Reach The Join Service. Please Try Again.' },
     });
   }
 }

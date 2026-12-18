@@ -1,14 +1,14 @@
 import { pausedMessage } from '../../lib/home-games/featureSwitches.mjs';
 // Keep the same operation identity after a timeout or unreadable response.
 export async function sendAnnouncement({ groupId, token, audience, push, message, gameId, tableId, tag, limit, revision, client }, attempt) {
-  if (!token) throw new Error('Sign in again to send this announcement.');
+  if (!token) throw new Error('Sign In Again To Send This Announcement.');
   const roster = ['standby','maybe','last','regulars','tag'].includes(audience);
   const smart=audience==='smart'||audience==='return';
   const targeted = smart || roster || ['confirmed','unanswered','waiting','seated','table'].includes(audience);
   if ((!targeted && !['members','followers','both'].includes(audience)) || !message.trim() || !groupId
     || (smart && (!revision || !Number.isInteger(limit) || limit<1 || limit>50))
     || (audience==='tag' && !tag?.trim()) || (targeted && (!client || !gameId || (audience==='table' && !tableId)))) {
-    throw new Error('Choose an audience and enter an announcement.');
+    throw new Error('Choose An Audience And Enter An Announcement.');
   }
   const body = JSON.stringify({
     title: 'Announcement', body: message.trim(), push,
@@ -25,7 +25,7 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     attempt.key = crypto.randomUUID();
     attempt.input = input;
   }
-  const unknown = new Error('Delivery unconfirmed. Retry without editing to check the same request.');
+  const unknown = new Error('Delivery Unconfirmed. Retry Without Editing To Check The Same Request.');
   if (targeted) {
     let response;
     try {
@@ -40,9 +40,9 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
     }
     // Fill My Game paused by staff (hg_feature_switches): the database refused before sending anything.
     if (response.error?.message==='FEATURE_PAUSED') throw Object.assign(new Error(pausedMessage('fill_my_game')),{code:'FEATURE_PAUSED'});
-    if (response.error?.code==='42501') throw new Error('Only group staff can send this announcement.');
-    if (response.error?.message==='Announcement limit reached') throw new Error('Announcement limit reached. Try again later.');
-    if (response.error?.message==='Game or table unavailable') throw new Error('This game or table is no longer available.');
+    if (response.error?.code==='42501') throw new Error('Only Group Staff Can Send This Announcement.');
+    if (response.error?.message==='Announcement limit reached') throw new Error('Announcement Limit Reached. Try Again Later.');
+    if (response.error?.message==='Game or table unavailable') throw new Error('This Game Or Table Is No Longer Available.');
     const result = response.data;
     if (response.error || result?.success!==true || !Number.isSafeInteger(result.total) || result.total<0 ||
         result.members_notified!==result.total || result.followers_notified!==0) throw unknown;
@@ -58,9 +58,9 @@ export async function sendAnnouncement({ groupId, token, audience, push, message
   if (res.status >= 500) throw unknown;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 429) throw new Error('Announcement limit reached. Try again later.');
-    if (res.status === 403) throw new Error('Only the group owner or an approved admin can send announcements.');
-    throw new Error(typeof data?.error === 'string' ? data.error : 'Unable to send this announcement.');
+    if (res.status === 429) throw new Error('Announcement Limit Reached. Try Again Later.');
+    if (res.status === 403) throw new Error('Only The Group Owner Or An Approved Admin Can Send Announcements.');
+    throw new Error(typeof data?.error === 'string' ? data.error : 'Unable To Send This Announcement.');
   }
   const result = data?.result;
   if (data?.success !== true || ![result?.members_notified,result?.followers_notified,result?.total]

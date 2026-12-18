@@ -328,6 +328,22 @@ jobs:
           __tests__/home-game-feature-switches.law.test.mjs
           __tests__/home-game-trust-terms.test.mjs
           __tests__/home-game-trust-messages.test.mjs
+          __tests__/home-games-state-rules-draft.test.mjs
+          __tests__/home-games-no-stranded-onboarding-gate.law.test.mjs
+          __tests__/home-games-refusal-codes.law.test.mjs
+          __tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs
+          __tests__/home-game-round3-messages.test.mjs
+          __tests__/home-game-round3-rpc-contract.law.test.mjs
+          __tests__/home-game-host-guide.test.mjs
+          __tests__/home-game-day-is-the-rooms-day.law.test.mjs
+          __tests__/home-game-spanish.test.mjs
+          __tests__/home-game-offline-queue.test.mjs
+          __tests__/home-game-address-views.test.mjs
+          __tests__/home-game-staff-review.test.mjs
+          __tests__/home-game-host-tools.test.mjs
+          __tests__/home-game-reputation.test.mjs
+          __tests__/home-game-verified-host.test.mjs
+          __tests__/home-game-safety.test.mjs
           __tests__/home-game-seat-claim.test.mjs
           __tests__/home-games-hub-contract.test.mjs
           __tests__/home-game-alert-email.test.mjs
@@ -340,6 +356,8 @@ jobs:
           __tests__/home-game-host-help.test.mjs
           __tests__/home-game-listing-options.test.mjs
           __tests__/home-game-manage-split.test.mjs
+          __tests__/home-game-one-table.law.test.mjs
+          __tests__/home-game-owner-palette-and-title-case.law.test.mjs
           __tests__/home-game-my-invitations.test.mjs
           __tests__/home-game-operations-journey.test.mjs
           __tests__/home-game-seat-accessibility.test.mjs
@@ -767,6 +785,7 @@ jobs:
               node --test __tests__/home-game-my-invitations-postgres.test.mjs
               node --test __tests__/home-game-operations-postgres.test.mjs
               node --test __tests__/home-game-setup-drafts-postgres.test.mjs
+              node --test __tests__/home-game-onboarding-gate-postgres.test.mjs
               node --test __tests__/home-game-round3-postgres.test.mjs
               node --test __tests__/home-game-feature-switches-postgres.test.mjs
 
@@ -2178,7 +2197,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check home-games-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml

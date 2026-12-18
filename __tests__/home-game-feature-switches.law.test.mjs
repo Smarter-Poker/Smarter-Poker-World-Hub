@@ -7,7 +7,7 @@
 // a key read in code but missing from the table's CHECK list could never be set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { FEATURE_SWITCHES, switchesFromRows } from '../src/lib/home-games/featureSwitches.mjs';
 
@@ -15,11 +15,21 @@ const root = resolve(import.meta.dirname, '..');
 const read = (p) => readFileSync(resolve(root, p), 'utf8');
 const schema = read('supabase/migrations/20261218015901_home_game_feature_switches_schema.sql');
 const functions = read('supabase/migrations/20261218020023_home_game_feature_switches.sql');
+// Later migrations may widen the CHECK list and seed new rows (round three,
+// 2026-12-18: new_groups, joins). The newest CHECK wins; every seed counts.
+const later = readdirSync(resolve(root, 'supabase/migrations')).sort()
+  .filter((f) => f > '20261218020023' && /home_game/.test(f))
+  .map((f) => read('supabase/migrations/' + f));
+const allSql = [schema, functions, ...later].join('\n');
+const lastCheck = [schema, ...later].map((sql) => /CHECK \(key IN \(([^)]*)\)\)/.exec(sql)?.[1]).filter(Boolean).at(-1)
+  || /key IN \(([^)]*)\)/.exec(schema)[1];
 
 test('the code, the CHECK list and the seeded rows name the same switches', () => {
   const keys = Object.keys(FEATURE_SWITCHES).sort();
-  const check = /key IN \(([^)]*)\)/.exec(schema)[1].match(/'([a-z_]+)'/g).map((k) => k.slice(1, -1)).sort();
-  const seeded = /VALUES\s*([\s\S]*?);/.exec(schema)[1].match(/'([a-z_]+)'/g).map((k) => k.slice(1, -1)).sort();
+  const check = lastCheck.match(/'([a-z_]+)'/g).map((k) => k.slice(1, -1)).sort();
+  const seeds = [/VALUES\s*([\s\S]*?);/.exec(schema)[1],
+    ...later.flatMap((sql) => [...sql.matchAll(/INSERT INTO public\.hg_feature_switches[^;]*?VALUES\s*([\s\S]*?)(?:ON CONFLICT[^;]*)?;/g)].map((m) => m[1]))];
+  const seeded = [...new Set(seeds.join(',').match(/'([a-z_]+)'/g).map((k) => k.slice(1, -1)))].sort();
   assert.deepEqual(check, keys);
   assert.deepEqual(seeded, keys);
 });
@@ -31,6 +41,9 @@ test('every switch has a reader that pauses its feature', () => {
     open_seats_nearby: [['src/components/home-games/OpenSeatsNearby.jsx', 'switches.open_seats_nearby ?']],
     stream_the_room: [['pages/api/live/room-camera.js', "featureOn(db, 'stream_the_room')"], ['src/components/home-games/GameDesk.jsx', 'switches.stream_the_room&&']],
     alert_email_fallback: [['src/lib/push/homeGameEmail.mjs', "featureOn(db, 'alert_email_fallback')"]],
+    // The database refuses (FEATURE_PAUSED); the screens say which feature.
+    new_groups: [[allSql, "hg_feature_on('new_groups')"], ['pages/hub/commander/home-games/create.js', "pausedMessage('new_groups')"]],
+    joins: [[allSql, "hg_feature_on('joins')"], ['pages/hub/home-games/[slug].js', "pausedMessage('joins')"]],
   };
   assert.deepEqual(Object.keys(readers).sort(), Object.keys(FEATURE_SWITCHES).sort(), 'a new switch needs a reader here');
   for (const [key, list] of Object.entries(readers)) {

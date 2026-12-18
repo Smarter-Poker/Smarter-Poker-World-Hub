@@ -58,7 +58,7 @@ test('the sixteen-character description measured live is completed, not publishe
 test('a description is generated when the operator wrote none, and a long one is left alone', () => {
   const generated = homeGameDescription({ name: 'Riverside Poker', city: 'Austin', state: 'TX', stakesLine: 'PLO 2/5' });
   assert.ok(generated.length >= DESCRIPTION_MIN && generated.length <= DESCRIPTION_MAX);
-  assert.match(generated, /Riverside Poker is a poker home game in Austin, TX\./);
+  assert.match(generated, /Riverside Poker Is A Poker Home Game In Austin, TX\./);
 
   const long =
     'A long-running dealer-choice game that has met every Friday since 2019, welcoming new players who know basic etiquette and want a friendly, well-run table.';

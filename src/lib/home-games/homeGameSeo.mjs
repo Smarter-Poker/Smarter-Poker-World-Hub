@@ -33,25 +33,25 @@ const sentence = (x) => (/[.!?]$/.test(x) ? x : `${x}.`);
  * @returns {string} 60..160 characters wherever the record allows it
  */
 export function homeGameDescription(v) {
-  const name = clean(v?.name) || 'This poker home game';
+  const name = clean(v?.name) || 'This Poker Home Game';
   const place = clean(v?.city) ? `${clean(v.city)}${clean(v?.state) ? `, ${clean(v.state)}` : ''}` : clean(v?.state);
   const own = clean(v?.description);
   const stakes = clean(v?.stakesLine);
   const schedule = clean(v?.schedule);
 
   // The operator's words lead when they wrote any; otherwise the record does.
-  let text = own ? sentence(own) : sentence(`${name} is a poker home game${place ? ` in ${place}` : ''}`);
+  let text = own ? sentence(own) : sentence(`${name} Is A Poker Home Game${place ? ` In ${place}` : ''}`);
 
   // Complete it with facts that are not already in it, longest-value first.
   const additions = [];
   if (own && place && !own.toLowerCase().includes(place.toLowerCase())) {
-    additions.push(sentence(`${name} plays in ${place}`));
+    additions.push(sentence(`${name} Plays In ${place}`));
   } else if (own && !own.toLowerCase().includes(name.toLowerCase())) {
     additions.push(sentence(name));
   }
   if (stakes && !text.toLowerCase().includes(stakes.toLowerCase())) additions.push(sentence(stakes));
   if (schedule && !text.toLowerCase().includes(schedule.toLowerCase())) additions.push(sentence(schedule));
-  additions.push('See the schedule, stakes and how to request a seat on Smarter.Poker.');
+  additions.push('See The Schedule, Stakes And How To Request A Seat On Smarter.Poker.');
 
   for (const add of additions) {
     if (text.length >= DESCRIPTION_MIN && text.length + 1 + add.length > DESCRIPTION_MAX) continue;

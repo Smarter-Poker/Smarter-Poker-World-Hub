@@ -17,6 +17,21 @@ function instant(day, time, zone) {
   return null;
 }
 
+// The date and start time a host set, for showing them back as written: the
+// room's own wall clock. scheduled_date alone must never go through new Date():
+// a bare date is midnight UTC, which in America is the evening before, so a
+// Friday game read Thursday and counted as over before its own day began.
+export function gameClock(event) {
+  const time=/^\d\d:\d\d/.test(event?.start_time || '') ? event.start_time : '19:00';
+  return new Date(String(event?.scheduled_date || '').slice(0,10)+'T'+time);
+}
+// Over: finished, or its start has passed and it is not being played now.
+export function gameIsPast(event, now=Date.now()) {
+  if (event?.status==='completed') return true;
+  if (event?.status==='in_progress') return false;
+  return gameClock(event).getTime() < now;
+}
+
 export function playerSchedule(events) {
   const slots = events.filter(e=>['scheduled','confirmed','in_progress'].includes(e.status)).map(e=>{
     const zone = e.timezone || e.commander_home_groups?.timezone;

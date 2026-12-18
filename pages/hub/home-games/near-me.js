@@ -256,9 +256,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       // the one failure the person can actually act on, and replaced it with
       // "please try again" for a condition retrying never fixes.
       const isJson = (res.headers.get('content-type') || '').includes('application/json');
-      if (!isJson) throw new Error('Home games could not be loaded right now. Please try again.');
+      if (!isJson) throw new Error('Home Games Could Not Be Loaded Right Now. Please Try Again.');
       const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'discover failed');
+      if (!json.success) throw new Error(json.error || 'Discover Failed');
       if (seq !== searchSeqRef.current) return; // superseded by a newer search
       setGroups((json.groups || []).map(row => ({ ...row, ...listingFields(row),
         default_game_type: row.next_game_type || row.default_game_type, default_stakes: row.next_game_stakes || row.default_stakes })));
@@ -273,7 +273,7 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
   const requestGeolocation = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setStatus('denied');
-      setError('Your browser does not support location. Use manual search below.');
+      setError('Your Browser Does Not Support Location. Use Manual Search Below.');
       return;
     }
     setStatus('locating');
@@ -291,9 +291,9 @@ export default function HomeGamesNearMePage({ publicCities = [] }) {
       (err) => {
         setStatus('denied');
         if (err.code === err.PERMISSION_DENIED) {
-          setError('Location access denied. You can still search by state/city below.');
+          setError('Location Access Denied. You Can Still Search By State/City Below.');
         } else {
-          setError(err.message || 'Could not get your location.');
+          setError(err.message || 'Could Not Get Your Location.');
         }
       },
       { timeout: 10000, enableHighAccuracy: false, maximumAge: 5 * 60 * 1000 }

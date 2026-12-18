@@ -1,0 +1,161 @@
+# After every successful Production deployment of https://smarter.poker, plays
+# one Home Games night as the isolated QA host and player
+# (scripts/ci/home-games-qa-identity.mjs): home-games-host@probe.smarter.poker
+# and home-games-player@probe.smarter.poker, marked in app_metadata, ordinary
+# non-admin players, not horses, with no password. The mint step alone holds
+# the service credential and signs them in password-less; the live step
+# (scripts/qualification/homeGamesLive.mjs) holds the publishable key and the
+# two sessions: schedule tomorrow's game, claim Seat 5, read both boards,
+# withdraw, read both boards, cancel. Owner approval: Dan, 2026-12-18.
+#
+# Triggered by the deployment_status event Vercel's GitHub integration sends,
+# filtered to a successful Production deployment, like live-seo-contract.yml;
+# by Commander's home-games-live-check.yml after each Commander Production
+# deployment (workflow_dispatch); and once a day at 19:23 UTC as a backup, so
+# quiet days are checked too (on the CLAUDE.md 11.4 allowlist and CHECK 6c,
+# 2026-12-18). The daily run also raises the alert when no run has passed in
+# 30 hours, so a check that silently stops running is noticed.
+#
+# A failure opens (or updates) one GitHub issue labelled home-games-live; the
+# next passing run closes it. It never deploys, retries, repairs or certifies.
+#
+# identity_setup (manual only): creates the fixtures if absent, records the
+# host terms and the player age confirmation, creates the private, unlisted
+# group "Home Games QA Table" and makes the player an approved member, all
+# through production routes. A deployment run never sets anything up.
+name: Home Games Live Check
+
+on:
+  deployment_status:
+  schedule:
+    - cron: '23 19 * * *'   # 13:23 Central standard: outside the freeze, the games-closed window and the :50-:03 UTC break
+  workflow_dispatch:
+    inputs:
+      identity_setup:
+        description: Create the isolated Home Games QA host, player and private group if absent before the check
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: home-games-live-check
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Play A Home Game Night As The Isolated Fixtures
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment_status.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: main
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts --no-audit
+        env:
+          HUSKY: '0'
+
+      - name: Set up the isolated fixtures (manual only)
+        if: github.event_name == 'workflow_dispatch' && inputs.identity_setup
+        env:
+          HOME_GAMES_QA_SETUP: '1'
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/home-games-qa-identity.mjs setup
+
+      - name: Mint sessions for the isolated fixtures
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/ci/home-games-qa-identity.mjs mint-sessions "$RUNNER_TEMP/home-games-sessions.json"
+
+      - name: Play the game night on production
+        env:
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          HOME_GAMES_LIVE_REPORT: ${{ runner.temp }}/home-games-live/report.json
+        run: |
+          mkdir -p "$RUNNER_TEMP/home-games-live"
+          node scripts/qualification/homeGamesLive.mjs "$RUNNER_TEMP/home-games-sessions.json"
+
+      - name: Forget the sessions
+        if: always()
+        run: rm -f "$RUNNER_TEMP/home-games-sessions.json"
+
+      - name: Keep the report, never sessions
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: home-games-live-${{ github.run_id }}
+          path: ${{ runner.temp }}/home-games-live
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Raise or update the Home Games alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT: ${{ runner.temp }}/home-games-live/report.json
+        run: |
+          gh label create home-games-live --color B60205 --description "Home Games signed-in live check is failing" 2>/dev/null || true
+          reason="The check stopped before it wrote a report (a fixture or sign-in step failed). This is not a pass."
+          if [ -s "$REPORT" ]; then
+            reason=$(node -e 'const r=require(process.argv[1]);const s=(r.steps||[]).find(x=>!x.ok);console.log(s?(s.name+": "+s.error):(r.failure||"no error recorded"))' "$REPORT")
+          fi
+          title="Home Games Live Check Is Failing"
+          printf '## Home Games Signed-In Live Check Failed\n\n%s\n\nIf the run names fixture-missing, dispatch this workflow with identity_setup.\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue-body.md"
+          open=$(gh issue list --label home-games-live --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "$title" --body-file "$RUNNER_TEMP/issue-body.md"
+            gh issue comment "$open" --body "Still failing. Run: $RUN_URL"
+          else
+            gh issue create --title "$title" --label home-games-live --body-file "$RUNNER_TEMP/issue-body.md"
+          fi
+
+      - name: Close the Home Games alert after a passing run
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label home-games-live --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The Home Games live check passes again: $RUN_URL"
+          done
+
+  staleness:
+    name: Raise The Alert When No Run Has Passed In 30 Hours
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find the last passing run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          last=$(gh run list --workflow home-games-live-check.yml --branch main --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')
+          now=$(date -u +%s)
+          age=999999
+          [ -n "$last" ] && age=$(( (now - $(date -u -d "$last" +%s)) / 3600 ))
+          echo "hours since the last passing run: $age"
+          if [ "$age" -ge 30 ]; then
+            gh label create home-games-live --color B60205 --description "Home Games signed-in live check is failing" 2>/dev/null || true
+            body="No Home Games live check has passed in ${age} hours (last pass: ${last:-never}). Production Home Games have not been checked as a host and a player. Run: $RUN_URL"
+            open=$(gh issue list --label home-games-live --state open --json number --jq '.[0].number // empty')
+            if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "Home Games Live Check Has Not Passed In 30 Hours" --label home-games-live --body "$body"; fi
+          fi
