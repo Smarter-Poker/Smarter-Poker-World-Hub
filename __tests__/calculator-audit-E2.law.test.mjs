@@ -409,7 +409,12 @@ test('poker-tax: every surface imports the module, states Tax Year 2026 and the 
   // The statute digest does not assert a settled poker W-2G figure either.
   const digest = read(SURFACES.markdown);
   assert.ok(!digest.includes('Poker Tournament Winnings Over 5,000 Dollars Net Of The Buy-In Are Reported On Form W-2G'));
-  assert.match(digest, /W-2G \(Statute\)\*\*: [^\n]*Confirm The 2026 Poker Figure[^\n]*Only 90% Of Gambling Losses Are Deductible/);
+  // Since TX2 (2026-12-17) the digest line is built from the module's shared
+  // wording, so check the source names those lines and the lines say it.
+  assert.match(digest, /W-2G \(Statute\)\*\*: \$\{POKER_TAX_W2G_RULE_LINE\} \$\{POKER_TAX_LOSS_RULE_LINE\}/);
+  const { POKER_TAX_W2G_RULE_LINE: w2gRuleLine } = await import('../src/lib/poker/tools/poker-tax-calculator.mjs');
+  assert.match(w2gRuleLine, /The 2026 Poker Figure Is To Be Confirmed/);
+  assert.match(POKER_TAX_LOSS_RULE_LINE, /Only 90% Of Gambling Losses Are Deductible/);
   const out = await mcp('calculate_poker_taxes_w2g', {});
   assert.equal(out.figures_need_source_verification, true);
   assert.deepEqual(out.unverified_figures, ['w2gTournamentNetThresholdDollars', 'selfEmploymentNetEarningsFactor', 'selfEmploymentTaxRate']);

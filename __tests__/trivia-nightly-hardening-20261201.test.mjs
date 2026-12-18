@@ -41,10 +41,8 @@ const OPEN_NIGHTLY = {
     entryFee: 100,
     rakePerEntry: 10,
     bracketCapacity: 256,
-    horseTarget: 112,
-    horsesEntered: 0,
-    humansEntered: 0,
-    humanSeatsRemaining: 144,
+    playersEntered: 0,
+    seatsRemaining: 144,
     estimatedPrizePool: 0,
     projectedEntrants: 256,
     projectedPrizePool: 23040,
@@ -86,7 +84,7 @@ test('lobby schedule allowlist forwards projected prize pool and firstNightlyFre
     assert.equal(formatPlayerCount(inst), '0');
 
     // After lock, only the actual prize pool and combined player count are shown.
-    const live = { ...inst, state: 'live', horsesEntered: 256, estimatedPrizePool: 23040, prizePoolBasis: 'actual' };
+    const live = { ...inst, state: 'live', playersEntered: 256, estimatedPrizePool: 23040, prizePoolBasis: 'actual' };
     assert.deepEqual(getLobbyPrizePoolDisplay(live), {
         label: 'Prize Pool',
         amount: 23040,

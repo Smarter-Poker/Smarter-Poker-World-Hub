@@ -8,9 +8,8 @@
  * record, so a member like Capalot was told on Manage My VIP that his
  * "Diamond Pass" expires automatically, and Settings said "Paid With
  * Diamonds", while the store told him he was already a member. The route now
- * asks the same running-term rule Card checkout enforces
- * (readVipRunningTermBlocksCard): a term that does NOT block checkout has no
- * paid record, so it is 'complimentary'.
+ * asks the database whether the running term has any paid record
+ * (vip_running_term_is_complimentary): none means 'complimentary'.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -22,10 +21,11 @@ const read = (path) => readFile(new URL(path, ROOT), 'utf8');
 test('the status route names a free month complimentary, from the checkout rule', async () => {
   const route = await read('pages/api/store/vip-membership-status.js');
   assert.match(route, /readVipRunningTermBlocksCard\(getSupabase\(\), user\.id\)/);
+  assert.match(route, /readVipRunningTermIsComplimentary\(getSupabase\(\), user\.id\)/);
   assert.match(
     route,
-    /const isComplimentary =\s+termBlocksCard === false && !subscriptionRef\.startsWith\('diamond_'\);/,
-    'only a positive "does not block" answer is complimentary; unknown keeps the old wording'
+    /const isComplimentary =\s+termIsComplimentary === true && !subscriptionRef\.startsWith\('diamond_'\);/,
+    'only the free-term record makes it complimentary (a never-subscribed Diamond term does not); unknown keeps the old wording'
   );
   assert.match(route, /const isDiamondPass = !isComplimentary && \(/, 'a free month is never a Diamond pass');
   assert.match(route, /\? 'complimentary'/);

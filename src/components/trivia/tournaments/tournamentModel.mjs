@@ -152,12 +152,10 @@ export function exactDiamonds(value) {
 export function participantLabel(participant, fallback = 'Player') {
     if (!participant) return fallback;
     const name = String(participant.displayName || '').trim();
-    // Dan, 2026-12-02: an opponent is never named or labelled "Horse". A house
-    // player shows under its own display name like every other entrant.
-    if (participant.participantKind === 'horse') {
-        return name && !/horse|^house player$/i.test(name) ? name : fallback;
-    }
-    return name && !/\bsmarter horse\b/i.test(name) ? name : fallback;
+    // Dan, 2026-12-02: an opponent is never named or labelled "Horse". Every
+    // entrant shows under its own display name, and the browser is never told
+    // which entrant is a horse (ledger 190), so one rule names everyone.
+    return name && !/horse|^house players?$/i.test(name) ? name : fallback;
 }
 
 export function tournamentErrorMessage(code) {
@@ -239,7 +237,7 @@ export function tournamentViewState({ tournament, myRun, receipt, session, nowMs
     if (tournament.state === 'settling') return 'settling';
     if (tournament.state === 'settled') return receipt?.payout ? 'paid' : 'settled';
     if (myRun?.entered || tournament.viewer?.entered) return 'entered';
-    if (Number(tournament.humanSeatsRemaining) <= 0) return 'full';
+    if (Number(tournament.seatsRemaining) <= 0) return 'full';
     if (tournament.state === 'held') return 'countdown';
     if (tournament.state === 'live') return 'closed';
     if (tournament.state === 'registration') {
@@ -348,11 +346,6 @@ function spectatorEntityKey(entity) {
     if (!entity || typeof entity !== 'object') return '';
     const raw = entity.entrantId ?? entity.userId ?? entity.playerId ?? entity.id ?? entity.displayName ?? '';
     return String(raw).trim();
-}
-
-function spectatorEntityIsHorse(entity) {
-    if (!entity || typeof entity !== 'object') return false;
-    return entity.participantKind === 'horse' || entity.isHorse === true;
 }
 
 function resolveSpectatorRoundLabel(matchup, totalRounds, semiRound, finalRound) {
@@ -509,7 +502,6 @@ export function extractSpectatorFollowTargets(spectatorData) {
             byId.set(id, {
                 id,
                 name: participantLabel(seat),
-                isHorse: spectatorEntityIsHorse(seat),
                 roundLabel,
                 status,
                 matchupSlot,
@@ -522,7 +514,6 @@ export function extractSpectatorFollowTargets(spectatorData) {
         byId.set(championKey, {
             id: championKey,
             name: participantLabel(ctx.champion),
-            isHorse: spectatorEntityIsHorse(ctx.champion),
             roundLabel: existing?.roundLabel || 'Championship Final',
             status: 'champion',
             matchupSlot: existing?.matchupSlot ?? null,
@@ -545,7 +536,6 @@ export function extractSpectatorFollowTargets(spectatorData) {
         byId.set(id, {
             id,
             name: participantLabel(row),
-            isHorse: spectatorEntityIsHorse(row),
             roundLabel: row.roundLabel || (row.roundNumber ? `Round ${row.roundNumber}` : 'Bracket'),
             status,
             matchupSlot: null,
@@ -598,7 +588,6 @@ export function resolveFollowedPlayerStatus(spectatorData, followKey) {
         return {
             key,
             name: participantLabel(seat),
-            isHorse: spectatorEntityIsHorse(seat),
             roundLabel,
             status,
             opponentName,
@@ -610,7 +599,6 @@ export function resolveFollowedPlayerStatus(spectatorData, followKey) {
         return {
             key,
             name: participantLabel(ctx.champion),
-            isHorse: spectatorEntityIsHorse(ctx.champion),
             roundLabel: 'Championship Final',
             status: 'champion',
             opponentName: null,
@@ -627,7 +615,6 @@ export function resolveFollowedPlayerStatus(spectatorData, followKey) {
         return {
             key,
             name: participantLabel(row),
-            isHorse: spectatorEntityIsHorse(row),
             roundLabel: row.roundLabel || (row.roundNumber ? `Round ${row.roundNumber}` : 'Bracket'),
             status,
             opponentName: null,
@@ -638,7 +625,6 @@ export function resolveFollowedPlayerStatus(spectatorData, followKey) {
     return {
         key,
         name: 'Contender',
-        isHorse: false,
         roundLabel: 'Bracket',
         status: 'pending',
         opponentName: null,
@@ -1025,7 +1011,6 @@ export function deriveOpponentProgressPulse({ currentMatch, myRun, session, tour
 
     return {
         opponentName: participantLabel(oppSeat, 'Opponent'),
-        isHorse: oppSeat.participantKind === 'horse',
         answered,
         questionCount,
         progressPct,
@@ -1076,7 +1061,6 @@ export function buildPostRoundRecap({ myRun, summary, receipt } = {}) {
         resultLabel,
         resultInk,
         opponentName: participantLabel(latest.opponent, result === 'bye' ? 'Bye' : 'Opponent'),
-        opponentIsHorse: latest.opponent?.participantKind === 'horse',
         myAnswered: safeCount(latest.mine?.answered),
         myCorrect: safeCount(latest.mine?.correct),
         opponentCorrect: safeCount(latest.opponent?.correct),
@@ -1420,7 +1404,7 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
         ? (Number(receipt?.payout?.amount) > 0 ? `${exactDiamonds(receipt.payout.amount)} Diamonds Won` : statusLabel)
         : live ? `Round ${exactDiamonds(roundNumber || 1)} In Progress` : statusLabel;
 
-    const players = (Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0);
+    const players = Number(tournament.playersEntered) || 0;
     // A cancelled event never paid a pool and never seeded a bracket: show what
     // happened to the player's entry instead of figures that no longer apply.
     const cancelled = tournament.state === 'cancelled';
@@ -1650,7 +1634,7 @@ export function buildCelebrationModel({ tournament, myRun, receipt, viewState } 
         stats: [
             rank ? { label: 'Finish', value: PLACE_ORDINAL(rank), ink: 'green' } : null,
             { label: 'Rounds Won', value: exactDiamonds(roundsWon), ink: 'blue' },
-            { label: 'Field', value: exactDiamonds((Number(tournament.humansEntered) || 0) + (Number(tournament.horsesEntered) || 0)) },
+            { label: 'Field', value: exactDiamonds(Number(tournament.playersEntered) || 0) },
         ].filter(Boolean),
     };
 }

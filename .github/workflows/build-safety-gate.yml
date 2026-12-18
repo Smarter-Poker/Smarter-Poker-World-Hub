@@ -550,7 +550,8 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends postgresql-17 locales
+          # libfaketime pins the server clock in home-game-alerts-postgres (2026-12-18).
+          sudo apt-get install --yes --no-install-recommends postgresql-17 locales libfaketime
           sudo locale-gen en_US.UTF-8
 
       - name: Resolve Exact PostgreSQL 17 Training Test Binaries
@@ -679,6 +680,11 @@ jobs:
             run: |
               mkdir -p "$VIP_GIFT_POSTGRES_ROOT"
               node --test __tests__/vip-gifts-postgres.test.mjs
+
+          - name: VIP Card Signup Over Any Running Term PostgreSQL 17
+            env:
+              PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
+            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs
 
           - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
             run: python3 scripts/ci/test-notice-cashout-postgres.py
@@ -1785,6 +1791,8 @@ jobs:
             __tests__/trivia-phase-8-auth-boundary.test.mjs \
             __tests__/trivia-solo-leaderboards-rank-every-player.law.test.mjs \
             __tests__/trivia-pvp-abandoned-match.law.test.mjs \
+            __tests__/trivia-friend-challenges-reach-horses.law.test.mjs \
+            __tests__/trivia-client-never-learns-who-is-a-horse.law.test.mjs \
             __tests__/trivia-challenge-notifications.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.law.test.mjs \
             __tests__/trivia-solo-runs-settle-on-their-answers.test.mjs \
@@ -2166,7 +2174,7 @@ jobs:
           # this allowlist entry retires with it, exactly as §11.4 required.
           # Do not re-add either: Open Claw owns the digest now, and a second
           # scheduler at the same instant mails the subscriber list twice.
-          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check"
+          ALLOWLIST="charity-scraper-v5 daily-scraper hendonmob-auto-sync jsonld-scraper poker-series-auto-pilot venue-scraper weekly-schedule-scraper stale vercel-uniqueness-check branch-protection-watchdog push-velocity-watchdog vercel-deploy-retry agent-autopilot publish-watchdog academy-nightly-live-check trivia-pvp-nightly-live-check vip-menu-nightly-live-check"
           SCHEDULED_WORKFLOWS=$(grep -rlE '^on:|schedule:' .github/workflows/*.yml 2>/dev/null | while read wf; do
             if grep -qE '^\s*-?\s*cron:' "$wf"; then
               basename "$wf" .yml

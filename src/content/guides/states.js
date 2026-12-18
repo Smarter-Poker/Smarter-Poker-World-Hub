@@ -15,6 +15,11 @@
 // so a server render states the live figure and a browser render the snapshot.
 import { currentStateRoomLabel } from '../../lib/venueClaims.mjs';
 import { tablesLabel } from '../../lib/research/venueTablesOnFile.mjs';
+import { POKER_TAX_W2G_PAYOUT_PHRASE } from '../../lib/poker/tools/poker-tax-calculator.mjs';
+
+// The federal poker W-2G threshold for 2026 is not settled; the wording comes
+// from the verified tax module (TX2, 2026-12-17), never a typed dollar figure.
+const W2G_ABOVE = POKER_TAX_W2G_PAYOUT_PHRASE;
 
 export const STATES_AS_OF = '2026-11-26';
 export const STATES_BASE_PATH = '/poker-rooms/states';
@@ -120,7 +125,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Nevada Gaming Control Board (NGCB) And Nevada Gaming Commission. Commercial Casino Cardrooms Operate 24/7 Across Clark County And Washoe County, And Nevada Participates In The Multi-State Internet Gaming Agreement (MSIGA) Alongside New Jersey, Michigan, And Pennsylvania.',
     taxWithholdingNotes:
-      'Nevada Levies Zero State Income Tax On Gambling Or Tournament Winnings. Federal IRS Form W-2G Applies Automatically To Net Poker Tournament Payouts Exceeding $5,000 (24% Federal Backup Withholding If No SSN Is Provided; Cash Game Chip Redemptions Do Not Trigger W-2G Forms).',
+      `Nevada Levies Zero State Income Tax On Gambling Or Tournament Winnings. Federal IRS Form W-2G Applies Automatically To Net Poker Tournament Payouts ${W2G_ABOVE} (24% Federal Backup Withholding If No SSN Is Provided; Cash Game Chip Redemptions Do Not Trigger W-2G Forms).`,
     faqs: [
       {
         q: 'Does Nevada Charge State Income Tax On WSOP Or Poker Tournament Winnings?',
@@ -323,7 +328,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Maryland Lottery And Gaming Control Agency (MLGCA). Maryland Casinos Operate 24/7 With Uncapped High-Stakes Cash Games And Major WPT And WSOP Circuit Stops.',
     taxWithholdingNotes:
-      'Maryland Requires State Tax Withholding On W-2G Tournament Payouts Exceeding $5,000 (Approximately 8.75% For Maryland Residents Including Local County Tax, Or 7.0% For Non-Residents).',
+      `Maryland Requires State Tax Withholding On W-2G Tournament Payouts ${W2G_ABOVE} (Approximately 8.75% For Maryland Residents Including Local County Tax, Or 7.0% For Non-Residents).`,
     faqs: [
       {
         q: 'Which Poker Room Is Closer To Washington D.C.: MGM National Harbor Or Maryland Live?',
@@ -381,7 +386,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Colorado Division Of Gaming. Amendment 77 Allowed Black Hawk City Council To Remove The Old $100 Bet Cap, Enabling True Uncapped No-Limit Hold\'em, $2/$5 And $5/$10 Cash Games, And WSOP Circuit And MSPT Stops.',
     taxWithholdingNotes:
-      'Colorado Applies A Flat 4.40% State Income Tax Rate And Withholds 4.0% State Tax On Qualifying W-2G Tournament Payouts Exceeding $5,000.',
+      `Colorado Applies A Flat 4.40% State Income Tax Rate And Withholds 4.0% State Tax On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Does Colorado Still Have A $100 Maximum Bet Limit In Poker?',
@@ -439,7 +444,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Louisiana Gaming Control Board (LGCB). Caesars New Orleans Hosts Annual WSOP Circuit Stops Steps From The French Quarter, While Lake Charles Draws Heavy Weekend High-Stakes Action From East Texas.',
     taxWithholdingNotes:
-      'Louisiana Applies State Income Tax Rates Up To 4.25% And Requires State Backup Withholding On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `Louisiana Applies State Income Tax Rates Up To 4.25% And Requires State Backup Withholding On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Which Lake Charles Casinos Have Live Poker Rooms?',
@@ -497,7 +502,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casinos Are Supervised By The New York State Gaming Commission (NYSGC), While Turning Stone Operates Under The Oneida Indian Nation Compact (Allowing 18+ Entry Because Alcohol Is Not Served On The Gaming Floor).',
     taxWithholdingNotes:
-      'New York State Income Tax Ranges From 4.0% To 10.9% (Plus Up To 3.876% For New York City Residents), With Automatic State Withholding On W-2G Tournament Payouts Over $5,000.',
+      `New York State Income Tax Ranges From 4.0% To 10.9% (Plus Up To 3.876% For New York City Residents), With Automatic State Withholding On W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Why Can You Play Poker At Age 18 At Turning Stone Resort In New York?',
@@ -526,7 +531,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casinos Are Regulated By The Ohio Casino Control Commission (OCCC), While Private Membership Social Clubs Operate Under Zero-Pot-Rake Club Rules In Columbus, Akron, And Dayton.',
     taxWithholdingNotes:
-      'Ohio Levies A Low Top State Income Tax Rate Of 3.50% And Withholds 4.0% State Tax On W-2G Casino Tournament Payouts Over $5,000.',
+      `Ohio Levies A Low Top State Income Tax Rate Of 3.50% And Withholds 4.0% State Tax On W-2G Casino Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'How Does Ohio Have Both Commercial Casino Poker Rooms And Texas-Style Social Clubs?',
@@ -555,7 +560,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Live Poker Operates Under Class III Tribal-State Gaming Compacts Supervised By Sovereign Tribal Gaming Commissions And The Oklahoma Office Of Management And Enterprise Services.',
     taxWithholdingNotes:
-      'Oklahoma Taxes Gambling Winnings Up To 4.75% Top Marginal Rate And Applies 4.75% State Withholding On Federal W-2G Tournament Payouts Over $5,000.',
+      `Oklahoma Taxes Gambling Winnings Up To 4.75% Top Marginal Rate And Applies 4.75% State Withholding On Federal W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Can You Play Live Poker At Age 18 In Oklahoma?',
@@ -585,7 +590,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Washington State Gambling Commission (WSGC) Under RCW 9.46. Commercial House-Banked Cardrooms And Tribal Casinos Operate Spread-Limit Cash Games (Typically $300-$500 Max Bet Per Street) And No-Limit Tournaments.',
     taxWithholdingNotes:
-      'Washington Levies Zero State Personal Income Tax On Poker Winnings. Federal IRS Form W-2G Still Applies To Net Tournament Payouts Exceeding $5,000.',
+      `Washington Levies Zero State Personal Income Tax On Poker Winnings. Federal IRS Form W-2G Still Applies To Net Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Why Do Washington Cash Games Use Spread-Limit Betting Caps?',
@@ -614,7 +619,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Pari-Mutuel Card Clubs At Canterbury Park And Running Aces Are Regulated By The Minnesota Racing Commission With A Statutory $100 Max Bet Spread-Limit On Cash Games And Full No-Limit Tournament Structures.',
     taxWithholdingNotes:
-      'Minnesota Taxes Gambling Winnings Between 5.35% And 9.85% And Withholds 7.25% State Tax On W-2G Tournament Payouts Over $5,000.',
+      `Minnesota Taxes Gambling Winnings Between 5.35% And 9.85% And Withholds 7.25% State Tax On W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'What Is The Legal Age To Play Poker At Canterbury Park And Running Aces?',
@@ -643,7 +648,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Under ORS 167.117 And City Of Portland Social Gaming Permits, Licensed Clubs Operate With Zero House Rake Using Flat Door Fees And Player-Dealt Or Tipped Volunteer Dealers, Alongside Regulated Tribal Casinos Like Spirit Mountain And Chinook Winds.',
     taxWithholdingNotes:
-      'Oregon Levies State Income Tax Up To 9.9% And Withholds 8.0% State Tax On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `Oregon Levies State Income Tax Up To 9.9% And Withholds 8.0% State Tax On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Why Do Portland Poker Clubs Charge Zero Pot Rake?',
@@ -672,7 +677,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Gaming Operates Under Tribal-State Compacts Between The State Of Connecticut, The Mashantucket Pequot Tribal Nation (Foxwoods), And The Mohegan Tribe (Mohegan Sun), Regulated By The Connecticut Department Of Consumer Protection.',
     taxWithholdingNotes:
-      'Connecticut Taxes Gambling Winnings Up To 6.99% And Withholds 6.99% State Tax On Qualifying W-2G Payouts Exceeding $5,000.',
+      `Connecticut Taxes Gambling Winnings Up To 6.99% And Withholds 6.99% State Tax On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Which Connecticut Poker Room Is Larger: Foxwoods Or Mohegan Sun?',
@@ -701,7 +706,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casino Poker Rooms Are Licensed And Audited By The Massachusetts Gaming Commission (MGC) Under The Expanded Gaming Act Of 2011.',
     taxWithholdingNotes:
-      'Massachusetts Levies A 5.0% Flat State Income Tax On Gambling Winnings And Automatically Withholds 5.0% On W-2G Tournament Payouts Exceeding $5,000.',
+      `Massachusetts Levies A 5.0% Flat State Income Tax On Gambling Winnings And Automatically Withholds 5.0% On W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Where Can You Play Legal Live Poker Near Boston?',
@@ -709,7 +714,7 @@ export const US_POKER_STATES = [
       },
       {
         q: 'Does Massachusetts Withhold State Tax On Poker Tournament Wins?',
-        a: 'Yes. Massachusetts Casinos Withhold 5.0% State Income Tax On Net Poker Tournament Winnings Exceeding $5,000 That Trigger An IRS Form W-2G.',
+        a: 'Yes. Massachusetts Casinos Withhold 5.0% State Income Tax On Net Poker Tournament Winnings That Trigger An IRS Form W-2G.',
       },
     ],
   },
@@ -730,7 +735,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Riverboat And Land-Based Casino Poker Rooms Are Regulated By The Indiana Gaming Commission (IGC), With Charity Gaming Supervised By The Indiana Gaming Commission Charity Division.',
     taxWithholdingNotes:
-      'Indiana Applies A Low 3.0% Flat State Income Tax Rate (With State Withholding On W-2G Tournament Payouts Over $5,000), Plus Local County Income Taxes For Indiana Residents.',
+      `Indiana Applies A Low 3.0% Flat State Income Tax Rate (With State Withholding On W-2G Tournament Payouts ${W2G_ABOVE}), Plus Local County Income Taxes For Indiana Residents.`,
     faqs: [
       {
         q: 'Which Indiana Poker Room Is Best For Chicago Players?',
@@ -759,7 +764,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Licensed Excursion Gambling Boats And Land-Adjacent Casino Floors Are Regulated By The Missouri Gaming Commission (MGC) With No Loss Limits Since 2008.',
     taxWithholdingNotes:
-      'Missouri Levies State Income Tax Up To 4.7% And Withholds 4.0% State Tax On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `Missouri Levies State Income Tax Up To 4.7% And Withholds 4.0% State Tax On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Where Are The Biggest Live Poker Rooms In Missouri?',
@@ -788,7 +793,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casinos Are Regulated By The Iowa Racing And Gaming Commission (IRGC), Alongside Tribal Poker Rooms Including Meskwaki Bingo Casino Hotel.',
     taxWithholdingNotes:
-      'Iowa Applies A 3.8% Flat State Income Tax Rate And Withholds 5.0% State Tax On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `Iowa Applies A 3.8% Flat State Income Tax Rate And Withholds 5.0% State Tax On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Which Iowa Poker Room Hosts Major National Tournament Series?',
@@ -817,7 +822,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Live Poker Operates Under Class III Tribal-State Gaming Compacts Between Wisconsin\'s Eleven Federally Recognized Tribes And The State Of Wisconsin Department Of Administration Division Of Gaming.',
     taxWithholdingNotes:
-      'Wisconsin Taxes Gambling Winnings Between 3.5% And 7.65% And Applies State Withholding On Qualifying W-2G Payouts Over $5,000.',
+      `Wisconsin Taxes Gambling Winnings Between 3.5% And 7.65% And Applies State Withholding On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Is The Potawatomi Poker Room In Milwaukee Open?',
@@ -875,7 +880,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Both Brick-And-Mortar Casino Cardrooms And Regulated Online Poker Operators Are Licensed By The West Virginia Lottery Commission Under The West Virginia Lottery Interactive Wagering Act.',
     taxWithholdingNotes:
-      'West Virginia Taxes Gambling Winnings Up To 4.82% Top Marginal Rate And Withholds 6.5% State Tax On Qualifying W-2G Payouts Over $5,000.',
+      `West Virginia Taxes Gambling Winnings Up To 4.82% Top Marginal Rate And Withholds 6.5% State Tax On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Is Real-Money Online Poker Legal In West Virginia?',
@@ -934,7 +939,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Charitable Gaming Poker Rooms Are Licensed By The New Hampshire Lottery Commission Under RSA 287-D, Directing A Portion Of Gaming Revenue To Registered New Hampshire Nonprofits.',
     taxWithholdingNotes:
-      'New Hampshire Levies Zero State Individual Income Tax On Poker Winnings. Federal IRS Form W-2G Applies To Net Tournament Payouts Over $5,000.',
+      `New Hampshire Levies Zero State Individual Income Tax On Poker Winnings. Federal IRS Form W-2G Applies To Net Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Can You Play Live Poker At Age 18 In New Hampshire?',
@@ -963,7 +968,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Rhode Island Lottery Division Of The Department Of Revenue Under State Casino And Interactive Gaming Statutes.',
     taxWithholdingNotes:
-      'Rhode Island Taxes Gambling Winnings Between 3.75% And 5.99% And Applies State Withholding On Qualifying W-2G Payouts Over $5,000.',
+      `Rhode Island Taxes Gambling Winnings Between 3.75% And 5.99% And Applies State Withholding On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'What Is The Minimum Age To Play Poker In Rhode Island?',
@@ -992,7 +997,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casinos Are Licensed By The Virginia Lottery Board, While Charitable Texas Hold\'em Tournaments Are Supervised By The Virginia Department Of Agriculture And Consumer Services (VDACS).',
     taxWithholdingNotes:
-      'Virginia Taxes Gambling Winnings Up To 5.75% Top Rate And Withholds 4.0% State Tax On Qualifying W-2G Payouts Over $5,000.',
+      `Virginia Taxes Gambling Winnings Up To 5.75% Top Rate And Withholds 4.0% State Tax On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Which Commercial Casinos In Virginia Have Live Poker Rooms?',
@@ -1021,7 +1026,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Tribal Casino Poker Rooms Operate Under Class III Gaming Compacts Monitored By The New Mexico Gaming Control Board And Sovereign Pueblo/Tribal Gaming Commissions.',
     taxWithholdingNotes:
-      'New Mexico Levies Progressive State Income Tax Up To 5.9% And Withholds 6.0% State Tax On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `New Mexico Levies Progressive State Income Tax Up To 5.9% And Withholds 6.0% State Tax On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'What Is The Biggest Live Poker Room In New Mexico?',
@@ -1050,7 +1055,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Deadwood Commercial Casinos Are Regulated By The South Dakota Commission On Gaming With Up To $1,000 Max Bet Limits Per Street And Full Multi-Table Tournament Series Including MSPT Deadwood.',
     taxWithholdingNotes:
-      'South Dakota Levies Zero State Personal Income Tax On Poker Winnings. Federal IRS Form W-2G Still Applies To Net Tournament Payouts Over $5,000.',
+      `South Dakota Levies Zero State Personal Income Tax On Poker Winnings. Federal IRS Form W-2G Still Applies To Net Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Does South Dakota Charge State Income Tax On Poker Winnings?',
@@ -1108,7 +1113,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'State-Owned Commercial Casinos Are Supervised By The Kansas Racing And Gaming Commission (KRGC) And Kansas Lottery, Alongside Compacted Tribal Casinos.',
     taxWithholdingNotes:
-      'Kansas Levies State Income Tax Up To 5.58% And Withholds 5.0% State Tax On Qualifying W-2G Payouts Exceeding $5,000.',
+      `Kansas Levies State Income Tax Up To 5.58% And Withholds 5.0% State Tax On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Where Can You Play Live Poker In Kansas?',
@@ -1116,7 +1121,7 @@ export const US_POKER_STATES = [
       },
       {
         q: 'Does Kansas Withhold State Tax On Poker Tournament Wins?',
-        a: 'Yes. Kansas Casinos Withhold 5.0% State Income Tax On Net Tournament Payouts Exceeding $5,000 Reported On Form W-2G.',
+        a: 'Yes. Kansas Casinos Withhold 5.0% State Income Tax On Net Tournament Payouts Reported On Form W-2G.',
       },
     ],
   },
@@ -1137,7 +1142,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Commercial Casinos Are Licensed And Audited By The Arkansas Racing Commission Under Constitutional Amendment 100.',
     taxWithholdingNotes:
-      'Arkansas Taxes Gambling Winnings Up To 3.9% Top Rate And Applies State Withholding On Qualifying W-2G Tournament Payouts Over $5,000.',
+      `Arkansas Taxes Gambling Winnings Up To 3.9% Top Rate And Applies State Withholding On Qualifying W-2G Tournament Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Which Arkansas Casinos Offer Live Poker Rooms?',
@@ -1369,7 +1374,7 @@ export const US_POKER_STATES = [
     regulatoryOverview:
       'Regulated By The Maine Gambling Control Unit (MGCU) Within The Department Of Public Safety.',
     taxWithholdingNotes:
-      'Maine Taxes Gambling Winnings Between 5.8% And 7.15% And Withholds 5.0% State Tax On Qualifying W-2G Payouts Over $5,000.',
+      `Maine Taxes Gambling Winnings Between 5.8% And 7.15% And Withholds 5.0% State Tax On Qualifying W-2G Payouts ${W2G_ABOVE}.`,
     faqs: [
       {
         q: 'Are Poker Tournaments Legal In Maine?',

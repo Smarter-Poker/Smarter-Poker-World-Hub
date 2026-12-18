@@ -100,5 +100,84 @@ test('a net EV prints its true sign', () => {
   assert.equal(formatSignedBb(-0.001), '0.00 BB');
   const widget = read('src/components/training/academy/AcademyInlineWidgets.jsx');
   assert.doesNotMatch(widget, /\+\{insights\.netEv100BB\}/);
-  assert.match(widget, /formatSignedBb\(insights\.netEv100BB\)/);
+  assert.match(widget, /formatSigned\(insights\.netEv100BB\)\} BB/);
+});
+
+test('MCP board texture guide returns every guideline field, never a silently dropped blank', async () => {
+  // 2026-12-17: the guide dataset renamed its fields and the tool kept reading the
+  // old names; JSON dropped the undefined values and the tool returned no c-bet
+  // data at all while its test still passed. Every field must be present and filled.
+  const fields = [
+    'cbet_guideline_label', 'cbet_guideline', 'cbet_frequency', 'cbet_size',
+    'cbet_guideline_check_percent', 'cbet_guideline_small_bet_percent',
+    'cbet_guideline_big_bet_percent', 'cbet_guideline_total_bet_percent', 'defender_check_raise',
+  ];
+  const { BOARD_TEXTURES } = await import('../src/content/learn/boardTextures.js');
+  assert.ok(BOARD_TEXTURES.length >= 12);
+  for (const t of BOARD_TEXTURES) {
+    const r = JSON.parse((await executeMcpTool('get_flop_board_texture_guide', { slug: t.slug })).content[0].text);
+    for (const f of fields) {
+      assert.ok(r[f] !== undefined && r[f] !== null && r[f] !== '', `${t.slug}: ${f} missing`);
+    }
+    assert.match(r.cbet_guideline_label, /Not Solver Output/);
+  }
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  assert.doesNotMatch(src, /t\.(gtoCbetFreq|optimalCbetSize|checkRaiseFreq)\b/);
+});
+
+test('MCP tax description is built from the tax module, not typed', () => {
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  const i = src.indexOf("name: 'calculate_poker_taxes_w2g'");
+  assert.ok(i > 0);
+  const block = src.slice(i, i + 1500);
+  assert.match(block, /\$\{POKER_TAX_LOSS_RULE_SHORT\}/);
+  assert.match(block, /\$\{POKER_TAX_W2G_CONFIRM_LINE\}/);
+  assert.doesNotMatch(block, /5,000 dollars is a working figure/);
+});
+
+test('MCP matchup lookup: fallback prose is computed and every link resolves', async () => {
+  // The fallback table carried typed flop shifts and stack-off notes; an audit
+  // found most wrong and 55 vs JTs with the favourite backwards. They are now
+  // taken from the tools registry's enumerated notes, and links go to the page
+  // that actually carries the matchup instead of a 404 under /learn/matchups.
+  const { CANONICAL_HAND_MATCHUPS_FALLBACK, matchupPagePath } = await import('../src/lib/mcp/mcpServer.mjs');
+  const { getHandMatchupBySlug } = await import('../src/content/learn/matchups.js');
+  const { getToolHandMatchup } = await import('../src/content/tools/handMatchups.js');
+  assert.ok(CANONICAL_HAND_MATCHUPS_FALLBACK.length >= 20);
+  const src = read('src/lib/mcp/mcpServer.mjs');
+  const table = src.slice(src.indexOf('export const CANONICAL_HAND_MATCHUPS_FALLBACK'), src.indexOf(']));', src.indexOf('export const CANONICAL_HAND_MATCHUPS_FALLBACK')));
+  assert.doesNotMatch(table, /flopShifts:|stackOffNotes:|\d+(\.\d+)?%/);
+  for (const m of CANONICAL_HAND_MATCHUPS_FALLBACK) {
+    const p = matchupPagePath(m.slug);
+    const slug = p.split('/').pop();
+    const ok = (p.startsWith('/learn/matchups/') && getHandMatchupBySlug(slug))
+      || (p.startsWith('/tools/odds/') && getToolHandMatchup(slug))
+      || p === '/tools/poker-odds-calculator';
+    assert.ok(ok, `${m.slug} links to ${p}, which does not exist`);
+    const r = JSON.parse((await executeMcpTool('lookup_hand_matchup', { slug: m.slug })).content[0].text);
+    assert.equal(r.citation_url, `https://smarter.poker${matchupPagePath(r.slug)}`);
+  }
+  const fives = JSON.parse((await executeMcpTool('lookup_hand_matchup', { slug: '55-vs-jts' })).content[0].text);
+  assert.ok(fives.handB_equity_percent > fives.handA_equity_percent, 'JTs is the favourite over 55');
+  assert.doesNotMatch(fives.category, /50\/50/);
+});
+
+test('/api/ai/odds enumerates exactly where it can and states its method', async () => {
+  // The public odds route sampled every preflop spot with 5,000 unseeded deals
+  // (about 0.7 points of noise) although an exact answer takes about 100 ms.
+  const { default: handler } = await import('../pages/api/ai/odds.js');
+  const call = async (query) => {
+    let body = null;
+    let status = 0;
+    const res = { setHeader() {}, status(c) { status = c; return this; }, json(b) { body = b; return this; }, end() { return this; } };
+    await handler({ method: 'GET', query, headers: {} }, res);
+    return { status, body };
+  };
+  const hu = await call({ hands: 'AhKd;2c2s' });
+  assert.equal(hu.status, 200);
+  assert.equal(hu.body.method, 'exact');
+  assert.deepEqual(hu.body.seats.map((s) => s.equity_percent), [46.96, 53.04]);
+  const plo = await call({ hands: 'AhAdKhQs;JcTc9d8d', game: 'plo4', iterations: '500' });
+  assert.equal(plo.body.method, 'sampled');
+  assert.match(plo.body.method_note, /^Random sample of 500 deals/);
 });

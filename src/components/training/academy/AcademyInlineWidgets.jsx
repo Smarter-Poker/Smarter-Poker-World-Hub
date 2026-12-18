@@ -60,7 +60,7 @@ import {
   ruleOfTwo,
   stackToPot,
 } from '../../../lib/learn/pokerMath';
-import { computeMatchupMathInsights, formatSignedBb } from '../../../lib/seo/matchupMathInsights.mjs';
+import { computeMatchupMathInsights, formatSigned } from '../../../lib/seo/matchupMathInsights.mjs';
 import { countLabel } from '../../../lib/format/countLabel.mjs';
 import { resolveAcademyDeckStyle, useAcademyPrefs } from '../../../lib/academy/academyPrefs';
 import { useClubArenaTableTheme } from '../../../lib/academy/useClubArenaTableTheme';
@@ -764,7 +764,7 @@ export function InlineMatchupVisualizer({ lang = 'en' } = {}) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8' }}>100BB Net EV Edge</div>
-              <strong style={{ fontSize: 14, color: insights.netEv100BB < 0 ? '#F87171' : '#4ADE80' }}>{formatSignedBb(insights.netEv100BB)}</strong>
+              <strong style={{ fontSize: 14, color: insights.netEv100BB < 0 ? '#F87171' : '#4ADE80' }}>{formatSigned(insights.netEv100BB)} BB</strong>
             </div>
             <div style={{ padding: 10, borderRadius: 6, background: '#040D18', border: '1px solid rgba(148,163,184,0.16)' }}>
               <div style={{ fontSize: 12, color: '#94A3B8' }}>Underdog Crack Rate</div>

@@ -152,14 +152,20 @@ export function computeMatchupMathInsights(matchup) {
 }
 
 /**
- * A net EV in big blinds with its true sign: "+1.25 BB", "-0.40 BB", "0.00 BB".
- * Callers print this instead of a typed "+" in front of a number that can be
- * negative (the Academy matchup widget did, and showed "+-0.4 BB").
+ * A number with its true sign: "+1.25", "-0.40", "0.00". Callers print this
+ * instead of a typed "+" in front of a value that can be negative (the Academy
+ * matchup widget did, and showed "+-0.4 BB").
  */
-export function formatSignedBb(value, digits = 2) {
+export function formatSigned(value, digits = 2) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 'Not Available';
   const fixed = Math.abs(n).toFixed(digits);
-  if (Number(fixed) === 0) return `${(0).toFixed(digits)} BB`;
-  return `${n > 0 ? '+' : '-'}${fixed} BB`;
+  if (Number(fixed) === 0) return (0).toFixed(digits);
+  return `${n > 0 ? '+' : '-'}${fixed}`;
+}
+
+/** The same, with the big blind unit: "+1.25 BB". */
+export function formatSignedBb(value, digits = 2) {
+  const s = formatSigned(value, digits);
+  return s === 'Not Available' ? s : `${s} BB`;
 }

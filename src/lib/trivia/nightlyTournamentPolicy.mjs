@@ -127,9 +127,9 @@ export function buildNightlyRpc(action, input = {}, userId = null) {
         case 'field': {
             const limit = intIn(input.limit, 1, 200, 50);
             const q = typeof input.q === 'string' ? input.q.trim().slice(0, 60) : null;
-            const kind = ['human', 'horse'].includes(input.kind) ? input.kind : null;
             if (limit === undefined) return { ok: false, error: 'invalid_request' };
-            return { ok: true, rpc: 'trivia_tournament_field_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_search: q || null, p_kind: kind } };
+            // No kind filter (ledger 190): a field filtered to horses would name them.
+            return { ok: true, rpc: 'trivia_tournament_field_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_search: q || null, p_kind: null } };
         }
         case 'bracket': {
             const round = intIn(input.round, 1, 9, 1);
@@ -146,9 +146,8 @@ export function buildNightlyRpc(action, input = {}, userId = null) {
             return { ok: true, rpc: 'trivia_tournament_my_run_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
         case 'results': {
             const limit = intIn(input.limit, 1, 200, 50);
-            const kind = ['human', 'horse'].includes(input.kind) ? input.kind : null;
             if (limit === undefined) return { ok: false, error: 'invalid_request' };
-            return { ok: true, rpc: 'trivia_tournament_results_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_kind: kind } };
+            return { ok: true, rpc: 'trivia_tournament_results_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_kind: null } };
         }
         case 'receipt':
             return { ok: true, rpc: 'trivia_tournament_receipt_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
@@ -218,7 +217,7 @@ function list(value, projector) {
 
 function projectFormat(value) {
     return pick(value, ['questionsPerRound', 'shotClockSeconds', 'roundWindowSeconds',
-        'transitionSeconds', 'tieBreak', 'horsesDisclosed']);
+        'transitionSeconds', 'tieBreak']);
 }
 
 function projectViewer(value) {
@@ -230,8 +229,16 @@ function projectTournament(value) {
     const out = pick(value, ['tournamentId', 'name', 'scheduleKind', 'officialTimezone', 'localDate',
         'localStartTime', 'startsAt', 'plannedEndAt', 'registrationOpensAt', 'registrationClosesAt',
         'state', 'rulesVersionId', 'rulesProvisional', 'currency', 'entryFee', 'rakePerEntry',
-        'bracketCapacity', 'horseTarget', 'horsesEntered', 'humansEntered', 'humanSeatsRemaining',
-        'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool', 'prizePoolBasis', 'terminalReason']);
+        'bracketCapacity', 'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool',
+        'prizePoolBasis', 'terminalReason']);
+    // One count for everyone entered and the seats a player can still take
+    // (ledger 190). The database's per-kind counts and horse target stay here.
+    const humans = value?.humansEntered;
+    const horses = value?.horsesEntered;
+    if (Number.isSafeInteger(humans) && humans >= 0 && Number.isSafeInteger(horses) && horses >= 0) {
+        out.playersEntered = humans + horses;
+    }
+    if (own(value, 'humanSeatsRemaining')) out.seatsRemaining = value.humanSeatsRemaining;
     // Stored names created before 2026-12-03 carry no zone; every client sees CT.
     if (own(out, 'name')) out.name = nightlyDisplayName(out.name);
     if (own(value, 'format')) out.format = projectFormat(value.format);
@@ -240,7 +247,7 @@ function projectTournament(value) {
 }
 
 function projectSeat(value) {
-    return pick(value, ['seatNo', 'entrantId', 'displayName', 'participantKind', 'seed', 'state',
+    return pick(value, ['seatNo', 'entrantId', 'displayName', 'seed', 'state',
         'answered', 'correct', 'answerTimeMs']);
 }
 
@@ -252,7 +259,7 @@ function projectMatchup(value) {
 }
 
 function projectEntrant(value) {
-    return pick(value, ['entrantId', 'displayName', 'participantKind', 'seed', 'status',
+    return pick(value, ['entrantId', 'displayName', 'seed', 'status',
         'entryState', 'eliminatedRound', 'finalRank', 'rank', 'placementTier', 'payout']);
 }
 
@@ -331,15 +338,14 @@ export function projectNightlyDto(action, value) {
             const out = pick(d, ['success', 'serverTime', 'currentRound']);
             if (own(d, 'tournament')) out.tournament = projectTournament(d.tournament);
             if (own(d, 'field')) out.field = pick(d.field,
-                ['entrants', 'humans', 'horses', 'bracketSize', 'rounds', 'byes', 'grossEntryTotal',
+                ['entrants', 'bracketSize', 'rounds', 'byes', 'grossEntryTotal',
                     'seedCommitment', 'seedReveal']);
             if (own(d, 'rounds')) out.rounds = list(d.rounds, (item) => pick(item,
                 ['roundNumber', 'status', 'opensAt', 'deadlineAt', 'closedAt', 'matchups', 'resolved']));
             if (own(d, 'result')) {
-                out.result = pick(d.result, ['grossPool', 'rake', 'prizePool', 'humanPrizeTotal',
-                    'horsePrizeTotal', 'settledAt']);
+                out.result = pick(d.result, ['grossPool', 'rake', 'prizePool', 'settledAt']);
                 if (own(d.result, 'champion')) out.result.champion = d.result.champion == null
-                    ? null : pick(d.result.champion, ['displayName', 'participantKind', 'rank', 'score', 'payout']);
+                    ? null : pick(d.result.champion, ['displayName', 'rank', 'score', 'payout']);
             }
             return out;
         }
@@ -372,7 +378,7 @@ export function projectNightlyDto(action, value) {
         case 'results': {
             const out = pick(d, ['success', 'settled', 'total', 'offset', 'limit']);
             out.items = list(d.items, (item) => pick(item, ['rank', 'placementTier', 'displayName',
-                'participantKind', 'score', 'payout', 'eliminatedRound', 'matchesWon']));
+                'score', 'payout', 'eliminatedRound', 'matchesWon']));
             return out;
         }
         case 'receipt': {

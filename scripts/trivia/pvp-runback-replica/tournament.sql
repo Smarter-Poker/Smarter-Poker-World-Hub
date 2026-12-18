@@ -20,13 +20,22 @@ BEGIN
         WHERE a.session_id=hs AND a.outcome IS NOT NULL),'answers and opens carry the planned instants');
     PERFORM assert_ok((SELECT count(*)=6 FROM trivia_session_answers WHERE session_id=hs AND outcome='correct'),'planned correct answers count');
 
-    -- 2. Nobody drove the horse at all and the round is over: resolving the
-    --    matchup writes the whole plan first, then decides on the answers.
+    -- 2. Nobody drove the horse at all and the round is over. Resolution never
+    --    drives (ledger 189): it declines while planned answers are unwritten,
+    --    the scheduler's budgeted drive writes them at their planned instants,
+    --    and only then is the matchup decided on the answers.
     opens := clock_timestamp() - interval '6 minutes';
     mid := tour_match(opens, opens + interval '300 seconds');
     hs := tour_seat(mid,1::smallint,key_for(72),'horse',opens,opens + interval '300 seconds');
     ps := tour_seat(mid,2::smallint,key_for(71),'human',opens,opens + interval '300 seconds');
-    PERFORM assert_ok(trivia_tournament_resolve_matchup(mid,NULL),'resolves after the deadline');
+    PERFORM assert_ok(NOT trivia_tournament_resolve_matchup(mid,NULL),'resolution waits for the plan');
+    PERFORM assert_ok((SELECT count(*)=0 FROM trivia_session_answers WHERE session_id=hs AND outcome IS NOT NULL),
+        'resolution itself writes nothing');
+    PERFORM assert_ok((SELECT status='playing' FROM trivia_tournament_seats WHERE matchup_id=mid AND seat_no=1),
+        'no planned answer is discarded by closing the seat');
+    PERFORM trivia_tournament_drive_horse_seat(mid,1::smallint,25);
+    PERFORM trivia_tournament_drive_horse_seat(mid,1::smallint,25);
+    PERFORM assert_ok(trivia_tournament_resolve_matchup(mid,NULL),'resolves once the budgeted drive has written the plan');
     SELECT * INTO s FROM trivia_tournament_seats WHERE matchup_id=mid AND seat_no=1;
     PERFORM assert_ok(s.status='finished' AND s.answered_count=20 AND s.correct_count=10,
         format('the whole plan counts: %s answered, %s correct', s.answered_count, s.correct_count));

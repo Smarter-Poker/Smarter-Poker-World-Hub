@@ -75,7 +75,6 @@ test('extractSpectatorFollowTargets deduplicates players across rounds and prese
     assert.deepEqual(byId.get('ent-alice'), {
         id: 'ent-alice',
         name: 'AlicePro',
-        isHorse: false,
         roundLabel: 'Championship Final',
         status: 'live',
         matchupSlot: 0,
@@ -83,7 +82,6 @@ test('extractSpectatorFollowTargets deduplicates players across rounds and prese
     assert.deepEqual(byId.get('ent-horse'), {
         id: 'ent-horse',
         name: 'RiverKing',
-        isHorse: true,
         roundLabel: 'Championship Final',
         status: 'live',
         matchupSlot: 0,
@@ -101,7 +99,8 @@ test('resolveFollowedPlayerStatus resolves live, advanced, champion, eliminated,
     const liveStatus = resolveFollowedPlayerStatus(SAMPLE_SPECTATOR, 'ent-alice');
     assert.equal(liveStatus.key, 'ent-alice');
     assert.equal(liveStatus.name, 'AlicePro');
-    assert.equal(liveStatus.isHorse, false);
+    // Ledger 190: a followed player carries no horse flag, whoever it is.
+    assert.equal('isHorse' in liveStatus, false);
     assert.equal(liveStatus.roundLabel, 'Championship Final');
     assert.equal(liveStatus.status, 'live');
     assert.equal(liveStatus.opponentName, 'RiverKing');

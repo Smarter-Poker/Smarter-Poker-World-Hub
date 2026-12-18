@@ -54,10 +54,11 @@ test('payload projection drops identifiers, answers, amounts and arbitrary strin
             source: 'pvp',
             action: 'open_play',
             state: 'playing',
-            opponent_kind: 'smarter_horse',
         },
     });
     assert.doesNotMatch(JSON.stringify(payload), /secret|answer|correctIndex|stake|stateFromServer/i);
+    // Ledger 190: an opponent kind is never reported from the browser.
+    assert.doesNotMatch(JSON.stringify(payload), /opponent_kind|horse/i);
 });
 
 test('one tracker emits each journey stage once and isolates sync and async capture failures', async () => {
