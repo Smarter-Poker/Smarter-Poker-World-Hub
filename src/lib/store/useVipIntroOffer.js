@@ -4,6 +4,7 @@ import { getVerifiedCheckoutAuthorization } from './checkoutAuthorization';
 import { parseVipIntroCatalogOffer, parseVipIntroOfferStatus, vipIntroPromptCopy, vipIntroPromptState } from './vipIntroPrompt.mjs';
 import { parsePhoneWelcomeOffer } from './phoneWelcomeOfferTerms.mjs';
 import { parseVipMenuOffer } from './vipMenuOffer.mjs';
+import { listenBroadcast } from '../broadcastSync';
 
 /* Several prompts on one page ask the same question. They share one request
    per account for a short time; an explicit refresh() always asks again. */
@@ -173,5 +174,18 @@ export function useVipMenuOffer(accountId, { open = true, liveVip = null } = {})
     lastVip.current = liveVip;
     if (accountId) refresh();
   }, [accountId, liveVip, refresh]);
+  /* A free-month member who pays the $1 was VIP before and after, so the
+     live flag does not move. The verified payment announces itself instead
+     (vip-status-changed in this tab, smarter_poker_vip_sync in every tab). */
+  useEffect(() => {
+    if (!accountId || typeof window === 'undefined') return undefined;
+    const reread = () => refresh();
+    window.addEventListener('vip-status-changed', reread);
+    const stopListening = listenBroadcast('smarter_poker_vip_sync', reread);
+    return () => {
+      window.removeEventListener('vip-status-changed', reread);
+      stopListening?.();
+    };
+  }, [accountId, refresh]);
   return offer;
 }
