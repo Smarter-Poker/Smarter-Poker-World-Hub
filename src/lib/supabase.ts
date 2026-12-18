@@ -86,18 +86,40 @@ function getSupabase() {
             autoRefreshToken: true,
             persistSession: true,
             detectSessionInUrl: true,
-            storageKey: AUTH_STORAGE_KEY,
+            storageKey: 'smarter-poker-auth',
          },
       });
       // Eliminate cross-tab / HubFrame navigator.locks ('lock:smarter-poker-auth')
       // contention on every REST, RPC, Storage, Functions, and Realtime read when
       // a valid token (>= 60s before expiry) is already present in localStorage,
-      // while preserving supabase.auth.* as the single rotating-token refresher
-      // and immediately clearing Realtime auth on SIGNED_OUT.
+      // while preserving supabase.auth.* as the single rotating-token refresher.
       attachLockFreeAccessToken(_supabase, {
          storageKey: AUTH_STORAGE_KEY,
          marginMs: REQUEST_TOKEN_MARGIN_MS,
       });
+      // Keep the Realtime WebSocket authenticated on initial session and every
+      // token refresh, and explicitly clear Realtime auth on SIGNED_OUT so
+      // a signed-out socket never retains the prior user's JWT.
+      if (typeof window !== 'undefined' && typeof _supabase.auth?.onAuthStateChange === 'function') {
+         try {
+            _supabase.auth.onAuthStateChange((event: string, session: { access_token?: string } | null) => {
+               if (event === 'SIGNED_OUT' || !session?.access_token) {
+                  if (typeof _supabase.realtime?.setAuth === 'function') {
+                     void Promise.resolve(_supabase.realtime.setAuth(null)).catch(() => {});
+                  }
+                  if (event === 'SIGNED_OUT' && typeof _supabase.removeAllChannels === 'function') {
+                     void Promise.resolve(_supabase.removeAllChannels()).catch(() => {});
+                  }
+                  return;
+               }
+               if (typeof _supabase.realtime?.setAuth === 'function') {
+                  void Promise.resolve(_supabase.realtime.setAuth(session.access_token)).catch(() => {});
+               }
+            });
+         } catch (_) {
+            /* ignore in restricted browser environments */
+         }
+      }
    }
    return _supabase;
 }

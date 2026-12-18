@@ -1210,16 +1210,16 @@ export function MessageBubble({
                         const meta = message.media_metadata || message.metadata;
                         if (message.message_type === 'invoice' && meta?.kind === 'accounting_invoice' &&
                             (meta?.accounting_verified === true || isUnverifiedCorrectionPlaceholder(meta))) {
-                            return <AccountingInvoiceCard key="accounting-invoice" renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
-                                renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} />;
+                            return <AccountingInvoiceCard renderPaymentStatus={(id, fallback, view) => <InvoicePaymentStatus invoiceId={id} fallback={fallback} theme={C} {...view} />} meta={meta} content={content} theme={C} currentUserId={currentUserId}
+                                renderRequestedPayout={(cashoutId) => <CashoutRequestActions cashoutId={cashoutId} currentUserId={currentUserId} theme={C} />} key="accounting-invoice" />;
                         }
                         // 48 hour nudge and 5 day flag for unpaid invoices.
                         const reminderMeta = invoiceReminderMessageMeta(message);
-                        if (reminderMeta) return <InvoiceReminderCard key="invoice-reminder" meta={reminderMeta} theme={C} />;
+                        if (reminderMeta) return <InvoiceReminderCard meta={reminderMeta} theme={C} key="invoice-reminder" />;
                         // Weekly agent statement, sent with the Monday invoice. The
                         // card reads the live statement through the authorized reader.
                         if (meta?.kind === 'agent_weekly_statement') {
-                            return <AgentStatementCard key="agent-statement" meta={meta} content={content} theme={C} />;
+                            return <AgentStatementCard meta={meta} content={content} theme={C} key="agent-statement" />;
                         }
                         // Auto-sent cashout request from the player to their agent.
                         // The card reads the live request; Accept / Cancel are
@@ -1235,7 +1235,7 @@ export function MessageBubble({
                             </div>;
                         }
                         if (message.message_type === 'invoice' && meta?.accounting_verified && meta?.kind === 'union_invoice') {
-                            return <ClubStatementCard key="club-statement" meta={meta} isOwn={isOwn} theme={C} />;
+                            return <ClubStatementCard meta={meta} isOwn={isOwn} theme={C} key="club-statement" />;
                         }
 
                         // 2026-08-15 audit: render live co-host invites as a

@@ -1679,6 +1679,8 @@ import './vip-is-only-ever-bought.law.test.mjs';
 import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
 // 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
 import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
+// 2026-12-18: World Hub lock-free auth token fast-path, wakeup retry, recoverable Realtime, map/messenger crash guards, and warm-cache webpack memory collection.
+import './world-hub-perf-and-crash-hardening.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
