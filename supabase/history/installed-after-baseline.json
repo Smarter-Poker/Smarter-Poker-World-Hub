@@ -2005,6 +2005,18 @@
       "sha256": "5f5d00de9dc44e55bc201dd2f7b7d9e6cfbffc5bc102fe6733e918780cfe44e0",
       "installedVersion": "20261218182257",
       "installedName": "trivia_health_reads_the_eligible_pool_once"
+    },
+    {
+      "path": "supabase/migrations/20261218045322_vip_is_only_ever_bought_signup_and_heal_grant_no_vip_vip_pro.sql",
+      "sha256": "3e78764be3806a08af794e705506a1ab7d9435709d2c9e0096c306c3e04859ef",
+      "installedVersion": "20261218231203",
+      "installedName": "vip_is_only_ever_bought_signup_and_heal_grant_no_vip_vip_pro"
+    },
+    {
+      "path": "supabase/migrations/20261218141800_promo_codes_never_an_active_vip_reward.sql",
+      "sha256": "fa569e33b01ac30bf65ab7a027a92e00b321b8ee2a24c8df8c95b168487f631e",
+      "installedVersion": "20261218231229",
+      "installedName": "promo_codes_never_an_active_vip_reward"
     }
   ]
 }
