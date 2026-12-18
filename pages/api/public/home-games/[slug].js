@@ -18,6 +18,8 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { addPublicHomeGameSeatCounts, publicHomeGamesUnavailable } from '../../../../src/lib/home-games/publicScheduleServer.mjs';
 import { jitterCoord } from '../../../../src/lib/home-games/geoPrivacy.js';
 
+const LISTING_CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|headless/i;
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -93,6 +95,15 @@ export default async function handler(req, res) {
     // game pages unreachable.
     if (!group || !group.is_active) {
       return res.status(404).json({ success: false, error: 'Home game not available' });
+    }
+
+    // Player Journey (2026-12-17): one count per group per local day in
+    // hg_listing_views. Nothing about the viewer is stored or sent. Obvious
+    // crawlers are skipped; a counting failure never affects the page.
+    if (!LISTING_CRAWLER.test(String(req.headers?.['user-agent'] || ''))) {
+      // try/catch as well as the await: a client that cannot count at all (no
+      // rpc, a thrown call) must not turn the page into an outage either.
+      try { await supabase.rpc('hg_count_listing_view', { p_group: group.id }); } catch { /* the count is best effort */ }
     }
 
     // 3b. Private / unlisted pages get a REDUCED payload.

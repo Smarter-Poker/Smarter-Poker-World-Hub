@@ -9,7 +9,10 @@ import styles from './HomeCommunity.module.css';
 
 const PrivateAlbum=dynamic(()=>import('./PrivateAlbum'),{ssr:false});
 const GameDesk=dynamic(()=>import('./GameDesk'),{ssr:false});
-const titles = {schedule:'Upcoming Games',live:'Live Now',planner:'Game Chat',post:'Community',photos:'Photos',people:'Members',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
+const Leaderboard=dynamic(()=>import('./CommunityBoards').then(m=>m.Leaderboard),{ssr:false});
+const SeasonCalendar=dynamic(()=>import('./CommunityBoards').then(m=>m.SeasonCalendar),{ssr:false});
+const RecapCards=dynamic(()=>import('./CommunityBoards').then(m=>m.RecapCards),{ssr:false});
+const titles = {schedule:'Upcoming Games',season:'Season Calendar',live:'Live Now',planner:'Game Chat',post:'Community',photos:'Photos',people:'Members',leaders:'Leaderboards',poll:'Polls',history:'Results And Recaps',tools:'Game Night Tools',about:'About'};
 const confirmations = {
   transfer:'Transfer Ownership? You Will Remain An Admin. This Changes Who Controls This Game.',
   promote_admin:'Make This Player A Co-Host? They Will Have Admin Access To Games, Players And Messages.',
@@ -186,7 +189,10 @@ function Community({groupId,userId,manage}) {
         </article>)}
         {data.owner && <a href="/auth/forgot-password">Recover Account Access</a>}
       </>}
+      {tab==='leaders' && <Leaderboard groupId={groupId}/>}
+      {tab==='season' && <SeasonCalendar groupId={groupId} upcoming={data.upcoming}/>}
       {tab==='history' && <>
+        <RecapCards groupId={groupId}/>
         {!data.history.length && <p>Recaps Appear After A Game Ends.</p>}
         {data.history.map((g,i)=><article key={i}><h3>{g.title || 'Poker Night'} · {g.scheduled_date}</h3>
           <p>{g.game_type?.toUpperCase()} {g.stakes} · {g.checked_in} Checked In · {g.tables} Tables Started</p></article>)}

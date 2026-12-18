@@ -17,7 +17,12 @@ import { safeCopyToClipboard } from '../../../../src/lib/clipboard';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
 import useAccessibleDialog from '../../../../src/hooks/useAccessibleDialog';
 import { homeGameJoinOutcome, createHomeGameJoinOperation } from '../../../../src/lib/home-games/joinOutcome.mjs';
+import AgeConfirmation from '../../../../src/components/home-games/AgeConfirmation';
+import ReportHomeGame from '../../../../src/components/home-games/ReportHomeGame';
+import { ensurePlayerAge } from '../../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
 import CasinoActionDialog from '../../../../src/components/poker-near-me/CasinoActionDialog';
+import { readAlertRsvpIntent, decideAlertRsvp, withoutAlertRsvpParams } from '../../../../src/lib/home-games/alertRsvpIntent.mjs';
 
 // Phase 41/bug-hunt-zero: idempotency-token generator. Used on every
 // state-changing POST in this page so a timeout-then-retry doesn't
@@ -177,6 +182,7 @@ export default function HomeGameDetailPage() {
   const [rsvps, setRsvps] = useState({});
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -406,11 +412,42 @@ export default function HomeGameDetailPage() {
     // Without this the five review fetches re-ran on every single RSVP.
   }, [gameIdsKey]);
 
+  // An alert for a group without a social page links here with
+  // ?lineupEvent=<event>&rsvpAction=<action>. This page has no lineup board,
+  // so the link used to land on a page that asked nothing. Once the group,
+  // its games and the viewer's membership are known, open the RSVP dialog
+  // for an approved member (never the host, a past or a cancelled game), then
+  // drop the parameters without a reload so a refresh does not reopen it.
+  const alertIntentHandled = useRef(false);
+  useEffect(() => {
+    if (alertIntentHandled.current || loading || !group || typeof window === 'undefined') return;
+    const intent = readAlertRsvpIntent(window.location.search);
+    if (!intent) return;
+    if (currentUserId == null && getAccessToken()) return; // identity still decoding
+    alertIntentHandled.current = true;
+    const decision = decideAlertRsvp({
+      intent,
+      events,
+      isHost: Boolean(currentUserId) && group.owner_id === currentUserId,
+      membershipStatus: userMembership?.status,
+    });
+    if (decision.open) setSelectedRsvpEvent(decision.event);
+    window.history.replaceState(window.history.state, '', withoutAlertRsvpParams(window.location.pathname + window.location.search + window.location.hash));
+  }, [loading, group, events, userMembership, currentUserId]);
+
   // Join group
   async function handleJoin() {
     const token = await getFreshAccessToken();
     if (!token) {
       router.push(`/auth/login?redirect=/hub/commander/home-games/${id}`);
+      return;
+    }
+
+    // The database refuses a join request without the player age confirmation.
+    try {
+      await ensurePlayerAge(supabase, ageConfirmed);
+    } catch (ageError) {
+      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.');
       return;
     }
 
@@ -435,7 +472,7 @@ export default function HomeGameDetailPage() {
       // looked indistinguishable from a successful join.
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const serverMsg = data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
+        const serverMsg = trustErrorMessage(data) || data?.error?.message || (typeof data?.error === 'string' ? data.error : '') || data?.message || '';
         throw new Error(serverMsg || `Couldn't join - please try again (${res.status})`);
       }
       const outcome = homeGameJoinOutcome(data);
@@ -795,9 +832,12 @@ export default function HomeGameDetailPage() {
 
             {/* pending members must not see a second Join button */}
             {!isMember && !isPendingMember && (
+              <div className="mb-2"><AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} /></div>
+            )}
+            {!isMember && !isPendingMember && (
               <button
                 onClick={handleJoin}
-                disabled={joining}
+                disabled={joining || !ageConfirmed}
                 className="cmd-btn cmd-btn-primary w-full h-12 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {joining ? (
@@ -816,6 +856,9 @@ export default function HomeGameDetailPage() {
                 <Check className="w-5 h-5 text-[#10B981]" />
                 <span className="text-[#10B981] font-medium">You Are A Member</span>
               </div>
+            )}
+            {currentUserId && !isHost && (
+              <div className="mt-2"><ReportHomeGame groupId={group.id || id} target="host" /></div>
             )}
           </div>
 

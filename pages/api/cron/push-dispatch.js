@@ -1,4 +1,5 @@
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
+import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
 /**
  * ===========================================================================
@@ -247,6 +248,27 @@ async function handler(req, res) {
 
     // Preserve other pushes even when the email provider is unavailable.
     stats.rakebackEmails = await deliverWeeklyRakebackEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
+    // Home Games (2026-12-17), all on this existing minute slot, no new schedule:
+    //  - the email fallback for urgent alerts of players with no working push
+    //    device (the database selects, re-checks consent and composes);
+    //  - at most one "You Have N More Home Game Updates" per player per day
+    //    once the daily push cap kept alerts in the bell;
+    //  - the operational checks for the internal alert fleet (seat claim
+    //    failures, Home Game push failure rate, stuck games). They write
+    //    operational_alert_events only; they never text or message the owner.
+    // A Home Games failure never blocks unrelated pushes.
+    stats.homeEmails = await deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
+    try {
+        const { data, error } = await supabase.rpc('hg_fatigue_summaries');
+        stats.homeSummaries = error ? -1 : Number(data) || 0;
+    } catch { stats.homeSummaries = -1; }
+    try {
+        const { data, error } = await supabase.rpc('hg_ops_watch', { p_force: false });
+        stats.homeOps = error ? { ran: false, error: true } : data;
+    } catch { stats.homeOps = { ran: false, error: true }; }
+    // A Home Game email the provider did not accept stays queued in the
+    // database and is retried on a later slot; it is reported in stats, the
+    // staff page and the daily digest, not as a failed dispatcher run.
     const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
     // The DB retains every undelivered award. This RPC is separate from both
     // settlement and phone delivery, including when web push is disabled.

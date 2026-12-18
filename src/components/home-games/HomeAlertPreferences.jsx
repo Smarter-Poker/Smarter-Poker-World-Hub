@@ -92,12 +92,13 @@ const extras={confirmed:'Game Is On',deadline:'Decision Deadline',location:'Loca
 function DeliveryReport({ rows }) {
   if (!rows.length) return <p>No Alerts In The Last 30 Days.</p>;
   return <>
-    <small>Last 30 Updates. Push Acceptance Means A Provider Accepted The Request. Read Counts Come From The In-App Inbox.</small>
+    <small>Last 30 Updates. Push Acceptance Means A Provider Accepted The Request. Read Counts Come From The In-App Inbox. Players Without A Working Device Get Urgent Updates By Email.</small>
     {rows.map(r => <article key={r.at+r.kind+r.audience}>
       <strong>{extras[r.audience] && r.kind!=='announcement' ? extras[r.audience] : (labels[r.kind] || 'Update') + ' · ' + (audiences[r.audience] || (r.audience === 'direct' ? 'Individual' : 'Game Update'))}</strong>
       <p>{new Date(r.at).toLocaleString()}</p>
       <p>In App {r.created} · Read {r.opened} · Push Accepted {r.accepted}</p>
       <p>Pending {r.pending} · Skipped {r.skipped} · Unconfirmed {r.unconfirmed}</p>
+      {(r.emailed>0||r.email_failed>0) && <p>Emailed {r.emailed||0} · Email Failed {r.email_failed||0}</p>}
     </article>)}
   </>;
 }

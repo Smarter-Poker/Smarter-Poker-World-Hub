@@ -53,8 +53,13 @@
 .chair img { border-radius:50%; object-fit:cover }
 .chair small { color:#c4eaff; font-size:11px }
 .chair span { display:block; width:100%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
-.chair:not(:disabled) { cursor:pointer; background:linear-gradient(#1554af,#052869) }
-.chair[data-favorite=true],.chair:not(:disabled):hover { outline:2px solid #c0f4ff }
+.chair:not([aria-disabled=true]) { cursor:pointer; background:linear-gradient(#1554af,#052869) }
+.chair[data-favorite=true],.chair:not([aria-disabled=true]):hover { outline:2px solid #c0f4ff }
+.chair:focus-visible { outline:3px solid #ffffff; outline-offset:2px; z-index:2 }
+/* Non-colour cues: an open seat has a dashed rim, your own seat a double rim. */
+.chair[data-state=Open] { border-style:dashed; border-width:2px }
+.chair[data-own=true] { border-style:double; border-width:3px }
+.chair i[data-mark] { position:absolute; bottom:-6px; right:-4px; font-style:normal; font-size:10px; line-height:14px; min-width:14px; border-radius:7px; background:#031426; color:#ffffff; border:1px solid #c4eaff }
 .chair[data-state=Playing],.chair[data-state=Here] { border-color:#93e8ff; background:#0b4562 }
 .chair[data-own=true] { background:#195cca; border-color:white }
 .tv { margin:auto; inset:0; width:100vw; height:100dvh; max-height:100dvh; max-width:100vw; background:#081628; color:white; overflow:auto; padding:clamp(12px,3vw,42px) }

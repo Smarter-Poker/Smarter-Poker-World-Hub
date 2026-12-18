@@ -27,6 +27,7 @@
  */
 
 import { requireServiceRoleKey } from '../../../../src/lib/server/serviceRoleKey';
+import { LISTING_KEYS, parseListingFilters, matchesListingFilters } from '../../../../src/lib/home-games/listingOptions.mjs';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
@@ -120,6 +121,10 @@ export default async function handler(req, res) {
     const radiusMiles = safeQ(req.query.radius_miles);
     const rawLimit = safeQ(req.query.limit) || '50';
     const rawOffset = safeQ(req.query.offset) || '0';
+    // ?amenities=a,b (every one) and ?styles=x,y (any one), validated against
+    // the canonical listing keys. An unknown key is a 400, never "no filter".
+    const listingFilter = parseListingFilters({ amenities: req.query.amenities, styles: req.query.styles });
+    if (!listingFilter.ok) return res.status(400).json({ success: false, error: listingFilter.error });
 
     const limit = Math.min(Math.max(parseInt(rawLimit, 10) || 50, 1), 100);
     const parsedOffset = parseInt(rawOffset, 10);
@@ -382,7 +387,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         groups: [],
-        filters: { state, city, game_type, frequency },
+        filters: { state, city, game_type, frequency, amenities: listingFilter.amenities, styles: listingFilter.styles },
         count: 0,
         pagination: {
           limit,
@@ -453,8 +458,7 @@ export default async function handler(req, res) {
       const listing = page?.home_listing;
       const age = Date.now() - Date.parse(listing?.confirmed_at);
       const current = age >= 0 && age < 7 * 86400000;
-      const amenities = ['parking', 'food', 'drinks', 'accessible', 'smoke_free', 'dealer', 'beginners',
-        'byob', 'pets', 'shuffler', 'tvs', 'social', 'competitive', 'experienced', 'dealer_choice', 'mixed', 'invite', 'pets_present', 'multiple_tvs', 'invite_only', 'casual']
+      const amenities = LISTING_KEYS
         .filter(name => Array.isArray(listing?.amenities) && listing.amenities.includes(name));
       // ── Distance calc
       // F33 (privacy): prior code computed distance from REAL lat/lng and
@@ -563,6 +567,10 @@ export default async function handler(req, res) {
       );
       // Sort by real distance, nearest first.
       out.sort((a, b) => a._rawDistanceMiles - b._rawDistanceMiles);
+    }
+
+    if (listingFilter.amenities.length || listingFilter.styles.length) {
+      out = out.filter((g) => matchesListingFilters(g.amenities, listingFilter));
     }
 
     // Strip the internal field before returning so clients can't recover

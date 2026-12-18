@@ -144,6 +144,8 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     const deskFile=join(root,'supabase/migrations/20261217021200_home_game_desk.sql');
     apply(deskFile);
     apply(join(root,'supabase/migrations/20261217021201_home_game_desk_api.sql'));
+    // 2026-12-17: the shareable recap card (preimage-checked replacement).
+    apply(join(root,'supabase/migrations/20261217183533_home_game_recap_card.sql'));
     assert.throws(()=>apply(deskFile),/drift/);
     const desk=(user,action='read',data={},id=group)=>JSON.parse(caller(user,`SELECT hg_game_desk('${group}','${id}','${action}','${JSON.stringify(data)}')`));
     assert.throws(()=>desk(pending),/MEMBERS_ONLY/);
@@ -162,6 +164,7 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     query(`INSERT INTO commander_home_rsvps VALUES ('${group}','${owner}','yes',true,now())`);
     desk(owner,'commit');
     assert.ok(desk(pending).confirmed);
+    assert.equal(desk(pending).card,null,'no recap card before the game is completed and its recap published');
     assert.equal(desk(pending).metrics,null);
     assert.equal(desk(pending).counts,null);
     desk(pending,'help',{category:'Push Alerts'});
@@ -273,6 +276,28 @@ test('planner limits access by event, approval, role, time and attendance on Pos
     assert.equal(continuity(owner,'break',{minutes:0}).until,null);
     query(`UPDATE commander_home_games SET status='completed' WHERE id='${group}'`);
     assert.equal(query(`SELECT status FROM commander_home_game_tables WHERE id='${group}'`),'ended');
+    // Recap card (published above): figures only, and the night's champion
+    // (single highest host award, here the 10-point award) named only with
+    // their standings opt-in. A tie names no one.
+    query(`UPDATE commander_home_game_tables SET started_at=now()-interval '3 hours 10 minutes',ended_at=now() WHERE id='${group}'`);
+    const card=desk(pending).card;
+    assert.deepEqual(Object.keys(card).sort(),['champion','date','group','hours','players','tables','title']);
+    assert.equal(card.tables,1);
+    assert.equal(Number(card.hours),3);
+    assert.equal(card.players,2);
+    const winner=query(`SELECT m.user_id FROM hg_results z JOIN commander_home_members m ON m.id=z.member_id WHERE z.game_id='${group}' ORDER BY z.bonus DESC LIMIT 1`);
+    const listed=query(`SELECT coalesce(b.listed,false) FROM commander_home_members m LEFT JOIN hg_badges b ON b.member_id=m.id WHERE m.user_id='${winner}' AND m.group_id='${group}'`);
+    assert.equal(card.champion,listed==='t'?query(`SELECT fn_hg_caller_display_name('${winner}')`):null);
+    query(`INSERT INTO hg_badges(member_id,listed) SELECT id,true FROM commander_home_members WHERE user_id='${winner}' AND group_id='${group}'
+      ON CONFLICT(member_id) DO UPDATE SET listed=true`);
+    assert.equal(desk(pending).card.champion,query(`SELECT fn_hg_caller_display_name('${winner}')`));
+    query(`UPDATE hg_badges SET listed=false WHERE member_id=(SELECT id FROM commander_home_members WHERE user_id='${winner}' AND group_id='${group}')`);
+    assert.equal(desk(pending).card.champion,null,'not listed, not named');
+    query(`UPDATE hg_badges SET listed=true WHERE member_id=(SELECT id FROM commander_home_members WHERE user_id='${winner}' AND group_id='${group}');
+      INSERT INTO hg_results(game_id,member_id,bonus) SELECT '${group}',id,(SELECT max(bonus) FROM hg_results WHERE game_id='${group}')
+        FROM commander_home_members WHERE group_id='${group}' AND user_id<>'${winner}' LIMIT 1
+      ON CONFLICT DO NOTHING`);
+    assert.equal(desk(pending).card.champion,null,'a tie names no one');
     assert.equal(trust(pending,'leave').left,true);
     assert.throws(()=>desk(pending),/MEMBERS_ONLY/);
     query('DELETE FROM commander_home_members');

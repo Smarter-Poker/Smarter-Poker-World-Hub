@@ -24,6 +24,7 @@ import SeatGridTable from './SeatGridTable';
 import CasinoActionDialog from '../poker-near-me/CasinoActionDialog';
 import { getAccessToken } from '../../lib/authUtils';
 import { supabase } from '../../lib/supabase';
+import { claimIntent, sendClaim } from '../../lib/home-games/seatClaim.mjs';
 
 function authHeaders() {
   const token = getAccessToken();
@@ -41,10 +42,12 @@ function makeIdemKey() {
   return 'idem_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-async function jsonFetch(url, init = {}) {
+async function jsonFetch(url, { idempotencyKey, ...init } = {}) {
   const method = String(init.method || 'GET').toUpperCase();
   const isMutation = method !== 'GET' && method !== 'HEAD';
-  const extraHeaders = isMutation ? { 'X-Idempotency-Key': makeIdemKey() } : {};
+  // A caller retrying one action passes that action's key; otherwise each
+  // request is its own action.
+  const extraHeaders = isMutation ? { 'X-Idempotency-Key': idempotencyKey || makeIdemKey() } : {};
   const res = await fetch(url, {
     ...init,
     headers: { ...authHeaders(), ...extraHeaders, ...(init.headers || {}) },
@@ -60,11 +63,18 @@ async function jsonFetch(url, init = {}) {
   return body;
 }
 
+// One tap is one claim intent with one key; a network failure is retried with
+// the same intent and the server returns the seat the player already holds
+// (src/lib/home-games/seatClaim.mjs). Resolves only on a confirmed reservation.
 export async function claimLineupSeat(tableId, seatNumber, isGuest = false) {
-      await jsonFetch('/api/home-games/seats/claim', {
-        method: 'POST',
-        body: JSON.stringify({ tableId, seatNumber, isGuest: !!isGuest })
-      });
+  const intent = claimIntent({ tableId, seatNumber, isGuest });
+  const outcome = await sendClaim(intent, request =>
+    jsonFetch(request.url, { method: request.method, body: request.body, idempotencyKey: request.key }));
+  if (outcome.state === 'confirmed') return outcome.reservationId;
+  const error = new Error(outcome.message || 'Seat Not Confirmed Yet. Check The Lineup Before Trying Again.');
+  error.code = outcome.code || 'CLAIM_PENDING';
+  error.status = outcome.status;
+  throw error;
 }
 
 export default function HomeGamesSeatReservation({

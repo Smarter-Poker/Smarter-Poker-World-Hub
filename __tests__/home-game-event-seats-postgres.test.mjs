@@ -254,6 +254,10 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     apply(join(root,'supabase/migrations/20261217021100_home_game_physical_layout.sql'));
     apply(join(root,'supabase/migrations/20261217021101_home_game_my_nights.sql'));
     apply(join(root,'supabase/migrations/20261217031100_home_game_floor.sql'));
+    // 2026-12-17: hg_my_nights also lists the viewer's own open invitations.
+    query(`CREATE TABLE IF NOT EXISTS hg_invitations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),group_id uuid,creator uuid,digest bytea,
+      expires_at timestamptz,revoked boolean DEFAULT false,created_at timestamptz DEFAULT now(),redeemed boolean DEFAULT false)`);
+    apply(join(root,'supabase/migrations/20261217183437_home_game_my_invitations.sql'));
     const players=query("SELECT DISTINCT user_id FROM commander_home_members WHERE status='approved' AND user_id IS NOT NULL ORDER BY user_id").split('\n');
     const table=query("SELECT id FROM commander_home_game_tables WHERE is_default");
     const lock = n => `SELECT rpc_hg_claim_seat('${table}',${n},false)`;
@@ -311,6 +315,7 @@ test('event seat uniqueness, visibility and follower admission on PostgreSQL 17'
     query(`INSERT INTO commander_home_members(group_id,user_id,status,id) VALUES('${group}','${stranger}','pending',gen_random_uuid())`);
     assert.equal(dashboard(stranger).rooms[0].pending,true);
     assert.equal(dashboard(stranger,true).rooms,null);
+    assert.deepEqual(dashboard(stranger).invitations,[]);
     assert.equal(dashboard(winner).rooms[0].pending,false);
     assert.deepEqual(nights(stranger),[]);
     assert.throws(()=>query('SET ROLE anon; SELECT hg_my_nights()'),/permission denied/);

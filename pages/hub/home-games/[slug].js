@@ -41,6 +41,10 @@ import PokerNearMeConsole from '../../../src/components/poker-near-me/PokerNearM
 import HomeGameLineup from '../../../src/components/home-games/HomeGameLineup';
 import HomeCommunity from '../../../src/components/home-games/HomeCommunity';
 import TournamentList from '../../../src/components/home-games/TournamentList';
+import AgeConfirmation from '../../../src/components/home-games/AgeConfirmation';
+import ReportHomeGame from '../../../src/components/home-games/ReportHomeGame';
+import { ensurePlayerAge } from '../../../src/lib/home-games/terms.mjs';
+import { trustErrorMessage } from '../../../src/lib/home-games/trustMessages.mjs';
 import PokerCardText from '../../../src/components/social/PokerCardText';
 import { safeCopyToClipboard } from '../../../src/lib/clipboard';
 import { toast } from '../../../src/stores/toastStore';
@@ -364,6 +368,8 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
   // Join Group State
   const [joinBusy, setJoinBusy] = useState(false);
+  // Player age confirmation recorded through hg_accept_terms before a join request.
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [memberStatus, setMemberStatus] = useState(null); // null (loading) | 'none' | DB statuses: 'pending' | 'approved' | 'declined' | 'banned' ('active' is legacy client-side only)
 
   // Vouch state
@@ -661,6 +667,16 @@ export default function PublicHomeGamePage({ data, serverError }) {
       return;
     }
 
+    // The database refuses a join request without the player age confirmation
+    // (AGE_CONFIRMATION_REQUIRED); record it first so the request can succeed.
+    try {
+      await ensurePlayerAge(supabase, ageConfirmed);
+    } catch (ageError) {
+      toast.error(trustErrorMessage(ageError) || 'Confirm Your Age Before Joining.');
+      joinLockRef.current = false;
+      return;
+    }
+
     setJoinBusy(true); // Set AFTER all early-returns — guaranteed to reach finally
     try {
       const res = await fetch(`/api/commander/home-games/join/${encodeURIComponent(codeToUse)}`, {
@@ -673,7 +689,7 @@ export default function PublicHomeGamePage({ data, serverError }) {
 
       const resData = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(resData.error || 'Failed to join group');
+        throw new Error(trustErrorMessage(resData) || resData.error || 'Failed to join group');
       }
 
       // audit 2026-08-14: read BOTH response shapes — the commander proxy
@@ -1346,6 +1362,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                 Host Dashboard
               </Link>
             )}
+            {currentUserId && !isOwnerViewing && !['banned', 'pending', 'active', 'approved'].includes(memberStatus) && (
+              <div style={{ flexBasis: '100%', maxWidth: '100%' }}>
+                <AgeConfirmation checked={ageConfirmed} onChange={setAgeConfirmed} />
+              </div>
+            )}
             {memberStatus === 'banned' ? null : (
               <button
                 className={memberStatus === 'active' || memberStatus === 'approved' ? 'hgs-ghost-btn' : 'hgs-primary-btn'}
@@ -1358,6 +1379,11 @@ export default function PublicHomeGamePage({ data, serverError }) {
                  (memberStatus === 'active' || memberStatus === 'approved') ? '✓ Member' :
                  'Join Group'}
               </button>
+            )}
+            {currentUserId && !isOwnerViewing && data?.group?.id && (
+              <div style={{ flexBasis: '100%', maxWidth: '100%', order: 99 }}>
+                <ReportHomeGame groupId={data.group.id} target="listing" />
+              </div>
             )}
             {host?.id && (
               <button
