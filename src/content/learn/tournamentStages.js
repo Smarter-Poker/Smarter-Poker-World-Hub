@@ -11,6 +11,8 @@
  * House style: Title Case, zero em dashes.
  */
 
+import { SATELLITE_KK_FOLD_FAQ_ANSWER } from '../../lib/research/satelliteFacts.mjs';
+
 export const TOURNAMENT_STAGES_AS_OF = '2026-11-24';
 export const TOURNAMENT_STAGES_BASE_PATH = '/learn/tournament-stages';
 export const TOURNAMENT_STAGES_URL = 'https://smarter.poker/learn/tournament-stages';
@@ -173,7 +175,7 @@ export const TOURNAMENT_STAGES = [
       },
       {
         q: 'When Is It Correct To Fold Pocket Kings On A Tournament Bubble?',
-        a: 'In A Milestone Satellite Where The Top 10 Players All Win Identical $10,000 Seats And 11 Players Remain: If You Are In 3rd Place And Two 2BB Stacks Are All-In, Calling A Covering Stack Shove With KK Is A Mathematical Blunder (You Need 99%+ Equity!).',
+        a: SATELLITE_KK_FOLD_FAQ_ANSWER,
       },
       {
         q: 'How Do I Counter A Big Stack Who Opens Every Single Hand On The Bubble?',
