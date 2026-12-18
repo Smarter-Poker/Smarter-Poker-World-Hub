@@ -885,6 +885,7 @@ jobs:
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
       - name: Verify premium World menu presentation
+        id: world_menu_visual
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
         # Training is the heaviest World route. Running its Chromium screenshot
         # while WebKit hydrates the same route can starve screenshot stability on
@@ -894,6 +895,23 @@ jobs:
         env:
           CI: true
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
+      # A drawer that changes on purpose (2026-12-17: the Sign Up For VIP row
+      # joined every World drawer and the Training reference went red on main
+      # for every PR) is re-baselined from THIS renderer's own image, never a
+      # local browser's. Keep the actual/expected/diff images of a failed
+      # drawer snapshot so the new reference can be read and committed.
+      - name: Keep failed World menu snapshots
+        if: ${{ !cancelled() && steps.world_menu_visual.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: world-menu-visual-diffs
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Verify Phase 3 mobile World menu behavior
         if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
