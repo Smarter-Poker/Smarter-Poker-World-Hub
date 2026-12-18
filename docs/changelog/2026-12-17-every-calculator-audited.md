@@ -444,3 +444,69 @@ What these share: a number or a claim written in a second place, by hand,
 with nothing that compares it with the first. The guards above all do the
 same thing: they recompute the number, or they fail when the second copy
 exists.
+
+## Third round, 2026-12-18: satellite wording in the lessons, the research page and the quiz
+
+The satellite calculator was fixed on 2026-12-17, and that change said
+plainly that the lessons and the satellite research page had not been
+re-derived. They have been now. Every satellite seat percentage, calling
+threshold and bubble factor outside the calculator was found and compared with
+`src/lib/poker/satelliteIcm.mjs`.
+
+### What was found
+
+| Where | What it said | What the module gives | What was done |
+| :--- | :--- | :--- | :--- |
+| Poker IQ Test (`/tools/poker-iq-test`), satellite question | A seat "98%" locked by folding means the bubble factor "Exceeds 6.5x" and the call "Exceeds 86%"; a wrong answer gave kings "82%" against "a wide range". No stacks | With a covering stack and a 98% seat the call needs at least 98% and the bubble factor is at least 49. On the stated table (11 left, 10 seats, 20,000 facing 25,000, eight at 9,000, one at 2,000): seat 99.5%, call 99.5%; kings 82.4% against a random hand | Question, both options and the explanation are built from the module |
+| Money bubble playbook FAQ (`/learn/tournament-stages`) | "You Need 99%+ Equity" in a "Milestone Satellite", third in chips, two 2 BB stacks all in. No stacks, and a milestone satellite is a different format | Same stated table: 99.5% | Answer is built from the module and says it applies to that table only |
+| Weekly Wire spot `satellite-stone-bubble-kk-fold-math-202611` | Typed: 99.8%, 0.2 points, "about 82%", "about $195" | 99.8%, 0.2 points, 82.4%, $191 | Computed; the dollar figure moved because kings are 82.4%, not 82% |
+| `src/components/training/BubbleFactorCalc.jsx` | Typed satellite bubble factors 3.0, 1.2 and 2.5 under a "Simplified bubble factor estimation" comment | Not a model | Deleted. No page imported it |
+| Poker Academy satellite lesson, its two graded questions, and `/learn/satellite-strategy` | 99.5% and 99.5%; 98.8%, 97.6%, 94.4%, 64.4%, 44.8% and 78.6% | The same figures | Correct, but computed by a second ICM routine (`pokerMath.icmCallThreshold` with a flat payout array). They now call the module |
+| Satellite research page | No figures; told readers to use the ICM calculator | The six-player, five-seat table: 99.1%, 97.4%, 93.5%, 83.4%, 69.8%, 56.9%; 75.9% for the 100,000 stack to call the 60,000 all-in | Basis changed from editorial to computed; the table, findings and the fold-aces answer are read from the module, and it links the satellite calculator |
+| Academy demonstration video captions, VTT and transcript | 99.5% | 99.5% | Correct; now checked against the module |
+
+Five typed claims were wrong or could not be computed (the three IQ Test
+figures, the FAQ's "99%+" and the Weekly Wire dollar figure), three typed
+factors were removed with the dead component, and three surfaces that were
+right now read the module instead of a second routine.
+
+Not changed: the field guides bundle states no satellite figure. Spanish
+Academy content was not edited (Spanish work is on hold); the Spanish caption
+cues carry the same 99.5%. Money-bubble figures in the tournament-stage
+playbooks that are not about satellites (for example "Average Bubble Factor
+1.65 - 2.45") were outside this change and are still typed.
+
+### Why it broke
+
+Cause 1 and cause 3 again: a number written in a second place with nothing
+comparing it with the first. The 12-17 fix made five machine surfaces import
+the module, but prose is not a surface the source-of-truth test lists, so the
+quiz, the FAQ and the newsletter kept their own figures, and the lessons kept
+their own ICM routine. The IQ Test figures were also never a computation: they
+were lower bounds that sounded safe ("Exceeds"), which is how a wrong number
+survives review.
+
+### The guard
+
+`src/lib/research/satelliteFacts.mjs` holds the worked examples: only stacks
+and seats are typed there, and every figure comes from the module.
+`__tests__/satellite-content-matches-the-module.law.test.mjs`:
+
+- recomputes every example with a brute-force walk of the finishing orders
+  written in the test;
+- reads the rendered Academy lesson and questions, the `/learn` lesson, the
+  FAQ, the research page and its Markdown, the Weekly Wire spot and the video
+  captions, and fails on any percentage that no example produces;
+- scans the content, SEO, MCP, crawler and caption files for a sentence that
+  mentions a satellite next to a typed percentage or bubble factor (it reads
+  at least 400 files and fails if it finds fewer than 40 that mention
+  satellites);
+- fails if the retired wording or the deleted component returns, or if a
+  lesson goes back to a flat payout array;
+- proves the scan itself fires on the four retired claims.
+
+Three records were added to `/corrections` (`src/content/corrections/SAT2.mjs`).
+
+To state a new satellite figure in content: add the table to
+`satelliteFacts.mjs`, add its outputs to `publishedSatelliteFigures()`, and
+import the string. Do not type the number.
