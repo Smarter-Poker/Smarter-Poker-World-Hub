@@ -1945,6 +1945,12 @@
       "sha256": "5da67c403bd59f441dcdd3e0a35fe4ef65525a01e2425c407eb0ae5c06947763",
       "installedVersion": "20261218031815",
       "installedName": "trivia_weekly_pvp_quest_counts_every_opponent"
+    },
+    {
+      "path": "supabase/migrations/20261218013911_phone_verified_catalog_pays_500_diamonds.sql",
+      "sha256": "67971a0632a03e107d3b70fd9737bcc27869ca55c16afa03941bbc46329dd5de",
+      "installedVersion": "20261218044652",
+      "installedName": "phone_verified_catalog_pays_500_diamonds"
     }
   ]
 }
