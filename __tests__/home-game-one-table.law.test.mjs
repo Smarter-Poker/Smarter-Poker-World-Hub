@@ -87,6 +87,7 @@ test('the table is blue unless the player chose their own, and downloads the sma
   assert.equal(felt(picker({ table, currentUserId: 'me' })), 'url(/tables/skin_ocean_blue.webp)');
   assert.equal(felt(picker({ table, currentUserId: 'me', theme: { fromCache: true, feltUrl: '/tables/skin_crimson.png' } })), 'url(/tables/skin_crimson.webp)');
   const skins = readdirSync(new URL('../public/hub/table-theme/tables', import.meta.url));
+  assert.ok(skins.length > 0, 'the table skins were found');
   for (const png of skins.filter((f) => f.endsWith('.png'))) assert.ok(skins.includes(png.replace('.png', '.webp')), png);
 });
 
