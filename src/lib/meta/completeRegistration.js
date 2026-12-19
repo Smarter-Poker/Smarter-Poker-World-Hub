@@ -7,7 +7,7 @@
 import { capture, identify, FunnelEvents } from '../analytics';
 import { firstTouchMetadata } from '../acquisition/firstTouch.mjs';
 import { newMetaEventId, trackMeta, trackMetaActivation } from './pixel';
-import { splitFullName } from './conversionsApi.mjs';
+import { splitFullName } from './nameParts.mjs';
 import { trackRedditSignUp } from '../reddit/pixel';
 
 export { splitFullName };

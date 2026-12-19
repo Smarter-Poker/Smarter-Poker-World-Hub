@@ -16,6 +16,9 @@
  */
 import { createHash } from 'node:crypto';
 import { resolveMetaPixelId } from './pixelId.mjs';
+import { splitFullName } from './nameParts.mjs';
+
+export { splitFullName };
 
 export const META_GRAPH_API_VERSION = 'v25.0';
 
@@ -80,17 +83,6 @@ function cleanShort(value, max) {
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > max) return '';
   return trimmed;
-}
-
-/**
- * Split a full name string cleanly into `{ firstName, lastName }`.
- */
-export function splitFullName(fullName) {
-  if (typeof fullName !== 'string') return { firstName: undefined, lastName: undefined };
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { firstName: undefined, lastName: undefined };
-  if (parts.length === 1) return { firstName: parts[0], lastName: undefined };
-  return { firstName: parts[0], lastName: parts[parts.length - 1] };
 }
 
 /**
