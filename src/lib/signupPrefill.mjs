@@ -35,8 +35,8 @@ export const PREFILL_PHONE_TTL_MS = 30 * 60 * 1000;
  */
 export const PREFILL_COOKIE = 'sp_signup_prefill';
 export const PREFILL_COOKIE_TTL_S = 10 * 60;
-/** Every query key that can carry a detail, so none survives the redirect. */
-const ALL_PREFILL_KEYS = ['fn', 'ln', 'email', 'phone', 'name', 'first_name', 'firstName', 'last_name', 'lastName', 'full_name', 'phone_number'];
+/** Every query key that can carry a detail (including encrypted ?p=), so none survives the redirect. */
+const ALL_PREFILL_KEYS = ['p', 'fn', 'ln', 'email', 'phone', 'name', 'first_name', 'firstName', 'last_name', 'lastName', 'full_name', 'phone_number'];
 
 const first = (value) => (Array.isArray(value) ? value[0] : value);
 
@@ -153,12 +153,14 @@ function appendSetCookie(res, cookie) {
 }
 
 /**
- * SERVER: move the query's details into the short-lived cookie. Returns true
- * when a cookie was written (at least one valid detail). Invalid-only queries
+ * SERVER: move the query's details (or a decrypted ?p= payload) into the short-lived cookie.
+ * Returns true when a cookie was written (at least one valid detail). Invalid-only queries
  * write nothing but are still stripped by the caller.
  */
-export function writePrefillCookie(res, query = {}, secure = process.env.NODE_ENV === 'production') {
-    const prefill = parseSignupPrefill(query);
+export function writePrefillCookie(res, query = {}, secure = process.env.NODE_ENV === 'production', decryptedOverride = null) {
+    const prefill = decryptedOverride
+        ? parseSignupPrefill({ fn: decryptedOverride.firstName, ln: decryptedOverride.lastName, email: decryptedOverride.email, phone: decryptedOverride.phone })
+        : parseSignupPrefill(query);
     if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone) return false;
     const value = encodeURIComponent(JSON.stringify(prefill));
     appendSetCookie(res, `${PREFILL_COOKIE}=${value}; Max-Age=${PREFILL_COOKIE_TTL_S}; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);

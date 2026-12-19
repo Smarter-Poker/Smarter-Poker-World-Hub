@@ -41,6 +41,18 @@ test('the page about texts is never texted, and an unreadable provider is a fail
   const unknown = load([{ id: 8, rule: 'payment_problem', title: 'isolated', need_email: true, need_sms: true }], { texts: { error: 'http 503' } });
   assert.equal((await unknown.run()).code, 500); assert.ok(unknown.calls.some(x => x[0] === 'sms'));
 });
+test('already-emailed texts_down or sms-deferred pages do not re-fire backup Web Push every 5 minutes', async () => {
+  const textsDownRepeat = load([{ id: 163, rule: 'texts_down', title: 'Texts down', need_email: false, need_sms: true }]);
+  assert.equal((await textsDownRepeat.run()).code, 200);
+  assert.deepEqual(textsDownRepeat.calls.map(x => x[0]), ['fn_sp_critical_scan']);
+
+  const deferredWhileDown = load(
+    [{ id: 164, rule: 'payment_problem', title: 'Stripe fail', need_email: false, need_sms: true }],
+    { texts: { working: false, reason: 'closed' } }
+  );
+  assert.equal((await deferredWhileDown.run()).code, 200);
+  assert.deepEqual(deferredWhileDown.calls.map(x => x[0]), ['fn_sp_critical_scan']);
+});
 test('unauthorized calls and failed durable scans never claim chat delivery', async () => {
   const denied = load([], { auth: false }); assert.equal((await denied.run()).code, 401); assert.equal(denied.calls.length, 0);
   const failed = load([{ id: 4, rule: 'stuck_tournament' }], { scanError: { message: 'isolated failure' } }); assert.equal((await failed.run()).code, 500); assert.deepEqual(failed.calls.map(x => x[0]), ['fn_sp_critical_scan']);

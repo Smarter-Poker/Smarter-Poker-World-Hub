@@ -48,9 +48,21 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     if (!code) return { props: { invite: null, code: null } };
 
     const bot = isLinkPreviewBot(req.headers['user-agent']);
-    if (hasPrefillParams(query)) {
-        // Before anything is resolved or counted: a preview bot never gets the cookie.
-        if (!bot) writePrefillCookie(res, query);
+    // Link-preview bots (iMessage, WhatsApp, Facebook) render the clean OG card
+    // directly with zero redirect hop and zero cookie, even on a personal prefill
+    // link, because some messaging crawlers do not follow 307 redirects.
+    if (!bot && hasPrefillParams(query)) {
+        let decrypted = null;
+        const rawP = Array.isArray(query.p) ? query.p[0] : query.p;
+        if (typeof rawP === 'string' && rawP.trim()) {
+            try {
+                const tokenMod = await import('../../src/lib/signupPrefillToken');
+                decrypted = tokenMod.openPrefillToken(rawP);
+            } catch {
+                decrypted = null;
+            }
+        }
+        writePrefillCookie(res, query, undefined, decrypted);
         res.setHeader('Cache-Control', 'private, no-store');
         return { redirect: { destination: `/i/${code}${searchWithoutPrefill(query, ['code'])}`, permanent: false } };
     }

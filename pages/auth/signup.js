@@ -39,6 +39,7 @@ import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
+import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -351,15 +352,53 @@ async function checkPokerAlias(alias, account, signal) {
   return available;
 }
 
+function extractServerGeo(req) {
+  try {
+    const headers = req?.headers || {};
+    const countryIso = String(headers['x-vercel-ip-country'] || '').trim().toUpperCase();
+    const rawRegion = String(headers['x-vercel-ip-country-region'] || '').trim().toUpperCase();
+    const rawCity = String(headers['x-vercel-ip-city'] || '').trim();
+    let city = '';
+    if (rawCity) {
+      try {
+        city = decodeURIComponent(rawCity).replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60);
+      } catch {
+        city = rawCity.replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60);
+      }
+    }
+    if (countryIso === 'US' && US_STATES.includes(rawRegion)) {
+      return { outsideUs: false, state: rawRegion, country: '', city };
+    }
+    if (countryIso && countryIso !== 'US') {
+      const mapped = resolveNonUsCountryQuery(countryIso);
+      if (mapped && mapped !== 'US') return { outsideUs: true, state: '', country: mapped, city };
+    }
+  } catch {
+    /* Geo headers are optional */
+  }
+  return null;
+}
+
 export async function getServerSideProps({ req, res, query }) {
   // Route A: a lead's details never render in a page address (Meta pixel, PostHog
   // and the PageView beacon read it). Move them to the cookie, then reload clean.
   if (hasPrefillParams(query || {})) {
-    writePrefillCookie(res, query);
+    let decrypted = null;
+    const rawP = Array.isArray(query?.p) ? query.p[0] : query?.p;
+    if (typeof rawP === 'string' && rawP.trim()) {
+      try {
+        const tokenMod = await import('../../src/lib/signupPrefillToken');
+        decrypted = tokenMod.openPrefillToken(rawP);
+      } catch {
+        decrypted = null;
+      }
+    }
+    writePrefillCookie(res, query, undefined, decrypted);
     res.setHeader('Cache-Control', 'private, no-store');
     return { redirect: { destination: `/auth/signup${searchWithoutPrefill(query)}`, permanent: false } };
   }
   const initialPrefill = takePrefillCookie(req, res);
+  const initialGeo = extractServerGeo(req);
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
     const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
@@ -387,15 +426,15 @@ export async function getServerSideProps({ req, res, query }) {
       } catch {
         /* non-blocking tournament countdown */
       }
-      return { props: { initialClubReferral: enriched || referral, initialPrefill, initialNextTournament } };
+      return { props: { initialClubReferral: enriched || referral, initialPrefill, initialGeo, initialNextTournament } };
     }
   } catch {
     /* Non-blocking: client useSignupReferral will still resolve normally. */
   }
-  return { props: { initialClubReferral: null, initialPrefill } };
+  return { props: { initialClubReferral: null, initialPrefill, initialGeo } };
 }
 
-export default function SignUpPage({ initialClubReferral = null, initialPrefill = null, initialNextTournament = null } = {}) {
+export default function SignUpPage({ initialClubReferral = null, initialPrefill = null, initialGeo = null, initialNextTournament = null } = {}) {
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
@@ -451,18 +490,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
   const clubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
-  const clubDisplayName = clubReferral?.clubName || 'Kings Club';
+  const clubPromo = clubReferral && typeof resolveClubInvitePromo === 'function'
+    ? resolveClubInvitePromo(clubReferral)
+    : null;
+  const clubDisplayName = clubPromo?.clubDisplayName || clubReferral?.clubName || 'Kings Club';
   const clubInitials = (clubDisplayName || 'KC')
     .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'KC';
-  const hostDisplayName = clubReferral
-    ? (clubReferral.inviterName && clubReferral.alias && clubReferral.inviterName.toLowerCase() !== clubReferral.alias.toLowerCase()
-      ? `${clubReferral.inviterName} (${clubReferral.alias})`
-      : (clubReferral.inviterName || clubReferral.alias || 'Your Host'))
-    : '';
-  const hostInitials = (clubReferral?.inviterName || clubReferral?.alias || 'H')
-    .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'H';
-  const rawHostPrimary = clubReferral?.inviterName || clubReferral?.alias || '';
-  const hostShortName = rawHostPrimary ? (rawHostPrimary.split(/\s+/)[0] || rawHostPrimary) : 'Your Host';
+  const hostDisplayName = clubPromo?.hostDisplayName || '';
+  const hostInitials = clubPromo?.hostInitials || 'H';
+  const hostShortName = clubPromo?.hostShortName || 'Your Host';
   const hostSmsNumber = String(
     (typeof process !== 'undefined' && process?.env?.NEXT_PUBLIC_CLUB_HOST_SMS_NUMBER) || ''
   ).replace(/[^+0-9]/g, '');
@@ -676,7 +712,15 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         }
         return;
       }
-      if (current) setSocialUserId(account.id);
+      if (current) {
+        if (!aliasEditedRef.current) {
+          const meta = account.user_metadata || {};
+          const seedName = meta.given_name || meta.first_name || String(meta.full_name || meta.name || '').split(/\s+/)[0] || 'Player';
+          const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+          if (suggested) setFormData((prev) => (prev.pokerAlias ? prev : { ...prev, pokerAlias: suggested }));
+        }
+        setSocialUserId(account.id);
+      }
     }).catch(() => { if (current) setSocialLookupError(true); });
     return () => { current = false; };
   }, [router.isReady, socialStep, socialNext, socialLookupAttempt]);
@@ -898,6 +942,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       }
     }
 
+    if (initialGeo && !locationTouchedRef.current) {
+      setFormData((prev) => {
+        if (locationTouchedRef.current || prev.state || prev.country) return prev;
+        return {
+          ...prev,
+          outsideUs: Boolean(initialGeo.outsideUs),
+          state: initialGeo.outsideUs ? '' : (initialGeo.state || prev.state),
+          country: initialGeo.outsideUs ? (initialGeo.country || prev.country) : '',
+          city: prev.city ? prev.city : (initialGeo.city || prev.city),
+        };
+      });
+      return;
+    }
+
     try {
       const detectedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const inferredCountry = inferNonUsCountryFromTimezone(detectedTimeZone);
@@ -1099,7 +1157,13 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       // PARITY WITH login.js (2026-08-25). This page had no server-side error
       // reporting, so a provider failure was invisible. This closes the
       // exact bug the callback fix was written to close.
-      reportAuthError('signup_oauth_init', err);
+      reportAuthError(
+        'signup_oauth_init',
+        err,
+        typeof clubReferral !== 'undefined' && clubReferral
+          ? { inviteCode: clubReferral.code, clubName: clubReferral.clubName }
+          : null
+      );
       const rawMsg = String(err?.message || '').toLowerCase();
       const providerLabel = provider === 'facebook' ? 'Facebook' : provider === 'google' ? 'Google' : provider;
       const isLoadFail = rawMsg.includes('load failed') || rawMsg.includes('failed to fetch') || err?.name === 'AbortError' || err?.name === 'TimeoutError';
@@ -1920,7 +1984,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   <a
                     className="club-invite-sms-btn"
                     data-testid="club-invite-sms-btn"
-                    href={`sms:${hostSmsNumber}?&body=${encodeURIComponent(`Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias} - ready for my ${clubCompletion.clubName} tournament ticket!`)}`}
+                    href={`sms:${hostSmsNumber}?&body=${encodeURIComponent(clubPromo ? clubPromo.smsBody(clubCompletion.alias) : `Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias}!`)}`}
                   >
                     Text Username To {hostShortName}
                   </a>
@@ -1928,7 +1992,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   <a
                     className="club-invite-sms-btn"
                     data-testid="club-invite-sms-btn"
-                    href={`sms:?&body=${encodeURIComponent(`Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias} - ready for my ${clubCompletion.clubName} tournament ticket!`)}`}
+                    href={`sms:?&body=${encodeURIComponent(clubPromo ? clubPromo.smsBody(clubCompletion.alias) : `Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias}!`)}`}
                   >
                     Text Username To {hostShortName}
                   </a>
@@ -1936,7 +2000,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               </div>
             </div>
             <p className="club-invite-ticket-line" data-testid="club-invite-ticket-line">
-              Send This Username To Your Host ({clubCompletion.hostName}) For Your Tournament Ticket.
+              {clubPromo ? clubPromo.completionTicketLine : `Share This Username With ${clubCompletion.hostName}.`}
             </p>
             {clubCompletion.notice && <p className="bridge-feedback" role="status">{clubCompletion.notice}</p>}
             <a className="bridge-primary club-invite-continue" href={clubCompletion.next}>
@@ -2018,10 +2082,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 <div className="club-invite-brand-copy">
                   <span className="club-invite-eyebrow">Smarter.Poker · {clubDisplayName}</span>
                   <p className="club-invite-promise">
-                    Finish Your Free Smarter.Poker Account Below To Claim Your Tournament Ticket And Join {clubDisplayName}.
+                    {clubPromo?.step1Promise || `Finish Your Free Smarter.Poker Account Below To Join ${clubDisplayName}.`}
                   </p>
                 </div>
               </div>
+              {clubPromo?.figureLines?.length > 0 && (
+                <div className="club-invite-figures" data-testid="club-invite-social-proof">
+                  {clubPromo.figureLines.map((line) => (
+                    <span key={line} className="club-invite-figure-chip">{line}</span>
+                  ))}
+                </div>
+              )}
               <div className="club-invite-host" data-testid="club-invite-host">
                 {clubReferral.inviterAvatarUrl && !failedHostAvatar ? (
                   <img
@@ -2045,9 +2116,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 </p>
               )}
               <p className="club-invite-step-note" data-testid="club-invite-step-note">
-                {formStep === 1
-                  ? `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias To Join ${clubDisplayName} And Get Your Username For Your Ticket.`
-                  : `Step 2: Pick Your Poker Alias Below To Finish Joining ${clubDisplayName}, Then Send Your Username To ${hostDisplayName} For Your Ticket.`}
+                {formStep === 1 ? clubPromo?.step1Subline : clubPromo?.step2Subline}
+              </p>
+              <p className="club-invite-trust-strip" data-testid="signup-trust-strip">
+                {clubPromo?.trustLine || 'Free Account · No Card Needed · 18+ · No Real-Money Gambling'}
               </p>
             </div>
           )}
@@ -2057,17 +2129,32 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             </p>
           )}
           {formStep === 1 && iabInfo?.isMetaIAB && (
-            <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
-              Already Have An Account?{' '}
-              <button
-                type="button"
-                className="bridge-link"
-                disabled={Boolean(oauthLoading) || loading}
-                onClick={() => handleOAuthSignIn('facebook')}
-              >
-                Sign In With Facebook In One Tap
-              </button>
-            </p>
+            <>
+              <div className="club-invite-iab-banner" data-testid="signup-iab-escape-banner" role="status">
+                <span>
+                  Opening Inside {iabInfo.appName || 'This App'}? Tap The Menu (⋯) And Choose Open In Safari Or Chrome For 1-Tap Google Sign-In.
+                </span>
+                <button
+                  type="button"
+                  className="bridge-link"
+                  data-testid="signup-iab-copy-link-btn"
+                  onClick={handleCopySignupLink}
+                >
+                  {linkCopied ? 'Link Copied' : 'Copy Signup Link'}
+                </button>
+              </div>
+              <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
+                Already Have An Account?{' '}
+                <button
+                  type="button"
+                  className="bridge-link"
+                  disabled={Boolean(oauthLoading) || loading}
+                  onClick={() => handleOAuthSignIn('facebook')}
+                >
+                  Sign In With Facebook In One Tap
+                </button>
+              </p>
+            </>
           )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
@@ -2109,7 +2196,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                     </>
                   )}
                 </div>
-                {iabInfo?.isInAppBrowser && (
+                {iabInfo?.isInAppBrowser && !iabInfo?.isMetaIAB && (
                   <p className="bridge-foot" data-testid="signup-iab-copy-link" style={{ marginTop: 4, marginBottom: 8 }}>
                     Prefer Safari Or Chrome?{' '}
                     <button
@@ -2225,6 +2312,24 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             .club-invite-step-note {
               margin: 0; font-size: 12.5px; line-height: 1.45; color: #c7d9ea;
               padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .club-invite-figures {
+              display: flex; flex-wrap: wrap; gap: 6px;
+            }
+            .club-invite-figure-chip {
+              font-size: 11.5px; font-weight: 650; color: #dff4ff;
+              padding: 4px 9px; border-radius: 999px;
+              background: rgba(18, 158, 210, 0.18); border: 1px solid rgba(79, 197, 255, 0.35);
+            }
+            .club-invite-trust-strip {
+              margin: 0; font-size: 11.5px; font-weight: 600; color: #9ec0d8;
+              text-align: center; letter-spacing: .01em;
+            }
+            .club-invite-iab-banner {
+              display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+              margin: 0 0 12px; padding: 9px 12px; border-radius: 8px;
+              background: rgba(18, 42, 66, 0.85); border: 1px solid rgba(79, 197, 255, 0.35);
+              color: #d8ebfa; font-size: 12.5px; line-height: 1.4;
             }
             @media (max-width: 520px) {
               .club-invite-brand { gap: 8px; margin: 0 0 12px; padding: 11px 12px; }

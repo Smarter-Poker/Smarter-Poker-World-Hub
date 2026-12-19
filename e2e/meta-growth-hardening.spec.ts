@@ -328,7 +328,8 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     iabPage.on('pageerror', (err) => iabErrors.push(err.message));
     await stubExternalThirdParties(iabPage);
     await iabPage.goto('/auth/signup?invite=ZG9YGMZ', { waitUntil: 'domcontentloaded' });
-    await expect(iabPage.getByTestId('copy-invite-link-proactive')).toBeVisible();
+    await expect(iabPage.getByTestId('signup-iab-escape-banner')).toBeVisible();
+    await expect(iabPage.getByTestId('signup-iab-copy-link-btn')).toBeVisible();
     expect(iabErrors).toEqual([]);
     await iabContext.close();
   });

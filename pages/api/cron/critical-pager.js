@@ -99,7 +99,8 @@ async function handler(req, res) {
             emailed = r.ok;
             if (!r.ok) errors.push(r.error);
         }
-        if (p.need_sms && p.rule !== TEXT_CHANNEL_RULE && texts.working !== false) {
+        const shouldTrySms = p.need_sms && p.rule !== TEXT_CHANNEL_RULE && texts.working !== false;
+        if (shouldTrySms) {
             const r = await sendSms(`Smarter.Poker CRITICAL: ${p.title}`);
             texted = r.ok;
             if (!r.ok) errors.push(r.error);
@@ -107,15 +108,19 @@ async function handler(req, res) {
         // Best-effort Twilio-independent backup channels (Admin Web Push + JSON Webhook).
         // Isolated from `errors` and `fn_sp_critical_mark` so a missing env var or
         // backup failure never consumes one of the 5 attempts or prevents Email delivery.
+        // Only fan out when a primary channel (email or eligible SMS) is actually due on
+        // this tick: email-only `texts_down` rows and already-emailed rows waiting on SMS
+        // recovery keep `sms_at IS NULL` in `fn_sp_critical_scan()`, so checking raw
+        // `p.need_sms` re-pushed Web Push every 5 minutes for 24 hours.
         let backup = null;
-        if (p.need_email || p.need_sms) {
+        if (p.need_email || shouldTrySms) {
             try {
                 backup = await dispatchBackupPage(sb, p);
             } catch {
                 backup = { delivered: false };
             }
+            await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: emailed, p_sms: texted, p_error: errors.length ? errors.join(' | ') : null });
         }
-        await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: emailed, p_sms: texted, p_error: errors.length ? errors.join(' | ') : null });
         results.push({ id: p.id, rule: p.rule, emailed, texted, backup, errors });
     }
     // Failover for the 1-minute Hetzner Trivia tournament & horse driver.

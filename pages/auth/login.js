@@ -53,6 +53,7 @@ import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
+import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -105,7 +106,7 @@ export async function getServerSideProps({ req, res, query }) {
       return { props: { initialClubReferral: enriched || referral } };
     }
   } catch {
-    /* Non-blocking: login stays functional without club SSR context. */
+    /* Non-blocking: ordinary login works unchanged. */
   }
   return { props: { initialClubReferral: null } };
 }
@@ -115,11 +116,6 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
   const loginClubReferral = initialClubReferral?.kind === 'club' ? initialClubReferral : null;
   const loginClubName = loginClubReferral?.clubName || '';
-  const loginHostName = loginClubReferral
-    ? (loginClubReferral.inviterName && loginClubReferral.alias && loginClubReferral.inviterName.toLowerCase() !== loginClubReferral.alias.toLowerCase()
-      ? `${loginClubReferral.inviterName} (${loginClubReferral.alias})`
-      : (loginClubReferral.inviterName || loginClubReferral.alias || 'Your Host'))
-    : '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -711,38 +707,6 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
       </Head>
       <BridgeAuthShell title={loginClubName ? `Sign In For ${loginClubName}` : 'Welcome Back'}>
         <AuthEntryChoices current="login" query={router.query} />
-        {loginClubReferral && (
-          <div className="bridge-club-login-card" data-testid="login-club-invite-card">
-            <div className="bridge-club-login-top">
-              {loginClubReferral.clubLogoUrl && (
-                <img
-                  src={loginClubReferral.clubLogoUrl}
-                  alt={`${loginClubName} Logo`}
-                  className="bridge-club-login-logo"
-                />
-              )}
-              <div className="bridge-club-login-copy">
-                <span className="bridge-club-login-eyebrow">Smarter.Poker · {loginClubName}</span>
-                <p className="bridge-club-login-text">
-                  Sign In Below To Carry Your {loginClubName} Invite Straight Through And Claim Your Ticket.
-                </p>
-              </div>
-            </div>
-            <div className="bridge-club-login-host">
-              {loginClubReferral.inviterAvatarUrl && (
-                <img
-                  src={loginClubReferral.inviterAvatarUrl}
-                  alt={loginHostName}
-                  className="bridge-club-login-avatar"
-                />
-              )}
-              <div className="bridge-club-login-host-meta">
-                <strong>Invited By {loginHostName}</strong>
-                <span>Your {loginClubName} Host &amp; Agent</span>
-              </div>
-            </div>
-          </div>
-        )}
         {existingUser ? (
           <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
             <p className="bridge-foot">Signed In As <strong>{existingUser}</strong></p>
@@ -771,6 +735,52 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
           </div>
         ) : (
           <>
+            {initialClubReferral?.kind === 'club' && (() => {
+              const host = typeof formatClubHostIdentity === 'function'
+                ? formatClubHostIdentity(initialClubReferral)
+                : { clubDisplayName: initialClubReferral.clubName || 'Smarter.Poker Club', hostDisplayName: initialClubReferral.alias || 'Your Host' };
+              return (
+                <div
+                  className="bridge-club-login-card"
+                  data-testid="login-club-invite-banner"
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    marginBottom: '14px',
+                    padding: '11px 13px',
+                    borderRadius: '10px',
+                    border: '1.5px solid rgba(246, 201, 91, 0.5)',
+                    background: 'linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.94))',
+                    color: '#eef6ff',
+                  }}
+                >
+                  {initialClubReferral.clubLogoUrl ? (
+                    <img
+                      src={initialClubReferral.clubLogoUrl}
+                      alt={`${host.clubDisplayName} Logo`}
+                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
+                    />
+                  ) : null}
+                  <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: 1 }}>
+                    <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
+                      Sign In To Join {host.clubDisplayName}
+                    </strong>
+                    <span style={{ fontSize: '0.8rem', color: '#f6c95b', fontWeight: 600 }}>
+                      Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
+                    </span>
+                  </div>
+                  {initialClubReferral.inviterAvatarUrl ? (
+                    <img
+                      src={initialClubReferral.inviterAvatarUrl}
+                      alt={host.hostDisplayName}
+                      className="bridge-club-login-avatar"
+                    />
+                  ) : null}
+                </div>
+              );
+            })()}
             {triviaHandoff ? (
               <div
                 data-trivia-login-handoff-callout="true"

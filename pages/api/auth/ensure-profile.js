@@ -127,7 +127,7 @@ export default async function handler(req, res) {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, avatar_url, created_at, last_active, is_online, diamonds, phone_verified')
+              .select('id, username, full_name, email, avatar_url, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -208,6 +208,25 @@ export default async function handler(req, res) {
               const createdTime = new Date(existingProfile.created_at).getTime();
               const now = Date.now();
               const isBrandNew = (now - createdTime) < 60000; // Created in last 60 seconds
+
+              // Owner new-signup push/bell/email alert (2026-12-19): the auth.users
+              // trigger `handle_new_user()` creates `public.profiles` synchronously at
+              // signup, so normal signups always enter this `existingProfile` branch and
+              // never reached the orphaned-profile INSERT branch below. Run the
+              // idempotent owner alert here for fresh profiles (< 24h) that have not
+              // yet stamped `owner_organic_alert_sent_at`, so repeat logins do zero work.
+              const withinOwnerAlertWindow = Number.isFinite(createdTime) && (now - createdTime) < 24 * 60 * 60 * 1000;
+              if (withinOwnerAlertWindow && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+                  try {
+                      const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+                      await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                          profile: existingProfile,
+                          includeAllOrganicSignups: true,
+                      });
+                  } catch (alertErr) {
+                      console.warn('[ANTIGRAVITY] Owner signup alert failed (non-fatal):', alertErr?.message || alertErr);
+                  }
+              }
 
               // The phone-verification welcome screen (2026-10-07): the DB trigger
               // creates the profile at signUp, so by the time /auth/callback asks,
@@ -587,10 +606,13 @@ export default async function handler(req, res) {
             })();
           }
 
-          // Owner alert when a real independent user joins (not via owner link, not in any club)
+          // Owner alert when a real human user joins (idempotent; skips owner-invited users already notified via club_invite_joined)
           try {
               const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
-              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, { profile: newProfile });
+              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                  profile: newProfile,
+                  includeAllOrganicSignups: true,
+              });
           } catch (alertErr) {
               console.warn('[ANTIGRAVITY] Owner independent-signup alert failed (non-fatal):', alertErr?.message || alertErr);
           }
