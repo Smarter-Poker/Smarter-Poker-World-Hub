@@ -1542,7 +1542,7 @@ import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 // 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
 import './sms-code-limits-survive-code-replacement.test.mjs';
-// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Prelude only.
+// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Twilio carries the codes (2026-12-19).
 import './sms-send-guard-refuses-pumping.test.mjs';
 // 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
 import './supabase-secret-key-is-per-app.test.mjs';

@@ -63,7 +63,7 @@
        verifies, by exact match with what was stored.
 
    ═══ A REPEAT TAP IS NOT A FAILED SEND (2026-12-18) ════════════════════
-   Prelude refuses a second send seconds after the first. Passing that on told
+   The provider refused a second send seconds after the first. Passing that on told
    a person whose code had just arrived "too many codes, try again in a few
    minutes". A repeat inside the 60 second resend interval now answers with the
    code already sent (same challenge id, time left). It asks nobody and spends
@@ -79,14 +79,18 @@
    challenge binds it.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-import { smsNumberSuppressed, sendSms } from './dailyDigest/delivery.mjs';
-import { guardSmsSend, preludeSignalsFor } from './smsSendGuard.mjs';
+import crypto from 'crypto';
+import { smsNumberSuppressed, sendSms, smsStatusCallbackUrl } from './dailyDigest/delivery.mjs';
+import { guardSmsSend } from './smsSendGuard.mjs';
 import { durableCallerKey } from './apiRateLimit';
 import {
-    sendPreludeVerification,
-    checkPreludeVerification,
+    sendTwilioCodeText,
+    checkTwilioVerification,
+    twilioCredentials,
+    twilioTextConfigured,
+    twilioVerifyConfigured,
     recentCodeSend,
-    PRELUDE_VERIFY_MARKER,
+    TWILIO_VERIFY_MARKER,
     OTP_RESEND_SECONDS,
 } from './phoneVerification.mjs';
 import { sendTransactionalEmail, isDeliverableAddress } from './email/transactionalEmail.mjs';
@@ -102,16 +106,15 @@ export const FACTOR_SECRET_PREFIX = 'sms:';
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/* ── Prelude is the only code provider (2026-12-11, security lane X1). The
-      Twilio fallback is retired: the account is suspended, and a direct
-      Twilio text skipped Prelude's fraud screening. The .trim() is
-      load-bearing: production env values have carried a trailing newline. */
-const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-
+/* ── Twilio texts every second-factor code (owner direction, 2026-12-19:
+      Twilio is back; the stand-in provider used while it was locked is
+      removed). A 6-digit code is generated here and texted from the
+      platform's own number; every send still passes guardSmsSend and the
+      durable caps below. Credentials are read per call and trimmed:
+      production env values have carried a trailing newline. */
 export function smsProviderConfigured() {
-    return Boolean(preludeApiKey);
+    return twilioTextConfigured(twilioCredentials());
 }
-/** @deprecated name kept for existing imports; Prelude only. */
 export const twilioConfigured = smsProviderConfigured;
 
 /** Normalise any phone input to E.164. Identical to send-otp.js. */
@@ -195,7 +198,7 @@ export async function durableAllow(supabase, key, limit, windowSeconds) {
  */
 export async function sendMfaCode(supabase, phone, { userId = null, req = null } = {}) {
     if (!smsProviderConfigured()) {
-        console.warn('[mfaSmsCode] PRELUDE_API_KEY not configured');
+        console.warn('[mfaSmsCode] Twilio is not configured');
         return {
             ok: false,
             status: 503,
@@ -280,7 +283,7 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
         return cannotTell;
     }
 
-    const otpCode = PRELUDE_VERIFY_MARKER;
+    const otpCode = crypto.randomInt(10 ** (MFA_CODE_LENGTH - 1), 10 ** MFA_CODE_LENGTH).toString();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
 
     // Namespaced insert, falling back to the bare number if the column
@@ -310,14 +313,10 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
     row = data;
 
     try {
-        const signals = preludeSignalsFor(req);
-        await sendPreludeVerification({
-            apiKey: preludeApiKey,
+        await sendTwilioCodeText({
             phone,                              // always the REAL number
-            channel: 'sms',
-            codeSize: MFA_CODE_LENGTH,
-            ip: signals.ip,
-            userAgent: signals.userAgent,
+            body: `Your Smarter.Poker code is: ${otpCode}. Expires in 10 min.`,
+            statusCallback: smsStatusCallbackUrl(),
         });
     } catch (err) {
         // Do not leave an unusable code behind if the carrier refused it.
@@ -326,9 +325,9 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
             if (delErr) console.warn('[mfaSmsCode] Failed to clean up unsent OTP:', delErr.message);
         }
         console.warn('[mfaSmsCode] SMS send error:', err?.message || err);
-        if (err?.code === 21211 || err?.code === 'invalid_phone_number') return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
+        if (err?.code === 21211) return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
         if (err?.code === 21614) return { ok: false, status: 400, error: 'That number is not a valid mobile number', useBackupCode: true };
-        if (err?.code === 21608 || err?.code === 'blocked') return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 21608 || err?.code === 21610) return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
         if (err?.code === 'too_many_requests') {
             // Two taps that raced past the check above: the first one's code is
             // on its way. Only this request's own row was removed.
@@ -336,7 +335,7 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
             if (first) return alreadySent(first, phone, key);
         }
         if (err?.code === 'too_many_requests') return { ok: false, status: 429, error: 'Too many codes requested. Try again in a few minutes, or use a backup code.', useBackupCode: true };
-        if (err?.code === 20003 || err?.code === 20005 || err?.code === 'unauthorized' || err?.code === 'insufficient_balance') {
+        if (err?.code === 'unauthorized') {
             return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
         }
         return { ok: false, status: 502, error: 'Failed to send your code. Try again, or use a backup code.', useBackupCode: true };
@@ -414,16 +413,19 @@ async function checkAgainstKey(supabase, key, code, challengeId, userId) {
     }
 
     let codeMatched = false;
-    if (stored.code === PRELUDE_VERIFY_MARKER) {
-        if (!preludeApiKey) {
+    if (stored.code === TWILIO_VERIFY_MARKER) {
+        // A code the phone-verification page asked Twilio Verify to send
+        // (a current-number proof during a number change reads that row).
+        const twilio = twilioCredentials();
+        if (!twilioVerifyConfigured(twilio)) {
             return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
         }
         try {
             const rawPhone = key.startsWith(MFA_KEY_PREFIX) ? key.slice(MFA_KEY_PREFIX.length) : key;
-            const check = await checkPreludeVerification({
-                apiKey: preludeApiKey,
+            const check = await checkTwilioVerification({
                 phone: rawPhone,
                 code,
+                creds: twilio,
             });
             if (check.expired) {
                 const { error: e } = await supabase.from('sms_otp_codes').delete().eq('id', stored.id);
@@ -431,8 +433,8 @@ async function checkAgainstKey(supabase, key, code, challengeId, userId) {
                 return { ok: false, status: 400, error: 'That code has expired. Please request a new one.', expired: true };
             }
             codeMatched = check.approved === true;
-        } catch (preludeErr) {
-            console.warn('[mfaSmsCode] Prelude check failed:', preludeErr?.message || preludeErr);
+        } catch (verifyErr) {
+            console.warn('[mfaSmsCode] Twilio Verify check failed:', verifyErr?.message || verifyErr);
             codeMatched = false;
         }
     } else {

@@ -78,8 +78,8 @@ test('confirmation toast reports only actual grants and preserves a partial pack
 
 test('a phone code the platform makes itself is six digits, and every input takes six (F2.5)', () => {
   const sendOtp = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
-  // 2026-12-11: the platform no longer makes phone codes itself; Prelude does,
-  // so no short local code can be minted here.
+  // Phone-verification codes are made and checked by Twilio Verify
+  // (2026-12-19), so no short local code can be minted here.
   assert.doesNotMatch(sendOtp, /crypto\.randomInt\(/);
   const page = readFileSync(new URL('../pages/hub/verify-phone.js', import.meta.url), 'utf8');
   assert.match(page, /replace\(\/\\D\/g, ''\)\.slice\(0, 6\)/);

@@ -28,8 +28,8 @@
  * speaking markets the verify page offers. Countries the page lists that are
  * common SMS-pumping destinations stay off until a real player needs one:
  * adding a country is one line here and one in Commander's copy
- * (src/lib/commander/smsSendGuard.js), and should be matched by Prelude's
- * dashboard geo permissions.
+ * (src/lib/commander/smsSendGuard.js), and should be matched by the Twilio
+ * account's SMS and Voice geo permissions.
  *
  * NANP: +1 covers 25 countries. The guard reads the region, not the dial
  * code, so a Caribbean +1 number (a classic pumping range) is refused while
@@ -188,22 +188,4 @@ export async function guardSmsSend(supabase, { phone, purpose, userId = null, ca
         }
     }
     return { ok: true, country: dest.country };
-}
-
-/**
- * Prelude's anti-fraud signals for a web request (Verify v2 `signals`).
- * The address is the one Vercel sets (x-real-ip), never the client-supplied
- * leftmost x-forwarded-for.
- */
-export function preludeSignalsFor(req) {
-    const headers = req?.headers || {};
-    const realIp = typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'].trim() : '';
-    let ip = realIp;
-    if (!ip && typeof headers['x-forwarded-for'] === 'string') {
-        const parts = headers['x-forwarded-for'].split(',');
-        ip = parts[parts.length - 1].trim();
-    }
-    if (!ip) ip = req?.socket?.remoteAddress || '';
-    const ua = typeof headers['user-agent'] === 'string' ? headers['user-agent'].trim() : '';
-    return { ip: ip || null, userAgent: ua || null };
 }
