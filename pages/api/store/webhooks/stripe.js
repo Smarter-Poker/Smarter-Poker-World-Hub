@@ -36,6 +36,7 @@ import {
 const {
     buildPrintfulItems,
     cancelPrintfulOrder,
+    classifyPrintfulFailure,
     createPrintfulOrder,
     isAutoConfirmEnabled,
     normalizePrintfulRecipient,
@@ -609,11 +610,13 @@ async function handleCheckoutCompleted(session) {
                 && stockTaken
                 && settledMode === 'automatic'
                 && settledMetadata.fulfillment_status === 'submitting') {
+                let cachedPrintfulItems = null;
                 try {
+                    cachedPrintfulItems = buildPrintfulItems(orderItems);
                     const providerOrder = await createPrintfulOrder({
                         orderId: metadata.order_id,
                         recipient,
-                        items: buildPrintfulItems(orderItems),
+                        items: cachedPrintfulItems,
                         confirm: isAutoConfirmEnabled(),
                     });
                     const providerStatus = String(providerOrder?.status || 'submitted').slice(0, 80);
@@ -639,6 +642,7 @@ async function handleCheckoutCompleted(session) {
                         throw fulfillmentUpdateError || new Error('Printful submission was not recorded');
                     }
                 } catch (fulfillmentError) {
+                    const classified = classifyPrintfulFailure(fulfillmentError);
                     const failedAt = new Date().toISOString();
                     const { data: failedOrder, error: failedUpdateError } = await getSupabase()
                         .from('merchandise_orders')
@@ -648,10 +652,13 @@ async function handleCheckoutCompleted(session) {
                                 ...settledMetadata,
                                 fulfillment_provider: 'printful',
                                 fulfillment_mode: 'automatic',
-                                fulfillment_status: 'provider_unknown',
+                                fulfillment_status: classified.fulfillmentStatus || 'provider_unknown',
+                                printful_external_id: sanitizeExternalOrderId(metadata.order_id),
+                                ...(cachedPrintfulItems ? { printful_items: cachedPrintfulItems } : {}),
                                 needs_review: true,
-                                reason: 'printful_submission_state_unknown',
-                                failure_code: String(fulfillmentError?.code || 'PRINTFUL_REQUEST_FAILED').slice(0, 80),
+                                reason: classified.reason,
+                                failure_code: classified.failureCode,
+                                failure_http_status: classified.httpStatus,
                                 flagged_at: failedAt,
                             },
                             updated_at: failedAt,
@@ -664,8 +671,8 @@ async function handleCheckoutCompleted(session) {
                         );
                     }
                     // The immutable external id is retained for reconciliation.
-                    // Do not retry submission blindly: a timeout may mean the
-                    // provider accepted the order and only its response was lost.
+                    // Retries always check GET /orders/@<external_id> first before
+                    // submitting so a lost response can never duplicate an order.
                 }
             }
 

@@ -12,6 +12,10 @@
 
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
+import {
+    MIDDLEWARE_SUPABASE_FETCH_TIMEOUT_MS,
+    withSupabaseFetchTimeout,
+} from './supabaseFetchTimeout.mjs';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co';
 
@@ -65,6 +69,9 @@ export function createMiddlewareClient(request: NextRequest, response: NextRespo
                         ...options,
                     });
                 },
+            },
+            global: {
+                fetch: withSupabaseFetchTimeout(undefined, MIDDLEWARE_SUPABASE_FETCH_TIMEOUT_MS),
             },
         }
     );

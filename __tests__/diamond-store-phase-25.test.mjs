@@ -602,6 +602,10 @@ async function loadFulfillmentHandler(orders) {
     '../../../src/lib/horses/operatorRoute.js': {
       requireOperatorWriteSecondFactor: async (req) => String(req?.method || 'GET').toUpperCase() === 'GET',
     },
+    '../../../src/lib/store/printfulRetryQueue.mjs': {
+      reconcileSinglePrintfulOrder: async () => ({ ok: true, status: 'not_applicable' }),
+      drainPrintfulRetryQueue: async () => ({ ok: true, processed: 0 }),
+    },
   };
   const module = new SourceTextModule(FULFILLMENT_API, { identifier: 'fulfillment-operations.js' });
   await module.link(async (specifier) => {
