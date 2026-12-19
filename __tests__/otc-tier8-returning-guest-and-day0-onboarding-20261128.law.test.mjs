@@ -143,7 +143,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
 
   const pillMod = compileModule('src/components/seo/ReturningGuestSyncPill.jsx', (name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
-    if (name === './SmarterQuickSignupSheet') {
+    if (name === './quickSignup') {
       return { openQuickSignup: (payload) => quickSignupCalls.push(payload) };
     }
     if (name.endsWith('/seoFunnelTelemetry')) {

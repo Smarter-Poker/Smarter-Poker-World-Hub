@@ -4,4 +4,5 @@
 
 export { useLiveHelp, AGENTS } from './useLiveHelp';
 export type { Agent, Message } from './useLiveHelp';
-export { LiveHelpPanel } from './LiveHelpPanel';
+// LiveHelpPanel is not re-exported: UniversalHeader loads it on first open, and
+// one re-export here puts it back on every page.

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { cronFailureEvent, nextFailureEpisode, settleFailureEpisode } from '../src/lib/ops/cronFailureAlerts.mjs';
 import { jobWatchConditions, jobWatchEvents } from '../src/lib/ops/scheduledJobWatch.mjs';
 import { HEARTBEAT_JOBS, silencePage, silenceStep, watchHetznerSilence } from '../src/lib/ops/hetznerSilence.mjs';
+import { readTextAccount, watchTextChannel } from '../src/lib/ops/textChannel.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const MIN = 60_000;
@@ -133,4 +134,35 @@ test('the Hetzner job watch opens one alert per subject, keeps it while it lasts
 
 test('the pager runs the job watch', () => {
   assert.match(read('pages/api/cron/critical-pager.js'), /jobs = await watchScheduledJobs\(sb\)/);
+});
+
+const TWILIO = { TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_PHONE_NUMBER: '+15005550006' };
+const twilio = (status, body = {}) => readTextAccount({ env: TWILIO, fetchImpl: async () => ({ ok: status < 400, status, json: async () => body }) });
+
+test('the text account is working, not working, or unknown, and unknown is an error', async () => {
+  assert.deepEqual(await twilio(200, { status: 'active' }), { working: true });
+  assert.equal((await twilio(200, { status: 'suspended' })).working, false);
+  assert.match((await twilio(401)).reason, /HTTP 401/, 'what a closed account answered on December 18');
+  assert.equal((await readTextAccount({ env: {} })).working, false);
+  await assert.rejects(twilio(503), /http 503/);
+  await assert.rejects(twilio(429), /http 429/);
+  await assert.rejects(twilio(200, {}), /text account read/);
+});
+
+test('a closed text account is one alert and one email page a week, and closes itself', async () => {
+  const db = database({ last: T0 });
+  const open = [];
+  const run = (minute, working) => watchTextChannel(db, { nowMs: T0 + minute * MIN, findOpen: async () => [...open],
+    readAccount: async () => (working ? { working } : { working, reason: 'closed' }),
+    record: async ([e]) => { if (e.status === 'firing') open.push(open.length + 1); else { assert.deepEqual(e.payload.resolves_event_ids, [1]); open.length = 0; } } });
+  for (let day = 0; day < 13; day += 1) await run(day * 1440, false);
+  assert.equal(open.length, 1);
+  assert.ok(db.pages.size >= 2 && db.pages.size <= 3, `${db.pages.size} pages in 13 days`);
+  assert.equal((await run(13 * 1440, true)).resolved, 1);
+  assert.equal(open.length, 0);
+});
+
+test('the pager asks about texts before it decides how to deliver', () => {
+  const pager = read('pages/api/cron/critical-pager.js');
+  assert.ok(pager.indexOf('await watchTextChannel(sb)') > 0 && pager.indexOf('await watchTextChannel(sb)') < pager.indexOf("rpc('fn_sp_critical_scan')"));
 });

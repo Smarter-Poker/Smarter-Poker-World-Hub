@@ -22,8 +22,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import PageTutorial from './PageTutorial';
-import TutorialPrompt from './TutorialPrompt';
+import dynamic from 'next/dynamic';
 import {
   getTutorialForPath,
   hasSeenPrompt,
@@ -32,6 +31,10 @@ import {
   OPEN_TUTORIAL_EVENT,
   TUTORIAL_WILL_OPEN_EVENT,
 } from '../../tutorials';
+
+// Fetched when a tour is offered or opened, not with every page.
+const PageTutorial = dynamic(() => import('./PageTutorial'), { ssr: false, loading: () => null });
+const TutorialPrompt = dynamic(() => import('./TutorialPrompt'), { ssr: false, loading: () => null });
 
 const TutorialContext = createContext({ tutorial: null, openPageTutorial: () => {}, isOpen: false });
 
@@ -47,6 +50,9 @@ export default function TutorialProvider({ children }) {
   const tutorial = useMemo(() => getTutorialForPath(asPath), [asPath]);
   const [open, setOpen] = useState(false);
   const [promptVisible, setPromptVisible] = useState(false);
+  // Stays mounted after the first opening so closing can finish its own cleanup.
+  const [everOpened, setEverOpened] = useState(false);
+  useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const promptTimerRef = useRef(null);
 
   const openPageTutorial = useCallback(() => {
@@ -143,7 +149,7 @@ export default function TutorialProvider({ children }) {
           onDismiss={() => setPromptVisible(false)}
         />
       ) : null}
-      {tutorial ? <PageTutorial tutorial={tutorial} open={open} onClose={closeTutorial} /> : null}
+      {tutorial && everOpened ? <PageTutorial tutorial={tutorial} open={open} onClose={closeTutorial} /> : null}
     </TutorialContext.Provider>
   );
 }
