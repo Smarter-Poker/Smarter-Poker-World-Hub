@@ -103,3 +103,9 @@ test('every reason the engine stores for a decided round has its own words', () 
         assert.deepEqual(formatTieBreakReason(reason), { label, isTieBreak }, reason);
     }
 });
+
+test('a receipt keeps the seat-ticket mark the database sends', () => {
+    // trivia_tournament_receipt_v1, read 2026-12-18: without the mark the page says First Nightly Free.
+    const raw = { ...RAW.receipt, entry: { ...RAW.receipt.entry, fundingSource: 'promo_treasury', seatTicket: true } };
+    assert.equal(projectNightlyDto('receipt', raw).entry.seatTicket, true);
+});
