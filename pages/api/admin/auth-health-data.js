@@ -74,14 +74,23 @@ async function handler(req, res) {
 
         if (view === 'signup') {
             const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            const safeFunnelQuery = () => {
+                try {
+                    const q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, created_at');
+                    const filtered = typeof q?.gte === 'function' ? q.gte('created_at', sevenDaysAgo) : q;
+                    return Promise.resolve(filtered.limit(2000)).catch(() => ({ data: [] }));
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
             const [healthRes, heartbeatsRes, errorsRes, growth, offersRes, ticketsRes, funnelRes] = await Promise.all([
                 adm.from('signup_health_view').select('*').maybeSingle(),
                 adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
                 adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
                 loadGrowthScorecard(adm),
                 adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500),
-                adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50),
-                adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content').gte('created_at', sevenDaysAgo).limit(2000),
+                Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
+                safeFunnelQuery(),
             ]);
             const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
             const kingsClubInvites = {
