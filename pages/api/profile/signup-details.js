@@ -4,7 +4,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { readSignupReferralBinding, clearSignupReferralBinding } from '../../../src/lib/signupReferralBinding';
 import { signupReferralMetadata, referralDestination } from '../../../src/lib/signupReferralAccount.mjs';
 import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
-import { isSafeRelativePath, claimInvite } from '../../../src/lib/clubInvite';
+import * as clubInviteLib from '../../../src/lib/clubInvite';
+const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
 import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
@@ -30,6 +31,22 @@ async function applySocialReferral(db, accountId, token, referral) {
             return 'This Club Invite Could Not Be Applied To Your Account.';
         }
         if (!claimed?.success) throw new Error('Club Invite Could Not Be Claimed');
+        if (typeof autoJoinInvitedClub === 'function') {
+            const clubNum = claimed?.club?.club_id ?? referral.clubNumber;
+            const clubId = claimed?.club?.id || null;
+            if (clubNum != null || clubId) {
+                try {
+                    await autoJoinInvitedClub(token, {
+                        clubId,
+                        clubNumber: clubNum,
+                        referralCode: referral.playerNumber || null,
+                        userId: accountId,
+                    });
+                } catch {
+                    /* non-blocking: club join page retries idempotently */
+                }
+            }
+        }
     }
     const { data, error } = await db.rpc('fn_settle_signup_referral', { p_referee: accountId });
     if (error) throw new Error('Referral Could Not Be Recorded');
@@ -99,6 +116,24 @@ export default async function handler(req, res) {
                     app_metadata: { signup_profile_details_pending: true, signup_profile_next: next, ...(referral ? { signup_referral: referral } : {}) },
                 });
                 if (error) throw new Error('Signup Could Not Be Resumed');
+            }
+            // Attach club-invited social signups to the club immediately upon OAuth
+            // account creation so even if a lead pauses on Step 2 they are already
+            // an active club member under their inviter (and emit club_invite_joined).
+            if (referral?.kind === 'club' && referral?.code && typeof autoJoinInvitedClub === 'function') {
+                const token = (req.headers.authorization || '').replace(/^Bearer /i, '').trim();
+                const clubNum = referral.clubNumber ?? null;
+                if (token && clubNum != null) {
+                    try {
+                        await autoJoinInvitedClub(token, {
+                            clubNumber: clubNum,
+                            referralCode: referral.playerNumber || null,
+                            userId: caller.id,
+                        });
+                    } catch {
+                        /* non-blocking: Step 2 submit and club join page retry idempotently */
+                    }
+                }
             }
             if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
             return res.status(200).json({ success: true, referral, next });

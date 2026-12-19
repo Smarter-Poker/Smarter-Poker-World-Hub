@@ -26,6 +26,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
 import {
+    autoJoinInvitedClub,
     claimInvite,
     clearPendingInvite,
     normalizeInviteCode,
@@ -427,6 +428,7 @@ export default function AuthCallback() {
                 //      and same-email-different-provider linking (LINKED). ──
                 setStatus('Setting up your account…');
                 let newPlayerNeedsPhone = false;
+                let ensuredBrandNew = false;
                 try {
                     const meta = user.user_metadata || {};
                     const fullName =
@@ -453,6 +455,10 @@ export default function AuthCallback() {
                             username,
                             avatar_url: meta.avatar_url || meta.picture || null,
                             metadata: meta,
+                            // Defer owner signup alert until Step 6.4 UTM attribution and
+                            // Step 6.6 / signup-details club-invite settlement finish so
+                            // club-invited OAuth signups never trigger a false "No Club Joined" alert.
+                            defer_owner_alert: true,
                         }),
                     });
 
@@ -472,6 +478,9 @@ export default function AuthCallback() {
                         // players go where they were going.
                         try {
                             const ensured = await resp.clone().json().catch(() => null);
+                            if (ensured?.isBrandNew === true || ensured?.created === true) {
+                                ensuredBrandNew = true;
+                            }
                             // ensure-profile reports a young, unverified profile
                             // whether it created the row or the DB trigger did.
                             const dismissed = !!user.user_metadata?.phone_prompt_dismissed_at;
@@ -580,13 +589,17 @@ export default function AuthCallback() {
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
                 const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
+                const bridgeHasReferral = bridgeSignup && Boolean(router.query.signup_referral || user.app_metadata?.signup_referral?.code);
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
                         userId: user.id, skipReferral: bridgeSignup,
                     }).catch(() => null)
                     : Promise.resolve(null);
-                const growthDone = session?.access_token
+                // When a bridge OAuth signup carries a club invite, let signup-details
+                // action:'begin' join the club WITH the inviter's referral code first so
+                // reddit-welcome's no-code ensurePromotionalClub never races ahead with invited_by=null.
+                const growthDone = session?.access_token && !bridgeHasReferral
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
                 let commanderInviteDone = Promise.resolve(null);
@@ -628,6 +641,19 @@ export default function AuthCallback() {
                         claimAttempted = true;
                         claimed = await claimInvite(session.access_token, invite);
                         if (claimed?.success) {
+                            // Attach the player to the invited club immediately on signup/callback
+                            // so they are already an active club member under their inviter even if
+                            // they leave before opening the club join page.
+                            if (claimed.status !== 'blocked' && typeof autoJoinInvitedClub === 'function'
+                                && (claimed.club?.club_id != null || claimed.club?.id)) {
+                                try {
+                                    await autoJoinInvitedClub(session.access_token, {
+                                        clubId: claimed.club.id,
+                                        clubNumber: claimed.club.club_id,
+                                        userId: user.id,
+                                    });
+                                } catch { /* non-blocking: club join page retries idempotently */ }
+                            }
                             // Only a fresh signup or a just-verified claim still
                             // has a join page to visit; joined, already_member
                             // and blocked do not.
@@ -798,8 +824,24 @@ export default function AuthCallback() {
                     const params = new URLSearchParams({ profile: 'social', next });
                     const expectedReferral = user.app_metadata?.signup_referral?.code || router.query.signup_referral;
                     if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
+                    if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !expectedReferral && session?.access_token) {
+                        fetch('/api/auth/ensure-profile', {
+                            method: 'POST',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                            body: JSON.stringify({ user_id: user.id }),
+                        }).catch(() => null);
+                    }
                     await router.replace(`/auth/signup?${params}`);
                     return;
+                }
+                if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !claimAttempted && session?.access_token) {
+                    fetch('/api/auth/ensure-profile', {
+                        method: 'POST',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                        body: JSON.stringify({ user_id: user.id }),
+                    }).catch(() => null);
                 }
                 const safeDest = typeof safeRedirectPath === 'function'
                     ? safeRedirectPath(dest, '/hub')
