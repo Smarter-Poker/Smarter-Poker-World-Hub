@@ -224,6 +224,86 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
 // Do not read the two lists below as protection for these prefixes.
 const BOTID_PATH_PREFIX = '/149e9513-01fa-4fb0-aad4-566afd725d1b/';
 
+// First-party Meta attribution cookie constants & helpers (kept inline here,
+// matching BOTID_PATH_PREFIX above and pinned against src/lib/meta/attributionCookie.mjs,
+// so the Edge bundle and strict middleware VM test harnesses need no new import).
+const META_ATTR_COOKIE_NAME = 'sp_meta_attr';
+const META_ATTR_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
+const META_FBCLID_RE = /^[A-Za-z0-9._-]{8,220}$/;
+const META_LEAD_ID_RE = /^[0-9]{6,32}$/;
+const META_UTM_RE = /^[A-Za-z0-9._:+/@ -]{1,120}$/;
+
+function cleanMetaAttrToken(value: string | null | undefined, maxLen: number, re: RegExp): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > maxLen || !re.test(trimmed)) return '';
+  return trimmed;
+}
+
+function attachMetaAttrCookie(request: NextRequest, response: NextResponse): NextResponse {
+  if (request.nextUrl.pathname.startsWith('/api/')) return response;
+  const rawSearch = request.nextUrl.search || '';
+  if (!rawSearch) return response;
+  const params = new URLSearchParams(rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch);
+  const fbclid = cleanMetaAttrToken(params.get('fbclid'), 220, META_FBCLID_RE);
+  const leadId = cleanMetaAttrToken(params.get('lead_id') || params.get('leadgen_id'), 32, META_LEAD_ID_RE);
+  const utmSource = cleanMetaAttrToken(params.get('utm_source'), 120, META_UTM_RE);
+  const utmMedium = cleanMetaAttrToken(params.get('utm_medium'), 120, META_UTM_RE);
+  const utmCampaign = cleanMetaAttrToken(params.get('utm_campaign'), 120, META_UTM_RE);
+  const utmContent = cleanMetaAttrToken(params.get('utm_content'), 120, META_UTM_RE);
+  const utmTerm = cleanMetaAttrToken(params.get('utm_term'), 120, META_UTM_RE);
+  if (!fbclid && !leadId && !utmSource && !utmMedium && !utmCampaign && !utmContent && !utmTerm) {
+    return response;
+  }
+  let existing: Record<string, unknown> = {};
+  const rawExisting = request.cookies.get(META_ATTR_COOKIE_NAME)?.value || '';
+  if (rawExisting && rawExisting.length <= 1500) {
+    try {
+      const parsed = JSON.parse(rawExisting);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed as Record<string, unknown>;
+      }
+    } catch {
+      existing = {};
+    }
+  }
+  const merged: Record<string, unknown> = {
+    ts: Number.isFinite(Number(existing.ts)) && Number(existing.ts) > 0 ? Math.floor(Number(existing.ts)) : Date.now(),
+  };
+  const pickFirst = (key: string, val: string, maxLen: number, re: RegExp) => {
+    const prev = cleanMetaAttrToken(typeof existing[key] === 'string' ? (existing[key] as string) : '', maxLen, re);
+    const chosen = prev || val;
+    if (chosen) merged[key] = chosen;
+  };
+  const pickLatest = (key: string, val: string, maxLen: number, re: RegExp) => {
+    const prev = cleanMetaAttrToken(typeof existing[key] === 'string' ? (existing[key] as string) : '', maxLen, re);
+    const chosen = val || prev;
+    if (chosen) merged[key] = chosen;
+  };
+  pickLatest('fbclid', fbclid, 220, META_FBCLID_RE);
+  pickLatest('leadId', leadId, 32, META_LEAD_ID_RE);
+  pickFirst('utmSource', utmSource, 120, META_UTM_RE);
+  pickFirst('utmMedium', utmMedium, 120, META_UTM_RE);
+  pickFirst('utmCampaign', utmCampaign, 120, META_UTM_RE);
+  pickFirst('utmContent', utmContent, 120, META_UTM_RE);
+  pickFirst('utmTerm', utmTerm, 120, META_UTM_RE);
+
+  const serialized = JSON.stringify(merged);
+  if (!serialized || serialized.length > 1500) return response;
+  const hostname = (request.nextUrl.hostname || '').trim().toLowerCase().replace(/:\d+$/, '');
+  const domain = hostname === 'smarter.poker' || hostname.endsWith('.smarter.poker') ? '.smarter.poker' : undefined;
+  const secure = hostname !== 'localhost' && !hostname.startsWith('127.');
+  response.cookies.set(META_ATTR_COOKIE_NAME, serialized, {
+    path: '/',
+    maxAge: META_ATTR_MAX_AGE_SECONDS,
+    sameSite: 'lax',
+    secure,
+    httpOnly: false,
+    ...(domain ? { domain } : {}),
+  });
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { hostname, pathname, search } = request.nextUrl;
 
@@ -281,7 +361,7 @@ export async function middleware(request: NextRequest) {
     target.search = queryAt >= 0 ? paidAcademy.slice(queryAt) : '';
     const response = NextResponse.redirect(target, 307);
     response.headers.set('Cache-Control', 'private, no-store');
-    return response;
+    return attachMetaAttrCookie(request, response);
   }
 
   // ── 2. Jurisdiction gate (geo-block) ───────────────────────────────────
@@ -570,9 +650,9 @@ export async function middleware(request: NextRequest) {
   }
 
   const redditStart = startResponse(request);
-  if (redditStart) return redditStart;
+  if (redditStart) return attachMetaAttrCookie(request, redditStart);
 
-  return NextResponse.next();
+  return attachMetaAttrCookie(request, NextResponse.next());
 }
 
 export const config = {

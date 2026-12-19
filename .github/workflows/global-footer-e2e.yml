@@ -314,6 +314,14 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
 
+      - name: Verify Meta IAB auth UX, Pixel 1146750628163022, WebView guard and /data-deletion
+        if: ${{ !cancelled() && steps.production_server_ready.outcome == 'success' }}
+        run: npx playwright test e2e/meta-growth-hardening.spec.ts --project=meta-growth-chromium --workers=1
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+          NEXT_PUBLIC_BASE_URL: http://127.0.0.1:${{ steps.port.outputs.port }}
+
       # 2026-12-08: scan yourself before someone else does. The first OWASP
       # ZAP scan of production found the shipped Next.js runtime inside a
       # published advisory range (rule 10003, Vulnerable JS Library, High).

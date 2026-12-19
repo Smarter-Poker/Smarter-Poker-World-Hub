@@ -244,6 +244,8 @@ export default function ClubMemberInvitePage() {
       <SEOHead
         title={pageTitle}
         description="Accept Your Poker Club Invitation To Connect Your Smarter.Poker Account And Customize Your Player Profile."
+        ogDescription="Accept Your Poker Club Invitation To Connect Your Smarter.Poker Account And Customize Your Player Profile."
+        ogImageAlt={pageTitle}
         canonical="/club-invite"
         noindex
       />
