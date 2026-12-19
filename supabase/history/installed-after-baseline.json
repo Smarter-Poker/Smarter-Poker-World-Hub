@@ -2059,6 +2059,18 @@
       "sha256": "51304766e0a21a1e8e657f53ae6a7e7ab8870cb04fe43ddadac9b5f7143fe600",
       "installedVersion": "20261219031705",
       "installedName": "digest_house_figures_plans_with_known_dates"
+    },
+    {
+      "path": "supabase/migrations/20261218142000_trivia_pvp_runback_horse_answers.sql",
+      "sha256": "08912435f7da9d853f0377896bb751de65b7a0081e8f502645632fd286db9c14",
+      "installedVersion": "20261219032245",
+      "installedName": "trivia_pvp_runback_horse_answers"
+    },
+    {
+      "path": "supabase/migrations/20261218142100_trivia_pvp_runback_horse_answers_like_a_person.sql",
+      "sha256": "884c1fdd9c1f2822c91513a9cf0e9ce37927d8d9fb0b1d851757a55e5829e9c6",
+      "installedVersion": "20261219033916",
+      "installedName": "trivia_pvp_runback_horse_answers_like_a_person"
     }
   ]
 }
