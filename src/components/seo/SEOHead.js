@@ -896,6 +896,8 @@ export default function SEOHead(props) {
       {imageMetadata.type && <meta key="og-image-type" property="og:image:type" content={imageMetadata.type} />}
       {imageMetadata.width && <meta key="og-image-width" property="og:image:width" content={String(imageMetadata.width)} />}
       {imageMetadata.height && <meta key="og-image-height" property="og:image:height" content={String(imageMetadata.height)} />}
+      {props.ogDescription && <meta key="og-description" property="og:description" content={props.ogDescription} />}
+      <meta key="og-image-alt" property="og:image:alt" content={props.ogImageAlt || props.title || 'Smarter.Poker'} />
       {geoRegion && <meta key="geo-region" name="geo.region" content={geoRegion} />}
       {geoPlacename && <meta key="geo-placename" name="geo.placename" content={geoPlacename} />}
       {geoPosition && (
