@@ -12,11 +12,7 @@ import {
   withAttributionNonce,
 } from '../../lib/acquisition/firstTouch.mjs';
 import { validateSignupEmail, needsEmailRepair } from '../../lib/acquisition/emailValidation.mjs';
-import {
-  QUICK_SIGNUP_EVENT,
-  QUICK_SIGNUP_STATE_EVENT,
-  openQuickSignup,
-} from './quickSignupEvents';
+import { openQuickSignup } from './quickSignupEvents';
 import styles from './SmarterSeoKit.module.css';
 
 const PLATFORM_COUNTS_TTL_MS = 5 * 60 * 1000;
@@ -86,7 +82,9 @@ function trackFunnelEvent(event, props) {
   trackSeoFunnelEvent(event, props);
 }
 
-export { QUICK_SIGNUP_EVENT, QUICK_SIGNUP_STATE_EVENT, openQuickSignup };
+export const QUICK_SIGNUP_EVENT = 'sp:open-quick-signup';
+export const QUICK_SIGNUP_STATE_EVENT = 'sp:quick-signup-state';
+export { openQuickSignup };
 
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
