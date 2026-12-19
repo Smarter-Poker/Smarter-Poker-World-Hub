@@ -610,7 +610,7 @@ async function handleCheckoutCompleted(session) {
                                 ...settledMetadata,
                                 fulfillment_provider: 'printful',
                                 fulfillment_mode: 'automatic',
-                                fulfillment_status: classified.fulfillmentStatus,
+                                fulfillment_status: classified.fulfillmentStatus || 'provider_unknown',
                                 printful_external_id: sanitizeExternalOrderId(metadata.order_id),
                                 ...(cachedPrintfulItems ? { printful_items: cachedPrintfulItems } : {}),
                                 needs_review: true,
