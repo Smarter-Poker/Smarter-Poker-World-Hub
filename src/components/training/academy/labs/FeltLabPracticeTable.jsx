@@ -1300,7 +1300,7 @@ export default function FeltLabPracticeTable({
       if (!getAccessToken()) {
         recordGuestFeltLabHand({ correct: Boolean(handWasCorrect) });
       } else {
-        void import('../../../../lib/meta/completeRegistration')
+        void import('../../../../lib/meta/activation')
           .then((m) => m.reportMetaActivation({
             eventName: 'FirstHandPlayed',
             userId: 'felt_lab',

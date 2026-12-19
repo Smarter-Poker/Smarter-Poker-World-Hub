@@ -817,7 +817,7 @@ export default function useServerGradedRun(mode, opts = {}) {
             lastSettlementRef.current = json;
             setLastSettlement(json);
             if (accountId) {
-                void import('../lib/meta/completeRegistration')
+                void import('../lib/meta/activation')
                     .then((m) => m.reportMetaActivation({
                         eventName: 'FirstTriviaCompleted',
                         userId: accountId,

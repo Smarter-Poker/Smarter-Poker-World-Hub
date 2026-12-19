@@ -20,11 +20,11 @@ import {
 } from './attributionCookie.mjs';
 import { detectInAppBrowser } from '../auth/inAppBrowser.mjs';
 import { trackRedditSignUp } from '../reddit/pixel';
+import { reportMetaActivation } from './activation';
 
-export { splitFullName };
+export { splitFullName, reportMetaActivation };
 
 const DEDUPE_PREFIX = 'sp_signup_conversion_';
-const ACTIVATION_PREFIX = 'sp_meta_activation_';
 const PURCHASE_PREFIX = 'sp_meta_purchase_';
 const FRESH_MS = 10 * 60 * 1000;
 const SKEW_MS = 60 * 1000;
@@ -44,18 +44,6 @@ function claimOnce(userId) {
     const key = DEDUPE_PREFIX + userId;
     if (window.sessionStorage.getItem(key)) return false;
     window.sessionStorage.setItem(key, '1');
-    return true;
-  } catch {
-    return true;
-  }
-}
-
-function claimActivationOnce(eventName, userId, dedupeKey = '') {
-  try {
-    const suffix = dedupeKey ? `_${dedupeKey}` : '';
-    const key = `${ACTIVATION_PREFIX}${eventName}_${userId || 'anon'}${suffix}`;
-    if (window.localStorage.getItem(key)) return false;
-    window.localStorage.setItem(key, '1');
     return true;
   } catch {
     return true;
@@ -237,55 +225,6 @@ export async function reportSignupConversion({
     /* Reddit reporting must never block signup */
   }
   return { reported: true, eventId, touch, setOnce };
-}
-
-/**
- * Fire a once-per-user high-intent activation milestone to both Meta Pixel and
- * authenticated server-side CAPI (`PhoneVerified`, `FirstHandPlayed`,
- * `FirstDrillCompleted`, `FirstTriviaCompleted`, `StartTrial`).
- */
-export async function reportMetaActivation({
-  eventName,
-  userId,
-  firstName,
-  lastName,
-  dedupeKey,
-  accessToken,
-  customData,
-} = {}) {
-  if (typeof window === 'undefined' || !eventName) return { reported: false };
-  if (!claimActivationOnce(eventName, userId, dedupeKey)) return { reported: false, duplicate: true };
-  const touch = firstTouchMetadata();
-  const cookieAttr = readFirstPartyAttrCookie();
-  const resolvedFbclid = (touch && touch.acquisition_fbclid) || cookieAttr?.fbclid || undefined;
-  const eventId = newMetaEventId();
-  trackMetaActivation(eventName, customData || {}, eventId);
-  try {
-    const token = await resolveClientAccessToken(accessToken);
-    if (token) {
-      await fetch('/api/meta/track-event', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          eventName,
-          eventId,
-          dedupeKey: typeof dedupeKey === 'string' ? dedupeKey : undefined,
-          firstName: typeof firstName === 'string' ? firstName : undefined,
-          lastName: typeof lastName === 'string' ? lastName : undefined,
-          fbclid: resolvedFbclid,
-          customData: customData || undefined,
-          eventSourceUrl: window.location?.href || undefined,
-        }),
-        keepalive: true,
-      });
-    }
-  } catch {
-    /* best-effort telemetry */
-  }
-  return { reported: true, eventId };
 }
 
 /**

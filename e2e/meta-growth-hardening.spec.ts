@@ -23,8 +23,9 @@ async function stubExternalThirdParties(page) {
 }
 
 test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard & /data-deletion', () => {
-  test('Facebook IAB on /auth/signup sets first-party sp_meta_attr cookie, promotes Facebook first, pre-fills lead email, and guards Google WebView 403', async ({ browser }) => {
+  test('Facebook IAB on /auth/signup sets first-party sp_meta_attr cookie, promotes Facebook first, pre-fills lead email, and guards Google WebView 403', async ({ browser, baseURL }) => {
     const context = await browser.newContext({
+      baseURL,
       userAgent: FB_IAB_UA,
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -74,8 +75,9 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     await context.close();
   });
 
-  test('Facebook IAB on /auth/login promotes Facebook first and guards Google WebView 403 with Copy Link fallback', async ({ browser }) => {
+  test('Facebook IAB on /auth/login promotes Facebook first and guards Google WebView 403 with Copy Link fallback', async ({ browser, baseURL }) => {
     const context = await browser.newContext({
+      baseURL,
       userAgent: FB_IAB_UA,
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -112,10 +114,10 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
     // Verify head meta tags
-    const fbAppId = await page.locator('meta[property="fb:app_id"]').getAttribute('content');
-    const domainVer = await page.locator('meta[name="facebook-domain-verification"]').getAttribute('content');
-    const ogDesc = await page.locator('meta[property="og:description"]').getAttribute('content');
-    const ogAlt = await page.locator('meta[property="og:image:alt"]').getAttribute('content');
+    const fbAppId = await page.locator('meta[property="fb:app_id"]').first().getAttribute('content');
+    const domainVer = await page.locator('meta[name="facebook-domain-verification"]').first().getAttribute('content');
+    const ogDesc = await page.locator('meta[property="og:description"]').first().getAttribute('content');
+    const ogAlt = await page.locator('meta[property="og:image:alt"]').first().getAttribute('content');
 
     expect(fbAppId).toBe('838993589254717');
     expect(domainVer).toBe('4biffukm6rd9wm7ogpjnepwrimua7c');
@@ -166,7 +168,7 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     });
 
     await page.goto('/data-deletion?code=sp-del-e2etest', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('h1')).toContainText('User Data Deletion Instructions');
+    await expect(page.locator('h1').first()).toContainText('User Data Deletion Instructions');
     await expect(page.getByTestId('data-deletion-status')).toBeVisible();
     await expect(page.getByTestId('data-deletion-status')).toContainText('sp-del-e2etest');
     await expect(page.getByTestId('data-deletion-status')).toContainText(/Completed/i);

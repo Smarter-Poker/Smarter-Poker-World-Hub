@@ -1849,7 +1849,7 @@ export default function useGTOTrainer(
               }
             });
             if (userId) {
-              void import('../lib/meta/completeRegistration')
+              void import('../lib/meta/activation')
                 .then((m) => m.reportMetaActivation({
                   eventName: 'FirstHandPlayed',
                   userId,
@@ -3165,7 +3165,7 @@ export default function useGTOTrainer(
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
     }
     if (userId) {
-      void import('../lib/meta/completeRegistration')
+      void import('../lib/meta/activation')
         .then((m) => m.reportMetaActivation({
           eventName: 'FirstDrillCompleted',
           userId,

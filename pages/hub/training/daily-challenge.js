@@ -365,7 +365,7 @@ export default function DailyChallengePage() {
         },
         'DailyChallenge'
       );
-      void import('../../../src/lib/meta/completeRegistration')
+      void import('../../../src/lib/meta/activation')
         .then((m) => {
           void m.reportMetaActivation({
             eventName: 'FirstHandPlayed',
