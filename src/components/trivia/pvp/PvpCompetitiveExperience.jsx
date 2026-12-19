@@ -47,6 +47,7 @@ import {
     pvpOutcomeInk,
     pvpOutcomeLabel,
     pvpPollDelay,
+    pvpSearchWindowSeconds,
     pvpSecondsUntil,
     pvpStakeEnterable,
     pvpServerAnchor,
@@ -938,7 +939,6 @@ function PvpHistory({ query,onSearch,onReview,cards,history, loading, error, onP
 export default function PvpCompetitiveExperience({
     user,
     authLoading,
-    pvpHorsesEnabled = false,
     onMatchActiveChange = null,
     onMatchSettled = null,
     onSyncContextChange = null,
@@ -1280,11 +1280,11 @@ export default function PvpCompetitiveExperience({
     }, [preferredStake, quote, selectedStake]);
 
     useEffect(() => {
-        const hasDeadline = dto?.ticket?.horseEligibleAt || dto?.ticket?.searchExpiresAt || dto?.match?.deadlineAt;
+        const hasDeadline = dto?.ticket?.searchExpiresAt || dto?.match?.deadlineAt;
         if (!hasDeadline) return undefined;
         const timer = window.setInterval(() => setClockNow(Date.now()), 1_000);
         return () => window.clearInterval(timer);
-    }, [dto?.match?.deadlineAt, dto?.ticket?.horseEligibleAt, dto?.ticket?.searchExpiresAt]);
+    }, [dto?.match?.deadlineAt, dto?.ticket?.searchExpiresAt]);
 
     useEffect(() => () => {
         if (answerTransitionRef.current) window.clearTimeout(answerTransitionRef.current);
@@ -2120,7 +2120,6 @@ export default function PvpCompetitiveExperience({
         }
     }, [incomingRematchToast?.challengeCode, readDto, rematchToastBusy, router, user?.id]);
     const selectedQuote = quote?.stakes?.find((entry) => entry.stake === selectedStake) || null;
-    const horseSeconds = pvpSecondsUntil(dto?.ticket?.horseEligibleAt, serverAnchor, clockNow);
     const searchSeconds = pvpSecondsUntil(dto?.ticket?.searchExpiresAt, serverAnchor, clockNow);
     const matchSeconds = pvpSecondsUntil(dto?.match?.deadlineAt, serverAnchor, clockNow);
     const currentQuestion = questions[questionIndex] || null;
@@ -2450,12 +2449,6 @@ export default function PvpCompetitiveExperience({
                                 <DataRow label="Current Balance" value={`${formatDiamonds(quote.balance)} Diamonds`} ink="blue" />
                                 <DataRow label="Questions" value={formatDiamonds(quote.questionCount)} />
                                 <DataRow label="Rules Version" value={quote.rulesVersion} preserveCase />
-                                <DataRow
-                                    label="AI Opponents"
-                                    value={pvpHorsesEnabled && quote.horseFallbackEnabled
-                                        ? `Eligible After ${quote.horseWaitSeconds.min} To ${quote.horseWaitSeconds.max} Seconds`
-                                        : 'Not In Rotation'}
-                                />
                                 <DataRow label="Tie" value="Stake Refunded" />
                                 <DataRow label="Cancellation" value="Search Only, Before Match" />
                             </dl>
@@ -2479,11 +2472,16 @@ export default function PvpCompetitiveExperience({
             disabled: busyAction !== null,
             onClick: handleCancel,
         };
-        const totalWait = Math.max(1, Number(dto.ticket?.horseWaitSeconds) || 30);
-        const remainingWait = Number.isFinite(horseSeconds) ? Math.max(0, Math.min(totalWait, horseSeconds)) : totalWait;
-        const radarPct = dto.ticket?.horseFallbackEnabled
-            ? Math.max(6, Math.min(100, Math.round(((totalWait - remainingWait) / totalWait) * 100)))
-            : 50;
+        // One search display for every searcher: time spent searching against
+        // the published search window. Nothing here counts down to the moment
+        // a particular kind of opponent may be seated (ledger 192).
+        const searchWindowSeconds = pvpSearchWindowSeconds(dto.ticket);
+        const searchedSeconds = Number.isFinite(searchWindowSeconds) && Number.isFinite(searchSeconds)
+            ? Math.max(0, searchWindowSeconds - searchSeconds)
+            : null;
+        const radarPct = Number.isFinite(searchedSeconds) && searchWindowSeconds > 0
+            ? Math.max(6, Math.min(100, Math.round((searchedSeconds / searchWindowSeconds) * 100)))
+            : 6;
         body = (
             <div className="trivia-pvp-layout trivia-pvp-layout--active">
                 <PvpArt priority />
@@ -2509,16 +2507,12 @@ export default function PvpCompetitiveExperience({
                     </dl>
                 </section>
                 <aside className="trivia-pvp-side">
-                    <p className="tc-label">Opponent Gate</p>
+                    <p className="tc-label">Time Searching</p>
                     <p className="trivia-pvp-countdown">
-                        {dto.ticket?.horseFallbackEnabled
-                            ? formatPvpDuration(horseSeconds)
-                            : 'Searching'}
+                        {Number.isFinite(searchedSeconds) ? formatPvpDuration(searchedSeconds) : 'Searching'}
                     </p>
                     <p className="trivia-pvp-fine-print">
-                        {dto.ticket?.horseFallbackEnabled
-                            ? 'Until The Search Expands To Include AI Opponents.'
-                            : 'Waiting For A Match.'}
+                        You Are Matched With The Next Available Player At This Stake.
                     </p>
                     <hr className="tc-rule" />
                     <p className="tc-label">Search Window</p>
