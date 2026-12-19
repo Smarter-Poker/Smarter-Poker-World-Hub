@@ -38,6 +38,7 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce } from '../../src/lib/meta/pixel';
+import { parseSignupPrefill, rememberPrefillPhone } from '../../src/lib/signupPrefill.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -416,6 +417,7 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
   const [step1Attempted, setStep1Attempted] = useState(false);
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
+  const [prefillApplied, setPrefillApplied] = useState(false);
   const [clubCompletion, setClubCompletion] = useState(null);
   const [copiedAlias, setCopiedAlias] = useState(false);
   const [failedHostAvatar, setFailedHostAvatar] = useState(false);
@@ -1030,20 +1032,15 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
     if (!router.isReady) return;
 
     const one = (v) => (Array.isArray(v) ? v[0] : v);
-    const emailParam = one(router.query.email);
-    const fnParam = one(router.query.fn) || one(router.query.firstName);
-    const lnParam = one(router.query.ln) || one(router.query.lastName);
-    const cleanNameParam = (raw) => {
-      if (typeof raw !== 'string') return '';
-      const trimmed = raw.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 60).trim();
-      return trimmed;
-    };
-    const safeFirst = cleanNameParam(fnParam);
-    const safeLast = cleanNameParam(lnParam);
-    const safeEmail = typeof emailParam === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailParam.trim())
-      ? emailParam.trim().toLowerCase()
-      : '';
+    // Route A personal links (src/lib/signupPrefill.mjs): fn, ln, email, phone.
+    const prefill = parseSignupPrefill(router.query);
+    const safeFirst = prefill.firstName;
+    const safeLast = prefill.lastName;
+    const safeEmail = prefill.email;
+    // Signup collects no phone; the verify-phone step prefills it from here.
+    if (prefill.phone) rememberPrefillPhone(prefill.phone);
     if (safeEmail || safeFirst || safeLast) {
+      setPrefillApplied(true);
       setFormData((prev) => ({
         ...prev,
         email: prev.email && prev.email.trim() ? prev.email : (safeEmail || prev.email),
@@ -1930,6 +1927,11 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
           )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
+          {prefillApplied && formStep === 1 && (
+            <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
+              We Filled In The Details You Already Gave Us. Check Them, Then Choose A Password.
+            </p>
+          )}
           {formStep === 1 && (() => {
             const facebookFirst = clubReferral ? Boolean(iabInfo.googleBlocked) : promoteFacebook;
             return (

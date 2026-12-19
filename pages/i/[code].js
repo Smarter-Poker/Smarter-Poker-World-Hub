@@ -34,13 +34,15 @@ import {
     bindResolvedSignupReferral, enrichClubReferralHost, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
 } from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
+// Route A personal links: fn, ln, email, phone ride through to /auth/signup.
+import { withSignupPrefill } from '../../src/lib/signupPrefill.mjs';
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
 
-export async function getServerSideProps({ params, req, res }) {
+export async function getServerSideProps({ params, req, res, query = {} }) {
     const code = normalizeInviteCode(String(params?.code || ''));
     if (!code) return { props: { invite: null, code: null } };
 
@@ -93,7 +95,7 @@ export async function getServerSideProps({ params, req, res }) {
         props: {
             code,
             preview: bot,
-            signupHref: signupHrefForBinding(referral),
+            signupHref: withSignupPrefill(signupHrefForBinding(referral), bot ? {} : query),
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,
