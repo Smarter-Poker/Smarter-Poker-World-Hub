@@ -165,6 +165,21 @@ export async function runMetaOAuthCanary({
     failures.push(`data_deletion_fetch_error:${err?.name || 'Error'}`);
   }
 
+  // 5. Primary Facebook Lead Ad invite signup link health (Kings Club ZG9YGMZ)
+  try {
+    const invRes = await fetchImpl(`${siteOrigin}/i/ZG9YGMZ`, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    checks.leadInviteStatus = invRes.status;
+    if (invRes.status !== 200) {
+      failures.push(`lead_invite_http_${invRes.status}`);
+    }
+  } catch (err) {
+    failures.push(`lead_invite_fetch_error:${err?.name || 'Error'}`);
+  }
+
   return {
     ok: failures.length === 0,
     checks,

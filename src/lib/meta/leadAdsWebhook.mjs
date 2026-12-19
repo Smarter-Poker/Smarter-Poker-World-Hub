@@ -78,10 +78,12 @@ export function extractLeadgenEvents(payload) {
 }
 
 export function parseLeadFieldData(fieldData) {
-  if (!Array.isArray(fieldData)) return { email: '', firstName: '' };
+  if (!Array.isArray(fieldData)) return { email: '', firstName: '', lastName: '', fullName: '', phone: '' };
   let email = '';
   let firstName = '';
+  let lastName = '';
   let fullName = '';
+  let phone = '';
   for (const field of fieldData) {
     if (!field || typeof field.name !== 'string') continue;
     const key = field.name.trim().toLowerCase();
@@ -89,12 +91,22 @@ export function parseLeadFieldData(fieldData) {
     if (!rawVal) continue;
     if (key === 'email' || key === 'work_email') email = rawVal;
     else if (key === 'first_name') firstName = rawVal.slice(0, 64);
+    else if (key === 'last_name') lastName = rawVal.slice(0, 64);
     else if (key === 'full_name') fullName = rawVal.slice(0, 120);
+    else if (key === 'phone_number' || key === 'phone') phone = rawVal.slice(0, 32);
   }
   if (!firstName && fullName) {
-    firstName = fullName.split(/\s+/).filter(Boolean)[0] || '';
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    firstName = parts[0] || '';
+    if (!lastName && parts.length > 1) lastName = parts.slice(1).join(' ');
   }
-  return { email, firstName: firstName.slice(0, 64) };
+  return {
+    email,
+    firstName: firstName.slice(0, 64),
+    lastName: lastName.slice(0, 64),
+    fullName: fullName.slice(0, 120),
+    phone,
+  };
 }
 
 export async function fetchLeadDetailsFromGraph(leadgenId, accessToken, fetchImpl = globalThis.fetch) {
@@ -126,9 +138,12 @@ export function buildLeadRecoverySignupUrl({ leadgenId, email, firstName, campai
   return `https://smarter.poker/auth/signup?${params.toString()}`;
 }
 
-export function buildLeadRecoveryEmail({ firstName, email, leadgenId }) {
+export function buildLeadRecoveryEmail({ firstName, email, leadgenId, signupUrlOverride = '' }) {
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
-  const signupUrl = buildLeadRecoverySignupUrl({ leadgenId, email, firstName: greetingName });
+  const signupUrl =
+    typeof signupUrlOverride === 'string' && signupUrlOverride.startsWith('https://smarter.poker/')
+      ? signupUrlOverride
+      : buildLeadRecoverySignupUrl({ leadgenId, email, firstName: greetingName });
   const subject = greetingName
     ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
     : 'Finish Setting Up Your Free Smarter.Poker Account';
