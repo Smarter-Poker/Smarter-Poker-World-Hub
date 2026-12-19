@@ -83,15 +83,6 @@ export function readerHtml(html, { pageUrl, site, canRead }) {
     // Links a publisher's own script adds later.
     const host = new URL(pageUrl).hostname;
     const added = `
-    <style>
-    .sp-proxy-badge {
-        position: fixed; bottom: 8px; right: 8px; z-index: 99999;
-        background: rgba(0,0,0,0.7); color: #fff; padding: 4px 8px;
-        border-radius: 4px; font-size: 10px; font-family: sans-serif;
-        opacity: 0.5; pointer-events: none;
-    }
-    </style>
-    <div class="sp-proxy-badge">via smarter.poker</div>
     <script>
     (function() {
         var reader = ${JSON.stringify(readerBase)};

@@ -42,7 +42,7 @@ export function oneStoryEach(stories) {
 
 /** What a reader would say is wrong with the text on screen, or null. */
 export function storyProblem(text) {
-  const shown = text.replace('via smarter.poker', '').replace(/\s+/g, ' ').trim();
+  const shown = text.replace(/\s+/g, ' ').trim();
   if (shown.length < 1500 && /couldn.t load|application error|error ?: ?\d{3}|article unavailable/i.test(shown)) return 'shows an error';
   return shown.length < 400 ? 'shows no story' : null;
 }
@@ -97,11 +97,12 @@ async function main() {
   const feed = await (await get('/api/news/articles?limit=60&offset=0')).json();
   const stories = [];
   const strays = [];
-  const { chromium } = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/package.json`)('playwright');
-  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] } : {});
+  // Safari's engine as an iPhone: what most readers open a shared link with.
+  const { webkit, devices } = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/package.json`)('playwright');
+  const browser = await webkit.launch();
   try {
     for (const story of oneStoryEach(feed.data || [])) {
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      const page = await browser.newPage(devices['iPhone 15']);
       let status = 0;
       let problem = 'did not open';
       try {
@@ -125,7 +126,7 @@ async function main() {
     const plain = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
     const topic = await (await get('/api/news/articles?limit=24&offset=0&category=industry')).json();
     const allowed = new Set((topic.data || []).map((s) => plain(s.title)));
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const page = await browser.newPage(devices['iPhone 15']);
     await page.goto(`${SITE}/hub/news?topic=industry`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForTimeout(9_000);
     const shown = await page.locator('.news-card-wrap h3, .list-title-btn').allTextContents();

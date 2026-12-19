@@ -51,7 +51,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null
           npm install --ignore-scripts --no-audit --no-fund "playwright@${PW_VERSION}"
-          if [ "${{ runner.environment }}" = "self-hosted" ]; then ./node_modules/.bin/playwright install chromium; else ./node_modules/.bin/playwright install --with-deps chromium; fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then ./node_modules/.bin/playwright install webkit; else ./node_modules/.bin/playwright install --with-deps webkit; fi
       - name: Read the live news pages
         env:
           PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
