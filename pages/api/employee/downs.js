@@ -8,6 +8,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+const EMPLOYEE_ROTATION_SELECT = 'id, venue_id, dealer_id, dealer_name, table_id, table_number, game_id, rotation_date, started_at, ended_at, duration_minutes, hands_dealt, tips_reported, break_after';
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -58,7 +60,7 @@ export default async function handler(req, res) {
           // Fetch dealer rotations (downs)
           let query = getSupabase()
               .from('commander_dealer_rotations')
-              .select('*')
+              .select(EMPLOYEE_ROTATION_SELECT)
               .eq('venue_id', venue_id)
               .eq('dealer_id', staff_id)
               .gte('started_at', `${from}T00:00:00`)

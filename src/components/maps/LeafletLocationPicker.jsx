@@ -37,6 +37,7 @@ import {
   loadPokerMapRuntime,
   resetPokerMapRuntime,
 } from '../../lib/poker-near-me/mapRuntime';
+import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 
 // The privacy circle is map data, so it keeps a data colour (the schema's
 // electric blue). Every other surface is painted by the shared console CSS.
@@ -160,10 +161,10 @@ export default function LeafletLocationPicker({ value, onChange, approximateOnly
   // Keep ref in sync so the long-lived map handlers always call the latest onChange
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
-  const defaultCenter = {
-    lat: (typeof value?.lat === 'number') ? value.lat : 36.1699,
-    lng: (typeof value?.lng === 'number') ? value.lng : -115.1398,
-  };
+  const initialPair = toLeafletLatLng(value?.lat, value?.lng);
+  const defaultCenter = initialPair
+    ? { lat: initialPair[0], lng: initialPair[1] }
+    : { lat: 36.1699, lng: -115.1398 };
 
   // Step 1: load the shared local Leaflet runtime. A failed dynamic import is
   // retryable; unlike the retired CDN promise, one network/CSP failure cannot
@@ -358,9 +359,9 @@ export default function LeafletLocationPicker({ value, onChange, approximateOnly
   }, [searchInput, searchAttempt]);
 
   const pickResult = useCallback(async (r) => {
-    const lat = parseFloat(r.lat);
-    const lng = parseFloat(r.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const pair = toLeafletLatLng(r?.lat, r?.lon);
+    if (!pair) return;
+    const [lat, lng] = pair;
     const approxPos = approximateOnly ? approximateLocation(lat, lng) : { lat, lng };
     if (mapInstance.current) mapInstance.current.setView([approxPos.lat, approxPos.lng], 14);
     if (markerRef.current) markerRef.current.setLatLng([approxPos.lat, approxPos.lng]);

@@ -11,6 +11,17 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+const VENUE_GAME_ALERT_SELECT = [
+  'id',
+  'user_id',
+  'venue_name',
+  'game_type',
+  'alert_via',
+  'active',
+  'last_triggered',
+  'created_at',
+].join(', ');
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -45,7 +56,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { data, error } = await supabase
         .from('venue_game_alerts')
-        .select('*')
+        .select(VENUE_GAME_ALERT_SELECT)
         .eq('user_id', user_id)
         .eq('active', true)
         .order('created_at', { ascending: false });
@@ -92,7 +103,7 @@ export default async function handler(req, res) {
           active: true,
           last_triggered: null,
         })
-        .select()
+        .select(VENUE_GAME_ALERT_SELECT)
         .maybeSingle();
       
       if (error) throw error;

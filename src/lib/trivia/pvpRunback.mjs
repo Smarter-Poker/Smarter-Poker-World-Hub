@@ -59,3 +59,14 @@ export function seriesTerms(info, source, quote, selection) {
         || (pending && info.rulesVersion!==quote.rulesVersion)) return null;
     return {action:'confirm',sourceMatchId:id,format:mode,stake:tier.stake,rulesVersion:quote.rulesVersion};
 }
+
+// While a rematch invitation is pending the screen reads it every few seconds,
+// whoever the opponent is: the read is what lets an answer land promptly, and
+// the same rhythm for every opponent keeps the screen from telling who is who
+// (ledger 193). Never later than just past the invitation's expiry.
+export const RUNBACK_PENDING_POLL_MS = 5000;
+export function runbackPendingPollMs(msUntilExpiry) {
+    const ms = Number(msUntilExpiry);
+    if (!Number.isFinite(ms)) return RUNBACK_PENDING_POLL_MS;
+    return Math.min(RUNBACK_PENDING_POLL_MS, Math.max(1000, ms + 250));
+}

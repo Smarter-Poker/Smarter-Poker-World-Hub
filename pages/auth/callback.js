@@ -43,6 +43,7 @@ import {
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
@@ -174,7 +175,7 @@ export default function AuthCallback() {
                     return;
                 }
 
-                const { code, token_hash, type, error: qError, error_description } = router.query;
+                const { code, token_hash, type, error: qError, error_code: qErrorCode, error_description } = router.query;
                 const hash = typeof window !== 'undefined' ? window.location.hash : '';
 
                 // ── 1. Surface OAuth/email-link server errors first ──
@@ -193,9 +194,14 @@ export default function AuthCallback() {
                 const hashParams = new URLSearchParams(
                     (hash || '').replace(/^#/, '')
                 );
-                const hError = hashParams.get('error') || hashParams.get('error_code');
+                const hErrorCode = hashParams.get('error_code');
+                const hError = hashParams.get('error') || hErrorCode;
                 const hDesc = hashParams.get('error_description');
                 const providerError = qError || hError;
+                const providerErrorCode =
+                    (Array.isArray(qErrorCode) ? qErrorCode[0] : qErrorCode) ||
+                    hErrorCode ||
+                    null;
                 if (providerError) {
                     const rawDesc =
                         (Array.isArray(error_description) ? error_description[0] : error_description) ||
@@ -209,10 +215,24 @@ export default function AuthCallback() {
                         || ''
                     ).trim().toLowerCase();
                     console.warn('[auth-callback] provider error:', normalizedCode, desc);
-                    reportAuthError('oauth_provider_error', {
-                        message: desc || normalizedCode,
-                        code: normalizedCode,
-                    });
+                    // User-cancelled OAuth (`access_denied`) and expired email links
+                    // (`otp_expired`) show inline guidance without polluting client_crash_log;
+                    // genuine provider/exchange failures (`server_error`, `unexpected_failure`)
+                    // remain durably logged.
+                    if (
+                        !expectedAuthRejectionReason({
+                            flow: 'oauth_provider_error',
+                            code: String(providerError),
+                            errorCode: providerErrorCode,
+                            message: desc || String(providerError),
+                        })
+                    ) {
+                        reportAuthError('oauth_provider_error', {
+                            message: desc || String(providerError),
+                            code: String(providerError),
+                            error_code: providerErrorCode || undefined,
+                        });
+                    }
                     void Promise.all([
                         import('../../src/lib/analytics'),
                         import('../../src/lib/meta/completeRegistration'),

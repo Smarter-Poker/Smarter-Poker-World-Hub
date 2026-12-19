@@ -19,6 +19,27 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 
+const SOCIAL_PAGE_POST_SELECT = [
+    'id',
+    'page_id',
+    'author_id',
+    'content',
+    'content_type',
+    'media_urls',
+    'thumbnail_url',
+    'link_preview',
+    'visibility',
+    'is_pinned',
+    'is_approved',
+    'post_type',
+    'like_count',
+    'comment_count',
+    'share_count',
+    'metadata',
+    'created_at',
+    'updated_at',
+].join(', ');
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -95,7 +116,7 @@ export default async function handler(req, res) {
           // were enumerable by author_id).
           let query = getSupabase()
               .from('social_page_posts')
-              .select('*')
+              .select(SOCIAL_PAGE_POST_SELECT)
               .eq('is_approved', true)
               .or('visibility.eq.public,visibility.is.null');
 
@@ -257,7 +278,7 @@ export default async function handler(req, res) {
                   is_approved: isOwner || !page.require_post_approval,
                   metadata: metadata || {}
               })
-              .select()
+              .select(SOCIAL_PAGE_POST_SELECT)
               .maybeSingle();
 
           if (error) return res.status(500).json({ success: false, error: 'Internal server error' });
@@ -359,7 +380,7 @@ export default async function handler(req, res) {
               .from('social_page_posts')
               .update(updates)
               .eq('id', id)
-              .select()
+              .select(SOCIAL_PAGE_POST_SELECT)
               .maybeSingle();
 
           if (error) return res.status(500).json({ success: false, error: 'Internal server error' });

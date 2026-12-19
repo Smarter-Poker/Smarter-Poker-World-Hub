@@ -85,7 +85,13 @@ test('no source file references a PNG or JPEG in public/ of 250 KB or more', () 
       const text = readFileSync(f, 'utf8');
       for (const [url, size] of oversized) {
         const sibling = url.replace(/\.(png|jpe?g)$/i, '.webp');
-        if (text.includes(sibling)) continue; // fallback half of an image-set() or <picture>
+        const optSibling = url.replace(/\.(png|jpe?g)$/i, '-opt-v1.webp');
+        if (
+          text.includes(sibling) ||
+          (text.includes(optSibling) && existsSync(join(PUBLIC, optSibling)))
+        ) {
+          continue; // fallback half of an image-set() or <picture>
+        }
         let at = text.indexOf(url);
         while (at !== -1) {
           const before = at === 0 ? '' : text[at - 1];

@@ -7,6 +7,23 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
+const PB_SESSION_DETAIL_SELECT = [
+  'id',
+  'game_type',
+  'player_count',
+  'capture_mode',
+  'client_profile',
+  'starting_stack',
+  'final_stack',
+  'hands_played',
+  'total_decisions',
+  'correct_calls',
+  'notes',
+  'started_at',
+  'ended_at',
+  'created_at',
+].join(', ');
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -36,7 +53,7 @@ export default async function handler(req, res) {
     // Fetch session with ownership check
     const { data: session, error: sessErr } = await getSupabase()
       .from('pb_sessions')
-      .select('*')
+      .select(PB_SESSION_DETAIL_SELECT)
       .eq('id', sessionId)
       .eq('user_id', user.id)
       .maybeSingle();

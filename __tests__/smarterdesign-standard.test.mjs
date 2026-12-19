@@ -57,8 +57,8 @@ export const SMARTERDESIGN_URL_ALLOWLIST = Object.freeze([
   /^\/images\/smarterdesign\/headers\/[a-z0-9-]+\.webp$/,
   /^\/images\/smarterdesign\/header-help\.webp$/,
   /^\/images\/smarterdesign\/plates\/vip-[a-z0-9-]+\.png$/,
-  /^\/images\/store-v3\/diamond-packages-sheet\.(?:webp|png)$/,
-  /^\/images\/store-v3\/club-shop-product-atlas-v2\.(?:webp|png)$/,
+  /^\/images\/store-v3\/diamond-packages-sheet(?:-opt-v1)?\.(?:webp|png)$/,
+  /^\/images\/store-v3\/club-shop-product-atlas-v2(?:-opt-v1)?\.(?:webp|png)$/,
   /^\/images\/merch\/neural-steel\/[a-z0-9-]+\.webp$/,
   /^\/images\/global-header\/global-header-desktop\.png$/,
   // The approved header's hashed derivatives (the same artwork as the PNG).
