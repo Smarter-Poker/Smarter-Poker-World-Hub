@@ -1,8 +1,5 @@
 import { isClubStaffMembership } from '../../../src/lib/club-arena/clubDataAuthorization.mjs';
-import {
-  computeHandChipsInvested,
-  evaluateRiverFoldStrongHand,
-} from '../../../src/lib/club-arena/handHistoryAnalytics.mjs';
+import { computeHandChipsInvested, evaluateRiverFoldStrongHand } from '../../../src/lib/club-arena/handHistoryAnalytics.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 /**
