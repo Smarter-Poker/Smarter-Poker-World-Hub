@@ -49,6 +49,18 @@ try {
         '-f', '__tests__/digest-daily-results-snapshot-before.sql',
         '-f', 'supabase/migrations/20261114163320_digest_daily_results_are_computed_before_the_digest.sql',
         '-f', '__tests__/digest-daily-results-snapshot-assert.sql']);
+    // The house figures plan with known dates (2026-12-18): the body production held,
+    // then the migration that pins and replaces it, with the same reports from both.
+    run('createdb', ['-h', socket, '-p', '56474', 'house_figures_bounds']);
+    run('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-h', socket, '-p', '56474', '-d', 'house_figures_bounds',
+        '-f', '__tests__/digest-house-figures.sql',
+        '-c', 'CREATE TABLE sp_digest_daily_results_snapshots(day date PRIMARY KEY, result jsonb)',
+        '-f', '__tests__/digest-house-figures-installed.sql',
+        '-c', 'REVOKE ALL ON FUNCTION public.fn_sp_digest_house_figures(date) FROM PUBLIC',
+        '-f', '__tests__/digest-house-figures-assert.sql',
+        '-f', '__tests__/digest-house-figures-bounds-before.sql',
+        '-f', 'supabase/migrations/20261219002145_digest_house_figures_plans_with_known_dates.sql',
+        '-f', '__tests__/digest-house-figures-bounds-after.sql']);
     // Promo controls (Dan, 2026-11-14): Welcome Back only for never-funded
     // players, the ledger write guard, the digest's promo chips and rule
     // check, the agent daily cap and the cashier's union/club names.
