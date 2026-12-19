@@ -373,6 +373,42 @@ export const OTP_RESEND_SECONDS = 60;
 export const OTP_MAX_ATTEMPTS = 5;
 export const PRELUDE_VERIFY_MARKER = '__PRELUDE_VERIFY__';
 
+/**
+ * This account's code to this number that is still inside the resend interval,
+ * or null. A repeat tap is answered with it instead of asking Prelude again,
+ * which refuses a second send seconds after the first. `phoneKey` is the
+ * storage key: the bare number for phone verification, `mfa:+1...` for a
+ * second-factor code, so neither is ever mistaken for the other.
+ */
+export async function recentCodeSend(supabase, { userId, phoneKey, label = 'phoneVerification' } = {}) {
+    if (!userId || !phoneKey) return null;
+    const { data, error } = await supabase
+        .from('sms_otp_codes')
+        .select('id, created_at')
+        .eq('user_id', userId)
+        .eq('phone', phoneKey)
+        .eq('code', PRELUDE_VERIFY_MARKER)
+        // A code spent on wrong guesses is not one to send anybody back to.
+        .lt('attempts', OTP_MAX_ATTEMPTS)
+        .gte('created_at', new Date(Date.now() - OTP_RESEND_SECONDS * 1000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) {
+        // Unreadable: the caller carries on to its durable caps, which fail closed.
+        console.warn(`[${label}] recent send read failed:`, error.message);
+        return null;
+    }
+    if (!data?.created_at) return null;
+    const retryAfter = Math.ceil((Date.parse(data.created_at) + OTP_RESEND_SECONDS * 1000 - Date.now()) / 1000);
+    if (retryAfter <= 0) return null;
+    return {
+        id: data.id,
+        retryAfter,
+        message: `A Code Was Just Sent. Enter It Below, Or Ask For Another In ${retryAfter} Seconds.`,
+    };
+}
+
 /** Map Smarter.Poker OTP channel ('sms' | 'call' | 'whatsapp') to Prelude v2 preferred_channel. */
 export function mapChannelToPrelude(channel) {
     if (channel === 'call') return 'voice';

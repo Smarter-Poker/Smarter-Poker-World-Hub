@@ -40,7 +40,7 @@ const SOURCE_BOXES = [
     { box: 6, source_name: 'Pokerfuse', fallback_image: '/api/news/email-image?fallback=1&m=hero' }
 ];
 
-const SOURCE_BOX_SELECT = 'id, title, slug, excerpt, summary, image_url, category, read_time, views, author_name, source_name, source_url, source_box, is_featured, published_at, updated_at';
+const SOURCE_BOX_SELECT = 'id, title, slug, excerpt, summary, image_url, category, tags, read_time, views, author_name, source_name, source_url, source_box, is_featured, published_at, updated_at';
 
 /**
  * Resolve the latest article for a single source box.

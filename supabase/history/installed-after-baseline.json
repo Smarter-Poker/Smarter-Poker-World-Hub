@@ -2005,6 +2005,42 @@
       "sha256": "5f5d00de9dc44e55bc201dd2f7b7d9e6cfbffc5bc102fe6733e918780cfe44e0",
       "installedVersion": "20261218182257",
       "installedName": "trivia_health_reads_the_eligible_pool_once"
+    },
+    {
+      "path": "supabase/migrations/20261218045322_vip_is_only_ever_bought_signup_and_heal_grant_no_vip_vip_pro.sql",
+      "sha256": "3e78764be3806a08af794e705506a1ab7d9435709d2c9e0096c306c3e04859ef",
+      "installedVersion": "20261218231203",
+      "installedName": "vip_is_only_ever_bought_signup_and_heal_grant_no_vip_vip_pro"
+    },
+    {
+      "path": "supabase/migrations/20261218141800_promo_codes_never_an_active_vip_reward.sql",
+      "sha256": "fa569e33b01ac30bf65ab7a027a92e00b321b8ee2a24c8df8c95b168487f631e",
+      "installedVersion": "20261218231229",
+      "installedName": "promo_codes_never_an_active_vip_reward"
+    },
+    {
+      "path": "supabase/migrations/20261219002107_scheduled_job_watch.sql",
+      "sha256": "08dcc5ee515f6d987382084eb8311c80b07a2fd61acce5d87c0358759fad1aa8",
+      "installedVersion": "20261219002107",
+      "installedName": "scheduled_job_watch"
+    },
+    {
+      "path": "supabase/migrations/20261219002112_trivia_health_sees_horses_not_answering.sql",
+      "sha256": "ea02d79e1c16a09e35da34e9b32e43f72d2ea8d5c78fc6706ca88190d4ed8842",
+      "installedVersion": "20261219002112",
+      "installedName": "trivia_health_sees_horses_not_answering"
+    },
+    {
+      "path": "supabase/migrations/20261219002418_trivia_noon_invite_names_the_1_pm_event.sql",
+      "sha256": "56671d6cb5872c3abc390421c7e2d7869c4ea7d2ee6cf30b37aff42ea4c61e49",
+      "installedVersion": "20261219002418",
+      "installedName": "trivia_noon_invite_names_the_1_pm_event"
+    },
+    {
+      "path": "supabase/migrations/20261219003306_database_call_windows_only_the_watch_writes.sql",
+      "sha256": "2d0f567cee2141357aee592fcf9fe15dcf2aab7a0caa0c7d2970801b57b4128d",
+      "installedVersion": "20261219003306",
+      "installedName": "database_call_windows_only_the_watch_writes"
     }
   ]
 }

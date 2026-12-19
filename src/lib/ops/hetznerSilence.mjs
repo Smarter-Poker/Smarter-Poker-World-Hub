@@ -15,6 +15,10 @@
  * daily), because one missed message must not be the only warning. Each is a
  * row in sp_critical_pages under a unique key, which the pager already delivers
  * by email and SMS, retries and receipts.
+ *
+ * Push notifications are drained by a dispatcher job too, so during the outage
+ * every push waited in the outbox, the owner's included. While Hetzner is
+ * silent this runs that drain from here; its own slot claim stops a double send.
  */
 import { openFiringAlertIds, recordOperationalAlerts } from '../operationalAlerts.mjs';
 
@@ -58,8 +62,16 @@ async function lastHeartbeat(sb) {
   return newest;
 }
 
+/** Runs the push outbox job that Hetzner is not running. */
+export async function drainPushOutbox({ fetchImpl = fetch } = {}) {
+  const response = await fetchImpl('https://smarter.poker/api/cron/push-dispatch', {
+    headers: { Authorization: `Bearer ${process.env.CRON_SECRET || ''}` }, signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) throw new Error(`push drain: http ${response.status}`);
+}
+
 export async function watchHetznerSilence(sb, {
-  nowMs = Date.now(), record = recordOperationalAlerts, findOpen = openFiringAlertIds,
+  nowMs = Date.now(), drain = drainPushOutbox, record = recordOperationalAlerts, findOpen = openFiringAlertIds,
 } = {}) {
   const lastRunMs = await lastHeartbeat(sb);
   const page = silencePage(lastRunMs, nowMs);
@@ -77,5 +89,6 @@ export async function watchHetznerSilence(sb, {
   if (error) throw new Error(`page write: ${error.message}`);
   await record([{ ...base, event_key: `${HETZNER_ALERT}:${page.detail.last_run_at}`, status: 'firing', severity: 'critical',
     payload: { scope: 'hetzner', last_run_at: page.detail.last_run_at, summary: page.title } }]);
+  await drain();
   return { silent: true, silent_minutes: page.detail.silent_minutes };
 }

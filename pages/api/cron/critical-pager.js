@@ -12,7 +12,9 @@
  *
  * Before the scan it checks that Hetzner's every-minute jobs are still running
  * (src/lib/ops/hetznerSilence.mjs). This route runs on Vercel, so it can still
- * page when all of Hetzner is down.
+ * page when all of Hetzner is down. After the pages it reads which Hetzner jobs
+ * are failing and which database calls are near their limit
+ * (src/lib/ops/scheduledJobWatch.mjs).
  * ═══════════════════════════════════════════════════════════════════════════
  */
 import { createClient } from '@supabase/supabase-js';
@@ -21,6 +23,7 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { adminRecipients, sendEmail, sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
+import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -90,7 +93,13 @@ async function handler(req, res) {
         await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: emailed, p_sms: texted, p_error: errors.length ? errors.join(' | ') : null });
         results.push({ id: p.id, rule: p.rule, emailed, texted, errors });
     }
-    return res.status(hetzner.error ? 500 : 200).json({ ok: !hetzner.error, new: data?.new ?? 0, sent: results, hetzner });
+    let jobs;
+    try { jobs = await watchScheduledJobs(sb); } catch (err) { jobs = { error: err?.message || String(err) }; }
+
+    // A page that did not go out is a failed run: on 2026-12-18 a drill found
+    // the text account had been closed for twelve days and nothing had said so.
+    const ok = !hetzner.error && !jobs.error && results.every((r) => r.errors.length === 0);
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, jobs });
 }
 
 export default withCronHealth('critical-pager', handler);

@@ -227,7 +227,7 @@ export default function NewsArchivePage({
                             {article.published_at && (
                               <time dateTime={article.published_at}>{formatDate(article.published_at)}</time>
                             )}
-                            <span>{article.read_time || 3} Min Read</span>
+                            {article.read_time && <span>{article.read_time} Min Read</span>}
                           </div>
                           <h2>
                             <Link href={`/hub/article?id=${encodeURIComponent(article.id)}`}>

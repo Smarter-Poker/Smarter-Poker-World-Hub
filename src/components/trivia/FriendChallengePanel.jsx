@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { TriviaGlassAction } from './console/TriviaConsole';
 import { authedFetch } from '../../lib/authUtils';
@@ -38,13 +38,16 @@ export default function FriendChallengePanel({
     // The error message that earned a Get Diamonds link. Compared with the
     // current error, so any later message drops the link on its own.
     const [storeLinkError, setStoreLinkError] = useState('');
+    const incomingReqIdRef = useRef(0);
+    const listReqIdRef = useRef(0);
 
     const rawCodeFromQuery = typeof router.query?.challenge === 'string'
         ? router.query.challenge.trim().toUpperCase()
         : String(initialCode || '').trim().toUpperCase();
     const codeFromQuery = CHALLENGE_CODE_RE.test(rawCodeFromQuery) ? rawCodeFromQuery : '';
 
-    const loadIncoming = useCallback(async (code) => {
+    const loadIncoming = useCallback(async (code, signal) => {
+        const reqId = ++incomingReqIdRef.current;
         if (!code || !CHALLENGE_CODE_RE.test(code)) {
             setIncoming(null);
             setLoadingIncoming(false);
@@ -54,8 +57,9 @@ export default function FriendChallengePanel({
         setLoadingIncoming(true);
         setIncomingError('');
         try {
-            const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET' });
+            const response = await authedFetch(`/api/trivia/challenges?code=${encodeURIComponent(code)}`, { method: 'GET', signal });
             const payload = await response.json().catch(() => ({}));
+            if (signal?.aborted || incomingReqIdRef.current !== reqId) return;
             if (response.ok && payload?.success && payload.challenge) {
                 setIncoming(payload.challenge);
                 setError('');
@@ -74,42 +78,55 @@ export default function FriendChallengePanel({
                 setIncomingError(msg);
                 setError(msg);
             }
-        } catch {
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted || incomingReqIdRef.current !== reqId) return;
             setIncoming(null);
             const networkMsg = 'Network Error While Loading Friend Challenge. Check Your Connection And Retry.';
             setIncomingError(networkMsg);
             setError(networkMsg);
         } finally {
-            setLoadingIncoming(false);
+            // A replaced read never ends the loading state of the one that replaced it.
+            if (!signal?.aborted && incomingReqIdRef.current === reqId) setLoadingIncoming(false);
         }
     }, [onChallengeLoaded]);
 
-    const loadMyChallenges = useCallback(async () => {
+    const loadMyChallenges = useCallback(async (signal) => {
+        const reqId = ++listReqIdRef.current;
         if (!signedIn) {
             setMyChallenges([]);
+            setCreated(null);
             return;
         }
         try {
-            const response = await authedFetch('/api/trivia/challenges?limit=10', { method: 'GET' });
+            const response = await authedFetch('/api/trivia/challenges?limit=10', { method: 'GET', signal });
             const payload = await response.json().catch(() => ({}));
+            if (signal?.aborted || listReqIdRef.current !== reqId) return;
             if (response.ok && payload?.success && Array.isArray(payload.items)) {
                 setMyChallenges(payload.items);
             }
-        } catch {
+        } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted || listReqIdRef.current !== reqId) return;
             // Non-blocking secondary list
         }
     }, [signedIn]);
 
     useEffect(() => {
         if (!codeFromQuery) {
+            incomingReqIdRef.current += 1;
             setIncoming(null);
-            return;
+            setLoadingIncoming(false);
+            setIncomingError('');
+            return undefined;
         }
-        void loadIncoming(codeFromQuery);
+        const controller = new AbortController();
+        void loadIncoming(codeFromQuery, controller.signal);
+        return () => controller.abort();
     }, [codeFromQuery, loadIncoming, signedIn]);
 
     useEffect(() => {
-        void loadMyChallenges();
+        const controller = new AbortController();
+        void loadMyChallenges(controller.signal);
+        return () => controller.abort();
     }, [loadMyChallenges]);
 
     // While this player has an open challenge out, re-read the list now and then,
