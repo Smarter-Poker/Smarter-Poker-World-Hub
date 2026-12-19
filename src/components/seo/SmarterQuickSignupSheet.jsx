@@ -4,6 +4,15 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { getSeoOfferExperiment, getAiWelcomeContext } from '../../lib/seo/seoExperiment';
+import {
+  BASIC_EMAIL_RE,
+  buildSignupUrl,
+  openQuickSignup,
+  QUICK_SIGNUP_EVENT,
+  QUICK_SIGNUP_STATE_EVENT,
+  sanitizeRedirect,
+  takeHeldQuickSignup,
+} from './quickSignup';
 import { recordPendingSeoUnlock } from './SmarterUnlockedWelcomeBanner';
 import {
   recordFirstTouch,
@@ -81,41 +90,8 @@ function trackFunnelEvent(event, props) {
   trackSeoFunnelEvent(event, props);
 }
 
-export const QUICK_SIGNUP_EVENT = 'sp:open-quick-signup';
-export const QUICK_SIGNUP_STATE_EVENT = 'sp:quick-signup-state';
-
-const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function sanitizeRedirect(raw) {
-  const value = String(raw || '').trim();
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/auth')) {
-    return '/hub';
-  }
-  return value;
-}
-
-export function openQuickSignup(detail = {}) {
-  if (typeof window === 'undefined') return false;
-  try {
-    window.dispatchEvent(new CustomEvent(QUICK_SIGNUP_EVENT, { detail }));
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-export function buildSignupUrl({ redirectPath = '/hub', unlockKey = '', source = 'seo-unlock', email = '' } = {}) {
-  const safeRedirect = sanitizeRedirect(redirectPath);
-  const params = new URLSearchParams();
-  params.set('redirect', safeRedirect);
-  if (unlockKey) params.set('unlock', String(unlockKey).slice(0, 64));
-  if (source) params.set('src', String(source).slice(0, 64));
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (cleanEmail && BASIC_EMAIL_RE.test(cleanEmail)) {
-    params.set('email', cleanEmail.slice(0, 120));
-  }
-  return `/auth/signup?${params.toString()}`;
-}
+// Pages import these from here; the app shell takes them from ./quickSignup.
+export { buildSignupUrl, openQuickSignup, QUICK_SIGNUP_EVENT, QUICK_SIGNUP_STATE_EVENT };
 
 export default function SmarterQuickSignupSheet() {
   const router = useRouter();
@@ -194,6 +170,9 @@ export default function SmarterQuickSignupSheet() {
     };
 
     window.addEventListener(QUICK_SIGNUP_EVENT, onOpen);
+    // The press that fetched this sheet happened before it could listen.
+    const held = takeHeldQuickSignup();
+    if (held) onOpen({ detail: held });
     return () => window.removeEventListener(QUICK_SIGNUP_EVENT, onOpen);
   }, [router]);
 

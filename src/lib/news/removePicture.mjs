@@ -58,11 +58,22 @@ export async function removeNewsPicture({ supabase, storyId, reason, adminId, ar
         .from('poker_news')
         .update({ image_url: next })
         .in('image_url', [...new Set([story.image_url, publicUrl])])
-        .select('id, source_url');
+        .select('id, source_url, social_post_id');
     if (updateError) throw updateError;
 
+    const updatedPostIds = new Set();
+    const socialPostIds = [...new Set((rows || []).map((r) => r.social_post_id).filter(Boolean))];
+    for (let i = 0; i < socialPostIds.length; i += 50) {
+        const { data: linkedPosts, error: linkedError } = await supabase
+            .from('social_posts')
+            .update({ media_urls: [next] })
+            .in('id', socialPostIds.slice(i, i + 50))
+            .select('id');
+        if (linkedError) throw linkedError;
+        for (const post of linkedPosts || []) if (post?.id) updatedPostIds.add(post.id);
+    }
+
     const links = (rows || []).map((r) => r.source_url).filter(Boolean);
-    let feedPosts = 0;
     for (let i = 0; i < links.length; i += 50) {
         const { data: posts, error: postError } = await supabase
             .from('social_posts')
@@ -71,7 +82,7 @@ export async function removeNewsPicture({ supabase, storyId, reason, adminId, ar
             .in('metadata->>article_url', links.slice(i, i + 50))
             .select('id');
         if (postError) throw postError;
-        feedPosts += posts?.length || 0;
+        for (const post of posts || []) if (post?.id) updatedPostIds.add(post.id);
     }
-    return { status: 200, title: story.title, stories: rows?.length || 0, feedPosts };
+    return { status: 200, title: story.title, stories: rows?.length || 0, feedPosts: updatedPostIds.size };
 }

@@ -144,7 +144,10 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
       return JSON.stringify((w.fbq?.queue || []).map((args) => Array.from(args as ArrayLike<unknown>)));
     });
     expect(queuedJson).not.toContain('2162276821049992');
-    expect(fbeventsRequests.some((u) => u.includes('connect.facebook.net/en_US/fbevents.js'))).toBe(true);
+    await expect.poll(
+      () => fbeventsRequests.some((u) => u.includes('connect.facebook.net/en_US/fbevents.js')),
+      { timeout: 10000 }
+    ).toBe(true);
     expect(pageErrors).toEqual([]);
   });
 

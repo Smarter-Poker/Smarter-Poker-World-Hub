@@ -173,7 +173,8 @@ test('PHASE2 LAW 5: All remaining public hub discovery, search, sitemap, methodo
 
 test('PHASE2 LAW 6: Quick-Signup Sheet coordinates with Weekly Wire bar, forwards OAuth unlock params, and signup.js renders contextual unlock banners on both desktop and mobile', () => {
   const sheetSrc = read('src/components/seo/SmarterQuickSignupSheet.jsx');
-  assert.match(sheetSrc, /QUICK_SIGNUP_STATE_EVENT\s*=\s*['"]sp:quick-signup-state['"]/);
+  assert.match(sheetSrc, /new CustomEvent\(QUICK_SIGNUP_STATE_EVENT/);
+  assert.match(read('src/components/seo/quickSignup.js'), /QUICK_SIGNUP_STATE_EVENT\s*=\s*['"]sp:quick-signup-state['"]/);
   assert.match(sheetSrc, /cbParams\.set\(['"]unlock['"]/);
   assert.match(sheetSrc, /cbParams\.set\(['"]src['"]/);
 

@@ -101,7 +101,7 @@ function useGuestBannerHeight() {
 import { StreakPopup } from './components/StreakPopup';
 import { SearchOverlay } from './components/GlobalSearch';
 
-import { useLiveHelp } from './components/Geeves';
+import { useLiveHelp } from './components/Geeves/useLiveHelp';
 import NewUserWelcomeModal from '../components/gates/NewUserWelcomeModal';
 import { useAvatar } from '../contexts/AvatarContext';
 // ─────────────────────────────────────────────────────────────────────────────

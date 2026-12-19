@@ -8,6 +8,11 @@
  *   Lead                  newsletter sign-up and home-game seat requests
  *   ViewContent           reels and video-library watch pages
  *
+ * The script (214 KB, the largest file on most pages) waits until the page has
+ * finished loading. Events are queued from the first moment, so none is lost
+ * to the wait. Someone who leaves before it arrives still counts: their queued
+ * PageView goes by Meta's own image address instead.
+ *
  * Privacy: the pixel never loads when the browser sends Do Not Track (the signal
  * PostHog's respect_dnt already honors) or Global Privacy Control.
  */
@@ -31,6 +36,37 @@ export function metaPrivacyBlocked() {
 
 let booted = false;
 
+/** Runs `load` once the page has loaded and gone quiet; `leave` if the visitor goes first. */
+export function afterPageSettles(load, leave) {
+  let done = false;
+  const onHide = () => {
+    if (done) return;
+    done = true;
+    leave();
+  };
+  const start = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('pagehide', onHide);
+    load();
+  };
+  const idle = () => (typeof window.requestIdleCallback === 'function'
+    ? window.requestIdleCallback(start, { timeout: 2000 })
+    : window.setTimeout(start, 1));
+  window.addEventListener('pagehide', onHide, { once: true });
+  if (window.document.readyState === 'complete') idle();
+  else window.addEventListener('load', idle, { once: true });
+}
+
+/** Sends queued page views without the script. */
+function sendQueuedPageViews(id, queue) {
+  for (const args of queue) {
+    if (args[0] !== 'track' || args[1] !== 'PageView') continue;
+    const query = new URLSearchParams({ id, ev: 'PageView', noscript: '1', dl: window.location.href, rl: window.document.referrer || '' });
+    new window.Image().src = `https://www.facebook.com/tr?${query}`;
+  }
+}
+
 export function bootMetaPixel() {
   if (booted || typeof window === 'undefined') return metaPixelId();
   const id = metaPixelId();
@@ -45,12 +81,14 @@ export function bootMetaPixel() {
     fbq.loaded = true;
     fbq.version = '2.0';
     fbq.queue = [];
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-    const first = document.getElementsByTagName('script')[0];
-    if (first && first.parentNode) first.parentNode.insertBefore(script, first);
-    else document.head.appendChild(script);
+    afterPageSettles(() => {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      const first = document.getElementsByTagName('script')[0];
+      if (first && first.parentNode) first.parentNode.insertBefore(script, first);
+      else document.head.appendChild(script);
+    }, () => sendQueuedPageViews(id, fbq.queue));
     window.fbq = fbq;
   }
   window.fbq('init', id);
