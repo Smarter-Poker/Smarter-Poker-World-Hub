@@ -113,7 +113,7 @@ export function takeAuthErrorDetail(code) {
  * `flow` must be a value in ALLOWED_FLOWS in pages/api/auth/log-client-error.js
  * or the report is bucketed as 'unknown' next to malformed payloads.
  */
-export function reportAuthError(flow, err) {
+export function reportAuthError(flow, err, context = null) {
   try {
     const message = err?.message || String(err);
     const code = err?.code || err?.status;
@@ -129,6 +129,8 @@ export function reportAuthError(flow, err) {
     ) {
       return;
     }
+    const inviteCode = context?.inviteCode ? String(context.inviteCode).trim().toUpperCase().slice(0, 16) : undefined;
+    const clubName = context?.clubName ? String(context.clubName).trim().slice(0, 80) : undefined;
     fetch('/api/auth/log-client-error', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -139,6 +141,8 @@ export function reportAuthError(flow, err) {
         code,
         error_code: errorCode || undefined,
         url: typeof window !== 'undefined' ? window.location.href : '',
+        ...(inviteCode ? { invite_code: inviteCode } : {}),
+        ...(clubName ? { club_name: clubName } : {}),
       }),
     }).catch(() => {
       /* telemetry is best-effort */

@@ -96,10 +96,10 @@ test('the phone is held 30 minutes for the verify step, then expires', () => {
 
 test('the pages are wired: /i and signup redirect clean, signup fills from the cookie, verify-phone fills the phone', () => {
     const invite = read('pages/i/[code].js');
-    const redirectIdx = invite.indexOf('if (hasPrefillParams(query))');
+    const redirectIdx = invite.indexOf('if (!bot && hasPrefillParams(query))');
     assert.ok(redirectIdx > 0 && redirectIdx < invite.indexOf('resolveInviteServer(code'),
-        '/i must strip details before resolving or counting the click');
-    assert.match(invite, /if \(!bot\) writePrefillCookie\(res, query\)/, 'a link-preview bot never receives the cookie');
+        '/i must strip details for human browsers before resolving or counting the click, while bots render the OG card directly');
+    assert.match(invite, /writePrefillCookie\(res, query, undefined, decrypted\)/, 'only non-bot browsers receive the prefill cookie');
     assert.match(invite, /destination: `\/i\/\$\{code\}\$\{searchWithoutPrefill\(query, \['code'\]\)\}`/);
     assert.doesNotMatch(invite, /withSignupPrefill/, 'details are never forwarded in a URL');
 

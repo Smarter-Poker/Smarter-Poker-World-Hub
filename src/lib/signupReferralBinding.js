@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getSupabaseAdmin } from '../../lib/supabaseAdmin';
 import {
-    CLUB_INVITE_TTL_MS, CLUB_INVITE_COOKIE, parseInviteCookieValue, isInviteFresh, normalizeInviteCode, readCookie, resolveInviteServer, safeClubArenaPath,
+    CLUB_INVITE_TTL_MS, CLUB_INVITE_COOKIE, inviteFigureLines, parseInviteCookieValue, isInviteFresh, normalizeInviteCode, readCookie, resolveInviteServer, safeClubArenaPath,
 } from './clubInvite.js';
 import { normalizeArenaInviteCode } from './growth/arenaReferral.mjs';
 import { isReferralInput } from './pendingSignupCodes.mjs';
@@ -33,9 +33,11 @@ export function referralFromResolvedClub(raw) {
     // Replace all attribution parameters so alternate/duplicate fields cannot disagree.
     const path = new URL(resolvedPath, 'https://smarter.poker').pathname;
     const joinPath = path + '?' + new URLSearchParams({ ref: number, i: code });
+    const figureLines = typeof inviteFigureLines === 'function' ? inviteFigureLines(raw.club) : [];
     return { code, kind: 'club', playerNumber: number, joinPath,
         alias: raw.inviter.alias || null, clubNumber: raw.club?.club_id == null ? null : String(raw.club.club_id),
-        clubName: raw.club?.name || null, clubLogoUrl: raw.club?.logo_url || null };
+        clubName: raw.club?.name || null, clubLogoUrl: raw.club?.logo_url || null,
+        ...(figureLines.length ? { figureLines } : {}) };
 }
 
 /** Attach inviter display name and avatar from profiles (best-effort, never blocks signup). */

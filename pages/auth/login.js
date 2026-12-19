@@ -53,6 +53,7 @@ import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
+import { formatClubHostIdentity } from '../../src/lib/clubInvitePromo.mjs';
 
 // The first screen after signing in offers the welcome package (Verify or
 // Skip) to a player who has not verified a phone and has not skipped it
@@ -90,7 +91,27 @@ function navigateWithFreshAuth(destination, router) {
   router.push(destination);
 }
 
-export default function LoginPage() {
+export async function getServerSideProps({ req, res, query }) {
+  try {
+    const binding = await import('../../src/lib/signupReferralBinding');
+    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    let referral = await binding.readOrPromoteSignupReferral(req, res);
+    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
+      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club') {
+      const enriched = typeof binding.enrichClubReferralHost === 'function'
+        ? await binding.enrichClubReferralHost(referral)
+        : referral;
+      return { props: { initialClubReferral: enriched || referral } };
+    }
+  } catch {
+    /* Non-blocking: ordinary login works unchanged. */
+  }
+  return { props: { initialClubReferral: null } };
+}
+
+export default function LoginPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
   const [email, setEmail] = useState('');
@@ -707,6 +728,44 @@ export default function LoginPage() {
           </div>
         ) : (
           <>
+            {initialClubReferral?.kind === 'club' && (() => {
+              const host = typeof formatClubHostIdentity === 'function'
+                ? formatClubHostIdentity(initialClubReferral)
+                : { clubDisplayName: initialClubReferral.clubName || 'Smarter.Poker Club', hostDisplayName: initialClubReferral.alias || 'Your Host' };
+              return (
+                <div
+                  data-testid="login-club-invite-banner"
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    marginBottom: '14px',
+                    padding: '11px 13px',
+                    borderRadius: '10px',
+                    border: '1.5px solid rgba(246, 201, 91, 0.5)',
+                    background: 'linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.94))',
+                    color: '#eef6ff',
+                  }}
+                >
+                  {initialClubReferral.clubLogoUrl ? (
+                    <img
+                      src={initialClubReferral.clubLogoUrl}
+                      alt={`${host.clubDisplayName} Logo`}
+                      style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
+                    />
+                  ) : null}
+                  <div style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                    <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
+                      Sign In To Join {host.clubDisplayName}
+                    </strong>
+                    <span style={{ fontSize: '0.8rem', color: '#f6c95b', fontWeight: 600 }}>
+                      Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
             {triviaHandoff ? (
               <div
                 data-trivia-login-handoff-callout="true"

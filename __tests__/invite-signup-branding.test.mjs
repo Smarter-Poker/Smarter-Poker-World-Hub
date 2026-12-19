@@ -52,6 +52,8 @@ test('signup page brands club invite, shows host card, keeps Google first, fixes
     assert.match(src, /const facebookFirst = clubReferral \? Boolean\(iabInfo\.googleBlocked\) : promoteFacebook;/);
     assert.match(src, /<form className="bridge-signup-form" noValidate/);
     assert.match(src, /data-testid="club-invite-complete"/);
-    assert.match(src, /Send This Username To Your Host/);
+    const promoSrc = read('src/lib/clubInvitePromo.mjs');
+    assert.match(promoSrc, /Send This Username To Your Host/);
+    assert.match(src, /resolveClubInvitePromo/);
     assert.match(src, /Could Not Reach \$\{providerLabel\}/);
 });
