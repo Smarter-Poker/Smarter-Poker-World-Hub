@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * Features:
- * - Source-Specific News Boxes (PokerNews, MSPT, CardPlayer, WSOP, Poker.org, Pokerfuse, PokerStars Blog)
+ * - Source-Specific News Boxes (PokerNews, MSPT, CardPlayer, WSOP, Poker.org, Pokerfuse)
  * - Latest Videos tab with auto-scraped content
  * - Category filtering
  * - Trending sidebar
@@ -86,6 +86,7 @@ import {
 import PageTransition from '../../src/components/transitions/PageTransition';
 import { newsImageUrl } from '../../src/lib/security/imageHosts.js';
 import { newsImageFallback } from '../../src/components/news/newsImageFallback';
+import { readableSourceUrl, storyShareUrl } from '../../src/lib/news/storyLinks.mjs';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
@@ -153,7 +154,7 @@ const FALLBACK_IMAGES = {
 // NewsBox, VideoCard, ReelCard, MSPTBox, SourcePlaceholderBox — extracted to src/components/news/
 
 // Sources that appear in the "More Stories" feed and the filter chips
-const VALID_SOURCES = ['PokerNews', 'MSPT', 'Card Player', 'WSOP', 'Poker.org', 'Pokerfuse', 'PokerStars Blog'];
+const VALID_SOURCES = ['PokerNews', 'MSPT', 'Card Player', 'WSOP', 'Poker.org', 'Pokerfuse'];
 // Sections reachable via ?tab= (hamburger menu deep links). 'bookmarks' and 'later'
 // are reached via ?filter= instead and are handled separately.
 const SECTION_TABS = ['news', 'reels', 'videos', 'events'];
@@ -1184,7 +1185,7 @@ function NewsHub() {
     const handleShare = useCallback(async (article) => {
         // Capture before native share or modal autofocus can move focus.
         shareReturnFocusRef.current = document.activeElement;
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id);
         // Try native Web Share API first (mobile Safari/Chrome)
         if (typeof navigator !== 'undefined' && navigator.share) {
             try {
@@ -1204,17 +1205,17 @@ function NewsHub() {
     }, []);
 
     const shareToTwitter = (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'x');
         window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(url)}`, '_blank');
     };
 
     const shareToFacebook = (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'facebook');
         window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
     };
 
     const copyLink = async (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'copy_link');
         try {
             await navigator.clipboard.writeText(url);
             fireConfetti({ particleCount: 30, spread: 40, origin: { y: 0.7 } });
@@ -1278,9 +1279,10 @@ function NewsHub() {
             keepalive: true
         }).catch(e => console.warn('[App] Handled exception:', e?.message || e));
 
-        if (article.source_url && article.source_url !== '#') {
-            // Open full page in-app via proxy-based ArticleReaderModal
-            setArticleReader({ open: true, url: article.source_url, title: article.title || 'News Article' });
+        const sourceUrl = readableSourceUrl(article);
+        // A story we wrote ourselves, or one the reader cannot show, opens on its own page.
+        if (sourceUrl && article.author_name !== 'Smarter.Poker') {
+            setArticleReader({ open: true, url: sourceUrl, title: article.title || 'News Article', article });
         } else {
             router.push(`/hub/article?id=${article.id}`);
         }
@@ -1310,6 +1312,14 @@ function NewsHub() {
         }
         return true;
     });
+
+    // "Next Story" in the reader: the next one in the list on screen that the reader can show.
+    const readerIndex = filteredNews.findIndex((a) => a.id === articleReader.article?.id);
+    const nextReaderStory = articleReader.open
+        ? filteredNews.slice(readerIndex + 1).find((a) => (
+            isRealArticle(a) && a.id !== articleReader.article?.id && a.author_name !== 'Smarter.Poker' && readableSourceUrl(a)
+        )) || null
+        : null;
 
     // SOURCE CHIPS DRIVE THE TOP GRID (2026-10-11). The grid used to be the
     // one-story-per-source boxes ALWAYS, whatever chips were on, so picking
@@ -4481,6 +4491,12 @@ function NewsHub() {
                     url={articleReader.url}
                     title={articleReader.title}
                     onClose={() => setArticleReader({ open: false, url: '', title: '' })}
+                    onShare={articleReader.article ? () => handleShare(articleReader.article) : undefined}
+                    onSave={articleReader.article ? () => toggleReadLater(articleReader.article.id, articleReader.article) : undefined}
+                    isSaved={Boolean(articleReader.article && isSavedForLater(articleReader.article.id))}
+                    onNext={nextReaderStory ? () => openArticle(nextReaderStory) : undefined}
+                    nextTitle={nextReaderStory?.title}
+                    signupHref={userId ? '' : '/auth/signup?redirect=%2Fhub%2Fnews&src=news-reader'}
                 />
             )}
 
