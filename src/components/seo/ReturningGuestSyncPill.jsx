@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { openQuickSignup } from './SmarterQuickSignupSheet';
+import { openQuickSignup } from './quickSignup';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 
 export const GUEST_VISIT_COUNT_KEY = 'sp_visit_count_v1';

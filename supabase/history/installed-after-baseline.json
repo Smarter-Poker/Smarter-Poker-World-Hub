@@ -2053,6 +2053,12 @@
       "sha256": "357125a66362c3d59b59fe8a3856ce11cd4a165abd32984ee12bcf9ab40c963a",
       "installedVersion": "20261219003052",
       "installedName": "meta_compliance_callbacks_service_role_boundary"
+    },
+    {
+      "path": "supabase/migrations/20261219002145_digest_house_figures_plans_with_known_dates.sql",
+      "sha256": "51304766e0a21a1e8e657f53ae6a7e7ab8870cb04fe43ddadac9b5f7143fe600",
+      "installedVersion": "20261219031705",
+      "installedName": "digest_house_figures_plans_with_known_dates"
     }
   ]
 }
