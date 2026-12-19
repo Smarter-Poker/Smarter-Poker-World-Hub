@@ -34,8 +34,9 @@ import {
     bindResolvedSignupReferral, enrichClubReferralHost, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
 } from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
-// Route A personal links: fn, ln, email, phone ride through to /auth/signup.
-import { withSignupPrefill } from '../../src/lib/signupPrefill.mjs';
+// Route A personal links: the lead's details move into a short-lived cookie and
+// this page redirects to its clean address, so no script ever sees them in a URL.
+import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import styles from '../../styles/ClubInvite.module.css';
@@ -47,6 +48,12 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
     if (!code) return { props: { invite: null, code: null } };
 
     const bot = isLinkPreviewBot(req.headers['user-agent']);
+    if (hasPrefillParams(query)) {
+        // Before anything is resolved or counted: a preview bot never gets the cookie.
+        if (!bot) writePrefillCookie(res, query);
+        res.setHeader('Cache-Control', 'private, no-store');
+        return { redirect: { destination: `/i/${code}${searchWithoutPrefill(query, ['code'])}`, permanent: false } };
+    }
     const existing = parseInviteCookieValue(readCookie(req.headers.cookie, CLUB_INVITE_COOKIE));
     // One click per person: a preview crawler, or a browser already carrying
     // this same code (a reload, a second tap), is not a new open.
@@ -95,7 +102,7 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
         props: {
             code,
             preview: bot,
-            signupHref: withSignupPrefill(signupHrefForBinding(referral), bot ? {} : query),
+            signupHref: signupHrefForBinding(referral),
             signupClubCode: referral?.kind === 'club' ? referral.code : null,
             invite: {
                 code: invite.code,

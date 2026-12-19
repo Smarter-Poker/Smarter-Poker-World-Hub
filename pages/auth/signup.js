@@ -38,7 +38,7 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce } from '../../src/lib/meta/pixel';
-import { parseSignupPrefill, rememberPrefillPhone } from '../../src/lib/signupPrefill.mjs';
+import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -352,6 +352,14 @@ async function checkPokerAlias(alias, account, signal) {
 }
 
 export async function getServerSideProps({ req, res, query }) {
+  // Route A: a lead's details never render in a page address (Meta pixel, PostHog
+  // and the PageView beacon read it). Move them to the cookie, then reload clean.
+  if (hasPrefillParams(query || {})) {
+    writePrefillCookie(res, query);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { redirect: { destination: `/auth/signup${searchWithoutPrefill(query)}`, permanent: false } };
+  }
+  const initialPrefill = takePrefillCookie(req, res);
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
     const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
@@ -363,15 +371,15 @@ export async function getServerSideProps({ req, res, query }) {
       const enriched = typeof binding.enrichClubReferralHost === 'function'
         ? await binding.enrichClubReferralHost(referral)
         : referral;
-      return { props: { initialClubReferral: enriched || referral } };
+      return { props: { initialClubReferral: enriched || referral, initialPrefill } };
     }
   } catch {
     /* Non-blocking: client useSignupReferral will still resolve normally. */
   }
-  return { props: { initialClubReferral: null } };
+  return { props: { initialClubReferral: null, initialPrefill } };
 }
 
-export default function SignUpPage({ initialClubReferral = null } = {}) {
+export default function SignUpPage({ initialClubReferral = null, initialPrefill = null } = {}) {
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
@@ -1032,8 +1040,9 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
     if (!router.isReady) return;
 
     const one = (v) => (Array.isArray(v) ? v[0] : v);
-    // Route A personal links (src/lib/signupPrefill.mjs): fn, ln, email, phone.
-    const prefill = parseSignupPrefill(router.query);
+    // Route A personal links (src/lib/signupPrefill.mjs), read once from the
+    // server cookie; the details are never in this page's address.
+    const prefill = initialPrefill || { firstName: '', lastName: '', email: '', phone: '' };
     const safeFirst = prefill.firstName;
     const safeLast = prefill.lastName;
     const safeEmail = prefill.email;

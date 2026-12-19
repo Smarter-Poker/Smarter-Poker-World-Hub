@@ -10,7 +10,9 @@
  *
  * Parameter names (exact):  fn, ln, email, phone   (also: name = full name)
  *
- * - /i/<code> forwards these to /auth/signup unchanged (pages/i/[code].js).
+ * - /i/<code> and /auth/signup move the details into a 10-minute cookie and
+ *   redirect to the clean address on the server, before any script runs, so
+ *   the Meta pixel, PostHog and logs of page views never see a lead's details.
  * - /auth/signup fills First Name, Last Name and Email; the password, the
  *   alias and every submit stay with the person.
  * - Signup collects no phone (law: the-welcome-package-is-earned-by-phone-
@@ -24,6 +26,17 @@
 export const PREFILL_PARAM_KEYS = Object.freeze(['fn', 'ln', 'email', 'phone', 'name']);
 export const PREFILL_PHONE_STORAGE_KEY = 'sp-signup-prefill-phone';
 export const PREFILL_PHONE_TTL_MS = 30 * 60 * 1000;
+/**
+ * The details never stay in a page address. A URL is read by the Meta pixel,
+ * PostHog and the pagehide PageView beacon, so a page that renders with
+ * ?email= would send a lead's email and phone to third parties. The server
+ * moves them into this short-lived first-party cookie and redirects to the
+ * clean address before any script runs; /auth/signup reads it once and clears it.
+ */
+export const PREFILL_COOKIE = 'sp_signup_prefill';
+export const PREFILL_COOKIE_TTL_S = 10 * 60;
+/** Every query key that can carry a detail, so none survives the redirect. */
+const ALL_PREFILL_KEYS = ['fn', 'ln', 'email', 'phone', 'name', 'first_name', 'firstName', 'last_name', 'lastName', 'full_name', 'phone_number'];
 
 const first = (value) => (Array.isArray(value) ? value[0] : value);
 
@@ -79,16 +92,6 @@ export function prefillSearchParams(query = {}) {
     return params;
 }
 
-/** Append sanitized prefill params to a same-origin relative href. */
-export function withSignupPrefill(href, query = {}) {
-    if (typeof href !== 'string' || !href) return href;
-    const extra = prefillSearchParams(query);
-    if (![...extra.keys()].length) return href;
-    const url = new URL(href, 'https://smarter.poker');
-    for (const [key, value] of extra) if (!url.searchParams.has(key)) url.searchParams.set(key, value);
-    return `${url.pathname}${url.search}${url.hash}`;
-}
-
 /** Build the personal link texted to one lead. `inviteCode` is the host's /i/ code. */
 export function buildPersonalSignupLink({ inviteCode, firstName, lastName, fullName, email, phone, origin = 'https://smarter.poker' } = {}) {
     const code = String(inviteCode || '').trim().toUpperCase();
@@ -126,4 +129,53 @@ export function readPrefillPhone(now = Date.now(), store = storage()) {
 
 export function clearPrefillPhone(store = storage()) {
     try { store?.removeItem(PREFILL_PHONE_STORAGE_KEY); } catch { /* ignore */ }
+}
+
+/** True when the query carries any detail key (valid or not): it must be stripped. */
+export function hasPrefillParams(query = {}) {
+    return ALL_PREFILL_KEYS.some((key) => query[key] !== undefined);
+}
+
+/** The same query with every detail key removed, as a search string ("" or "?a=b"). */
+export function searchWithoutPrefill(query = {}, dropKeys = []) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+        if (ALL_PREFILL_KEYS.includes(key) || dropKeys.includes(key)) continue;
+        for (const v of [].concat(value)) if (v !== undefined && v !== null) params.append(key, String(v));
+    }
+    const s = params.toString();
+    return s ? `?${s}` : '';
+}
+
+function appendSetCookie(res, cookie) {
+    const prev = res.getHeader('Set-Cookie');
+    res.setHeader('Set-Cookie', [...(Array.isArray(prev) ? prev : prev ? [prev] : []), cookie]);
+}
+
+/**
+ * SERVER: move the query's details into the short-lived cookie. Returns true
+ * when a cookie was written (at least one valid detail). Invalid-only queries
+ * write nothing but are still stripped by the caller.
+ */
+export function writePrefillCookie(res, query = {}, secure = process.env.NODE_ENV === 'production') {
+    const prefill = parseSignupPrefill(query);
+    if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone) return false;
+    const value = encodeURIComponent(JSON.stringify(prefill));
+    appendSetCookie(res, `${PREFILL_COOKIE}=${value}; Max-Age=${PREFILL_COOKIE_TTL_S}; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
+    return true;
+}
+
+/** SERVER: read the cookie once (re-sanitized) and clear it. */
+export function takePrefillCookie(req, res, secure = process.env.NODE_ENV === 'production') {
+    const header = String(req?.headers?.cookie || '');
+    const part = header.split(';').map((s) => s.trim()).find((s) => s.startsWith(`${PREFILL_COOKIE}=`));
+    if (!part) return null;
+    appendSetCookie(res, `${PREFILL_COOKIE}=; Max-Age=0; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
+    try {
+        const raw = JSON.parse(decodeURIComponent(part.slice(PREFILL_COOKIE.length + 1)));
+        const clean = parseSignupPrefill({ fn: raw?.firstName, ln: raw?.lastName, email: raw?.email, phone: raw?.phone });
+        return clean.firstName || clean.lastName || clean.email || clean.phone ? clean : null;
+    } catch {
+        return null;
+    }
 }
