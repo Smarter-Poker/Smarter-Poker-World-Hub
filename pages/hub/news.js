@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * Features:
- * - Source-Specific News Boxes (PokerNews, MSPT, CardPlayer, WSOP, Poker.org, Pokerfuse, PokerStars Blog)
+ * - Source-Specific News Boxes (PokerNews, MSPT, CardPlayer, WSOP, Poker.org, Pokerfuse)
  * - Latest Videos tab with auto-scraped content
  * - Category filtering
  * - Trending sidebar
@@ -86,6 +86,11 @@ import {
 import PageTransition from '../../src/components/transitions/PageTransition';
 import { newsImageUrl } from '../../src/lib/security/imageHosts.js';
 import { newsImageFallback } from '../../src/components/news/newsImageFallback';
+import StoryFilterRow from '../../src/components/news/StoryFilterRow';
+import SameStoryLinks from '../../src/components/news/SameStoryLinks';
+import { useNewsFollows } from '../../src/hooks/useNewsFollows';
+import { groupSameStory, isStoryTopic, topicLabel } from '../../src/lib/news/storyDesk.mjs';
+import { readableSourceUrl, storyShareUrl } from '../../src/lib/news/storyLinks.mjs';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 const HamburgerMenu = dynamic(() => import('../../src/components/ui/HamburgerMenu'), { ssr: false });
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
@@ -98,27 +103,6 @@ const NewsBox = dynamic(() => import('../../src/components/news/NewsBox'));
 import { newsBoxImage } from '../../src/components/news/NewsBox';
 const ReelCard = dynamic(() => import('../../src/components/news/ReelCard'), { ssr: false });
 const VideoCard = dynamic(() => import('../../src/components/news/VideoCard'), { ssr: false });
-
-// Fallback data — shown only when the articles API explicitly fails.
-// Every item is tagged is_fallback so it never triggers BREAKING badges or view-count POSTs.
-const getFallbackNews = () => [
-    { id: '1', title: "WSOP 2026 Schedule Released", content: "The World Series of Poker announces its biggest schedule yet", image_url: "https://images.unsplash.com/photo-1511193311914-0346f16efe90?w=400&q=80", category: "tournament", read_time: 4, views: 5200, published_at: new Date().toISOString(), source_name: "PokerNews" },
-    { id: '2', title: "Phil Ivey Returns to Live Poker", content: "Legendary player set for major comeback", image_url: "https://images.unsplash.com/photo-1596838132731-3301c3fd4317?w=400&q=80", category: "news", read_time: 3, views: 8900, published_at: new Date(Date.now() - 3600000).toISOString(), source_name: "Card Player" },
-    { id: '3', title: "GTO Strategy: 3-Betting Ranges Explained", content: "Master the art of 3-betting with optimal frequencies", image_url: "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=400&q=80", category: "strategy", read_time: 8, views: 12400, published_at: new Date(Date.now() - 7200000).toISOString(), source_name: "Upswing" },
-    { id: '4', title: "Online Poker Traffic Hits New Records", content: "Global player pools see unprecedented growth", image_url: "https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=400&q=80", category: "industry", read_time: 5, views: 3100, published_at: new Date(Date.now() - 10800000).toISOString(), source_name: "Poker.org" },
-    { id: '5', title: "EPT Barcelona Main Event Preview", content: "All you need to know about Europe's biggest poker festival", image_url: "https://images.unsplash.com/photo-1541278107931-e006523892df?w=400&q=80", category: "tournament", read_time: 6, views: 4500, published_at: new Date(Date.now() - 14400000).toISOString(), source_name: "PokerNews" },
-    { id: '6', title: "Bankroll Management Essentials", content: "Protect your poker career with proper money management", image_url: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400&q=80", category: "strategy", read_time: 7, views: 6700, published_at: new Date(Date.now() - 18000000).toISOString(), source_name: "Card Player" },
-    { id: '7', title: "New Poker Room Opens in Las Vegas", content: "State-of-the-art facility debuts on the Strip", image_url: "https://images.unsplash.com/photo-1517232115160-ff93364542dd?w=400&q=80", category: "industry", read_time: 4, views: 2300, published_at: new Date(Date.now() - 21600000).toISOString(), source_name: "Poker.org" },
-    { id: '8', title: "WPT Championship Final Table Set", content: "Six players remain for the $10M prize pool", image_url: "https://images.unsplash.com/photo-1609743522653-52354461eb27?w=400&q=80", category: "tournament", read_time: 5, views: 7800, published_at: new Date(Date.now() - 25200000).toISOString(), source_name: "PokerNews" }
-].map(a => ({ ...a, is_fallback: true }));
-
-// MSPT (Mid-States Poker Tour) Fallback Data
-const FALLBACK_MSPT = [
-    { id: 'mspt1', title: "MSPT Venetian $1,600 Main Event Kicks Off", source_url: "https://msptpoker.com", published_at: new Date().toISOString(), prize_pool: "$2M GTD" },
-    { id: 'mspt2', title: "MSPT Canterbury Park Main Event Results", source_url: "https://msptpoker.com", published_at: new Date(Date.now() - 86400000).toISOString(), prize_pool: "$350K" },
-    { id: 'mspt3', title: "MSPT 2026 Schedule Announced - 20+ Stops", source_url: "https://msptpoker.com", published_at: new Date(Date.now() - 172800000).toISOString(), prize_pool: null },
-    { id: 'mspt4', title: "MSPT Player of the Year Race Heats Up", source_url: "https://msptpoker.com", published_at: new Date(Date.now() - 259200000).toISOString(), prize_pool: null }
-].map(a => ({ ...a, is_fallback: true }));
 
 function timeAgo(date) {
     const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
@@ -153,7 +137,7 @@ const FALLBACK_IMAGES = {
 // NewsBox, VideoCard, ReelCard, MSPTBox, SourcePlaceholderBox — extracted to src/components/news/
 
 // Sources that appear in the "More Stories" feed and the filter chips
-const VALID_SOURCES = ['PokerNews', 'MSPT', 'Card Player', 'WSOP', 'Poker.org', 'Pokerfuse', 'PokerStars Blog'];
+const VALID_SOURCES = ['PokerNews', 'MSPT', 'Card Player', 'WSOP', 'Poker.org', 'Pokerfuse'];
 // Sections reachable via ?tab= (hamburger menu deep links). 'bookmarks' and 'later'
 // are reached via ?filter= instead and are handled separately.
 const SECTION_TABS = ['news', 'reels', 'videos', 'events'];
@@ -189,7 +173,7 @@ function parseSourceQuery(value) {
 }
 
 function isRealArticle(article) {
-    return !!article && !article.is_fallback && !article._isEmpty && !article._isError;
+    return !!article && !article._isEmpty && !article._isError;
 }
 
 async function fetchNewsJson(url) {
@@ -342,19 +326,26 @@ function NewsHub() {
             localStorage.setItem('news_last_visit', new Date().toISOString());
         }
     }, []);
-    // Persisted filters for activeTab and activeSection
+    // Persisted section
     const { filters, setFilter } = usePersistedFilters('news', {
-        activeTab: 'all',
         activeSection: 'news'
     });
 
-    const activeTab = filters.activeTab;
+    // The topic row above the stories: a poker_news category, 'following', or
+    // 'all'. It lives in the address bar (?topic=), never in storage, so a
+    // filter can never be on without its button showing it.
+    const [activeTab, setActiveTabState] = useState('all');
+    const { follows, toggleFollow } = useNewsFollows();
     const activeSection = [...NAV_SECTION_TABS, 'bookmarks', 'later'].includes(filters.activeSection)
         ? filters.activeSection
         : 'news';
     // Bookmarks is a filtered News view, not a sixth rail destination.
     const navActiveSection = NAV_SECTION_TABS.includes(activeSection) ? activeSection : 'news';
-    const setActiveTab = (val) => setFilter('activeTab', val);
+    const setActiveTab = (val) => {
+        setActiveTabState(val);
+        const { topic: _topic, ...restQuery } = router.query;
+        router.replace({ pathname: router.pathname, query: val === 'all' ? restQuery : { ...restQuery, topic: val } }, undefined, { shallow: true });
+    };
     const sectionTabRefs = useRef({});
 
     // Keep the visible section, persisted preference, and address bar in sync.
@@ -399,14 +390,6 @@ function NewsHub() {
         selectSection(nextSection);
         requestAnimationFrame(() => sectionTabRefs.current[nextSection]?.focus());
     };
-
-    // The category-tab UI no longer exists, so a stale persisted category would
-    // silently filter the feed with no visible control — snap it back to 'all'
-    // whenever localStorage hydration resurrects one.
-    useEffect(() => {
-        if (activeTab !== 'all') setFilter('activeTab', 'all');
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeTab]);
 
     const [nearbyLocation, setNearbyLocation] = useState(null);
     const [locationStatus, setLocationStatus] = useState('idle');
@@ -476,7 +459,7 @@ function NewsHub() {
     const { data: reelsData, error: reelsError, isLoading: reelsLoading, mutate: refreshReels } = useSWR((activeSection === 'reels' || reelsPreviewNear) ? '/api/news/reels?limit=20&sort=recent' : null, fetchNewsJson);
     const reels = (reelsData?.success && reelsData.data?.length) ? reelsData.data : [];
 
-    const { data: leaderboardData, error: leaderboardError, isLoading: leaderboardLoading } = useSWR(sidebarNear ? '/api/news/leaderboard?limit=5' : null, fetchNewsJson);
+    const { data: leaderboardData } = useSWR(sidebarNear ? '/api/news/leaderboard?limit=5' : null, fetchNewsJson);
     const leaderboard = (leaderboardData?.success && Array.isArray(leaderboardData.data)) ? leaderboardData.data : [];
 
     const eventsKey = nearbyLocation
@@ -489,7 +472,7 @@ function NewsHub() {
     const { data: msptData } = useSWR(sidebarNear ? '/api/news/articles?search=MSPT&limit=10' : null, fetchNewsJson);
     const msptNews = (msptData?.success && msptData.data?.length)
         ? msptData.data.map(a => ({ id: a.id, title: a.title, source_url: a.source_url || null, published_at: a.published_at, prize_pool: a.prize_pool || null }))
-        : FALLBACK_MSPT;
+        : [];
 
     // ── Muted sources ─────────────────────────────────────────────────────────
     // /hub/news/sources lets the user mute a source; it writes to
@@ -529,7 +512,9 @@ function NewsHub() {
     // both). Source filtering is server-side too, with Card Player expanded to
     // both stored spellings so pagination never burns through unrelated pages.
     // Signature of every server-side filter. Changing it restarts pagination.
-    const newsFilterKey = `${activeTab}|${debouncedSearch}|${storySort}|${activeSourceFilters.join(',')}`;
+    const followKey = activeTab === 'following' ? follows.join('|') : '';
+    const feedTopic = followKey ? `following:${followKey}` : activeTab;
+    const newsFilterKey = `${feedTopic}|${debouncedSearch}|${storySort}|${activeSourceFilters.join(',')}`;
     const [newsPage, setNewsPage] = useState({ key: newsFilterKey, offset: 0 });
     // Snapping to 0 when the signature changes happens during RENDER (not in an
     // effect) so a stale offset can never be fetched against the new filters.
@@ -542,7 +527,8 @@ function NewsHub() {
     const loadingMoreRef = useRef(false);
 
     const newsParams = new URLSearchParams({ limit: String(NEWS_PAGE_SIZE), offset: String(newsOffset) });
-    if (activeTab !== 'all') newsParams.set('category', activeTab);
+    if (activeTab === 'following') newsParams.set('follow', followKey || '-');
+    else if (activeTab !== 'all') newsParams.set('category', activeTab);
     if (debouncedSearch) newsParams.set('search', debouncedSearch);
     if (storySort === 'popular') newsParams.set('sort', 'popular');
     if (activeSourceFilters.length > 0) {
@@ -639,10 +625,10 @@ function NewsHub() {
     }, [newsFilterKey, refreshNews]);
 
     const newsFeedFailed = !!newsError || (!!newsData && newsData.success !== true);
-    // A successful empty result is a real empty result. Samples are reserved for an
-    // explicit transport/API failure and are labelled in the UI below.
-    // Generate samples at failure time so Phase 2's relative dates stay fresh.
-    const rawNews = hasLoadedNews ? loadedNews : (loading ? [] : (newsFeedFailed ? getFallbackNews() : []));
+    // Only real stories are ever shown. A failed feed used to fill the page with
+    // invented headlines and invented read counts marked "Sample"; now it says
+    // the feed is down (the alert below) and keeps whatever did load.
+    const rawNews = loadedNews;
     const news = React.useMemo(() => {
         return rawNews.map(a => ({
             ...a,
@@ -678,7 +664,7 @@ function NewsHub() {
     // this count permanently 0).
     useEffect(() => {
         if (news.length > 0 && lastVisitTimestamp) {
-            const count = news.filter(a => !a.is_fallback && new Date(a.published_at) > lastVisitTimestamp).length;
+            const count = news.filter(a => new Date(a.published_at) > lastVisitTimestamp).length;
             setNewArticleCount(count);
         }
     }, [news, lastVisitTimestamp]);
@@ -765,6 +751,7 @@ function NewsHub() {
     const [feedFilter, setFeedFilter] = useState(null); // 'bookmarks' | null
     const tabDeepLinkConsumed = useRef(undefined);
     const filterDeepLinkConsumed = useRef(undefined);
+    const searchDeepLinkConsumed = useRef(undefined);
     useEffect(() => {
         // The URL is authoritative and supports a comma-separated multi-source
         // selection. Unknown values are ignored instead of creating invisible chips.
@@ -773,6 +760,14 @@ function NewsHub() {
         if (router.query.sort === 'latest' || router.query.sort === 'popular') {
             setStorySort(router.query.sort);
             if (typeof window !== 'undefined') localStorage.setItem('news_story_sort', router.query.sort);
+        }
+        const topic = String(router.query.topic || '');
+        setActiveTabState(topic === 'following' || isStoryTopic(topic) ? topic : 'all');
+        // ?q= (links from a story's people and places) is consumed once, so the
+        // reader can then change or clear the search.
+        if (router.query.q !== searchDeepLinkConsumed.current) {
+            searchDeepLinkConsumed.current = router.query.q;
+            if (typeof router.query.q === 'string') setSearchQuery(router.query.q.slice(0, 100));
         }
         // ?tab / ?filter are each consumed ONCE. toggleSource/clearFeedFilter keep
         // unrelated query params when they router.replace, so re-applying on every
@@ -1184,7 +1179,7 @@ function NewsHub() {
     const handleShare = useCallback(async (article) => {
         // Capture before native share or modal autofocus can move focus.
         shareReturnFocusRef.current = document.activeElement;
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id);
         // Try native Web Share API first (mobile Safari/Chrome)
         if (typeof navigator !== 'undefined' && navigator.share) {
             try {
@@ -1204,17 +1199,17 @@ function NewsHub() {
     }, []);
 
     const shareToTwitter = (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'x');
         window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(url)}`, '_blank');
     };
 
     const shareToFacebook = (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'facebook');
         window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
     };
 
     const copyLink = async (article) => {
-        const url = `https://smarter.poker/hub/article?id=${article.id}`;
+        const url = storyShareUrl(article.id, 'copy_link');
         try {
             await navigator.clipboard.writeText(url);
             fireConfetti({ particleCount: 30, spread: 40, origin: { y: 0.7 } });
@@ -1278,9 +1273,10 @@ function NewsHub() {
             keepalive: true
         }).catch(e => console.warn('[App] Handled exception:', e?.message || e));
 
-        if (article.source_url && article.source_url !== '#') {
-            // Open full page in-app via proxy-based ArticleReaderModal
-            setArticleReader({ open: true, url: article.source_url, title: article.title || 'News Article' });
+        const sourceUrl = readableSourceUrl(article);
+        // A story we wrote ourselves, or one the reader cannot show, opens on its own page.
+        if (sourceUrl && article.author_name !== 'Smarter.Poker') {
+            setArticleReader({ open: true, url: sourceUrl, title: article.title || 'News Article', article, summaryHref: `/hub/article?id=${encodeURIComponent(article.id)}&view=summary` });
         } else {
             router.push(`/hub/article?id=${article.id}`);
         }
@@ -1311,18 +1307,28 @@ function NewsHub() {
         return true;
     });
 
+    // "Next Story" in the reader: the next one in the list on screen that the reader can show.
+    const readerIndex = filteredNews.findIndex((a) => a.id === articleReader.article?.id);
+    const nextReaderStory = articleReader.open
+        ? filteredNews.slice(readerIndex + 1).find((a) => (
+            isRealArticle(a) && a.id !== articleReader.article?.id && a.author_name !== 'Smarter.Poker' && readableSourceUrl(a)
+        )) || null
+        : null;
+
     // SOURCE CHIPS DRIVE THE TOP GRID (2026-10-11). The grid used to be the
     // one-story-per-source boxes ALWAYS, whatever chips were on, so picking
     // "WSOP" left the same six cards on screen and the page looked broken -
     // only the list far below the fold changed. With a source selected, the
     // grid is now built from that source's own stories (the server already
     // returned only those), hero first.
+    // A topic, a followed name or a search drives it the same way.
     const sourceFilterActive = activeSourceFilters.length > 0;
-    const allTopArticles = sourceFilterActive
-        ? filteredNews.filter(a => activeSourceFilters.includes(a.source_name)).slice(0, FILTERED_TOP_GRID_SIZE)
+    const storyFilterActive = sourceFilterActive || activeTab !== 'all' || Boolean(debouncedSearch);
+    const allTopArticles = storyFilterActive
+        ? filteredNews.filter(a => !sourceFilterActive || activeSourceFilters.includes(a.source_name)).slice(0, FILTERED_TOP_GRID_SIZE)
         : (sourceBoxes.length > 0
             ? sourceBoxes
-            : (sourceBoxesUnavailable ? getFallbackNews().slice(0, 6) : []));
+            : (sourceBoxesUnavailable ? filteredNews.slice(0, FILTERED_TOP_GRID_SIZE) : []));
     // Muted sources drop out of the top grid too — the API keys boxes on _sourceName.
     const baseTopArticles = allTopArticles.filter(a => !isMuted(a.source_name || a._sourceName));
     const topArticles = feedFilter === 'bookmarks'
@@ -1341,6 +1347,15 @@ function NewsHub() {
         if (storySort === 'popular') return ((b.views || 0) - (a.views || 0)) || publishedDelta;
         return publishedDelta;
     });
+
+    // One event, one row: the other outlets' reports open underneath it. A
+    // reader who picked an outlet or searched asked for every match.
+    const storyGroups = React.useMemo(
+        () => (sourceFilterActive || debouncedSearch || feedFilter
+            ? remainingStories.map(lead => ({ lead, others: [] }))
+            : groupSameStory(remainingStories)),
+        [remainingStories.map(a => a.id).join(), sourceFilterActive, debouncedSearch, feedFilter]
+    );
 
     // Read Later queue, resolved to renderable articles (shared contract 2).
     // Prefer the live row from the loaded feed; otherwise fall back to the columns
@@ -1370,7 +1385,7 @@ function NewsHub() {
     const bookmarkedArticles = news.filter(a => bookmarks.includes(a.id));
 
     // Breaking news = most recent real article from top sources (fallback data never qualifies)
-    const breakingNews = hasMounted && news.find(a => !a.is_fallback && a.source_name !== 'Smarter.Poker' && (Date.now() - new Date(a.published_at).getTime()) < 3600000);
+    const breakingNews = hasMounted && news.find(a => a.source_name !== 'Smarter.Poker' && (Date.now() - new Date(a.published_at).getTime()) < 3600000);
 
     // Trending = sorted by views
     const trendingNews = [...news].filter(a => a.source_name !== 'Smarter.Poker')
@@ -1393,7 +1408,7 @@ function NewsHub() {
     // Everything volatile lives in refs so the window listener attaches exactly once
     // instead of tearing down on every render (article arrays get fresh identities).
     const keyNavRef = useRef({ articles: [], focusedIdx: -1, modalOpen: false, openArticle: () => {} });
-    keyNavRef.current.articles = [...(topArticles || []), ...(remainingStories || [])];
+    keyNavRef.current.articles = [...(topArticles || []), ...storyGroups.map(g => g.lead)];
     keyNavRef.current.focusedIdx = focusedArticleIdx;
     keyNavRef.current.modalOpen = reelViewerOpen || articleReader.open || !!shareArticle ;
     keyNavRef.current.openArticle = openArticle;
@@ -1738,6 +1753,7 @@ function NewsHub() {
                             {/* Story filters only apply to stories; the Magazine tab has none. */}
                             {activeSection !== 'magazine' && (
                             <>
+                            <StoryFilterRow topic={activeTab} onTopic={setActiveTab} follows={follows} onUnfollow={toggleFollow} />
                             {/* Source Filter Chips */}
                             <div className="source-filters">
                                 {VALID_SOURCES.map(src => (
@@ -1884,7 +1900,7 @@ function NewsHub() {
                                 <div className="feed-status-alert" role="alert">
                                     <div>
                                         <strong>Part Of The Live Wire Is Unavailable.</strong>
-                                        <span>Showing Clearly Marked Sample Headlines While The Feed Reconnects.</span>
+                                        <span>Stories That Did Load Are Shown Below. The Rest Return When The Feed Reconnects.</span>
                                     </div>
                                     <button type="button" onClick={() => refreshNewsFeed()}>Try Again</button>
                                 </div>
@@ -1933,6 +1949,12 @@ function NewsHub() {
                                                     Show All News
                                                 </button>
                                             </div>
+                                        ) : filteredNews.length === 0 && activeTab !== 'all' && !searchQuery && !newsFeedFailed ? (
+                                            <div className="no-results">
+                                                <Newspaper size={48} />
+                                                <p>{activeTab === 'following' ? (follows.length ? 'No Stories Yet About What You Follow' : 'You Are Not Following Anything Yet') : 'No Stories On This Topic Yet'}</p>
+                                                <button onClick={() => setActiveTab('all')}>Show All News</button>
+                                            </div>
                                         ) : filteredNews.length === 0 && searchQuery ? (
                                             <div className="no-results">
                                                 <Globe size={48} />
@@ -1970,12 +1992,12 @@ function NewsHub() {
                                         {remainingStories.length > 0 && (
                                             <div className="more-stories-section">
                                                 <h2 className="section-title" style={{ fontSize: '14px', margin: '16px 0 8px' }}>
-                                                    <Newspaper size={16} /> {activeSourceFilters.length > 0 ? `Filtered Stories (${remainingStories.length}${newsHasMore ? '+' : ''})` : `More Stories (${remainingStories.length}${newsHasMore ? '+' : ''})`}
+                                                    <Newspaper size={16} /> {activeSourceFilters.length > 0 ? `Filtered Stories (${storyGroups.length}${newsHasMore ? '+' : ''})` : `More Stories (${storyGroups.length}${newsHasMore ? '+' : ''})`}
                                                 </h2>
                                                 <div className="news-list">
                                                 {(() => {
                                                     let lastGroup = '';
-                                                    return remainingStories.map((article, storyIndex) => {
+                                                    return storyGroups.map(({ lead: article, others }, storyIndex) => {
                                                         const group = getTimeGroup(article.published_at);
                                                         // Clock-dependent, and the HTML is cached: headers appear after hydration.
                                                         const showHeader = hasMounted && storySort === 'latest' && group !== lastGroup;
@@ -2041,7 +2063,7 @@ function NewsHub() {
                                                                             <span style={{ color: SOURCE_COLORS[article.source_name] || '#00d4ff' }}>{article.source_name || 'Source'}</span>
                                                                             <span>•</span>
                                                                             <span>{hasMounted ? timeAgo(article.published_at) : ''}</span>
-                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '34,197,94' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#86daff' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#22c55e' : '#3b82f6' }}>{article.category}</span>}
+                                                                            {article.category && <span className="category-pill" style={{ background: `rgba(${article.category === 'tournament' ? '251,191,36' : article.category === 'strategy' ? '124,58,237' : article.category === 'industry' ? '34,197,94' : '59,130,246'}, 0.2)`, color: article.category === 'tournament' ? '#86daff' : article.category === 'strategy' ? '#a78bfa' : article.category === 'industry' ? '#22c55e' : '#3b82f6' }}>{topicLabel(article.category)}</span>}
                                                                             {(article.views || 0) > 0 && <><span>•</span><span><Eye size={10} /> {formatViews(article.views)}</span></>}
                                                                         </div>
                                                                     </div>
@@ -2078,6 +2100,7 @@ function NewsHub() {
                                                                         </button>
                                                                     </div>
                                                                 </motion.div>
+                                                                <SameStoryLinks stories={others} onOpen={openArticle} />
                                                             </React.Fragment>
                                                         );
                                                     });
@@ -2346,8 +2369,8 @@ function NewsHub() {
                         {/* Right Sidebar */}
                         <aside className="sidebar" aria-label="News intelligence" ref={sidebarRef}>
                             {/* MSPT News & Updates - Dedicated Box */}
-                            <div className="widget mspt">
-                                <h4><Trophy size={14} /> MSPT News & Updates{msptNews[0]?.is_fallback && <span className="sample-tag">Sample</span>}</h4>
+                            {msptNews.length > 0 && <div className="widget mspt">
+                                <h4><Trophy size={14} /> MSPT News & Updates</h4>
                                 <ul className="mspt-list">
                                     {msptNews.slice(0, MSPT_SIDEBAR_ITEMS).map((item) => {
                                         const clickable = !!(item.source_url && item.source_url !== '#');
@@ -2375,7 +2398,7 @@ function NewsHub() {
                                         );
                                     })}
                                 </ul>
-                                {msptNews.length > MSPT_SIDEBAR_ITEMS && !msptNews[0]?.is_fallback && (
+                                {msptNews.length > MSPT_SIDEBAR_ITEMS && (
                                     <button type="button" className="mspt-more sd-button" onClick={showAllMspt}>
                                         All MSPT Stories
                                     </button>
@@ -2388,7 +2411,7 @@ function NewsHub() {
                                 >
                                     Visit MSPT Official Site <ExternalLink size={12} />
                                 </a>
-                            </div>
+                            </div>}
 
                             {/* Trending */}
                             <div className="widget">
@@ -2451,13 +2474,13 @@ function NewsHub() {
                                 At 1000px and below the dock dissolves (display: contents) and
                                 they join the sidebar grid as before. */}
                             <div className="sidebar-dock">
-                            {/* Player of the Year */}
-                            <div className="widget leaderboard">
+                            {/* Player of the Year: shown only with real standings. An empty
+                                box about our own licensing is not news. */}
+                            {leaderboard.length > 0 && <div className="widget leaderboard">
                                 <h4>
                                     <Trophy size={14} /> Player Of The Year
                                     {leaderboardData?.updated_at && <span className="live-tag">GPI</span>}
                                 </h4>
-                                {leaderboard.length > 0 ? (
                                     <>
                                         <ul>
                                             {leaderboard.map((player, i) => (
@@ -2472,12 +2495,7 @@ function NewsHub() {
                                             Global Poker Index <ExternalLink size={11} />
                                         </a>
                                     </>
-                                ) : (
-                                    <div className="widget-empty" role="status">
-                                        {(leaderboardLoading || !leaderboardData) && !leaderboardError ? 'Loading Current Standings…' : leaderboardError ? 'Standings are temporarily unavailable.' : 'Licensed GPI standings are not connected yet.'}
-                                    </div>
-                                )}
-                            </div>
+                            </div>}
 
                             {/* Upcoming Events */}
                             <div className="widget events">
@@ -3273,6 +3291,10 @@ function NewsHub() {
                         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 12px rgba(94, 245, 240, 0.2);
                         backdrop-filter: blur(8px);
                         transition: all 0.2s;
+                    }
+                    /* On a phone this button sat on the newsletter bar's close button. */
+                    @media (max-width: 959px) {
+                        body:has(aside[aria-label="Smarter.Poker Weekly Wire Subscription"]) .scroll-to-top-fab { display: none; }
                     }
                     .scroll-to-top-fab:hover {
                         background: rgba(94, 245, 240, 0.15);
@@ -4480,7 +4502,14 @@ function NewsHub() {
                 <ArticleReaderModal
                     url={articleReader.url}
                     title={articleReader.title}
+                    summaryHref={articleReader.summaryHref}
                     onClose={() => setArticleReader({ open: false, url: '', title: '' })}
+                    onShare={articleReader.article ? () => handleShare(articleReader.article) : undefined}
+                    onSave={articleReader.article ? () => toggleReadLater(articleReader.article.id, articleReader.article) : undefined}
+                    isSaved={Boolean(articleReader.article && isSavedForLater(articleReader.article.id))}
+                    onNext={nextReaderStory ? () => openArticle(nextReaderStory) : undefined}
+                    nextTitle={nextReaderStory?.title}
+                    signupHref={userId ? '' : '/auth/signup?redirect=%2Fhub%2Fnews&src=news-reader'}
                 />
             )}
 

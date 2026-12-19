@@ -2045,9 +2045,12 @@ jobs:
           __tests__/trivia-pvp-runback.test.mjs
           __tests__/trivia-verified-math-questions.test.mjs
           __tests__/trivia-tournament-containment.test.mjs
+          __tests__/trivia-nightly-streak.test.mjs
+          __tests__/trivia-nightly-production-dto-rehearsal.test.mjs
           __tests__/trivia-phase-11-ci-hardening.test.mjs
           __tests__/trivia-pwa-rollback.test.mjs
           __tests__/trivia-narration-watchdog.test.mjs
+          __tests__/trivia-links-settings-and-late-reads.law.test.mjs
 
       # ═══════════════════════════════════════════════════════════════
       # CHECK 6: Cron governance — enforce CLAUDE.md section 11

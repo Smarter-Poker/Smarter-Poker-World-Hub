@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useYouTubeErrorManager, YouTubeErrorOverlay } from '../../hooks/useYouTubeErrorManager';
 import { getYouTubeVideoId } from '../../lib/socialHelpers';
+import { useModalHistory } from '../../hooks/useModalHistory';
 
 const C = {
     bg: '#000000',
@@ -26,9 +27,44 @@ const C = {
     textSec: '#A0A0A0',
 };
 
-export default function ArticleReaderModal({ url, title, onClose }) {
+const barButton = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+    padding: '0 12px',
+    background: 'rgba(255,255,255,0.1)',
+    border: 'none',
+    borderRadius: 8,
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: 600,
+    textDecoration: 'none',
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    touchAction: 'manipulation',
+};
+
+/**
+ * `url`, `title` and `onClose` are all a caller needs. A news surface can add:
+ *   onShare, onSave + isSaved, onNext + nextTitle, signupHref (signed-out visitors),
+ *   summaryHref (our own page about the story: summary, related stories, follows).
+ */
+export default function ArticleReaderModal({
+    url, title, onClose, onShare, onSave, isSaved = false, onNext, nextTitle = '', signupHref = '', summaryHref = '',
+}) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+
+    // The phone's Back gesture closes the story instead of leaving the page.
+    useModalHistory(true, onClose);
+
+    // "Next Story" swaps the url in place, so the loading state starts over with it.
+    useEffect(() => {
+        setLoading(true);
+        setError(false);
+    }, [url]);
 
     // Detect YouTube URLs and extract video ID (must be above useEffects that reference isYouTube)
     const youtubeVideoId = getYouTubeVideoId(url);
@@ -136,7 +172,31 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                     }}>
                         {title || domain}
                     </div>
+                    {(onSave || onShare || summaryHref) && (
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            {summaryHref && <a href={summaryHref} style={barButton}>About</a>}
+                            {onSave && (
+                                <button type="button" onClick={onSave} aria-pressed={isSaved} style={{ ...barButton, color: isSaved ? '#60a5fa' : '#FFF' }}>
+                                    {isSaved ? 'Saved' : 'Save'}
+                                </button>
+                            )}
+                            {onShare && (
+                                <button type="button" onClick={onShare} style={barButton}>Share</button>
+                            )}
+                        </div>
+                    )}
                 </div>
+
+                {signupHref && (
+                    <a
+                        href={signupHref}
+                        rel="nofollow"
+                        data-testid="reader-signup"
+                        style={{ ...barButton, position: 'relative', zIndex: 1, borderRadius: 0, background: '#1877F2', fontWeight: 700 }}
+                    >
+                        Sign Up Free + 500 Diamonds
+                    </a>
+                )}
 
                 {/* Loading State — animated progress bar + shimmer skeleton */}
                 {loading && (
@@ -205,12 +265,11 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                         textAlign: 'center',
                         padding: 24,
                     }}>
-                        <div style={{ fontSize: 48, marginBottom: 16 }}>🔒</div>
                         <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>
-                            Cannot Embed This Content
+                            This Story Did Not Load Here
                         </div>
                         <div style={{ fontSize: 14, color: C.textSec, marginBottom: 20 }}>
-                            Some Sites Block Embedding. Click Below To View In A New Tab.
+                            Read It On The Publisher's Own Site Instead.
                         </div>
                         <button
                             onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
@@ -274,6 +333,9 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                 ) : (
                     /* Article iframe - Served through our proxy to bypass X-Frame-Options */
                     <iframe
+                        // A new frame per story. Changing src on a live frame adds a history entry of
+                        // its own, so Back would rewind the frame instead of closing the reader.
+                        key={url}
                         title={`Article content from ${domain}`}
                         src={`/api/proxy?url=${encodeURIComponent(url)}`}
                         style={{
@@ -297,19 +359,32 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                     />
                 )}
 
-                {/* Bottom Bar with source info */}
+                {/* Bottom bar: credit and link the publisher, then the way on */}
                 <div style={{
-                    padding: '8px 16px',
+                    position: 'relative',
+                    zIndex: 1,
+                    padding: '6px 16px',
+                    paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6px)',
                     background: 'rgba(0,0,0,0.8)',
                     borderTop: '1px solid rgba(255,255,255,0.1)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
+                    justifyContent: onNext ? 'space-between' : 'center',
                     gap: 8,
                 }}>
-                    <span style={{ color: C.textSec, fontSize: 12 }}>
-                        {isYouTube ? '▶ YouTube' : `📍 ${domain}`}
-                    </span>
+                    <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ ...barButton, background: 'none', padding: 0, color: '#60a5fa', fontSize: 13, overflow: 'hidden' }}
+                    >
+                        Source: {isYouTube ? 'YouTube' : domain}
+                    </a>
+                    {onNext && (
+                        <button type="button" onClick={onNext} aria-label={nextTitle ? `Next Story: ${nextTitle}` : 'Next Story'} style={barButton}>
+                            Next Story
+                        </button>
+                    )}
                 </div>
             </motion.div>
         </AnimatePresence>

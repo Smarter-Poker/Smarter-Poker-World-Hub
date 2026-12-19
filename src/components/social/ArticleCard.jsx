@@ -56,7 +56,7 @@ const _prewarmedUrls = new Set();
 const PROXY_SKIP_DOMAINS = [
     'facebook.com', 'instagram.com', 'tiktok.com', 'twitter.com',
     'x.com', 'threads.net', 'espn.com', 'espnfc.com',
-    'pokernews.com', 'cardplayer.com', 'bleacherreport.com',
+    'bleacherreport.com',
     'si.com', 'pokergo.com', 'globalpokerindex.com', 'gpi.tv',
 ];
 
@@ -86,6 +86,8 @@ function prewarmProxy(url) {
         method: 'GET',
         priority: 'low',       // Don’t compete with the page’s own resources
         credentials: 'omit',
+        // Counted apart from opening a story, so looking never uses up reading.
+        headers: { 'X-Reader-Prewarm': '1' },
     }).catch(e => { console.warn('[App] Handled promise rejection:', e?.message || e); });
 }
 

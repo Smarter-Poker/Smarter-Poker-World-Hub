@@ -19,7 +19,7 @@ test('unreadable settings and uncertain writes never claim success',async()=>{
  await assert.rejects(executeClubWelcomeRequest({action:'read'},async()=>({data:null})),e=>e.status===503);
  const valid={action:'save',clubId:id(1),requestId:id(2),content:'Hello',enabled:true,revision:0};
  for(const data of [null,{}, {success:true}, {success:true,revision:0}, {success:true,revision:1}]) await assert.rejects(executeClubWelcomeRequest(valid,async()=>({data})),e=>e.status===503);
- for(const [code,status] of [['42501',403],['40001',409],['22023',400],['57014',503]])await assert.rejects(executeClubWelcomeRequest(valid,async()=>({error:{code,message:'Refused'}})),e=>e.status===status);
+ for(const [code,status] of [['42501',403],['40001',409],['PT409',409],['22023',400],['57014',503]])await assert.rejects(executeClubWelcomeRequest(valid,async()=>({error:{code,message:'Refused'}})),e=>e.status===status);
 });
 test('club labels enrich only already-authorized human peers and never trust message metadata',async()=>{
  const rows=[{id:id(5),otherUser:{id:id(2)},media_metadata:{role:'owner'}},{id:id(6),is_group:true,otherUser:{id:id(3)}},{id:id(7),otherUser:{id:id(4),is_club_identity:true}}];
