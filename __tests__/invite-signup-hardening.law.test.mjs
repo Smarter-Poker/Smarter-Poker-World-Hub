@@ -87,6 +87,8 @@ test('Root Cause 3: Step 1 form uses noValidate, focuses first missing field, an
     assert.match(signup, /const \[step1Attempted, setStep1Attempted\] = useState\(false\)/);
     assert.match(signup, /firstMissingId/);
     assert.match(signup, /continuing \? 'Checking…' : 'Continue'/);
+    // Live check 2026-12-19 showed "Still Needed" twice: the alert and the hint. One message only.
+    assert.match(signup, /formStep === 1 && step1Attempted && accountMissing\.length > 0 && !error &&/);
 });
 
 test('Root Cause 4: requestSignupReferral retries once on Safari Load failed and OAuth reuses locked referral', async () => {

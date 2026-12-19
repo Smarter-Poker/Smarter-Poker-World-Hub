@@ -1995,7 +1995,7 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
             <button type="submit" className="bridge-primary" disabled={loading || continuing || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
               {formStep === 1 ? (continuing ? 'Checking…' : 'Continue') : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
-            {formStep === 1 && step1Attempted && accountMissing.length > 0 && (
+            {formStep === 1 && step1Attempted && accountMissing.length > 0 && !error && (
               <small role="status" className="bridge-signup-hint">Still Needed: {accountMissing.join(', ')}</small>
             )}
             {formStep === 2 && profileMissing.length > 0 && (
