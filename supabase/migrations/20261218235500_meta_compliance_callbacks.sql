@@ -23,7 +23,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.meta_compliance_callbacks TO servic
 
 -- Fast O(1) lookup of a Supabase user_id by external OAuth provider + provider_id.
 -- Strictly executable by service_role only.
-CREATE OR REPLACE FUNCTION public.fn_find_user_by_oauth_provider_id(
+CREATE FUNCTION public.fn_find_user_by_oauth_provider_id(
     p_provider TEXT,
     p_provider_id TEXT
 )

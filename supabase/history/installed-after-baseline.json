@@ -2020,7 +2020,7 @@
     },
     {
       "path": "supabase/migrations/20261218235500_meta_compliance_callbacks.sql",
-      "sha256": "288558dfb16214ebb56931ef49d31ef31801bf940ee2cf6ba17c570362cca957",
+      "sha256": "2257ad01138299a238f30764eaa02c91ef3f3fb4a03bc1e5029f99f1ff832b78",
       "installedVersion": "20261219002008",
       "installedName": "meta_compliance_callbacks"
     },
