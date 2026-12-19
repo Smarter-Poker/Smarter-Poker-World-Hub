@@ -71,6 +71,11 @@ import {
     createAccountOperationScope,
     isStaleAccountOperation,
 } from '../../lib/trivia/accountOperationScope.mjs';
+import {
+    clearQuizProgress,
+    loadQuizProgress,
+    saveQuizProgress,
+} from '../../lib/trivia/quizProgressStore.mjs';
 
 /** Format poker text: enforce BB/SB spacing and capitalization rules */
 function formatPokerText(text) {
@@ -599,8 +604,21 @@ export default function StrategyTrivia({ mode }) {
         setShowResult(false);
         setEntryError(null);
         setResumeNotice(served.resumed === true
-            ? `Run Resumed At Question ${Math.min(set.length, progress.answered + 1)} Of ${set.length}. Previously Locked Answers Stay Binding.`
+            ? `Resumed At Question ${Math.min(set.length, progress.answered + 1)} Of ${set.length}. Previously Locked Answers Stay Binding.`
             : null);
+
+        if (userId && set.length > 0 && !progress.allAnswered) {
+            saveQuizProgress({
+                userId,
+                sessionId: served.sessionId || serverRun.sessionId || null,
+                mode,
+                questions: set,
+                currentIndex: progress.firstUnanswered >= 0 ? progress.firstUnanswered : Math.max(0, set.length - 1),
+                answers: answersRef.current.map((a) => (a && Number.isInteger(a.displayIndex) ? a.displayIndex : null)),
+                correctCount: restoredCorrect,
+                streak: restoredStreak,
+            });
+        }
 
         if (progress.allAnswered) {
             setResumeNotice('Every Answer Was Already Locked. Recovering The Authoritative Settlement Receipt.');
@@ -1004,8 +1022,33 @@ export default function StrategyTrivia({ mode }) {
     // Release the advance lock once the new question has rendered.
     useEffect(() => {
         advanceLockRef.current = false;
-        if (gameState === 'playing') questionHeadingRef.current?.focus();
-    }, [currentQuestionIndex, gameState]);
+        if (gameState === 'playing') {
+            questionHeadingRef.current?.focus();
+            if (userId && Array.isArray(questions) && questions.length > 0) {
+                saveQuizProgress({
+                    userId,
+                    sessionId: serverRun.sessionId || null,
+                    mode,
+                    questions,
+                    currentIndex: currentQuestionIndex,
+                    answers: answersRef.current.map((a) => (a && Number.isInteger(a.displayIndex) ? a.displayIndex : null)),
+                    correctCount,
+                    streak,
+                });
+            }
+        }
+    }, [correctCount, currentQuestionIndex, gameState, mode, questions, serverRun.sessionId, streak, userId]);
+
+    const autoResumeStrategyRef = useRef('');
+    useEffect(() => {
+        if (isLoading || gameState !== 'lobby' || !userId || !isOnline || isPreparing || isStartingRef.current) return;
+        const checkpoint = loadQuizProgress({ userId, mode });
+        if (!checkpoint || !serverRun.hasRecoverableSession) return;
+        const latchKey = `${mode}:${userId}:${serverRun.recoverableSession?.sessionId || checkpoint.sessionId || 'auto'}`;
+        if (autoResumeStrategyRef.current === latchKey) return;
+        autoResumeStrategyRef.current = latchKey;
+        void resumeGame();
+    }, [gameState, isLoading, isOnline, isPreparing, mode, serverRun.hasRecoverableSession, serverRun.recoverableSession?.sessionId, userId]);
 
     /**
      * Settle the run server-side. /api/trivia/session-submit grades from the
@@ -1138,6 +1181,9 @@ export default function StrategyTrivia({ mode }) {
             ? settled.receipt
             : null);
         setSettlementReplayed(settled?.replayed === true);
+        if (userId) {
+            clearQuizProgress({ userId, mode });
+        }
         setResumeNotice(null);
         setGameState('results');
         soloJourneyTrackerRef.current.track(mode, 'settlement', {
@@ -1448,6 +1494,52 @@ export default function StrategyTrivia({ mode }) {
                             {/* Clean, minimal top strip: Question counter, optional live server
                                 countdown (never an "Untimed" placeholder), and slim 20-step ticker. */}
                             <div className="game-top-bar">
+                                {resumeNotice ? (
+                                    <div
+                                        data-quiz-resumed-banner="true"
+                                        role="status"
+                                        style={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: '8px',
+                                            marginBottom: '10px',
+                                            padding: '8px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #86daff',
+                                            background: '#0a1829',
+                                        }}
+                                    >
+                                        <span className="tc-label" style={{ color: '#86daff' }}>
+                                            {resumeNotice}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            data-quiz-start-fresh="true"
+                                            onClick={() => {
+                                                if (userId) clearQuizProgress({ userId, mode });
+                                                serverRun.discardRecovery?.();
+                                                setResumeNotice(null);
+                                                soloRunLifecycleRef.current = { active: false, settled: false, mode, state: 'playing' };
+                                                setGameState('lobby');
+                                            }}
+                                            style={{
+                                                minHeight: '44px',
+                                                padding: '0 12px',
+                                                borderRadius: '6px',
+                                                border: '1px solid #445e77',
+                                                background: '#040d18',
+                                                color: '#f2f7ff',
+                                                fontSize: '12px',
+                                                fontWeight: 700,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Start Fresh
+                                        </button>
+                                    </div>
+                                ) : null}
                                 <div className="game-header">
                                     <div className="progress tc-label" role="status" aria-live="polite">
                                         Question {currentQuestionIndex + 1} Of {questions.length}
@@ -1877,6 +1969,38 @@ export default function StrategyTrivia({ mode }) {
                                         onClick={() => setShareCardOpen(true)}
                                     >
                                         Share Result Card
+                                    </button>
+                                    <Link
+                                        href="/hub/trivia/tournaments?tab=challenges&fromQuiz=1"
+                                        prefetch={false}
+                                        className="tc-word tc-ink--green"
+                                        data-challenge-friend-cta="true"
+                                    >
+                                        Challenge A Friend
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        className="tc-word tc-ink--cyan"
+                                        data-copy-duel-challenge-link="true"
+                                        onClick={() => {
+                                            const origin = typeof window !== 'undefined' && window.location?.origin
+                                                ? window.location.origin
+                                                : 'https://smarter.poker';
+                                            const duelUrl = `${origin}/hub/trivia/tournaments?tab=challenges`;
+                                            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                                                void navigator.share({
+                                                    title: 'Smarter.Poker 1v1 Trivia Challenge',
+                                                    text: `I Scored ${summary.correct}/${summary.total} In ${config.title}. Challenge Me In 1v1 Poker Trivia:`,
+                                                    url: duelUrl,
+                                                }).catch(() => {});
+                                                return;
+                                            }
+                                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                                void navigator.clipboard.writeText(duelUrl).catch(() => {});
+                                            }
+                                        }}
+                                    >
+                                        Copy Challenge Link
                                     </button>
                                     {hasMissedQuestions ? (
                                         <Link

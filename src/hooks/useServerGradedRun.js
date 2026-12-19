@@ -942,6 +942,24 @@ export default function useServerGradedRun(mode, opts = {}) {
         setRecoverableSession(recovery);
     }, [accountId, captureCurrentOperation, clearActiveRun, mode, retireRecovery]);
 
+    const discardRecovery = useCallback(() => {
+        try { captureCurrentOperation(); } catch (error) {
+            if (isStaleAccountOperation(error)) return false;
+            throw error;
+        }
+        if (mode === 'daily') return false;
+        sessionRef.current = null;
+        contractSignatureRef.current = null;
+        pendingStartNonceRef.current = null;
+        lastSettlementRef.current = null;
+        setSessionId(null);
+        setLastSettlement(null);
+        setError(null);
+        clearActiveRun();
+        retireRecovery();
+        return true;
+    }, [captureCurrentOperation, clearActiveRun, mode, retireRecovery]);
+
     return {
         isEnabled,
         sessionId,
@@ -958,6 +976,7 @@ export default function useServerGradedRun(mode, opts = {}) {
         pendingTimeoutQuestionId: recoverableSession?.pendingTimeoutQuestionId || null,
         lastSettlement,
         acknowledgeSettlement,
+        discardRecovery,
         start,
         resume,
         answer,

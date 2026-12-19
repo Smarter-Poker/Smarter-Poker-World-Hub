@@ -337,6 +337,7 @@ export default function FriendChallengePanel({
     };
 
     const openOwnChallenges = myChallenges.filter((item) => item.isOwner && item.status === 'open');
+    const fromSoloQuiz = router.query?.fromQuiz === '1';
     const rematchOpponentName = typeof rematchDraft?.opponentName === 'string' && rematchDraft.opponentName.trim()
         ? rematchDraft.opponentName.trim()
         : '';
@@ -347,6 +348,23 @@ export default function FriendChallengePanel({
                 <h2 id="trivia-friend-challenge-title" className="tc-label">Direct Friend Challenge</h2>
                 <span className="tc-ink--blue">1v1 Duel Invite</span>
             </div>
+
+            {fromSoloQuiz && !rematchOpponentName ? (
+                <div
+                    data-from-quiz-challenge-callout="true"
+                    role="status"
+                    style={{
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #4ade80',
+                        background: '#0a1829',
+                    }}
+                >
+                    <p className="trivia-console-copy tc-ink--green" style={{ margin: 0, fontWeight: 700 }}>
+                        Nice Quiz Finish: Pick A Stake Below To Create A 1v1 Trivia Challenge Link And Send It To A Friend.
+                    </p>
+                </div>
+            ) : null}
 
             {rematchOpponentName ? (
                 <div

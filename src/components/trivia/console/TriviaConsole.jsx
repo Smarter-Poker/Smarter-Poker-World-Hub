@@ -10,6 +10,10 @@ const SeatTicketCountdownPill = dynamic(
     () => import('../SeatTicketCountdownPill'),
     { ssr: false },
 );
+const TriviaUpcomingCountdownBanner = dynamic(
+    () => import('../TriviaUpcomingCountdownBanner'),
+    { ssr: false },
+);
 
 function resolveTriviaRumSurface(pathname, modeQuery) {
     const clean = typeof pathname === 'string' ? pathname.trim() : '';
@@ -143,6 +147,11 @@ export default function TriviaConsole({
         && !isDedicatedTournamentSlotRoute
         && !isActivePlayHeader
     );
+    const showConsoleUpcomingCountdown = Boolean(
+        !hideSeatTicketPill
+        && !isDedicatedTournamentSlotRoute
+        && !isActivePlayHeader
+    );
 
     const hasPlates = Boolean(primaryAction && secondaryAction);
     const soleAction = hasPlates ? null : (primaryAction || secondaryAction || null);
@@ -207,6 +216,9 @@ export default function TriviaConsole({
             ) : null}
             {hasBody ? (
                 <div className={styles.body}>
+                    {showConsoleUpcomingCountdown ? (
+                        <TriviaUpcomingCountdownBanner signedIn={Boolean(avatarUser?.id)} enabled={tournamentsEnabled} />
+                    ) : null}
                     {showConsoleSeatTicket ? (
                         <SeatTicketCountdownPill signedIn={true} enabled={tournamentsEnabled} tournamentsEnabled={tournamentsEnabled} />
                     ) : null}
