@@ -1069,8 +1069,11 @@ export default function App({ Component, pageProps }) {
   // Bankroll Manager switches every section with ?view= / ?type=: a remount per
   // tap re-read the whole ledger and reset its location and game-type filters.
   // Academy course tabs and lessons use shallow query navigation within a course.
+  // Auth pages strip ?authError= / ?provider= with shallow router.replace after
+  // reading them; remounting <PageErrorBoundary> on that query cleanup wiped the
+  // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic

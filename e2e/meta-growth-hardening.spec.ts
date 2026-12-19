@@ -180,4 +180,83 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     expect(bodyText).not.toContain('—');
     expect(pageErrors).toEqual([]);
   });
+
+  test('Kings Club invite (/auth/signup?invite=ZG9YGMZ) brands page, shows real code, keeps Google first, and preserves calm Facebook cancel banner after shallow URL cleanup', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await stubExternalThirdParties(page);
+
+    await page.route('**/api/auth/signup-referral', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          locked: true,
+          referral: {
+            code: 'ZG9YGMZ',
+            kind: 'club',
+            playerNumber: '1',
+            alias: 'KingFish',
+            inviterName: 'Dan Bekavac',
+            inviterAvatarUrl: 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/47965354-0e56-43ef-931c-ddaab82af765/avatar.jpg',
+            clubName: 'KINGS CLUB',
+            clubNumber: '25450',
+            clubLogoUrl: '/hub/club-arena/images/kings-club-logo.png',
+            joinPath: '/hub/club-arena/invite/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?ref=1&i=ZG9YGMZ',
+          },
+        }),
+      });
+    });
+
+    await page.goto('/auth/signup?invite=ZG9YGMZ&ref=1', { waitUntil: 'domcontentloaded' });
+
+    // 1. Branded Kings Club header, host card, and Step 2 explanation
+    await expect(page.locator('h1').first()).toContainText('Join KINGS CLUB On Smarter.Poker');
+    await expect(page.getByTestId('club-invite-brand-card')).toBeVisible();
+    await expect(page.getByTestId('club-invite-host')).toContainText('Dan Bekavac (KingFish)');
+    await expect(page.getByTestId('club-invite-step-note')).toContainText(/Step 2/i);
+
+    // 2. Referral input shows REAL code ZG9YGMZ, never "1"
+    await expect(page.locator('#signup-referral-code')).toHaveValue('ZG9YGMZ');
+
+    // 3. Google button stays FIRST in normal mobile Safari/Chrome
+    const providers = page.locator('.bridge-providers');
+    await expect(providers).toHaveAttribute('data-facebook-first', 'false');
+    await expect(providers.locator('button.bridge-provider').first()).toContainText('Continue With Google');
+
+    // 4. Tapping Continue with empty fields is never silent
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('.bridge-feedback[role="alert"]').first()).toContainText(/Still Needed/i);
+
+    // 5. Cancelling Facebook returns immediately to /auth/signup with ?invite= preserved,
+    //    strips ?authError=cancelled cleanly, AND keeps signup-info-notice visible without
+    //    <PageErrorBoundary> remounting and wiping state.
+    await page.evaluate(() => {
+      sessionStorage.setItem('oauth_origin', '/auth/signup');
+      sessionStorage.setItem('oauth_return_search', '?invite=ZG9YGMZ&ref=1');
+    });
+    await page.goto('/auth/callback?error=access_denied&error_reason=user_denied&error_description=Permissions+error', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page).toHaveURL(/\/auth\/signup\?invite=ZG9YGMZ&ref=1$/, { timeout: 8000 });
+    await expect(page.getByTestId('signup-info-notice')).toBeVisible();
+    await expect(page.getByTestId('signup-info-notice')).toContainText(/cancelled/i);
+    await expect(page.locator('body')).not.toContainText('Permissions error');
+
+    // 6. /auth/login also keeps its OAuth error banner visible after shallow ?authError= cleanup
+    await page.goto('/auth/login?authError=provider', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/auth\/login$/, { timeout: 8000 });
+    await expect(page.locator('.bridge-feedback[role="alert"]').first()).toContainText(/did not complete/i);
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
 });
