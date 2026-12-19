@@ -95,7 +95,7 @@ function PvpEloHeaderBadge({ rating, loading, realtimeActive = false, realtimeCo
                 ) : null}
             </div>
             {' '}
-            <Link href="/hub/trivia/leaderboard" className="tc-word trivia-pvp-elo-link">
+            <Link href="/hub/trivia/leaderboard?board=pvp_elo" className="tc-word trivia-pvp-elo-link">
                 PvP Elo Leaderboard
             </Link>
         </section>
