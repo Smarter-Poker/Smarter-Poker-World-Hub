@@ -116,7 +116,7 @@ export default function RoundOpenLiveToast({
                     marginBottom: '12px',
                     borderRadius: '10px',
                     border: '1px solid #4ade80',
-                    background: 'rgba(10, 28, 38, 0.96)',
+                    background: '#0a1829',
                 }}
             >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 240px', minWidth: 0 }}>
