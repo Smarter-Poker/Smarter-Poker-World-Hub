@@ -291,22 +291,25 @@ describe('2. World Hub Wave 2B Additive *-opt-v1.webp Media Diet', () => {
       read('src/components/profile-edit/CardDeckPreferenceSection.js'),
       /\/images\/card-backs\/\$\{deck\}-opt-v1\.webp/,
     );
+    const showcaseCss = read('src/components/diamond-store/SmarterStoreShowcase.module.css');
     assert.match(
-      read('src/components/diamond-store/SmarterStoreShowcase.module.css'),
-      /\/images\/store-v3\/diamond-packages-sheet-opt-v1\.webp/,
+      showcaseCss,
+      /image-set\(\s*url\('\/images\/store-v3\/diamond-packages-sheet-opt-v1\.webp'\)\s*type\('image\/webp'\),\s*url\('\/images\/store-v3\/diamond-packages-sheet\.png'\)\s*type\('image\/png'\)\s*\)/,
     );
+    const shellCss = read('src/components/diamond-store/DiamondStoreShell.module.css');
     assert.match(
-      read('src/components/diamond-store/DiamondStoreShell.module.css'),
-      /\/images\/store-v3\/club-shop-product-atlas-v2-opt-v1\.webp/,
+      shellCss,
+      /image-set\(\s*url\('\/images\/store-v3\/club-shop-product-atlas-v2-opt-v1\.webp'\)\s*type\('image\/webp'\),\s*url\('\/images\/store-v3\/club-shop-product-atlas-v2\.png'\)\s*type\('image\/png'\)\s*\)/,
     );
     const trainingHubSrc = read('pages/hub/training.js');
     assert.match(trainingHubSrc, /\/images\/training\/training-orb-hero-opt-v1\.webp/);
     assert.match(trainingHubSrc, /\/images\/training\/training-card-hud-overlay-opt-v1\.webp/);
     assert.doesNotMatch(trainingHubSrc, /og:image[^>]*-opt-v1\.webp/);
 
+    const videoConsoleCss = read('src/components/video-library/console/VideoLibraryConsole.module.css');
     assert.match(
-      read('src/components/video-library/console/VideoLibraryConsole.module.css'),
-      /\/assets\/video-library\/console\/spade-console-v1\/top-opt-v1\.webp/,
+      videoConsoleCss,
+      /image-set\(\s*url\('\/assets\/video-library\/console\/spade-console-v1\/top-opt-v1\.webp'\)\s*type\('image\/webp'\),\s*url\('\/assets\/video-library\/console\/spade-console-v1\/top\.png'\)\s*type\('image\/png'\)\s*\)/,
     );
   });
 });

@@ -981,7 +981,7 @@
   background-image: url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp');
   background-image: image-set(
     url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') type('image/webp'),
-    url('/images/store-v3/club-shop-product-atlas-v2.webp') type('image/webp')
+    url('/images/store-v3/club-shop-product-atlas-v2.png') type('image/png')
   );
   background-repeat: no-repeat;
   background-size: 400% 300%;
@@ -1367,7 +1367,11 @@ button.clubAdminManagedStatus[aria-pressed='true'] {
 }
 
 .dialogProductAtlas {
-  background: url('/images/store-v3/club-shop-product-atlas-v2.webp') no-repeat;
+  background: url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') no-repeat;
+  background-image: image-set(
+    url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') type('image/webp'),
+    url('/images/store-v3/club-shop-product-atlas-v2.png') type('image/png')
+  );
   background-size: 400% 300%;
   filter: contrast(1.05) saturate(1.08);
 }

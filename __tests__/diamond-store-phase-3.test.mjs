@@ -27,8 +27,8 @@ test('cinematic artwork ships in high-quality WebP with PNG fallbacks', () => {
 
   for (const asset of assets) {
     pngBytes += statSync(join(ROOT, `public/images/store-v3/${asset}.png`)).size;
-    webpBytes += statSync(join(ROOT, `public/images/store-v3/${asset}.webp`)).size;
-    assert.match(SHOWCASE_CSS, new RegExp(`${asset}\\.webp`));
+    webpBytes += statSync(join(ROOT, `public/images/store-v3/${asset}-opt-v1.webp`)).size;
+    assert.match(SHOWCASE_CSS, new RegExp(`${asset}(?:-opt-v1)?\\.webp`));
     assert.match(SHOWCASE_CSS, new RegExp(`${asset}\\.png`));
   }
 
