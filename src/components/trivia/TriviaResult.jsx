@@ -124,7 +124,9 @@ export default function TriviaResult({
     const [verifiedReviewOpen, setVerifiedReviewOpen] = useState(false);
     const [gridCopiedNote, setGridCopiedNote] = useState('');
     const [challengeLinkCopied, setChallengeLinkCopied] = useState(false);
+    const [duelChallengeCopied, setDuelChallengeCopied] = useState(false);
     const challengeCopyTimerRef = useRef(null);
+    const duelCopyTimerRef = useRef(null);
     const canReview = Boolean(Array.isArray(questions) && Array.isArray(answers) && questions.length > 0);
     const canOpenSettledReview = Boolean(sessionId && settled !== false);
 
@@ -183,6 +185,7 @@ export default function TriviaResult({
             if (flawlessTimer) clearTimeout(flawlessTimer);
             if (kaChingTimer) clearTimeout(kaChingTimer);
             if (challengeCopyTimerRef.current) clearTimeout(challengeCopyTimerRef.current);
+            if (duelCopyTimerRef.current) clearTimeout(duelCopyTimerRef.current);
         };
     }, []);
 
@@ -260,6 +263,39 @@ export default function TriviaResult({
             }, 2600);
         } catch {
             setChallengeLinkCopied(false);
+        }
+    };
+
+    const handleShareDuelChallengeLink = async () => {
+        const origin = typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://smarter.poker';
+        const duelUrl = `${origin}/hub/trivia/tournaments?tab=challenges`;
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                await navigator.share({
+                    title: 'Smarter.Poker 1v1 Trivia Challenge',
+                    text: `I Just Scored ${safeCorrect}/${safeTotal} In ${resolvedModeTitle}. Challenge Me In 1v1 Poker Trivia:`,
+                    url: duelUrl,
+                });
+                setDuelChallengeCopied(true);
+                return;
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+        }
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(duelUrl);
+            }
+            setDuelChallengeCopied(true);
+            if (duelCopyTimerRef.current) clearTimeout(duelCopyTimerRef.current);
+            duelCopyTimerRef.current = setTimeout(() => {
+                duelCopyTimerRef.current = null;
+                setDuelChallengeCopied(false);
+            }, 2600);
+        } catch {
+            setDuelChallengeCopied(false);
         }
     };
 
@@ -358,14 +394,32 @@ export default function TriviaResult({
                 </button>
 
                 {safeTotal > 0 ? (
-                    <button
-                        type="button"
-                        className="result-action result-action--challenge-link tc-word tc-ink--green"
-                        data-copy-challenge-link="true"
-                        onClick={() => void handleCopyChallengeLink()}
-                    >
-                        {challengeLinkCopied ? 'Beat-My-Score Link Copied!' : 'Copy Beat-My-Score Link'}
-                    </button>
+                    <>
+                        <Link
+                            href="/hub/trivia/tournaments?tab=challenges&fromQuiz=1"
+                            prefetch={false}
+                            data-challenge-friend-cta="true"
+                            className="result-action result-action--challenge-friend tc-word tc-ink--green"
+                        >
+                            Challenge A Friend
+                        </Link>
+                        <button
+                            type="button"
+                            className="result-action result-action--copy-duel-link tc-word tc-ink--cyan"
+                            data-copy-duel-challenge-link="true"
+                            onClick={() => void handleShareDuelChallengeLink()}
+                        >
+                            {duelChallengeCopied ? '1v1 Challenge Link Copied!' : 'Copy Challenge Link'}
+                        </button>
+                        <button
+                            type="button"
+                            className="result-action result-action--challenge-link tc-word tc-ink--green"
+                            data-copy-challenge-link="true"
+                            onClick={() => void handleCopyChallengeLink()}
+                        >
+                            {challengeLinkCopied ? 'Beat-My-Score Link Copied!' : 'Copy Beat-My-Score Link'}
+                        </button>
+                    </>
                 ) : null}
 
                 {challengeLinkCopied ? (

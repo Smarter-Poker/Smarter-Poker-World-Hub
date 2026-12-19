@@ -18,6 +18,7 @@ import { TriviaGlassAction } from '../../../src/components/trivia/console/Trivia
 import useTriviaRealtimeSync, { computeJitteredPollDelay } from '../../../src/hooks/useTriviaRealtimeSync';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
+import RoundOpenLiveToast from '../../../src/components/trivia/tournaments/RoundOpenLiveToast';
 import NightlyEnteredAlertPrompt from '../../../src/components/trivia/tournaments/NightlyEnteredAlertPrompt';
 import NightlyKnockedOutNextSteps, { NightlyPvpShortcut } from '../../../src/components/trivia/tournaments/NightlyKnockedOutNextSteps';
 import NightlySpectatorBanner from '../../../src/components/trivia/NightlySpectatorBanner';
@@ -384,7 +385,7 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
     useEffect(() => {
         if (!router.isReady) return;
         const tabParam = typeof router.query?.tab === 'string' ? router.query.tab.trim().toLowerCase() : '';
-        const clubCodeParam = typeof router.query?.clubCode === 'string' ? router.query.clubCode.trim() : '';
+        const clubCodeParam = String(router.query?.clubCode || router.query?.clubId || '').trim();
         const challengeParam = typeof router.query?.challenge === 'string' ? router.query.challenge.trim() : '';
         if (tabParam === 'club-nights' || clubCodeParam) { desktopDefaultAppliedRef.current = true; setActiveTab('club-nights'); return; }
         if (challengeParam) { desktopDefaultAppliedRef.current = true; setActiveTab('challenges'); return; }
@@ -394,7 +395,7 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
             desktopDefaultAppliedRef.current = true;
             setActiveTab('bracket');
         }
-    }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.tab]);
+    }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.clubId, router.query?.tab]);
 
     useEffect(() => {
         if (!router.isReady) return;
@@ -402,12 +403,12 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
         if (Number.isInteger(rawRound) && rawRound >= 1 && rawRound <= 9) {
             bracketTouchedRef.current = true;
             setBracketRound(rawRound);
-            if (!router.query?.tab && !router.query?.clubCode && !router.query?.challenge) {
+            if (!router.query?.tab && !router.query?.clubCode && !router.query?.clubId && !router.query?.challenge) {
                 desktopDefaultAppliedRef.current = true;
                 setActiveTab('bracket');
             }
         }
-    }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.round, router.query?.tab]);
+    }, [router.isReady, router.query?.challenge, router.query?.clubCode, router.query?.clubId, router.query?.round, router.query?.tab]);
 
     useEffect(() => {
         journeyTrackerRef.current.track('nightly_tournament', 'impression', {
@@ -2073,6 +2074,21 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
                                 headerAction={tournamentHelpAction}
                             >
                                 <TriviaNetworkBanner />
+                                <RoundOpenLiveToast
+                                    signedIn={signedIn}
+                                    tournamentId={tournamentId}
+                                    tournamentState={tournament?.state}
+                                    myRun={myRun}
+                                    activeQuestion={activeQuestion}
+                                    session={session}
+                                    nowMs={nowMs}
+                                    pending={pending}
+                                    onPlayRound={() => {
+                                        setDetailsOpen(false);
+                                        setActiveTab('run');
+                                        void openOrResume('open');
+                                    }}
+                                />
                                 <TournamentEventSwitcher
                                     instances={scheduleInstances}
                                     selectedId={tournamentId}

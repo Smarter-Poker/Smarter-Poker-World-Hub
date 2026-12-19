@@ -4,6 +4,7 @@ import StreakFreezeWidget from '../StreakFreezeWidget';
 import TriviaResultSummaryCard from '../TriviaResultSummaryCard';
 import { printPlayerName } from '../LeaderboardDisplay';
 import { formatTriviaDisplayNumber } from '../../../lib/trivia/formatTriviaDisplayNumber';
+import { DAILY_SEAT_TICKET_EARN_NOTE } from '../../../lib/trivia/quizProgressStore.mjs';
 import { formatDailyResetCountdown, normalizeDailyLeaderboard, projectDailyAttempt } from './dailyTriviaModel.mjs';
 import styles from './DailyTriviaBroadcast.module.css';
 
@@ -116,6 +117,14 @@ export default function DailyTriviaBroadcast({
                     {personalBest != null ? <div><dt>Best Score</dt><dd>{formatTriviaDisplayNumber(personalBest)}</dd></div> : null}
                     <div><dt>Daily Reset</dt><dd>{resetIn} · Chicago</dd></div>
                 </dl>
+
+                <p
+                    data-daily-seat-ticket-rule="true"
+                    className="trivia-console-copy tc-ink--green"
+                    style={{ margin: '10px 0 0', fontSize: '13px', fontWeight: 700 }}
+                >
+                    {DAILY_SEAT_TICKET_EARN_NOTE}
+                </p>
 
                 {status === 'error' && signedIn ? (
                     <button type="button" className="tc-word" onClick={onRetryStatus}>Retry Attempt Status</button>

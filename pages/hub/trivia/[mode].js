@@ -69,6 +69,12 @@ import {
     publishTriviaTabEvent,
     subscribeTriviaTabEvents,
 } from '../../../src/lib/trivia/multiTabSync.mjs';
+import {
+    DAILY_SEAT_TICKET_EARN_NOTE,
+    clearQuizProgress,
+    loadQuizProgress,
+    saveQuizProgress,
+} from '../../../src/lib/trivia/quizProgressStore.mjs';
 
 function parseDailyFriendChallenge(query) {
     if (!query || typeof query !== 'object') return null;
@@ -275,6 +281,8 @@ export default function TriviaModePage() {
         correctCount: 0,
         streak: 0,
     });
+    const [resumedBannerLabel, setResumedBannerLabel] = useState(null);
+    const autoResumeConsumedRef = useRef('');
     const dailyStatusRequestRef = useRef(0);
     const dailyLeaderboardRequestRef = useRef(0);
     const todayChallengeBoardRequestRef = useRef(0);
@@ -458,6 +466,7 @@ export default function TriviaModePage() {
                 setCarriedOverQuiz(null);
             }
             setDailyResumeSeed(null);
+            setResumedBannerLabel(null);
             setTodayChallengeBoard({
                 status: 'idle',
                 entries: [],
@@ -1163,7 +1172,28 @@ export default function TriviaModePage() {
                 const resumeProjection = supportsProjectedResume
                     ? projectDailyResume(startedQuestions)
                     : { questionIndex: 0, answers: [], verdicts: {}, correctCount: 0, streak: 0, complete: false };
-                if (supportsProjectedResume) setDailyResumeSeed(resumeProjection);
+                if (supportsProjectedResume) {
+                    setDailyResumeSeed(resumeProjection);
+                    if (started.resumed && resumeProjection.questionIndex > 0 && startedQuestions.length > 0) {
+                        setResumedBannerLabel(`Resumed At Question ${resumeProjection.questionIndex + 1} Of ${startedQuestions.length}`);
+                    } else {
+                        setResumedBannerLabel(null);
+                    }
+                }
+                if (userId && startedQuestions.length > 0 && !resumeProjection.complete) {
+                    saveQuizProgress({
+                        userId,
+                        sessionId: started?.sessionId || null,
+                        mode,
+                        dayKey: getTodayCST(),
+                        questions: startedQuestions,
+                        currentIndex: resumeProjection.questionIndex || 0,
+                        answers: resumeProjection.answers || [],
+                        verdicts: resumeProjection.verdicts || {},
+                        correctCount: resumeProjection.correctCount || 0,
+                        streak: resumeProjection.streak || 0,
+                    });
+                }
                 if (Number.isFinite(started.newBalance)) setUserDiamonds(started.newBalance);
                 if (started.entryState === 'charged' && started.entryCost > 0) {
                     busEmit.diamondsSpent(started.entryCost, `Trivia ${mode} entry`);
@@ -1286,6 +1316,58 @@ export default function TriviaModePage() {
         dailyStatus,
         dailyDiamondsClaimed,
         friendGhostStatus,
+    ]);
+
+    // Automatic mid-quiz resume on mount when a valid unexpired checkpoint exists
+    // for the signed-in account and mode (fixes 56%-67% mid-quiz reload abandonment).
+    useEffect(() => {
+        if (!router.isReady || !mode || !modeConfig) return;
+        if (gameState !== 'ready' || !userId || !isOnline || isStarting || isStartingRef.current) return;
+        const supportsAutoResume = mode === 'daily' || PHASE9_KNOWLEDGE_MODES.has(mode);
+        if (!supportsAutoResume) return;
+        if (mode === 'daily' && (dailyStatus !== 'ready' || dailyDiamondsClaimed)) return;
+
+        const checkpoint = loadQuizProgress({
+            userId,
+            mode,
+            currentDayKey: getTodayCST(),
+        });
+        if (!checkpoint && !serverRun.hasRecoverableSession) return;
+
+        const sessionToken = serverRun.recoverableSession?.sessionId || checkpoint?.sessionId || 'checkpoint';
+        const latchKey = `${mode}:${userId}:${sessionToken}`;
+        if (autoResumeConsumedRef.current === latchKey) return;
+        autoResumeConsumedRef.current = latchKey;
+
+        if (serverGraded && serverRun.hasRecoverableSession) {
+            void resumeDailyRun(checkpoint);
+            return;
+        }
+        if (!serverGraded && checkpoint && Array.isArray(checkpoint.questions) && checkpoint.questions.length > 0) {
+            setQuestions(checkpoint.questions);
+            setDailyResumeSeed({
+                questionIndex: checkpoint.currentIndex,
+                answers: checkpoint.answers,
+                verdicts: checkpoint.verdicts || {},
+                correctCount: checkpoint.correctCount || 0,
+                streak: checkpoint.streak || 0,
+            });
+            setResumedBannerLabel(checkpoint.resumeLabel);
+            setGameState('playing');
+        }
+    }, [
+        router.isReady,
+        mode,
+        modeConfig,
+        gameState,
+        userId,
+        isOnline,
+        isStarting,
+        dailyStatus,
+        dailyDiamondsClaimed,
+        serverGraded,
+        serverRun.hasRecoverableSession,
+        serverRun.recoverableSession?.sessionId,
     ]);
 
     async function handleComplete(gameResult, questionSet = questions, recoveredSettlement = null) {
@@ -1648,6 +1730,10 @@ export default function TriviaModePage() {
             answers: gameResult.answers || [],
         });
 
+        if (userId) {
+            clearQuizProgress({ userId, mode });
+        }
+        setResumedBannerLabel(null);
         setGameState('results');
         if (userId) {
             publishTriviaTabEvent('diamonds_updated', { mode }, { accountId: userId });
@@ -1689,7 +1775,7 @@ export default function TriviaModePage() {
         handleComplete(saveErrorPayload || result); // savePhaseRef skips already-completed steps
     };
 
-    const resumeDailyRun = async () => {
+    const resumeDailyRun = async (checkpointOverride = null) => {
         if ((mode !== 'daily' && !PHASE9_KNOWLEDGE_MODES.has(mode)) || isStartingRef.current) return;
         const activeAccountId = userId || resolvedAccountId || null;
         if (!activeAccountId) {
@@ -1736,8 +1822,14 @@ export default function TriviaModePage() {
             if (resumedQuestions.length === 0) throw new Error('resume_questions_missing');
             setQuestions(resumedQuestions);
             const resumeProjection = projectDailyResume(resumedQuestions);
+            const storedCheckpoint = (checkpointOverride && typeof checkpointOverride === 'object' && Array.isArray(checkpointOverride.questions))
+                ? checkpointOverride
+                : loadQuizProgress({ userId: activeAccountId, mode, currentDayKey: getTodayCST() });
+            const effectiveIndex = resumeProjection.questionIndex;
             setDailyResumeSeed(resumeProjection);
             if (resumeProjection.complete) {
+                clearQuizProgress({ userId: activeAccountId, mode });
+                setResumedBannerLabel(null);
                 await handleComplete({
                     answers: resumeProjection.answers,
                     correctCount: resumeProjection.correctCount,
@@ -1748,6 +1840,22 @@ export default function TriviaModePage() {
                 }, resumedQuestions);
                 return;
             }
+            const displayIndex = effectiveIndex > 0
+                ? effectiveIndex
+                : (storedCheckpoint?.sessionId === resumed?.sessionId ? storedCheckpoint.currentIndex : 0);
+            setResumedBannerLabel(`Resumed At Question ${Math.min(resumedQuestions.length, displayIndex + 1)} Of ${resumedQuestions.length}`);
+            saveQuizProgress({
+                userId: activeAccountId,
+                sessionId: resumed?.sessionId || null,
+                mode,
+                dayKey: getTodayCST(),
+                questions: resumedQuestions,
+                currentIndex: effectiveIndex,
+                answers: resumeProjection.answers,
+                verdicts: resumeProjection.verdicts,
+                correctCount: resumeProjection.correctCount,
+                streak: resumeProjection.streak,
+            });
             if (mode === 'daily') {
             clearGuestQuizHandoff();
             setCarriedOverQuiz(null);
@@ -1862,6 +1970,8 @@ export default function TriviaModePage() {
         setShowPrizeWheel(false);
         setWheelSpun(false);
         setIsPerfectScore(false);
+        setResumedBannerLabel(null);
+        if (userId) clearQuizProgress({ userId, mode });
         setDailyResumeSeed({ questionIndex: 0, answers: [], verdicts: {}, correctCount: 0, streak: 0 });
 
         // Re-fetch a FRESH question set. The previous behavior replayed the
@@ -1881,6 +1991,37 @@ export default function TriviaModePage() {
             }
         }
         if (isMountedRef.current && accountOperationScopeRef.current.isCurrent(operationScope)) setGameState('ready');
+    };
+
+    const handleProgressCheckpoint = ({ currentIndex, answers: nextAnswers, verdicts: nextVerdicts, correctCount: nextCorrect, streak: nextStreak }) => {
+        if (!userId || !mode || !Array.isArray(questions) || questions.length === 0) return;
+        saveQuizProgress({
+            userId,
+            sessionId: serverGraded ? serverRun.sessionId : null,
+            mode,
+            dayKey: getTodayCST(),
+            questions,
+            currentIndex,
+            answers: nextAnswers,
+            verdicts: nextVerdicts,
+            correctCount: nextCorrect,
+            streak: nextStreak,
+        });
+    };
+
+    const handleStartFresh = () => {
+        if (mode === 'daily') return;
+        if (userId) clearQuizProgress({ userId, mode });
+        serverRun.discardRecovery?.();
+        setResumedBannerLabel(null);
+        setDailyResumeSeed({ questionIndex: 0, answers: [], verdicts: {}, correctCount: 0, streak: 0 });
+        soloRunLifecycleRef.current = { active: false, settled: false, mode, state: 'playing' };
+        if ((modeConfig?.diamondCost || 0) === 0) {
+            setGameState('ready');
+            window.setTimeout(() => { void startGame(); }, 0);
+        } else {
+            setGameState('ready');
+        }
     };
 
     // AUDIT FIX (C1): survival is served by /hub/trivia/survival-game; the
@@ -2532,6 +2673,11 @@ export default function TriviaModePage() {
                             })}
                             onInvalidQuestionRefresh={serverGraded ? resumeDailyRun : null}
                             onLeaveAndSave={() => router.push('/hub/trivia')}
+                            onProgressCheckpoint={handleProgressCheckpoint}
+                            resumedBannerLabel={resumedBannerLabel}
+                            canStartFresh={mode !== 'daily'}
+                            onStartFresh={mode !== 'daily' ? handleStartFresh : null}
+                            seatTicketCallout={mode === 'daily' ? DAILY_SEAT_TICKET_EARN_NOTE : null}
                             // onDiamondsChange is deliberately NOT passed. It
                             // existed to settle hint purchases and stake
                             // deltas by crediting/debiting from the browser,

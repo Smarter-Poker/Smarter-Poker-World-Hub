@@ -10,6 +10,7 @@ import { useRouter } from 'next/router';
 import { authedFetch } from '../../lib/authUtils';
 import CompetitiveLobbyBriefing from './competitive/CompetitiveLobbyBriefing';
 import SeatTicketCountdownPill from './SeatTicketCountdownPill';
+import TriviaUpcomingCountdownBanner from './TriviaUpcomingCountdownBanner';
 import PvpInviteCard from './pvp/PvpInviteCard';
 import TriviaBodyIcon from './TriviaBodyIcon';
 import TriviaConsoleDialog from './console/TriviaConsoleDialog';
@@ -707,6 +708,11 @@ export default function TriviaLobby({
           </dd>
         </div>
       </dl>
+
+      <TriviaUpcomingCountdownBanner
+        signedIn={authState === 'authenticated'}
+        enabled={modeAvailability?.tournaments === true}
+      />
 
       <SeatTicketCountdownPill
         signedIn={authState === 'authenticated'}

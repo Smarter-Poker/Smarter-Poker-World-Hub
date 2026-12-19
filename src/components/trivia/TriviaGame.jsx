@@ -117,6 +117,11 @@ export default function TriviaGame({
     onRetry = null,
     onInvalidQuestionRefresh = null,
     onLeaveAndSave = null,
+    onProgressCheckpoint = null,
+    resumedBannerLabel = null,
+    canStartFresh = false,
+    onStartFresh = null,
+    seatTicketCallout = null,
     // Recovery starts on the first unanswered server question. Earlier slots
     // are projected from the server's binding answer state; final grading still
     // reads the durable session, never a browser-reconstructed answer key.
@@ -248,6 +253,18 @@ export default function TriviaGame({
     const pendingTimeoutsRef = useRef(new Set());
     const isMountedRef = useRef(true);
     const completedRef = useRef(false); // guards onComplete from double-firing
+
+    useEffect(() => {
+        if (completedRef.current || typeof onProgressCheckpoint !== 'function') return;
+        if (!Array.isArray(questions) || questions.length === 0) return;
+        onProgressCheckpoint({
+            currentIndex,
+            answers,
+            verdicts,
+            correctCount,
+            streak,
+        });
+    }, [answers, correctCount, currentIndex, onProgressCheckpoint, questions, streak, verdicts]);
     const safeSetTimeout = (fn, delay) => {
         const id = setTimeout(() => {
             pendingTimeoutsRef.current.delete(id);
@@ -1038,6 +1055,59 @@ export default function TriviaGame({
                 onRetryNow={retryPendingAnswer}
                 onReconnect={retryPendingAnswer}
             />
+
+            {resumedBannerLabel ? (
+                <div
+                    data-quiz-resumed-banner="true"
+                    role="status"
+                    style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        marginBottom: '10px',
+                        padding: '8px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #86daff',
+                        background: '#0a1829',
+                    }}
+                >
+                    <span className="tc-label" style={{ color: '#86daff' }}>
+                        {resumedBannerLabel}
+                    </span>
+                    {canStartFresh && typeof onStartFresh === 'function' ? (
+                        <button
+                            type="button"
+                            data-quiz-start-fresh="true"
+                            onClick={onStartFresh}
+                            style={{
+                                minHeight: '44px',
+                                padding: '0 12px',
+                                borderRadius: '6px',
+                                border: '1px solid #445e77',
+                                background: '#040d18',
+                                color: '#f2f7ff',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Start Fresh
+                        </button>
+                    ) : null}
+                </div>
+            ) : null}
+
+            {seatTicketCallout ? (
+                <p
+                    data-daily-seat-ticket-callout="true"
+                    className="trivia-console-copy tc-ink--green"
+                    style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 700 }}
+                >
+                    {seatTicketCallout}
+                </p>
+            ) : null}
 
             {/* ════ Clean single-row playing header + slim progress ticker ════ */}
             <div className="trivia-play-topbar">
