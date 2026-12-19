@@ -857,7 +857,7 @@ export default function SignUpPage() {
        unreadable on the apex, which is the single hop it existed to survive. */
     const opening = beginOpening();
     setError('');
-    setInfoNotice('');
+    if (typeof setInfoNotice === 'function') setInfoNotice('');
     setOauthLoading(provider);
     /* Remember which page started the flow. /auth/callback always bounced a
        failure to /auth/login, so a user who clicked Facebook HERE was
