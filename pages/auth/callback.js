@@ -261,7 +261,10 @@ export default function AuthCallback() {
                         detail: friendlyDetail,
                         retryHref: retryOrigin,
                     });
-                    return goLogin(wasCanceled ? 'Sign-in was canceled. Please try again.' : (desc || 'Sign-in failed. Please try again.'), wasCanceled ? 'canceled' : 'provider');
+                    if (wasCanceled) {
+                        return goLogin('Sign-in was canceled. Please try again.', 'canceled');
+                    }
+                    return goLogin(desc || 'Sign-in failed. Please try again.', 'provider');
                 }
 
                 // ── 2. PKCE OAuth code exchange (Google, etc.) ──
