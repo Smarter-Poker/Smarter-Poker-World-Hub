@@ -22,10 +22,34 @@ export function linkedSignupReferral(query = {}) {
 }
 
 export const REFERRAL_DRAFT_KEY = 'sp-public-signup-referral';
+function isTransientNetworkError(err) {
+    const msg = String(err?.message || err || '').toLowerCase();
+    return err?.name === 'AbortError' || err?.name === 'TimeoutError'
+        || msg.includes('load failed') || msg.includes('failed to fetch') || msg.includes('network');
+}
 export async function requestSignupReferral(mode, code = '', kind) {
-    const response = await fetch('/api/auth/signup-referral', { method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, code, kind }) });
-    const result = await response.json();
-    if (!response.ok) throw Object.assign(new Error(result.error || 'The Referral Code Could Not Be Verified. Please Try Again.'), { status: response.status });
-    return result;
+    const attempt = async () => {
+        const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(6000)
+            : undefined;
+        const response = await fetch('/api/auth/signup-referral', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode, code, kind }),
+            ...(signal ? { signal } : {}),
+        });
+        const result = await response.json();
+        if (!response.ok) throw Object.assign(new Error(result.error || 'The Referral Code Could Not Be Verified. Please Try Again.'), { status: response.status });
+        return result;
+    };
+    try {
+        return await attempt();
+    } catch (err) {
+        if (!err?.status && isTransientNetworkError(err)) {
+            await new Promise((r) => setTimeout(r, 350));
+            return await attempt();
+        }
+        throw err;
+    }
 }
