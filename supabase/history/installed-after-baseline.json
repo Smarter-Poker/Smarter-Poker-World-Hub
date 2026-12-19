@@ -2017,6 +2017,18 @@
       "sha256": "fa569e33b01ac30bf65ab7a027a92e00b321b8ee2a24c8df8c95b168487f631e",
       "installedVersion": "20261218231229",
       "installedName": "promo_codes_never_an_active_vip_reward"
+    },
+    {
+      "path": "supabase/migrations/20261218235500_meta_compliance_callbacks.sql",
+      "sha256": "288558dfb16214ebb56931ef49d31ef31801bf940ee2cf6ba17c570362cca957",
+      "installedVersion": "20261219002008",
+      "installedName": "meta_compliance_callbacks"
+    },
+    {
+      "path": "supabase/migrations/20261218235600_meta_compliance_callbacks_service_role_boundary.sql",
+      "sha256": "357125a66362c3d59b59fe8a3856ce11cd4a165abd32984ee12bcf9ab40c963a",
+      "installedVersion": "20261219003052",
+      "installedName": "meta_compliance_callbacks_service_role_boundary"
     }
   ]
 }
