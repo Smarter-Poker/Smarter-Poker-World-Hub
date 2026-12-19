@@ -72,6 +72,7 @@ import useTrainingBus from '../../../src/hooks/useTrainingBus';
 import { authedFetch } from '../../../src/lib/authUtils';
 import { createCompetitiveJourneyTracker } from '../../../src/lib/trivia/competitiveJourneyAnalytics.mjs';
 import { captureTriviaReferral } from '../../../src/lib/trivia/referralAttribution.mjs';
+import NightlyAttendanceStreak from '../../../src/components/trivia/tournaments/NightlyAttendanceStreak';
 import NightlyLateArrivalCard from '../../../src/components/trivia/tournaments/NightlyLateArrivalCard';
 import { nightlyDisplayName } from '../../../src/lib/trivia/nightlyDisplayName.mjs';
 import { buildClockAnchor, chooseClockAnchor, conservativeNowMs, displayNowMs, monotonicNow } from '../../../src/lib/trivia/nightlyClock.mjs';
@@ -2178,6 +2179,11 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
                                     onPlay={() => { void openOrResume('open'); }}
                                     detailsOpen={detailsOpen}
                                     onToggleDetails={() => setDetailsOpen(open => !open)}
+                                />
+                                <NightlyAttendanceStreak
+                                    signedIn={signedIn}
+                                    nowMs={nowMs}
+                                    entered={Boolean(myRun?.entered || tournament.viewer?.entered)}
                                 />
                                 {viewState === 'closed' && !myRun?.entered && !tournament.viewer?.entered ? (
                                     <NightlyLateArrivalCard
