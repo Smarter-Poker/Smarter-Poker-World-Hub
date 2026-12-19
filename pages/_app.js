@@ -1263,6 +1263,8 @@ export default function App({ Component, pageProps }) {
               }
             />
             {defaultCanonical && <link key="canonical" rel="canonical" href={defaultCanonical} />}
+            <meta key="fb-app-id" property="fb:app_id" content="838993589254717" />
+            <meta key="facebook-domain-verification" name="facebook-domain-verification" content="4biffukm6rd9wm7ogpjnepwrimua7c" />
             {/* These defaults must live inside next/head. _document metadata
                 cannot be deduplicated, so route-level SEOHead used to produce
                 two contradictory social previews. */}
@@ -1275,7 +1277,7 @@ export default function App({ Component, pageProps }) {
                   <meta key="og-url" property="og:url" content={defaultCanonical || 'https://smarter.poker/'} />
                 )}
                 <meta key="og-title" property="og:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="og-description" property="og:description" content="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling." />
+                <meta key="og-description" property="og:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
                 {/* og-card.jpg is the 1200x630 hero crop of og-default.png
                     (2026-09-17). The full poster is 1200x2151; every social
                     card crops to about 1.91:1, so it showed a random band of
@@ -1286,10 +1288,11 @@ export default function App({ Component, pageProps }) {
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/jpeg" />
+                <meta key="og-image-alt" property="og:image:alt" content="Smarter.Poker: Free GTO Poker Training, Private Poker Clubs And Live Games" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-site" name="twitter:site" content="@SmarterPoker" />
                 <meta key="twitter-title" name="twitter:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="twitter-description" name="twitter:description" content="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling." />
+                <meta key="twitter-description" name="twitter:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
                 <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/images/og-card.jpg" />
               </>
             )}

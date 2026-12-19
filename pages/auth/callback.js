@@ -58,6 +58,7 @@ import {
     readPendingPromoSignupToken,
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
+import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -79,6 +80,11 @@ export default function AuthCallback() {
     const router = useRouter();
     const [status, setStatus] = useState('Verifying…');
     const [error, setError] = useState('');
+    const [needsEmailProvider, setNeedsEmailProvider] = useState('');
+    const [recoveryEmail, setRecoveryEmail] = useState('');
+    const [recoveryBusy, setRecoveryBusy] = useState(false);
+    const [recoveryNotice, setRecoveryNotice] = useState('');
+    const [recoveryError, setRecoveryError] = useState('');
     // Guard against StrictMode double-invocation in dev and any router re-render
     // racing the in-flight exchange. Without this, exchangeCodeForSession can
     // be called twice and the second call fails with "code has already been used".
@@ -332,10 +338,14 @@ export default function AuthCallback() {
                         message: `${provider} returned a session with no email address`,
                         code: provider,
                     });
-                    return goLogin(
-                        `${pretty} did not share an email address, so we cannot create your account. Sign in with Google, or use email and password.`,
-                        'no_email'
-                    );
+                    // Phone-only / unshared-email recovery: instead of bouncing
+                    // the user back to /auth/login with a hollow active session
+                    // (and recommending Google inside Meta's in-app browser),
+                    // prompt them right here to attach an email address or sign
+                    // out cleanly into email signup.
+                    setNeedsEmailProvider(pretty);
+                    setStatus(`Add Your Email To Finish ${pretty} Sign-In`);
+                    return;
                 }
 
                 // ── 6. Ensure the profile exists. /api/auth/ensure-profile is
@@ -434,9 +444,18 @@ export default function AuthCallback() {
                         createdMs - nowMs <= 60 * 1000;
 
                     if (isBrandNewOAuth) {
+                        const oauthMeta = user.user_metadata || {};
+                        const oauthFullName =
+                            oauthMeta.full_name ||
+                            oauthMeta.name ||
+                            [oauthMeta.given_name, oauthMeta.family_name].filter(Boolean).join(' ') ||
+                            undefined;
                         reportSignupConversion({
                             userId: user.id,
                             email: user.email,
+                            firstName: oauthMeta.given_name || oauthMeta.first_name || undefined,
+                            lastName: oauthMeta.family_name || oauthMeta.last_name || undefined,
+                            fullName: oauthFullName,
                         }).catch(() => null);
                         const existingMeta = {
                             ...(user.user_metadata || {}),
@@ -718,6 +737,42 @@ export default function AuthCallback() {
         handleCallback();
     }, [router, router.isReady]);
 
+    const handleAttachRecoveryEmail = async (e) => {
+        e.preventDefault();
+        if (recoveryBusy) return;
+        const clean = recoveryEmail.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+            setRecoveryError('Please enter a valid email address.');
+            return;
+        }
+        setRecoveryBusy(true);
+        setRecoveryError('');
+        setRecoveryNotice('');
+        try {
+            const { error: updErr } = await supabase.auth.updateUser({ email: clean });
+            if (updErr) throw updErr;
+            setRecoveryNotice(
+                `We sent a confirmation link to ${clean}. Open that link to finish activating your Smarter.Poker account.`
+            );
+        } catch (err) {
+            setRecoveryError(err?.message || 'Unable to attach that email right now. Please try Email Signup below.');
+        } finally {
+            setRecoveryBusy(false);
+        }
+    };
+
+    const handleCancelNoEmailSession = async () => {
+        setRecoveryBusy(true);
+        try {
+            await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+            /* best effort */
+        }
+        const iab = typeof window !== 'undefined' ? detectInAppBrowser(window.navigator?.userAgent || '') : detectInAppBrowser('');
+        const target = iab.isMetaIAB ? '/auth/signup' : '/auth/signup';
+        router.replace(target);
+    };
+
     return (
         <div
             style={{
@@ -765,7 +820,86 @@ export default function AuthCallback() {
                 {error || status}
             </h1>
 
-            {!error && (
+            {needsEmailProvider ? (
+                <div
+                    data-testid="oauth-no-email-recovery"
+                    style={{
+                        width: '100%',
+                        maxWidth: 420,
+                        marginTop: 12,
+                        padding: '20px',
+                        borderRadius: '12px',
+                        background: 'rgba(13, 31, 53, 0.92)',
+                        border: '1px solid rgba(0, 212, 255, 0.35)',
+                        textAlign: 'left',
+                    }}
+                >
+                    <p style={{ fontSize: 14, lineHeight: 1.5, color: '#d8e6f5', marginBottom: 14 }}>
+                        {needsEmailProvider} Did Not Share An Email Address (Common On Phone-Only Accounts). Enter An Email Below To Finish Creating Your Smarter.Poker Account:
+                    </p>
+                    <form onSubmit={handleAttachRecoveryEmail} style={{ display: 'grid', gap: 10 }}>
+                        <input
+                            type="email"
+                            required
+                            value={recoveryEmail}
+                            onChange={(ev) => setRecoveryEmail(ev.target.value)}
+                            placeholder="you@example.com"
+                            aria-label="Email Address"
+                            disabled={recoveryBusy}
+                            style={{
+                                width: '100%',
+                                padding: '12px 14px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                background: '#071222',
+                                color: '#fff',
+                                fontSize: 16,
+                            }}
+                        />
+                        {recoveryError && (
+                            <p role="alert" style={{ color: '#ff8a8a', fontSize: 13, margin: 0 }}>{recoveryError}</p>
+                        )}
+                        {recoveryNotice && (
+                            <p role="status" style={{ color: '#75eda7', fontSize: 13, margin: 0 }}>{recoveryNotice}</p>
+                        )}
+                        <button
+                            type="submit"
+                            disabled={recoveryBusy}
+                            style={{
+                                width: '100%',
+                                minHeight: 44,
+                                borderRadius: 8,
+                                border: 'none',
+                                background: '#00D4FF',
+                                color: '#071222',
+                                fontWeight: 700,
+                                fontSize: 15,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {recoveryBusy ? 'Sending Confirmation…' : 'Send Confirmation Link'}
+                        </button>
+                    </form>
+                    <button
+                        type="button"
+                        onClick={handleCancelNoEmailSession}
+                        disabled={recoveryBusy}
+                        style={{
+                            width: '100%',
+                            marginTop: 10,
+                            minHeight: 40,
+                            background: 'transparent',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            borderRadius: 8,
+                            color: '#cfe2f7',
+                            fontSize: 14,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Use Email Signup Instead
+                    </button>
+                </div>
+            ) : !error && (
                 <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
                     {[0, 1, 2].map((i) => (
                         <div

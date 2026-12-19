@@ -43,6 +43,13 @@ import {
   safePostAuthInvitePath,
 } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
+import {
+  FACEBOOK_OAUTH_SCOPES,
+  detectInAppBrowser,
+  googleBlockedInAppMessage,
+  shouldPromoteFacebookAuth,
+} from '../../src/lib/auth/inAppBrowser.mjs';
+import { firstTouchMetadata } from '../../src/lib/acquisition/firstTouch.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { readGuestQuizHandoffFromUrl } from '../../src/lib/trivia/guestQuizHandoff.mjs';
@@ -432,7 +439,7 @@ export default function LoginPage() {
 
       if (isExpectedInvalidCredentials) {
         setError(
-          "Email Or Password Doesn't Match. Use The Magic Link Below To Sign In Without A Password."
+          "Email Or Password Doesn't Match. Use The Magic Link, Google, Or Facebook Below To Sign In."
         );
       } else if (msg.includes('email not confirmed')) {
         setError(
@@ -520,11 +527,41 @@ export default function LoginPage() {
     }
   };
 
+  const [iabInfo, setIabInfo] = useState({
+    isInAppBrowser: false,
+    isMetaIAB: false,
+    isFacebookIAB: false,
+    isMessengerIAB: false,
+    isInstagramIAB: false,
+    googleBlocked: false,
+    appName: null,
+  });
+  const [promoteFacebook, setPromoteFacebook] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
+    const ua = window.navigator?.userAgent || '';
+    const detected = detectInAppBrowser(ua);
+    setIabInfo(detected);
+    setPromoteFacebook(
+      shouldPromoteFacebookAuth({
+        userAgent: ua,
+        query: router.query,
+        firstTouch: firstTouchMetadata(),
+      })
+    );
+  }, [router.query]);
+
   // ─────────────────────────────────────────────────────────────────────────
   // OAUTH SIGN IN (Google, Facebook)
   // ─────────────────────────────────────────────────────────────────────────
   const handleOAuthSignIn = async (provider) => {
     if (isLoading || oauthLoading) return;
+    if (provider === 'google' && typeof iabInfo !== 'undefined' && iabInfo?.googleBlocked) {
+      setError(googleBlockedInAppMessage(iabInfo));
+      setErrorDetail(null);
+      return;
+    }
     const opening = beginOpening();
     setError(null);
     setErrorDetail(null);
@@ -570,12 +607,10 @@ export default function LoginPage() {
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // ASK FACEBOOK FOR A NAME AND A PICTURE, NOT JUST AN ADDRESS.
-          // Supabase's Facebook default is `email` alone, so the session came
-          // back with no `name` and no `picture` - which is why an OAuth
-          // signup's username fell through to `Player<N>` and its avatar to
-          // nothing. `public_profile` is granted to every Live app without
-          // review; `email` is the one that needs Meta's approval.
-          scopes: provider === 'facebook' ? 'email,public_profile' : undefined,
+          // Supabase GoTrue automatically adds `email` as Facebook's base
+          // scope; passing FACEBOOK_OAUTH_SCOPES ('public_profile') yields the
+          // clean deduplicated `scope=email public_profile`.
+          scopes: provider === 'facebook' ? FACEBOOK_OAUTH_SCOPES : undefined,
         },
       });
       if (error) throw error;
@@ -751,25 +786,50 @@ export default function LoginPage() {
               </button>
             </form>
             <div className="bridge-divider"><span>Or</span></div>
-            <div className="bridge-providers">
-              <button
-                type="button"
-                className="bridge-provider bridge-google"
-                onClick={() => handleOAuthSignIn('google')}
-                disabled={!!oauthLoading || isLoading}
-              >
-                <span aria-hidden="true" className="bridge-provider-mark" />
-                {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-              </button>
-              <button
-                type="button"
-                className="bridge-provider bridge-facebook"
-                onClick={() => handleOAuthSignIn('facebook')}
-                disabled={!!oauthLoading || isLoading}
-              >
-                <span aria-hidden="true" className="bridge-provider-mark" />
-                {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-              </button>
+            <div className="bridge-providers" data-facebook-first={promoteFacebook ? 'true' : 'false'}>
+              {promoteFacebook ? (
+                <>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-facebook"
+                    onClick={() => handleOAuthSignIn('facebook')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-google"
+                    onClick={() => handleOAuthSignIn('google')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-google"
+                    onClick={() => handleOAuthSignIn('google')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bridge-provider bridge-facebook"
+                    onClick={() => handleOAuthSignIn('facebook')}
+                    disabled={!!oauthLoading || isLoading}
+                  >
+                    <span aria-hidden="true" className="bridge-provider-mark" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                </>
+              )}
             </div>
             <p className="bridge-foot">
               New Here?{' '}

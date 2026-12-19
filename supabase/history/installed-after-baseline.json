@@ -2041,6 +2041,18 @@
       "sha256": "2d0f567cee2141357aee592fcf9fe15dcf2aab7a0caa0c7d2970801b57b4128d",
       "installedVersion": "20261219003306",
       "installedName": "database_call_windows_only_the_watch_writes"
+    },
+    {
+      "path": "supabase/migrations/20261218235500_meta_compliance_callbacks.sql",
+      "sha256": "2257ad01138299a238f30764eaa02c91ef3f3fb4a03bc1e5029f99f1ff832b78",
+      "installedVersion": "20261219002008",
+      "installedName": "meta_compliance_callbacks"
+    },
+    {
+      "path": "supabase/migrations/20261218235600_meta_compliance_callbacks_service_role_boundary.sql",
+      "sha256": "357125a66362c3d59b59fe8a3856ce11cd4a165abd32984ee12bcf9ab40c963a",
+      "installedVersion": "20261219003052",
+      "installedName": "meta_compliance_callbacks_service_role_boundary"
     }
   ]
 }

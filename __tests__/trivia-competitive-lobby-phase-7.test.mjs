@@ -153,6 +153,8 @@ test('PvP resume projection rejects legacy role labels and drops match internals
     // Ledger 190: no kind, match kind or horse flag survives the resume projection.
     assert.doesNotMatch(JSON.stringify(projected.match), /kind|isHorse/);
     assert.equal('matchKind' in projected.ticket, false);
+    // Ledger 192: the search widening instant never survives either.
+    assert.doesNotMatch(JSON.stringify(projected.ticket), /horse/i);
     assert.equal(sanitizePvpResume({ success: true, state: 'invented' }), null);
     assert.equal(sanitizePvpResume({ success: false, state: 'idle' }), null);
 });

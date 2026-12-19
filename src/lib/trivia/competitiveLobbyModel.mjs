@@ -149,9 +149,6 @@ export function sanitizePvpResume(raw) {
     const ticket = ticketRaw ? {
         status: safeString(ticketRaw.status, 40),
         stake: safeInteger(ticketRaw.stake),
-        horseEligibleAt: safeDate(ticketRaw.horseEligibleAt),
-        secondsUntilHorseEligible: safeInteger(ticketRaw.secondsUntilHorseEligible, { max: 3600 }),
-        horseFallbackEnabled: ticketRaw.horseFallbackEnabled === true,
         presence: safeString(ticketRaw.presence, 40),
     } : null;
 

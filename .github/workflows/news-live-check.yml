@@ -33,8 +33,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      NEWS_CHECK_REPORT: ${{ runner.temp }}/news-live.json
     steps:
+      # `runner` is not available in a job's own env: GitHub rejects the whole file.
+      - run: echo "NEWS_CHECK_REPORT=$RUNNER_TEMP/news-live.json" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
