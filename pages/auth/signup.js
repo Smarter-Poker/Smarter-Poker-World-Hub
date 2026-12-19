@@ -1582,16 +1582,19 @@ export default function SignUpPage() {
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────────────────────────────────
+  const signupOgDescription = 'Create A Free Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling.';
+  const signupOgAlt = 'Create Your Free Smarter.Poker Account';
+
   return (
     <>
       {OpeningComponent}
       <SEOHead
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
-        ogDescription="Create A Free Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling."
-        ogImageAlt="Create Your Free Smarter.Poker Account"
-        canonical="/auth/signup"
         noindex
+        ogDescription={signupOgDescription}
+        ogImageAlt={signupOgAlt}
+        canonical="/auth/signup"
       />
       <ArenaInviteBanner show={arenaInviteOffer} />
 

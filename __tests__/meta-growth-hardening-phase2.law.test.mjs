@@ -312,7 +312,7 @@ describe('Law 12: OAuth Error Recovery, PostHog $set_once, Connected Accounts, I
     assert.match(signup, /data-testid="signup-iab-returning-shortcut"/);
     assert.match(signup, /data-testid="signup-social-switch-account"/);
     assert.match(signup, /persistOAuthNextCookie/);
-    assert.match(signup, /ogDescription="/);
+    assert.match(signup, /ogDescription=/);
     assert.match(login, /data-testid="copy-login-link-btn"/);
     assert.match(login, /persistOAuthNextCookie/);
     assert.match(login, /property="og:image:alt"/);
