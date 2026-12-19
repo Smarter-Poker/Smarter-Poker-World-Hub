@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { openQuickSignup } from './quickSignupEvents';
+import { openQuickSignup } from './quickSignup';
 import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
 import { getAiWelcomeContext } from '../../lib/seo/seoExperiment';
 

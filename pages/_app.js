@@ -171,13 +171,10 @@ import {
 // Static on purpose: GuestConversionBar renders in document flow above
 // PageErrorBoundary on SSR for unauthenticated /hub/* visitors; deferring it
 // with ssr:false shifts the viewport after hydration (0.159 CLS on /hub/trivia).
-// It imports openQuickSignup from quickSignupEvents.js so SmarterQuickSignupSheet
-// remains 100% lazy.
+// It imports openQuickSignup from quickSignup.js so SmarterQuickSignupSheet
+// remains 100% lazy via QuickSignupOnDemand.
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
-const SmarterQuickSignupSheet = dynamic(() => import('../src/components/seo/SmarterQuickSignupSheet'), {
-  ssr: false,
-  loading: () => null,
-});
+import SmarterQuickSignupSheet from '../src/components/seo/QuickSignupOnDemand';
 const SmarterEngagedConversionPrompt = dynamic(
   () => import('../src/components/seo/SmarterEngagedConversionPrompt'),
   { ssr: false, loading: () => null }
@@ -185,10 +182,8 @@ const SmarterEngagedConversionPrompt = dynamic(
 const KingsClubOfferBanner = dynamic(() => import('../src/components/seo/KingsClubOfferBanner'), { ssr: false });
 const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/SmarterMobileStickyCta'), { ssr: false });
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
-const SmarterUnlockedWelcomeBanner = dynamic(
-  () => import('../src/components/seo/SmarterUnlockedWelcomeBanner'),
-  { ssr: false, loading: () => null }
-);
+import { forMembers } from '../src/components/ui/MembersOnDemand';
+const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
 const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {

@@ -41,7 +41,12 @@ function resolveSpec(spec, from) {
 function staticImports(file) {
   let src = readFileSync(join(ROOT, file), 'utf8');
   src = src.replace(/dynamic\(\s*\(\)\s*=>\s*import\([^)]*\)/g, 'dynamic(0');
-  return [...src.matchAll(/^\s*import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+  // A re-export loads a module exactly as an import does. Not seeing them hid
+  // the live help chat, which useLiveHelp.ts re-exported into every page.
+  return [
+    ...src.matchAll(/^\s*import\s+(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]/gm),
+    ...src.matchAll(/^\s*export\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/gm),
+  ].map((m) => m[1]);
 }
 
 function shellGraph() {
@@ -90,6 +95,13 @@ const BANNED = [
   'src/engines/PostflopStrategyEngine.js',
   'src/hooks/useAssistant.js',
   'src/services/LiveStreamService.js',
+  // 2026-12-18: 70 KB+ that opens on a press, only for members, or never from the header.
+  'src/world/components/Geeves/LiveHelpPanel.tsx',
+  'src/world/components/Geeves/useLiveHelp.ts',
+  'src/components/seo/SmarterQuickSignupSheet.jsx',
+  'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
+  'src/components/tutorial/PageTutorial.jsx',
+  'src/components/tutorial/TutorialPrompt.jsx',
 ];
 
 test('the solver, the assistant and the stream service are not in the app shell', () => {
@@ -223,6 +235,21 @@ test('both streaming components are still declared with dynamic() on those pages
 // _app rendered <JarvisPanel> unconditionally, so its chunk was fetched on
 // every page right after hydration. Jarvis now mounts on first open.
 // ═══════════════════════════════════════════════════════════════════════════
+
+test('a press on a signup button is never lost while the sheet is being fetched', async () => {
+  const quick = await import('../src/components/seo/quickSignup.js');
+  quick.holdQuickSignup({ unlockKey: 'a' });
+  quick.holdQuickSignup({ unlockKey: 'b' });
+  assert.deepEqual(quick.takeHeldQuickSignup(), { unlockKey: 'b' }, 'the last press wins');
+  assert.equal(quick.takeHeldQuickSignup(), null, 'and opens the sheet once');
+  const host = readFileSync(join(ROOT, 'src/components/seo/QuickSignupOnDemand.jsx'), 'utf8');
+  assert.match(host, /holdQuickSignup\(detail\);\s*import\('\.\/SmarterQuickSignupSheet'\)/);
+  assert.match(host, /\.catch\([\s\S]*window\.location\.assign\(buildSignupUrl\(/, 'a failed fetch still reaches signup');
+  const sheet = readFileSync(join(ROOT, 'src/components/seo/SmarterQuickSignupSheet.jsx'), 'utf8');
+  assert.match(sheet, /addEventListener\(QUICK_SIGNUP_EVENT, onOpen\);[\s\S]{0,160}takeHeldQuickSignup\(\)/);
+  const header = readFileSync(join(ROOT, 'src/components/ui/UniversalHeader.js'), 'utf8');
+  assert.doesNotMatch(header, /LiveHelpPanel|useLiveHelp/);
+});
 
 test('Jarvis is only rendered through its first-open gate', () => {
   const app = readFileSync(join(ROOT, 'pages/_app.js'), 'utf8');

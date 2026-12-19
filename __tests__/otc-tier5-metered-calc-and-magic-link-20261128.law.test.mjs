@@ -267,6 +267,7 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
 
   const mod = compileModule(rel, (name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === './quickSignup') return compileModule('src/components/seo/quickSignup.js', () => ({}));
     if (name === 'next/link') return linkStub;
     if (name === 'next/router') return { useRouter: () => ({ asPath: '/tools/icm-calculator', push: () => {} }) };
     if (name === '../../lib/supabase') {

@@ -79,9 +79,7 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
 
     const dynamicOverlays = [
       'GlobalPageOverlay',
-      'SmarterQuickSignupSheet',
       'SmarterEngagedConversionPrompt',
-      'SmarterUnlockedWelcomeBanner',
       'ActivePokerSeatLink',
       'OfflineBar',
       'TutorialProvider',
@@ -95,9 +93,20 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
       );
     }
 
+    // SmarterQuickSignupSheet loads on first press via QuickSignupOnDemand, and
+    // SmarterUnlockedWelcomeBanner loads only for signed-in members via forMembers.
+    assert.match(
+      appSrc,
+      /import\s+SmarterQuickSignupSheet\s+from\s+['"]\.\.\/src\/components\/seo\/QuickSignupOnDemand['"]/,
+    );
+    assert.match(
+      appSrc,
+      /const\s+SmarterUnlockedWelcomeBanner\s*=\s*forMembers\(\(\)\s*=>\s*import\(['"]\.\.\/src\/components\/seo\/SmarterUnlockedWelcomeBanner['"]\)\)/,
+    );
+
     // GuestConversionBar renders in-flow above PageErrorBoundary on SSR for
     // cold /hub/* guests, so it MUST be statically imported for 0.000 CLS while
-    // decoupled from SmarterQuickSignupSheet via quickSignupEvents.js.
+    // decoupled from SmarterQuickSignupSheet via quickSignup.js.
     assert.match(
       appSrc,
       /import\s+GuestConversionBar\s+from\s+['"]\.\.\/src\/components\/seo\/GuestConversionBar['"]/,
@@ -105,7 +114,7 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
     const guestBarSrc = read('src/components/seo/GuestConversionBar.jsx');
     assert.match(
       guestBarSrc,
-      /import\s*\{\s*openQuickSignup\s*\}\s*from\s*['"]\.\/quickSignupEvents['"]/,
+      /import\s*\{\s*openQuickSignup\s*\}\s*from\s*['"]\.\/quickSignup['"]/,
     );
     assert.doesNotMatch(guestBarSrc, /from\s*['"]\.\/SmarterQuickSignupSheet['"]/);
 
@@ -151,11 +160,12 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
     }
   });
 
-  test('UniversalHeader lazy-loads LiveHelpPanel on demand and _app.js static local JS graph stays under module/byte ceilings', () => {
+  test('UniversalHeader drops unreachable LiveHelpPanel/useLiveHelp and _app.js static local JS graph stays under module/byte ceilings', () => {
     const headerSrc = read('src/components/ui/UniversalHeader.js');
-    assert.match(
+    assert.doesNotMatch(
       headerSrc,
-      /const\s+LiveHelpPanel\s*=\s*dynamic\([\s\S]*?LiveHelpPanel['"][\s\S]*?ssr:\s*false/,
+      /LiveHelpPanel|useLiveHelp/,
+      'UniversalHeader.js must not pull LiveHelpPanel or useLiveHelp into _app.js',
     );
     const liveHelpHookSrc = read('src/world/components/Geeves/useLiveHelp.ts');
     assert.doesNotMatch(

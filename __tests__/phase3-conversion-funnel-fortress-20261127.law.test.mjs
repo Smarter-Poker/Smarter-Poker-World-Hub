@@ -54,7 +54,8 @@ test('PHASE3 LAW 4: SmarterQuickSignupSheet provides 1-tap Google + Facebook OAu
   assert.match(sheetSrc, /data-testid="quick-signup-facebook-btn"/);
   assert.match(sheetSrc, /data-testid="quick-signup-email-input"/);
   assert.match(sheetSrc, /data-testid="quick-signup-email-submit"/);
-  assert.match(sheetSrc, /params\.set\(['"]email['"]/);
+  assert.match(sheetSrc, /email: inlineEmail/);
+  assert.match(read('src/components/seo/quickSignup.js'), /params\.set\(['"]email['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_opened['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_oauth_click['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_email_continue['"]/);
