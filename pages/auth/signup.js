@@ -1611,6 +1611,36 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
 
   // VERIFY: Submit email OTP verification code
   // ─────────────────────────────────────────────────────────────────────────
+  const emitOtpSignupConversion = (verifyData) => {
+    try {
+      if (verifyData?.user?.id && typeof reportSignupConversion === 'function') {
+        reportSignupConversion({
+          userId: verifyData.user.id,
+          email: verifyData.user.email || formData.email,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          city: formData.city || undefined,
+          state: formData.outsideUs ? undefined : (formData.state || undefined),
+          country: formData.outsideUs ? (formData.country || undefined) : 'US',
+          authMethod: 'email',
+          accessToken: verifyData?.session?.access_token,
+          posthog: false,
+        });
+      }
+    } catch { /* conversion telemetry never blocks verification */ }
+  };
+
+  const buildClubVerifyCompletion = (nextPath) => {
+    const otpPt = typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : '';
+    return {
+      alias: formData.pokerAlias,
+      next: `/hub/verify-phone?welcome=1&next=${encodeURIComponent(nextPath || CLUB_LOBBY_PATH)}${otpPt ? `&pt=${encodeURIComponent(otpPt)}` : ''}`,
+      clubName: clubDisplayName,
+      hostName: hostDisplayName,
+      notice: null,
+    };
+  };
+
   const handleVerifyCode = async (e) => {
     e.preventDefault();
     setError('');
@@ -1682,31 +1712,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       if (typeof promotePendingSeoUnlock === 'function') {
         promotePendingSeoUnlock(rawOtpUnlock);
       }
-      try {
-        if (data?.user?.id && typeof reportSignupConversion === 'function') {
-          reportSignupConversion({
-            userId: data.user.id,
-            email: data.user.email || formData.email,
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            city: formData.city || undefined,
-            state: formData.outsideUs ? undefined : (formData.state || undefined),
-            country: formData.outsideUs ? (formData.country || undefined) : 'US',
-            authMethod: 'email',
-            accessToken: data?.session?.access_token,
-            posthog: false,
-          });
-        }
-      } catch { /* conversion telemetry never blocks verification */ }
+      emitOtpSignupConversion(data);
       if (clubReferral) {
-        const otpPt = typeof readPendingPromoSignupToken === 'function' ? readPendingPromoSignupToken() : '';
-        setClubCompletion({
-          alias: formData.pokerAlias,
-          next: `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}${otpPt ? `&pt=${encodeURIComponent(otpPt)}` : ''}`,
-          clubName: clubDisplayName,
-          hostName: hostDisplayName,
-          notice: null,
-        });
+        setClubCompletion(buildClubVerifyCompletion(next));
       } else {
         // Offer the earned welcome package before entering Club Arena, invited
         // or not. Verification and Skip For Now both continue to the club.

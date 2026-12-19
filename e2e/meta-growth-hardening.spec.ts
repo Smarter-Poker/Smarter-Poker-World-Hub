@@ -302,8 +302,10 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     });
 
     // 1. /auth/signup speed diet: zero /audio/* and zero /auth/v1/health requests
-    await page.goto('/auth/signup?invite=ZG9YGMZ', { waitUntil: 'networkidle' });
+    await page.goto('/auth/signup?invite=ZG9YGMZ', { waitUntil: 'load' });
     await expect(page.getByTestId('club-invite-brand-card')).toBeVisible();
+    // Allow mount effects to settle so any unskipped audio/health probes would surface.
+    await page.waitForTimeout(800);
     expect(wastedRequests, 'Mobile /auth/signup must skip SoundEngine audio and /auth/v1/health probes').toEqual([]);
 
     // 2. Branded /auth/login?invite=ZG9YGMZ renders club card and keeps Google first in standard Safari/Chrome
