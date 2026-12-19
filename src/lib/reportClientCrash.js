@@ -17,6 +17,8 @@
  * endpoint.
  */
 
+import { expectedAuthRejectionReason } from './expectedAuthRejections.mjs';
+
 const MAX_REPORTS_PER_PAGE = 5;
 const HEX_SHA_RE = /^[0-9a-f]{7,40}$/i;
 let reportsSent = 0;
@@ -105,6 +107,16 @@ export function reportClientCrash({ boundary, section, error, componentStack }) 
 
     // Durable sink
     try {
+        if (
+            expectedAuthRejectionReason({
+                errorName: payload.errorName,
+                code: error?.code || error?.status,
+                errorCode: error?.error_code || error?.errorCode,
+                message: payload.message,
+            })
+        ) {
+            return payload;
+        }
         if (typeof fetch !== 'function') return payload;
         if (reportsSent >= MAX_REPORTS_PER_PAGE) return payload;
         reportsSent += 1;

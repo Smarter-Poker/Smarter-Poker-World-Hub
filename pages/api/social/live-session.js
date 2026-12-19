@@ -18,6 +18,11 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+
+const LIVE_SESSION_SELECT = 'id, user_id, venue_id, venue_name, game_type, stakes, privacy, notes, livekit_room, status, current_profit, viewer_count, started_at, ended_at, created_at';
+const LIVE_SESSION_WITH_PROFILE_SELECT = `${LIVE_SESSION_SELECT}, profiles:user_id(username, avatar_url, display_name)`;
+const SESSION_CHAT_MESSAGE_SELECT = 'id, session_id, user_id, message, created_at, profiles:user_id(username, avatar_url, display_name)';
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -74,7 +79,7 @@ export default async function handler(req, res) {
                     notes: notes || null,
                     livekit_room: roomName,
                     status: 'active',
-                }).select().maybeSingle();
+                }).select(LIVE_SESSION_SELECT).maybeSingle();
 
                 if (insertErr) {
                     console.warn('[Live Session API] Start session error:', insertErr);
@@ -96,7 +101,7 @@ export default async function handler(req, res) {
                     .update(updates)
                     .eq('id', session_id)
                     .eq('user_id', user.id)
-                    .select()
+                    .select(LIVE_SESSION_SELECT)
                     .maybeSingle();
 
                 if (updErr) {
@@ -114,7 +119,7 @@ export default async function handler(req, res) {
                     .update({ status: 'ended', ended_at: new Date().toISOString() })
                     .eq('id', session_id)
                     .eq('user_id', user.id)
-                    .select()
+                    .select(LIVE_SESSION_SELECT)
                     .maybeSingle();
 
                 if (endErr) {
@@ -132,7 +137,7 @@ export default async function handler(req, res) {
 
                 const { data: msg, error: chatErr } = await sb.from('session_chat_messages').insert({
                     session_id, user_id: user.id, message: message.trim(),
-                }).select('*, profiles:user_id(username, avatar_url, display_name)').maybeSingle();
+                }).select(SESSION_CHAT_MESSAGE_SELECT).maybeSingle();
 
                 if (chatErr) {
                     console.warn('[Live Session API] Chat error:', chatErr);
@@ -154,7 +159,7 @@ export default async function handler(req, res) {
             // Get specific session
             if (session_id) {
                 const { data } = await sb.from('live_sessions')
-                    .select('*, profiles:user_id(username, avatar_url, display_name)')
+                    .select(LIVE_SESSION_WITH_PROFILE_SELECT)
                     .eq('id', session_id)
                     .maybeSingle();
                 return res.status(200).json({ session: data });
@@ -163,7 +168,7 @@ export default async function handler(req, res) {
             // Get current user's active session
             if (type === 'mine') {
                 const { data } = await sb.from('live_sessions')
-                    .select('*')
+                    .select(LIVE_SESSION_SELECT)
                     .eq('user_id', user.id)
                     .eq('status', 'active')
                     .limit(1)
@@ -186,7 +191,7 @@ export default async function handler(req, res) {
                 if (friendIds.length === 0) return res.status(200).json({ sessions: [] });
 
                 const { data: sessions } = await sb.from('live_sessions')
-                    .select('*, profiles:user_id(username, avatar_url, display_name)')
+                    .select(LIVE_SESSION_WITH_PROFILE_SELECT)
                     .in('user_id', friendIds)
                     .in('status', ['active', 'break'])
                     .in('privacy', ['public', 'friends'])
@@ -197,7 +202,7 @@ export default async function handler(req, res) {
 
             // Public sessions
             const { data: sessions } = await sb.from('live_sessions')
-                .select('*, profiles:user_id(username, avatar_url, display_name)')
+                .select(LIVE_SESSION_WITH_PROFILE_SELECT)
                 .eq('privacy', 'public')
                 .in('status', ['active', 'break'])
                 .order('started_at', { ascending: false })

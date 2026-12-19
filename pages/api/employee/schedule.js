@@ -8,6 +8,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
+const EMPLOYEE_SHIFT_SELECT = 'id, venue_id, staff_id, staff_name, staff_role, shift_date, start_time, end_time, notes, created_at';
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -68,7 +70,7 @@ export default async function handler(req, res) {
           // Fetch shifts for this staff member in the date range
           const { data: shifts, error: shiftErr } = await getSupabase()
               .from('commander_staff_shifts')
-              .select('*')
+              .select(EMPLOYEE_SHIFT_SELECT)
               .eq('staff_id', staff_id)
               .eq('venue_id', venue_id)
               .gte('shift_date', start.toISOString().split('T')[0])

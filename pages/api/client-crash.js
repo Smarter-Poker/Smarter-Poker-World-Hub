@@ -17,6 +17,7 @@
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { applyRateLimit } from '../../src/lib/apiRateLimit';
 import { nonProductionCrashReason } from '../../src/lib/crashSource.mjs';
+import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { buildPersistedCrashStack, enrichClientCrash } from '../../src/lib/crashTriage.mjs';
 
 let _supabase = null;
@@ -107,6 +108,21 @@ export default async function handler(req, res) {
             return res.status(200).json({
                 ok: false,
                 reason: notProduction,
+                fingerprint: triage?.fingerprint || null,
+                freshness: triage?.freshness?.status || 'active_regression',
+            });
+        }
+
+        const expectedAuthReason = expectedAuthRejectionReason({
+            errorName,
+            code: clip(body.code, 120),
+            errorCode: clip(body.error_code || body.errorCode, 120),
+            message,
+        });
+        if (expectedAuthReason) {
+            return res.status(200).json({
+                ok: false,
+                reason: expectedAuthReason,
                 fingerprint: triage?.fingerprint || null,
                 freshness: triage?.freshness?.status || 'active_regression',
             });

@@ -76,7 +76,10 @@ test('Phase 4.3 — Post-signup unlock activation banner is mounted in _app.js w
   );
 
   const appSrc = read('pages/_app.js');
-  assert.match(appSrc, /import SmarterUnlockedWelcomeBanner from '\.\.\/src\/components\/seo\/SmarterUnlockedWelcomeBanner'/);
+  assert.match(
+    appSrc,
+    /(?:import SmarterUnlockedWelcomeBanner from|const SmarterUnlockedWelcomeBanner = dynamic\(\s*\(\) => import\()\s*'\.\.\/src\/components\/seo\/SmarterUnlockedWelcomeBanner'/
+  );
   assert.match(appSrc, /<SmarterUnlockedWelcomeBanner \/>/);
 
   const sheetSrc = read('src/components/seo/SmarterQuickSignupSheet.jsx');

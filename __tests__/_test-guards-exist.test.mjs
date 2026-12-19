@@ -232,6 +232,7 @@ import './phase7-polling-and-cdn-egress.test.mjs';
 import './phase8-root-cache-and-select-slim.test.mjs';
 import './phase12-edge-cache-select-slim-polling.test.mjs';
 import './phase15-egress-cdn-select-and-polling.test.mjs';
+import './phase2-world-hub-css-media-and-query-hardening.law.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.

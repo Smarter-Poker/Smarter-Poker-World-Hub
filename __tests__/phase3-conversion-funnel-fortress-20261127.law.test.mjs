@@ -83,7 +83,10 @@ test('PHASE3 LAW 6: Peak-intent conversion triggers are wired into all 50+ calcu
 
 test('PHASE3 LAW 7: SmarterEngagedConversionPrompt is mounted in _app.js with strict once-per-session anti-annoyance gates and telemetry', () => {
   const appSrc = read('pages/_app.js');
-  assert.match(appSrc, /import\s+SmarterEngagedConversionPrompt\s+from/);
+  assert.match(
+    appSrc,
+    /(?:import\s+SmarterEngagedConversionPrompt\s+from|const\s+SmarterEngagedConversionPrompt\s*=\s*dynamic\()/
+  );
   assert.match(appSrc, /<SmarterEngagedConversionPrompt\s*\/>/);
 
   const promptSrc = read('src/components/seo/SmarterEngagedConversionPrompt.jsx');

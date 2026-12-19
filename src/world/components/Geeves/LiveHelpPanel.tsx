@@ -104,11 +104,6 @@ export function LiveHelpPanel({
         setShowAutoComplete(shouldShow && value.length > 2);
     };
 
-    // Handle quick action click
-    const handleQuickAction = (message: string) => {
-        onInputChange(message);
-    };
-
     // Handle enter key
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -369,45 +364,6 @@ export function LiveHelpPanel({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 🏷️ AGENT CHIP
-// ─────────────────────────────────────────────────────────────────────────────
-interface AgentChipProps {
-    agent: Agent;
-    isActive: boolean;
-    onClick: () => void;
-}
-
-function AgentChip({ agent, isActive, onClick }: AgentChipProps) {
-    return (
-        <button
-            onClick={onClick}
-            style={{
-                padding: '8px 14px',
-                background: isActive
-                    ? `linear-gradient(135deg, ${agent.avatarColor}33, ${agent.avatarColor}22)`
-                    : 'rgba(255, 255, 255, 0.05)',
-                border: `1px solid ${isActive ? agent.avatarColor : 'rgba(255, 255, 255, 0.1)'}`,
-                borderRadius: 20,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                whiteSpace: 'nowrap',
-            }}
-        >
-            <span
-                style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    color: isActive ? agent.avatarColor : 'rgba(255, 255, 255, 0.6)',
-                }}
-            >
-                {agent.name}
-            </span>
-        </button>
-    );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // 💬 MESSAGE BUBBLE
 // ─────────────────────────────────────────────────────────────────────────────
 interface MessageBubbleProps {
@@ -510,34 +466,6 @@ function MessageBubble({ message, agent }: MessageBubbleProps) {
                     ))}
                 </div>
             )}
-        </div>
-    );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ⏳ TYPING DOTS
-// ─────────────────────────────────────────────────────────────────────────────
-function TypingDots() {
-    return (
-        <div style={{ display: 'flex', gap: 4 }}>
-            {[0, 1, 2].map(i => (
-                <span
-                    key={i}
-                    style={{
-                        width: 6,
-                        height: 6,
-                        background: 'rgba(255, 255, 255, 0.6)',
-                        borderRadius: '50%',
-                        animation: `typingDot 1s ease-in-out ${i * 0.15}s infinite`,
-                    }}
-                />
-            ))}
-            <style>{`
-                @keyframes typingDot {
-                    0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
-                    30% { opacity: 1; transform: translateY(-3px); }
-                }
-            `}</style>
         </div>
     );
 }

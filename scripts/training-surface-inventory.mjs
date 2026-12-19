@@ -14,7 +14,13 @@ const FROZEN_GLOBAL_HEADER_PUBLIC_EXPORTS = new Set([
   'src/config/hamburgerMenus.js:copyReferralLink',
   'src/config/worldMenuNavigation.js:getWorldMenuById',
   'src/config/worldMenuNavigation.js:getWorldMenuInventory',
+  'src/lib/appSettingsSync.js:saveAppSettingsBatch',
+  'src/lib/appSettingsSync.js:seedLocalStorageFromDB',
   'src/lib/world-menu/navigationState.mjs:isWorldMenuHrefActive',
+  'src/world/components/Geeves/CompactModeToggle.tsx:CompactModeToggle',
+  'src/world/components/Geeves/KeyboardShortcuts.tsx:KeyboardShortcutHints',
+  'src/world/components/Geeves/LanguageSelector.tsx:LanguageSelector',
+  'src/world/components/Geeves/ThemeToggle.tsx:ThemeToggle',
 ]);
 
 const posix = (value) => value.split(sep).join('/');

@@ -18,20 +18,15 @@ import SmarterAccountUnlockGate from '../../../src/components/seo/SmarterAccount
 import SmarterScheduleAlertBar from '../../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterHandPasteTeaser from '../../../src/components/seo/SmarterHandPasteTeaser';
 import CitationBacklinkBox from '../../../src/components/seo/CitationBacklinkBox';
-import { resolveMatchupLinkMesh } from '../../../src/lib/seo/internalLinkMesh.mjs';
 import { computeMatchupMathInsights } from '../../../src/lib/seo/matchupMathInsights.mjs';
 import { buildCanonicalShareUrl, readStoredReferralCode, shareOrCopyCard } from '../../../src/lib/seo/shareResultCard.mjs';
 import { trackSeoFunnelEvent } from '../../../src/lib/seo/seoFunnelTelemetry';
 import FaqSection from '../../../src/components/seo/FaqSection';
 import ToolPageShell from '../../../src/components/tools/ToolPageShell';
 import r2 from '../../../src/components/tools/ToolPagesR2.module.css';
-import {
-  TOOL_HAND_MATCHUPS,
-  getToolHandMatchup,
-  toolMatchupPath,
-} from '../../../src/content/tools/handMatchups';
 
 export async function getStaticPaths() {
+  const { TOOL_HAND_MATCHUPS } = await import('../../../src/content/tools/handMatchups');
   return {
     paths: TOOL_HAND_MATCHUPS.map((item) => ({
       params: { matchup: item.slug },
@@ -41,6 +36,10 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
+  const [{ TOOL_HAND_MATCHUPS, getToolHandMatchup }, { resolveMatchupLinkMesh }] = await Promise.all([
+    import('../../../src/content/tools/handMatchups'),
+    import('../../../src/lib/seo/internalLinkMesh.mjs'),
+  ]);
   const matchup = getToolHandMatchup(params?.matchup);
   if (!matchup) {
     return { notFound: true };
@@ -71,8 +70,9 @@ export async function getStaticProps({ params }) {
 
 export default function ToolHandMatchupPage({ matchup, related = [], linkMesh = null }) {
   const [shareCopied, setShareCopied] = useState(false);
-  const canonicalPath = toolMatchupPath(matchup.slug);
-  const resolvedLinkMesh = linkMesh || resolveMatchupLinkMesh(matchup, TOOL_HAND_MATCHUPS);
+  const canonicalPath =
+    matchup.path || `/tools/odds/${encodeURIComponent(String(matchup.slug || '').trim().toLowerCase())}`;
+  const resolvedLinkMesh = linkMesh || { primaryHub: null, calculator: null, peerPages: [] };
   const mathInsights = computeMatchupMathInsights(matchup);
   const matchupOgImage = `/api/og/tool-card?tool=matchup&handA=${encodeURIComponent(matchup.handA)}&handB=${encodeURIComponent(matchup.handB)}&eqA=${matchup.equityA.toFixed(1)}&eqB=${matchup.equityB.toFixed(1)}&game=${encodeURIComponent(matchup.gameLabel || matchup.game || 'NLHE')}`;
   const faqs = matchup.faqs;

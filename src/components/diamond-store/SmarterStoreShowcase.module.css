@@ -280,10 +280,10 @@
   width: 100%;
   border-radius: 0;
   background-color: #050e18;
-  background-image: url('/images/store-v3/diamond-packages-sheet.png');
+  background-image: url('/images/store-v3/diamond-packages-sheet-opt-v1.webp');
   background-image: image-set(
-    url('/images/store-v3/diamond-packages-sheet.webp') type('image/webp'),
-    url('/images/store-v3/diamond-packages-sheet.png') type('image/png')
+    url('/images/store-v3/diamond-packages-sheet-opt-v1.webp') type('image/webp'),
+    url('/images/store-v3/diamond-packages-sheet.webp') type('image/webp')
   );
   background-position: var(--package-position, 0 0);
   background-repeat: no-repeat;

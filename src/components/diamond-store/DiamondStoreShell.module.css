@@ -978,10 +978,10 @@
   height: 100%;
   aspect-ratio: 1;
   transform: translateX(-50%);
-  background-image: url('/images/store-v3/club-shop-product-atlas-v2.png');
+  background-image: url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp');
   background-image: image-set(
-    url('/images/store-v3/club-shop-product-atlas-v2.webp') type('image/webp'),
-    url('/images/store-v3/club-shop-product-atlas-v2.png') type('image/png')
+    url('/images/store-v3/club-shop-product-atlas-v2-opt-v1.webp') type('image/webp'),
+    url('/images/store-v3/club-shop-product-atlas-v2.webp') type('image/webp')
   );
   background-repeat: no-repeat;
   background-size: 400% 300%;

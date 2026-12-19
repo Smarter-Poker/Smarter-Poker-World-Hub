@@ -71,7 +71,10 @@ test('ResponsiveTable switches to cards with CSS, not window width', () => {
 test('OfflineBar is mounted once in the app shell and every hook is SSR-safe', () => {
   const app = read('pages/_app.js');
   assert.equal((app.match(/<OfflineBar\b/g) || []).length, 1);
-  assert.match(app, /import OfflineBar from '\.\.\/src\/components\/ui\/OfflineBar'/);
+  assert.match(
+    app,
+    /(?:import OfflineBar from|const OfflineBar = dynamic\(\(\) => import\()\s*'\.\.\/src\/components\/ui\/OfflineBar'/
+  );
 
   for (const file of [
     'src/hooks/useOnlineStatus.js',

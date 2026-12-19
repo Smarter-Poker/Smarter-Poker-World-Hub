@@ -27,7 +27,12 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 
-import { useLiveHelp, LiveHelpPanel } from '../../world/components/Geeves';
+import { useLiveHelp } from '../../world/components/Geeves/useLiveHelp';
+
+const LiveHelpPanel = dynamic(
+  () => import('../../world/components/Geeves/LiveHelpPanel'),
+  { ssr: false, loading: () => null }
+);
 
 import { usePageOverlayStore } from '../../stores/pageOverlayStore';
 
@@ -629,8 +634,12 @@ export default function UniversalHeader({
     : 0;
   const safeIsVip = isMounted ? isVip : false;
 
-  // Live Help state
+  // Live Help state (panel chunk defers until first open)
   const liveHelp = useLiveHelp();
+  const [liveHelpEverOpened, setLiveHelpEverOpened] = useState(false);
+  useEffect(() => {
+    if (liveHelp.isOpen) setLiveHelpEverOpened(true);
+  }, [liveHelp.isOpen]);
 
   // ── OVERLAY HELPERS ──
   // `profile` is the one page whose address depends on who is signed in, so it
@@ -1784,8 +1793,8 @@ export default function UniversalHeader({
       {headerInPlace}
 
 
-      {/* Live Help Panel */}
-      <LiveHelpPanel {...liveHelp} />
+      {/* Live Help Panel — mounts on first open so every route saves the chunk */}
+      {(liveHelpEverOpened || liveHelp.isOpen) && <LiveHelpPanel {...liveHelp} />}
 
       <DiamondWalletModal
         isOpen={isWalletOpen}
@@ -1811,5 +1820,5 @@ export default function UniversalHeader({
 }
 
 // GEEVES LIVE HELP PANEL EXPORT
-export { LiveHelpPanel } from '../../world/components/Geeves';
+export { LiveHelpPanel };
 // trigger deploy

@@ -24,8 +24,30 @@ function db() {
   return client;
 }
 
+const PA_LEAK_AUDIT_JOB_SELECT = [
+  'id',
+  'user_id',
+  'status',
+  'stage',
+  'progress',
+  'result',
+  'reconciliation',
+  'engine_version',
+  'attempt_count',
+  'audit_cursor',
+  'lease_expires_at',
+  'error_code',
+  'error_message',
+  'queued_at',
+  'started_at',
+  'heartbeat_at',
+  'completed_at',
+  'updated_at',
+  'created_at',
+].join(', ');
+
 async function latestJob(userId) {
-  return db().from('pa_leak_audit_jobs').select('*')
+  return db().from('pa_leak_audit_jobs').select(PA_LEAK_AUDIT_JOB_SELECT)
     .eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle();
 }
 
@@ -93,7 +115,7 @@ export default async function handler(req, res) {
         .eq('id', job.id)
         .eq('user_id', user.id)
         .eq('status', 'queued')
-        .select('*')
+        .select(PA_LEAK_AUDIT_JOB_SELECT)
         .maybeSingle();
       if (updatedJob) job = updatedJob;
     }
