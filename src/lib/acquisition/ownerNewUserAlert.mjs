@@ -30,6 +30,8 @@ function getUserMeta(user) {
   return { ...raw, ...um };
 }
 
+const OAUTH_PROVIDERS_ALLOWING_EMPTY_EMAIL = new Set(['facebook', 'apple', 'google']);
+
 export function isRealHumanSignup(user, profile = null) {
   if (!user || typeof user !== 'object') return false;
   if (profile?.is_horse === true) return false;
@@ -37,29 +39,52 @@ export function isRealHumanSignup(user, profile = null) {
   if (meta.is_horse === true || String(meta.is_horse || '').toLowerCase() === 'true') return false;
   if (meta.is_signup_probe === true || meta.synthetic_probe === true || meta.signup_probe === true) return false;
 
+  const provider = cleanLower(user?.app_metadata?.provider || user?.raw_app_meta_data?.provider || '');
   const email = cleanLower(user.email || profile?.email || '');
-  if (!email || !BASIC_EMAIL_RE.test(email)) return false;
+  if (!email) {
+    if (!OAUTH_PROVIDERS_ALLOWING_EMPTY_EMAIL.has(provider)) return false;
+  } else {
+    if (!BASIC_EMAIL_RE.test(email)) return false;
+    if (
+      email.endsWith('@smarter.poker') ||
+      email.endsWith('.smarter.poker') ||
+      email.endsWith('@audit.smarter.poker') ||
+      email.endsWith('.invalid') ||
+      email.endsWith('.local') ||
+      email.endsWith('@hydra.bot') ||
+      email.endsWith('@mail.tm') ||
+      email.includes('@example.') ||
+      email.includes('postdeploy') ||
+      email.includes('crest_cert') ||
+      email.includes('probe')
+    ) {
+      return false;
+    }
+  }
+
+  const username = cleanLower(profile?.username || meta.username || meta.poker_alias || meta.display_name || '');
   if (
-    email.endsWith('@smarter.poker') ||
-    email.endsWith('@audit.smarter.poker') ||
-    email.endsWith('.invalid') ||
-    email.endsWith('.local') ||
-    email.endsWith('@hydra.bot') ||
-    email.endsWith('@mail.tm') ||
-    email.includes('@example.') ||
-    email.includes('postdeploy') ||
-    email.includes('crest_cert') ||
-    email.includes('probe')
+    username.startsWith('postdeploy') ||
+    username.startsWith('crest_cert_') ||
+    username.startsWith('certpost') ||
+    username.startsWith('certmiss')
   ) {
     return false;
   }
 
-  const username = cleanLower(profile?.username || meta.username || meta.poker_alias || meta.display_name || '');
-  if (username.startsWith('postdeploy') || username.startsWith('crest_cert_') || username.startsWith('certpost')) {
-    return false;
-  }
-
   return true;
+}
+
+function isOwnerInvitedSignup(user, { profile = null, ownerInvited = false } = {}) {
+  if (ownerInvited) return true;
+  const meta = getUserMeta(user);
+  const refPlayerNum = String(meta.referral_player_number || '').trim();
+  const clubInviteCode = String(meta.club_invite_code || '').trim().toUpperCase();
+  const referredBy = String(profile?.referred_by || meta.referred_by || '').trim();
+  if (refPlayerNum === OWNER_PLAYER_NUMBER) return true;
+  if (referredBy === OWNER_USER_ID) return true;
+  if (clubInviteCode === OWNER_CLUB_INVITE_CODE) return true;
+  return false;
 }
 
 export function isIndependentNonClubUser(user, { profile = null, inClub = false } = {}) {
@@ -68,20 +93,29 @@ export function isIndependentNonClubUser(user, { profile = null, inClub = false 
   if (inClub) return false;
 
   const meta = getUserMeta(user);
-  const refPlayerNum = String(meta.referral_player_number || '').trim();
   const clubInviteCode = String(meta.club_invite_code || '').trim().toUpperCase();
-  const referredBy = String(profile?.referred_by || meta.referred_by || '').trim();
 
   // Exclude users from the owner's link or any club invite link
-  if (refPlayerNum === OWNER_PLAYER_NUMBER) return false;
-  if (referredBy === OWNER_USER_ID) return false;
-  if (clubInviteCode === OWNER_CLUB_INVITE_CODE) return false;
+  if (isOwnerInvitedSignup(user, { profile })) return false;
   if (clubInviteCode.length > 0) return false;
 
   return true;
 }
 
-export function buildOwnerAlertSummary(user, profile = null) {
+/**
+ * True when a real human signup should send the owner a new-signup push/bell/email.
+ * Includes both non-club signups AND direct/organic signups who auto-joined a club
+ * without coming through the owner's own invite link (which already fires
+ * `club_invite_joined` via `fn_club_invite_emit_joined`).
+ */
+export function isOwnerSignupAlertEligible(user, { profile = null, ownerInvited = false } = {}) {
+  if (!isRealHumanSignup(user, profile)) return false;
+  if (user.id === OWNER_USER_ID) return false;
+  if (isOwnerInvitedSignup(user, { profile, ownerInvited })) return false;
+  return true;
+}
+
+export function buildOwnerAlertSummary(user, profile = null, { inClub = false } = {}) {
   const meta = getUserMeta(user);
   const { channel, aiEngine } = classifySignupChannel(meta);
   const provider = cleanLower(user?.app_metadata?.provider || user?.raw_app_meta_data?.provider || 'email') || 'email';
@@ -90,8 +124,9 @@ export function buildOwnerAlertSummary(user, profile = null) {
   const unlockKey = String(meta.unlock_key || meta.seo_source || 'direct').trim() || 'direct';
   const channelLabel = aiEngine ? `AI (${aiEngine})` : channel.replace(/_/g, ' ');
 
-  const title = `New Independent User: ${username}`;
-  const body = `Channel: ${channelLabel} | Auth: ${provider} | Landing: ${landingPath} | Gate: ${unlockKey} | No Club Joined`;
+  const title = inClub ? `New Signup: ${username}` : `New Independent User: ${username}`;
+  const clubSuffix = inClub ? 'Joined Club' : 'No Club Joined';
+  const body = `Channel: ${channelLabel} | Auth: ${provider} | Landing: ${landingPath} | Gate: ${unlockKey} | ${clubSuffix}`;
 
   return {
     title: title.slice(0, 120),
@@ -101,13 +136,14 @@ export function buildOwnerAlertSummary(user, profile = null) {
     channel: channelLabel,
     landingPath,
     unlockKey,
+    inClub: Boolean(inClub),
   };
 }
 
 export async function notifyOwnerOfIndependentSignup(
   supabase,
   user,
-  { profile = null, inClub = null, sendEmail = null, notifyFn = null } = {}
+  { profile = null, inClub = null, includeAllOrganicSignups = false, sendEmail = null, notifyFn = null } = {}
 ) {
   if (!supabase || !user?.id) return { alerted: false, reason: 'missing_args' };
   const meta = getUserMeta(user);
@@ -116,24 +152,36 @@ export async function notifyOwnerOfIndependentSignup(
   }
 
   let resolvedInClub = inClub;
-  if (resolvedInClub === null) {
+  let ownerInvited = false;
+  if (resolvedInClub === null || includeAllOrganicSignups) {
     try {
       const { data: memberships } = await supabase
         .from('club_members')
-        .select('club_id')
+        .select('club_id, invited_by')
         .eq('user_id', user.id)
-        .limit(1);
-      resolvedInClub = Array.isArray(memberships) && memberships.length > 0;
+        .limit(5);
+      if (Array.isArray(memberships)) {
+        if (resolvedInClub === null) {
+          resolvedInClub = memberships.length > 0;
+        }
+        ownerInvited = memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID);
+      } else if (resolvedInClub === null) {
+        resolvedInClub = false;
+      }
     } catch {
-      resolvedInClub = false;
+      if (resolvedInClub === null) resolvedInClub = false;
     }
   }
 
-  if (!isIndependentNonClubUser(user, { profile, inClub: resolvedInClub })) {
-    return { alerted: false, reason: 'not_independent_non_club' };
+  const eligible = includeAllOrganicSignups
+    ? isOwnerSignupAlertEligible(user, { profile, ownerInvited })
+    : isIndependentNonClubUser(user, { profile, inClub: resolvedInClub });
+
+  if (!eligible) {
+    return { alerted: false, reason: includeAllOrganicSignups ? 'not_eligible_signup' : 'not_independent_non_club' };
   }
 
-  const summary = buildOwnerAlertSummary(user, profile);
+  const summary = buildOwnerAlertSummary(user, profile, { inClub: Boolean(resolvedInClub) });
   const sentAt = new Date().toISOString();
 
   // Stamp idempotency marker first (best effort) so concurrent paths never double-alert
@@ -181,9 +229,13 @@ export async function notifyOwnerOfIndependentSignup(
   try {
     const ownerEmail = String(process.env.OWNER_SIGNUP_ALERT_EMAIL || 'support@smarter.poker').trim();
     const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+    const heading = summary.inClub ? 'New Smarter.Poker Signup' : 'New Independent Smarter.Poker User';
+    const intro = summary.inClub
+      ? 'A new player signed up and joined a club organically (not via your invite link):'
+      : 'A new user joined without your referral/club invite link and has not joined a club:';
     const html = [
-      `<h2 style="margin:0 0 12px;">New Independent Smarter.Poker User</h2>`,
-      `<p style="margin:0 0 8px;">A new user joined without your referral/club invite link and has not joined a club:</p>`,
+      `<h2 style="margin:0 0 12px;">${heading}</h2>`,
+      `<p style="margin:0 0 8px;">${intro}</p>`,
       `<ul>`,
       `<li><strong>Username:</strong> ${summary.username}</li>`,
       `<li><strong>Channel:</strong> ${summary.channel}</li>`,
