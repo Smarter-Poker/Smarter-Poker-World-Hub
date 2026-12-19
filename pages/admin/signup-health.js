@@ -445,6 +445,7 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
         : {};
     const landingPages = Array.isArray(attribution?.landingPages) ? attribution.landingPages : [];
     const unlockKeys = Array.isArray(attribution?.unlockKeys) ? attribution.unlockKeys : [];
+    const sources = Array.isArray(attribution?.sources) ? attribution.sources : [];
     const isAvailable = Boolean(attribution && attribution.available !== false && channels);
 
     const channelCards = [
@@ -743,6 +744,34 @@ function AttributionScorecard({ attribution, seoFunnel, googleOneTapConfigured }
                                             {unlockKeys.map((row) => (
                                                 <tr key={row.key}>
                                                     <td style={S.td}><code>{row.key}</code></td>
+                                                    <td style={S.td}>{row.count}</td>
+                                                    <td style={S.td}>{pctOf(row.count, totalSignups)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        <div>
+                            <h3 style={S.attrSubhead}>Where Signups Came From</h3>
+                            {sources.length === 0 ? (
+                                <p style={{ ...S.p, color: '#aabcc4' }}>No Signup Sources Recorded Yet.</p>
+                            ) : (
+                                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Where Signups Came From">
+                                    <table style={S.table}>
+                                        <thead>
+                                            <tr>
+                                                <th style={S.th}>Site Or Button</th>
+                                                <th style={S.th}>Signups</th>
+                                                <th style={S.th}>Share</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {sources.map((row) => (
+                                                <tr key={row.source}>
+                                                    <td style={S.td}><code>{row.source}</code></td>
                                                     <td style={S.td}>{row.count}</td>
                                                     <td style={S.td}>{pctOf(row.count, totalSignups)}</td>
                                                 </tr>
