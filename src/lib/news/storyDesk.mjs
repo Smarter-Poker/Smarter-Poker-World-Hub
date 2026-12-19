@@ -5,10 +5,36 @@
  * by the server, the feed, the article page and the alert sender.
  */
 
-// Markers the workers put on `tags` beside the names a story is about.
-// Workers: src/lib/newsSummaries.ts.
+// Markers the workers put on `tags` beside the names a story is about, plus
+// legacy topic/source slugs written before entity tags existed.
+// Workers: src/lib/newsSummaries.ts, src/lib/newsRecap.ts, src/routes/poker-news.ts.
 const TIMED_TAG = 'timed';
-const MARKERS = new Set([TIMED_TAG, 'no-summary']);
+const NON_ENTITY_TAGS = new Set([
+    TIMED_TAG,
+    'no-summary',
+    'recap-skipped',
+    'news',
+    'results',
+    'tournament',
+    'players',
+    'online',
+    'strategy',
+    'legal',
+    'industry',
+    'pokernews',
+    'cardplayer',
+    'card player',
+    'poker.org',
+    'pokerorg',
+    'pokerfuse',
+    'mspt',
+    'wsop',
+    'upswing poker news',
+    'upswing poker',
+    'pokerstars blog',
+    'pokerstars',
+    'smarter.poker',
+]);
 
 /**
  * Minutes, or null. `read_time` alone proves nothing: the column's default is
@@ -38,8 +64,20 @@ export const isStoryTopic = (value) => STORY_TOPICS.some(([key]) => key === valu
 export const topicLabel = (value) => STORY_TOPICS.find(([key]) => key === value && key !== 'all')?.[1] || 'News';
 
 /** People, series and places the story is about. */
-export const storyNames = (article) =>
-    (Array.isArray(article?.tags) ? article.tags : []).filter((t) => typeof t === 'string' && t.trim().length >= 3 && !MARKERS.has(t));
+export function storyNames(article) {
+    const sourceKey = String(article?.source_name || '').trim().toLowerCase();
+    const seen = new Set();
+    const out = [];
+    for (const raw of Array.isArray(article?.tags) ? article.tags : []) {
+        if (typeof raw !== 'string') continue;
+        const trimmed = raw.trim();
+        const key = trimmed.toLowerCase();
+        if (trimmed.length < 3 || NON_ENTITY_TAGS.has(key) || (sourceKey && key === sourceKey) || seen.has(key)) continue;
+        seen.add(key);
+        out.push(trimmed);
+    }
+    return out;
+}
 
 // Codes from data/tour-source-registry.json; each has a page at /hub/tours/<code>.
 const TOURS = [

@@ -95,11 +95,13 @@ test('reports of one event fold together and different events do not', () => {
 });
 
 test('following matches whole names, and a follow list cannot change the query', () => {
-  const foxen = { title: 'Foxen wins again', source_name: 'CardPlayer', tags: ['Alex Foxen', 'timed'] };
+  const foxen = { title: 'Foxen wins again', source_name: 'CardPlayer', tags: ['Alex Foxen', 'timed', 'recap-skipped', 'tournament', 'news', 'pokernews', 'cardplayer'] };
   assert.ok(matchesFollows(foxen, ['alex foxen']));
   assert.ok(matchesFollows(foxen, ['Card Player']));
   assert.ok(!matchesFollows(foxen, ['Fox']));
   assert.ok(!matchesFollows(foxen, ['timed']));
+  assert.ok(!matchesFollows(foxen, ['recap-skipped']));
+  assert.ok(!matchesFollows(foxen, ['tournament']));
   assert.ok(!matchesFollows(foxen, []));
   assert.deepEqual(storyNames(foxen), ['Alex Foxen']);
   assert.deepEqual(cleanFollows(['WSOP', 'wsop', '', 'x']), ['WSOP']);
@@ -198,16 +200,20 @@ test('a publisher picture is credited and can be taken down for good', async () 
 
   const calls = [];
   const chain = (table) => {
-    const q = { select: () => q, eq: () => q, in: (c, v) => { calls.push([table, 'in', c, v]); return q; }, update: (v) => { calls.push([table, 'update', v]); return q; },
+    let lastInCol = '';
+    const q = { select: () => q, eq: () => q, in: (c, v) => { lastInCol = c; calls.push([table, 'in', c, v]); return q; }, update: (v) => { calls.push([table, 'update', v]); return q; },
       maybeSingle: async () => ({ data: { id: '1', title: 'T', image_url: stored } }),
-      then: (ok) => ok({ data: table === 'poker_news' ? [{ id: '1', source_url: 'https://p/1' }, { id: '2', source_url: 'https://p/2' }] : [{ id: 'f' }] }) };
+      then: (ok) => ok({ data: table === 'poker_news'
+        ? [{ id: '1', source_url: 'https://p/1', social_post_id: 'sys-post' }, { id: '2', source_url: 'https://p/2', social_post_id: null }]
+        : lastInCol === 'id' ? [{ id: 'sys-post' }] : [{ id: 'f' }] }) };
     return q;
   };
   const supabase = { from: chain, storage: { from: () => ({
     getPublicUrl: (p) => ({ data: { publicUrl: `https://k.supabase.co/storage/v1/object/public/images/${p}` } }),
     upload: async (p, b, o) => { calls.push(['upload', p, o]); return {}; } }) } };
   const result = await removeNewsPicture({ supabase, storyId: '1', reason: 'asked', adminId: 'me', artwork: { buffer: Buffer.from('x'), contentType: 'image/webp' } });
-  assert.deepEqual(result, { status: 200, title: 'T', stories: 2, feedPosts: 1 });
+  assert.deepEqual(result, { status: 200, title: 'T', stories: 2, feedPosts: 2 });
+  assert.ok(calls.some((c) => c[0] === 'social_posts' && c[1] === 'in' && c[2] === 'id' && c[3].includes('sys-post')), 'updates SYSTEM_UUID posts linked by social_post_id');
   const upload = calls.find((c) => c[0] === 'upload');
   assert.equal(upload[1], `news-mirror/pnimg.net/${'a'.repeat(32)}`, 'written over the copy, which is what stops it being copied again');
   assert.equal(upload[2].upsert, true);
