@@ -1466,6 +1466,20 @@ export default function DiamondStorePage({
               payment_status: receipt.paymentStatus,
               verification_attempts: attempt + 1,
             });
+            if (receipt.sessionId) {
+              const amountUsd = Number.isFinite(Number(receipt.amountTotal))
+                ? Number(receipt.amountTotal) / 100
+                : undefined;
+              void import('../../src/lib/meta/completeRegistration')
+                .then((m) => m.reportMetaPurchasePixel({
+                  eventName: receipt.type === 'subscription' ? 'StartTrial' : 'Purchase',
+                  sessionId: receipt.sessionId,
+                  value: amountUsd,
+                  currency: receipt.currency || 'USD',
+                  customData: { content_type: receipt.type || 'store' },
+                }))
+                .catch(() => {});
+            }
             /* A verified Card VIP payment tells every open tab at once, as the
                diamond VIP purchase always has, so a Sign Up For VIP row in
                another tab (Club Arena included) hides now, not at its next

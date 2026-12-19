@@ -78,6 +78,8 @@ export default function DataDeletionPage() {
       <SEOHead
         title="Data Deletion Instructions"
         description="Delete Your Smarter.Poker Account And Facebook Login Data, Or Check The Live Status Of A Meta Data Deletion Confirmation Code."
+        ogDescription="Delete Your Smarter.Poker Account And Facebook Login Data, Or Check Your Meta Deletion Confirmation Code Status."
+        ogImageAlt="Smarter.Poker User Data Deletion Instructions"
         canonical="/data-deletion"
         jsonLd={DATA_DELETION_SCHEMA}
       />

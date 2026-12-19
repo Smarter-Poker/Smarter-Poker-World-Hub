@@ -173,9 +173,28 @@ export function capture(event, properties = {}) {
 
 /**
  * Identify the current user. Call this on login + after signup.
+ * Optional third argument (`setOnceProperties`) stamps permanent first-touch
+ * acquisition properties via PostHog `$set_once` (e.g. `iab_source`, `auth_method`,
+ * `utm_campaign`, `has_fbclid`).
  */
-export function identify(userId, properties = {}) {
+export function identify(userId, properties = {}, setOnceProperties) {
+    if (setOnceProperties && typeof setOnceProperties === 'object' && Object.keys(setOnceProperties).length > 0) {
+        proxy('identify', [userId, properties, setOnceProperties]);
+        return;
+    }
     proxy('identify', [userId, properties]);
+}
+
+/**
+ * Update person properties (and optional `$set_once` properties) on the
+ * currently identified PostHog user.
+ */
+export function setPersonProperties(properties = {}, setOnceProperties) {
+    if (setOnceProperties && typeof setOnceProperties === 'object' && Object.keys(setOnceProperties).length > 0) {
+        proxy('setPersonProperties', [properties, setOnceProperties]);
+        return;
+    }
+    proxy('setPersonProperties', [properties]);
 }
 
 /**
@@ -227,6 +246,8 @@ export const FunnelEvents = Object.freeze({
     PHONE_VERIFY_CODE_SENT: 'phone_verify_code_sent',
     PHONE_VERIFIED: 'phone_verified',
     PHONE_VERIFY_SKIPPED: 'phone_verify_skipped',
+    // Meta / OAuth funnel diagnostics (Phase 2 hardening, 2026-12-19)
+    OAUTH_ERROR: 'oauth_error',
 });
 
-export default { capture, identify, reset, register, FunnelEvents };
+export default { capture, identify, setPersonProperties, reset, register, FunnelEvents };

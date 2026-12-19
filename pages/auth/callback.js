@@ -80,6 +80,7 @@ export default function AuthCallback() {
     const router = useRouter();
     const [status, setStatus] = useState('Verifying…');
     const [error, setError] = useState('');
+    const [oauthErrorRecovery, setOauthErrorRecovery] = useState(null);
     const [needsEmailProvider, setNeedsEmailProvider] = useState('');
     const [recoveryEmail, setRecoveryEmail] = useState('');
     const [recoveryBusy, setRecoveryBusy] = useState(false);
@@ -207,7 +208,13 @@ export default function AuthCallback() {
                         hDesc ||
                         providerError;
                     const desc = typeof rawDesc === 'string' ? rawDesc.replace(/\+/g, ' ') : '';
-                    console.warn('[auth-callback] provider error:', providerError, desc);
+                    const normalizedCode = String(providerError || 'provider').trim().toLowerCase().slice(0, 64);
+                    const errorReason = String(
+                        (Array.isArray(router.query.error_reason) ? router.query.error_reason[0] : router.query.error_reason)
+                        || hashParams.get('error_reason')
+                        || ''
+                    ).trim().toLowerCase();
+                    console.warn('[auth-callback] provider error:', normalizedCode, desc);
                     // User-cancelled OAuth (`access_denied`) and expired email links
                     // (`otp_expired`) show inline guidance without polluting client_crash_log;
                     // genuine provider/exchange failures (`server_error`, `unexpected_failure`)
@@ -225,6 +232,37 @@ export default function AuthCallback() {
                             code: String(providerError),
                             error_code: providerErrorCode || undefined,
                         });
+                    }
+                    void Promise.all([
+                        import('../../src/lib/analytics'),
+                        import('../../src/lib/meta/completeRegistration'),
+                    ]).then(([analyticsMod, metaMod]) => {
+                        analyticsMod?.capture?.(analyticsMod?.FunnelEvents?.OAUTH_ERROR || 'oauth_error', {
+                            error_code: normalizedCode,
+                            error_reason: errorReason || undefined,
+                            iab_source: metaMod?.resolveIabSource?.() || 'web',
+                        });
+                    }).catch(() => {});
+
+                    const wasCanceled = normalizedCode === 'access_denied' || errorReason === 'user_denied';
+                    const friendlyHeadline = wasCanceled
+                        ? 'Sign-In Was Canceled'
+                        : 'Sign-In Could Not Be Completed';
+                    const friendlyDetail = wasCanceled
+                        ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
+                        : 'Please Try Again Or Continue With Email Below.';
+                    let retryOrigin = '/auth/login';
+                    try {
+                        const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
+                        if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                    } catch (_e) { /* private mode */ }
+                    setOauthErrorRecovery({
+                        headline: friendlyHeadline,
+                        detail: friendlyDetail,
+                        retryHref: retryOrigin,
+                    });
+                    if (wasCanceled) {
+                        return goLogin('Sign-in was canceled. Please try again.', 'canceled');
                     }
                     return goLogin(desc || 'Sign-in failed. Please try again.', 'provider');
                 }
@@ -456,6 +494,8 @@ export default function AuthCallback() {
                             firstName: oauthMeta.given_name || oauthMeta.first_name || undefined,
                             lastName: oauthMeta.family_name || oauthMeta.last_name || undefined,
                             fullName: oauthFullName,
+                            authMethod: oauthProvider,
+                            accessToken: session?.access_token,
                         }).catch(() => null);
                         const existingMeta = {
                             ...(user.user_metadata || {}),
@@ -630,6 +670,15 @@ export default function AuthCallback() {
                     nextPath = rawRedirect;
                 } else {
                     nextPath = pickSafe(rawReturnTo) || pickSafe(rawCallbackUrl);
+                }
+                if (!nextPath && typeof document !== 'undefined') {
+                    try {
+                        const cookieMod = await import('../../src/lib/meta/attributionCookie.mjs');
+                        const cookieNext = cookieMod?.readAndClearOAuthNextCookie?.();
+                        if (cookieNext && isSafeRelativePath(cookieNext)) {
+                            nextPath = cookieNext;
+                        }
+                    } catch (_cookieErr) { /* best-effort cookie fallback */ }
                 }
 
                 const inviteDest = inviteJoinPath;
@@ -820,7 +869,61 @@ export default function AuthCallback() {
                 {error || status}
             </h1>
 
-            {needsEmailProvider ? (
+            {oauthErrorRecovery && !needsEmailProvider ? (
+                <div
+                    data-testid="oauth-error-recovery"
+                    style={{
+                        width: '100%',
+                        maxWidth: 420,
+                        marginTop: 12,
+                        padding: '20px',
+                        borderRadius: '12px',
+                        background: 'rgba(13, 31, 53, 0.92)',
+                        border: '1px solid rgba(255, 77, 77, 0.4)',
+                        textAlign: 'left',
+                    }}
+                >
+                    <p style={{ fontSize: 15, fontWeight: 700, color: '#ffffff', margin: '0 0 8px' }}>
+                        {oauthErrorRecovery.headline}
+                    </p>
+                    <p style={{ fontSize: 14, lineHeight: 1.5, color: '#d8e6f5', margin: '0 0 14px' }}>
+                        {oauthErrorRecovery.detail}
+                    </p>
+                    <div style={{ display: 'grid', gap: 10 }}>
+                        <a
+                            href={oauthErrorRecovery.retryHref}
+                            style={{
+                                display: 'block',
+                                textAlign: 'center',
+                                padding: '12px 14px',
+                                borderRadius: 8,
+                                background: '#00D4FF',
+                                color: '#071222',
+                                fontWeight: 700,
+                                fontSize: 15,
+                                textDecoration: 'none',
+                            }}
+                        >
+                            Try Again
+                        </a>
+                        <a
+                            href="/auth/signup"
+                            style={{
+                                display: 'block',
+                                textAlign: 'center',
+                                padding: '10px 14px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(255,255,255,0.25)',
+                                color: '#cfe2f7',
+                                fontSize: 14,
+                                textDecoration: 'none',
+                            }}
+                        >
+                            Continue With Email
+                        </a>
+                    </div>
+                </div>
+            ) : needsEmailProvider ? (
                 <div
                     data-testid="oauth-no-email-recovery"
                     style={{

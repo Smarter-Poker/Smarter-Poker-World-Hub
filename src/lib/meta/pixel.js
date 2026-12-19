@@ -154,16 +154,28 @@ export function trackMetaLead(source, eventId) {
   return trackMeta('Lead', params, newMetaEventId());
 }
 
+const STANDARD_PIXEL_EVENTS = new Set([
+  'CompleteRegistration',
+  'StartTrial',
+  'Purchase',
+  'Lead',
+  'ViewContent',
+  'PageView',
+]);
+
 /**
- * High-intent post-signup activation milestone (`trackCustom`) deduplicated by
- * eventID so browser pixel + server CAPI stay 1:1.
+ * High-intent post-signup activation milestone (`trackCustom` for custom events,
+ * `track` for Meta Standard Events like `StartTrial` and `Purchase`), deduplicated
+ * by eventID so browser pixel + server CAPI stay 1:1.
  */
 export function trackMetaActivation(eventName, params, eventId) {
   if (!metaPixelId() || typeof window === 'undefined' || !eventName) return false;
   if (metaPrivacyBlocked()) return false;
   bootMetaPixel();
   if (typeof window.fbq !== 'function') return false;
+  const cleanName = String(eventName).slice(0, 40);
   const id = eventId || newMetaEventId();
-  window.fbq('trackCustom', String(eventName).slice(0, 40), params || {}, { eventID: id });
+  const method = STANDARD_PIXEL_EVENTS.has(cleanName) ? 'track' : 'trackCustom';
+  window.fbq(method, cleanName, params || {}, { eventID: id });
   return true;
 }

@@ -1299,6 +1299,14 @@ export default function FeltLabPracticeTable({
       setScoredEndStacks({ hero: endHero, villain: endVillain });
       if (!getAccessToken()) {
         recordGuestFeltLabHand({ correct: Boolean(handWasCorrect) });
+      } else {
+        void import('../../../../lib/meta/activation')
+          .then((m) => m.reportMetaActivation({
+            eventName: 'FirstHandPlayed',
+            userId: 'felt_lab',
+            customData: { source: 'poker_academy_felt_lab' },
+          }))
+          .catch(() => {});
       }
       if (isOrbitMode) {
         const currentOrbitIdx = hand.orbitIndex || handIdx + 1;
