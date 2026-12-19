@@ -2029,6 +2029,12 @@
       "sha256": "ea02d79e1c16a09e35da34e9b32e43f72d2ea8d5c78fc6706ca88190d4ed8842",
       "installedVersion": "20261219002112",
       "installedName": "trivia_health_sees_horses_not_answering"
+    },
+    {
+      "path": "supabase/migrations/20261219002418_trivia_noon_invite_names_the_1_pm_event.sql",
+      "sha256": "56671d6cb5872c3abc390421c7e2d7869c4ea7d2ee6cf30b37aff42ea4c61e49",
+      "installedVersion": "20261219002418",
+      "installedName": "trivia_noon_invite_names_the_1_pm_event"
     }
   ]
 }
