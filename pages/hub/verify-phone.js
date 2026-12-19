@@ -158,6 +158,9 @@ export function describePendingDestination(nextPath) {
     if (pathname === '/hub/training' || pathname.startsWith('/hub/training/')) {
         return 'Your 107 GTO Training Games';
     }
+    if (pathname.startsWith('/hub/club-arena/invite/')) {
+        return 'Your Kings Club Invite';
+    }
     if (pathname === '/hub/club-arena' || pathname.startsWith('/hub/club-arena/')) {
         return 'Your Club Arena Table';
     }
@@ -545,6 +548,7 @@ export default function VerifyPhonePage() {
                         eventName: 'PhoneVerified',
                         userId: user?.id,
                         email: user?.email,
+                        phone: digits,
                         customData: { welcome: isWelcome },
                     }))
                     .catch(() => {});
@@ -622,8 +626,14 @@ export default function VerifyPhonePage() {
 
     const goHub = useCallback(() => {
         try { sessionStorage.setItem('just_authenticated', 'true'); } catch (_e) { /* ignore */ }
-        // Picked the $1 VIP signup: the phone is verified, now the checkout.
-        if (choice === 'vip') window.location.assign(VIP_MONTHLY_PURCHASE_PATH);
+        // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
+        if (choice === 'vip') {
+            const vipUrl = nextPath
+                ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}`
+                : VIP_MONTHLY_PURCHASE_PATH;
+            window.location.assign(vipUrl);
+        }
+        else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
         else if (promoChips > 0) window.location.replace('/hub/club-arena/?welcome=chips');
         else if (nextPath) window.location.replace(nextPath);
         else router.replace('/hub');

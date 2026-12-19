@@ -78,10 +78,12 @@ export function extractLeadgenEvents(payload) {
 }
 
 export function parseLeadFieldData(fieldData) {
-  if (!Array.isArray(fieldData)) return { email: '', firstName: '' };
+  if (!Array.isArray(fieldData)) return { email: '', firstName: '', lastName: '', phone: '' };
   let email = '';
   let firstName = '';
+  let lastName = '';
   let fullName = '';
+  let phone = '';
   for (const field of fieldData) {
     if (!field || typeof field.name !== 'string') continue;
     const key = field.name.trim().toLowerCase();
@@ -89,12 +91,23 @@ export function parseLeadFieldData(fieldData) {
     if (!rawVal) continue;
     if (key === 'email' || key === 'work_email') email = rawVal;
     else if (key === 'first_name') firstName = rawVal.slice(0, 64);
+    else if (key === 'last_name') lastName = rawVal.slice(0, 64);
     else if (key === 'full_name') fullName = rawVal.slice(0, 120);
+    else if (key === 'phone_number' || key === 'phone' || key === 'mobile_phone' || key === 'work_phone_number') {
+      phone = rawVal.slice(0, 32);
+    }
   }
-  if (!firstName && fullName) {
-    firstName = fullName.split(/\s+/).filter(Boolean)[0] || '';
+  if (fullName) {
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    if (!firstName && parts.length > 0) firstName = parts[0];
+    if (!lastName && parts.length > 1) lastName = parts.slice(1).join(' ');
   }
-  return { email, firstName: firstName.slice(0, 64) };
+  return {
+    email,
+    firstName: firstName.slice(0, 64),
+    lastName: lastName.slice(0, 64),
+    phone: phone.slice(0, 32),
+  };
 }
 
 export async function fetchLeadDetailsFromGraph(leadgenId, accessToken, fetchImpl = globalThis.fetch) {
@@ -109,7 +122,39 @@ export async function fetchLeadDetailsFromGraph(leadgenId, accessToken, fetchImp
   }
 }
 
-export function buildLeadRecoverySignupUrl({ leadgenId, email, firstName, campaign = 'facebook_lead_ad' }) {
+const INVITE_CODE_RE = /^[A-Z0-9]{4,16}$/;
+
+function cleanLeadName(value) {
+  return typeof value === 'string'
+    ? value.replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60)
+    : '';
+}
+
+function cleanLeadPhone(value) {
+  if (typeof value !== 'string') return '';
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 10) return digits;
+  if (digits.length === 11 && digits.startsWith('1')) return digits.slice(1);
+  return digits.length >= 7 && digits.length <= 15 ? digits : '';
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildLeadRecoverySignupUrl({
+  leadgenId,
+  email,
+  firstName,
+  lastName,
+  phone,
+  inviteCode = '',
+  campaign = 'facebook_lead_ad',
+}) {
   const params = new URLSearchParams();
   params.set('utm_source', 'facebook');
   params.set('utm_medium', 'lead_ad');
@@ -120,38 +165,93 @@ export function buildLeadRecoverySignupUrl({ leadgenId, email, firstName, campai
   if (typeof email === 'string' && email.trim()) {
     params.set('email', email.trim());
   }
-  // Route A prefill (src/lib/signupPrefill.mjs): the lead's first name fills First Name.
-  const cleanFirst = typeof firstName === 'string' ? firstName.replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60) : '';
+  // Route A prefill (src/lib/signupPrefill.mjs): prefill name/phone so the lead finishes in one tap.
+  const cleanFirst = cleanLeadName(firstName);
+  const cleanLast = cleanLeadName(lastName);
+  const cleanPh = cleanLeadPhone(phone);
   if (cleanFirst) params.set('fn', cleanFirst);
+  if (cleanLast) params.set('ln', cleanLast);
+  if (cleanPh) params.set('phone', cleanPh);
+  const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
+  if (normalizedCode && INVITE_CODE_RE.test(normalizedCode)) {
+    return `https://smarter.poker/i/${encodeURIComponent(normalizedCode)}?${params.toString()}`;
+  }
   return `https://smarter.poker/auth/signup?${params.toString()}`;
 }
 
-export function buildLeadRecoveryEmail({ firstName, email, leadgenId }) {
+export function buildLeadRecoveryEmail({
+  firstName,
+  lastName = '',
+  email,
+  phone = '',
+  leadgenId,
+  inviteCode = '',
+  clubName = '',
+  hostName = '',
+}) {
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
-  const signupUrl = buildLeadRecoverySignupUrl({ leadgenId, email, firstName: greetingName });
-  const subject = greetingName
-    ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
-    : 'Finish Setting Up Your Free Smarter.Poker Account';
-  const text = [
-    greetingName ? `Hi ${greetingName},` : 'Hi there,',
-    '',
-    'Thanks for signing up on Facebook for Smarter.Poker.',
-    'Finish creating your free account in one tap to unlock GTO training drills, private poker clubs, live venue discovery, and bankroll tools:',
-    '',
-    signupUrl,
-    '',
-    'Free to play, no real-money gambling.',
-    'Smarter.Poker',
-  ].join('\n');
+  const cleanClub = typeof clubName === 'string' ? clubName.replace(/[<>&"']/g, '').trim() : '';
+  const cleanHost = typeof hostName === 'string' ? hostName.replace(/[<>&"']/g, '').trim() : '';
+  const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
+  const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
+  const signupUrl = buildLeadRecoverySignupUrl({
+    leadgenId,
+    email,
+    firstName: greetingName,
+    lastName,
+    phone,
+    inviteCode: isClubInvite ? normalizedCode : '',
+  });
+  const clubLabel = cleanClub || 'Kings Club';
+  const hostLabel = cleanHost || 'Dan (KingFish)';
+
+  const subject = isClubInvite
+    ? (greetingName
+      ? `${greetingName}, Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`
+      : `Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`)
+    : (greetingName
+      ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
+      : 'Finish Setting Up Your Free Smarter.Poker Account');
+
+  const text = isClubInvite
+    ? [
+      greetingName ? `Hi ${greetingName},` : 'Hi there,',
+      '',
+      `Your host ${hostLabel} saved your invite to ${clubLabel} on Smarter.Poker.`,
+      'Finish creating your free account in one tap so we can send your tournament ticket right to your new username:',
+      '',
+      signupUrl,
+      '',
+      'Free to play social poker, no real-money gambling.',
+      'Smarter.Poker',
+    ].join('\n')
+    : [
+      greetingName ? `Hi ${greetingName},` : 'Hi there,',
+      '',
+      'Thanks for signing up on Facebook for Smarter.Poker.',
+      'Finish creating your free account in one tap to unlock GTO training drills, private poker clubs, live venue discovery, and bankroll tools:',
+      '',
+      signupUrl,
+      '',
+      'Free to play, no real-money gambling.',
+      'Smarter.Poker',
+    ].join('\n');
+
+  const headline = isClubInvite
+    ? `Join ${escapeHtml(clubLabel)} On Smarter.Poker`
+    : 'Welcome To Smarter.Poker';
+  const bodyCopy = isClubInvite
+    ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} saved your spot in ${escapeHtml(clubLabel)} on Smarter.Poker. Finish your free account in one tap so we can send your tournament ticket right to your new username.`
+    : `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}Thanks for requesting your free Smarter.Poker account on Facebook. Finish in one tap to start GTO training drills, private poker clubs, live poker room discovery, and bankroll tracking.`;
+
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;background:#0a1628;color:#ffffff;padding:32px 24px;border-radius:12px;max-width:560px;margin:0 auto;">
-      <h1 style="font-size:22px;margin:0 0 12px;color:#00D4FF;">Welcome To Smarter.Poker</h1>
+      <h1 style="font-size:22px;margin:0 0 12px;color:#00D4FF;">${headline}</h1>
       <p style="font-size:15px;line-height:1.6;color:#d8e6f5;margin:0 0 18px;">
-        ${greetingName ? `Hi ${greetingName}, ` : ''}Thanks for requesting your free Smarter.Poker account on Facebook.
-        Finish in one tap to start GTO training drills, private poker clubs, live poker room discovery, and bankroll tracking.
+        ${bodyCopy}
       </p>
       <p style="margin:24px 0;">
-        <a href="${signupUrl}" style="display:inline-block;background:#00D4FF;color:#071222;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:8px;font-size:15px;">
+        <a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#00D4FF;color:#071222;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:8px;font-size:15px;">
           Create My Free Account
         </a>
       </p>
@@ -167,5 +267,89 @@ export function buildLeadRecoveryEmail({ firstName, email, leadgenId }) {
     signupUrl,
     emailSha256: hashEmailForCrm(email),
     idempotencyKey: `meta-lead-welcome-${leadgenId}`,
+  };
+}
+
+export function buildLeadFollowupEmail({
+  day = 1,
+  firstName = '',
+  lastName = '',
+  email = '',
+  phone = '',
+  leadgenId = '',
+  inviteCode = '',
+  clubName = '',
+  hostName = '',
+}) {
+  const safeDay = day === 3 ? 3 : 1;
+  const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
+  const cleanClub = typeof clubName === 'string' ? clubName.replace(/[<>&"']/g, '').trim() : '';
+  const cleanHost = typeof hostName === 'string' ? hostName.replace(/[<>&"']/g, '').trim() : '';
+  const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
+  const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
+  const clubLabel = cleanClub || 'Kings Club';
+  const hostLabel = cleanHost || 'Dan (KingFish)';
+  const signupUrl = buildLeadRecoverySignupUrl({
+    leadgenId,
+    email,
+    firstName: greetingName,
+    lastName,
+    phone,
+    inviteCode: isClubInvite ? normalizedCode : '',
+    campaign: isClubInvite ? `kings_club_followup_d${safeDay}` : `facebook_lead_followup_d${safeDay}`,
+  });
+
+  const subject = safeDay === 1
+    ? (isClubInvite
+      ? `${greetingName ? `${greetingName}, ` : ''}Your ${clubLabel} Seat Is Still Waiting`
+      : `${greetingName ? `${greetingName}, ` : ''}Finish Your Free Smarter.Poker Account In 15 Seconds`)
+    : (isClubInvite
+      ? `Last Call For Your ${clubLabel} Tournament Ticket On Smarter.Poker`
+      : `Still Want Your Free Smarter.Poker Account?`);
+
+  const intro = safeDay === 1
+    ? (isClubInvite
+      ? `Quick follow-up from ${hostLabel}: your invite to ${clubLabel} on Smarter.Poker is still active. Tap below with Google or Facebook and your account is ready in 15 seconds.`
+      : 'Quick reminder: your free Smarter.Poker account setup takes 15 seconds with Google or Facebook. Tap below to pick up where you left off.')
+    : (isClubInvite
+      ? `Final reminder from ${hostLabel}: we still have your ${clubLabel} tournament ticket reserved on Smarter.Poker. Finish your free account below so we can send your ticket before the next event.`
+      : 'Final reminder: your free Smarter.Poker account link is still open whenever you want to jump into GTO training and private clubs.');
+
+  const text = [
+    greetingName ? `Hi ${greetingName},` : 'Hi there,',
+    '',
+    intro,
+    '',
+    signupUrl,
+    '',
+    'Free to play social poker, no real-money gambling.',
+    'Smarter.Poker',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;background:#0a1628;color:#ffffff;padding:32px 24px;border-radius:12px;max-width:560px;margin:0 auto;">
+      <h1 style="font-size:21px;margin:0 0 12px;color:#00D4FF;">${escapeHtml(subject)}</h1>
+      <p style="font-size:15px;line-height:1.6;color:#d8e6f5;margin:0 0 18px;">
+        ${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}${escapeHtml(intro)}
+      </p>
+      <p style="margin:24px 0;">
+        <a href="${escapeHtml(signupUrl)}" style="display:inline-block;background:#00D4FF;color:#071222;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:8px;font-size:15px;">
+          Create My Free Account
+        </a>
+      </p>
+      <p style="font-size:12px;color:#8aa2bf;margin:20px 0 0;">
+        Free to play, no real-money gambling. Already signed up? You can safely ignore this reminder.
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    day: safeDay,
+    subject,
+    text,
+    html,
+    signupUrl,
+    emailSha256: hashEmailForCrm(email),
+    idempotencyKey: `meta-lead-followup-d${safeDay}-${leadgenId}`,
   };
 }

@@ -17,7 +17,7 @@ const AntiGravityContext = createContext(null);
 /**
  * Provider component - wraps entire app
  */
-export function AntiGravityProvider({ children }) {
+export function AntiGravityProvider({ children, skipHealthCheck = false }) {
     const [bootState, setBootState] = useState(() => {
         // Synchronous init - env check + Supabase singleton (instant, no network)
         const syncState = initAntiGravitySync();
@@ -26,6 +26,9 @@ export function AntiGravityProvider({ children }) {
     const [loading, setLoading] = useState(false); // No gate - render immediately
 
     useEffect(() => {
+        // Skip the 1500ms background /auth/v1/health probe on /auth/* routes so
+        // cold-lead mobile signup/login pages avoid extra boot requests and root re-renders.
+        if (skipHealthCheck) return;
         // Background async health check - does NOT block rendering
         async function backgroundHealthCheck() {
             try {
@@ -36,7 +39,7 @@ export function AntiGravityProvider({ children }) {
             }
         }
         backgroundHealthCheck();
-    }, []);
+    }, [skipHealthCheck]);
 
     // FAIL-CLOSED: If boot failed, show offline screen
     if (bootState && bootState.errors && bootState.errors.length > 0) {

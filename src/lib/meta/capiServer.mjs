@@ -12,8 +12,13 @@ import {
   parseMetaAttrCookie,
   readCookieFromHeader,
 } from './attributionCookie.mjs';
-import { hashEmailForCrm } from './conversionsApi.mjs';
 import { splitFullName } from './nameParts.mjs';
+export {
+  cancelScheduledResendEmail,
+  claimMetaConversionReceipt,
+  lookupAndMatchLeadId,
+  markMetaConversionReceiptSent,
+} from './capiReceipts.mjs';
 
 let _adminClient = null;
 export function getMetaServiceSupabase() {
@@ -43,12 +48,19 @@ export function readMetaCookiesFromRequest(req) {
  * Verify the caller's Supabase Bearer JWT and return authoritative identity
  * fields. Never trusts spoofable userId or email from request body.
  */
-export async function resolveAuthenticatedCapiCaller(req, { authResolver = getServerUserWithFallback } = {}) {
+export async function resolveAuthenticatedCapiCaller(req, { authResolver = getServerUserWithFallback, supabase = null } = {}) {
   const authHeader = req?.headers?.authorization;
   if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ') || authHeader.length < 25) {
     return null;
   }
-  const user = await authResolver(req);
+  const sb = supabase || getMetaServiceSupabase();
+  const resolved = await authResolver(req, sb);
+  // getServerUserWithFallback returns `{ user, error, status? }`; unwrap cleanly
+  // while still accepting a bare `{ id, email }` user from custom test resolvers.
+  const user =
+    resolved && typeof resolved === 'object' && 'user' in resolved
+      ? resolved.user
+      : resolved;
   if (!user || !user.id) return null;
   const meta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
   const fullName = meta.full_name || meta.name || '';
@@ -60,92 +72,5 @@ export async function resolveAuthenticatedCapiCaller(req, { authResolver = getSe
     lastName: (typeof meta.last_name === 'string' && meta.last_name.trim()) || split.lastName || '',
   };
 }
-
-/**
- * Look up the most recent Meta Lead Ad `leadgen_id` matching this player's
- * normalized email SHA-256 (Meta Conversions API for CRM). When found, stamps
- * matched_user_id + matched_at on the intake row.
- */
-export async function lookupAndMatchLeadId(supabase, { email, userId }) {
-  if (!supabase || !email) return '';
-  const emailHash = hashEmailForCrm(email);
-  if (!emailHash) return '';
-  try {
-    const { data, error } = await supabase
-      .from('meta_lead_ads_intake')
-      .select('leadgen_id, matched_user_id')
-      .eq('email_sha256', emailHash)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error || !data?.leadgen_id) return '';
-    if (userId && !data.matched_user_id) {
-      await supabase
-        .from('meta_lead_ads_intake')
-        .update({ matched_user_id: userId, matched_at: new Date().toISOString() })
-        .eq('leadgen_id', data.leadgen_id)
-        .is('matched_user_id', null)
-        .select('leadgen_id');
-    }
-    return data.leadgen_id;
-  } catch {
-    return '';
-  }
-}
-
-/**
- * Atomically claim a `(user_id, event_name, dedupe_key)` conversion receipt
- * in `public.meta_conversion_receipts` so bots, retries, or multi-device
- * replays can never double-count conversions in Meta Dataset 1146750628163022.
- */
-export async function claimMetaConversionReceipt(
-  supabase,
-  { userId, eventName, dedupeKey = 'once', eventId, leadId = null }
-) {
-  if (!supabase || !userId || !eventName || !eventId) {
-    return { claimed: true, duplicate: false, skippedDb: true };
-  }
-  const cleanKey = String(dedupeKey || 'once').trim().slice(0, 120) || 'once';
-  try {
-    const { error } = await supabase
-      .from('meta_conversion_receipts')
-      .insert({
-        user_id: userId,
-        event_name: eventName,
-        dedupe_key: cleanKey,
-        event_id: String(eventId).slice(0, 80),
-        meta_sent: false,
-        lead_id: leadId || null,
-      });
-    if (error) {
-      const code = String(error.code || '');
-      const msg = String(error.message || '').toLowerCase();
-      if (code === '23505' || msg.includes('duplicate key') || msg.includes('unique constraint')) {
-        return { claimed: false, duplicate: true };
-      }
-      return { claimed: true, duplicate: false, dbError: error.message };
-    }
-    return { claimed: true, duplicate: false };
-  } catch {
-    return { claimed: true, duplicate: false, skippedDb: true };
-  }
-}
-
-export async function markMetaConversionReceiptSent(
-  supabase,
-  { userId, eventName, dedupeKey = 'once' }
-) {
-  if (!supabase || !userId || !eventName) return;
-  const cleanKey = String(dedupeKey || 'once').trim().slice(0, 120) || 'once';
-  try {
-    await supabase
-      .from('meta_conversion_receipts')
-      .update({ meta_sent: true })
-      .eq('user_id', userId)
-      .eq('event_name', eventName)
-      .eq('dedupe_key', cleanKey)
-      .select('event_id');
-  } catch {
-    /* non-fatal audit flag */
-  }
-}
+// Conversion receipts (`meta_conversion_receipts`) & Lead Ads matching (`meta_lead_ads_intake`)
+// are implemented in `./capiReceipts.mjs` and re-exported above.

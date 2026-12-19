@@ -69,25 +69,33 @@ export default async function handler(req, res) {
     leadId = await lookupAndMatchLeadId(supabase, { email: caller.email, userId: caller.userId });
   }
 
+  const resolvedEventId =
+    (typeof body.eventId === 'string' && body.eventId.trim()) || `${eventName}_${caller.userId}`;
   const claim = await claimMetaConversionReceipt(supabase, {
     userId: caller.userId,
     eventName,
     dedupeKey,
-    eventId: body.eventId || `${eventName}_${caller.userId}`,
+    eventId: resolvedEventId,
     leadId: leadId || null,
   });
   if (claim.duplicate) {
     return res.status(200).json({ ok: true, sent: false, duplicate: true });
   }
 
+  const effectiveEventId = claim.existingEventId || resolvedEventId;
   const result = await sendMetaActivationEvent({
     eventName,
-    eventId: body.eventId,
+    eventId: effectiveEventId,
     userId: caller.userId,
     email: caller.email,
     firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || undefined,
     lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || undefined,
+    phone: typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : undefined,
+    city: typeof body.city === 'string' && body.city.trim() ? body.city.trim() : undefined,
+    state: typeof body.state === 'string' && body.state.trim() ? body.state.trim() : undefined,
+    country: typeof body.country === 'string' && body.country.trim() ? body.country.trim() : undefined,
     fbclid,
+    fbclidTs: attr?.ts || undefined,
     leadId: leadId || undefined,
     eventSourceUrl: body.eventSourceUrl,
     customData: body.customData,

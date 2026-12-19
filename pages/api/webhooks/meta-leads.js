@@ -17,6 +17,7 @@ import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import {
+  buildLeadFollowupEmail,
   buildLeadRecoveryEmail,
   extractLeadgenEvents,
   fetchLeadDetailsFromGraph,
@@ -91,9 +92,13 @@ export default async function handler(req, res) {
 
   const events = extractLeadgenEvents(payload);
   const supabase = getMetaServiceSupabase();
-  const graphToken = (process.env.META_LEADS_ACCESS_TOKEN || '').trim();
+  const graphToken = (process.env.META_LEADS_ACCESS_TOKEN || process.env.META_LEADS_PAGE_ACCESS_TOKEN || '').trim();
+  const defaultInviteCode = (process.env.META_LEADS_DEFAULT_INVITE_CODE || '').trim().toUpperCase();
+  const defaultClubName = (process.env.META_LEADS_DEFAULT_CLUB_NAME || '').trim();
+  const defaultHostName = (process.env.META_LEADS_DEFAULT_HOST_NAME || '').trim();
   let processed = 0;
   let emailed = 0;
+  let scheduledFollowups = 0;
 
   for (const evt of events) {
     let fieldData = evt.fieldData;
@@ -103,20 +108,26 @@ export default async function handler(req, res) {
         fieldData = details.field_data;
       }
     }
-    const { email, firstName } = parseLeadFieldData(fieldData);
+    const { email, firstName, lastName, phone } = parseLeadFieldData(fieldData);
     const emailSha256 = hashEmailForCrm(email);
     if (!emailSha256) continue;
 
     let alreadyEmailed = false;
+    let existingFollowup24h = null;
+    let existingFollowup72h = null;
+    let alreadyMatched = false;
     if (supabase) {
       const { data: existing } = await supabase
         .from('meta_lead_ads_intake')
-        .select('leadgen_id, welcome_email_sent_at')
+        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id')
         .eq('leadgen_id', evt.leadgenId)
         .maybeSingle();
 
       if (existing) {
         alreadyEmailed = Boolean(existing.welcome_email_sent_at);
+        existingFollowup24h = existing.followup_24h_email_id || null;
+        existingFollowup72h = existing.followup_72h_email_id || null;
+        alreadyMatched = Boolean(existing.matched_user_id);
       } else {
         await supabase.from('meta_lead_ads_intake').insert({
           leadgen_id: evt.leadgenId,
@@ -135,8 +146,13 @@ export default async function handler(req, res) {
     if (!alreadyEmailed && email) {
       const msg = buildLeadRecoveryEmail({
         firstName,
+        lastName,
         email,
+        phone,
         leadgenId: evt.leadgenId,
+        inviteCode: defaultInviteCode,
+        clubName: defaultClubName,
+        hostName: defaultHostName,
       });
       const mailResult = await sendTransactionalEmail({
         to: email,
@@ -147,13 +163,70 @@ export default async function handler(req, res) {
       });
       if (mailResult.ok) {
         emailed += 1;
+        const updatePatch = {
+          welcome_email_sent_at: new Date().toISOString(),
+          welcome_email_id: mailResult.id || null,
+        };
+        // Schedule Day 1 (+24h) and Day 3 (+72h) auto-chase via Resend scheduled_at.
+        // Zero raw email is ever persisted in Postgres; only Resend email IDs are
+        // stored so lookupAndMatchLeadId() cancels them automatically on signup.
+        if (!alreadyMatched) {
+          const nowMs = Date.now();
+          if (!existingFollowup24h) {
+            const d1 = buildLeadFollowupEmail({
+              day: 1,
+              firstName,
+              lastName,
+              email,
+              phone,
+              leadgenId: evt.leadgenId,
+              inviteCode: defaultInviteCode,
+              clubName: defaultClubName,
+              hostName: defaultHostName,
+            });
+            const d1Res = await sendTransactionalEmail({
+              to: email,
+              subject: d1.subject,
+              html: d1.html,
+              text: d1.text,
+              idempotencyKey: d1.idempotencyKey,
+              scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+            });
+            if (d1Res.ok && d1Res.id) {
+              updatePatch.followup_24h_email_id = d1Res.id;
+              scheduledFollowups += 1;
+            }
+          }
+          if (!existingFollowup72h) {
+            const d3 = buildLeadFollowupEmail({
+              day: 3,
+              firstName,
+              lastName,
+              email,
+              phone,
+              leadgenId: evt.leadgenId,
+              inviteCode: defaultInviteCode,
+              clubName: defaultClubName,
+              hostName: defaultHostName,
+            });
+            const d3Res = await sendTransactionalEmail({
+              to: email,
+              subject: d3.subject,
+              html: d3.html,
+              text: d3.text,
+              idempotencyKey: d3.idempotencyKey,
+              scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
+            });
+            if (d3Res.ok && d3Res.id) {
+              updatePatch.followup_72h_email_id = d3Res.id;
+              scheduledFollowups += 1;
+            }
+          }
+        }
         if (supabase) {
           await supabase
             .from('meta_lead_ads_intake')
-            .update({
-              welcome_email_sent_at: new Date().toISOString(),
-              welcome_email_id: mailResult.id || null,
-            })
+            .update(updatePatch)
             .eq('leadgen_id', evt.leadgenId)
             .select('leadgen_id');
         }
@@ -161,5 +234,5 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({ ok: true, received: events.length, processed, emailed });
+  return res.status(200).json({ ok: true, received: events.length, processed, emailed, scheduledFollowups });
 }

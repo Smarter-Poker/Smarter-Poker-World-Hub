@@ -276,6 +276,30 @@ export default async function handler(req, res) {
             console.warn('[join-club] club invite chip offer claim skipped:', offerErr?.message || offerErr);
           }
 
+          // Mark pending host ticket queue entry as joined + log club_joined funnel milestone
+          try {
+            const { data: qRows } = await getSupabase()
+              .from('club_invite_ticket_queue')
+              .update({ club_joined: true, updated_at: new Date().toISOString() })
+              .eq('user_id', user.id)
+              .eq('club_id', club.id)
+              .select('invite_code, auth_method, utm_source, utm_medium, utm_campaign, utm_content');
+            if (Array.isArray(qRows) && qRows[0]?.invite_code) {
+              const qr = qRows[0];
+              await getSupabase().from('club_invite_funnel_events').insert({
+                invite_code: qr.invite_code,
+                step: 'club_joined',
+                provider: qr.auth_method || null,
+                utm_source: qr.utm_source || null,
+                utm_medium: qr.utm_medium || null,
+                utm_campaign: qr.utm_campaign || null,
+                utm_content: qr.utm_content || null,
+              });
+            }
+          } catch {
+            /* non-blocking ticket queue & funnel update */
+          }
+
           return res.status(200).json({
               success: true,
               club,

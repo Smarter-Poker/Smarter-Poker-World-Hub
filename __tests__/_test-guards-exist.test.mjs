@@ -1816,3 +1816,5 @@ import './workflows-never-read-runner-in-job-env.law.test.mjs'; // 2026-12-18: a
 import './digest-house-figures-plans-with-known-dates.law.test.mjs';
 // 2026-12-18: operator anti-cheat reads real engine hand_history.actions[] and community_cards instead of nonexistent chips_invested/hand_name.
 import './anti-cheat-reads-real-hand-history.law.test.mjs';
+// 2026-12-19: Phase 4 Kings Club conversion, host ticket automation, Meta CAPI EMQ/auth fix, canary event_key fix, mobile /auth/* speed diet & hardening laws.
+import './kings-club-conversion-suite.law.test.mjs';

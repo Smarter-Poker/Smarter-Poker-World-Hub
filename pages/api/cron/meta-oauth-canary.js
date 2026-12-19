@@ -35,7 +35,8 @@ async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const report = await runMetaOAuthCanary();
+  const probeInviteCode = (process.env.META_CANARY_INVITE_CODE || 'ZG9YGMZ').trim();
+  const report = await runMetaOAuthCanary({ probeInviteCode });
   const supabase = getMetaServiceSupabase();
 
   if (supabase) {
@@ -67,7 +68,7 @@ async function handler(req, res) {
       await recordOperationalAlerts([
         {
           source: PROBE_NAME,
-          eventKey: alertEventKey(`${PROBE_NAME}:${alertStatus}:${dayBucket}:${(report.failures[0] || report.warnings[0] || 'warn')}`),
+          event_key: alertEventKey(`${PROBE_NAME}:${alertStatus}:${dayBucket}:${(report.failures[0] || report.warnings[0] || 'warn')}`),
           alertname: report.ok ? 'MetaOAuthCanaryWarning' : 'MetaOAuthCanaryFailed',
           status: alertStatus,
           severity,
