@@ -256,7 +256,7 @@ function toCardArticle(row) {
     title: row?.title || 'Untitled',
     body,
     date: row?.published_at ? String(row.published_at).slice(0, 10) : '',
-    readTime: row?.read_time || Math.max(1, Math.round(words / 200)) || 1,
+    readTime: Math.max(1, Math.round(words / 200)),
     source: row?.source_name || null,
     isSample: false,
   };

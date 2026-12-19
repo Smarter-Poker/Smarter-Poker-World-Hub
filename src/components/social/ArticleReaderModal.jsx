@@ -26,7 +26,8 @@ const C = {
     textSec: '#A0A0A0',
 };
 
-export default function ArticleReaderModal({ url, title, onClose }) {
+/** `summaryHref` (optional): our own page about this story, for its summary, related stories and follows. */
+export default function ArticleReaderModal({ url, title, onClose, summaryHref }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
@@ -136,6 +137,27 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                     }}>
                         {title || domain}
                     </div>
+
+                    {summaryHref && (
+                        <a
+                            href={summaryHref}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                minHeight: 44,
+                                padding: '0 12px',
+                                borderRadius: 8,
+                                background: 'rgba(255,255,255,0.1)',
+                                color: '#FFF',
+                                fontSize: 14,
+                                fontWeight: 600,
+                                textDecoration: 'none',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            Story Page
+                        </a>
+                    )}
                 </div>
 
                 {/* Loading State — animated progress bar + shimmer skeleton */}
@@ -205,12 +227,11 @@ export default function ArticleReaderModal({ url, title, onClose }) {
                         textAlign: 'center',
                         padding: 24,
                     }}>
-                        <div style={{ fontSize: 48, marginBottom: 16 }}>🔒</div>
                         <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>
-                            Cannot Embed This Content
+                            This Story Did Not Load Here
                         </div>
                         <div style={{ fontSize: 14, color: C.textSec, marginBottom: 20 }}>
-                            Some Sites Block Embedding. Click Below To View In A New Tab.
+                            Read It On The Publisher's Own Site Instead.
                         </div>
                         <button
                             onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}

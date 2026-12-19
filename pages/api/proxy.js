@@ -1,6 +1,7 @@
 import { applyRateLimit, LIMITS } from '../../src/lib/apiRateLimit';
-import { assertFetchableUrl, fetchGuarded } from '../../src/lib/security/fetchableUrl';
+import { assertFetchableUrl, fetchGuarded, isAllowedProxyHost } from '../../src/lib/security/fetchableUrl';
 import { reportApiError } from '../../src/lib/apiErrorHandler';
+import { readerHtml } from '../../src/lib/news/readerHtml.mjs';
 /**
  * ╔═══════════════════════════════════════════════════════════════════════════╗
  * ║  🚨 PROTECTED FILE - DO NOT MODIFY WITHOUT READING SKILL FILE FIRST 🚨   ║
@@ -148,10 +149,14 @@ const USER_AGENTS = [
 
 // Simple in-memory rate limiter for proxy
 const proxyRateMap = new Map();
-const PROXY_RATE_LIMIT = 30; // requests per minute per IP
+// Per minute per address. Opening a story counts separately from a page loading
+// one ahead on hover (`X-Reader-Prewarm: 1`): moving a mouse over 30 cards used
+// to spend the whole allowance, and the story then tapped was refused.
+const PROXY_RATE_LIMIT = 60;
+const PREWARM_RATE_LIMIT = 20;
 const PROXY_RATE_WINDOW = 60000;
 
-function checkProxyRate(ip) {
+function checkProxyRate(ip, limit = PROXY_RATE_LIMIT) {
     const now = Date.now();
     const entry = proxyRateMap.get(ip);
     if (!entry || now - entry.start > PROXY_RATE_WINDOW) {
@@ -162,7 +167,7 @@ function checkProxyRate(ip) {
         return true;
     }
     entry.count++;
-    return entry.count <= PROXY_RATE_LIMIT;
+    return entry.count <= limit;
 }
 
 // Cleanup every 5 minutes
@@ -193,7 +198,8 @@ export default async function handler(req, res) {
           : fwd
               ? fwd.split(',').map(s => s.trim()).filter(Boolean).pop() // rightmost
               : req.socket?.remoteAddress || 'unknown';
-      if (!checkProxyRate(clientIp)) {
+      const prewarm = req.headers['x-reader-prewarm'] === '1';
+      if (!(prewarm ? checkProxyRate(`prewarm:${clientIp}`, PREWARM_RATE_LIMIT) : checkProxyRate(clientIp))) {
           return res.status(429).json({ error: 'RATE_LIMITED', message: 'Too many proxy requests. Please slow down.' });
       }
 
@@ -439,7 +445,14 @@ export default async function handler(req, res) {
           let html = await readResponseCappedText(response, CONFIG.MAX_BODY_SIZE);
 
           // Rewrite all URLs
-          html = rewriteHtml(html, targetUrl, targetOrigin);
+          const requestSite = `https://${req.headers.host || ''}`;
+          html = readerHtml(html, {
+              pageUrl: targetUrl,
+              site: isAllowedInternalHeaderOrigin(requestSite)
+                  ? (/^https:\/\/(localhost|127\.)/.test(requestSite) ? requestSite.replace('https:', 'http:') : requestSite)
+                  : 'https://smarter.poker',
+              canRead: isAllowedProxyHost,
+          });
 
           // Set headers
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -487,131 +500,6 @@ export default async function handler(req, res) {
     console.warn('[API Error]', err);
     if (!res.headersSent) return res.status(500).json({ success: false, error: 'Internal server error' });
   }
-}
-
-/**
- * Rewrites HTML so users stay within smarter.poker when navigating.
- * 
- * KEY STRATEGY:
- * - Navigation links (<a href>) → PROXIED (keeps user in-app)
- * - Form actions → PROXIED
- * - Resources (CSS, JS, images, fonts) → ABSOLUTE on original domain (loads directly)
- * 
- * This ensures the page renders with full styling, ads, and images
- * while keeping all link navigation within smarter.poker.
- */
-function rewriteHtml(html, pageUrl, originUrl) {
-    const proxyBase = '/api/proxy?url=';
-
-    // Helper to convert relative URLs to absolute on the ORIGINAL domain
-    const toAbsolute = (url) => {
-        if (!url) return url;
-        if (url.startsWith('data:') || url.startsWith('javascript:') || url.startsWith('#') || url.startsWith('mailto:') || url.startsWith('tel:')) {
-            return url;
-        }
-        if (url.startsWith('//')) {
-            return 'https:' + url;
-        }
-        if (url.startsWith('/')) {
-            return originUrl + url;
-        }
-        if (!url.startsWith('http')) {
-            const base = pageUrl.substring(0, pageUrl.lastIndexOf('/') + 1);
-            return base + url;
-        }
-        return url;
-    };
-
-    // Helper to create proxied URL (only for navigation)
-    const toProxied = (url) => {
-        const absolute = toAbsolute(url);
-        if (!absolute || absolute.startsWith('data:') || absolute.startsWith('javascript:') || absolute.startsWith('#') || absolute.startsWith('mailto:') || absolute.startsWith('tel:')) {
-            return url;
-        }
-        return proxyBase + encodeURIComponent(absolute);
-    };
-
-    // ═══════════════════════════════════════════════════════════════════
-    // STEP 1: Inject <base> tag FIRST so remaining relative URLs resolve
-    //         against the ORIGINAL domain (for CSS, JS, images, fonts)
-    // ═══════════════════════════════════════════════════════════════════
-
-    // Remove any existing base tags first
-    html = html.replace(/<base[^>]*>/gi, '');
-
-    const baseTag = `<base href="${originUrl}/">`;
-    html = html.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`);
-
-    // ═══════════════════════════════════════════════════════════════════
-    // STEP 2: Only proxy <a> navigation links (NOT resource links)
-    //         This keeps users within smarter.poker when clicking links
-    // ═══════════════════════════════════════════════════════════════════
-
-    // Proxy <a href="..."> tags only (navigation links)
-    html = html.replace(/<a(\s[^>]*?)href\s*=\s*["']([^"']+)["']([^>]*?)>/gi, (match, before, url, after) => {
-        const absolute = toAbsolute(url);
-        if (!absolute || absolute.startsWith('data:') || absolute.startsWith('javascript:') || absolute.startsWith('#') || absolute.startsWith('mailto:') || absolute.startsWith('tel:')) {
-            return match;
-        }
-        return `<a${before}href="${toProxied(url)}"${after}>`;
-    });
-
-    // Proxy form actions
-    html = html.replace(/<form(\s[^>]*?)action\s*=\s*["']([^"']+)["']([^>]*?)>/gi, (match, before, url, after) => {
-        return `<form${before}action="${toProxied(url)}"${after}>`;
-    });
-
-    // ═══════════════════════════════════════════════════════════════════
-    // STEP 3: DO NOT proxy resource URLs — let them load directly
-    //         The <base> tag ensures relative URLs resolve correctly.
-    //         CSS, JS, images, fonts all load from their original domains.
-    // ═══════════════════════════════════════════════════════════════════
-    // (No rewriting of src, srcset, link href, or css url() — base tag handles it)
-
-    // ═══════════════════════════════════════════════════════════════════
-    // STEP 4: Inject navigation interception script for dynamic links
-    // ═══════════════════════════════════════════════════════════════════
-
-    const navScript = `
-    <script>
-    (function() {
-        // Intercept link clicks to keep navigation within smarter.poker
-        document.addEventListener('click', function(e) {
-            var link = e.target.closest('a');
-            if (link && link.href) {
-                // Already proxied
-                if (link.href.includes('/api/proxy')) return;
-                // Skip anchors, mailto, tel, javascript
-                if (link.href.startsWith('#') || link.href.startsWith('mailto:') || link.href.startsWith('tel:') || link.href.startsWith('javascript:')) return;
-                // Proxy all http links
-                if (link.href.startsWith('http')) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    window.location.href = '/api/proxy?url=' + encodeURIComponent(link.href);
-                }
-            }
-        }, true);
-        
-    })();
-    </script>
-    `;
-    html = html.replace(/<\/body>/i, navScript + '</body>');
-
-    // Small proxy badge (non-intrusive)
-    const proxyIndicator = `
-    <style>
-    .sp-proxy-badge { 
-        position: fixed; bottom: 8px; right: 8px; z-index: 99999;
-        background: rgba(0,0,0,0.7); color: #fff; padding: 4px 8px;
-        border-radius: 4px; font-size: 10px; font-family: sans-serif;
-        opacity: 0.5; pointer-events: none;
-    }
-    </style>
-    <div class="sp-proxy-badge">via smarter.poker</div>
-    `;
-    html = html.replace(/<\/body>/i, proxyIndicator + '</body>');
-
-    return html;
 }
 
 /**
@@ -672,8 +560,8 @@ function buildBlockedFallback(url, status) {
     .domain { font-size: 12px; color: #555; margin-bottom: 20px; }
     .btn {
       display: inline-block;
-      background: linear-gradient(135deg, #c8a43c, #e6c96a);
-      color: #000;
+      background: #1877f2;
+      color: #fff;
       font-weight: 700;
       font-size: 14px;
       padding: 12px 28px;
@@ -686,7 +574,6 @@ function buildBlockedFallback(url, status) {
 </head>
 <body>
   <div class="card">
-    <div class="icon">📰</div>
     <h2>Article Unavailable</h2>
     <p>${escapeHtml(msg)}</p>
     <div class="domain">${safeDomain}</div>

@@ -29,6 +29,8 @@ import PageTransition from '../../src/components/transitions/PageTransition';
 import UniversalHeader from '../../src/components/ui/UniversalHeader';
 import HamburgerMenu from '../../src/components/ui/HamburgerMenu';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
+import StoryConnections from '../../src/components/news/StoryConnections';
+import { measuredReadMinutes, pictureCredit, topicLabel } from '../../src/lib/news/storyDesk.mjs';
 import NewsletterCaptureBar from '../../src/components/news/NewsletterCaptureBar';
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import { buildArticleEditorialContext } from '../../src/lib/seo/articleEditorialContext.mjs';
@@ -385,17 +387,6 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                 setArticle(data);
                 // Fetch related articles
                 fetchRelated(data.category, data.id, seq);
-                // Record the view (fire-and-forget) so direct visits and
-                // related-article clicks count, matching news.js behavior.
-                const accessToken = getAccessToken();
-                fetch('/api/news/articles', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                    },
-                    body: JSON.stringify({ id: data.id })
-                }).catch((e) => console.warn('[article.js] View tracking failed:', e?.message || e));
             } else {
                 setArticle(null);
             }
@@ -428,12 +419,33 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         }
     }, [router.isReady, id, slug, fetchArticle, initialArticle, initialRelated]);
 
+    // One view per story shown, however the story arrived. This used to sit
+    // inside fetchArticle(), which stopped running when the server began
+    // sending the story with the page, and every count stayed at 0.
+    const viewedRef = useRef(null);
+    useEffect(() => {
+        if (!article?.id || viewedRef.current === article.id) return;
+        viewedRef.current = article.id;
+        const accessToken = getAccessToken();
+        fetch('/api/news/articles', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            body: JSON.stringify({ id: article.id }),
+            keepalive: true,
+        }).catch((e) => console.warn('[article.js] View tracking failed:', e?.message || e));
+    }, [article?.id]);
+
     // A news link opens straight to the full story (Dan, 2026-12-18): no "Read Full Story" tap.
     // If the publisher's page cannot be served (retired story, timeout), the reader closes again
     // so the visitor lands on our summary instead of an error. Back also returns to the summary.
     const externalSourceUrl = externalSourceUrlOf(article);
     useEffect(() => {
         if (!article?.id || !externalSourceUrl) return;
+        // The reader's own "Story Page" button: they came for this page.
+        if (router.query.view === 'summary') return;
         const controller = new AbortController();
         setReaderOpen(true);
         fetch(`/api/proxy?url=${encodeURIComponent(externalSourceUrl)}`, { signal: controller.signal })
@@ -445,7 +457,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
             })
             .catch(() => { /* aborted, or offline: the reader shows its own state */ });
         return () => controller.abort();
-    }, [article?.id, externalSourceUrl]);
+    }, [article?.id, externalSourceUrl, router.query.view]);
 
     useEffect(() => {
         if (!article?.id) return;
@@ -763,6 +775,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         ? `${primarySummary.slice(0, 157)}${primarySummary.length > 157 ? '...' : ''}`
         : 'Read Poker Strategy Articles, News Stories, And Educational Content On Smarter.Poker.';
     const publishedDate = formatDate(article.published_at);
+    const readMinutes = measuredReadMinutes(article);
+    const photoCredit = pictureCredit(article);
     const newsArticleJsonLd = buildNewsArticleJsonLd(article);
     const editorialContext = buildArticleEditorialContext(article);
     const guardedHeroSrc = newsImageUrl(article.image_url, { width: 1200 }) || FALLBACK_HERO_IMAGE;
@@ -849,9 +863,18 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                     />
                 </div>
 
+                {photoCredit && (
+                    <p className="photo-credit">
+                        Photo: {photoCredit}.{' '}
+                        <a href={`mailto:support@smarter.poker?subject=${encodeURIComponent('News Picture Removal Request')}&body=${encodeURIComponent(`Story: https://smarter.poker/hub/article?id=${article.id}\n\nI own this picture, or act for the owner, and ask you to remove it.\n\nName:\n`)}`}>
+                            Own This Picture? Ask Us To Remove It
+                        </a>
+                    </p>
+                )}
+
                 {/* Article Content */}
                 <article className="content">
-                    {article.category && <div className="category">{article.category}</div>}
+                    {article.category && <div className="category">{topicLabel(article.category)}</div>}
                     <h1>{article.title}</h1>
 
                     <div className="meta">
@@ -859,7 +882,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         {publishedDate && (
                             <span><Calendar size={14} /> {publishedDate}</span>
                         )}
-                        <span><Clock size={14} /> {article.read_time || 3} Min Read</span>
+                        {readMinutes && <span><Clock size={14} /> {readMinutes} Min Read</span>}
                         <span><Eye size={14} /> {(article.views || 0).toLocaleString()} Views</span>
                     </div>
 
@@ -932,6 +955,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                             </a>
                         </div>
                     )}
+
+                    <StoryConnections article={article} />
 
                     {editorialContext && (
                         <section
@@ -1123,6 +1148,9 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         background: rgba(0, 212, 255, 0.1);
                         border-color: #00d4ff;
                     }
+
+                    .photo-credit { max-width: 1180px; margin: 0 auto; padding: 8px 20px 0; color: #94a3b8; font-size: 13px; line-height: 1.5; }
+                    .photo-credit a { display: inline-block; padding: 12px 0; color: #94a3b8; text-decoration: underline; }
 
                     .hero-image {
                         width: 100%;

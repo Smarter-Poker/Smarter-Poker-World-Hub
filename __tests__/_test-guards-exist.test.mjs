@@ -409,6 +409,7 @@ import './mobile-foundation.test.mjs';
 import './modal-history-core.test.mjs';
 import './news-intelligence-phase-7.test.mjs';
 import './news-images-always-load.law.test.mjs';
+import './news-desk-tells-the-truth.law.test.mjs';
 import './no-slide-to-see.law.test.mjs';
 import './overlays-leave-room-to-close.law.test.mjs';
 import './page-tutorials.test.mjs';
