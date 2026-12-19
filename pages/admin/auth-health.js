@@ -153,7 +153,7 @@ export default function AuthHealthDashboard(props) {
             <header style={S.header}>
                 <div>
                     <h1 style={S.h1}>Auth Health - Unified</h1>
-                    <p style={S.p}>Generated {fmtAge(generatedAt)}. <a href="/admin/auth-health" style={S.link}>Refresh</a> · <a href="/admin/signup-health" style={S.link}>Signup-Only View</a></p>
+                    <p style={S.p}>Generated {fmtAge(generatedAt)}. <a href="/admin/auth-health" style={S.link}>Refresh</a> · <a href="/admin/signup-health" style={S.link}>Signup-Only View</a> · <a href="/admin/leads" style={S.link}>Facebook Leads CRM</a></p>
                 </div>
             </header>
 

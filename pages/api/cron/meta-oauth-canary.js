@@ -15,8 +15,11 @@ import { withCronHealth } from '../../../src/lib/cronHealth';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { runMetaOAuthCanary } from '../../../src/lib/meta/oauthCanary.mjs';
 import { alertEventKey, recordOperationalAlerts } from '../../../src/lib/operationalAlerts.mjs';
+import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 
 const PROBE_NAME = 'meta-oauth-canary';
+const WATCHER_SILENCE_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_ALERT_EMAIL = 'support@smarter.poker';
 
 async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -38,6 +41,38 @@ async function handler(req, res) {
   const probeInviteCode = (process.env.META_CANARY_INVITE_CODE || 'ZG9YGMZ').trim();
   const report = await runMetaOAuthCanary({ probeInviteCode });
   const supabase = getMetaServiceSupabase();
+
+  // Cloud failover watchdog: verify the Mac Studio Lead Watcher has talked to
+  // Supabase recently (within 6h). Alerts the configured ops recipient if silent.
+  if (supabase && typeof supabase.rpc === 'function') {
+    try {
+      const { data: leadHealth } = await supabase.rpc('fn_service_lead_pipeline_health');
+      if (leadHealth && typeof leadHealth === 'object') {
+        report.checks.leadPipeline = leadHealth;
+        const lastUsed = leadHealth.watcher_last_used_at ? new Date(leadHealth.watcher_last_used_at).getTime() : 0;
+        const ageMs = lastUsed ? Date.now() - lastUsed : Infinity;
+        if (Number(leadHealth.total_leads) > 0 && ageMs > WATCHER_SILENCE_MS) {
+          const hrs = Number.isFinite(ageMs) ? Math.round(ageMs / 3600_000) : 'unknown';
+          report.warnings.push(`mac_lead_watcher_silent_${hrs}h`);
+          const dayBucket = new Date().toISOString().slice(0, 10);
+          const alertRecipient = String(
+            process.env.LEAD_WATCHER_ALERT_EMAIL ||
+            process.env.OWNER_SIGNUP_ALERT_EMAIL ||
+            DEFAULT_ALERT_EMAIL
+          ).trim();
+          await sendTransactionalEmail({
+            to: alertRecipient,
+            subject: `Smarter.Poker Lead Watcher Offline Warning (${hrs}h silent)`,
+            text: `The Mac Studio Lead Watcher has not synced with Supabase for ${hrs} hours (last seen: ${leadHealth.watcher_last_used_at || 'never'}). Check the Mac Studio or run: bash ~/.smarter-poker/lead-watcher/install.sh`,
+            html: `<p>The Mac Studio Lead Watcher has not synced with Supabase for <strong>${hrs} hours</strong> (last seen: ${leadHealth.watcher_last_used_at || 'never'}).</p><p>Check that the Mac Studio is awake and online, or run <code>bash ~/.smarter-poker/lead-watcher/install.sh</code>.</p>`,
+            idempotencyKey: `lead-watcher-offline-${dayBucket}`,
+          }).catch(() => {});
+        }
+      }
+    } catch (err) {
+      console.warn('[meta-oauth-canary] lead pipeline health check failed:', err?.message || err);
+    }
+  }
 
   if (supabase) {
     try {

@@ -78,7 +78,7 @@ export function extractLeadgenEvents(payload) {
 }
 
 export function parseLeadFieldData(fieldData) {
-  if (!Array.isArray(fieldData)) return { email: '', firstName: '', lastName: '', phone: '' };
+  if (!Array.isArray(fieldData)) return { email: '', firstName: '', lastName: '', fullName: '', phone: '' };
   let email = '';
   let firstName = '';
   let lastName = '';
@@ -106,6 +106,7 @@ export function parseLeadFieldData(fieldData) {
     email,
     firstName: firstName.slice(0, 64),
     lastName: lastName.slice(0, 64),
+    fullName: fullName.slice(0, 120),
     phone: phone.slice(0, 32),
   };
 }
@@ -188,20 +189,24 @@ export function buildLeadRecoveryEmail({
   inviteCode = '',
   clubName = '',
   hostName = '',
+  signupUrlOverride = '',
 }) {
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
   const cleanClub = typeof clubName === 'string' ? clubName.replace(/[<>&"']/g, '').trim() : '';
   const cleanHost = typeof hostName === 'string' ? hostName.replace(/[<>&"']/g, '').trim() : '';
   const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
   const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
-  const signupUrl = buildLeadRecoverySignupUrl({
-    leadgenId,
-    email,
-    firstName: greetingName,
-    lastName,
-    phone,
-    inviteCode: isClubInvite ? normalizedCode : '',
-  });
+  const signupUrl =
+    typeof signupUrlOverride === 'string' && signupUrlOverride.startsWith('https://smarter.poker/')
+      ? signupUrlOverride
+      : buildLeadRecoverySignupUrl({
+          leadgenId,
+          email,
+          firstName: greetingName,
+          lastName,
+          phone,
+          inviteCode: isClubInvite ? normalizedCode : '',
+        });
   const clubLabel = cleanClub || 'Kings Club';
   const hostLabel = cleanHost || 'Dan (KingFish)';
 
@@ -243,7 +248,6 @@ export function buildLeadRecoveryEmail({
   const bodyCopy = isClubInvite
     ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} saved your spot in ${escapeHtml(clubLabel)} on Smarter.Poker. Finish your free account in one tap so we can send your tournament ticket right to your new username.`
     : `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}Thanks for requesting your free Smarter.Poker account on Facebook. Finish in one tap to start GTO training drills, private poker clubs, live poker room discovery, and bankroll tracking.`;
-
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;background:#0a1628;color:#ffffff;padding:32px 24px;border-radius:12px;max-width:560px;margin:0 auto;">
       <h1 style="font-size:22px;margin:0 0 12px;color:#00D4FF;">${headline}</h1>

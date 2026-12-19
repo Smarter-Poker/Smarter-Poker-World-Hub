@@ -16,6 +16,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
+import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import {
   buildLeadFollowupEmail,
   buildLeadRecoveryEmail,
@@ -108,7 +109,7 @@ export default async function handler(req, res) {
         fieldData = details.field_data;
       }
     }
-    const { email, firstName, lastName, phone } = parseLeadFieldData(fieldData);
+    const { email, firstName, lastName, fullName, phone } = parseLeadFieldData(fieldData);
     const emailSha256 = hashEmailForCrm(email);
     if (!emailSha256) continue;
 
@@ -139,11 +140,29 @@ export default async function handler(req, res) {
           first_name: firstName || null,
         });
       }
+
+      // Cross-system atomic welcome claim shared with the Mac Lead Watcher so
+      // neither system can ever send a second welcome email to the same lead.
+      if (!alreadyEmailed && typeof supabase.rpc === 'function') {
+        const { data: claim, error: claimErr } = await supabase.rpc('fn_service_lead_welcome_claim', {
+          p_lead_id: evt.leadgenId,
+          p_email: email,
+          p_source: 'meta_webhook',
+        });
+        if (!claimErr && claim && claim !== 'claimed') {
+          alreadyEmailed = true;
+        }
+      }
     }
 
     processed += 1;
 
     if (!alreadyEmailed && email) {
+      const prefillToken = sealPrefillToken({ firstName, lastName, fullName, email, phone });
+      const targetCode = defaultInviteCode || 'ZG9YGMZ';
+      const signupUrlOverride = prefillToken
+        ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}`
+        : '';
       const msg = buildLeadRecoveryEmail({
         firstName,
         lastName,
@@ -153,6 +172,7 @@ export default async function handler(req, res) {
         inviteCode: defaultInviteCode,
         clubName: defaultClubName,
         hostName: defaultHostName,
+        signupUrlOverride,
       });
       const mailResult = await sendTransactionalEmail({
         to: email,
