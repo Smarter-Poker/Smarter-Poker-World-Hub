@@ -39,6 +39,12 @@ const ArticleReaderModal = dynamic(() => import('../../src/components/social/Art
 const FALLBACK_HERO_IMAGE = '/api/news/email-image?fallback=1&m=hero';
 const FALLBACK_THUMB_IMAGE = '/api/news/email-image?fallback=1&m=thumb';
 
+/** The publisher's URL for a story that lives on another site, otherwise ''. */
+function externalSourceUrlOf(article) {
+    const url = typeof article?.source_url === 'string' ? article.source_url.trim() : '';
+    return /^https?:\/\//i.test(url) && !url.includes('smarter.poker') ? url : '';
+}
+
 function normalizeComparableText(text) {
     return String(text || '')
         .toLowerCase()
@@ -422,6 +428,25 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         }
     }, [router.isReady, id, slug, fetchArticle, initialArticle, initialRelated]);
 
+    // A news link opens straight to the full story (Dan, 2026-12-18): no "Read Full Story" tap.
+    // If the publisher's page cannot be served (retired story, timeout), the reader closes again
+    // so the visitor lands on our summary instead of an error. Back also returns to the summary.
+    const externalSourceUrl = externalSourceUrlOf(article);
+    useEffect(() => {
+        if (!article?.id || !externalSourceUrl) return;
+        const controller = new AbortController();
+        setReaderOpen(true);
+        fetch(`/api/proxy?url=${encodeURIComponent(externalSourceUrl)}`, { signal: controller.signal })
+            .then((res) => {
+                const isPage = res.ok && /text\/html/i.test(res.headers.get('content-type') || '');
+                if (!isPage) setReaderOpen(false);
+                // Only the verdict is needed; the reader frame loads the page itself.
+                controller.abort();
+            })
+            .catch(() => { /* aborted, or offline: the reader shows its own state */ });
+        return () => controller.abort();
+    }, [article?.id, externalSourceUrl]);
+
     useEffect(() => {
         if (!article?.id) return;
         let cancelled = false;
@@ -741,12 +766,6 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
     const newsArticleJsonLd = buildNewsArticleJsonLd(article);
     const editorialContext = buildArticleEditorialContext(article);
     const guardedHeroSrc = newsImageUrl(article.image_url, { width: 1200 }) || FALLBACK_HERO_IMAGE;
-    const externalSourceUrl =
-        typeof article.source_url === 'string' &&
-        /^https?:\/\//i.test(article.source_url.trim()) &&
-        !article.source_url.includes('smarter.poker')
-            ? article.source_url.trim()
-            : '';
 
     return (
         <>
