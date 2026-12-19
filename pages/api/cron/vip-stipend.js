@@ -422,12 +422,14 @@ async function handler(req, res) {
         for (let i = 0; i < userIds.length; i += CHUNK_SIZE) {
             const chunk = userIds.slice(i, i + CHUNK_SIZE);
             const refByUser = new Map(chunk.map((uid) => [uid, `vip_stipend_${uid}_${monthKey}`]));
+            const refChunk = Array.from(refByUser.values());
             let paidRefs = null;
             try {
                 const { data: txRows, error: txErr } = await supabase
                     .from('diamond_transactions')
                     .select('reference_id')
-                    .in('reference_id', Array.from(refByUser.values()));
+                    // in-list: bounded by CHUNK_SIZE (200)
+                    .in('reference_id', refChunk);
                 if (!txErr && Array.isArray(txRows)) {
                     paidRefs = new Set(txRows.map((r) => r?.reference_id).filter(Boolean));
                 }

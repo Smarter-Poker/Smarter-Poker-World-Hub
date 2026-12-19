@@ -144,7 +144,8 @@ export async function sendAdminWebPushAlert(sb, page, {
     const { data: subs, error: subsErr } = await sb
       .from('push_subscriptions')
       .select('id, user_id, endpoint, p256dh, auth, transport')
-      .in('user_id', adminIds)
+      // in-list: bounded to <= 100 admin/owner user ids
+      .in('user_id', adminIds.slice(0, 100))
       .eq('is_active', true)
       .limit(100);
 
