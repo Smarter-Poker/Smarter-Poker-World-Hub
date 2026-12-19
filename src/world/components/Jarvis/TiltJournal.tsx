@@ -58,7 +58,7 @@ export function TiltJournal({ onAskJarvis, onClose }: TiltJournalProps) {
                     setUserId(user.id);
                     const { data, error } = await (supabase
                         .from('tilt_journal') as any)
-                        .select('*')
+                        .select('id, timestamp, trigger, intensity, situation, response, outcome')
                         .eq('user_id', user.id)
                         .order('timestamp', { ascending: false });
 

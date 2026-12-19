@@ -3,6 +3,7 @@
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { nonProductionCrashReason } from '../../../src/lib/crashSource.mjs';
+import { expectedAuthRejectionReason } from '../../../src/lib/expectedAuthRejections.mjs';
 
 // Keep a durable record even after the browser tab closes.
 let _supabase = null;
@@ -71,6 +72,20 @@ export default async function handler(req, res) {
         if (notProduction) {
             console.warn('[log-client-error] not persisted (%s):', notProduction, safeMessage);
             return res.status(200).json({ ok: false, reason: notProduction });
+        }
+
+        // Expected user-input / user-cancelled auth rejections are inline UX states,
+        // never application crashes in client_crash_log.
+        const safeErrorCode = String(req.body?.error_code || req.body?.errorCode || '').slice(0, 100);
+        const expectedAuthReason = expectedAuthRejectionReason({
+            flow: safeFlow,
+            errorName: safeCode,
+            code: safeCode,
+            errorCode: safeErrorCode,
+            message: safeMessage,
+        });
+        if (expectedAuthReason) {
+            return res.status(200).json({ ok: false, reason: expectedAuthReason });
         }
 
         // Write the durable first-party record.

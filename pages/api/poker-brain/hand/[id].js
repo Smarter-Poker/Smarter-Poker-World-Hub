@@ -7,6 +7,31 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { createClient } from '../../../../src/lib/supabaseServerClient';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 
+const PB_HAND_DETAIL_SELECT = [
+  'id',
+  'session_id',
+  'hand_number',
+  'hole_cards',
+  'board',
+  'game_type',
+  'equity',
+  'pot_odds',
+  'decision',
+  'raise_amount',
+  'confidence',
+  'reasoning',
+  'pot_size',
+  'bet_to_call',
+  'stack_size',
+  'position',
+  'detected_auto',
+  'street_decisions',
+  'actual_action',
+  'outcome',
+  'chips_won',
+  'created_at',
+].join(', ');
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -36,7 +61,7 @@ export default async function handler(req, res) {
     // Fetch hand
     const { data: hand, error: handErr } = await getSupabase()
       .from('pb_hands')
-      .select('*')
+      .select(PB_HAND_DETAIL_SELECT)
       .eq('id', handId)
       .maybeSingle();
 

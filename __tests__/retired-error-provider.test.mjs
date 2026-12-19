@@ -1,4 +1,5 @@
 import { nonProductionCrashReason } from '../src/lib/crashSource.mjs';
+import { expectedAuthRejectionReason } from '../src/lib/expectedAuthRejections.mjs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -156,6 +157,9 @@ test('auth error reporting retains rate limits, allowlisting, truncation and dur
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => allowed },
     '../../../src/lib/crashSource.mjs': {
       nonProductionCrashReason: ({ url }) => nonProductionCrashReason({ url, env: { VERCEL_ENV: 'production' } }),
+    },
+    '../../../src/lib/expectedAuthRejections.mjs': {
+      expectedAuthRejectionReason,
     },
     '../../../src/lib/supabaseServerClient': { createClient: () => ({ from(table) {
       assert.equal(table, 'client_crash_log');

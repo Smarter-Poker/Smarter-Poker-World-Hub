@@ -137,7 +137,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { SWRConfig } from 'swr';
 import { swrLocalStorageProvider, SWR_DEFAULTS } from '../src/lib/swrCacheProvider';
-import { swrCacheMiddleware } from '../src/lib/swrCacheMiddleware';
 import { useEffect, createContext, useState, useContext } from 'react';
 import { releaseMediaStreamOnLeave } from '../src/lib/mediaStreamSingleton';
 import { AntiGravityProvider } from '../src/providers/AntiGravityProvider';
@@ -147,13 +146,16 @@ import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
-import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkModal';
+import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkContext';
 import { PushProvider } from '../src/contexts/PushContext';
 import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContext';
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
-import GlobalPageOverlay from '../src/components/ui/GlobalPageOverlay';
+const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
+  ssr: false,
+  loading: () => null,
+});
 import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleRoutes';
 // Static on purpose: __tests__/sw-update.test.mjs requires the update prompt
 // in the shell, and it is the control that tells a reader a new build is
@@ -166,9 +168,17 @@ import {
   GlobalHeaderSlotContext,
   createGlobalHeaderStore,
 } from '../src/components/ui/UniversalHeader';
+// Static on purpose: GuestConversionBar renders in document flow above
+// PageErrorBoundary on SSR for unauthenticated /hub/* visitors; deferring it
+// with ssr:false shifts the viewport after hydration (0.159 CLS on /hub/trivia).
+// It imports openQuickSignup from quickSignup.js so SmarterQuickSignupSheet
+// remains 100% lazy via QuickSignupOnDemand.
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
 import SmarterQuickSignupSheet from '../src/components/seo/QuickSignupOnDemand';
-import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
+const SmarterEngagedConversionPrompt = dynamic(
+  () => import('../src/components/seo/SmarterEngagedConversionPrompt'),
+  { ssr: false, loading: () => null }
+);
 const KingsClubOfferBanner = dynamic(() => import('../src/components/seo/KingsClubOfferBanner'), { ssr: false });
 const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/SmarterMobileStickyCta'), { ssr: false });
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
@@ -176,9 +186,18 @@ import { forMembers } from '../src/components/ui/MembersOnDemand';
 const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
-import ActivePokerSeatLink from '../src/components/ui/ActivePokerSeatLink';
-import OfflineBar from '../src/components/ui/OfflineBar';
-import TutorialProvider from '../src/components/tutorial/TutorialProvider';
+const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {
+  ssr: false,
+  loading: () => null,
+});
+const OfflineBar = dynamic(() => import('../src/components/ui/OfflineBar'), {
+  ssr: false,
+  loading: () => null,
+});
+const TutorialProvider = dynamic(() => import('../src/components/tutorial/TutorialProvider'), {
+  ssr: false,
+  loading: () => null,
+});
 import bottomNavRoutes from '../src/config/bottom-nav-routes.json';
 import {
   getFallbackFooter,
@@ -187,7 +206,10 @@ import {
 } from '../src/config/worldFooterNavigation';
 import { HubErrorBoundary } from '../src/components/ui/HubErrorBoundary';
 import { WorldThemeProvider } from '../src/components/WorldThemeProvider';
-import { ProactiveHelp } from '../src/world/components/Geeves/ProactiveHelp';
+const ProactiveHelp = dynamic(
+  () => import('../src/world/components/Geeves/ProactiveHelp').then((m) => m.ProactiveHelp),
+  { ssr: false, loading: () => null }
+);
 import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
 import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';

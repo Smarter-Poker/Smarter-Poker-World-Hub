@@ -49,7 +49,7 @@ test('store image zones have no separate opaque background behind preserved artw
     }
   }
   const showcase = await read('src/components/diamond-store/SmarterStoreShowcase.module.css');
-  assert.match(showcase, /diamond-packages-sheet\.webp/);
+  assert.match(showcase, /diamond-packages-sheet(?:-opt-v1)?\.webp/);
   assert.doesNotMatch(showcase, /button-secondary\.png|marketplace-console-v1/);
   const details = await read('src/components/store/MarketplaceDetailExperience.module.css');
   // The full-screen viewer stays an opaque near-black stage (#SMARTERDESIGN navy).
@@ -430,7 +430,7 @@ test('Diamond package cards expose a readable commerce hierarchy without ornamen
   assert.match(packageCard, /border:/);
   assert.match(packageCard, /background:/);
   assert.match(packageCard, /box-shadow:/);
-  assert.match(packagePhoto, /diamond-packages-sheet\.webp/);
+  assert.match(packagePhoto, /diamond-packages-sheet(?:-opt-v1)?\.webp/);
   assert.match(showcase, /className=\{styles\.starterArt\}[\s\S]*?role="img"/);
   assert.match(showcase, /className=\{styles\.packageArt\}[\s\S]*?role="img"/);
   for (const hook of [

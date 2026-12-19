@@ -25,6 +25,8 @@
  * is two copies that drift.
  */
 
+import { expectedAuthRejectionReason } from './expectedAuthRejections.mjs';
+
 /** Session keys the auth pages hand to each other across a redirect. */
 export const AUTH_DETAIL_KEY = 'auth_error_detail';
 /** Which page started an OAuth flow, so a failure returns to it. */
@@ -96,14 +98,29 @@ export function takeAuthErrorDetail(code) {
  */
 export function reportAuthError(flow, err) {
   try {
+    const message = err?.message || String(err);
+    const code = err?.code || err?.status;
+    const errorCode = err?.error_code || err?.errorCode;
+    if (
+      expectedAuthRejectionReason({
+        flow,
+        errorName: err?.name,
+        code,
+        errorCode,
+        message,
+      })
+    ) {
+      return;
+    }
     fetch('/api/auth/log-client-error', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         flow,
-        message: err?.message || String(err),
+        message,
         stack: err?.stack,
-        code: err?.code || err?.status,
+        code,
+        error_code: errorCode || undefined,
         url: typeof window !== 'undefined' ? window.location.href : '',
       }),
     }).catch(() => {

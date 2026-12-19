@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import { getAuthUser } from '../../../src/lib/authUtils';
-import GoLiveModal from '../../../src/components/social/GoLiveModal';
+
+const GoLiveModal = dynamic(() => import('../../../src/components/social/GoLiveModal'), {
+    ssr: false,
+});
 
 export default function GuestJoinPage() {
     const router = useRouter();
