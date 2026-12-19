@@ -537,7 +537,13 @@ function NewsHub() {
         ));
         newsParams.set('source', serverSources.join(','));
     }
-    const { data: newsData, error: newsError, isLoading: loading, mutate: refreshNews } = useSWR(`/api/news/articles?${newsParams}`, fetchNewsJson);
+    const { data: newsData, error: newsError, isLoading: loading, mutate: refreshNews } = useSWR(
+        `/api/news/articles?${newsParams}`,
+        fetchNewsJson,
+        // The site's default keeps the last answer while the next loads. Here that
+        // filed the old stories under the new topic, search or source, for good.
+        { keepPreviousData: false }
+    );
 
     // Merge the arriving page into the accumulated list: de-duped by id and kept in
     // published_at order, so revalidating page 0 (realtime INSERT / Refresh) can't
