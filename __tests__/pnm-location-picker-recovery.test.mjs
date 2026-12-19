@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { toLeafletLatLng } from '../src/lib/poker-near-me/mapPoint.mjs';
 const file = 'src/components/maps/LeafletLocationPicker.jsx';
 const source = process.env.PNM_PICKER_SOURCE_REV ? execFileSync('git', ['show', `${process.env.PNM_PICKER_SOURCE_REV}:${file}`], { encoding: 'utf8' }) : readFileSync(file, 'utf8');
 const pending = () => { let resolve; return { promise: new Promise(yes => { resolve = yes; }), resolve: value => resolve(value) }; };
@@ -99,7 +100,7 @@ test('actual search-result callback preserves new coordinates for same-batch man
   const start = source.indexOf('  const pickResult = useCallback(');
   const callback = source.slice(start, source.indexOf('  // Fallback if Leaflet', start));
   const args = { useCallback: fn => fn, approximateOnly: true, approximateLocation: (lat, lng) => ({ lat, lng }),
-    mapInstance: { current: null }, markerRef: { current: null }, circleRef: { current: null },
+    toLeafletLatLng, mapInstance: { current: null }, markerRef: { current: null }, circleRef: { current: null },
     setSearchResults() {}, setSearchInput() {}, reverseAbortRef: state.reverseAbortRef, setReverseError() {},
     stateAbbrev: value => value, valueRef: state.refs.valueRef, onChangeRef: state.refs.onChangeRef };
   const pick = new Function(...Object.keys(args), `${callback}; return pickResult;`)(...Object.values(args));
