@@ -62,6 +62,14 @@
      • new MFA codes are 6 digits. A 4-digit code already in flight still
        verifies, by exact match with what was stored.
 
+   ═══ A REPEAT TAP IS NOT A FAILED SEND (2026-12-18) ════════════════════
+   Prelude refuses a second send seconds after the first. Passing that on told
+   a person whose code had just arrived "too many codes, try again in a few
+   minutes". A repeat inside the 60 second resend interval now answers with the
+   code already sent (same challenge id, time left). It asks nobody and spends
+   no allowance; every cap below is unchanged for a real send. Same rule as
+   /api/sms/send-otp, from one function: recentCodeSend (phoneVerification.mjs).
+
    ═══ THE FACTOR IS BOUND TO ITS NUMBER (2026-12-08, review F2.3) ═══════
    Codes used to go to whatever profiles.phone said at that moment, and a
    password-only session could change that column. The enrolled number is now
@@ -77,7 +85,9 @@ import { durableCallerKey } from './apiRateLimit';
 import {
     sendPreludeVerification,
     checkPreludeVerification,
+    recentCodeSend,
     PRELUDE_VERIFY_MARKER,
+    OTP_RESEND_SECONDS,
 } from './phoneVerification.mjs';
 import { sendTransactionalEmail, isDeliverableAddress } from './email/transactionalEmail.mjs';
 
@@ -179,6 +189,8 @@ export async function durableAllow(supabase, key, limit, windowSeconds) {
 /**
  * Send an MFA code through the shared sms_otp_codes pipeline.
  * `userId` adds the per-account hourly cap; every route passes it.
+ * A repeat inside the resend interval is ok:true with alreadySent, retryAfter
+ * and the message to show; nothing new is texted.
  * @returns {ok:true, challengeId, phoneHint} | {ok:false, status, error, ...hints}
  */
 export async function sendMfaCode(supabase, phone, { userId = null, req = null } = {}) {
@@ -203,6 +215,9 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
     }
 
     const key = mfaPhoneKey(phone);
+
+    const live = await recentCodeSend(supabase, { userId, phoneKey: key, label: 'mfaSmsCode' });
+    if (live) return alreadySent(live, phone, key);
 
     // Housekeeping — purge expired rows. Safe to leave unscoped: it only ever
     // removes rows that can no longer be verified by anyone.
@@ -314,6 +329,12 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
         if (err?.code === 21211 || err?.code === 'invalid_phone_number') return { ok: false, status: 400, error: 'Invalid phone number format', useBackupCode: true };
         if (err?.code === 21614) return { ok: false, status: 400, error: 'That number is not a valid mobile number', useBackupCode: true };
         if (err?.code === 21608 || err?.code === 'blocked') return { ok: false, status: 400, error: 'Cannot send SMS to that phone number', useBackupCode: true };
+        if (err?.code === 'too_many_requests') {
+            // Two taps that raced past the check above: the first one's code is
+            // on its way. Only this request's own row was removed.
+            const first = await recentCodeSend(supabase, { userId, phoneKey: key, label: 'mfaSmsCode' });
+            if (first) return alreadySent(first, phone, key);
+        }
         if (err?.code === 'too_many_requests') return { ok: false, status: 429, error: 'Too many codes requested. Try again in a few minutes, or use a backup code.', useBackupCode: true };
         if (err?.code === 20003 || err?.code === 20005 || err?.code === 'unauthorized' || err?.code === 'insufficient_balance') {
             return { ok: false, status: 503, error: 'Text messaging is temporarily unavailable. Use a backup code to continue.', useBackupCode: true };
@@ -328,6 +349,21 @@ export async function sendMfaCode(supabase, phone, { userId = null, req = null }
         codeLength: MFA_CODE_LENGTH,
         expiresInSec: Math.floor(OTP_TTL_MS / 1000),
         storageKey: usedKey,
+    };
+}
+
+/** The answer to a repeat tap: the code already sent, under its own challenge id. */
+function alreadySent({ id, retryAfter, message }, phone, storageKey) {
+    return {
+        ok: true,
+        alreadySent: true,
+        retryAfter,
+        message,
+        challengeId: id || null,
+        phoneHint: maskPhone(phone),
+        codeLength: MFA_CODE_LENGTH,
+        expiresInSec: Math.floor(OTP_TTL_MS / 1000) - (OTP_RESEND_SECONDS - retryAfter),
+        storageKey,
     };
 }
 

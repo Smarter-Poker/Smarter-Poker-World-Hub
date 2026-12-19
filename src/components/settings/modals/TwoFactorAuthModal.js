@@ -31,8 +31,10 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getAccessToken } from '../../../lib/authUtils';
+import { OTP_RESEND_SECONDS } from '../../../lib/phoneVerification.mjs';
 
-const RESEND_COOLDOWN_SEC = 30;
+/* The interval the server holds, so the button never opens early. */
+const RESEND_COOLDOWN_SEC = OTP_RESEND_SECONDS;
 const RATE_LIMITED_COOLDOWN_SEC = 60;
 const BACKUP_CODE_LEN = 8;
 
@@ -119,7 +121,7 @@ export default function TwoFactorAuthModal({
         if (typeof json.phoneHint === 'string' && json.phoneHint) setPhoneHint(json.phoneHint);
         if (json.challengeId) setChallengeId(json.challengeId);
         if (Number.isFinite(Number(json.codeLength))) setCodeLength(Number(json.codeLength));
-        setCooldown(RESEND_COOLDOWN_SEC);
+        setCooldown(json.alreadySent ? json.retryAfter : RESEND_COOLDOWN_SEC);
         setTimeout(() => inputRef.current?.focus(), 50);
     };
 
@@ -164,7 +166,7 @@ export default function TwoFactorAuthModal({
 
             applySendResponse(json);
             setStep('code');
-            say('success', isResend ? 'New code sent.' : null);
+            say('success', json.alreadySent ? json.message : isResend ? 'New code sent.' : null);
         } catch (err) {
             console.warn('[2fa] setup error:', err);
             say('error', 'We could not reach the server. Please try again.');
@@ -240,7 +242,7 @@ export default function TwoFactorAuthModal({
                 return;
             }
             applySendResponse(json);
-            say('success', isResend ? 'New code sent.' : 'We texted you a code to confirm turning 2FA off.');
+            say('success', json.alreadySent ? json.message : isResend ? 'New code sent.' : 'We texted you a code to confirm turning 2FA off.');
         } catch (err) {
             console.warn('[2fa] disable send error:', err);
             say('error', 'We could not reach the server. Please try again.');

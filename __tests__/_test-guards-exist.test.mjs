@@ -1679,6 +1679,8 @@ import './vip-promo-enhancements.law.test.mjs';
 import './vip-is-only-ever-bought.law.test.mjs';
 // 2026-12-18: asking for a phone code twice never spends the one already sent.
 import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
+// 2026-12-18: the same for a sign-in (second factor) text code, on the route and on both screens.
+import './a-repeat-tap-keeps-the-sign-in-code-already-sent.law.test.mjs';
 // 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
 import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
 // 2026-12-18: World Hub lock-free auth token fast-path, wakeup retry, recoverable Realtime, map/messenger crash guards, and warm-cache webpack memory collection.
