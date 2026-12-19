@@ -154,10 +154,40 @@ export default function ActivePokerSeatLink() {
     };
   }, []);
   if (!state.actor || (!state.failed && !state.notice && !state.seats.length)) return null;
-  return <aside className={styles.dock} aria-label="Return To Your Poker Seat">
-    <span aria-live="polite">{state.failed ? 'Could Not Check Your Active Seats' : state.notice || 'Your Game Is Still Open'}</span>
-    {state.failed
-      ? <button type="button" onClick={() => refreshRef.current()}>Retry</button>
-      : <>{state.seats.map(seat => <button type="button" key={seat.id} disabled={Boolean(state.following)} aria-busy={state.following === seat.id} onClick={() => followRef.current(seat)}>{state.following === seat.id ? 'Checking Seat...' : `Sit Down: ${seat.name}`}</button>)}{state.notice && <button type="button" onClick={() => refreshRef.current()}>Retry</button>}</>}
-  </aside>;
+  const feedback = state.failed ? 'Could Not Check Your Active Seats' : state.notice;
+  return (
+    <aside className={styles.dock} aria-label="Return To Your Poker Seat">
+      {feedback && (
+        <div className={styles.feedback}>
+          <span role="status">{feedback}</span>
+          <button className={styles.retry} type="button" onClick={() => refreshRef.current()}>Retry</button>
+        </div>
+      )}
+      {state.seats.map(seat => {
+        const tournament = seat.gameId.startsWith('tournament:');
+        const checking = state.following === seat.id;
+        return (
+          <button
+            className={styles.seat}
+            key={seat.id}
+            data-game={tournament ? 'tournament' : 'cash'}
+            type="button"
+            aria-label={`${checking ? 'Checking Seat' : 'Sit Down'}: ${seat.name}`}
+            aria-busy={checking}
+            disabled={Boolean(state.following)}
+            onClick={() => followRef.current(seat)}
+          >
+            <span className={styles.copy}>
+              <span className={styles.status}>{tournament ? 'Your Tournament Is Open' : 'Your Cash Game Is Open'}</span>
+              <span className={styles.name}>{seat.name}</span>
+            </span>
+            <span className={styles.action}>
+              {checking ? 'Checking Seat…' : 'Sit Down'}
+              {!checking && <span aria-hidden="true" className={styles.arrow} />}
+            </span>
+          </button>
+        );
+      })}
+    </aside>
+  );
 }
