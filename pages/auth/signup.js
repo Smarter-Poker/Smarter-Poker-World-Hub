@@ -37,6 +37,7 @@ import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
+import { trackMetaOnce } from '../../src/lib/meta/pixel';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -349,9 +350,29 @@ async function checkPokerAlias(alias, account, signal) {
   return available;
 }
 
-export default function SignUpPage() {
+export async function getServerSideProps({ req, res, query }) {
+  try {
+    const binding = await import('../../src/lib/signupReferralBinding');
+    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    let referral = await binding.readOrPromoteSignupReferral(req, res);
+    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
+      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club') {
+      const enriched = typeof binding.enrichClubReferralHost === 'function'
+        ? await binding.enrichClubReferralHost(referral)
+        : referral;
+      return { props: { initialClubReferral: enriched || referral } };
+    }
+  } catch {
+    /* Non-blocking: client useSignupReferral will still resolve normally. */
+  }
+  return { props: { initialClubReferral: null } };
+}
+
+export default function SignUpPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
-  const referralEntry = useSignupReferral(router);
+  const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
 
   // Step: 'info' → 'email_pending' → 'success' → redirect
@@ -412,6 +433,46 @@ export default function SignUpPage() {
     : '';
   const hostInitials = (clubReferral?.inviterName || clubReferral?.alias || 'H')
     .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'H';
+  const hostShortName = (clubReferral?.inviterName || clubReferral?.alias || 'Your Host').split(/\s+/)[0] || 'Your Host';
+  const inviteFunnelFiredRef = useRef(new Set());
+
+  // Step-by-step invite funnel tracking + Meta Pixel ViewContent retargeting
+  // audience ("opened invite signup, did not finish"). Deduped per session.
+  useEffect(() => {
+    if (!clubReferral?.code) return;
+    const fired = inviteFunnelFiredRef.current;
+    const baseProps = {
+      invite_code: clubReferral.code,
+      club_name: clubDisplayName,
+      host_player_number: clubReferral.playerNumber || null,
+    };
+    if (clubCompletion && !fired.has('completed')) {
+      fired.add('completed');
+      try {
+        if (typeof capture === 'function') capture('invite_signup_completed', { ...baseProps, alias: clubCompletion.alias });
+      } catch { /* analytics never blocks signup */ }
+      return;
+    }
+    if (formStep === 1 && !fired.has('step1')) {
+      fired.add('step1');
+      try {
+        if (typeof trackMetaOnce === 'function') {
+          trackMetaOnce(`vc:club-invite:${clubReferral.code}`, 'ViewContent', {
+            content_ids: [clubReferral.code],
+            content_type: 'club_invite',
+            content_category: clubDisplayName,
+            content_name: 'Club Invite Signup',
+          });
+        }
+        if (typeof capture === 'function') capture('invite_signup_viewed', baseProps);
+      } catch { /* analytics never blocks signup */ }
+    } else if (formStep === 2 && !fired.has('step2')) {
+      fired.add('step2');
+      try {
+        if (typeof capture === 'function') capture('invite_signup_step2_reached', { ...baseProps, is_social: Boolean(socialStep) });
+      } catch { /* analytics never blocks signup */ }
+    }
+  }, [clubReferral?.code, clubReferral?.playerNumber, clubDisplayName, formStep, socialStep, clubCompletion]);
   const [aliasResult, setAliasResult] = useState(null);
   const [aliasAttempt, setAliasAttempt] = useState(0);
   const pokerAlias = formData.pokerAlias;
@@ -942,8 +1003,25 @@ export default function SignUpPage() {
 
     const one = (v) => (Array.isArray(v) ? v[0] : v);
     const emailParam = one(router.query.email);
-    if (typeof emailParam === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailParam.trim())) {
-      setFormData((prev) => (prev.email && prev.email.trim() ? prev : { ...prev, email: emailParam.trim().toLowerCase() }));
+    const fnParam = one(router.query.fn) || one(router.query.firstName);
+    const lnParam = one(router.query.ln) || one(router.query.lastName);
+    const cleanNameParam = (raw) => {
+      if (typeof raw !== 'string') return '';
+      const trimmed = raw.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 60).trim();
+      return trimmed;
+    };
+    const safeFirst = cleanNameParam(fnParam);
+    const safeLast = cleanNameParam(lnParam);
+    const safeEmail = typeof emailParam === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailParam.trim())
+      ? emailParam.trim().toLowerCase()
+      : '';
+    if (safeEmail || safeFirst || safeLast) {
+      setFormData((prev) => ({
+        ...prev,
+        email: prev.email && prev.email.trim() ? prev.email : (safeEmail || prev.email),
+        firstName: prev.firstName && prev.firstName.trim() ? prev.firstName : (safeFirst || prev.firstName),
+        lastName: prev.lastName && prev.lastName.trim() ? prev.lastName : (safeLast || prev.lastName),
+      }));
     }
     const codeRaw = one(router.query.authError);
     const providerRaw = one(router.query.provider);
@@ -1266,11 +1344,10 @@ export default function SignUpPage() {
         if (typeof promotePendingSeoUnlock === 'function') {
           promotePendingSeoUnlock(rawAutoUnlock);
         }
-        const verifyNextUrl = `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`;
         if (clubReferral) {
           setClubCompletion({
             alias: formData.pokerAlias,
-            next: verifyNextUrl,
+            next: `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`,
             clubName: clubDisplayName,
             hostName: hostDisplayName,
             notice: null,
@@ -1280,7 +1357,7 @@ export default function SignUpPage() {
           // (Verify or Skip), with or without a club invite (2026-10-23): an
           // uninvited player used to stop here on a screen whose main button
           // went straight to the lobby, and never saw the offer.
-          window.location.replace(verifyNextUrl);
+          window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
         }
       }
     } catch (err) {
@@ -1421,11 +1498,10 @@ export default function SignUpPage() {
       if (typeof promotePendingSeoUnlock === 'function') {
         promotePendingSeoUnlock(rawOtpUnlock);
       }
-      const otpVerifyNextUrl = `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`;
       if (clubReferral) {
         setClubCompletion({
           alias: formData.pokerAlias,
-          next: otpVerifyNextUrl,
+          next: `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`,
           clubName: clubDisplayName,
           hostName: hostDisplayName,
           notice: null,
@@ -1433,7 +1509,7 @@ export default function SignUpPage() {
       } else {
         // Offer the earned welcome package before entering Club Arena, invited
         // or not. Verification and Skip For Now both continue to the club.
-        window.location.replace(otpVerifyNextUrl);
+        window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
       }
     } catch (err) {
       console.warn('Verification error:', err);
@@ -1672,21 +1748,30 @@ export default function SignUpPage() {
             <div className="club-invite-username-box">
               <span className="club-invite-username-label">Your Poker Username</span>
               <strong className="club-invite-username" data-testid="club-invite-username">{clubCompletion.alias}</strong>
-              <button
-                type="button"
-                className="club-invite-copy-btn"
-                onClick={() => {
-                  try {
-                    navigator.clipboard?.writeText(clubCompletion.alias);
-                    setCopiedAlias(true);
-                    setTimeout(() => setCopiedAlias(false), 2500);
-                  } catch {
-                    /* clipboard unavailable */
-                  }
-                }}
-              >
-                {copiedAlias ? 'Copied!' : 'Copy Username'}
-              </button>
+              <div className="club-invite-username-actions">
+                <button
+                  type="button"
+                  className="club-invite-copy-btn"
+                  onClick={() => {
+                    try {
+                      navigator.clipboard?.writeText(clubCompletion.alias);
+                      setCopiedAlias(true);
+                      setTimeout(() => setCopiedAlias(false), 2500);
+                    } catch {
+                      /* clipboard unavailable */
+                    }
+                  }}
+                >
+                  {copiedAlias ? 'Copied!' : 'Copy Username'}
+                </button>
+                <a
+                  className="club-invite-sms-btn"
+                  data-testid="club-invite-sms-btn"
+                  href={`sms:?&body=${encodeURIComponent(`Hey ${hostShortName}, my Smarter.Poker username is ${clubCompletion.alias} - ready for my ${clubCompletion.clubName} tournament ticket!`)}`}
+                >
+                  Text Username To {hostShortName}
+                </a>
+              </div>
             </div>
             <p className="club-invite-ticket-line" data-testid="club-invite-ticket-line">
               Send This Username To Your Host ({clubCompletion.hostName}) For Your Tournament Ticket.
@@ -1708,10 +1793,21 @@ export default function SignUpPage() {
             }
             .club-invite-username-label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #f6c95b; font-weight: 700; }
             .club-invite-username { font-size: clamp(26px, 7vw, 38px); line-height: 1.1; color: #ffffff; letter-spacing: -.01em; overflow-wrap: anywhere; }
+            .club-invite-username-actions {
+              display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px;
+            }
+            .club-invite-copy-btn, .club-invite-sms-btn {
+              display: inline-flex; align-items: center; justify-content: center;
+              padding: 8px 18px; min-height: 40px; border-radius: 999px;
+              font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: none;
+            }
             .club-invite-copy-btn {
-              justify-self: center; margin-top: 4px; padding: 8px 18px; min-height: 38px;
-              border-radius: 999px; border: 1px solid rgba(246, 201, 91, 0.6);
-              background: rgba(246, 201, 91, 0.16); color: #ffe7a3; font-weight: 700; font-size: 13px; cursor: pointer;
+              border: 1px solid rgba(246, 201, 91, 0.6);
+              background: rgba(246, 201, 91, 0.16); color: #ffe7a3;
+            }
+            .club-invite-sms-btn {
+              border: 1px solid rgba(79, 197, 255, 0.65);
+              background: rgba(18, 158, 210, 0.24); color: #e8f8ff;
             }
             .club-invite-ticket-line {
               margin: 0; padding: 12px 14px; border-radius: 8px;

@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { linkedSignupReferral, requestSignupReferral, REFERRAL_DRAFT_KEY } from '../../lib/signupReferralEntry.mjs';
 
 /** Keep link inputs locked while the server verifies the owner. Browser storage is only a typing draft. */
-export default function useSignupReferral(router) {
+export default function useSignupReferral(router, initialReferral = null) {
   const link = linkedSignupReferral(router.query);
   const sourceCode = link?.code || '';
   const [promoFallback, setPromoFallback] = useState('');
   const linkCode = sourceCode === promoFallback ? '' : sourceCode;
   const maybePromo = Boolean(link?.maybePromo);
   const linkKind = link?.kind;
-  const [value, setValue] = useState('');
-  const [locked, setLocked] = useState(false);
-  const [checked, setChecked] = useState(null);
+  const seeded = initialReferral?.code ? initialReferral : null;
+  const [value, setValue] = useState(seeded?.code || '');
+  const [locked, setLocked] = useState(Boolean(seeded));
+  const [checked, setChecked] = useState(seeded);
   const [message, setMessage] = useState('');
-  const [initializing, setInitializing] = useState(true);
+  const [initializing, setInitializing] = useState(!seeded);
   const generation = useRef(0);
-  const latest = useRef('');
+  const latest = useRef(seeded?.code || '');
   const initialDraft = useRef('');
   const lookupFailed = useRef(false);
   const accountBinding = useRef(null);
