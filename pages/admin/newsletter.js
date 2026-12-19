@@ -14,6 +14,7 @@ import {
     extractRoomShippingAddress,
 } from '../../src/lib/magazine/magazineImposition.mjs';
 import styles from '../../src/components/admin/NewsletterOperations.module.css';
+import RemovePicturePanel from '../../src/components/news/RemovePicturePanel';
 
 /**
  * Draft issue PDFs are admin-only (the PDF route checks the bearer token on ?preview=1).
@@ -2928,6 +2929,8 @@ export default function NewsletterOperations() {
                         </aside>
                     </div>
                 </section>
+
+                <RemovePicturePanel token={token} styles={styles} />
 
                 <section className={styles.panel}>
                     <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Audit Trail</p><h2>Campaign History</h2></div></div>

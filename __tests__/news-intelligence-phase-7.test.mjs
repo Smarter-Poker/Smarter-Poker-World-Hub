@@ -17,7 +17,8 @@ const DISPATCHER = read('scripts/openclaw-cron-dispatcher.py');
 
 test('sidebar never presents invented ranking or tournament records', () => {
   assert.doesNotMatch(PAGE, /FALLBACK_POY|FALLBACK_EVENTS/i);
-  assert.match(PAGE, /Licensed GPI standings are not connected yet/);
+  assert.match(PAGE, /leaderboard\.length > 0 && <div className="widget leaderboard">/);
+  assert.doesNotMatch(PAGE, /not connected yet/);
   assert.match(PAGE, /No tournaments found/i);  // Title Case made it 'No Tournaments found'
   assert.match(LEADERBOARD, /connected: Boolean\(data\?\.length\)/);
   assert.doesNotMatch(LEADERBOARD, /fallback: true/);

@@ -18,8 +18,9 @@ const between = (src, from, to) => {
 };
 
 test('an external story opens in the reader as soon as it loads', () => {
-    const effect = between(page, 'const externalSourceUrl = readableSourceUrl(article);', '[article?.id, externalSourceUrl, opensInReader]);');
+    const effect = between(page, 'const externalSourceUrl = readableSourceUrl(article);', '[article?.id, externalSourceUrl, opensInReader, router.query.view]);');
     assert.match(effect, /if \(!article\?\.id \|\| !opensInReader\) return;/);
+    assert.match(effect, /router\.query\.view === 'summary'\) return;/, "the reader's About button can reach this page");
     assert.match(effect, /setReaderOpen\(true\)/);
     assert.match(effect, /if \(!isPage\) \{\s*setReaderOpen\(false\)/, 'a story that cannot be served falls back to the summary');
     assert.match(effect, /trackSeoFunnelEvent\('news_reader_failed'/, 'and the failure is recorded');

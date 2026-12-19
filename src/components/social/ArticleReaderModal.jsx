@@ -48,10 +48,11 @@ const barButton = {
 
 /**
  * `url`, `title` and `onClose` are all a caller needs. A news surface can add:
- *   onShare, onSave + isSaved, onNext + nextTitle, signupHref (signed-out visitors).
+ *   onShare, onSave + isSaved, onNext + nextTitle, signupHref (signed-out visitors),
+ *   summaryHref (our own page about the story: summary, related stories, follows).
  */
 export default function ArticleReaderModal({
-    url, title, onClose, onShare, onSave, isSaved = false, onNext, nextTitle = '', signupHref = '',
+    url, title, onClose, onShare, onSave, isSaved = false, onNext, nextTitle = '', signupHref = '', summaryHref = '',
 }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
@@ -171,8 +172,9 @@ export default function ArticleReaderModal({
                     }}>
                         {title || domain}
                     </div>
-                    {(onSave || onShare) && (
+                    {(onSave || onShare || summaryHref) && (
                         <div style={{ display: 'flex', gap: 8 }}>
+                            {summaryHref && <a href={summaryHref} style={barButton}>About</a>}
                             {onSave && (
                                 <button type="button" onClick={onSave} aria-pressed={isSaved} style={{ ...barButton, color: isSaved ? '#60a5fa' : '#FFF' }}>
                                     {isSaved ? 'Saved' : 'Save'}
@@ -263,12 +265,11 @@ export default function ArticleReaderModal({
                         textAlign: 'center',
                         padding: 24,
                     }}>
-                        <div style={{ fontSize: 48, marginBottom: 16 }}>🔒</div>
                         <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 12 }}>
-                            Cannot Embed This Content
+                            This Story Did Not Load Here
                         </div>
                         <div style={{ fontSize: 14, color: C.textSec, marginBottom: 20 }}>
-                            Some Sites Block Embedding. Click Below To View In A New Tab.
+                            Read It On The Publisher's Own Site Instead.
                         </div>
                         <button
                             onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}

@@ -501,6 +501,13 @@ export default function LiveWireStyles() {
                 max-height: none !important;
             }
 
+            /* The first card fills its row, so an even last card sits alone: it
+               spans the row instead of leaving a hole. Every width, not only
+               phones: a muted source or a short filter leaves one anywhere. */
+            .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child):last-child:nth-child(even) {
+                grid-column: 1 / -1 !important;
+            }
+
             .live-wire .news-grid .news-card-wrap {
                 z-index: 1;
             }
@@ -1221,11 +1228,6 @@ export default function LiveWireStyles() {
                 .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child) .read-time-badge {
                     right: 9px !important;
                     bottom: 9px !important;
-                }
-
-                /* A lone last card spans the row instead of leaving a hole. */
-                .live-wire .news-grid:not(.news-grid-list) > .news-card-wrap:not(:first-child):last-child:nth-child(even) {
-                    grid-column: 1 / -1 !important;
                 }
 
                 .live-wire .more-stories-section {
