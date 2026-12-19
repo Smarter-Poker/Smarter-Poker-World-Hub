@@ -2030,6 +2030,7 @@ jobs:
           __tests__/trivia-phase-9-challenge-knowledge.test.mjs
           __tests__/trivia-phase-10-art-provenance.test.mjs
           __tests__/trivia-phase-10-progress-account.test.mjs
+          __tests__/trivia-second-chance.law.test.mjs
           __tests__/trivia-ledger-phase-2.test.mjs
           __tests__/trivia-achievement-authority.test.mjs
           __tests__/page-preferences-merge-before-save.test.mjs

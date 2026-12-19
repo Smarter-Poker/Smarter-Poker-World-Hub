@@ -44,7 +44,7 @@ test('the admit path locks, funds through the ledger and spends the ticket once'
 
 test('the lobby data and policy carry seatTicket', () => {
     assert.match(sql, /'seatTicket', \(e\.id IS NULL/);
-    assert.match(policy, /'freeEntry', 'firstNightlyFree', 'seatTicket'\]/);
+    assert.match(policy, /'freeEntry', 'firstNightlyFree', 'seatTicket'[,\]]/);
 });
 
 test('a ticket holder sees a free entry everywhere', () => {

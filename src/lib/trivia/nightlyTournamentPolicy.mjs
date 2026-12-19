@@ -21,6 +21,8 @@ export const NIGHTLY_ACTIONS = Object.freeze({
     results: { methods: ['GET'], auth: 'optional', limit: 'read' },
     receipt: { methods: ['GET'], auth: 'required', limit: 'read' },
     history: { methods: ['GET'], auth: 'required', limit: 'read' },
+    // Second Chance (Best Early Exit) standing and the viewer's free-entry award.
+    'second-chance': { methods: ['GET'], auth: 'optional', limit: 'read' },
 });
 
 export const PLAY_ACTIONS = Object.freeze(['open', 'question', 'answer', 'finish', 'view']);
@@ -149,6 +151,8 @@ export function buildNightlyRpc(action, input = {}, userId = null) {
             if (limit === undefined) return { ok: false, error: 'invalid_request' };
             return { ok: true, rpc: 'trivia_tournament_results_v2', args: { p_tournament_id: tournamentId, p_user_id: userId, p_offset: offset, p_limit: limit, p_kind: null } };
         }
+        case 'second-chance':
+            return { ok: true, rpc: 'trivia_tournament_second_chance_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
         case 'receipt':
             return { ok: true, rpc: 'trivia_tournament_receipt_v1', args: { p_tournament_id: tournamentId, p_user_id: userId } };
         case 'history': {
@@ -222,7 +226,7 @@ function projectFormat(value) {
 
 function projectViewer(value) {
     return value == null ? null : pick(value, ['entered', 'entrantId', 'entryReference', 'entryState',
-        'freeEntry', 'firstNightlyFree', 'seatTicket']);
+        'freeEntry', 'firstNightlyFree', 'seatTicket', 'secondChance']);
 }
 
 function projectTournament(value) {
@@ -230,7 +234,7 @@ function projectTournament(value) {
         'localStartTime', 'startsAt', 'plannedEndAt', 'registrationOpensAt', 'registrationClosesAt',
         'state', 'rulesVersionId', 'rulesProvisional', 'currency', 'entryFee', 'rakePerEntry',
         'bracketCapacity', 'estimatedPrizePool', 'projectedEntrants', 'projectedPrizePool',
-        'prizePoolBasis', 'terminalReason']);
+        'prizePoolBasis', 'terminalReason', 'secondChanceOn']);
     // One count for everyone entered and the seats a player can still take
     // (ledger 190). The database's per-kind counts and horse target stay here.
     const humans = value?.humansEntered;
@@ -384,11 +388,22 @@ export function projectNightlyDto(action, value) {
         case 'receipt': {
             const out = pick(d, ['success', 'tournamentId']);
             if (own(d, 'entry')) out.entry = projectReceiptLeg(d.entry,
-                ['reference', 'amount', 'fundingSource', 'at', 'journalId']);
+                ['reference', 'amount', 'fundingSource', 'seatTicket', 'secondChance', 'at', 'journalId']);
             if (own(d, 'refund')) out.refund = projectReceiptLeg(d.refund, ['reference', 'amount', 'at']);
             if (own(d, 'payout')) out.payout = projectReceiptLeg(d.payout, ['reference', 'amount', 'rank']);
             if (own(d, 'settlement')) out.settlement = projectReceiptLeg(d.settlement,
                 ['state', 'settlementId', 'idempotencyKey']);
+            return out;
+        }
+        case 'second-chance': {
+            const out = pick(d, ['success', 'enabled', 'state', 'candidates']);
+            out.standing = list(d.standing, (item) => pick(item, ['rank', 'displayName', 'round', 'correct']));
+            if (own(d, 'award')) out.award = pick(d.award, ['decided', 'winnerName', 'correct', 'candidates', 'viewerWon']);
+            if (own(d, 'viewer')) {
+                out.viewer = d.viewer == null ? null : pick(d.viewer, ['inStanding', 'rank', 'correct', 'round']);
+                if (out.viewer && own(d.viewer, 'freeEntryHeld')) out.viewer.freeEntryHeld = d.viewer.freeEntryHeld == null
+                    ? null : pick(d.viewer.freeEntryHeld, ['sourceTournamentId', 'sourceLocalDate', 'expiresAt']);
+            }
             return out;
         }
         case 'history': {

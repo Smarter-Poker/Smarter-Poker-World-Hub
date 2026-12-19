@@ -668,6 +668,7 @@ export function TournamentMyRun({
     onReviewSession = null,
     onWatchFinalTable = null,
     roadToFinalSlot = null,
+    secondChance = null,
 }) {
     const [inviteStatus, setInviteStatus] = useState('');
     const viewState = tournamentViewState({ tournament, myRun, receipt, nowMs });
@@ -723,6 +724,8 @@ export function TournamentMyRun({
                         message={viewState === 'open'
                             ? (action?.seatTicket
                                 ? 'Your Daily Score Earned You A Free Seat. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
+                                : action?.secondChance
+                                ? 'You Won A Second Chance. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
                                 : action?.free
                                 ? 'Your First Nightly Is Free. The Trivia Treasury Pays Your Entry, And Any Prize You Win Is Yours.'
                                 : 'One Server Entry Hold Covers This Event. Repeating The Same Entry Request Never Charges Again.')
@@ -833,6 +836,7 @@ export function TournamentMyRun({
                     <RunHistory history={myRun.history} />
                 </>
             )}
+            {secondChance}
         </section>
     );
 }
@@ -1170,6 +1174,8 @@ export function TournamentReceipt({ receipt, tournament = null, myRun = null, lo
                             label: 'Funding Source',
                             value: (receipt.seatTicket || receipt.entry?.seatTicket || receipt.fundingSource === 'seat_ticket' || receipt.entry?.fundingSource === 'seat_ticket')
                                 ? 'Daily Seat Ticket, Paid By The Trivia Treasury'
+                                : receipt.entry?.secondChance === true
+                                    ? 'Second Chance, Paid By The Trivia Treasury'
                                 : receipt.entry?.fundingSource === 'promo_treasury'
                                     ? 'First Nightly Free, Paid By The Trivia Treasury'
                                     : toTitleCase(String(receipt.entry?.fundingSource || '').replace(/_/g, ' ')),

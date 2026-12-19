@@ -317,9 +317,10 @@ export function currentPathMatchupIds(myRun) {
     return ids;
 }
 
-/** First Nightly free, or a Daily Trivia seat ticket (8+ of 10) pays the entry. */
+/** First Nightly free, a Daily Trivia seat ticket (8+ of 10), or a Second Chance award pays the entry. */
 export function viewerEntersFree(tournament) {
-    return tournament?.viewer?.firstNightlyFree === true || tournament?.viewer?.seatTicket === true;
+    return tournament?.viewer?.firstNightlyFree === true || tournament?.viewer?.seatTicket === true
+        || tournament?.viewer?.secondChance === true;
 }
 
 export function registrationAction(tournament, myRun, nowMs) {
@@ -330,6 +331,9 @@ export function registrationAction(tournament, myRun, nowMs) {
     if (state === 'open') {
         if (tournament?.viewer?.firstNightlyFree === true) {
             return { kind: 'enter', free: true, label: 'Enter Free: Your First Nightly Is Free' };
+        }
+        if (tournament?.viewer?.seatTicket !== true && tournament?.viewer?.secondChance === true) {
+            return { kind: 'enter', free: true, secondChance: true, label: 'Enter Free: Your Second Chance' };
         }
         return tournament?.viewer?.seatTicket === true
             ? { kind: 'enter', free: true, seatTicket: true, label: 'Enter Free: Your Daily Seat Ticket' }
@@ -1441,6 +1445,8 @@ export function buildLiveDeckModel({ tournament, summary = null, myRun = null, r
                     ? 'Your First Nightly Is Free. Any Prize You Win Is Yours.'
                     : state === 'open' && tournament.viewer?.seatTicket === true
                         ? 'Your Daily Score Earned You A Free Seat. Any Prize You Win Is Yours.'
+                    : state === 'open' && tournament.viewer?.secondChance === true
+                        ? 'Your Second Chance Pays This Entry. Any Prize You Win Is Yours.'
                     : state === 'eliminated'
                         ? 'Your Run Is Over. Watch The Bracket Play Out Below.'
                         : null;

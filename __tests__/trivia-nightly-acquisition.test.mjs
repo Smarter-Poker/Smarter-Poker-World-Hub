@@ -37,6 +37,8 @@ const ADDITIVE_PATCHES = new Set([
     '20261206214455_trivia_daily_earns_nightly_seat.sql',
     // Adds the one-per-person identity rule in place (ledger 179); the base rule is unchanged.
     '20261217224820_trivia_free_entry_one_per_identity.sql',
+    // Adds the Second Chance award in place; found by name because the file takes its installed version.
+    files.find(f => f.endsWith('_trivia_second_chance_best_early_exit.sql')),
 ]);
 
 function latestDefiner(fn) {
