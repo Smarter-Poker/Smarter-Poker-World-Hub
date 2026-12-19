@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Diamond } from 'lucide-react';
+import { Check, Copy, Diamond, MessageSquare } from 'lucide-react';
 import styles from './SignupWelcome.module.css';
 
 function formatClubTitle(rawName) {
@@ -40,7 +40,16 @@ export default function SignupWelcome({
     const isClubInvite = Boolean(clubInvite && clubInvite.kind === 'club');
     const clubTitle = isClubInvite ? formatClubTitle(clubInvite.clubName) : '';
     const hostLabel = isClubInvite ? formatHostLabel(clubInvite) : '';
+    const hostFirstName = isClubInvite
+        ? (String(clubInvite.inviterFirstName || '').trim()
+            || String(clubInvite.inviterName || '').trim().split(/\s+/)[0]
+            || String(clubInvite.alias || '').trim()
+            || 'Host')
+        : 'Host';
     const displayUsername = String(alias || '').trim();
+    const smsHref = displayUsername
+        ? `sms:?&body=${encodeURIComponent(`Hey ${hostFirstName}, my Smarter.Poker username is ${displayUsername} - ready for my ${clubTitle} tournament ticket!`)}`
+        : '';
 
     const handleCopyUsername = async () => {
         if (!displayUsername || typeof navigator === 'undefined') return;
@@ -104,15 +113,25 @@ export default function SignupWelcome({
                     {displayUsername || (playerNumber ? `#${playerNumber}` : 'Account Ready')}
                 </strong>
                 {displayUsername && (
-                    <button
-                        type="button"
-                        className={styles.copyBtn}
-                        data-testid="signup-copy-username-btn"
-                        onClick={handleCopyUsername}
-                    >
-                        {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                        {copied ? 'Username Copied' : 'Copy Username'}
-                    </button>
+                    <div className={styles.actionRow}>
+                        <button
+                            type="button"
+                            className={styles.copyBtn}
+                            data-testid="signup-copy-username-btn"
+                            onClick={handleCopyUsername}
+                        >
+                            {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                            {copied ? 'Username Copied' : 'Copy Username'}
+                        </button>
+                        <a
+                            href={smsHref}
+                            className={styles.smsBtn}
+                            data-testid="signup-sms-username-btn"
+                        >
+                            <MessageSquare size={15} aria-hidden="true" />
+                            Text Username To {hostFirstName}
+                        </a>
+                    </div>
                 )}
                 <p className={styles.ticketInstruction} data-testid="signup-host-ticket-instruction">
                     Send This Username To Your Host ({hostLabel}) For Your Tournament Ticket.

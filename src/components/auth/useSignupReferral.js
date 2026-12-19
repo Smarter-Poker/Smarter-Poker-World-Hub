@@ -9,23 +9,25 @@ import {
 } from '../../lib/signupReferralEntry.mjs';
 
 /** Keep link inputs locked while the server verifies the owner. Browser storage is only a typing draft. */
-export default function useSignupReferral(router) {
+export default function useSignupReferral(router, initialReferral = null) {
   const link = linkedSignupReferral(router.query);
   const sourceCode = link?.code || '';
   const [promoFallback, setPromoFallback] = useState('');
   const linkCode = sourceCode === promoFallback ? '' : sourceCode;
   const maybePromo = Boolean(link?.maybePromo);
   const linkKind = link?.kind;
-  const [value, setValue] = useState('');
-  const [locked, setLocked] = useState(false);
-  const [checked, setChecked] = useState(null);
+  const seeded = initialReferral?.code ? initialReferral : null;
+  const [value, setValue] = useState(seeded?.code || '');
+  const [locked, setLocked] = useState(Boolean(seeded));
+  const [checked, setChecked] = useState(seeded);
   const [message, setMessage] = useState('');
-  const [initializing, setInitializing] = useState(true);
+  const [initializing, setInitializing] = useState(!seeded);
   const generation = useRef(0);
-  const latest = useRef('');
+  const latest = useRef(seeded?.code || '');
   const initialDraft = useRef('');
   const lookupFailed = useRef(false);
   const accountBinding = useRef(null);
+  const seededCodeRef = useRef(seeded?.code || '');
   const writeDraft = code => {
     try { if (code) sessionStorage.setItem(REFERRAL_DRAFT_KEY, code); else sessionStorage.removeItem(REFERRAL_DRAFT_KEY); } catch { /* optional draft */ }
   };
@@ -48,11 +50,13 @@ export default function useSignupReferral(router) {
   useEffect(() => {
     if (!router.isReady) return;
     let active = true;
-    setInitializing(true);
+    const matchesSeed = Boolean(seededCodeRef.current) && (!sourceCode || sourceCode === seededCodeRef.current);
+    if (!matchesSeed) setInitializing(true);
     let draft = '';
     try { draft = sessionStorage.getItem(REFERRAL_DRAFT_KEY) || ''; } catch { /* optional draft */ }
     initialDraft.current = draft;
     if (sourceCode || draft) { latest.current = sourceCode || draft; setValue(latest.current); }
+    if (matchesSeed) return () => { active = false; };
     requestSignupReferral(sourceCode ? 'link' : 'read', sourceCode, linkKind)
       .then(result => { if (active && !accountBinding.current) accept(result); })
       .catch(error => {

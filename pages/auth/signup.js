@@ -37,6 +37,7 @@ import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
+import { trackMetaOnce } from '../../src/lib/meta/pixel';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -370,9 +371,29 @@ async function checkPokerAlias(alias, account, signal) {
   return available;
 }
 
-export default function SignUpPage() {
+export async function getServerSideProps({ req, res, query }) {
+  try {
+    const binding = await import('../../src/lib/signupReferralBinding');
+    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    let referral = await binding.readOrPromoteSignupReferral(req, res);
+    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
+      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club') {
+      const enriched = typeof binding.enrichClubReferralDisplay === 'function'
+        ? await binding.enrichClubReferralDisplay(referral)
+        : referral;
+      return { props: { initialClubReferral: enriched || referral } };
+    }
+  } catch {
+    /* Non-blocking: client useSignupReferral will still resolve normally. */
+  }
+  return { props: { initialClubReferral: null } };
+}
+
+export default function SignUpPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
-  const referralEntry = useSignupReferral(router);
+  const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
 
   // Step: 'info' → 'email_pending' → 'success' → redirect
@@ -447,12 +468,22 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (!router.isReady) return;
-    const rawEmail = Array.isArray(router.query?.email) ? router.query.email[0] : router.query?.email;
-    if (typeof rawEmail === 'string' && rawEmail.includes('@')) {
-      const cleaned = rawEmail.trim().slice(0, 254);
-      setFormData((prev) => (prev.email ? prev : { ...prev, email: cleaned }));
+    const firstQuery = (v) => (Array.isArray(v) ? v[0] : v);
+    const cleanNameParam = (raw) =>
+      typeof raw === 'string' ? raw.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 60).trim() : '';
+    const rawEmail = firstQuery(router.query?.email);
+    const safeEmail = typeof rawEmail === 'string' && rawEmail.includes('@') ? rawEmail.trim().slice(0, 254) : '';
+    const safeFirst = cleanNameParam(firstQuery(router.query?.fn) || firstQuery(router.query?.firstName));
+    const safeLast = cleanNameParam(firstQuery(router.query?.ln) || firstQuery(router.query?.lastName));
+    if (safeEmail || safeFirst || safeLast) {
+      setFormData((prev) => ({
+        ...prev,
+        email: prev.email ? prev.email : (safeEmail || prev.email),
+        firstName: prev.firstName ? prev.firstName : (safeFirst || prev.firstName),
+        lastName: prev.lastName ? prev.lastName : (safeLast || prev.lastName),
+      }));
     }
-  }, [router.isReady, router.query?.email]);
+  }, [router.isReady, router.query?.email, router.query?.fn, router.query?.firstName, router.query?.ln, router.query?.lastName]);
 
   // Password visibility toggles
   const [showPassword, setShowPassword] = useState(false);
@@ -1540,6 +1571,43 @@ export default function SignUpPage() {
   const clubInvite = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
   const clubTitle = clubInvite ? formatClubDisplayName(clubInvite.clubName) : '';
   const clubHostLabel = clubInvite ? formatHostDisplayName(clubInvite) : '';
+  const inviteFunnelRef = useRef(new Set());
+  useEffect(() => {
+    if (!clubInvite?.code) return;
+    const fired = inviteFunnelRef.current;
+    const props = {
+      invite_code: clubInvite.code,
+      club_name: clubTitle,
+      host_player_number: clubInvite.playerNumber || null,
+    };
+    const isCompleted = Boolean(socialCompletion?.clubInvite) || step === 'success';
+    if (isCompleted && !fired.has('completed')) {
+      fired.add('completed');
+      try {
+        if (typeof capture === 'function') capture('invite_signup_completed', props);
+      } catch { /* analytics never blocks signup */ }
+      return;
+    }
+    if (formStep === 1 && !fired.has('step1')) {
+      fired.add('step1');
+      try {
+        if (typeof trackMetaOnce === 'function') {
+          trackMetaOnce(`vc:club-invite:${clubInvite.code}`, 'ViewContent', {
+            content_ids: [clubInvite.code],
+            content_type: 'club_invite',
+            content_category: clubTitle,
+            content_name: 'Club Invite Signup',
+          });
+        }
+        if (typeof capture === 'function') capture('invite_signup_viewed', props);
+      } catch { /* analytics never blocks signup */ }
+    } else if (formStep === 2 && !fired.has('step2')) {
+      fired.add('step2');
+      try {
+        if (typeof capture === 'function') capture('invite_signup_step2_reached', { ...props, is_social: Boolean(socialStep) });
+      } catch { /* analytics never blocks signup */ }
+    }
+  }, [clubInvite?.code, clubInvite?.playerNumber, clubTitle, formStep, socialStep, socialCompletion?.clubInvite, step]);
   const changeField = (name) => (event) => {
     const value = event.target.value;
     setFormData((prev) => ({ ...prev, [name]: value }));

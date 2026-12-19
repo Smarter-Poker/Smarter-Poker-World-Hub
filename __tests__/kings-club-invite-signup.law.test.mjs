@@ -261,6 +261,8 @@ describe('Law 6: Final Screen Shows Big Username, Copy Button & Host Ticket Inst
     assert.match(welcome, /data-testid="club-invite-final-screen"/);
     assert.match(welcome, /data-testid="signup-final-username"/);
     assert.match(welcome, /data-testid="signup-copy-username-btn"/);
+    assert.match(welcome, /data-testid="signup-sms-username-btn"/);
+    assert.match(welcome, /sms:\?&body=\$\{encodeURIComponent/);
     assert.match(welcome, /data-testid="signup-host-ticket-instruction"/);
     assert.match(welcome, /Send This Username To Your Host \(\{hostLabel\}\) For Your Tournament Ticket\./);
     assert.doesNotMatch(welcome, /—/, 'No em dashes in SignupWelcome');
@@ -268,5 +270,10 @@ describe('Law 6: Final Screen Shows Big Username, Copy Button & Host Ticket Inst
     const signup = readFileSync('pages/auth/signup.js', 'utf8');
     assert.match(signup, /socialCompletion\.clubInvite \?/);
     assert.match(signup, /const isClubFinal = selectedReferral\?\.kind === 'club'/);
+    assert.match(signup, /export async function getServerSideProps\(\{ req, res, query \}\)/);
+    assert.match(signup, /initialClubReferral/);
+    assert.match(signup, /trackMetaOnce\(`vc:club-invite:\$\{clubInvite\.code\}`/);
+    assert.match(signup, /capture\('invite_signup_viewed'/);
+    assert.match(signup, /router\.query\?\.fn/);
   });
 });
