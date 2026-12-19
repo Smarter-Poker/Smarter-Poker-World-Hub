@@ -1804,3 +1804,5 @@ import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a new
 import './workflows-never-read-runner-in-job-env.law.test.mjs'; // 2026-12-18: a rejected workflow file is a check that never runs
 // 2026-12-18: the digest's BBJ rake and horse cash report plans with known dates.
 import './digest-house-figures-plans-with-known-dates.law.test.mjs';
+// 2026-12-18: operator anti-cheat reads real engine hand_history.actions[] and community_cards instead of nonexistent chips_invested/hand_name.
+import './anti-cheat-reads-real-hand-history.law.test.mjs';
