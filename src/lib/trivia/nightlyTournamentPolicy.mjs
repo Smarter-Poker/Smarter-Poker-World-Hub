@@ -384,7 +384,7 @@ export function projectNightlyDto(action, value) {
         case 'receipt': {
             const out = pick(d, ['success', 'tournamentId']);
             if (own(d, 'entry')) out.entry = projectReceiptLeg(d.entry,
-                ['reference', 'amount', 'fundingSource', 'at', 'journalId']);
+                ['reference', 'amount', 'fundingSource', 'seatTicket', 'at', 'journalId']);
             if (own(d, 'refund')) out.refund = projectReceiptLeg(d.refund, ['reference', 'amount', 'at']);
             if (own(d, 'payout')) out.payout = projectReceiptLeg(d.payout, ['reference', 'amount', 'rank']);
             if (own(d, 'settlement')) out.settlement = projectReceiptLeg(d.settlement,
