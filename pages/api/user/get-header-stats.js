@@ -5,6 +5,7 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getMessengerUnreadSummary } from '../../../src/lib/messengerWorkspace.mjs';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -57,6 +58,8 @@ export default async function handler(req, res) {
       try {
           // Use a single client reference so all queries share the same connection pool slot
           const sb = getSupabase();
+          // A type the player turned off is never counted on the bell badge.
+          const turnedOffKeys = await loadTurnedOffKeys(sb, userId);
 
           // BUG-12 FIX: Run ALL 4 queries in parallel instead of sequential waterfall.
           // BUG-29 FIX: Capture single 'sb' reference — prevents re-resolving module singleton
@@ -78,10 +81,9 @@ export default async function handler(req, res) {
               // Read personal_notifications through callerSupabase (security_invoker=true)
               // so the header badge uses the exact same RLS boundary as unread-count,
               // mark-read, and delete.
-              callerSupabase(req).from('personal_notifications')
+              withTurnedOffFilters(callerSupabase(req).from('personal_notifications')
                   .select('*', { count: 'exact', head: true })
-                  .eq('user_id', userId)
-                  .or(FEED_VISIBLE_TYPE_OR_FILTER)
+                  .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys)
                   .not('read', 'is', true)
                   .not('is_read', 'is', true),
               // 3. Page followers for poker notifications

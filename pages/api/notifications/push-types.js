@@ -13,7 +13,7 @@
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
-import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN } from '../../../src/lib/push/push-prefs';
+import { PUSH_TYPES, PUSH_GROUPS, PUSH_TYPE_KEYS, LEGACY_PREF_COLUMN, OPS_PREF_KEY_RE } from '../../../src/lib/push/push-prefs';
 
 let _supabase = null;
 function getSupabase() {
@@ -75,7 +75,7 @@ export default async function handler(req, res) {
     const typeUpdates = [];
 
     if (typeof body.key === 'string') {
-        if (!PUSH_TYPE_KEYS.has(body.key)) {
+        if (!isSwitchableKey(body.key)) {
             return res.status(400).json({ error: `Unknown push type: ${body.key}` });
         }
         typeUpdates.push([body.key, body.enabled !== false]);
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
         // the three possible answers: a 400 is fixable and a saved preference
         // is correct, but "saved" over a no-op is a setting the user believes
         // they hold and does not.
-        const unknown = Object.keys(body.push_type_prefs).filter((k) => !PUSH_TYPE_KEYS.has(k));
+        const unknown = Object.keys(body.push_type_prefs).filter((k) => !isSwitchableKey(k));
         if (unknown.length) {
             return res.status(400).json({
                 error: `Unknown push type${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}`,
@@ -225,6 +225,15 @@ export default async function handler(req, res) {
         console.warn('[push-types] unexpected error:', err?.message || err);
         if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
     }
+}
+
+// A key this route may switch: a registered push type, or an owner operations
+// alert kind (ops_<kind>, Club Arena 20261218051241; the kind is
+// ^[a-z0-9_]{1,40}$, so set_push_type_pref's 64-character key limit holds).
+// Snoozes and phone:<key> switches are not set here: Club Arena calls
+// set_notification_snooze / set_notification_phone_pref with the player's JWT.
+function isSwitchableKey(key) {
+    return PUSH_TYPE_KEYS.has(key) || OPS_PREF_KEY_RE.test(key);
 }
 
 function safeParse(s) {

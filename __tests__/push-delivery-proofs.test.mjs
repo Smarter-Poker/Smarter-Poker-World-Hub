@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as gate from '../src/lib/push/push-gate.js';
+import * as turnedOff from '../src/lib/notifications/turnedOff.mjs';
 import * as deviceReceipt from '../src/lib/push/device-receipt.js';
 import * as pushDigest from '../src/lib/push/push-digest.mjs';
 import * as pushActions from '../src/lib/push/push-actions.mjs';
@@ -123,7 +124,7 @@ function dispatchFixture({ quiet }) {
         const q = {
             select() { return q; }, update(v) { patch = v; return q; }, insert(v) { inserted = v; return q; },
             eq(k, v) { filters.push(r => r[k] === v); return q; }, in(k, v) { filters.push(r => v.includes(r[k])); return q; },
-            gte() { return q; }, maybeSingle() { single = true; return q; },
+            gte() { return q; }, limit() { return q; }, maybeSingle() { single = true; return q; },
             then(resolve, reject) { return Promise.resolve().then(() => {
                 if (inserted) {
                     if (state.slot) return { data: null, error: { code: '23505' } };
@@ -177,6 +178,8 @@ function dispatchFixture({ quiet }) {
         '../../../src/lib/push/operational-push-routing.mjs': { routeOperationalPushRows: async (_c, rows) => ({ remaining: rows, routed: 0, pending: 0 }), routeQueuedOperationalPushes: async () => ({ routed: 0, pending: 0 }) },
         '../../../src/lib/push/tournament-reminder-delivery': { isTournamentReminder: () => false },
         '../../../src/lib/push/push-gate': gate,
+        // 2026-12-17: a notification stored turned off is never pushed (the real check).
+        '../../../src/lib/notifications/turnedOff.mjs': turnedOff,
         '../../../src/lib/push/device-receipt': deviceReceipt,
         '../../../src/lib/push/receipt-gap.mjs': { notePushAccepted: async () => false },
         '../../../src/lib/push/sms-backup.mjs': { dispatchNoticeSmsBackups: async () => ({ candidates: 0 }) },

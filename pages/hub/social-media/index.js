@@ -85,9 +85,10 @@ import { persistMarkAllNotificationsRead } from '../../../src/lib/notificationRe
 import {
   LONG_PRESS_MS,
   LONG_PRESS_MOVE_PX,
-  listMutedNotificationTargets,
+  listTurnedOffNotificationTargets,
   resolveNotificationMuteTarget,
-  fetchMutedNotificationTypes,
+  isNotificationTypeTurnedOff,
+  fetchTurnedOffNotificationTypes,
   setNotificationTypeEnabled,
 } from '../../../src/lib/notificationTypeMute.mjs';
 import ArticleCard, { prewarmLinkPreviews } from '../../../src/components/social/ArticleCard';
@@ -3771,7 +3772,7 @@ function SocialMediaPage() {
       try {
         const token = getAccessToken();
         if (!token || cancelled) return;
-        const muted = await fetchMutedNotificationTypes(token);
+        const muted = await fetchTurnedOffNotificationTypes(token);
         if (!cancelled) setMutedNotifKeys(muted);
       } catch (_) { /* best-effort pref sync */ }
     })();
@@ -3798,7 +3799,7 @@ function SocialMediaPage() {
     try {
       const token = getAccessToken();
       if (!token) return;
-      const muted = await fetchMutedNotificationTypes(token);
+      const muted = await fetchTurnedOffNotificationTypes(token);
       setMutedNotifKeys(muted);
     } catch (_) { /* best-effort pref sync */ }
   }, [clearNotifLongPress, notifMuteMenuId]);
@@ -3909,6 +3910,9 @@ function SocialMediaPage() {
   const [isPosting, setIsPosting] = useState(false);
   const [deletePostId, setDeletePostId] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  // A type the player turned off is not received (Dan, 2026-12-17): its rows
+  // are left out of the drawer and the unread badge, never painted "Muted".
+  const shownNotifications = notifications.filter((n) => !isNotificationTypeTurnedOff(n, mutedNotifKeys));
   const [blockedUserIds, setBlockedUserIds] = useState(new Set());
   const undoDeleteRef = useRef(null);
   const [shareModalPost, setShareModalPost] = useState(null);
@@ -6808,7 +6812,7 @@ function SocialMediaPage() {
                   </Link>
                 </div>
                 {(() => {
-                  const unread = notifications.filter((n) => !(n.read || n.is_read)).length;
+                  const unread = shownNotifications.filter((n) => !(n.read || n.is_read)).length;
                   if (!unread || isClubMode) return null; // Notifications are for personal right now
                   return (
                     <div
@@ -7813,12 +7817,12 @@ function SocialMediaPage() {
                   </h3>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     {(() => {
-                      const mutedCount = listMutedNotificationTargets(mutedNotifKeys).length;
-                      if (mutedCount === 0) return null;
+                      const turnedOffCount = listTurnedOffNotificationTargets(mutedNotifKeys).length;
+                      if (turnedOffCount === 0) return null;
                       return (
                         <button
                           type="button"
-                          data-testid="social-muted-manager-trigger"
+                          data-testid="social-turned-off-manager-trigger"
                           onClick={() => setShowSocialMutedPanel((p) => !p)}
                           style={{
                             background: '#E4E6EB',
@@ -7831,11 +7835,11 @@ function SocialMediaPage() {
                             padding: '4px 10px',
                           }}
                         >
-                          {`Muted (${mutedCount})`}
+                          {`Turned Off (${turnedOffCount})`}
                         </button>
                       );
                     })()}
-                    {notifications.some((n) => !(n.read || n.is_read)) && (
+                    {shownNotifications.some((n) => !(n.read || n.is_read)) && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -7900,13 +7904,13 @@ function SocialMediaPage() {
                     </button>
                   </div>
                 </div>
-                {/* Muted Notifications quick-manager inside Social Media drawer */}
+                {/* Turned Off Notifications quick-manager inside Social Media drawer */}
                 {showSocialMutedPanel && (() => {
-                  const mutedTargets = listMutedNotificationTargets(mutedNotifKeys);
+                  const mutedTargets = listTurnedOffNotificationTargets(mutedNotifKeys);
                   if (mutedTargets.length === 0) return null;
                   return (
                     <div
-                      data-testid="social-muted-manager-panel"
+                      data-testid="social-turned-off-manager-panel"
                       style={{
                         padding: '10px 16px',
                         background: '#F7F8FA',
@@ -7914,7 +7918,7 @@ function SocialMediaPage() {
                       }}
                     >
                       <div style={{ fontSize: 12, fontWeight: 700, color: C.textSec, marginBottom: 6 }}>
-                        Muted Notifications
+                        Turned Off Notifications
                       </div>
                       {mutedTargets.map((target) => (
                         <div
@@ -7986,7 +7990,7 @@ function SocialMediaPage() {
                 )}
                 {/* Scrollable notification list */}
                 <div style={{ flex: 1, overflowY: 'auto' }}>
-                  {notifications.length === 0 ? (
+                  {shownNotifications.length === 0 ? (
                     <div style={{ padding: '60px 24px', textAlign: 'center', color: C.textSec }}>
                       <div style={{ fontSize: 48, marginBottom: 12 }}>🔔</div>
                       <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>
@@ -7997,7 +8001,7 @@ function SocialMediaPage() {
                       </div>
                     </div>
                   ) : (
-                    notifications.map((n) => {
+                    shownNotifications.map((n) => {
                       const muteTarget = resolveNotificationMuteTarget(n);
                       const isMuted = muteTarget ? mutedNotifKeys.has(muteTarget.key) : false;
                       const menuOpen = notifMuteMenuId === n.id;
@@ -8184,20 +8188,6 @@ function SocialMediaPage() {
                               }}
                             >
                               <span>{timeAgo(n.created_at)}</span>
-                              {isMuted && (
-                                <span
-                                  style={{
-                                    padding: '1px 7px',
-                                    borderRadius: 999,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    color: C.textSec,
-                                    background: '#E4E6EB',
-                                  }}
-                                >
-                                  Muted
-                                </span>
-                              )}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, marginTop: 4 }}>

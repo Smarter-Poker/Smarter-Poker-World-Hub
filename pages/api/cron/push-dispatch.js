@@ -40,6 +40,7 @@ import { routeOperationalPushRows, routeQueuedOperationalPushes } from '../../..
 import { isAccountingPush, deliverAccountingPush, releaseAccountingPush } from '../../../src/lib/push/accounting-delivery';
 import { isTournamentReminder, deliverTournamentReminder } from '../../../src/lib/push/tournament-reminder-delivery';
 import { loadGateContext, gateDecision, needsDailyCount, countSentTodayBatch } from '../../../src/lib/push/push-gate';
+import { loadNotificationPushFacts } from '../../../src/lib/notifications/turnedOff.mjs';
 import { isReceiptEvent, mintDeviceReceipt, withDeviceReceipt } from '../../../src/lib/push/device-receipt';
 import { notePushAccepted } from '../../../src/lib/push/receipt-gap.mjs';
 import { dispatchNoticeSmsBackups } from '../../../src/lib/push/sms-backup.mjs';
@@ -332,6 +333,39 @@ async function handler(req, res) {
             return res.status(routing.pending || emailIncomplete || messagesIncomplete || homeIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete && !homeIncomplete, ...stats, slot });
         }
 
+        // A NOTIFICATION STORED TURNED OFF IS NEVER PUSHED (2026-12-17).
+        //
+        // Dan: a type the player shuts off should "just stop being received".
+        // The shared database stores such a row already read with
+        // data.turned_off = true (Club Arena 20261218015640) instead of
+        // dropping it, and fn_mirror_notification_to_push_outbox still mirrors
+        // it here with related_entity_id = the notification id. The preference
+        // gate below also refuses it while the type is off, but a player who
+        // turns the type back on between the insert and this run would
+        // otherwise be pushed a notification that was never received. So the
+        // stored marker decides, independent of current preferences. A read we
+        // could not make holds those rows (attempt given back) rather than
+        // guessing; accounting rows keep their own strict sender.
+        //
+        // The same read names the switch each notification answers to: an
+        // owner operations alert (type system, data.source owner-real-alert)
+        // answers to ops_<kind>, which its outbox row cannot carry, so the
+        // gate below is told it (Club Arena 20261218051241). Snoozes and the
+        // phone:<key> switch are judged by the gate itself (pushTypeAllowed).
+        let pushFacts = new Map();
+        let turnedOffUnconfirmed = false;
+        const turnedOffCandidates = rows
+            .filter(r => r.related_entity_id && !isAccountingPush(r))
+            .map(r => r.related_entity_id);
+        if (turnedOffCandidates.length) {
+            try {
+                pushFacts = await loadNotificationPushFacts(supabase, turnedOffCandidates);
+            } catch (e) {
+                turnedOffUnconfirmed = true;
+                console.warn('[push-dispatch] turned-off check failed:', e?.message || e);
+            }
+        }
+
         const homeRows = rows.filter(r => r.related_entity_id &&
             /^(home_game_(new|new_followed|rsvp|rsvp_confirmed|cancelled|waitlist_promoted|reminder|seat|table|live|late)|home_group_announcement(_followed)?)$/.test(r.event));
         const homeIds = new Set(homeRows.map(r => r.id));
@@ -379,6 +413,18 @@ async function handler(req, res) {
         };
 
         for (const row of rows) {
+            if (row.related_entity_id && !isAccountingPush(row)) {
+                if (turnedOffUnconfirmed) {
+                    // Keep the claim recoverable without spending a send attempt.
+                    const { error } = await supabase.from('push_outbox').update({
+                        status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
+                        failure_reason: 'turned_off_unconfirmed',
+                    }).eq('id', row.id).eq('status', 'processing');
+                    if (error) stats.failed += 1;
+                    continue;
+                }
+                if (pushFacts.get(row.related_entity_id)?.turnedOff) { suppress(row, 'notification_turned_off'); continue; }
+            }
             if (homeIds.has(row.id)) {
                 if (!permitted) {
                     // Keep the claim recoverable without spending a send attempt.
@@ -424,6 +470,8 @@ async function handler(req, res) {
                 // undid the batching loadGateContext exists to provide.
                 gateOpts.sentToday = capCounts.get(row.recipient_user_id) || 0;
             }
+            const factKey = row.related_entity_id && !isAccountingPush(row) ? pushFacts.get(row.related_entity_id)?.prefKey : null;
+            if (factKey) gateOpts.prefKey = factKey;
             const gate = gateDecision(entry, row.event, gateOpts);
             if (!gate.allowed && row.event === 'weekly_rakeback_credit'
                 && (gate.reason === 'quiet_hours' || gate.reason.startsWith('daily_cap_reached:'))) {
@@ -751,13 +799,13 @@ async function handler(req, res) {
             }
         }
 
-        const note = [homeIncomplete && 'home_alert_pending', messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
+        const note = [homeIncomplete && 'home_alert_pending', turnedOffUnconfirmed && 'turned_off_unconfirmed', messagesIncomplete && 'satellite_message_pending', ranOutOfTime && 'time_budget_exhausted', routing.pending > 0 && 'operational_inbox_pending',
             accountingFailures > 0 && `accounting_delivery_incomplete:${accountingFailures}`,
             stats.deferred > 0 && `accounting_deferred:${stats.deferred}`].filter(Boolean).join(' ');
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete || turnedOffUnconfirmed;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);
