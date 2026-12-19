@@ -48,8 +48,8 @@ const CONFIG = {
     ALLOWED_PROTOCOLS: ['http:', 'https:'],
     BLOCKED_HOSTS: ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '::1'], // Prevent SSRF
     // Additional private/reserved IP ranges checked in isPrivateIP()
-    CACHE_MAX_AGE: 300,          // 5 min Vercel edge cache for articles
-    CACHE_SWR: 600,              // 10 min stale-while-revalidate
+    CACHE_MAX_AGE: 3600,         // 1 hour Vercel edge cache: a published story rarely changes
+    CACHE_SWR: 86400,            // then served at once for a day while it refreshes
 };
 
 /**
@@ -462,8 +462,7 @@ export default async function handler(req, res) {
           res.setHeader('X-Content-Type-Options', 'nosniff');
           res.setHeader('X-Proxy-Source', targetOrigin);
           res.setHeader('X-Proxy-Success', 'true');
-          // Edge cache: Vercel CDN will serve cached HTML for 5 min,
-          // then revalidate in background — repeat opens are near-instant.
+          // Edge cache: see CACHE_MAX_AGE / CACHE_SWR. Repeat opens are near-instant.
           res.setHeader('Cache-Control', `public, s-maxage=${CONFIG.CACHE_MAX_AGE}, stale-while-revalidate=${CONFIG.CACHE_SWR}`);
 
           return res.send(html);
