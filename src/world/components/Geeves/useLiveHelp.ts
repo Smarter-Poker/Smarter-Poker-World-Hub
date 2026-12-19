@@ -314,4 +314,3 @@ export function useLiveHelp() {
     };
 }
 
-export { LiveHelpPanel } from './LiveHelpPanel';

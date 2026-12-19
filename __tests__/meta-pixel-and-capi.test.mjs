@@ -47,7 +47,14 @@ test('the pixel id defaults to the Smarter Poker dataset and can be overridden o
 function fakeBrowser(extra = {}) {
   const calls = [];
   const scripts = [];
+  const listeners = {};
+  const beacons = [];
   const win = {
+    location: { href: 'https://smarter.poker/hub/news' },
+    addEventListener(type, fn) { listeners[type] = fn; },
+    removeEventListener(type) { delete listeners[type]; },
+    requestIdleCallback(fn) { fn(); },
+    Image: class { set src(v) { beacons.push(v); } },
     navigator: { doNotTrack: '0' },
     document: {
       createElement() { const el = { set src(v) { scripts.push(v); } }; return el; },
@@ -56,18 +63,51 @@ function fakeBrowser(extra = {}) {
     },
     ...extra,
   };
-  return { win, calls, scripts };
+  return { win, calls, scripts, listeners, beacons };
 }
+
+test('the script waits for the page, and nobody who leaves early goes uncounted', () => {
+  const previous = global.window;
+  const previousDocument = global.document;
+  try {
+    const stay = fakeBrowser();
+    global.window = stay.win; global.document = stay.win.document;
+    resetMetaPixelForTests();
+    trackMetaPageView();
+    assert.deepEqual(stay.scripts, [], 'not while the page is loading');
+    stay.listeners.load();
+    assert.equal(stay.scripts.length, 1);
+    assert.equal(stay.listeners.pagehide, undefined, 'the script counts them from here on');
+    assert.deepEqual(stay.beacons, [], 'so nobody is counted twice');
+
+    const leave = fakeBrowser();
+    global.window = leave.win; global.document = leave.win.document;
+    resetMetaPixelForTests();
+    trackMetaPageView();
+    leave.listeners.pagehide();
+    assert.equal(leave.beacons.length, 1);
+    const sent = new URL(leave.beacons[0]);
+    assert.equal(sent.origin + sent.pathname, 'https://www.facebook.com/tr');
+    assert.equal(sent.searchParams.get('ev'), 'PageView');
+    assert.equal(sent.searchParams.get('id'), '1146750628163022');
+    leave.listeners.load();
+    assert.deepEqual(leave.scripts, []);
+  } finally {
+    global.window = previous;
+    global.document = previousDocument;
+  }
+});
 
 test('the pixel loads fbevents.js once, inits the default id, and tracks events', async () => {
   const previous = global.window;
   const previousDocument = global.document;
-  const { win, scripts } = fakeBrowser();
+  const { win, scripts, listeners } = fakeBrowser();
   global.window = win;
   global.document = win.document;
   resetMetaPixelForTests();
   try {
     assert.equal(bootMetaPixel(), '1146750628163022');
+    listeners.load();
     assert.deepEqual(scripts, ['https://connect.facebook.net/en_US/fbevents.js']);
     assert.equal(trackMetaPageView(), true);
     assert.equal(trackMeta('CompleteRegistration', {}, 'evt-1'), true);
