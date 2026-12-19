@@ -1794,3 +1794,6 @@ import './listing-profiles-are-verified-and-wired.law.test.mjs';
 // 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
 // Imported so CHECK 8 runs it on every pull request.
 import './hub-page-summary-smarterdesign.law.test.mjs';
+// 2026-12-18: PostgREST reruns a 40001 refusal with no limit. Imported so
+// CHECK 8 runs it on every pull request.
+import './a-stale-write-is-answered-once.law.test.mjs';

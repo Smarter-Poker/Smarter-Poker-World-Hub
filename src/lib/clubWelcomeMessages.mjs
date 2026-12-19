@@ -15,7 +15,7 @@ export async function executeClubWelcomeRequest(body, rpc) {
     // verified JWT and each function derives its actor from auth.uid().
     const { data, error } = await rpc(name, args);
     if (error) {
-        const status = error.code === '42501' ? 403 : error.code === '40001' ? 409 : error.code === '22023' ? 400 : 503;
+        const status = error.code === '42501' ? 403 : ['PT409', '40001'].includes(error.code) ? 409 : error.code === '22023' ? 400 : 503;
         throw Object.assign(new Error(status === 503 ? 'Welcome Messages Are Temporarily Unavailable' : error.message), { status });
     }
     if (body.action === 'read' && !Array.isArray(data)) throw Object.assign(new Error('Welcome Messages Are Temporarily Unavailable'), { status: 503 });
