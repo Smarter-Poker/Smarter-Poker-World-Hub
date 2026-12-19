@@ -169,6 +169,12 @@ test('back to top never covers the newsletter close button on a phone', () => {
   assert.ok(PAGE.includes(`body:has(aside[aria-label="${label}"]) .scroll-to-top-fab { display: none; }`));
 });
 
+test('a new topic, search or source never keeps the last one\'s stories', () => {
+  // src/lib/swrCacheProvider.js turns keepPreviousData on for the whole site.
+  assert.match(PAGE, /useSWR\(\s*`\/api\/news\/articles\?\$\{newsParams\}`,\s*fetchNewsJson,[\s\S]{0,260}\{ keepPreviousData: false \}/);
+  assert.match(verdict({ pictures: [], stories: [], emptyPages: [], strays: ['Other'] }).join(), /outside the topic, such as "Other"/);
+});
+
 test('a topic filter always shows its own button', () => {
   assert.match(PAGE, /const \[activeTab, setActiveTabState\] = useState\('all'\)/);
   assert.match(PAGE, /<StoryFilterRow topic=\{activeTab\}/);
@@ -178,6 +184,8 @@ test('every release is followed by a real read of the live news pages', () => {
   const wf = read('.github/workflows/news-live-check.yml');
   assert.match(wf, /deployment_status:/);
   assert.doesNotMatch(wf, /schedule:/);
+  const jobEnv = wf.slice(wf.indexOf('    env:'), wf.indexOf('    steps:'));
+  assert.doesNotMatch(jobEnv, /runner\./, 'GitHub rejects a file that uses runner in a job env');
   assert.match(wf, /playwright/, 'a real browser: a crashed page still answers 200 with full text');
   assert.equal(storyProblem('Error : 500 Back to the Lobby'), 'shows an error');
   assert.equal(storyProblem('Menu Log In'), 'shows no story');

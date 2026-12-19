@@ -6,6 +6,7 @@
  *   - a story from each publisher opens in the in-app reader IN A REAL BROWSER.
  *     Poker.org and WSOP once answered 200 with full text and then replaced
  *     it with an error screen, which only a browser can see.
+ *   - a topic button shows that topic's stories and no others.
  *
  * The nightly check in the workers repo looks at pictures once a day. This
  * one runs on the deployment that could have broken them. It reads the
@@ -41,14 +42,15 @@ export function oneStoryEach(stories) {
 
 /** What a reader would say is wrong with the text on screen, or null. */
 export function storyProblem(text) {
-  const shown = text.replace(/\s+/g, ' ').trim();
+  const shown = text.replace('via smarter.poker', '').replace(/\s+/g, ' ').trim();
   if (shown.length < 1500 && /couldn.t load|application error|error ?: ?\d{3}|article unavailable/i.test(shown)) return 'shows an error';
   return shown.length < 400 ? 'shows no story' : null;
 }
 
 /** What is wrong, or [] when nothing is. One publisher being down is not our fault; a refusal by our own site, or most failing, is. */
-export function verdict({ pictures, stories, emptyPages }) {
+export function verdict({ pictures, stories, emptyPages, strays = [] }) {
   const problems = emptyPages.map((p) => `${p} served no headlines`);
+  if (strays.length) problems.push(`the topic filter showed ${strays.length} stories from outside the topic, such as "${strays[0]}"`);
   const badPictures = pictures.filter((p) => !p.ok);
   const refusedPictures = badPictures.filter((p) => p.status === 403 || p.status === 429);
   if (pictures.length < MIN_PICTURES) problems.push(`only ${pictures.length} news pictures on the pages`);
@@ -94,12 +96,12 @@ async function main() {
 
   const feed = await (await get('/api/news/articles?limit=60&offset=0')).json();
   const stories = [];
-  // Safari's engine as an iPhone: what most readers open a shared link with.
-  const { webkit, devices } = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/package.json`)('playwright');
-  const browser = await webkit.launch();
+  const strays = [];
+  const { chromium } = createRequire(`${process.env.PLAYWRIGHT_DIR || process.cwd()}/package.json`)('playwright');
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] } : {});
   try {
     for (const story of oneStoryEach(feed.data || [])) {
-      const page = await browser.newPage(devices['iPhone 15']);
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       let status = 0;
       let problem = 'did not open';
       try {
@@ -119,11 +121,21 @@ async function main() {
       await page.close();
       stories.push({ source: story.source_name, url: story.source_url, status, problem, ok: status === 200 && !problem });
     }
+    // Titles are compared on letters and digits: the page recases them.
+    const plain = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const topic = await (await get('/api/news/articles?limit=24&offset=0&category=industry')).json();
+    const allowed = new Set((topic.data || []).map((s) => plain(s.title)));
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${SITE}/hub/news?topic=industry`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.waitForTimeout(9_000);
+    const shown = await page.locator('.news-card-wrap h3, .list-title-btn').allTextContents();
+    strays.push(...shown.filter((t) => !allowed.has(plain(t))));
+    await page.close();
   } finally {
     await browser.close();
   }
 
-  const problems = verdict({ pictures, stories, emptyPages });
+  const problems = verdict({ pictures, stories, emptyPages, strays });
   const report = { problems, pictures: pictures.length, badPictures: pictures.filter((p) => !p.ok).slice(0, 10), stories };
   if (process.env.NEWS_CHECK_REPORT) writeFileSync(process.env.NEWS_CHECK_REPORT, JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
