@@ -1694,6 +1694,8 @@ import './invite-signup-hardening.law.test.mjs';
 import './a-personal-signup-link-prefills-the-lead.law.test.mjs';
 // 2026-12-19: Keep /auth/signup and /auth/login mounted across shallow ?authError= cleanup, validate referral asset URLs, and guard Kings Club invite flow in real Chromium E2E.
 import './auth-cancel-banner-and-asset-url-hardening.law.test.mjs';
+// 2026-12-19: club invite ticket promo scoping, AES-256-GCM ?p= prefill tokens, direct bot OG preview, /auth/login invite parity, trust strip, social proof, geo Step 2, and IAB escape hatch.
+import './invite-signup-funnel-polish.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

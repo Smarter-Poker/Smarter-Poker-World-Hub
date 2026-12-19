@@ -153,7 +153,9 @@ test('Root Cause 7 & Phase 2: completion screen has big username, Copy, one-tap 
     assert.match(signup, /data-testid="club-invite-username"/);
     assert.match(signup, /data-testid="club-invite-sms-btn"/);
     assert.match(signup, /href=\{`sms:\?&body=\$\{encodeURIComponent/);
-    assert.match(signup, /Send This Username To Your Host/);
+    const promoSrc = read('src/lib/clubInvitePromo.mjs');
+    assert.match(promoSrc, /Send This Username To Your Host/);
+    assert.match(signup, /resolveClubInvitePromo/);
     assert.match(signup, /const prefill = initialPrefill \|\| \{/);
     assert.match(signup, /trackMetaOnce\(`vc:club-invite:\$\{clubReferral\.code\}`/);
     assert.match(signup, /capture\('invite_signup_viewed'/);
@@ -165,5 +167,5 @@ test('getServerSideProps on /auth/signup dynamically imports signupReferralBindi
     const signup = read('pages/auth/signup.js');
     assert.match(signup, /export async function getServerSideProps\(\{ req, res, query \}\)/);
     assert.match(signup, /await import\('\.\.\/\.\.\/src\/lib\/signupReferralBinding'\)/);
-    assert.match(signup, /return \{ props: \{ initialClubReferral: null, initialPrefill \} \};/);
+    assert.match(signup, /return \{ props: \{ initialClubReferral: null, initialPrefill, initialGeo \} \};/);
 });
