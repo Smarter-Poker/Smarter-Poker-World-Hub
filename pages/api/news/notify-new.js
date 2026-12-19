@@ -7,6 +7,7 @@
  *
  * POST (or GET, for schedulers that can only issue GET) /api/news/notify-new
  *   Auth   : Authorization: Bearer $CRON_SECRET  OR  x-admin-key: $ADMIN_API_KEY
+ *            OR database service authority (the workers; see databaseServiceAuthority.js)
  *   Query  : ?dryRun=1   report what WOULD be pushed, send nothing
  *            ?hours=24   how far back to look for new articles (1..168)
  *            ?limit=3    max articles pushed per invocation (1..10)
@@ -50,6 +51,7 @@ import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/comma
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { matchesFollows } from '../../../src/lib/news/storyDesk.mjs';
+import { databaseServiceClient } from '../../../src/lib/server/databaseServiceAuthority';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 let _supabase = null;
@@ -65,12 +67,14 @@ function getSupabase() {
 // Admin/maintenance guard: CRON_SECRET bearer (cron jobs) or x-admin-key
 // (operators). Credentials are required in EVERY environment — this route
 // pushes to real devices, so there is deliberately no NODE_ENV escape hatch.
-function isAuthorized(req) {
+async function isAuthorized(req) {
     const cronSecret = process.env.CRON_SECRET;
     if (authorizedAlert(req, cronSecret)) return true;
     const adminKey = process.env.ADMIN_API_KEY;
     if (authorizedAlert(req, adminKey, 'x-admin-key')) return true;
-    return false;
+    // The workers hold a different CRON_SECRET by design. Comparing against ours refused
+    // every story alert they ever sent (2026-12-18).
+    return Boolean(await databaseServiceClient(req));
 }
 
 function clampInt(value, fallback, min, max) {
@@ -189,9 +193,14 @@ export default async function handler(req, res) {
   if (!['GET', 'POST'].includes(req.method)) {
       return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
-  if (!isAuthorized(req)) {
-      log('unauthorized', { method: req.method });
-      return res.status(401).json({ success: false, error: 'Unauthorized' });
+  try {
+      if (!(await isAuthorized(req))) {
+          log('unauthorized', { method: req.method });
+          return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+  } catch (_authorityUnknown) {
+      log('authority_unknown', { method: req.method });
+      return res.status(503).json({ success: false, error: 'Authorization could not be checked' });
   }
 
   try {
