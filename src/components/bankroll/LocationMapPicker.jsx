@@ -18,6 +18,7 @@
 import { GRADIENTS, METAL } from './metalStyles';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Z_INDEX } from '../../lib/zIndexAuthority';
+import { toLeafletLatLng } from '../../lib/poker-near-me/mapPoint.mjs';
 
 export default function LocationMapPicker({ initialLat, initialLng, onConfirm, onClose }) {
     const mapRef = useRef(null);
@@ -26,7 +27,8 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
     const [address, setAddress] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearching, setIsSearching] = useState(false);
-    const [coords, setCoords] = useState({ lat: initialLat || 41.8781, lng: initialLng || -87.6298 }); // default: Chicago
+    const initialPair = toLeafletLatLng(initialLat, initialLng);
+    const [coords, setCoords] = useState(initialPair ? { lat: initialPair[0], lng: initialPair[1] } : { lat: 41.8781, lng: -87.6298 }); // default: Chicago
     const [mapReady, setMapReady] = useState(false);
     const searchTimeoutRef = useRef(null);
 
@@ -60,7 +62,7 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
             let startLat = coords.lat;
             let startLng = coords.lng;
 
-            if (!initialLat && navigator.geolocation) {
+            if (!initialPair && navigator.geolocation) {
                 try {
                     const pos = await new Promise((resolve, reject) =>
                         navigator.geolocation.getCurrentPosition(resolve, reject, {
@@ -68,9 +70,11 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                             timeout: 8000,
                         })
                     );
-                    startLat = pos.coords.latitude;
-                    startLng = pos.coords.longitude;
-                    if (!cancelled) setCoords({ lat: startLat, lng: startLng });
+                    const gpsPair = toLeafletLatLng(pos?.coords?.latitude, pos?.coords?.longitude);
+                    if (gpsPair) {
+                        [startLat, startLng] = gpsPair;
+                        if (!cancelled) setCoords({ lat: startLat, lng: startLng });
+                    }
                 } catch {
                     // Use default coordinates
                 }
@@ -143,7 +147,8 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
                 setAddress(data.display_name);
             }
         } catch {
-            setAddress(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+            const safePair = toLeafletLatLng(lat, lng);
+            if (safePair) setAddress(`${safePair[0].toFixed(4)}, ${safePair[1].toFixed(4)}`);
         }
     }, []);
 
@@ -160,8 +165,9 @@ export default function LocationMapPicker({ initialLat, initialLng, onConfirm, o
             const results = await res.json().catch(() => []);
             if (Array.isArray(results) && results.length > 0) {
                 const { lat, lon, display_name } = results[0];
-                const newLat = parseFloat(lat);
-                const newLng = parseFloat(lon);
+                const nextPair = toLeafletLatLng(lat, lon);
+                if (!nextPair) return;
+                const [newLat, newLng] = nextPair;
                 setCoords({ lat: newLat, lng: newLng });
                 setAddress(display_name);
 

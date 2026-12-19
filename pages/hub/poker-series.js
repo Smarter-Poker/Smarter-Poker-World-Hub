@@ -21,6 +21,7 @@ import { etagFetchJson } from '../../src/lib/poker-near-me/offlineCache';
 import { getMenuConfig } from '../../src/config/hamburgerMenus';
 import useVenueRealtime from '../../src/hooks/useVenueRealtime';
 import { resolveEntityCoordinates, haversineDistance } from '../../src/lib/geoUtils';
+import { mapPoint, toLeafletLatLng } from '../../src/lib/poker-near-me/mapPoint.mjs';
 import useSWR from 'swr';
 import PokerIdentityMark from '../../src/components/poker-near-me/PokerIdentityMark';
 import { PokerNearMePanelShell, PokerNearMeConsoleIcon } from '../../src/components/poker-near-me/PokerNearMeConsole';
@@ -677,17 +678,20 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
             case 'gtd':
                 result.sort((a, b) => (Number(b.total_guaranteed || b.guaranteed_pool || b.main_event_guaranteed || 0)) - (Number(a.total_guaranteed || a.guaranteed_pool || a.main_event_guaranteed || 0)));
                 break;
-            case 'distance':
-                if (userLocation) {
+            case 'distance': {
+                const origin = mapPoint(userLocation);
+                if (origin) {
                     // Pre-calculate to avoid O(N^2) bottleneck mapping findVenueCoords inside sort comparator
                     const distCache = new Map();
                     result.forEach(s => {
                         const c = findVenueCoords(s);
-                        distCache.set(s, c ? haversineDistance(userLocation.lat, userLocation.lng, c.latitude, c.longitude) : Infinity);
+                        const pair = c ? toLeafletLatLng(c.latitude, c.longitude) : null;
+                        distCache.set(s, pair ? haversineDistance(origin.lat, origin.lng, pair[0], pair[1]) : Infinity);
                     });
                     result.sort((a, b) => distCache.get(a) - distCache.get(b));
                 }
                 break;
+            }
             default: break;
         }
 
@@ -706,10 +710,10 @@ export default function PokerSeriesPage({ initialSeries = [], seriesIndex = [], 
 
         filteredSeries.forEach(series => {
             const venueMatch = findVenueCoords(series);
-            if (!venueMatch || !venueMatch.latitude || !venueMatch.longitude) return;
+            const coords = venueMatch ? toLeafletLatLng(venueMatch.latitude, venueMatch.longitude) : null;
+            if (!coords) return;
 
-            let renderLat = venueMatch.latitude;
-            let renderLng = venueMatch.longitude;
+            let [renderLat, renderLng] = coords;
 
             // Offset jitter for overlapping pins
             const offsetKey = `${renderLat.toFixed(1)}_${renderLng.toFixed(1)}`;
