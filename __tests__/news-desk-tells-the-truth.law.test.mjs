@@ -180,7 +180,10 @@ test('every release is followed by a real read of the live news pages', () => {
   assert.doesNotMatch(wf, /schedule:/);
   assert.match(wf, /playwright/, 'a real browser: a crashed page still answers 200 with full text');
   assert.equal(storyProblem('Error : 500 Back to the Lobby'), 'shows an error');
-  assert.equal(storyProblem('via smarter.poker'), 'shows no story');
+  assert.equal(storyProblem('Menu Log In'), 'shows no story');
+  assert.doesNotMatch(read('src/lib/news/readerHtml.mjs'), /via smarter\.poker/, "the publisher's page is credited to the publisher, not stamped as ours");
+  // GitHub refuses a workflow that reads `runner` in a job's env, and shows no failing check for it.
+  assert.doesNotMatch(wf.slice(wf.indexOf('jobs:'), wf.indexOf('    steps:')), /runner\.temp/);
   assert.equal(storyProblem('word '.repeat(200)), null);
   assert.equal(newsPictures('<img src="/api/news/image?u=a&amp;w=1"><img src="/logo.png">').length, 1);
   assert.equal(oneStoryEach([{ source_name: 'A', source_url: 'https://a/1' }, { source_name: 'A', source_url: 'https://a/2' }, { source_name: 'B', source_url: 'https://b/video/1' }]).length, 1);
