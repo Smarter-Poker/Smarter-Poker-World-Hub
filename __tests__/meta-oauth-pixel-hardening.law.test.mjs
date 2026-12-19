@@ -414,10 +414,12 @@ describe('Law 6 & 7: Phone-Only Facebook Recovery, Meta OG/Domain Tags & Ops Run
     assert.match(app, /property="og:image:alt"/);
     assert.match(seoHead, /property="og:image:alt"/);
 
-    // Homepage description must stay <= 155 chars so Meta Sharing Debugger never truncates mid-word
-    const descMatch = home.match(/description="([^"]+)"/);
-    assert.ok(descMatch, 'pages/index.js must pass a description prop to SEOHead');
-    assert.ok(descMatch[1].length <= 155, `Homepage OG description must be <= 155 chars, got ${descMatch[1].length}`);
+    // Homepage ogDescription must stay <= 155 chars so Meta Sharing Debugger never truncates mid-word,
+    // while keeping canonical AEO description intact for the-entity-graph-is-connected.law.test.mjs.
+    assert.match(seoHead, /property="og:description"\s+content=\{props\.ogDescription\}/);
+    const ogDescMatch = home.match(/ogDescription="([^"]+)"/);
+    assert.ok(ogDescMatch, 'pages/index.js must pass an ogDescription prop to SEOHead');
+    assert.ok(ogDescMatch[1].length <= 155, `Homepage OG description must be <= 155 chars, got ${ogDescMatch[1].length}`);
 
     // Login invalid credentials message reminds OAuth users about Google/Facebook
     assert.match(login, /Magic Link, Google, Or Facebook/i);
