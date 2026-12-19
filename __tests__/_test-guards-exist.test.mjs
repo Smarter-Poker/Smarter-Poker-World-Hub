@@ -1795,3 +1795,5 @@ import './listing-profiles-are-verified-and-wired.law.test.mjs';
 // Imported so CHECK 8 runs it on every pull request.
 import './hub-page-summary-smarterdesign.law.test.mjs';
 import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a news link shows the full story with no tap
+// 2026-12-18: the digest's BBJ rake and horse cash report plans with known dates.
+import './digest-house-figures-plans-with-known-dates.law.test.mjs';
