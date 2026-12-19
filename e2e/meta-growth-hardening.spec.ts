@@ -180,4 +180,79 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     expect(bodyText).not.toContain('—');
     expect(pageErrors).toEqual([]);
   });
+
+  test('Kings Club invite (/auth/signup?invite=ZG9YGMZ) brands page with host card, real invite code, Google first in Safari, non-silent Continue, and calm Facebook cancel return', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await stubExternalThirdParties(page);
+
+    await page.route('**/api/auth/signup-referral', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          locked: true,
+          referral: {
+            code: 'ZG9YGMZ',
+            kind: 'club',
+            playerNumber: '1',
+            alias: 'KingFish',
+            inviterName: 'Dan Bekavac',
+            inviterFirstName: 'Dan',
+            inviterAvatarUrl: 'https://kuklfnapbkmacvwxktbh.supabase.co/storage/v1/object/public/avatars/47965354-0e56-43ef-931c-ddaab82af765/avatar.jpg',
+            clubName: 'KINGS CLUB',
+            clubNumber: '25450',
+            clubLogoUrl: '/hub/club-arena/images/kings-club-logo.png',
+            joinPath: '/hub/club-arena/invite/kings?ref=1&i=ZG9YGMZ',
+          },
+        }),
+      });
+    });
+
+    await page.goto('/auth/signup?invite=ZG9YGMZ&ref=1&redirect=%2Fhub%2Fclub-arena%2Finvite%2Fkings%3Fref%3D1%26i%3DZG9YGMZ', {
+      waitUntil: 'domcontentloaded',
+    });
+
+    // 1. Headline & co-branded Kings Club banner + host card + 2-step guide
+    await expect(page.locator('h1').first()).toContainText('Join Kings Club On Smarter.Poker');
+    await expect(page.getByTestId('signup-club-invite-banner')).toBeVisible();
+    await expect(page.getByTestId('signup-club-host-card')).toContainText('Dan (KingFish)');
+    await expect(page.getByTestId('signup-club-steps-guide')).toContainText('Step 2: Join Kings Club');
+
+    // 2. Referral input shows REAL code ZG9YGMZ, NOT "1"
+    const referralInput = page.locator('#signup-referral-code');
+    await expect(referralInput).toHaveValue('ZG9YGMZ');
+
+    // 3. Social buttons on top, Google FIRST in normal mobile browser
+    const providers = page.locator('.bridge-providers');
+    await expect(providers).toHaveAttribute('data-facebook-first', 'false');
+    await expect(providers.locator('button.bridge-provider').first()).toContainText('Continue With Google');
+
+    // 4. Clicking Continue with empty fields is NEVER silent
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('[role="alert"]').first()).toContainText(/Enter Your First Name|Still Needed/i);
+
+    // 5. Cancelling Facebook OAuth returns calmly without red "Permissions error" page
+    await page.evaluate(() => {
+      sessionStorage.setItem('oauth_origin', '/auth/signup');
+      sessionStorage.setItem('oauth_origin_search', '?invite=ZG9YGMZ&ref=1&redirect=%2Fhub%2Fclub-arena%2Finvite%2Fkings%3Fref%3D1%26i%3DZG9YGMZ');
+    });
+    await page.goto('/auth/callback?error=access_denied&error_reason=user_denied&error_description=Permissions+error', {
+      waitUntil: 'domcontentloaded',
+    });
+    await expect(page).toHaveURL(/\/auth\/signup.*invite=ZG9YGMZ/, { timeout: 8000 });
+    await expect(page.getByTestId('signup-oauth-canceled-notice')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('Permissions error');
+
+    expect(pageErrors).toEqual([]);
+    await context.close();
+  });
 });

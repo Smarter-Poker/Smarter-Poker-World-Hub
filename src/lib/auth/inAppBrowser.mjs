@@ -79,6 +79,10 @@ export function shouldPromoteFacebookAuth({ userAgent = '', query = {}, firstTou
   const iab = detectInAppBrowser(userAgent);
   if (iab.isMetaIAB) return true;
 
+  // Club invite links opened in a real browser (Safari/Chrome) keep Google
+  // first because Google OAuth works fastest outside Meta's WebView.
+  if (oneParam(query?.invite)) return false;
+
   const utmSource = (
     oneParam(query?.utm_source) ||
     String(firstTouch?.acquisition_utm_source || '')
