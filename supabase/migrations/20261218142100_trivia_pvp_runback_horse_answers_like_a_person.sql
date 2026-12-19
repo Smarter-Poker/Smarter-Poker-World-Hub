@@ -144,7 +144,7 @@ BEGIN
     SELECT * INTO r FROM public.trivia_pvp_runbacks WHERE source_match_id=src;
     SELECT * INTO prev FROM public.trivia_pvp_runbacks WHERE match_id=src;
     IF prev.series_id IS NOT NULL THEN
-        SELECT * INTO mine,theirs FROM public.trivia_pvp__runback_score(prev.series_id,prev.game_number,p_user_id,rival);
+        SELECT s.mine,s.theirs INTO mine,theirs FROM public.trivia_pvp__runback_score(prev.series_id,prev.game_number,p_user_id,rival) s;
         continuation := prev.game_number < prev.best_of AND greatest(mine,theirs) <= prev.best_of/2;
     END IF;
     IF due THEN
@@ -269,7 +269,7 @@ BEGIN
         r.expires_at := m.completed_at+interval '24 hours';
         state := CASE WHEN r.expires_at<=t THEN 'expired' ELSE 'available' END;
     ELSE
-        SELECT * INTO mine,theirs FROM public.trivia_pvp__runback_score(r.series_id,r.game_number,p_user_id,rival);
+        SELECT s.mine,s.theirs INTO mine,theirs FROM public.trivia_pvp__runback_score(r.series_id,r.game_number,p_user_id,rival) s;
         state := CASE WHEN r.cancelled_at IS NOT NULL THEN 'cancelled'
             WHEN r.match_id IS NULL AND r.expires_at<=t THEN 'expired'
             WHEN r.match_id IS NULL THEN 'pending'

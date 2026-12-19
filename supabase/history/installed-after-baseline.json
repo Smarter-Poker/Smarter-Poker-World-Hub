@@ -2062,8 +2062,8 @@
     },
     {
       "path": "supabase/migrations/20261218142100_trivia_pvp_runback_horse_answers_like_a_person.sql",
-      "sha256": "f58d014fc0e00ccd3b91cd923677a941ebef4df23ab358188b19e287f3a326a1",
-      "installedVersion": "20261219032339",
+      "sha256": "884c1fdd9c1f2822c91513a9cf0e9ce37927d8d9fb0b1d851757a55e5829e9c6",
+      "installedVersion": "20261219033916",
       "installedName": "trivia_pvp_runback_horse_answers_like_a_person"
     }
   ]
