@@ -60,7 +60,25 @@ export default async function handler(req, res) {
             return res.status(403).json({ error: 'This Signup Step Is For A New Social Account' });
         }
         if (membership.signup_profile_details_completed === true) {
-            return res.status(200).json({ success: true, completed: true, referralNotice: membership.signup_referral_notice || null });
+            const completedReferral = membership.signup_referral || readSignupReferralBinding(req) || null;
+            const rawCompletedNext = membership.signup_profile_next || req.body.next;
+            const safeCompletedNext = isSafeRelativePath(rawCompletedNext) && !/^\/auth(?:\/|\?|$)/.test(rawCompletedNext) ? rawCompletedNext : '/hub';
+            const completedNext = referralDestination(safeCompletedNext, completedReferral);
+            let completedAlias = account.user_metadata?.username || account.user_metadata?.poker_alias || null;
+            if (!completedAlias && completedReferral?.kind === 'club') {
+                try {
+                    const { data: prof } = await db.from('profiles').select('username').eq('id', caller.id).maybeSingle();
+                    if (prof?.username) completedAlias = prof.username;
+                } catch { /* non-blocking */ }
+            }
+            return res.status(200).json({
+                success: true,
+                completed: true,
+                referralNotice: membership.signup_referral_notice || null,
+                ...(completedReferral ? { referral: completedReferral } : {}),
+                ...(completedAlias ? { username: completedAlias } : {}),
+                next: completedNext,
+            });
         }
         if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
             return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
@@ -121,6 +139,31 @@ export default async function handler(req, res) {
         });
         if (metadataError) throw new Error('Signup Details Save Failed');
         if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
+        // Notify club host + enqueue pending ticket for club-invited signups (non-blocking, idempotent).
+        if (referral?.kind === 'club' && referral?.code) {
+            try {
+                const { recordAndNotifyHostClubInviteSignup } = await import('../../../src/lib/acquisition/hostInviteTicketAlert.mjs');
+                const { readMetaCookiesFromRequest } = await import('../../../src/lib/meta/capiServer.mjs');
+                const { attr } = readMetaCookiesFromRequest(req);
+                const fullName = account.user_metadata?.full_name || account.user_metadata?.name || '';
+                const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+                await recordAndNotifyHostClubInviteSignup(db, {
+                    userId: caller.id,
+                    email: account.email || '',
+                    firstName: account.user_metadata?.first_name || parts[0] || '',
+                    lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
+                    username: profile?.username || req.body?.pokerAlias || '',
+                    inviteCode: referral.code,
+                    clubName: referral.clubName || 'Kings Club',
+                    clubNumber: referral.clubNumber || '25450',
+                    authMethod: membership.provider || 'oauth',
+                    utm: attr || null,
+                    phoneVerified: false,
+                });
+            } catch {
+                /* host alert never blocks signup completion */
+            }
+        }
         return res.status(200).json({ success: true, next, referralNotice });
     } catch {
         return res.status(503).json({ error: 'Your Profile Could Not Be Saved. Please Try Again.' });

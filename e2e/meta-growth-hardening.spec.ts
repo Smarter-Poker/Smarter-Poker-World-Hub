@@ -259,4 +259,77 @@ test.describe('Meta IAB Auth UX, Verified Pixel 1146750628163022, WebView Guard 
     expect(pageErrors).toEqual([]);
     await context.close();
   });
+
+  test('Mobile speed diet on /auth/* skips audio & health probes, /auth/login?invite=ZG9YGMZ brands Kings Club with Google first, and FB IAB exposes proactive Copy Invite Link', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    const wastedRequests: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('request', (req) => {
+      const u = req.url();
+      if (u.includes('/audio/') || u.includes('/auth/v1/health')) {
+        wastedRequests.push(u);
+      }
+    });
+    await stubExternalThirdParties(page);
+
+    await page.route('**/api/auth/signup-referral', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          locked: true,
+          referral: {
+            code: 'ZG9YGMZ',
+            kind: 'club',
+            playerNumber: '1',
+            alias: 'KingFish',
+            inviterName: 'Dan Bekavac',
+            clubName: 'KINGS CLUB',
+            clubNumber: '25450',
+            clubLogoUrl: '/hub/club-arena/images/kings-club-logo.png',
+            joinPath: '/hub/club-arena/invite/a41434bb-8d0c-400a-8f0d-e8b3d65afed4?ref=1&i=ZG9YGMZ',
+          },
+        }),
+      });
+    });
+
+    // 1. /auth/signup speed diet: zero /audio/* and zero /auth/v1/health requests
+    await page.goto('/auth/signup?invite=ZG9YGMZ', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('club-invite-brand-card')).toBeVisible();
+    expect(wastedRequests, 'Mobile /auth/signup must skip SoundEngine audio and /auth/v1/health probes').toEqual([]);
+
+    // 2. Branded /auth/login?invite=ZG9YGMZ renders club card and keeps Google first in standard Safari/Chrome
+    await page.goto('/auth/login?invite=ZG9YGMZ', { waitUntil: 'domcontentloaded' });
+    const loginProviders = page.locator('.bridge-providers');
+    await expect(loginProviders).toHaveAttribute('data-facebook-first', 'false');
+    await expect(loginProviders.locator('button.bridge-provider').first()).toContainText('Continue With Google');
+    expect(pageErrors).toEqual([]);
+    await context.close();
+
+    // 3. Facebook IAB on /auth/signup shows proactive Copy Invite Link before any button is tapped
+    const iabContext = await browser.newContext({
+      baseURL,
+      userAgent: FB_IAB_UA,
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const iabPage = await iabContext.newPage();
+    const iabErrors: string[] = [];
+    iabPage.on('pageerror', (err) => iabErrors.push(err.message));
+    await stubExternalThirdParties(iabPage);
+    await iabPage.goto('/auth/signup?invite=ZG9YGMZ', { waitUntil: 'domcontentloaded' });
+    await expect(iabPage.getByTestId('copy-invite-link-proactive')).toBeVisible();
+    expect(iabErrors).toEqual([]);
+    await iabContext.close();
+  });
 });

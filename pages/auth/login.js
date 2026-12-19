@@ -36,7 +36,7 @@ import {
   reportAuthError,
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
-import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import { authSwitchHref, isSafeRelativePath, rememberInvite, safeClubArenaPath } from '../../src/lib/clubInvite';
 import {
   claimPendingCommanderInvite,
   readPendingCommanderInvite,
@@ -90,9 +90,36 @@ function navigateWithFreshAuth(destination, router) {
   router.push(destination);
 }
 
-export default function LoginPage() {
+export async function getServerSideProps({ req, res, query }) {
+  try {
+    const binding = await import('../../src/lib/signupReferralBinding');
+    const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    let referral = await binding.readOrPromoteSignupReferral(req, res);
+    if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
+      referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club') {
+      const enriched = typeof binding.enrichClubReferralHost === 'function'
+        ? await binding.enrichClubReferralHost(referral)
+        : referral;
+      return { props: { initialClubReferral: enriched || referral } };
+    }
+  } catch {
+    /* Non-blocking: login stays functional without club SSR context. */
+  }
+  return { props: { initialClubReferral: null } };
+}
+
+export default function LoginPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
+  const loginClubReferral = initialClubReferral?.kind === 'club' ? initialClubReferral : null;
+  const loginClubName = loginClubReferral?.clubName || '';
+  const loginHostName = loginClubReferral
+    ? (loginClubReferral.inviterName && loginClubReferral.alias && loginClubReferral.inviterName.toLowerCase() !== loginClubReferral.alias.toLowerCase()
+      ? `${loginClubReferral.inviterName} (${loginClubReferral.alias})`
+      : (loginClubReferral.inviterName || loginClubReferral.alias || 'Your Host'))
+    : '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -553,17 +580,22 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
+    const rawInv = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    if (rawInv && typeof rememberInvite === 'function') rememberInvite(rawInv);
     const ua = window.navigator?.userAgent || '';
     const detected = detectInAppBrowser(ua);
     setIabInfo(detected);
+    const hasClubInvite = Boolean(loginClubReferral || rawInv);
     setPromoteFacebook(
-      shouldPromoteFacebookAuth({
-        userAgent: ua,
-        query: router.query,
-        firstTouch: firstTouchMetadata(),
-      })
+      hasClubInvite
+        ? Boolean(detected?.googleBlocked)
+        : shouldPromoteFacebookAuth({
+            userAgent: ua,
+            query: router.query,
+            firstTouch: firstTouchMetadata(),
+          })
     );
-  }, [router.query]);
+  }, [router.query, loginClubReferral]);
 
   // ─────────────────────────────────────────────────────────────────────────
   // OAUTH SIGN IN (Google, Facebook)
@@ -677,8 +709,40 @@ export default function LoginPage() {
         <meta name="twitter:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
-      <BridgeAuthShell title="Welcome Back">
+      <BridgeAuthShell title={loginClubName ? `Sign In For ${loginClubName}` : 'Welcome Back'}>
         <AuthEntryChoices current="login" query={router.query} />
+        {loginClubReferral && (
+          <div className="bridge-club-login-card" data-testid="login-club-invite-card">
+            <div className="bridge-club-login-top">
+              {loginClubReferral.clubLogoUrl && (
+                <img
+                  src={loginClubReferral.clubLogoUrl}
+                  alt={`${loginClubName} Logo`}
+                  className="bridge-club-login-logo"
+                />
+              )}
+              <div className="bridge-club-login-copy">
+                <span className="bridge-club-login-eyebrow">Smarter.Poker · {loginClubName}</span>
+                <p className="bridge-club-login-text">
+                  Sign In Below To Carry Your {loginClubName} Invite Straight Through And Claim Your Ticket.
+                </p>
+              </div>
+            </div>
+            <div className="bridge-club-login-host">
+              {loginClubReferral.inviterAvatarUrl && (
+                <img
+                  src={loginClubReferral.inviterAvatarUrl}
+                  alt={loginHostName}
+                  className="bridge-club-login-avatar"
+                />
+              )}
+              <div className="bridge-club-login-host-meta">
+                <strong>Invited By {loginHostName}</strong>
+                <span>Your {loginClubName} Host &amp; Agent</span>
+              </div>
+            </div>
+          </div>
+        )}
         {existingUser ? (
           <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
             <p className="bridge-foot">Signed In As <strong>{existingUser}</strong></p>

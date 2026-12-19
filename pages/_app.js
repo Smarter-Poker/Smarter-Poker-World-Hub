@@ -712,18 +712,25 @@ function NavigationGuard({ children }) {
       // This runs once on mount. If user is logged in on a new device,
       // their preferences (theme, poker felt, Geeves language, etc.)
       // are restored from profiles.app_settings JSONB.
+      // Skip on /auth/* routes so cold-lead mobile signup/login stay lean.
       // ═══════════════════════════════════════════════════════════════════
-      import('../src/lib/appSettingsSync')
-        .then(({ seedLocalStorageFromDB }) => {
-          seedLocalStorageFromDB().catch((e) =>
-            console.warn('[App] Handled promise rejection:', e?.message || e)
-          );
-        })
-        .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
+      const isAuthEntryPath = /^\/auth(?:\/|$)/.test(window.location.pathname || '');
+      if (!isAuthEntryPath) {
+        import('../src/lib/appSettingsSync')
+          .then(({ seedLocalStorageFromDB }) => {
+            seedLocalStorageFromDB().catch((e) =>
+              console.warn('[App] Handled promise rejection:', e?.message || e)
+            );
+          })
+          .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
+      }
     }
 
-    // Initialize SoundEngine for audio playback
-    SoundEngine.init().catch((err) => console.warn('[App] SoundEngine init failed:', err));
+    // Skip SoundEngine preload on /auth/* routes (cinematicIntro warms explicitly on tap)
+    const isAuthBootPath = typeof window !== 'undefined' && /^\/auth(?:\/|$)/.test(window.location.pathname || '');
+    if (!isAuthBootPath) {
+      SoundEngine.init().catch((err) => console.warn('[App] SoundEngine init failed:', err));
+    }
 
     // Inject the hiding CSS on mount
     const style = document.createElement('style');
@@ -1372,7 +1379,7 @@ export default function App({ Component, pageProps }) {
               </>
             )}
           </Head>
-          <AntiGravityProvider>
+          <AntiGravityProvider skipHealthCheck={resolvedPath.startsWith('/auth/')}>
             <WorldCopyPolicy worldId={worldCopyWorldId} />
             <ThemeProvider>
               <UnreadProvider>

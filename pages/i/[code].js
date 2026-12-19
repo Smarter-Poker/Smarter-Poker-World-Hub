@@ -69,6 +69,30 @@ export async function getServerSideProps({ params, req, res, query = {} }) {
         return { props: { invite: null, code } };
     }
 
+    if (countClick) {
+        try {
+            const [{ getSupabaseAdmin }, { readMetaCookiesFromRequest }] = await Promise.all([
+                import('../../lib/supabaseAdmin'),
+                import('../../src/lib/meta/capiServer.mjs'),
+            ]);
+            const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
+            if (adminDb) {
+                const { attr } = readMetaCookiesFromRequest(req);
+                const oneQ = (v) => (Array.isArray(v) ? v[0] : v);
+                await adminDb.from('club_invite_funnel_events').insert({
+                    invite_code: code,
+                    step: 'click',
+                    utm_source: String(oneQ(query?.utm_source) || attr?.utmSource || '').trim().slice(0, 64) || null,
+                    utm_medium: String(oneQ(query?.utm_medium) || attr?.utmMedium || '').trim().slice(0, 64) || null,
+                    utm_campaign: String(oneQ(query?.utm_campaign) || attr?.utmCampaign || '').trim().slice(0, 120) || null,
+                    utm_content: String(oneQ(query?.utm_content) || attr?.utmContent || '').trim().slice(0, 120) || null,
+                });
+            }
+        } catch {
+            /* funnel click telemetry never blocks redirect */
+        }
+    }
+
     // Share previews use the clicked club. Attribution for a new account uses
     // the first verified referral, including a still-live pre-upgrade club invite.
     const clickedReferral = referralFromResolvedClub(invite);
@@ -165,9 +189,6 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
     const forwarding = !preview && Boolean(signupHref);
     const headline = inviteHeadline(inviter.alias, club.name);
     const description = inviteDescription(club.figureLines, club.clubNumber);
-    const ogDescription = description && description.length > 155
-        ? `${description.slice(0, 152).trimEnd()}...`
-        : description;
 
     return (
         <>
@@ -180,7 +201,7 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <meta key="og-site-name" property="og:site_name" content="Smarter.Poker" />
                 <meta key="og-url" property="og:url" content={pageUrl} />
                 <meta key="og-title" property="og:title" content={headline} />
-                <meta key="og-description" property="og:description" content={ogDescription} />
+                <meta key="og-description" property="og:description" content={description} />
                 <meta key="og-image" property="og:image" content={ogImage} />
                 <meta key="og-image-alt" property="og:image:alt" content={headline} />
                 <meta key="og-image-width" property="og:image:width" content="1200" />
@@ -188,7 +209,7 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <meta key="og-image-type" property="og:image:type" content="image/png" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-title" name="twitter:title" content={headline} />
-                <meta key="twitter-description" name="twitter:description" content={ogDescription} />
+                <meta key="twitter-description" name="twitter:description" content={description} />
                 <meta key="twitter-image" name="twitter:image" content={ogImage} />
             </Head>
 

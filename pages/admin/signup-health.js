@@ -58,7 +58,8 @@ export async function getServerSideProps({ req, res }) {
     }
     const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes] = await Promise.all([
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -69,6 +70,8 @@ export async function getServerSideProps({ req, res }) {
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
+        adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50).then((r) => r, () => ({ data: [] })),
+        adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content').gte('created_at', sevenDaysAgo).limit(2000).then((r) => r, () => ({ data: [] })),
     ]);
 
     const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
@@ -80,6 +83,8 @@ export async function getServerSideProps({ req, res }) {
         email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
         sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
     };
+    const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
+    const kingsClubAdFunnel = aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []);
 
     return {
         props: {
@@ -92,8 +97,40 @@ export async function getServerSideProps({ req, res }) {
             attribution,
             seoFunnel,
             kingsClubInvites,
+            kingsClubTickets,
+            kingsClubAdFunnel,
             googleOneTapConfigured,
         },
+    };
+}
+
+function aggregateKingsClubFunnel(funnelRows) {
+    const byCampaign = {};
+    const byProvider = {};
+    const totals = { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
+    for (const ev of funnelRows) {
+        const st = ev?.step;
+        if (st in totals) totals[st] += 1;
+        const cKey = `${ev?.utm_campaign || 'direct'}|${ev?.utm_content || 'default'}`;
+        if (!byCampaign[cKey]) {
+            byCampaign[cKey] = {
+                campaign: ev?.utm_campaign || 'direct',
+                content: ev?.utm_content || 'default',
+                click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0,
+            };
+        }
+        if (st in byCampaign[cKey]) byCampaign[cKey][st] += 1;
+        if (ev?.provider) {
+            const pKey = String(ev.provider);
+            if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+            if (st in byProvider[pKey]) byProvider[pKey][st] += 1;
+        }
+    }
+    return {
+        windowDays: 7,
+        totals,
+        campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
+        providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
     };
 }
 
@@ -143,6 +180,8 @@ export default function SignupHealthDashboard(props) {
         generatedAt: props.generatedAt || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
+        kingsClubTickets: Array.isArray(props.kingsClubTickets) ? props.kingsClubTickets : [],
+        kingsClubAdFunnel: props.kingsClubAdFunnel || null,
         attribution: props.attribution || props.data?.attribution || null,
         seoFunnel: props.seoFunnel || props.data?.seoFunnel || null,
     });
@@ -186,6 +225,8 @@ export default function SignupHealthDashboard(props) {
                         attribution: json.attribution || healthProbe?.attribution || null,
                         seoFunnel: json.seoFunnel || healthProbe?.seoFunnel || null,
                         kingsClubInvites: json.kingsClubInvites || null,
+                        kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
+                        kingsClubAdFunnel: json.kingsClubAdFunnel || null,
                     });
                 }
             } catch (e) {
@@ -264,6 +305,20 @@ export default function SignupHealthDashboard(props) {
                     </div>
                 </section>
             ) : null}
+
+            <KingsClubTicketQueueCard
+                tickets={state.kingsClubTickets}
+                onRowUpdated={(updatedRow) => {
+                    setState((prev) => ({
+                        ...prev,
+                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => (r.id === updatedRow.id ? updatedRow : r)),
+                    }));
+                }}
+            />
+
+            <PersonalInviteLinkBuilderCard />
+
+            <KingsClubAdFunnelCard funnel={state.kingsClubAdFunnel} />
 
             <AttributionScorecard
                 attribution={state.attribution}
@@ -1008,6 +1063,498 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
     );
 }
 
+function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign }) {
+    const cleanCode = String(inviteCode || 'ZG9YGMZ').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'ZG9YGMZ';
+    const pairs = [];
+    const pushParam = (k, v) => {
+        if (v) pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+    };
+    const fn = String(firstName || '').trim().slice(0, 60);
+    const ln = String(lastName || '').trim().slice(0, 60);
+    const em = String(email || '').trim().slice(0, 120);
+    const phDigits = String(phone || '').replace(/\D/g, '');
+    const ph = phDigits.length === 11 && phDigits.startsWith('1') ? phDigits.slice(1) : phDigits.slice(0, 15);
+    const cmp = String(campaign || '').trim().slice(0, 80);
+    pushParam('fn', fn);
+    pushParam('ln', ln);
+    pushParam('email', em);
+    if (ph.length >= 7) pushParam('phone', ph);
+    pushParam('utm_source', 'host_sms');
+    pushParam('utm_medium', 'direct');
+    pushParam('utm_campaign', cmp);
+    const qs = pairs.join('&');
+    return `https://smarter.poker/i/${cleanCode}${qs ? `?${qs}` : ''}`;
+}
+
+function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
+    const [busyId, setBusyId] = useState(null);
+    const [feedback, setFeedback] = useState(null);
+    const rows = Array.isArray(tickets) ? tickets : [];
+    const pendingCount = rows.filter((r) => r.ticket_status === 'pending').length;
+    const issuedCount = rows.filter((r) => r.ticket_status === 'issued').length;
+    const flaggedCount = rows.filter((r) => r.risk_level === 'high' || r.risk_level === 'medium').length;
+
+    const runAction = async (id, action) => {
+        setBusyId(`${id}:${action}`);
+        setFeedback(null);
+        try {
+            const token = readLocalAccessToken();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ id, action }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json.error || `Request Failed (HTTP ${res.status})` });
+                return;
+            }
+            if (json.row && typeof onRowUpdated === 'function') {
+                onRowUpdated(json.row);
+            }
+            const labelMap = {
+                mark_issued: 'Ticket Marked Issued.',
+                mark_duplicate: 'Entry Marked Duplicate.',
+                mark_declined: 'Entry Marked Declined.',
+                send_reminder: json.alreadySent
+                    ? 'Reminder Was Already Sent Earlier.'
+                    : `Ticket Ready Reminder Sent (Email: ${json.emailSent ? 'Yes' : 'No'}, SMS: ${json.smsSent ? 'Yes' : 'No'}).`,
+            };
+            setFeedback({ type: 'ok', text: labelMap[action] || 'Updated.' });
+        } catch (err) {
+            setFeedback({ type: 'error', text: err?.message || 'Action Failed' });
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const riskBg = (level) => (level === 'high' ? '#991b1b' : level === 'medium' ? '#713f12' : '#166534');
+    const statusBg = (st) => (st === 'issued' ? '#166534' : st === 'duplicate' || st === 'declined' ? '#991b1b' : '#1d4ed8');
+
+    return (
+        <section
+            id="kings-club-tickets"
+            aria-labelledby="kings-club-tickets-title"
+            data-testid="kings-club-ticket-queue-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="kings-club-tickets-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Pending Kings Club Tickets
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Live Invite Signups Ready For Host Ticket Fulfillment And Duplicate Review.
+                    </p>
+                </div>
+                <div style={S.badgeGroup}>
+                    <span style={S.attrBadge}>Pending: {pendingCount}</span>
+                    <span style={S.attrBadge}>Issued: {issuedCount}</span>
+                    <span style={S.attrBadge}>Risk Flagged: {flaggedCount}</span>
+                    <a href="/hub/club-arena/clubs/kings-club" style={{ ...S.attrBadge, textDecoration: 'none', color: '#00D4FF' }}>
+                        Open Kings Club
+                    </a>
+                </div>
+            </div>
+
+            {feedback && (
+                <div
+                    role={feedback.type === 'error' ? 'alert' : 'status'}
+                    style={{
+                        padding: '10px 14px',
+                        marginBottom: 14,
+                        border: `1px solid ${feedback.type === 'error' ? '#991b1b' : '#166534'}`,
+                        background: feedback.type === 'error' ? 'rgba(153,27,27,0.22)' : 'rgba(22,101,52,0.22)',
+                        color: '#f2f7ff',
+                        fontSize: 13,
+                    }}
+                >
+                    {feedback.text}
+                </div>
+            )}
+
+            {rows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>No Kings Club Ticket Queue Signups Recorded Yet.</p>
+            ) : (
+                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Pending Kings Club Tickets">
+                    <table style={S.table}>
+                        <thead>
+                            <tr>
+                                <th style={S.th}>When</th>
+                                <th style={S.th}>Player</th>
+                                <th style={S.th}>Method</th>
+                                <th style={S.th}>Readiness</th>
+                                <th style={S.th}>Risk</th>
+                                <th style={S.th}>Campaign</th>
+                                <th style={S.th}>Status</th>
+                                <th style={S.th}>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row) => {
+                                const flags = Array.isArray(row.risk_flags) ? row.risk_flags : [];
+                                return (
+                                    <tr key={row.id}>
+                                        <td style={S.td}>{fmtAge(row.created_at)}</td>
+                                        <td style={S.td}>
+                                            <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
+                                            {row.display_name && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.display_name}</div>}
+                                        </td>
+                                        <td style={S.td}><code>{row.auth_method || 'unknown'}</code></td>
+                                        <td style={S.td}>
+                                            <div style={{ fontSize: 12, color: row.club_joined ? '#65e8aa' : '#bdd0e2' }}>
+                                                Club: {row.club_joined ? 'Joined' : 'Pending'}
+                                            </div>
+                                            <div style={{ fontSize: 12, color: row.phone_verified ? '#65e8aa' : '#aabcc4' }}>
+                                                Phone: {row.phone_verified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                        </td>
+                                        <td style={S.td}>
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: riskBg(row.risk_level), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                {row.risk_level || 'low'}
+                                            </span>
+                                            {flags.length > 0 && (
+                                                <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 4 }}>{flags.join(', ')}</div>
+                                            )}
+                                        </td>
+                                        <td style={S.td}>
+                                            <div style={{ fontSize: 12, color: '#bdd0e2' }}>{row.utm_campaign || 'Direct'}</div>
+                                            {row.utm_content && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.utm_content}</div>}
+                                        </td>
+                                        <td style={S.td}>
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: statusBg(row.ticket_status), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                {row.ticket_status || 'pending'}
+                                            </span>
+                                        </td>
+                                        <td style={S.td}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                                {row.ticket_status !== 'issued' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'mark_issued')}
+                                                        style={S.actionBtnPrimary}
+                                                    >
+                                                        Mark Ticket Sent
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    disabled={busyId !== null || Boolean(row.reminder_sent_at)}
+                                                    onClick={() => runAction(row.id, 'send_reminder')}
+                                                    style={S.actionBtnSecondary}
+                                                >
+                                                    {row.reminder_sent_at ? 'Reminder Sent' : 'Send Reminder'}
+                                                </button>
+                                                {row.ticket_status === 'pending' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'mark_duplicate')}
+                                                        style={S.actionBtnDanger}
+                                                    >
+                                                        Duplicate
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function PersonalInviteLinkBuilderCard() {
+    const [inviteCode, setInviteCode] = useState('ZG9YGMZ');
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
+    const [email, setEmail] = useState('');
+    const [phone, setPhone] = useState('');
+    const [campaign, setCampaign] = useState('kings_club_host_sms');
+    const [bulkCsv, setBulkCsv] = useState('');
+    const [copiedLabel, setCopiedLabel] = useState('');
+
+    const personalUrl = buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign });
+    const greeting = firstName.trim() || 'there';
+    const textStep1 = `Hey ${greeting}, it is Dan from Kings Club on Smarter.Poker. Still want me to hold your tournament ticket for the next event? Reply YES and I will send your personal invite link.`;
+    const textStep2 = `Awesome ${greeting}, here is your personal Kings Club invite link (your info is already filled in, just tap Continue with Google or Facebook and text me your username when done): ${personalUrl}`;
+
+    const copyText = (value, label) => {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(value).then(() => {
+                setCopiedLabel(label);
+                setTimeout(() => setCopiedLabel(''), 2500);
+            }).catch(() => {
+                setCopiedLabel('Copy Failed');
+            });
+        }
+    };
+
+    const bulkRows = bulkCsv
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 50)
+        .map((line, index) => {
+            const parts = line.split(',').map((p) => p.trim());
+            const rowFirst = parts[0] || '';
+            const rowLast = parts[1] || '';
+            const rowEmail = parts[2] || '';
+            const rowPhone = parts[3] || '';
+            return {
+                key: `${index}-${rowFirst}-${rowEmail}`,
+                firstName: rowFirst,
+                lastName: rowLast,
+                email: rowEmail,
+                url: buildPersonalInviteLink({
+                    inviteCode,
+                    firstName: rowFirst,
+                    lastName: rowLast,
+                    email: rowEmail,
+                    phone: rowPhone,
+                    campaign,
+                }),
+            };
+        });
+
+    return (
+        <section
+            id="personal-invite-link-builder"
+            aria-labelledby="personal-invite-builder-title"
+            data-testid="personal-invite-link-builder"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="personal-invite-builder-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Personal Invite Link &amp; SMS Builder
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Build Pre-Filled Route A Links And Two-Step Texts That Convert Cold Leads Into Players.
+                    </p>
+                </div>
+                {copiedLabel && (
+                    <span role="status" style={{ ...S.attrBadge, borderColor: '#65e8aa', color: '#65e8aa' }}>
+                        Copied: {copiedLabel}
+                    </span>
+                )}
+            </div>
+
+            <div style={S.builderGrid}>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Invite Code</span>
+                    <input type="text" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} style={S.builderInput} />
+                </label>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>First Name</span>
+                    <input type="text" placeholder="Alex" value={firstName} onChange={(e) => setFirstName(e.target.value)} style={S.builderInput} />
+                </label>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Last Name</span>
+                    <input type="text" placeholder="Rivera" value={lastName} onChange={(e) => setLastName(e.target.value)} style={S.builderInput} />
+                </label>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Email</span>
+                    <input type="email" placeholder="alex@example.com" value={email} onChange={(e) => setEmail(e.target.value)} style={S.builderInput} />
+                </label>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Phone</span>
+                    <input type="tel" placeholder="5551234567" value={phone} onChange={(e) => setPhone(e.target.value)} style={S.builderInput} />
+                </label>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Campaign Tag</span>
+                    <input type="text" value={campaign} onChange={(e) => setCampaign(e.target.value)} style={S.builderInput} />
+                </label>
+            </div>
+
+            <div style={{ marginTop: 14, background: '#071321', border: '1px solid #2b4663', padding: 12 }}>
+                <div style={S.attrLabel}>Generated Personal Link</div>
+                <code style={{ display: 'block', marginTop: 6, color: '#38bdf8', fontSize: 13, wordBreak: 'break-all' }}>
+                    {personalUrl}
+                </code>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                    <button type="button" onClick={() => copyText(personalUrl, 'Personal Link')} style={S.actionBtnPrimary}>
+                        Copy Personal Link
+                    </button>
+                    <button type="button" onClick={() => copyText(textStep1, 'Text 1 (Get A Yes)')} style={S.actionBtnSecondary}>
+                        Copy Text 1 (Get A Yes)
+                    </button>
+                    <button type="button" onClick={() => copyText(textStep2, 'Text 2 (Personal Link)')} style={S.actionBtnSecondary}>
+                        Copy Text 2 (Personal Link)
+                    </button>
+                </div>
+            </div>
+
+            <div style={{ marginTop: 14 }}>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Bulk CSV Leads (First,Last,Email,Phone Per Line)</span>
+                    <textarea
+                        rows={3}
+                        placeholder="Alex,Rivera,alex@example.com,5551234567"
+                        value={bulkCsv}
+                        onChange={(e) => setBulkCsv(e.target.value)}
+                        style={{ ...S.builderInput, fontFamily: 'monospace', resize: 'vertical' }}
+                    />
+                </label>
+                {bulkRows.length > 0 && (
+                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Bulk Personal Invite Links" style={{ marginTop: 10 }}>
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Lead</th>
+                                    <th style={S.th}>Personal Link</th>
+                                    <th style={S.th}>Copy</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {bulkRows.map((row) => (
+                                    <tr key={row.key}>
+                                        <td style={S.td}>{[row.firstName, row.lastName].filter(Boolean).join(' ') || row.email || 'Lead'}</td>
+                                        <td style={{ ...S.td, wordBreak: 'break-all', fontSize: 12 }}><code>{row.url}</code></td>
+                                        <td style={S.td}>
+                                            <button type="button" onClick={() => copyText(row.url, row.firstName || 'Link')} style={S.actionBtnSecondary}>
+                                                Copy
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function KingsClubAdFunnelCard({ funnel }) {
+    const totals = funnel?.totals || { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+    const campaigns = Array.isArray(funnel?.campaigns) ? funnel.campaigns : [];
+    const providers = Array.isArray(funnel?.providers) ? funnel.providers : [];
+    const stages = [
+        { key: 'click', label: 'Invite Clicks', count: Number(totals.click || 0), accent: '#38bdf8' },
+        { key: 'view_step1', label: 'Signup Viewed', count: Number(totals.view_step1 || 0), accent: '#0ea5e9' },
+        { key: 'oauth_tap', label: 'Social / Email Tap', count: Number(totals.oauth_tap || 0), accent: '#00D4FF' },
+        { key: 'step2_reached', label: 'Step 2 Reached', count: Number(totals.step2_reached || 0), accent: '#86daff' },
+        { key: 'signup_completed', label: 'Accounts Finished', count: Number(totals.signup_completed || 0), accent: '#65e8aa' },
+        { key: 'club_joined', label: 'Kings Club Joined', count: Number(totals.club_joined || 0), accent: '#65e8aa' },
+    ];
+
+    return (
+        <section
+            id="kings-club-ad-funnel"
+            aria-labelledby="kings-club-ad-funnel-title"
+            data-testid="kings-club-ad-funnel-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="kings-club-ad-funnel-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Kings Club Ad-Creative Funnel (7-Day Zero-PII Telemetry)
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Judge Every Ad Creative And Auth Provider On Finished Accounts And Club Joins, Not Raw Clicks.
+                    </p>
+                </div>
+                <span style={S.attrBadge}>Rolling {Number(funnel?.windowDays || 7)} Days</span>
+            </div>
+
+            <div style={S.attrProviderGrid}>
+                {stages.map((st, idx) => {
+                    const prevCount = idx > 0 ? stages[idx - 1].count : 0;
+                    const rateLabel = idx === 0 ? 'Entry Stage' : `${pctOf(st.count, prevCount)} Of Prev Step`;
+                    return (
+                        <div key={st.key} className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: `3px solid ${st.accent}` }}>
+                            <div style={S.attrLabel}>{st.label}</div>
+                            <div style={S.attrValue}>{st.count}</div>
+                            <div style={S.attrMeta}>{rateLabel}</div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className={consoleStyles.responsiveGrid} style={{ ...S.attrTablesGrid, marginTop: 16 }}>
+                <div>
+                    <h3 style={S.attrSubhead}>By Campaign &amp; Ad Creative</h3>
+                    {campaigns.length === 0 ? (
+                        <p style={{ ...S.p, color: '#aabcc4' }}>No Campaign Funnel Events Recorded In Last 7 Days.</p>
+                    ) : (
+                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Kings Club Funnel By Campaign">
+                            <table style={S.table}>
+                                <thead>
+                                    <tr>
+                                        <th style={S.th}>Campaign / Ad</th>
+                                        <th style={S.th}>Clicks</th>
+                                        <th style={S.th}>Step 2</th>
+                                        <th style={S.th}>Finished</th>
+                                        <th style={S.th}>Joined</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {campaigns.map((row) => (
+                                        <tr key={`${row.campaign}-${row.content}`}>
+                                            <td style={S.td}>
+                                                <div style={{ fontWeight: 600, color: '#f2f7ff' }}>{row.campaign}</div>
+                                                <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.content}</div>
+                                            </td>
+                                            <td style={S.td}>{row.click}</td>
+                                            <td style={S.td}>{row.step2_reached}</td>
+                                            <td style={S.td}>{row.signup_completed}</td>
+                                            <td style={S.td}>{row.club_joined}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+
+                <div>
+                    <h3 style={S.attrSubhead}>By Auth Provider</h3>
+                    {providers.length === 0 ? (
+                        <p style={{ ...S.p, color: '#aabcc4' }}>No Provider Breakdown Recorded In Last 7 Days.</p>
+                    ) : (
+                        <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Kings Club Funnel By Provider">
+                            <table style={S.table}>
+                                <thead>
+                                    <tr>
+                                        <th style={S.th}>Provider</th>
+                                        <th style={S.th}>Taps</th>
+                                        <th style={S.th}>Step 2</th>
+                                        <th style={S.th}>Finished</th>
+                                        <th style={S.th}>Finish Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {providers.map((row) => (
+                                        <tr key={row.provider}>
+                                            <td style={S.td}><code>{row.provider}</code></td>
+                                            <td style={S.td}>{row.oauth_tap}</td>
+                                            <td style={S.td}>{row.step2_reached}</td>
+                                            <td style={S.td}>{row.signup_completed}</td>
+                                            <td style={S.td}>{pctOf(row.signup_completed, row.oauth_tap || row.step2_reached)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </section>
+    );
+}
+
 function Stat({ label, value, alert, hint }) {
     return (
         <div className={consoleStyles.metric} style={{
@@ -1068,4 +1615,10 @@ const S = {
     readinessGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 },
     readinessStatusValue: { fontSize: 18, fontWeight: 700, color: '#f2f7ff', marginTop: 6 },
     readinessNote: { fontSize: 12, color: '#bdd0e2', margin: '12px 0 0' },
+    builderGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 },
+    builderField: { display: 'flex', flexDirection: 'column', gap: 6 },
+    builderInput: { width: '100%', boxSizing: 'border-box', background: '#071321', border: '1px solid #2b4663', color: '#f2f7ff', padding: '8px 10px', fontSize: 13 },
+    actionBtnPrimary: { padding: '6px 10px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer' },
+    actionBtnSecondary: { padding: '6px 10px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+    actionBtnDanger: { padding: '6px 10px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
 };

@@ -23,6 +23,7 @@ export async function sendTransactionalEmail({
     html,
     text,
     idempotencyKey,
+    scheduledAt = null,
     from = TRANSACTIONAL_FROM,
     fetchImpl = globalThis.fetch,
     timeoutMs = 8000,
@@ -36,6 +37,16 @@ export async function sendTransactionalEmail({
         if (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 256) {
             return { ok: false, error: 'missing_idempotency_key' };
         }
+        const payload = {
+            from: resendFrom(from, env),
+            to: [to.trim()],
+            subject,
+            html,
+            text,
+        };
+        if (typeof scheduledAt === 'string' && scheduledAt.trim()) {
+            payload.scheduled_at = scheduledAt.trim();
+        }
         const response = await fetchImpl(RESEND_ENDPOINT, {
             method: 'POST',
             headers: {
@@ -44,13 +55,7 @@ export async function sendTransactionalEmail({
                 'Idempotency-Key': idempotencyKey,
             },
             signal: AbortSignal.timeout(timeoutMs),
-            body: JSON.stringify({
-                from: resendFrom(from, env),
-                to: [to.trim()],
-                subject,
-                html,
-                text,
-            }),
+            body: JSON.stringify(payload),
         });
         const body = await response.json().catch(() => ({}));
         if (response.ok && body?.id) return { ok: true, id: String(body.id) };

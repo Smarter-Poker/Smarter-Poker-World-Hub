@@ -73,12 +73,15 @@ async function handler(req, res) {
         const view = req.query.view === 'signup' ? 'signup' : 'auth';
 
         if (view === 'signup') {
-            const [healthRes, heartbeatsRes, errorsRes, growth, offersRes] = await Promise.all([
+            const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+            const [healthRes, heartbeatsRes, errorsRes, growth, offersRes, ticketsRes, funnelRes] = await Promise.all([
                 adm.from('signup_health_view').select('*').maybeSingle(),
                 adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
                 adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
                 loadGrowthScorecard(adm),
                 adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500),
+                adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50),
+                adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content').gte('created_at', sevenDaysAgo).limit(2000),
             ]);
             const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
             const kingsClubInvites = {
@@ -89,6 +92,35 @@ async function handler(req, res) {
                 email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
                 sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
             };
+            const ticketRows = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
+            const funnelRows = Array.isArray(funnelRes?.data) ? funnelRes.data : [];
+            const byCampaign = {};
+            const byProvider = {};
+            const totals = { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
+            for (const ev of funnelRows) {
+                const st = ev?.step;
+                if (st in totals) totals[st] += 1;
+                const cKey = `${ev?.utm_campaign || 'direct'}|${ev?.utm_content || 'default'}`;
+                if (!byCampaign[cKey]) {
+                    byCampaign[cKey] = {
+                        campaign: ev?.utm_campaign || 'direct',
+                        content: ev?.utm_content || 'default',
+                        click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0,
+                    };
+                }
+                if (st in byCampaign[cKey]) byCampaign[cKey][st] += 1;
+                if (ev?.provider) {
+                    const pKey = String(ev.provider);
+                    if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+                    if (st in byProvider[pKey]) byProvider[pKey][st] += 1;
+                }
+            }
+            const kingsClubAdFunnel = {
+                windowDays: 7,
+                totals,
+                campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
+                providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
+            };
             return res.status(200).json({
                 health: healthRes.data || null,
                 heartbeats: heartbeatsRes.data || [],
@@ -97,6 +129,8 @@ async function handler(req, res) {
                 generatedAt: new Date().toISOString(),
                 growth,
                 kingsClubInvites,
+                kingsClubTickets: ticketRows,
+                kingsClubAdFunnel,
             });
         }
 

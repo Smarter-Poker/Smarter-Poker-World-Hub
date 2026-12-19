@@ -1,0 +1,181 @@
+/**
+ * POST /api/admin/host-ticket-action
+ *
+ * Admin-only action endpoint for the Kings Club Pending Tickets queue in
+ * /admin/signup-health:
+ *   - mark_issued: marks a player's tournament ticket issued
+ *   - mark_duplicate / mark_declined: marks duplicate or declined leads
+ *   - send_reminder: sends a 1-tap "Your Kings Club Tournament Ticket Is Ready"
+ *     email (and optional SMS if verified phone exists) with a direct link into
+ *     Kings Club, idempotently stamped on `club_invite_ticket_queue.reminder_sent_at`.
+ */
+import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { createClient } from '../../../src/lib/supabaseServerClient';
+import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { reportApiError } from '../../../src/lib/apiErrorHandler';
+import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
+import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+
+const ALLOWED_ACTIONS = new Set(['mark_issued', 'mark_duplicate', 'mark_declined', 'send_reminder']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function escapeHtml(value) {
+    return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function handler(req, res) {
+    if (!applyRateLimit(req, res, LIMITS.write)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Allow', 'POST');
+
+    try {
+        if (req.method !== 'POST') {
+            return res.status(405).json({ error: 'Method not allowed' });
+        }
+
+        const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+        const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
+        const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        if (!url || !anonKey || !srKey) {
+            return res.status(500).json({ error: 'Server misconfigured (missing Supabase env)' });
+        }
+
+        const adm = createClient(url, srKey, { auth: { persistSession: false } });
+        const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
+        let actorId = null;
+
+        if (!hasAdminSecret) {
+            const auth = req.headers.authorization;
+            if (!auth?.startsWith('Bearer ')) {
+                return res.status(401).json({ error: 'Auth token required' });
+            }
+            const sb = createClient(url, anonKey, { auth: { persistSession: false } });
+            const { data: userData, error: uErr } = await sb.auth.getUser(auth.slice(7));
+            if (uErr || !userData?.user) {
+                return res.status(401).json({ error: 'Invalid or expired token' });
+            }
+            const { data: profile } = await adm
+                .from('profiles')
+                .select('is_admin')
+                .eq('id', userData.user.id)
+                .maybeSingle();
+            if (profile?.is_admin !== true) {
+                return res.status(403).json({ error: 'Forbidden - admin only' });
+            }
+            actorId = userData.user.id;
+        }
+
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        const action = typeof body.action === 'string' ? body.action.trim() : '';
+        const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 240) : undefined;
+        if (!UUID_RE.test(id) || !ALLOWED_ACTIONS.has(action)) {
+            return res.status(400).json({ error: 'Invalid ticket queue action payload.' });
+        }
+
+        const { data: row, error: loadErr } = await adm
+            .from('club_invite_ticket_queue')
+            .select('*')
+            .eq('id', id)
+            .maybeSingle();
+        if (loadErr || !row) {
+            return res.status(404).json({ error: 'Ticket queue entry not found.' });
+        }
+
+        const nowIso = new Date().toISOString();
+
+        if (action === 'mark_issued' || action === 'mark_duplicate' || action === 'mark_declined') {
+            const nextStatus =
+                action === 'mark_issued'
+                    ? 'issued'
+                    : action === 'mark_duplicate'
+                        ? 'duplicate'
+                        : 'declined';
+            const patch = {
+                ticket_status: nextStatus,
+                updated_at: nowIso,
+                ...(action === 'mark_issued' ? { ticket_issued_at: nowIso, ticket_issued_by: actorId } : {}),
+                ...(notes !== undefined ? { notes } : {}),
+            };
+            const { data: updated, error: updErr } = await adm
+                .from('club_invite_ticket_queue')
+                .update(patch)
+                .eq('id', id)
+                .select('*')
+                .maybeSingle();
+            if (updErr) return res.status(500).json({ error: updErr.message || 'Update failed' });
+            return res.status(200).json({ ok: true, row: updated });
+        }
+
+        // action === 'send_reminder'
+        if (row.reminder_sent_at) {
+            return res.status(200).json({ ok: true, alreadySent: true, row });
+        }
+
+        const [{ data: authLookup }, { data: prof }] = await Promise.all([
+            adm.auth.admin.getUserById(row.user_id).catch(() => ({ data: null })),
+            adm.from('profiles').select('username, phone, phone_verified').eq('id', row.user_id).maybeSingle(),
+        ]);
+
+        const playerEmail = authLookup?.user?.email || '';
+        const playerName = row.username || prof?.username || row.display_name || 'Player';
+        const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
+        let emailSent = false;
+        let smsSent = false;
+
+        if (playerEmail) {
+            const subject = 'Your Kings Club Tournament Ticket Is Ready On Smarter.Poker';
+            const text = [
+                `Hi ${playerName},`,
+                '',
+                'Your Kings Club host Dan (KingFish) has your tournament ticket ready on Smarter.Poker.',
+                'Open the Kings Club lobby now to take your seat before the next tournament starts:',
+                lobbyUrl,
+                '',
+                'Free to play social poker. No real-money gambling.',
+            ].join('\n');
+            const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;">
+              <p style="margin:0 0 8px;color:#38bdf8;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Smarter.Poker · Kings Club</p>
+              <h2 style="margin:0 0 12px;color:#ffffff;font-size:22px;">Your Tournament Ticket Is Ready, ${escapeHtml(playerName)}!</h2>
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#d6e4f2;">Your host Dan (KingFish) has prepared your Kings Club tournament ticket. Jump straight into the Kings Club lobby to register before the next scheduled tournament starts.</p>
+              <p style="margin:0 0 18px;"><a href="${lobbyUrl}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
+              <p style="margin:0;font-size:12px;color:#94a3b8;">Smarter.Poker is a free-to-play social poker platform. No real-money gambling.</p>
+            </div>`;
+            const eRes = await sendTransactionalEmail({
+                to: playerEmail,
+                subject,
+                html,
+                text,
+                idempotencyKey: `kings-ticket-ready:${row.id}`,
+            });
+            emailSent = Boolean(eRes && eRes.ok !== false);
+        }
+
+        if (prof?.phone_verified === true && typeof prof?.phone === 'string' && /^\+[1-9]\d{7,14}$/.test(prof.phone.trim())) {
+            const smsRes = await sendSms(
+                `Smarter.Poker Kings Club: ${playerName}, your host Dan has your tournament ticket ready! Open Kings Club: ${lobbyUrl}`,
+                { to: prof.phone.trim(), sb: adm }
+            );
+            smsSent = Boolean(smsRes?.ok);
+        }
+
+        const { data: updated } = await adm
+            .from('club_invite_ticket_queue')
+            .update({ reminder_sent_at: nowIso, updated_at: nowIso })
+            .eq('id', id)
+            .select('*')
+            .maybeSingle();
+
+        return res.status(200).json({ ok: true, emailSent, smsSent, row: updated || row });
+    } catch (err) {
+        try { reportApiError(err, req); } catch { /* non-blocking */ }
+        if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
+    }
+}
+
+export default withAdminSecondFactor(handler);

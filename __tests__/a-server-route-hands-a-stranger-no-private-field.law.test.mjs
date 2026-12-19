@@ -57,6 +57,7 @@ const REVIEWED = {
   'pages/api/live-help/create-ticket.js': "SELF: the caller's own email, to support",
   'pages/api/public/venue/[id].js': "not profiles: the social page's own public phone",
   'pages/api/rewards/birthday-reward.js': "SELF: the caller's own birthday",
+  'pages/api/admin/host-ticket-action.js': "STAFF: withAdminSecondFactor + verified profiles.is_admin or ADMIN_ROUTE_SECRET; reads the invited player's verified phone only to send their own ticket-ready SMS reminder, never returned in response",
   'pages/api/auth/ensure-profile.js': "SELF: 403 unless the body user_id is the JWT user's",
   'pages/api/club-arena/agent-dashboard.js': 'derives only an online boolean from last_seen; the timestamp is stripped before the response',
   'pages/api/club-arena/marketplace-items.js': "SELF: the caller's own Diamond balance",

@@ -14,7 +14,7 @@
  *   - Supports optional `lead_id` (Conversions API for CRM) and
  *     `META_CAPI_TEST_EVENT_CODE` for Events Manager verification.
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { resolveMetaPixelId } from './pixelId.mjs';
 import { splitFullName } from './nameParts.mjs';
 
@@ -23,7 +23,8 @@ export { splitFullName };
 export const META_GRAPH_API_VERSION = 'v25.0';
 
 const EVENT_ID_RE = /^[A-Za-z0-9._:-]{8,80}$/;
-const FBCLID_RE = /^[A-Za-z0-9_-]{8,220}$/;
+// Match middleware.ts + attributionCookie.mjs (Meta fbclid values contain dots)
+const FBCLID_RE = /^[A-Za-z0-9._-]{8,220}$/;
 const LEAD_ID_RE = /^[0-9]{6,32}$/;
 
 export const META_ACTIVATION_EVENTS = new Set([
@@ -81,11 +82,50 @@ export function hashEmailForCrm(email) {
 function cleanNamePart(name) {
   if (typeof name !== 'string') return '';
   const normalized = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z]/g, '');
   if (!normalized || normalized.length > 64) return '';
   return normalized;
+}
+
+function cleanPhoneDigits(phone) {
+  if (typeof phone !== 'string') return '';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) return `1${digits}`;
+  if (digits.length >= 8 && digits.length <= 15) return digits;
+  return '';
+}
+
+function cleanGeoCity(city) {
+  if (typeof city !== 'string') return '';
+  const normalized = city
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+  if (!normalized || normalized.length > 64) return '';
+  return normalized;
+}
+
+function cleanGeoState(state) {
+  if (typeof state !== 'string') return '';
+  const normalized = state.trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (normalized.length < 2 || normalized.length > 32) return '';
+  return normalized;
+}
+
+function cleanGeoCountry(country) {
+  if (typeof country !== 'string') return '';
+  const trimmed = country.trim();
+  if (!trimmed) return '';
+  const upper = trimmed.toUpperCase();
+  if (upper === 'US' || upper === 'USA' || upper === 'UNITED STATES') return 'us';
+  if (/^[A-Z]{2}$/.test(upper)) return upper.toLowerCase();
+  return '';
 }
 
 function cleanExternalId(id) {
@@ -127,10 +167,23 @@ function buildUserData(input = {}, nowMs = Date.now()) {
   const ln = cleanNamePart(input.lastName);
   if (ln) userData.ln = [sha256(ln)];
 
+  const ph = cleanPhoneDigits(input.phone);
+  if (ph) userData.ph = [sha256(ph)];
+
+  const ct = cleanGeoCity(input.city);
+  if (ct) userData.ct = [sha256(ct)];
+
+  const st = cleanGeoState(input.state);
+  if (st) userData.st = [sha256(st)];
+
+  const country = cleanGeoCountry(input.country);
+  if (country) userData.country = [sha256(country)];
+
   const ip = cleanShort(input.clientIp, 64);
   const userAgent = cleanShort(input.userAgent, 512);
   const fbp = cleanShort(input.fbp, 128);
-  const fbc = cleanShort(input.fbc, 256) || synthesizeFbc(input.fbclid, nowMs);
+  const fbcTs = Number.isFinite(Number(input.fbclidTs)) && Number(input.fbclidTs) > 0 ? Number(input.fbclidTs) : nowMs;
+  const fbc = cleanShort(input.fbc, 256) || synthesizeFbc(input.fbclid, fbcTs);
 
   if (ip) userData.client_ip_address = ip;
   if (userAgent) userData.client_user_agent = userAgent;
@@ -190,7 +243,12 @@ async function dispatchMetaEvent(eventName, input = {}, fetchImpl = globalThis.f
   const testCode = metaCapiTestEventCode();
   if (testCode) payload.test_event_code = testCode;
 
-  const url = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${metaCapiPixelId()}/events?access_token=${encodeURIComponent(metaCapiToken())}`;
+  const token = metaCapiToken();
+  const appSecret = String(process.env.FACEBOOK_APP_SECRET || '').trim();
+  const proofParam = appSecret
+    ? `&appsecret_proof=${encodeURIComponent(createHmac('sha256', appSecret).update(token).digest('hex'))}`
+    : '';
+  const url = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${metaCapiPixelId()}/events?access_token=${encodeURIComponent(token)}${proofParam}`;
   try {
     const response = await fetchImpl(url, {
       method: 'POST',

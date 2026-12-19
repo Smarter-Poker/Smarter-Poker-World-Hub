@@ -25,6 +25,7 @@ import { reportMetaActivation } from './activation';
 export { splitFullName, reportMetaActivation };
 
 const DEDUPE_PREFIX = 'sp_signup_conversion_';
+const DEDUPE_EID_PREFIX = 'sp_signup_conversion_eid_';
 const PURCHASE_PREFIX = 'sp_meta_purchase_';
 const FRESH_MS = 10 * 60 * 1000;
 const SKEW_MS = 60 * 1000;
@@ -39,14 +40,23 @@ export function isFreshSignup(user, now = Date.now()) {
   return true;
 }
 
-function claimOnce(userId) {
+function readClaimState(userId) {
   try {
-    const key = DEDUPE_PREFIX + userId;
-    if (window.sessionStorage.getItem(key)) return false;
-    window.sessionStorage.setItem(key, '1');
-    return true;
+    return {
+      status: window.sessionStorage.getItem(DEDUPE_PREFIX + userId) || '',
+      eventId: window.sessionStorage.getItem(DEDUPE_EID_PREFIX + userId) || '',
+    };
   } catch {
-    return true;
+    return { status: '', eventId: '' };
+  }
+}
+
+function writeClaimState(userId, status, eventId) {
+  try {
+    window.sessionStorage.setItem(DEDUPE_PREFIX + userId, status);
+    if (eventId) window.sessionStorage.setItem(DEDUPE_EID_PREFIX + userId, eventId);
+  } catch {
+    /* storage disabled */
   }
 }
 
@@ -143,6 +153,10 @@ export async function reportSignupConversion({
   firstName,
   lastName,
   fullName,
+  city,
+  state,
+  country,
+  phone,
   leadId,
   authMethod,
   accessToken,
@@ -150,23 +164,27 @@ export async function reportSignupConversion({
   posthogProps = {},
 } = {}) {
   if (typeof window === 'undefined' || !userId) return { reported: false };
-  if (!claimOnce(userId)) return { reported: false, duplicate: true };
+  const prior = readClaimState(userId);
+  if (prior.status === '1') return { reported: false, duplicate: true };
+  const pixelAlreadyFired = prior.status === 'pixel_only';
   const touch = firstTouchMetadata();
   const cookieAttr = readFirstPartyAttrCookie();
   const setOnce = buildPosthogSetOnceProperties({ touch, cookieAttr, authMethod });
 
-  if (posthog) {
-    try {
-      identify(userId, touch, setOnce);
-      capture(FunnelEvents.SIGNUP, { ...touch, ...setOnce, ...posthogProps });
-    } catch {
-      /* analytics must not block signup */
-    }
-  } else {
-    try {
-      identify(userId, {}, setOnce);
-    } catch {
-      /* best-effort $set_once stamp when caller already emitted SIGNUP */
+  if (!pixelAlreadyFired) {
+    if (posthog) {
+      try {
+        identify(userId, touch, setOnce);
+        capture(FunnelEvents.SIGNUP, { ...touch, ...setOnce, ...posthogProps });
+      } catch {
+        /* analytics must not block signup */
+      }
+    } else {
+      try {
+        identify(userId, {}, setOnce);
+      } catch {
+        /* best-effort $set_once stamp when caller already emitted SIGNUP */
+      }
     }
   }
 
@@ -179,11 +197,15 @@ export async function reportSignupConversion({
     cookieAttr?.leadId ||
     undefined;
 
-  const eventId = newMetaEventId();
-  trackMeta('CompleteRegistration', {}, eventId);
-  try {
-    const token = await resolveClientAccessToken(accessToken);
-    if (token) {
+  const eventId = prior.eventId || newMetaEventId();
+  if (!pixelAlreadyFired) {
+    trackMeta('CompleteRegistration', {}, eventId);
+  }
+  const token = await resolveClientAccessToken(accessToken);
+  if (token) {
+    // Both browser pixel and authenticated server CAPI will share this eventId.
+    writeClaimState(userId, '1', eventId);
+    try {
       await fetch('/api/meta/complete-registration', {
         method: 'POST',
         headers: {
@@ -194,35 +216,46 @@ export async function reportSignupConversion({
           eventId,
           firstName: resolvedFirst,
           lastName: resolvedLast,
+          city: typeof city === 'string' && city.trim() ? city.trim() : undefined,
+          state: typeof state === 'string' && state.trim() ? state.trim() : undefined,
+          country: typeof country === 'string' && country.trim() ? country.trim() : undefined,
+          phone: typeof phone === 'string' && phone.trim() ? phone.trim() : undefined,
           fbclid: resolvedFbclid,
           leadId: resolvedLeadId,
           eventSourceUrl: window.location?.href || undefined,
         }),
         keepalive: true,
       });
+    } catch {
+      /* the pixel event still stands if the server call fails */
     }
-  } catch {
-    /* the pixel event still stands if the server call fails */
+  } else {
+    // Email confirmation pending (no session JWT yet): preserve the exact
+    // eventId so post-OTP verification sends matching server CAPI without
+    // double-firing the browser pixel.
+    writeClaimState(userId, 'pixel_only', eventId);
   }
 
   // Reddit SignUp: same conversion id in the browser pixel and the server CAPI
   // call so Reddit deduplicates them. Both are no-ops until the Reddit pixel id
   // (and, server-side, REDDIT_CAPI_TOKEN) are set.
-  try {
-    trackRedditSignUp(eventId);
-    await fetch('/api/reddit/sign-up', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        conversionId: eventId,
-        email: typeof email === 'string' ? email : undefined,
-        clickId: touch && touch.acquisition_rdt_cid ? touch.acquisition_rdt_cid : undefined,
-        eventSourceUrl: window.location?.href || undefined,
-      }),
-      keepalive: true,
-    });
-  } catch {
-    /* Reddit reporting must never block signup */
+  if (!pixelAlreadyFired) {
+    try {
+      trackRedditSignUp(eventId);
+      await fetch('/api/reddit/sign-up', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversionId: eventId,
+          email: typeof email === 'string' ? email : undefined,
+          clickId: touch && touch.acquisition_rdt_cid ? touch.acquisition_rdt_cid : undefined,
+          eventSourceUrl: window.location?.href || undefined,
+        }),
+        keepalive: true,
+      });
+    } catch {
+      /* Reddit reporting must never block signup */
+    }
   }
   return { reported: true, eventId, touch, setOnce };
 }

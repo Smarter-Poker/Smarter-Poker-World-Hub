@@ -46,24 +46,32 @@ export default async function handler(req, res) {
     leadId = await lookupAndMatchLeadId(supabase, { email: caller.email, userId: caller.userId });
   }
 
+  const resolvedEventId =
+    (typeof body.eventId === 'string' && body.eventId.trim()) || `reg_${caller.userId}`;
   const claim = await claimMetaConversionReceipt(supabase, {
     userId: caller.userId,
     eventName: 'CompleteRegistration',
     dedupeKey: 'once',
-    eventId: body.eventId || `reg_${caller.userId}`,
+    eventId: resolvedEventId,
     leadId: leadId || null,
   });
   if (claim.duplicate) {
     return res.status(200).json({ ok: true, sent: false, duplicate: true });
   }
 
+  const effectiveEventId = claim.existingEventId || resolvedEventId;
   const result = await sendCompleteRegistration({
-    eventId: body.eventId,
+    eventId: effectiveEventId,
     userId: caller.userId,
     email: caller.email,
     firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || undefined,
     lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || undefined,
+    city: typeof body.city === 'string' && body.city.trim() ? body.city.trim() : undefined,
+    state: typeof body.state === 'string' && body.state.trim() ? body.state.trim() : undefined,
+    country: typeof body.country === 'string' && body.country.trim() ? body.country.trim() : undefined,
+    phone: typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : undefined,
     fbclid,
+    fbclidTs: attr?.ts || undefined,
     leadId: leadId || undefined,
     eventSourceUrl: body.eventSourceUrl,
     clientIp: extractClientIp(req),
@@ -78,6 +86,49 @@ export default async function handler(req, res) {
       eventName: 'CompleteRegistration',
       dedupeKey: 'once',
     });
+  }
+
+  // Non-blocking fallback for email/OTP club-invited signups: if the player
+  // signed up through a club invite link, ensure they are queued in
+  // club_invite_ticket_queue and the host receives an idempotent ticket alert.
+  if (supabase && caller.userId) {
+    try {
+      const [{ data: attrRow }, { data: profRow }] = await Promise.all([
+        supabase
+          .from('club_invite_attributions')
+          .select('code, club_id, inviter_id, device_id')
+          .eq('user_id', caller.userId)
+          .order('claimed_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from('profiles')
+          .select('username, phone_verified')
+          .eq('id', caller.userId)
+          .maybeSingle(),
+      ]);
+      if (attrRow?.code) {
+        const { recordAndNotifyHostClubInviteSignup } = await import(
+          '../../../src/lib/acquisition/hostInviteTicketAlert.mjs'
+        );
+        await recordAndNotifyHostClubInviteSignup(supabase, {
+          userId: caller.userId,
+          email: caller.email,
+          firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || '',
+          lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || '',
+          username: profRow?.username || '',
+          inviteCode: attrRow.code,
+          clubId: attrRow.club_id || undefined,
+          inviterId: attrRow.inviter_id || undefined,
+          authMethod: typeof body.authMethod === 'string' ? body.authMethod : 'email',
+          utm: attr || null,
+          deviceId: attrRow.device_id || '',
+          phoneVerified: profRow?.phone_verified === true,
+        });
+      }
+    } catch {
+      /* host ticket alert never breaks CAPI response */
+    }
   }
   return res.status(200).json({ ok: true, sent: result.sent === true });
 }
