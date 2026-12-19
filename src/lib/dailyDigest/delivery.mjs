@@ -124,7 +124,9 @@ export function ownerPhone() {
 export function smsStatusCallbackUrl() {
     const explicit = trim(process.env.TWILIO_STATUS_CALLBACK_URL);
     if (explicit) return explicit;
-    const base = trim(process.env.DIGEST_PUBLIC_BASE_URL) || 'https://smarter.poker';
+    const base = trim(process.env.DIGEST_PUBLIC_BASE_URL)
+        || trim(process.env.NEXT_PUBLIC_SITE_URL)
+        || 'https://smarter.poker';
     return `${base.replace(/\/+$/, '')}/api/webhooks/twilio-status`;
 }
 
