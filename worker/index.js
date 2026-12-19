@@ -333,7 +333,7 @@ self.addEventListener('push', (event) => {
                             try {
                                 c.postMessage({
                                     type: 'SP_PUSH_RECEIVED',
-                                    event: data.event || null,
+                                    event: data.event ?? details.event ?? null,
                                     url: url,
                                 });
                             } catch (e) { /* ignore */ }
@@ -420,15 +420,14 @@ self.addEventListener('notificationclick', (event) => {
         }
     } catch (e) { /* ignore */ }
 
-    // Declining a call must dismiss without yanking the user into the app.
-    if (event.action === 'decline') return;
-
     const baseUrl = (event.notification.data && event.notification.data.url) || '/hub';
     // Tapping Accept on a ringing call answers it as the page opens
     // (CallProvider reads ?incomingCall=<room>&answer=1). Tapping the banner
     // itself opens the ringing screen so the user can still choose.
     const actionUrls = event.notification.data && pickActionUrls(event.notification.data.actionUrls);
     const actionUrl = event.action && actionUrls ? actionUrls[event.action] : null;
+    // Declining a call (no explicit actionUrl) must dismiss without yanking the user into the app.
+    if (event.action === 'decline' && !actionUrl) return;
     const url = actionUrl
         ? actionUrl
         : event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1

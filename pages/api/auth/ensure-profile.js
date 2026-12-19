@@ -565,6 +565,15 @@ export default async function handler(req, res) {
                   });
               }
 
+              try {
+                  const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+                  await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+                      profile: minimalProfile,
+                      includeAllOrganicSignups: true,
+                  });
+              } catch (alertErr) {
+                  console.warn('[ANTIGRAVITY] Owner signup alert (minimal) failed (non-fatal):', alertErr?.message || alertErr);
+              }
 
               return res.json({
                   status: 'CREATED_MINIMAL',

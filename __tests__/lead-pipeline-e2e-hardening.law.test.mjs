@@ -149,10 +149,10 @@ describe('Lead Pipeline Hardening: Admin Leads CRM & Cloud Watchdog', () => {
       };
     };
 
-    const report = await runMetaOAuthCanary({ fetchImpl: fakeFetch });
+    const report = await runMetaOAuthCanary({ fetchImpl: fakeFetch, probeInviteCode: 'ZG9YGMZ' });
     assert.equal(report.ok, false);
-    assert.equal(report.checks.leadInviteStatus, 500);
-    assert.ok(report.failures.includes('lead_invite_http_500'));
+    assert.equal(report.checks.invitePreviewStatus, 500);
+    assert.ok(report.failures.includes('invite_preview_http_500'));
 
     const canaryRoute = readFileSync('pages/api/cron/meta-oauth-canary.js', 'utf8');
     assert.match(canaryRoute, /fn_service_lead_pipeline_health/);

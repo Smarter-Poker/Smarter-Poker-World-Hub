@@ -208,7 +208,7 @@ export default async function handler(req, res) {
           // ── Guard: code must be 4-6 digits (4 for SMS/Call, 4-6 for Verify) ─
           const trimmedCode = String(code).trim();
           if (!/^\d{4,6}$/.test(trimmedCode)) {
-              return res.status(400).json({ success: false, error: 'Verification Code Must Be 4 Digits' });
+              return res.status(400).json({ success: false, error: 'Verification Code Must Be 4 To 6 Digits' });
           }
 
           const cleanPhone = normalizePhone(phone, countryCode || '+1');

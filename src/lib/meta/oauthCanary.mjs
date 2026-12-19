@@ -29,11 +29,14 @@ export function parseGraphApiMajor(headerValue) {
   return match ? Number(match[1]) : null;
 }
 
+export const FB_LINK_PREVIEW_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+
 export async function runMetaOAuthCanary({
   fetchImpl = globalThis.fetch,
   authOrigin = 'https://auth.smarter.poker',
   siteOrigin = 'https://smarter.poker',
   timeoutMs = 10000,
+  probeInviteCode = '',
 } = {}) {
   const startedAt = Date.now();
   const failures = [];
@@ -101,6 +104,9 @@ export async function runMetaOAuthCanary({
         signal: AbortSignal.timeout(timeoutMs),
       });
       checks.metaDialogStatus = fbRes.status;
+      if (!fbRes.ok) {
+        failures.push(`meta_dialog_http_${fbRes.status}`);
+      }
       graphApiVersion = fbRes.headers?.get?.('facebook-api-version') || null;
       const deprecationHeader = fbRes.headers?.get?.('x-fb-deprecation') || '';
       checks.graphApiVersion = graphApiVersion;
@@ -146,6 +152,10 @@ export async function runMetaOAuthCanary({
       if (html.includes(RETIRED_ORPHAN_PIXEL_ID)) {
         failures.push('retired_orphan_pixel_id_present_on_homepage');
       }
+      const inlinePixelInit = html.match(/fbq\(\s*['"]init['"]\s*,\s*['"](\d{8,20})['"]/i);
+      if (inlinePixelInit && inlinePixelInit[1] !== EXPECTED_META_PIXEL_ID) {
+        failures.push(`unexpected_pixel_id_on_homepage:${inlinePixelInit[1]}`);
+      }
     }
   } catch (err) {
     failures.push(`homepage_fetch_error:${err?.name || 'Error'}`);
@@ -165,19 +175,100 @@ export async function runMetaOAuthCanary({
     failures.push(`data_deletion_fetch_error:${err?.name || 'Error'}`);
   }
 
-  // 5. Primary Facebook Lead Ad invite signup link health (Kings Club ZG9YGMZ)
-  try {
-    const invRes = await fetchImpl(`${siteOrigin}/i/ZG9YGMZ`, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    checks.leadInviteStatus = invRes.status;
-    if (invRes.status !== 200) {
-      failures.push(`lead_invite_http_${invRes.status}`);
+  // 5. Optional live club invite funnel probe (e.g. /i/ZG9YGMZ -> /api/auth/signup-referral -> /auth/signup + assets)
+  // Uses facebookexternalhit UA on /i/[code] so preview checks never inflate click_count.
+  const cleanInviteCode = typeof probeInviteCode === 'string' ? probeInviteCode.trim().toUpperCase() : '';
+  if (cleanInviteCode) {
+    checks.inviteCode = cleanInviteCode;
+    try {
+      const previewRes = await fetchImpl(`${siteOrigin}/i/${encodeURIComponent(cleanInviteCode)}`, {
+        method: 'GET',
+        headers: { 'User-Agent': FB_LINK_PREVIEW_UA },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      checks.invitePreviewStatus = previewRes.status;
+      if (!previewRes.ok) {
+        failures.push(`invite_preview_http_${previewRes.status}`);
+      } else {
+        const previewHtml = await previewRes.text();
+        if (!/property="og:title"/i.test(previewHtml) || !/property="og:image"/i.test(previewHtml)) {
+          failures.push('invite_preview_missing_og_tags');
+        }
+        const descMatch = previewHtml.match(/property="og:description"\s+content="([^"]*)"/i);
+        if (descMatch && descMatch[1].endsWith('...')) {
+          failures.push('invite_preview_og_description_truncated');
+        }
+      }
+    } catch (err) {
+      failures.push(`invite_preview_fetch_error:${err?.name || 'Error'}`);
     }
-  } catch (err) {
-    failures.push(`lead_invite_fetch_error:${err?.name || 'Error'}`);
+
+    let resolvedReferral = null;
+    try {
+      const refRes = await fetchImpl(`${siteOrigin}/api/auth/signup-referral`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': FB_IAB_CANARY_UA },
+        body: JSON.stringify({ mode: 'manual', code: cleanInviteCode, kind: 'club' }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      checks.inviteResolveStatus = refRes.status;
+      if (!refRes.ok) {
+        failures.push(`invite_resolve_http_${refRes.status}`);
+      } else {
+        const refJson = await refRes.json().catch(() => ({}));
+        resolvedReferral = refJson?.referral || null;
+        if (!resolvedReferral || resolvedReferral.kind !== 'club' || !resolvedReferral.clubName || !resolvedReferral.inviterName) {
+          failures.push('invite_resolve_missing_club_or_host');
+        } else {
+          checks.inviteClubName = resolvedReferral.clubName;
+          checks.inviteHostName = resolvedReferral.inviterName;
+        }
+      }
+    } catch (err) {
+      failures.push(`invite_resolve_fetch_error:${err?.name || 'Error'}`);
+    }
+
+    try {
+      const signupRes = await fetchImpl(`${siteOrigin}/auth/signup?invite=${encodeURIComponent(cleanInviteCode)}`, {
+        method: 'GET',
+        headers: { 'User-Agent': FB_IAB_CANARY_UA },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      checks.inviteSignupStatus = signupRes.status;
+      if (!signupRes.ok) {
+        failures.push(`invite_signup_http_${signupRes.status}`);
+      } else {
+        const signupHtml = await signupRes.text();
+        if (resolvedReferral?.clubName && !signupHtml.includes(resolvedReferral.clubName)) {
+          failures.push('invite_signup_missing_club_branding');
+        }
+        if (resolvedReferral?.inviterName && !signupHtml.includes(resolvedReferral.inviterName)) {
+          failures.push('invite_signup_missing_host_name');
+        }
+      }
+    } catch (err) {
+      failures.push(`invite_signup_fetch_error:${err?.name || 'Error'}`);
+    }
+
+    const assetUrls = [
+      ['club_logo', resolvedReferral?.clubLogoUrl],
+      ['inviter_avatar', resolvedReferral?.inviterAvatarUrl],
+    ];
+    for (const [label, assetUrl] of assetUrls) {
+      if (typeof assetUrl !== 'string' || !/^https:\/\//i.test(assetUrl)) continue;
+      try {
+        const headRes = await fetchImpl(assetUrl, {
+          method: 'HEAD',
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        checks[`${label}Status`] = headRes.status;
+        if (!headRes.ok) {
+          failures.push(`invite_${label}_http_${headRes.status}`);
+        }
+      } catch (err) {
+        failures.push(`invite_${label}_fetch_error:${err?.name || 'Error'}`);
+      }
+    }
   }
 
   return {

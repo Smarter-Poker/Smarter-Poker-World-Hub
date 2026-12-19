@@ -2077,6 +2077,12 @@
       "sha256": "f088f15dea81ac6ece101054dc33623fd9cde9cf0328ecca9e7d6d2dfefcf124",
       "installedVersion": "20261219030948",
       "installedName": "meta_conversion_receipts_and_leads"
+    },
+    {
+      "path": "supabase/migrations/20261219201248_kings_club_conversion_ticket_queue_and_funnel.sql",
+      "sha256": "714a833e7e79b4578e13985a32d4c1510e2ef84ba7a1250060d86367cbdeff4a",
+      "installedVersion": "20261219201248",
+      "installedName": "kings_club_conversion_ticket_queue_and_funnel"
     }
   ]
 }

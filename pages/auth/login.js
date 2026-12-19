@@ -36,7 +36,7 @@ import {
   reportAuthError,
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
-import { authSwitchHref, isSafeRelativePath, safeClubArenaPath } from '../../src/lib/clubInvite';
+import { authSwitchHref, isSafeRelativePath, rememberInvite, safeClubArenaPath } from '../../src/lib/clubInvite';
 import {
   claimPendingCommanderInvite,
   readPendingCommanderInvite,
@@ -114,6 +114,8 @@ export async function getServerSideProps({ req, res, query }) {
 export default function LoginPage({ initialClubReferral = null } = {}) {
   const router = useRouter();
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
+  const loginClubReferral = initialClubReferral?.kind === 'club' ? initialClubReferral : null;
+  const loginClubName = loginClubReferral?.clubName || '';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -574,17 +576,22 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
+    const rawInv = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    if (rawInv && typeof rememberInvite === 'function') rememberInvite(rawInv);
     const ua = window.navigator?.userAgent || '';
     const detected = detectInAppBrowser(ua);
     setIabInfo(detected);
+    const hasClubInvite = Boolean(loginClubReferral || rawInv);
     setPromoteFacebook(
-      shouldPromoteFacebookAuth({
-        userAgent: ua,
-        query: router.query,
-        firstTouch: firstTouchMetadata(),
-      })
+      hasClubInvite
+        ? Boolean(detected?.googleBlocked)
+        : shouldPromoteFacebookAuth({
+            userAgent: ua,
+            query: router.query,
+            firstTouch: firstTouchMetadata(),
+          })
     );
-  }, [router.query]);
+  }, [router.query, loginClubReferral]);
 
   // ─────────────────────────────────────────────────────────────────────────
   // OAUTH SIGN IN (Google, Facebook)
@@ -698,7 +705,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
         <meta name="twitter:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
-      <BridgeAuthShell title="Welcome Back">
+      <BridgeAuthShell title={loginClubName ? `Sign In For ${loginClubName}` : 'Welcome Back'}>
         <AuthEntryChoices current="login" query={router.query} />
         {existingUser ? (
           <div key="existing-user" className="bridge-field" aria-label="Signed In Account">
@@ -734,6 +741,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                 : { clubDisplayName: initialClubReferral.clubName || 'Smarter.Poker Club', hostDisplayName: initialClubReferral.alias || 'Your Host' };
               return (
                 <div
+                  className="bridge-club-login-card"
                   data-testid="login-club-invite-banner"
                   role="status"
                   style={{
@@ -755,7 +763,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                       style={{ width: 42, height: 42, borderRadius: 10, objectFit: 'cover', flex: 'none', border: '1px solid rgba(246, 201, 91, 0.6)' }}
                     />
                   ) : null}
-                  <div style={{ display: 'grid', gap: 2, minWidth: 0 }}>
+                  <div style={{ display: 'grid', gap: 2, minWidth: 0, flex: 1 }}>
                     <strong style={{ fontSize: '0.94rem', color: '#ffffff' }}>
                       Sign In To Join {host.clubDisplayName}
                     </strong>
@@ -763,6 +771,13 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
                       Invited By {host.hostDisplayName} · Your {host.clubDisplayName} Host &amp; Agent
                     </span>
                   </div>
+                  {initialClubReferral.inviterAvatarUrl ? (
+                    <img
+                      src={initialClubReferral.inviterAvatarUrl}
+                      alt={host.hostDisplayName}
+                      className="bridge-club-login-avatar"
+                    />
+                  ) : null}
                 </div>
               );
             })()}

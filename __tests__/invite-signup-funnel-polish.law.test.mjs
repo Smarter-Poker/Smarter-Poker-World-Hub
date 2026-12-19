@@ -148,6 +148,8 @@ test('Law E: signup wires social proof chips, trust strip, geo Step 2 prefill, s
   const binding = read('src/lib/signupReferralBinding.js');
   assert.match(binding, /inviteFigureLines/);
   assert.match(binding, /figureLines/);
+  assert.match(binding, /const needsFigures = enriched\.figureLines === undefined/);
+  assert.match(binding, /await resolveInviteServer\(enriched\.code, \{ countClick: false \}\)/);
 
   const authErrors = read('src/lib/authErrors.js');
   assert.match(authErrors, /export function reportAuthError\(flow, err, context = null\)/);

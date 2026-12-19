@@ -58,11 +58,23 @@ export function afterPageSettles(load, leave) {
   else window.addEventListener('load', idle, { once: true });
 }
 
-/** Sends queued page views without the script. */
+/** Sends queued events (PageView, CompleteRegistration, ViewContent, etc.) if the user navigates away before fbevents.js loads. */
 function sendQueuedPageViews(id, queue) {
   for (const args of queue) {
-    if (args[0] !== 'track' || args[1] !== 'PageView') continue;
-    const query = new URLSearchParams({ id, ev: 'PageView', noscript: '1', dl: window.location.href, rl: window.document.referrer || '' });
+    const method = args[0];
+    const eventName = args[1];
+    if ((method !== 'track' && method !== 'trackCustom') || typeof eventName !== 'string' || !eventName) continue;
+    const query = new URLSearchParams({
+      id,
+      ev: eventName,
+      noscript: '1',
+      dl: window.location.href,
+      rl: window.document.referrer || '',
+    });
+    const opts = args[3];
+    if (opts && typeof opts === 'object' && typeof opts.eventID === 'string' && opts.eventID) {
+      query.set('eid', opts.eventID);
+    }
     new window.Image().src = `https://www.facebook.com/tr?${query}`;
   }
 }
@@ -126,9 +138,9 @@ export function resetMetaPixelForTests() {
  * Fire an event at most once per page session for a given key, so a re-render
  * or a swipe back to the same reel does not double count.
  */
-export function trackMetaOnce(key, eventName, params) {
+export function trackMetaOnce(key, eventName, params, eventId) {
   if (!key || sentOnce.has(key)) return false;
-  const sent = trackMeta(eventName, params);
+  const sent = trackMeta(eventName, params, eventId);
   if (sent) sentOnce.add(key);
   return sent;
 }
