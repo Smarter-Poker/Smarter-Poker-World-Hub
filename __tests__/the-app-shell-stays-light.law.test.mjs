@@ -95,8 +95,9 @@ const BANNED = [
   'src/engines/PostflopStrategyEngine.js',
   'src/hooks/useAssistant.js',
   'src/services/LiveStreamService.js',
-  // 2026-12-18: 70 KB that opens on a press, or only for members.
+  // 2026-12-18: 70 KB+ that opens on a press, only for members, or never from the header.
   'src/world/components/Geeves/LiveHelpPanel.tsx',
+  'src/world/components/Geeves/useLiveHelp.ts',
   'src/components/seo/SmarterQuickSignupSheet.jsx',
   'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
   'src/components/tutorial/PageTutorial.jsx',
@@ -247,7 +248,7 @@ test('a press on a signup button is never lost while the sheet is being fetched'
   const sheet = readFileSync(join(ROOT, 'src/components/seo/SmarterQuickSignupSheet.jsx'), 'utf8');
   assert.match(sheet, /addEventListener\(QUICK_SIGNUP_EVENT, onOpen\);[\s\S]{0,160}takeHeldQuickSignup\(\)/);
   const header = readFileSync(join(ROOT, 'src/components/ui/UniversalHeader.js'), 'utf8');
-  assert.match(header, /\{liveHelpOpened && <LiveHelpPanel/);
+  assert.doesNotMatch(header, /LiveHelpPanel|useLiveHelp/);
 });
 
 test('Jarvis is only rendered through its first-open gate', () => {

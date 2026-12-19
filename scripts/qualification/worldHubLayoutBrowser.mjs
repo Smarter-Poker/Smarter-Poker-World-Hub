@@ -103,11 +103,11 @@ const replacements = [
   [/\/lib\/authUtils$/, 'auth'], [/\/lib\/supabase$/, 'supabase'],
   [/\/commander\/openClubCommander$/, 'commander'],
   [/\/components\/CinematicIntro$/, 'cinematic'], [/\/components\/LaunchPad$/, 'launch'],
-  [/\/components\/ReturnBurst$/, 'burst'], [/\/components\/Geeves$/, 'help'],
+  [/\/components\/ReturnBurst$/, 'burst'], [/\/components\/Geeves(?:\/useLiveHelp)?$/, 'help'],
   [/\/gates\/NewUserWelcomeModal$/, 'welcome'], [/\/components\/StreakPopup$/, 'streak'],
   [/\/components\/GlobalSearch$/, 'search'], [/^@react-three\/fiber$/, 'fiber'],
   [/^\.\/(SmarterGoogleOneTap|ReturningGuestSyncPill)$/, 'guestPrompt'],
-  [/^\.\/SmarterQuickSignupSheet$/, 'quickSignup'],
+  [/^\.\/(SmarterQuickSignupSheet|quickSignup)$/, 'quickSignup'],
 ];
 const appSource = await readFile(join(root, 'pages/_app.js'), 'utf8');
 const cssImports = [...appSource.matchAll(/^import ['"]([^'"]+\.css)['"];?$/gm)]

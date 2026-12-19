@@ -27,10 +27,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 
-import { useLiveHelp } from '../../world/components/Geeves/useLiveHelp';
-// Fetched when somebody opens it. It shipped with every page of the site.
-const LiveHelpPanel = dynamic(() => import('../../world/components/Geeves/LiveHelpPanel'), { ssr: false, loading: () => null });
-
 import { usePageOverlayStore } from '../../stores/pageOverlayStore';
 
 // ── PERF: Lazy-load DiamondWalletModal only when opened (saves ~95KB from initial bundle) ──
@@ -630,12 +626,6 @@ export default function UniversalHeader({
     ? (hasAuthoritativeNotifCountRef.current ? liveNotificationCount : notificationCount)
     : 0;
   const safeIsVip = isMounted ? isVip : false;
-
-  // Live Help state
-  const liveHelp = useLiveHelp();
-  // Mounted from the first opening on, so closing can play out.
-  const [liveHelpOpened, setLiveHelpOpened] = useState(false);
-  useEffect(() => { if (liveHelp.isOpen) setLiveHelpOpened(true); }, [liveHelp.isOpen]);
 
   // ── OVERLAY HELPERS ──
   // `profile` is the one page whose address depends on who is signed in, so it
@@ -1787,10 +1777,6 @@ export default function UniversalHeader({
         <div className="approved-global-header__clearance" aria-hidden="true" />
       )}
       {headerInPlace}
-
-
-      {/* Live Help Panel */}
-      {liveHelpOpened && <LiveHelpPanel {...liveHelp} />}
 
       <DiamondWalletModal
         isOpen={isWalletOpen}
