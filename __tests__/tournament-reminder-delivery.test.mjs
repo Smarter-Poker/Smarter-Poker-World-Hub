@@ -150,7 +150,7 @@ function endpointFixture() {
         clients.push({ url, key, options, client }); return client;
     };
     const route = load('../pages/api/internal/tournament-reminders.js', {
-        '../../../src/lib/supabaseServerClient': { createClient },
+        '../../../src/lib/server/databaseServiceAuthority': load('../src/lib/server/databaseServiceAuthority.js', { '../supabaseServerClient': { createClient } }),
         '../../../src/lib/push/tournament-reminder-delivery': { dispatchTournamentReminders: async client => {
             dispatched.push(client); return { ok: true, reminderProtocol: 1 };
         }},
