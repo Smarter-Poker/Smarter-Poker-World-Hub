@@ -215,13 +215,30 @@ export default async function handler(req, res) {
               // never reached the orphaned-profile INSERT branch below. Run the
               // idempotent owner alert here for fresh profiles (< 24h) that have not
               // yet stamped `owner_organic_alert_sent_at`, so repeat logins do zero work.
+              // Defer when /auth/callback is still settling UTM attribution & club
+              // invite membership, and never fire "Independent User" when the request
+              // carries a signed club/owner invite cookie.
+              const deferOwnerAlert = req.body?.defer_owner_alert === true;
               const withinOwnerAlertWindow = Number.isFinite(createdTime) && (now - createdTime) < 24 * 60 * 60 * 1000;
-              if (withinOwnerAlertWindow && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+              if (withinOwnerAlertWindow && !deferOwnerAlert && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
                   try {
+                      let hasInviteCookie = false;
+                      try {
+                          const { readSignupReferralBinding } = await import('../../../src/lib/signupReferralBinding');
+                          const { CLUB_INVITE_COOKIE, isInviteFresh, parseInviteCookieValue, readCookie } = await import('../../../src/lib/clubInvite');
+                          const signedRef = readSignupReferralBinding(req);
+                          const legacyRef = parseInviteCookieValue(readCookie(req.headers?.cookie, CLUB_INVITE_COOKIE));
+                          hasInviteCookie = Boolean(
+                              signedRef?.kind === 'club'
+                              || String(signedRef?.playerNumber || '') === '1'
+                              || isInviteFresh(legacyRef)
+                          );
+                      } catch { /* non-fatal */ }
                       const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
                       await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
                           profile: existingProfile,
                           includeAllOrganicSignups: true,
+                          ownerInvited: hasInviteCookie,
                       });
                   } catch (alertErr) {
                       console.warn('[ANTIGRAVITY] Owner signup alert failed (non-fatal):', alertErr?.message || alertErr);

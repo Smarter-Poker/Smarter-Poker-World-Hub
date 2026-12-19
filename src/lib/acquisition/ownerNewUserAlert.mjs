@@ -85,6 +85,18 @@ function isOwnerInvitedSignup(user, { profile = null, ownerInvited = false } = {
   if (refPlayerNum === OWNER_PLAYER_NUMBER) return true;
   if (referredBy === OWNER_USER_ID) return true;
   if (clubInviteCode === OWNER_CLUB_INVITE_CODE) return true;
+  const appMeta = {
+    ...(user?.raw_app_meta_data && typeof user.raw_app_meta_data === 'object' ? user.raw_app_meta_data : {}),
+    ...(user?.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : {}),
+  };
+  const appRef = appMeta.signup_referral && typeof appMeta.signup_referral === 'object' ? appMeta.signup_referral : null;
+  if (appRef) {
+    const appPlayerNum = String(appRef.playerNumber || '').trim();
+    const appCode = String(appRef.code || '').trim().toUpperCase();
+    if (appPlayerNum === OWNER_PLAYER_NUMBER) return true;
+    if (appCode === OWNER_CLUB_INVITE_CODE) return true;
+    if (appRef.kind === 'club' && appCode.length > 0) return true;
+  }
   return false;
 }
 
@@ -188,7 +200,14 @@ async function hasExistingOwnerAlertOutboxRow(supabase, alertTag) {
 export async function notifyOwnerOfIndependentSignup(
   supabase,
   user,
-  { profile = null, inClub = null, includeAllOrganicSignups = false, sendEmail = null, notifyFn = null } = {}
+  {
+    profile = null,
+    inClub = null,
+    ownerInvited: callerOwnerInvited = false,
+    includeAllOrganicSignups = false,
+    sendEmail = null,
+    notifyFn = null,
+  } = {}
 ) {
   if (!supabase || !user?.id) return { alerted: false, reason: 'missing_args' };
   const resolvedUser = await hydrateAuthUser(supabase, user);
@@ -203,7 +222,7 @@ export async function notifyOwnerOfIndependentSignup(
   }
 
   let resolvedInClub = inClub;
-  let ownerInvited = false;
+  let ownerInvited = Boolean(callerOwnerInvited);
   if (resolvedInClub === null || includeAllOrganicSignups) {
     try {
       const { data: memberships } = await supabase
@@ -215,12 +234,31 @@ export async function notifyOwnerOfIndependentSignup(
         if (resolvedInClub === null) {
           resolvedInClub = memberships.length > 0;
         }
-        ownerInvited = memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID);
+        if (memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID)) {
+          ownerInvited = true;
+        }
       } else if (resolvedInClub === null) {
         resolvedInClub = false;
       }
     } catch {
       if (resolvedInClub === null) resolvedInClub = false;
+    }
+  }
+  if (!ownerInvited && typeof supabase.from === 'function') {
+    try {
+      const { data: attrs } = await supabase
+        .from('club_invite_attributions')
+        .select('code, inviter_id')
+        .eq('user_id', resolvedUser.id)
+        .limit(3);
+      if (Array.isArray(attrs) && attrs.some((a) =>
+        String(a?.inviter_id || '').trim() === OWNER_USER_ID
+        || String(a?.code || '').trim().toUpperCase() === OWNER_CLUB_INVITE_CODE
+      )) {
+        ownerInvited = true;
+      }
+    } catch {
+      /* non-fatal: lightweight test doubles may not mock club_invite_attributions */
     }
   }
 
