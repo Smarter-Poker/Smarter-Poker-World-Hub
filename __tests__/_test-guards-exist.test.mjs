@@ -1797,3 +1797,4 @@ import './hub-page-summary-smarterdesign.law.test.mjs';
 // 2026-12-18: PostgREST reruns a 40001 refusal with no limit. Imported so
 // CHECK 8 runs it on every pull request.
 import './a-stale-write-is-answered-once.law.test.mjs';
+import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a news link shows the full story with no tap
