@@ -38,27 +38,49 @@ export function referralFromResolvedClub(raw) {
         clubName: raw.club?.name || null, clubLogoUrl: raw.club?.logo_url || null };
 }
 
+/** Accept only HTTPS or safe root-relative asset paths (reject javascript:, data:, //, http:). */
+export function safePublicAssetUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 500) return null;
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\u0000-\u0020\u007f\\]/.test(trimmed)) return trimmed;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') return parsed.toString();
+    } catch {
+        /* invalid URL rejected */
+    }
+    return null;
+}
+
 /** Attach inviter display name and avatar from profiles (best-effort, never blocks signup). */
 export async function enrichClubReferralHost(referral) {
     if (!referral || referral.kind !== 'club' || !referral.playerNumber) return referral;
-    if (referral.inviterName !== undefined && referral.inviterAvatarUrl !== undefined) return referral;
+    const sanitized = {
+        ...referral,
+        clubLogoUrl: safePublicAssetUrl(referral.clubLogoUrl),
+        ...(referral.inviterAvatarUrl !== undefined
+            ? { inviterAvatarUrl: safePublicAssetUrl(referral.inviterAvatarUrl) }
+            : {}),
+    };
+    if (sanitized.inviterName !== undefined && sanitized.inviterAvatarUrl !== undefined) return sanitized;
     try {
         const db = getSupabaseAdmin();
-        if (!db || typeof db.from !== 'function') return referral;
+        if (!db || typeof db.from !== 'function') return sanitized;
         const { data } = await db.from('profiles')
             .select('full_name,avatar_url,alias,username')
-            .eq('player_number', referral.playerNumber)
+            .eq('player_number', sanitized.playerNumber)
             .maybeSingle();
-        if (!data) return referral;
+        if (!data) return sanitized;
         const inviterName = typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null;
-        const inviterAvatarUrl = typeof data.avatar_url === 'string' && data.avatar_url.trim() ? data.avatar_url.trim() : null;
+        const inviterAvatarUrl = safePublicAssetUrl(data.avatar_url);
         return {
-            ...referral,
+            ...sanitized,
             ...(inviterName ? { inviterName } : {}),
             ...(inviterAvatarUrl ? { inviterAvatarUrl } : {}),
         };
     } catch {
-        return referral;
+        return sanitized;
     }
 }
 
