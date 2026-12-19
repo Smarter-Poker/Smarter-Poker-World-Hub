@@ -22,8 +22,7 @@ import {
     describeOtpDeliveryError,
     sendPreludeVerification,
     PRELUDE_VERIFY_MARKER,
-    OTP_RESEND_SECONDS,
-    OTP_MAX_ATTEMPTS,
+    recentCodeSend,
 } from '../../../src/lib/phoneVerification.mjs';
 import { guardSmsSend, preludeSignalsFor } from '../../../src/lib/smsSendGuard.mjs';
 import { botVerdictFor } from '../../../src/lib/security/botGate.mjs';
@@ -184,7 +183,7 @@ export default async function handler(req, res) {
           // anyway spent the caller's allowance, logged a failed send, and the
           // clean-up below then deleted the marker of the code they had just
           // received, so the good code was refused when they typed it.
-          const liveSend = await recentSend(supabase, authedUserId, cleanPhone);
+          const liveSend = await recentCodeSend(supabase, { userId: authedUserId, phoneKey: cleanPhone, label: 'send-otp' });
           if (liveSend) return sendAlreadySent(res, liveSend, channel, cleanPhone);
 
           const verdict = await guardSmsSend(supabase, {
@@ -273,7 +272,7 @@ export default async function handler(req, res) {
               // is on its way, so the second is a repeat, not a failed send.
               if (error?.code === 'too_many_requests') {
                   await logSendAttempt(supabase, 'rate_limited', error.code);
-                  const liveSend = await recentSend(supabase, persistedOtp.userId, persistedOtp.phone);
+                  const liveSend = await recentCodeSend(supabase, { userId: persistedOtp.userId, phoneKey: persistedOtp.phone, label: 'send-otp' });
                   if (liveSend) return sendAlreadySent(res, liveSend, requestedChannel, persistedOtp.phone);
               } else {
                   await logSendAttempt(supabase, 'failed', error?.code ?? null);
@@ -301,38 +300,14 @@ export default async function handler(req, res) {
   }
 }
 
-/** Seconds left on this account's last code to this number, or null. */
-async function recentSend(supabase, userId, phone) {
-    const { data, error } = await supabase
-        .from('sms_otp_codes')
-        .select('created_at')
-        .eq('user_id', userId)
-        .eq('phone', phone)
-        .eq('code', PRELUDE_VERIFY_MARKER)
-        // A code spent on wrong guesses is not one to send anybody back to.
-        .lt('attempts', OTP_MAX_ATTEMPTS)
-        .gte('created_at', new Date(Date.now() - OTP_RESEND_SECONDS * 1000).toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-    if (error) {
-        // Unreadable: carry on to the durable guard, which fails closed.
-        console.warn('[send-otp] recent send read failed:', error.message);
-        return null;
-    }
-    if (!data?.created_at) return null;
-    const left = Math.ceil((Date.parse(data.created_at) + OTP_RESEND_SECONDS * 1000 - Date.now()) / 1000);
-    return left > 0 ? { retryAfter: left } : null;
-}
-
-function sendAlreadySent(res, { retryAfter }, channel, phone) {
+function sendAlreadySent(res, { retryAfter, message }, channel, phone) {
     return res.status(200).json({
         success: true,
         alreadySent: true,
         channel,
         phone,
         retryAfter,
-        message: `A Code Was Just Sent. Enter It Below, Or Ask For Another In ${retryAfter} Seconds.`,
+        message,
         messageId: null,
     });
 }

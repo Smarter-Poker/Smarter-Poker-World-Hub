@@ -142,6 +142,9 @@ function loginHandler(name, context, page = 'login') {
     identify(){},capture(){},FunnelEvents:{},getRedirectUrl:()=>'/hub',router:{},
     needsMfaChallenge:async()=>false,withPhoneWelcome:async p=>p,
     AUTH_ORIGIN_KEY:'origin',beginOAuthAttribution:()=>null,withAttributionNonce:p=>p,
+    FACEBOOK_OAUTH_SCOPES:'public_profile',
+    iabInfo:{googleBlocked:false,isMetaIAB:false},
+    googleBlockedInAppMessage:()=>'Google Sign-In Is Blocked Inside Facebook In-App Browser.',
     callbackUrl:()=> 'https://example.invalid/auth/callback',reportAuthError(){},
     // The front door (2026-12-11) admits this person; its refusals are driven
     // in front-door-bot-and-abuse-blocking.test.mjs.
@@ -213,7 +216,7 @@ test('signup starts the provider from the opening gesture and preserves callback
   const { provider, options } = calls[1];
   assert.equal(provider, 'facebook');
   assert.equal(options.skipBrowserRedirect, true);
-  assert.equal(options.scopes, 'email,public_profile');
+  assert.equal(options.scopes, 'public_profile');
   const callback = new URL(options.redirectTo);
   assert.equal(callback.origin, 'https://example.invalid');
   assert.equal(callback.pathname, '/auth/callback');

@@ -6,6 +6,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { normalizeEditorialTitle } from '../../../src/lib/newsletter/editorialCleaners.mjs';
+import { followsFilter } from '../../../src/lib/news/storyDesk.mjs';
 import { isEchoingOrEmptyBlurb } from '../../../src/lib/newsletter/weeklyWireEngine.mjs';
 
 let _supabase = null;
@@ -34,7 +35,7 @@ const MAX_OFFSET = 100000;
 
 // Explicit column projections matching poker_news live schema (never fetches search_vector;
 // only fetches full article `content` when callers explicitly pass ?includeContent=1).
-const ARTICLE_LIST_SELECT = 'id, title, slug, excerpt, summary, image_url, category, read_time, views, author_name, source_name, source_url, source_box, is_featured, published_at, updated_at';
+const ARTICLE_LIST_SELECT = 'id, title, slug, excerpt, summary, image_url, category, tags, read_time, views, author_name, source_name, source_url, source_box, is_featured, published_at, updated_at';
 const ARTICLE_WITH_CONTENT_SELECT = `${ARTICLE_LIST_SELECT}, content`;
 
 // Shape check only (8-4-4-4-12 hex). Deliberately NOT version/variant-strict:
@@ -70,6 +71,10 @@ export default async function handler(req, res) {
               const limit = clampInt(safeQ(req.query.limit), DEFAULT_LIMIT, 1, MAX_LIMIT);
               const offset = clampInt(safeQ(req.query.offset), 0, 0, MAX_OFFSET);
               const featured = safeQ(req.query.featured);
+              // Names a reader follows, joined by "|". A list with nothing usable in
+              // it must return nothing, not the whole feed.
+              const following = safeQ(req.query.follow);
+              const followFilter = following ? followsFilter(following.slice(0, 2000).split('|')) : '';
               const source = safeQ(req.query.source);
               // Explicit allowlist: unknown values retain the historical newest-first
               // contract. Popular is sorted in Postgres so every offset page belongs to
@@ -98,6 +103,7 @@ export default async function handler(req, res) {
               const applyFilters = (q) => {
                   let out = q.eq('is_published', true);
                   if (category && category !== 'all') out = out.eq('category', category);
+                  if (following) out = followFilter ? out.or(followFilter) : out.is('id', null);
                   if (safeSources.length === 1) out = out.eq('source_name', safeSources[0]);
                   if (safeSources.length > 1) out = out.in('source_name', safeSources);
                   if (safeSearch) {

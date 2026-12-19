@@ -38,6 +38,13 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import {
+  FACEBOOK_OAUTH_SCOPES,
+  detectInAppBrowser,
+  googleBlockedInAppMessage,
+  resolveCampaignSignupCopy,
+  shouldPromoteFacebookAuth,
+} from '../../src/lib/auth/inAppBrowser.mjs';
+import {
   authSwitchHref,
   clearPendingInvite,
   isSafeRelativePath,
@@ -755,6 +762,40 @@ export default function SignUpPage() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   };
 
+  const [iabInfo, setIabInfo] = useState({
+    isInAppBrowser: false,
+    isMetaIAB: false,
+    isFacebookIAB: false,
+    isMessengerIAB: false,
+    isInstagramIAB: false,
+    googleBlocked: false,
+    appName: null,
+  });
+  const [promoteFacebook, setPromoteFacebook] = useState(false);
+  const [campaignCopy, setCampaignCopy] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
+    const ua = window.navigator?.userAgent || '';
+    const detected = detectInAppBrowser(ua);
+    const touch = firstTouchMetadata();
+    setIabInfo(detected);
+    setPromoteFacebook(
+      shouldPromoteFacebookAuth({
+        userAgent: ua,
+        query: router.query,
+        firstTouch: touch,
+      })
+    );
+    setCampaignCopy(
+      resolveCampaignSignupCopy({
+        query: router.query,
+        firstTouch: touch,
+        isMetaIAB: detected.isMetaIAB,
+      })
+    );
+  }, [router.query]);
+
   // Handle OAuth sign in (Google, Apple, SmarterPoker)
   // [2026-05-03] Apex-domain hardening. PKCE stores code_verifier in
   // localStorage on the origin where signInWithOAuth is called. If the
@@ -764,6 +805,11 @@ export default function SignUpPage() {
   // exchangeCodeForSession fails with "code verifier not found".
   const handleOAuthSignIn = async (provider) => {
     if (loading || oauthLoading || referralEntry.initializing) return;
+    if (provider === 'google' && typeof iabInfo !== 'undefined' && iabInfo?.googleBlocked) {
+      setError(googleBlockedInAppMessage(iabInfo));
+      setErrorDetail('');
+      return;
+    }
     /* ── www -> apex, and the PKCE code_verifier scope ─────────────────────
        PKCE stores its code_verifier in localStorage on the ORIGIN that called
        signInWithOAuth, and www.smarter.poker is a different origin from
@@ -810,10 +856,10 @@ export default function SignUpPage() {
           redirectTo: withAttributionNonce(callback.toString(), attributionNonce),
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
-          // Supabase's Facebook default is `email` alone - no name, no avatar,
-          // which is why an OAuth signup's username fell through to Player<N>.
-          // public_profile needs no App Review; email does.
-          scopes: provider === 'facebook' ? 'email,public_profile' : undefined,
+          // Supabase GoTrue automatically appends `email` as Facebook's base
+          // scope; passing FACEBOOK_OAUTH_SCOPES ('public_profile') yields the
+          // clean deduplicated `scope=email public_profile`.
+          scopes: provider === 'facebook' ? FACEBOOK_OAUTH_SCOPES : undefined,
         },
       });
       if (error) throw error;
@@ -1106,6 +1152,8 @@ export default function SignUpPage() {
           reportSignupConversion({
             userId: authData.user.id,
             email: formData.email,
+            firstName: formData.firstName,
+            lastName: formData.lastName,
             posthog: false,
           });
         }
@@ -1521,22 +1569,44 @@ export default function SignUpPage() {
           <a className="bridge-primary" href={socialCompletion.next}>Continue</a>
         </BridgeAuthShell>
       ) : step === 'info' ? (
-        <BridgeAuthShell title={formStep === 1 ? 'Create Free Account' : 'Profile Details'} step={formStep}>
+        <BridgeAuthShell title={formStep === 1 ? (campaignCopy?.headline || 'Create Free Account') : 'Profile Details'} step={formStep}>
           <RedditWelcomeBanner show={redditOffer} />
+          {formStep === 1 && campaignCopy && !router.query?.unlock && (
+            <p className="bridge-feedback" data-testid="signup-campaign-context">
+              <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
+            </p>
+          )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {formStep === 1 && referralEntry.field}
           {formStep === 1 && <>
-            <div className="bridge-providers">
-              <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                onClick={() => handleOAuthSignIn('google')}>
-                <span className="bridge-provider-mark" aria-hidden="true" />
-                {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-              </button>
-              <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                onClick={() => handleOAuthSignIn('facebook')}>
-                <span className="bridge-provider-mark" aria-hidden="true" />
-                {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-              </button>
+            <div className="bridge-providers" data-facebook-first={promoteFacebook ? 'true' : 'false'}>
+              {promoteFacebook ? (
+                <>
+                  <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                    onClick={() => handleOAuthSignIn('facebook')}>
+                    <span className="bridge-provider-mark" aria-hidden="true" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                  <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                    onClick={() => handleOAuthSignIn('google')}>
+                    <span className="bridge-provider-mark" aria-hidden="true" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                    onClick={() => handleOAuthSignIn('google')}>
+                    <span className="bridge-provider-mark" aria-hidden="true" />
+                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                  </button>
+                  <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                    onClick={() => handleOAuthSignIn('facebook')}>
+                    <span className="bridge-provider-mark" aria-hidden="true" />
+                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                  </button>
+                </>
+              )}
             </div>
             <div className="bridge-divider">Or Use Email</div>
           </>}

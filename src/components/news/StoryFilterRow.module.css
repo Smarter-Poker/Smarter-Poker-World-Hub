@@ -1,0 +1,9 @@
+.row { display: flex; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid #405f72; background: rgba(3, 9, 13, 0.92); overflow-x: auto; scrollbar-width: none; }
+.row::-webkit-scrollbar { display: none; }
+.chip { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 1px solid #2d4a5b; border-radius: 4px; background: #050b0f; color: #c3d0d8; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.chip:hover { border-color: #86daff; color: #fff; }
+.on { border-color: #1877f2; background: #1877f2; color: #fff; }
+.chip:focus-visible, .name:focus-visible { outline: 2px solid #86daff; outline-offset: 2px; }
+.following { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.following p { margin: 0; padding: 10px; color: #b9c6cd; font-size: 13px; }
+.name { min-height: 44px; padding: 0 12px; border: 1px solid #2b4c6f; border-radius: 4px; background: #0d2134; color: #dbeafe; font-size: 13px; font-weight: 600; cursor: pointer; }

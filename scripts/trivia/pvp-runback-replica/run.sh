@@ -66,6 +66,15 @@ tick_fix="${PVP_TICK_MIGRATION-$(ls supabase/migrations/*_trivia_tournament_tick
 [[ -z "$tick_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$tick_fix" | "${db[@]}"
 "${db[@]}" -f "$suite/tournament.sql"
 "${db[@]}" -f "$suite/tournament-tick.sql"
+# The scheduled job watch and the silent-field alarm (ledgers 198 and 199), in a
+# database of their own: the repository's health body, then both migrations.
+"$bin/createdb" -U postgres -h "$work" -p 54896 job_watch
+watch=("$bin/psql" -XqAt -U postgres -d job_watch -h "$work" -p 54896 -v ON_ERROR_STOP=1)
+"${watch[@]}" -f "$suite/job-watch-fixture.sql"
+node "$suite/job-watch-extract.mjs" | "${watch[@]}"
+"${watch[@]}" -f "$(ls supabase/migrations/*_scheduled_job_watch.sql)"
+sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$(ls supabase/migrations/*_trivia_health_sees_horses_not_answering.sql)" | "${watch[@]}"
+"${watch[@]}" -f "$suite/job-watch.sql"
 # A friend challenge can target a horse (ledger 187): the shipped friend-challenge
 # functions, then the migration, then the parity and acceptance qualification.
 # The replica's base bodies are the repository's; production identity is pinned
