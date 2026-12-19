@@ -119,10 +119,15 @@ async function handler(req, res) {
       );
 
       // Twilio
+      const twilioConfigured = !!(
+          process.env.TWILIO_ACCOUNT_SID &&
+          process.env.TWILIO_AUTH_TOKEN &&
+          (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID)
+      );
       addCheck(
           'Twilio SMS',
-          process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN ? 'pass' : 'warn',
-          process.env.TWILIO_ACCOUNT_SID ? 'Twilio configured' : 'Twilio not configured - SMS disabled'
+          twilioConfigured ? 'pass' : 'warn',
+          twilioConfigured ? 'Twilio configured' : 'Twilio not configured - SMS disabled'
       );
 
       // Resend

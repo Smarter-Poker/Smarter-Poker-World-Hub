@@ -13,6 +13,7 @@
  */
 
 import { classifySignupChannel } from './attributionSummary.mjs';
+import { resendApiKey, resendFrom } from '../email/resendAccount.mjs';
 
 export const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 export const OWNER_PLAYER_NUMBER = '1';
@@ -140,14 +141,64 @@ export function buildOwnerAlertSummary(user, profile = null, { inClub = false } 
   };
 }
 
+async function hydrateAuthUser(supabase, user) {
+  if (!supabase || !user?.id) return user;
+  const hasUserMeta = Boolean(
+    (user.user_metadata && typeof user.user_metadata === 'object') ||
+    (user.raw_user_meta_data && typeof user.raw_user_meta_data === 'object')
+  );
+  const hasAppMeta = Boolean(
+    (user.app_metadata && typeof user.app_metadata === 'object') ||
+    (user.raw_app_meta_data && typeof user.raw_app_meta_data === 'object')
+  );
+  if (hasUserMeta && hasAppMeta) return user;
+  try {
+    const getUserById = supabase?.auth?.admin?.getUserById;
+    if (typeof getUserById !== 'function') return user;
+    const { data, error } = await getUserById.call(supabase.auth.admin, user.id);
+    const full = data?.user || null;
+    if (error || !full || full.id !== user.id) return user;
+    return {
+      ...user,
+      ...full,
+      email: full.email || user.email || '',
+      user_metadata: { ...(user.user_metadata || {}), ...(full.user_metadata || {}) },
+      app_metadata: { ...(user.app_metadata || {}), ...(full.app_metadata || {}) },
+    };
+  } catch {
+    return user;
+  }
+}
+
+async function hasExistingOwnerAlertOutboxRow(supabase, alertTag) {
+  if (!supabase || typeof supabase.from !== 'function' || !alertTag) return false;
+  try {
+    const { data, error } = await supabase
+      .from('push_outbox')
+      .select('id, tag')
+      .eq('tag', alertTag)
+      .limit(1);
+    if (error || !Array.isArray(data) || data.length === 0) return false;
+    return data.some((row) => row && (row.tag === alertTag || (row.id && !row.club_id)));
+  } catch {
+    return false;
+  }
+}
+
 export async function notifyOwnerOfIndependentSignup(
   supabase,
   user,
   { profile = null, inClub = null, includeAllOrganicSignups = false, sendEmail = null, notifyFn = null } = {}
 ) {
   if (!supabase || !user?.id) return { alerted: false, reason: 'missing_args' };
-  const meta = getUserMeta(user);
+  const resolvedUser = await hydrateAuthUser(supabase, user);
+  const meta = getUserMeta(resolvedUser);
   if (meta.owner_organic_alert_sent_at) {
+    return { alerted: false, reason: 'already_alerted' };
+  }
+
+  const alertTag = `owner-independent-signup-${resolvedUser.id}`;
+  if (await hasExistingOwnerAlertOutboxRow(supabase, alertTag)) {
     return { alerted: false, reason: 'already_alerted' };
   }
 
@@ -158,7 +209,7 @@ export async function notifyOwnerOfIndependentSignup(
       const { data: memberships } = await supabase
         .from('club_members')
         .select('club_id, invited_by')
-        .eq('user_id', user.id)
+        .eq('user_id', resolvedUser.id)
         .limit(5);
       if (Array.isArray(memberships)) {
         if (resolvedInClub === null) {
@@ -174,20 +225,20 @@ export async function notifyOwnerOfIndependentSignup(
   }
 
   const eligible = includeAllOrganicSignups
-    ? isOwnerSignupAlertEligible(user, { profile, ownerInvited })
-    : isIndependentNonClubUser(user, { profile, inClub: resolvedInClub });
+    ? isOwnerSignupAlertEligible(resolvedUser, { profile, ownerInvited })
+    : isIndependentNonClubUser(resolvedUser, { profile, inClub: resolvedInClub });
 
   if (!eligible) {
     return { alerted: false, reason: includeAllOrganicSignups ? 'not_eligible_signup' : 'not_independent_non_club' };
   }
 
-  const summary = buildOwnerAlertSummary(user, profile, { inClub: Boolean(resolvedInClub) });
+  const summary = buildOwnerAlertSummary(resolvedUser, profile, { inClub: Boolean(resolvedInClub) });
   const sentAt = new Date().toISOString();
 
   // Stamp idempotency marker first (best effort) so concurrent paths never double-alert
   try {
     if (supabase?.auth?.admin?.updateUserById) {
-      await supabase.auth.admin.updateUserById(user.id, {
+      await supabase.auth.admin.updateUserById(resolvedUser.id, {
         user_metadata: {
           ...meta,
           owner_organic_alert_sent_at: sentAt,
@@ -199,6 +250,7 @@ export async function notifyOwnerOfIndependentSignup(
   }
 
   let inAppPushOk = false;
+  let pushSent = false;
   try {
     const deliver = notifyFn || (await import('../notify.js')).notify;
     if (typeof deliver === 'function') {
@@ -209,10 +261,10 @@ export async function notifyOwnerOfIndependentSignup(
         body: summary.body,
         url: '/admin/signup-health',
         withPush: true,
-        tag: `owner-independent-signup-${user.id}`,
+        tag: alertTag,
         data: {
           kind: 'owner_independent_signup',
-          newUserId: user.id,
+          newUserId: resolvedUser.id,
           username: summary.username,
           channel: summary.channel,
           landingPath: summary.landingPath,
@@ -220,6 +272,7 @@ export async function notifyOwnerOfIndependentSignup(
         },
       });
       inAppPushOk = Boolean(res?.ok);
+      pushSent = Boolean(res?.push?.sent);
     }
   } catch {
     /* non-blocking */
@@ -228,7 +281,8 @@ export async function notifyOwnerOfIndependentSignup(
   let emailOk = false;
   try {
     const ownerEmail = String(process.env.OWNER_SIGNUP_ALERT_EMAIL || 'support@smarter.poker').trim();
-    const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+    const apiKey = resendApiKey(process.env);
+    const fromAddr = resendFrom('Smarter.Poker Alerts <noreply@smarter.poker>', process.env);
     const heading = summary.inClub ? 'New Smarter.Poker Signup' : 'New Independent Smarter.Poker User';
     const intro = summary.inClub
       ? 'A new player signed up and joined a club organically (not via your invite link):'
@@ -262,7 +316,7 @@ export async function notifyOwnerOfIndependentSignup(
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'Smarter.Poker Alerts <noreply@smarter.poker>',
+          from: fromAddr,
           to: [ownerEmail],
           subject: summary.title,
           html,
@@ -276,5 +330,5 @@ export async function notifyOwnerOfIndependentSignup(
     /* non-blocking */
   }
 
-  return { alerted: inAppPushOk || emailOk, inAppPushOk, emailOk, summary };
+  return { alerted: inAppPushOk || pushSent || emailOk, inAppPushOk, pushSent, emailOk, summary };
 }

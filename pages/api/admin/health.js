@@ -114,10 +114,15 @@ async function handler(req, res) {
           // Twilio carries every text: phone-verification codes (Verify),
           // second-factor codes, alerts and notices (2026-12-19).
           twilio: {
-              configured: !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN),
+              configured: !!(
+                  process.env.TWILIO_ACCOUNT_SID &&
+                  process.env.TWILIO_AUTH_TOKEN &&
+                  (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID)
+              ),
               hasAccountSid: !!process.env.TWILIO_ACCOUNT_SID,
               hasAuthToken: !!process.env.TWILIO_AUTH_TOKEN,
               hasPhoneNumber: !!process.env.TWILIO_PHONE_NUMBER,
+              hasMessagingService: !!process.env.TWILIO_MESSAGING_SERVICE_SID,
               hasVerifyService: !!(process.env.TWILIO_VERIFY_SERVICE_SID || '').trim(),
           },
           email: getEmailStatus(),
