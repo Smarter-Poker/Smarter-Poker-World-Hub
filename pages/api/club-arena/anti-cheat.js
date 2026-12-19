@@ -1,4 +1,8 @@
 import { isClubStaffMembership } from '../../../src/lib/club-arena/clubDataAuthorization.mjs';
+import {
+  computeHandChipsInvested,
+  evaluateRiverFoldStrongHand,
+} from '../../../src/lib/club-arena/handHistoryAnalytics.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { requirePlatformAuthoritySecondFactor } from '../../../src/lib/adminSecondFactor.js';
 /**
@@ -642,7 +646,9 @@ try {
           const { data: clubTables } = await getSupabase()
             .from('tables')
             .select('id')
-            .eq('club_id', clubId);
+            .eq('club_id', clubId)
+            .order('created_at', { ascending: false })
+            .limit(200);
           const tableIds = (clubTables ?? []).map((t) => t.id);
           if (tableIds.length === 0) {
             return res.status(200).json({ success: true, pairs: [], analyzed_hands: 0, threshold });
@@ -650,7 +656,7 @@ try {
 
           const { data: hands, error: hErr } = await getSupabase()
             .from('hand_history')
-            .select('id, players, winners, pot_size, ended_at')
+            .select('id, players, winners, actions, pot_size, ended_at')
             .in('table_id', tableIds)
             .order('ended_at', { ascending: false })
             .limit(limit);
@@ -670,16 +676,16 @@ try {
               winnersRaw.map((w) => w?.user_id ?? w?.userId ?? w?.id).filter(Boolean)
             );
             const pot = Number(hand.pot_size ?? 0);
+            const investedByUser = computeHandChipsInvested(hand.actions);
 
-            // Build players[] with netResult derived from winner status +
-            // chips_invested (engine writes invested per seat in players JSONB).
+            // Derive per-seat chips invested from hand.actions[] (hand_history.players[]
+            // stores only { userId, username, seat, stack, cards }, never chips_invested).
             const players = playersRaw.map((p) => {
               const id = String(p.user_id ?? p.userId ?? p.id ?? '');
-              const invested = Number(p.chips_invested ?? p.invested ?? 0);
+              const invested = investedByUser.has(id)
+                ? investedByUser.get(id)
+                : Number(p.chips_invested ?? p.invested ?? 0);
               const isWinner = winnerIds.has(id);
-              // Winner net = pot - invested; loser net = -invested.
-              // Approximate: assumes single-winner hands. Multi-winner chops
-              // skipped (winnerIds.size > 1 hands handled below).
               const netResult = isWinner && winnerIds.size === 1 ? pot - invested : -invested;
               return { id, netResult };
             });
@@ -760,7 +766,9 @@ try {
           const { data: clubTables } = await getSupabase()
             .from('tables')
             .select('id')
-            .eq('club_id', clubId);
+            .eq('club_id', clubId)
+            .order('created_at', { ascending: false })
+            .limit(200);
           const tableIds = (clubTables ?? []).map((t) => t.id);
           if (tableIds.length === 0) {
             return res.status(200).json({ success: true, anomalies: [], analyzed_hands: 0 });
@@ -768,7 +776,7 @@ try {
 
           const { data: hands, error: hErr } = await getSupabase()
             .from('hand_history')
-            .select('id, hand_number, players, winners, actions, pot_size, ended_at')
+            .select('id, hand_number, game_variant, players, winners, actions, community_cards, showdown, pot_size, ended_at')
             .in('table_id', tableIds)
             .order('ended_at', { ascending: false })
             .limit(limit);
@@ -781,17 +789,34 @@ try {
           for (const hand of (hands || [])) {
             const playersRaw = Array.isArray(hand.players) ? hand.players : [];
             const actionsRaw = Array.isArray(hand.actions) ? hand.actions : [];
+            const showdownRaw = Array.isArray(hand.showdown) ? hand.showdown : [];
+            const showdownByUser = new Map();
+            for (const s of showdownRaw) {
+              const suid = String(s?.user_id ?? s?.userId ?? '');
+              if (suid && s?.hand_name) showdownByUser.set(suid, s.hand_name);
+            }
             const riverFolds = actionsRaw
               .filter((a) => (a?.stage ?? a?.street) === 'river' && a?.action === 'fold')
               .map((a) => String(a?.userId ?? a?.user_id ?? a?.playerId ?? ''));
             if (riverFolds.length === 0) continue;
 
-            // Each player's hand-strength label sits in player.hand_name (set
-            // by the engine at showdown when cards are revealed).
+            // Evaluate the folding player's actual 5-card river hand from
+            // p.cards + community_cards (players[] carries cards, never hand_name).
             for (const p of playersRaw) {
               const pid = String(p.user_id ?? p.userId ?? p.id ?? '');
               if (!pid || !riverFolds.includes(pid)) continue;
-              const playerHand = p.hand_name ?? p.finalHand ?? p.handRank ?? null;
+              const evaluated = evaluateRiverFoldStrongHand(
+                p.cards,
+                hand.community_cards,
+                hand.game_variant
+              );
+              const playerHand =
+                evaluated ??
+                showdownByUser.get(pid) ??
+                p.hand_name ??
+                p.finalHand ??
+                p.handRank ??
+                null;
               if (!playerHand) continue;
               const handKey = String(playerHand).toLowerCase().replace(/\s+/g, '_');
               if (!STRONG_HANDS.includes(handKey)) continue;

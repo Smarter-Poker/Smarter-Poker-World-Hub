@@ -1802,3 +1802,5 @@ import './hub-page-summary-smarterdesign.law.test.mjs';
 import './a-stale-write-is-answered-once.law.test.mjs';
 import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a news link shows the full story with no tap
 import './workflows-never-read-runner-in-job-env.law.test.mjs'; // 2026-12-18: a rejected workflow file is a check that never runs
+// 2026-12-18: operator anti-cheat reads real engine hand_history.actions[] and community_cards instead of nonexistent chips_invested/hand_name.
+import './anti-cheat-reads-real-hand-history.law.test.mjs';
