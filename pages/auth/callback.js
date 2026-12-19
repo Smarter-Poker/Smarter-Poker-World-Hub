@@ -39,6 +39,7 @@ import {
 import {
     AUTH_DETAIL_KEY,
     AUTH_ORIGIN_KEY,
+    AUTH_ORIGIN_SEARCH_KEY,
     AUTH_ORIGINS,
     reportAuthError,
 } from '../../src/lib/authErrors';
@@ -244,26 +245,63 @@ export default function AuthCallback() {
                         });
                     }).catch(() => {});
 
-                    const wasCanceled = normalizedCode === 'access_denied' || errorReason === 'user_denied';
-                    const friendlyHeadline = wasCanceled
-                        ? 'Sign-In Was Canceled'
-                        : 'Sign-In Could Not Be Completed';
-                    const friendlyDetail = wasCanceled
-                        ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
-                        : 'Please Try Again Or Continue With Email Below.';
+                    const wasCanceled =
+                        normalizedCode === 'access_denied'
+                        || errorReason === 'user_denied'
+                        || /permissions?\s*error|user\s*cancel/i.test(desc);
                     let retryOrigin = '/auth/login';
+                    let preservedSearch = '';
                     try {
                         const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
                         if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                        preservedSearch = sessionStorage.getItem(AUTH_ORIGIN_SEARCH_KEY) || '';
                     } catch (_e) { /* private mode */ }
+                    if (wasCanceled) {
+                        // Return silently and immediately without flashing a red error page,
+                        // preserving safe invite/redirect params so branded club signup stays intact.
+                        try {
+                            sessionStorage.removeItem(AUTH_DETAIL_KEY);
+                            sessionStorage.removeItem(AUTH_ORIGIN_KEY);
+                            sessionStorage.removeItem(AUTH_ORIGIN_SEARCH_KEY);
+                        } catch (_e) { /* private mode */ }
+                        const returnParams = new URLSearchParams();
+                        returnParams.set('authError', 'canceled');
+                        if (preservedSearch) {
+                            try {
+                                const parsedOriginParams = new URLSearchParams(preservedSearch.replace(/^\?/, ''));
+                                for (const allowedKey of ['invite', 'ref', 'promo', 'pt']) {
+                                    const val = parsedOriginParams.get(allowedKey);
+                                    if (val && val.length <= 64) returnParams.set(allowedKey, val);
+                                }
+                                const originRedirect = parsedOriginParams.get('redirect') || parsedOriginParams.get('next');
+                                const safeOriginRedirect = typeof safeRedirectPath === 'function'
+                                    ? safeRedirectPath(originRedirect, null)
+                                    : (isSafeRelativePath(originRedirect) ? originRedirect : null);
+                                if (safeOriginRedirect) returnParams.set('redirect', safeOriginRedirect);
+                            } catch (_e) { /* ignore malformed saved search */ }
+                        }
+                        if (!returnParams.has('redirect')) {
+                            const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
+                            const rawRedirect = Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect;
+                            const candidate = rawNext || rawRedirect;
+                            const safeReturnPath = typeof safeRedirectPath === 'function'
+                                ? safeRedirectPath(candidate, null)
+                                : (isSafeRelativePath(candidate) ? candidate : null);
+                            if (safeReturnPath) returnParams.set('redirect', safeReturnPath);
+                        }
+                        setError('');
+                        setOauthErrorRecovery(null);
+                        setStatus(retryOrigin === '/auth/signup' ? 'Returning To Sign Up…' : 'Returning To Sign In…');
+                        router.replace(`${retryOrigin}?${returnParams.toString()}`);
+                        return;
+                    }
+                    const friendlyHeadline = 'Sign-In Could Not Be Completed';
+                    const friendlyDetail = 'Please Try Again Or Continue With Email Below.';
                     setOauthErrorRecovery({
                         headline: friendlyHeadline,
                         detail: friendlyDetail,
                         retryHref: retryOrigin,
                     });
-                    if (wasCanceled) {
-                        return goLogin('Sign-in was canceled. Please try again.', 'canceled');
-                    }
                     return goLogin(desc || 'Sign-in failed. Please try again.', 'provider');
                 }
 

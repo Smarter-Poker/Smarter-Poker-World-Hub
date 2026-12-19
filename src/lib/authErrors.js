@@ -31,6 +31,8 @@ import { expectedAuthRejectionReason } from './expectedAuthRejections.mjs';
 export const AUTH_DETAIL_KEY = 'auth_error_detail';
 /** Which page started an OAuth flow, so a failure returns to it. */
 export const AUTH_ORIGIN_KEY = 'oauth_origin';
+/** Safe allowlisted query string (invite/ref/redirect) from the starting auth page. */
+export const AUTH_ORIGIN_SEARCH_KEY = 'oauth_origin_search';
 /**
  * There is deliberately no bounce/resume key here.
  *
@@ -57,7 +59,7 @@ export const AUTH_ORIGINS = ['/auth/login', '/auth/signup'];
 
 export const AUTH_ERROR_MESSAGES = {
   provider: 'That sign-in provider did not complete. Please try again, or use email and password.',
-  canceled: 'Sign-in was canceled. Please try again, or continue with email and password.',
+  canceled: 'Sign-In Was Canceled. Tap Below To Try Again Or Continue With Google Or Email.',
   no_email:
     'That provider did not share an email address, so we could not create your account. Try Google, or sign up with email and password.',
   exchange: 'We could not finish signing you in. Please try again.',

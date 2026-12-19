@@ -18,3 +18,18 @@
 .reward p { margin:5px 0 0; color:#b3c7d3; font-size:14px; line-height:1.65; }
 .welcome button:focus-visible { outline:2px solid #b4e8ff; outline-offset:5px; }
 .welcome > button:last-child { min-height:44px; width:100%; font-size:clamp(.875rem,3.7vw,1rem); line-height:1.4; }
+.clubCredential { padding:22px 22px 20px; border-color:#5ebce8; }
+.clubBrandRow { display:inline-flex; align-items:center; gap:8px; color:#d8eefc; }
+.clubLogoSmall { width:22px; height:22px; border-radius:6px; object-fit:cover; border:1px solid #68b8e2; }
+.bigUsername { display:block; font-size:clamp(30px,8.6vw,46px); line-height:1.08; font-weight:900; letter-spacing:-.02em; color:#f2f9ff; text-shadow:0 2px 0 #0b3049,0 5px 10px #000; overflow-wrap:anywhere; margin:4px 0 12px; }
+.actionRow { display:flex; flex-wrap:wrap; gap:9px; align-items:center; }
+.copyBtn { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 14px; border-radius:8px; border:1px solid #63bde6; background:#0d2a3d; color:#e6f6ff; font-size:14px; font-weight:700; cursor:pointer; }
+.copyBtn:hover { background:#133952; }
+.smsBtn { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 14px; border-radius:8px; border:1px solid #8ad8ff; background:#10466b; color:#f2fbff; font-size:14px; font-weight:700; text-decoration:none; }
+.smsBtn:hover { background:#155986; }
+.ticketInstruction { margin:14px 0 0; padding:12px 14px; border-radius:9px; border:1px solid #4fa9d8; background:#092132; color:#eef8ff; font-size:15px; font-weight:700; line-height:1.45; }
+.hostFooter { display:flex; align-items:center; gap:11px; margin-top:16px; padding-top:14px; border-top:1px solid #2b4456; }
+.hostAvatarSmall { width:40px; height:40px; border-radius:50%; object-fit:cover; border:2px solid #63bde6; flex:none; }
+.identityCompact { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.identityCompact strong { font-size:14px; color:#e6f5ff; overflow-wrap:anywhere; }
+.identityCompact span { font-size:12px; color:#a4bed0; overflow-wrap:anywhere; }

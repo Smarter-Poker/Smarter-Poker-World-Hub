@@ -196,3 +196,60 @@
   background: linear-gradient(120deg, #173544, #0b1b25 85%);
   box-shadow: inset 0 1px 0 #9cdaf326;
 }
+.bridge-club-invite {
+  margin: 0 0 16px; padding: 14px 15px; border-radius: 12px;
+  border: 1px solid #4ba5d6;
+  background: linear-gradient(145deg, #102a3d 0%, #091826 70%, #07121c 100%);
+  box-shadow: inset 0 1px 0 #8ad7fb33, 0 6px 16px #0006;
+  display: grid; gap: 12px;
+}
+.bridge-club-invite-top {
+  display: flex; align-items: center; gap: 12px;
+}
+.bridge-club-logo {
+  width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none;
+  border: 1px solid #6dc2eb; background: #071420;
+  box-shadow: 0 3px 10px #0008;
+}
+.bridge-club-copy { min-width: 0; display: grid; gap: 3px; }
+.bridge-club-eyebrow {
+  font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  color: #84dafc;
+}
+.bridge-club-promise {
+  margin: 0; font-size: 14px; line-height: 1.42; color: #ebf6ff; font-weight: 600;
+}
+.bridge-club-host {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px 12px; border-radius: 9px;
+  background: #081a28; border: 1px solid #2e5672;
+}
+.bridge-club-host-avatar {
+  width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
+  border: 2px solid #5ac4f2; background: #0c2233;
+}
+.bridge-club-host-meta { min-width: 0; display: grid; gap: 2px; }
+.bridge-club-host-label { font-size: 11px; font-weight: 700; color: #9ad2ee; letter-spacing: .03em; }
+.bridge-club-host-name { font-size: 15px; font-weight: 750; color: #f3faff; overflow-wrap: anywhere; }
+.bridge-club-steps {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+}
+.bridge-club-step {
+  padding: 8px 10px; border-radius: 8px; background: #071623;
+  border: 1px solid #294559; font-size: 12px; line-height: 1.35; color: #c7dfef;
+}
+.bridge-club-step.is-active {
+  border-color: #4fc6f5; background: #0c2538; color: #eef8ff;
+}
+.bridge-club-step strong { display: block; color: #8be0ff; font-size: 11px; margin-bottom: 2px; }
+.bridge-field-error {
+  margin: 2px 0 0; color: #ffb7b7; font-size: 12.5px; font-weight: 600;
+}
+.bridge-notice {
+  margin: 0 0 12px; padding: 10px 13px; border-radius: 8px;
+  border: 1px solid #4ba5d6; background: #0b2436; color: #e2f5ff;
+  font-size: 13.5px; line-height: 1.45;
+}
+@media (max-width: 420px) {
+  .bridge-club-steps { grid-template-columns: 1fr; }
+}

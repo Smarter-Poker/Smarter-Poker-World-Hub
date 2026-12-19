@@ -10,6 +10,30 @@ const COOKIE = 'sp_signup_referral';
 const VERSION = 'sp-signup-referral-v1';
 const playerNumber = value => /^[0-9]{1,9}$/.test(String(value)) && Number(value) > 0 ? String(Number(value)) : null;
 
+function safePublicAssetUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 500) return null;
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\u0000-\u0020\u007f\\]/.test(trimmed)) return trimmed;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') return parsed.toString();
+    } catch { /* ignore invalid URL */ }
+    return null;
+}
+
+function cleanDisplayName(raw) {
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw.replace(/\s+/g, ' ').trim().slice(0, 80);
+    return cleaned || null;
+}
+
+function firstDisplayName(fullName) {
+    const cleaned = cleanDisplayName(fullName);
+    if (!cleaned) return null;
+    return cleaned.split(' ')[0] || null;
+}
+
 function signature(payload) {
     const secret = process.env.SIGNUP_REFERRAL_SIGNING_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!secret) throw new Error('Signup referral signing is unavailable');
@@ -35,7 +59,48 @@ export function referralFromResolvedClub(raw) {
     const joinPath = path + '?' + new URLSearchParams({ ref: number, i: code });
     return { code, kind: 'club', playerNumber: number, joinPath,
         alias: raw.inviter.alias || null, clubNumber: raw.club?.club_id == null ? null : String(raw.club.club_id),
-        clubName: raw.club?.name || null };
+        clubName: raw.club?.name || null,
+        clubSlug: typeof raw.club?.slug === 'string' && raw.club.slug.trim() ? raw.club.slug.trim() : null,
+        clubLogoUrl: safePublicAssetUrl(raw.club?.logo_url) };
+}
+
+/**
+ * Enrich a verified club invite with public host profile display fields
+ * (name + avatar URL) and club artwork so /auth/signup can render the branded
+ * host card without exposing private account UUIDs or emails.
+ */
+export async function enrichClubReferralDisplay(referral) {
+    if (!referral || referral.kind !== 'club') return referral;
+    const next = { ...referral };
+    try {
+        const db = getSupabaseAdmin();
+        if ((!next.inviterName || !next.inviterAvatarUrl) && next.playerNumber && db?.from) {
+            const { data: host } = await db.from('profiles')
+                .select('alias,username,full_name,avatar_url,player_number')
+                .eq('player_number', next.playerNumber)
+                .maybeSingle();
+            if (host) {
+                const full = cleanDisplayName(host.full_name);
+                if (full && !next.inviterName) next.inviterName = full;
+                const first = firstDisplayName(full);
+                if (first && !next.inviterFirstName) next.inviterFirstName = first;
+                const avatar = safePublicAssetUrl(host.avatar_url);
+                if (avatar && !next.inviterAvatarUrl) next.inviterAvatarUrl = avatar;
+                if (!next.alias) next.alias = cleanDisplayName(host.alias) || cleanDisplayName(host.username);
+            }
+        }
+        if ((next.clubLogoUrl === undefined || !next.clubName) && next.code) {
+            const resolved = await resolveInviteServer(next.code, { countClick: false });
+            if (resolved?.found) {
+                next.clubLogoUrl = safePublicAssetUrl(resolved.club?.logo_url);
+                if (resolved.club?.name && !next.clubName) next.clubName = resolved.club.name;
+                if (resolved.club?.club_id != null && !next.clubNumber) next.clubNumber = String(resolved.club.club_id);
+            }
+        }
+    } catch {
+        /* best-effort display enrichment never fails referral resolution */
+    }
+    return next;
 }
 
 /** The source of the code disambiguates an all-digit club or Arena token from a player number. */
@@ -51,7 +116,8 @@ export async function resolveSignupReferralCode(value, kind) {
         normalizeInviteCode(code) ? 'club' : normalizeArenaInviteCode(code) ? 'arena' : null);
 
     if (candidate === 'club' && normalizeInviteCode(code)) {
-        return referralFromResolvedClub(await resolveInviteServer(code, { countClick: false }));
+        const clubRef = referralFromResolvedClub(await resolveInviteServer(code, { countClick: false }));
+        return clubRef ? enrichClubReferralDisplay(clubRef) : null;
     }
     if (candidate === 'arena' && normalizeArenaInviteCode(code)) {
         const arenaCode = normalizeArenaInviteCode(code);

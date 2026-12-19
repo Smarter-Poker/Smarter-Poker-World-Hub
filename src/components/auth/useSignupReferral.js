@@ -1,24 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { linkedSignupReferral, requestSignupReferral, REFERRAL_DRAFT_KEY } from '../../lib/signupReferralEntry.mjs';
+import {
+  formatClubDisplayName,
+  formatHostDisplayName,
+  formatReferralInputValue,
+  linkedSignupReferral,
+  requestSignupReferral,
+  REFERRAL_DRAFT_KEY,
+} from '../../lib/signupReferralEntry.mjs';
 
 /** Keep link inputs locked while the server verifies the owner. Browser storage is only a typing draft. */
-export default function useSignupReferral(router) {
+export default function useSignupReferral(router, initialReferral = null) {
   const link = linkedSignupReferral(router.query);
   const sourceCode = link?.code || '';
   const [promoFallback, setPromoFallback] = useState('');
   const linkCode = sourceCode === promoFallback ? '' : sourceCode;
   const maybePromo = Boolean(link?.maybePromo);
   const linkKind = link?.kind;
-  const [value, setValue] = useState('');
-  const [locked, setLocked] = useState(false);
-  const [checked, setChecked] = useState(null);
+  const seeded = initialReferral?.code ? initialReferral : null;
+  const [value, setValue] = useState(seeded?.code || '');
+  const [locked, setLocked] = useState(Boolean(seeded));
+  const [checked, setChecked] = useState(seeded);
   const [message, setMessage] = useState('');
-  const [initializing, setInitializing] = useState(true);
+  const [initializing, setInitializing] = useState(!seeded);
   const generation = useRef(0);
-  const latest = useRef('');
+  const latest = useRef(seeded?.code || '');
   const initialDraft = useRef('');
   const lookupFailed = useRef(false);
   const accountBinding = useRef(null);
+  const seededCodeRef = useRef(seeded?.code || '');
   const writeDraft = code => {
     try { if (code) sessionStorage.setItem(REFERRAL_DRAFT_KEY, code); else sessionStorage.removeItem(REFERRAL_DRAFT_KEY); } catch { /* optional draft */ }
   };
@@ -41,11 +50,13 @@ export default function useSignupReferral(router) {
   useEffect(() => {
     if (!router.isReady) return;
     let active = true;
-    setInitializing(true);
+    const matchesSeed = Boolean(seededCodeRef.current) && (!sourceCode || sourceCode === seededCodeRef.current);
+    if (!matchesSeed) setInitializing(true);
     let draft = '';
     try { draft = sessionStorage.getItem(REFERRAL_DRAFT_KEY) || ''; } catch { /* optional draft */ }
     initialDraft.current = draft;
     if (sourceCode || draft) { latest.current = sourceCode || draft; setValue(latest.current); }
+    if (matchesSeed) return () => { active = false; };
     requestSignupReferral(sourceCode ? 'link' : 'read', sourceCode, linkKind)
       .then(result => { if (active && !accountBinding.current) accept(result); })
       .catch(error => {
@@ -62,10 +73,15 @@ export default function useSignupReferral(router) {
 
   async function verify(submit = false) {
     if (accountBinding.current) return accountBinding.current;
-    if (initializing) throw new Error('Please Wait While Your Referral Code Is Checked');
+    if (initializing) throw new Error('Please Wait While Your Invite Code Is Checked');
     const code = latest.current;
     const sequence = ++generation.current;
     if (!code && !linkCode && !lookupFailed.current) return null;
+    // Reuse the server-verified, HttpOnly-cookie-locked referral directly so
+    // tapping Continue With Facebook/Google never stalls on a redundant fetch.
+    if (locked && checked && !lookupFailed.current && (!code || code === checked.code)) {
+      return checked;
+    }
     const sourceLink = Boolean(linkCode);
     const candidate = locked ? code : (linkCode || code);
     try {
@@ -84,15 +100,26 @@ export default function useSignupReferral(router) {
       throw error;
     }
   }
+  const isClubInvite = checked?.kind === 'club';
+  const inputDisplayValue = locked || linkCode
+    ? formatReferralInputValue(checked, linkCode)
+    : value;
+  const statusText = message
+    || (initializing && linkCode
+      ? 'Checking Your Invite…'
+      : checked
+        ? isClubInvite
+          ? `Applied · ${formatClubDisplayName(checked.clubName)} · Host: ${formatHostDisplayName(checked)}`
+          : (locked ? 'Applied' : 'Referral Verified') + (checked.alias ? ` · ${checked.alias}` : '')
+        : '');
   const field = <div className="bridge-field bridge-referral">
-    <label htmlFor="signup-referral-code">{locked || linkCode ? 'Referral Code' : 'Referral Code (Optional)'}</label>
+    <label htmlFor="signup-referral-code">{isClubInvite ? 'Club Invite Code' : (locked || linkCode ? 'Referral Code' : 'Referral Code (Optional)')}</label>
     <input id="signup-referral-code" name="referralCode" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-      maxLength={33} value={locked || linkCode ? checked?.playerNumber || '' : value} readOnly={locked || Boolean(linkCode)} aria-invalid={Boolean(message)}
+      maxLength={33} value={inputDisplayValue} readOnly={locked || Boolean(linkCode)} aria-invalid={Boolean(message)}
       aria-describedby="signup-referral-status" onChange={event => { if (!locked && !linkCode) update(event.target.value); }}
       onBlur={() => { if (!initializing && !locked && latest.current) verify().catch(() => {}); }} />
-    <small id="signup-referral-status" role="status">{message || (initializing && linkCode ? 'Checking Your Referral…' : checked ?
-      (locked ? 'Applied' : 'Referral Verified') + (checked.alias ? ` · ${checked.alias}` : '') : '')}</small>
+    <small id="signup-referral-status" role="status">{statusText}</small>
   </div>;
-  return { field, value, locked, initializing, verify, promoFallback, hasInput: Boolean(value || linkCode || lookupFailed.current), clearDraft: () => writeDraft(''),
+  return { field, value, locked, initializing, verify, promoFallback, referral: checked, hasInput: Boolean(value || linkCode || lookupFailed.current), clearDraft: () => writeDraft(''),
     showAccountReferral: referral => { if (referral?.code) { accountBinding.current = referral; accept({ referral, locked: true }); } } };
 }
