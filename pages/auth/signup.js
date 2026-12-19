@@ -80,6 +80,7 @@ import { US_COUNTRY, NON_US_COUNTRIES } from '../../src/lib/countries';
 import { SIGNUP_ALIAS_PATTERN, SIGNUP_ALIAS_HINT } from '../../src/lib/signupAlias.mjs';
 import { signupBirthMonthError, socialProfileValues, US_STATES } from '../../src/lib/signupProfileDetails.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
+import { AI_OPPONENTS_SHORT } from '../../src/config/aiOpponentsDisclosure.mjs';
 
 // Where a player with no club invite continues after the welcome package offer.
 const CLUB_LOBBY_PATH = '/hub/club-arena/';
@@ -1543,7 +1544,7 @@ export default function SignUpPage() {
       </div>}
       <div className="bridge-check">
         <input id={fid('terms')} type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
-        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>.</label>
+        <label htmlFor={fid('terms')}>I Am 18 Or Older And Agree To The <a className="bridge-link" href="/terms" target="_blank" rel="noopener noreferrer">Terms Of Service</a>. {AI_OPPONENTS_SHORT}</label>
       </div>
     </>
   );
