@@ -55,35 +55,57 @@ export function safePublicAssetUrl(raw) {
     return null;
 }
 
-/** Attach inviter display name and avatar from profiles (best-effort, never blocks signup). */
+/** Attach inviter display name, avatar, and club figureLines (best-effort, never blocks signup). */
 export async function enrichClubReferralHost(referral) {
     if (!referral || referral.kind !== 'club' || !referral.playerNumber) return referral;
-    const sanitized = {
+    let enriched = {
         ...referral,
         clubLogoUrl: safePublicAssetUrl(referral.clubLogoUrl),
         ...(referral.inviterAvatarUrl !== undefined
             ? { inviterAvatarUrl: safePublicAssetUrl(referral.inviterAvatarUrl) }
             : {}),
     };
-    if (sanitized.inviterName !== undefined && sanitized.inviterAvatarUrl !== undefined) return sanitized;
-    try {
-        const db = getSupabaseAdmin();
-        if (!db || typeof db.from !== 'function') return sanitized;
-        const { data } = await db.from('profiles')
-            .select('full_name,avatar_url,alias,username')
-            .eq('player_number', sanitized.playerNumber)
-            .maybeSingle();
-        if (!data) return sanitized;
-        const inviterName = typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null;
-        const inviterAvatarUrl = safePublicAssetUrl(data.avatar_url);
-        return {
-            ...sanitized,
-            ...(inviterName ? { inviterName } : {}),
-            ...(inviterAvatarUrl ? { inviterAvatarUrl } : {}),
-        };
-    } catch {
-        return sanitized;
+    const needsProfile = enriched.inviterName === undefined || enriched.inviterAvatarUrl === undefined;
+    const needsFigures = (!Array.isArray(enriched.figureLines) || enriched.figureLines.length === 0)
+        && Boolean(normalizeInviteCode(enriched.code));
+    if (!needsProfile && !needsFigures) return enriched;
+
+    if (needsProfile) {
+        try {
+            const db = getSupabaseAdmin();
+            if (db && typeof db.from === 'function') {
+                const { data } = await db.from('profiles')
+                    .select('full_name,avatar_url,alias,username')
+                    .eq('player_number', enriched.playerNumber)
+                    .maybeSingle();
+                if (data) {
+                    const inviterName = typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null;
+                    const inviterAvatarUrl = safePublicAssetUrl(data.avatar_url);
+                    enriched = {
+                        ...enriched,
+                        ...(inviterName ? { inviterName } : {}),
+                        ...(inviterAvatarUrl ? { inviterAvatarUrl } : {}),
+                    };
+                }
+            }
+        } catch {
+            /* best-effort profile enrichment */
+        }
     }
+
+    if (needsFigures) {
+        try {
+            const resolved = await resolveInviteServer(enriched.code, { countClick: false });
+            const figureLines = typeof inviteFigureLines === 'function' ? inviteFigureLines(resolved?.club) : [];
+            if (figureLines.length > 0) {
+                enriched = { ...enriched, figureLines };
+            }
+        } catch {
+            /* best-effort club figureLines backfill for legacy 30-day cookies */
+        }
+    }
+
+    return enriched;
 }
 
 /** The source of the code disambiguates an all-digit club or Arena token from a player number. */
