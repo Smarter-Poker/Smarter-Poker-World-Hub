@@ -63,6 +63,7 @@ export default function useSignupReferral(router) {
   async function verify(submit = false) {
     if (accountBinding.current) return accountBinding.current;
     if (initializing) throw new Error('Please Wait While Your Referral Code Is Checked');
+    if (locked && checked && !lookupFailed.current) return checked;
     const code = latest.current;
     const sequence = ++generation.current;
     if (!code && !linkCode && !lookupFailed.current) return null;
@@ -84,15 +85,19 @@ export default function useSignupReferral(router) {
       throw error;
     }
   }
+  const displayCode = locked || linkCode ? (checked?.code || linkCode || checked?.playerNumber || '') : value;
+  const hostLabel = checked?.inviterName && checked?.alias && checked.inviterName.toLowerCase() !== checked.alias.toLowerCase()
+    ? `${checked.inviterName} (${checked.alias})`
+    : (checked?.inviterName || checked?.alias || '');
   const field = <div className="bridge-field bridge-referral">
-    <label htmlFor="signup-referral-code">{locked || linkCode ? 'Referral Code' : 'Referral Code (Optional)'}</label>
+    <label htmlFor="signup-referral-code">{locked || linkCode ? 'Invite / Referral Code' : 'Referral Code (Optional)'}</label>
     <input id="signup-referral-code" name="referralCode" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false}
-      maxLength={33} value={locked || linkCode ? checked?.playerNumber || '' : value} readOnly={locked || Boolean(linkCode)} aria-invalid={Boolean(message)}
+      maxLength={33} value={displayCode} readOnly={locked || Boolean(linkCode)} aria-invalid={Boolean(message)}
       aria-describedby="signup-referral-status" onChange={event => { if (!locked && !linkCode) update(event.target.value); }}
       onBlur={() => { if (!initializing && !locked && latest.current) verify().catch(() => {}); }} />
-    <small id="signup-referral-status" role="status">{message || (initializing && linkCode ? 'Checking Your Referral…' : checked ?
-      (locked ? 'Applied' : 'Referral Verified') + (checked.alias ? ` · ${checked.alias}` : '') : '')}</small>
+    <small id="signup-referral-status" role="status">{message || (initializing && linkCode ? 'Checking Your Invite…' : checked ?
+      (locked ? 'Applied' : 'Referral Verified') + (hostLabel ? ` · ${hostLabel}` : '') : '')}</small>
   </div>;
-  return { field, value, locked, initializing, verify, promoFallback, hasInput: Boolean(value || linkCode || lookupFailed.current), clearDraft: () => writeDraft(''),
+  return { field, value, locked, initializing, verify, promoFallback, referral: checked, linkKind, hasInput: Boolean(value || linkCode || lookupFailed.current), clearDraft: () => writeDraft(''),
     showAccountReferral: referral => { if (referral?.code) { accountBinding.current = referral; accept({ referral, locked: true }); } } };
 }

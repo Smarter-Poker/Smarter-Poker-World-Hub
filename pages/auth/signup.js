@@ -70,6 +70,7 @@ import {
 // reporter this page previously did not have at all.
 import {
   AUTH_ORIGIN_KEY,
+  AUTH_RETURN_SEARCH_KEY,
   OAUTH_PROVIDERS,
   authErrorMessage,
   reportAuthError,
@@ -390,11 +391,27 @@ export default function SignUpPage() {
 
   // UI state
   const [loading, setLoading] = useState(false);
+  const [continuing, setContinuing] = useState(false);
+  const [step1Attempted, setStep1Attempted] = useState(false);
   const [error, setError] = useState('');
+  const [infoNotice, setInfoNotice] = useState('');
+  const [clubCompletion, setClubCompletion] = useState(null);
+  const [copiedAlias, setCopiedAlias] = useState(false);
+  const [failedHostAvatar, setFailedHostAvatar] = useState(false);
+  const [failedClubLogo, setFailedClubLogo] = useState(false);
   // The provider's own words, handed over by /auth/callback in sessionStorage.
   // Never read from the URL - a red first-party banner that renders whatever a
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
+  const clubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
+  const clubDisplayName = clubReferral?.clubName || 'Kings Club';
+  const hostDisplayName = clubReferral
+    ? (clubReferral.inviterName && clubReferral.alias && clubReferral.inviterName.toLowerCase() !== clubReferral.alias.toLowerCase()
+      ? `${clubReferral.inviterName} (${clubReferral.alias})`
+      : (clubReferral.inviterName || clubReferral.alias || 'Your Host'))
+    : '';
+  const hostInitials = (clubReferral?.inviterName || clubReferral?.alias || 'H')
+    .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'H';
   const [aliasResult, setAliasResult] = useState(null);
   const [aliasAttempt, setAliasAttempt] = useState(0);
   const pokerAlias = formData.pokerAlias;
@@ -543,8 +560,20 @@ export default function SignUpPage() {
         ? safeRedirectPath(result.next, socialNext)
         : (result.next && typeof isSafeRelativePath === 'function' && isSafeRelativePath(result.next) ? result.next : socialNext);
       const safeSocialDest = applyCommanderClaimSocialDest(baseSocialDest, commanderClaim);
-      if (result.referralNotice) setSocialCompletion({ notice: result.referralNotice, next: safeSocialDest });
-      else window.location.replace(safeSocialDest);
+      if (clubReferral) {
+        setClubCompletion({
+          alias: pokerAlias,
+          next: safeSocialDest,
+          clubName: clubDisplayName,
+          hostName: hostDisplayName,
+          notice: result.referralNotice || null,
+        });
+        setLoading(false);
+      } else if (result.referralNotice) {
+        setSocialCompletion({ notice: result.referralNotice, next: safeSocialDest });
+      } else {
+        window.location.replace(safeSocialDest);
+      }
     } catch (failure) {
       setError(failure.message || 'Your Profile Could Not Be Saved. Please Try Again.');
       setLoading(false);
@@ -828,6 +857,7 @@ export default function SignUpPage() {
        unreadable on the apex, which is the single hop it existed to survive. */
     const opening = beginOpening();
     setError('');
+    setInfoNotice('');
     setOauthLoading(provider);
     /* Remember which page started the flow. /auth/callback always bounced a
        failure to /auth/login, so a user who clicked Facebook HERE was
@@ -835,6 +865,9 @@ export default function SignUpPage() {
        button logged me out", not "here is what went wrong". */
     try {
       sessionStorage.setItem(AUTH_ORIGIN_KEY, '/auth/signup');
+      if (typeof window !== 'undefined' && typeof AUTH_RETURN_SEARCH_KEY === 'string') {
+        sessionStorage.setItem(AUTH_RETURN_SEARCH_KEY, window.location.search || '');
+      }
     } catch (_e) {
       /* storage disabled - the error still lands, just on /auth/login */
     }
@@ -842,7 +875,11 @@ export default function SignUpPage() {
     try {
       // Bind any campaign to THIS flow: a single-use nonce the callback must
       // echo back (src/lib/acquisition/firstTouch.mjs).
-      const selectedReferral = referralEntry.hasInput ? await referralEntry.verify(true) : null;
+      // Reuse an already-verified locked referral instead of risking a redundant
+      // network round-trip on mobile Safari before OAuth redirect.
+      const selectedReferral = referralEntry.locked && referralEntry.referral
+        ? referralEntry.referral
+        : (referralEntry.hasInput ? await referralEntry.verify(true) : null);
       const attributionNonce = beginOAuthAttribution();
       const callbackBase =
         typeof buildCallbackUrl === 'function'
@@ -851,18 +888,28 @@ export default function SignUpPage() {
       const callback = new URL(callbackBase);
       callback.searchParams.set('signup_profile', '1');
       if (selectedReferral) callback.searchParams.set('signup_referral', selectedReferral.code);
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: withAttributionNonce(callback.toString(), attributionNonce),
-          skipBrowserRedirect: true,
-          queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
-          // Supabase GoTrue automatically appends `email` as Facebook's base
-          // scope; passing FACEBOOK_OAUTH_SCOPES ('public_profile') yields the
-          // clean deduplicated `scope=email public_profile`.
-          scopes: provider === 'facebook' ? FACEBOOK_OAUTH_SCOPES : undefined,
-        },
-      });
+      const oauthOptions = {
+        redirectTo: withAttributionNonce(callback.toString(), attributionNonce),
+        skipBrowserRedirect: true,
+        queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
+        // Supabase GoTrue automatically appends `email` as Facebook's base
+        // scope; passing FACEBOOK_OAUTH_SCOPES ('public_profile') yields the
+        // clean deduplicated `scope=email public_profile`.
+        scopes: provider === 'facebook' ? FACEBOOK_OAUTH_SCOPES : undefined,
+      };
+      let oauthResp;
+      try {
+        oauthResp = await supabase.auth.signInWithOAuth({ provider, options: oauthOptions });
+      } catch (firstErr) {
+        const firstMsg = String(firstErr?.message || firstErr || '').toLowerCase();
+        if (firstMsg.includes('load failed') || firstMsg.includes('failed to fetch') || firstErr?.name === 'AbortError') {
+          await new Promise((r) => setTimeout(r, 350));
+          oauthResp = await supabase.auth.signInWithOAuth({ provider, options: oauthOptions });
+        } else {
+          throw firstErr;
+        }
+      }
+      const { data, error } = oauthResp || {};
       if (error) throw error;
       if (!data?.url) throw new Error('Unable To Start Sign In.');
       await opening;
@@ -874,7 +921,14 @@ export default function SignUpPage() {
       // reporting, so a provider failure was invisible. This closes the
       // exact bug the callback fix was written to close.
       reportAuthError('signup_oauth_init', err);
-      setError(err.message || `Failed To Sign In With ${provider}`);
+      const rawMsg = String(err?.message || '').toLowerCase();
+      const providerLabel = provider === 'facebook' ? 'Facebook' : provider === 'google' ? 'Google' : provider;
+      const isLoadFail = rawMsg.includes('load failed') || rawMsg.includes('failed to fetch') || err?.name === 'AbortError' || err?.name === 'TimeoutError';
+      setError(
+        isLoadFail
+          ? `Could Not Reach ${providerLabel} Right Now. Please Tap Again, Or Use ${provider === 'facebook' ? 'Google' : 'Facebook'} Or Email Below.`
+          : (err.message || `Failed To Sign In With ${providerLabel}`)
+      );
       setOauthLoading('');
     }
   };
@@ -900,8 +954,14 @@ export default function SignUpPage() {
 
     if (codeRaw) {
       const code = String(codeRaw);
-      setError(authErrorMessage(code));
-      setErrorDetail(takeAuthErrorDetail(code));
+      if (code === 'cancelled') {
+        setInfoNotice(authErrorMessage('cancelled'));
+        setError('');
+        setErrorDetail(null);
+      } else {
+        setError(authErrorMessage(code));
+        setErrorDetail(takeAuthErrorDetail(code));
+      }
     }
 
     if (codeRaw || providerRaw) {
@@ -1206,11 +1266,22 @@ export default function SignUpPage() {
         if (typeof promotePendingSeoUnlock === 'function') {
           promotePendingSeoUnlock(rawAutoUnlock);
         }
-        // The first screen after signing in is the welcome package offer
-        // (Verify or Skip), with or without a club invite (2026-10-23): an
-        // uninvited player used to stop here on a screen whose main button
-        // went straight to the lobby, and never saw the offer.
-        window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
+        const verifyNextUrl = `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`;
+        if (clubReferral) {
+          setClubCompletion({
+            alias: formData.pokerAlias,
+            next: verifyNextUrl,
+            clubName: clubDisplayName,
+            hostName: hostDisplayName,
+            notice: null,
+          });
+        } else {
+          // The first screen after signing in is the welcome package offer
+          // (Verify or Skip), with or without a club invite (2026-10-23): an
+          // uninvited player used to stop here on a screen whose main button
+          // went straight to the lobby, and never saw the offer.
+          window.location.replace(verifyNextUrl);
+        }
       }
     } catch (err) {
       console.warn('Signup error:', err);
@@ -1350,9 +1421,20 @@ export default function SignUpPage() {
       if (typeof promotePendingSeoUnlock === 'function') {
         promotePendingSeoUnlock(rawOtpUnlock);
       }
-      // Offer the earned welcome package before entering Club Arena, invited
-      // or not. Verification and Skip For Now both continue to the club.
-      window.location.replace(`/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`);
+      const otpVerifyNextUrl = `/hub/verify-phone?welcome=1&next=${encodeURIComponent(next || CLUB_LOBBY_PATH)}`;
+      if (clubReferral) {
+        setClubCompletion({
+          alias: formData.pokerAlias,
+          next: otpVerifyNextUrl,
+          clubName: clubDisplayName,
+          hostName: hostDisplayName,
+          notice: null,
+        });
+      } else {
+        // Offer the earned welcome package before entering Club Arena, invited
+        // or not. Verification and Skip For Now both continue to the club.
+        window.location.replace(otpVerifyNextUrl);
+      }
     } catch (err) {
       console.warn('Verification error:', err);
       setError(err.message || 'Invalid Verification Code. Please Try Again.');
@@ -1396,14 +1478,32 @@ export default function SignUpPage() {
   };
   const continueToProfile = async (event) => {
     event.preventDefault();
-    if (loading || oauthLoading || referralEntry.initializing) return;
+    if (loading || continuing || oauthLoading || referralEntry.initializing) return;
+    setStep1Attempted(true);
+    setInfoNotice('');
     setFieldBlur({ email: true, password: true });
     if (accountMissing.length) {
       setError(`Still Needed: ${accountMissing.join(', ')}`);
+      if (typeof document !== 'undefined') {
+        const firstMissingId = !formData.firstName.trim() ? fid('first-name')
+          : !formData.lastName.trim() ? fid('last-name')
+            : !isValidEmail(formData.email.trim()) ? fid('email')
+              : fid('password');
+        const el = document.getElementById(firstMissingId);
+        if (el && typeof el.focus === 'function') el.focus();
+      }
       return;
     }
-    if (referralEntry.hasInput) {
-      try { await referralEntry.verify(); } catch (failure) { setError(failure.message); return; }
+    if (referralEntry.hasInput && !(referralEntry.locked && referralEntry.referral)) {
+      setContinuing(true);
+      try {
+        await referralEntry.verify();
+      } catch (failure) {
+        setError(failure.message);
+        return;
+      } finally {
+        setContinuing(false);
+      }
     }
     if (!formData.pokerAlias && !aliasEditedRef.current) {
       const alias = suggestSignupAlias(formData.firstName) || suggestSignupAlias('Player');
@@ -1564,62 +1664,177 @@ export default function SignUpPage() {
       <ArenaInviteBanner show={arenaInviteOffer} />
 
       <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} />
-      {socialCompletion ? (
+      {clubCompletion ? (
+        <BridgeAuthShell title={`Welcome To ${clubCompletion.clubName}!`}>
+          <div className="club-invite-complete" data-testid="club-invite-complete">
+            <p className="club-invite-complete-eyebrow">Smarter.Poker · {clubCompletion.clubName}</p>
+            <p className="club-invite-complete-sub">Your Smarter.Poker Account Is Ready. Here Is Your Username:</p>
+            <div className="club-invite-username-box">
+              <span className="club-invite-username-label">Your Poker Username</span>
+              <strong className="club-invite-username" data-testid="club-invite-username">{clubCompletion.alias}</strong>
+              <button
+                type="button"
+                className="club-invite-copy-btn"
+                onClick={() => {
+                  try {
+                    navigator.clipboard?.writeText(clubCompletion.alias);
+                    setCopiedAlias(true);
+                    setTimeout(() => setCopiedAlias(false), 2500);
+                  } catch {
+                    /* clipboard unavailable */
+                  }
+                }}
+              >
+                {copiedAlias ? 'Copied!' : 'Copy Username'}
+              </button>
+            </div>
+            <p className="club-invite-ticket-line" data-testid="club-invite-ticket-line">
+              Send This Username To Your Host ({clubCompletion.hostName}) For Your Tournament Ticket.
+            </p>
+            {clubCompletion.notice && <p className="bridge-feedback" role="status">{clubCompletion.notice}</p>}
+            <a className="bridge-primary club-invite-continue" href={clubCompletion.next}>
+              Continue To {clubCompletion.clubName}
+            </a>
+          </div>
+          <style jsx>{`
+            .club-invite-complete { display: grid; gap: 16px; text-align: center; }
+            .club-invite-complete-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #f6c95b; }
+            .club-invite-complete-sub { margin: 0; color: #d8e5f2; font-size: 15px; }
+            .club-invite-username-box {
+              display: grid; gap: 8px; padding: 18px 16px; border-radius: 12px;
+              background: linear-gradient(155deg, rgba(246, 201, 91, 0.14), rgba(10, 24, 38, 0.92));
+              border: 1.5px solid rgba(246, 201, 91, 0.55);
+              box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+            }
+            .club-invite-username-label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #f6c95b; font-weight: 700; }
+            .club-invite-username { font-size: clamp(26px, 7vw, 38px); line-height: 1.1; color: #ffffff; letter-spacing: -.01em; overflow-wrap: anywhere; }
+            .club-invite-copy-btn {
+              justify-self: center; margin-top: 4px; padding: 8px 18px; min-height: 38px;
+              border-radius: 999px; border: 1px solid rgba(246, 201, 91, 0.6);
+              background: rgba(246, 201, 91, 0.16); color: #ffe7a3; font-weight: 700; font-size: 13px; cursor: pointer;
+            }
+            .club-invite-ticket-line {
+              margin: 0; padding: 12px 14px; border-radius: 8px;
+              background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(139, 215, 255, 0.25);
+              color: #eef6ff; font-size: 15px; font-weight: 600; line-height: 1.45;
+            }
+            .club-invite-continue { text-align: center; text-decoration: none; }
+          `}</style>
+        </BridgeAuthShell>
+      ) : socialCompletion ? (
         <BridgeAuthShell title="Profile Complete">
           <p className="bridge-feedback" role="status">{socialCompletion.notice}</p>
           <a className="bridge-primary" href={socialCompletion.next}>Continue</a>
         </BridgeAuthShell>
       ) : step === 'info' ? (
-        <BridgeAuthShell title={formStep === 1 ? (campaignCopy?.headline || 'Create Free Account') : 'Profile Details'} step={formStep}>
+        <BridgeAuthShell
+          title={
+            clubReferral
+              ? (formStep === 1 ? `Join ${clubDisplayName} On Smarter.Poker` : `Step 2: Join ${clubDisplayName}`)
+              : (formStep === 1 ? (campaignCopy?.headline || 'Create Free Account') : 'Profile Details')
+          }
+          step={formStep}
+        >
           <RedditWelcomeBanner show={redditOffer} />
-          {formStep === 1 && campaignCopy && !router.query?.unlock && (
+          {clubReferral && (
+            <div className="club-invite-brand" data-testid="club-invite-brand-card">
+              <div className="club-invite-brand-top">
+                {clubReferral.clubLogoUrl && !failedClubLogo ? (
+                  <img
+                    src={clubReferral.clubLogoUrl}
+                    alt={`${clubDisplayName} Logo`}
+                    className="club-invite-logo"
+                    onError={() => setFailedClubLogo(true)}
+                  />
+                ) : (
+                  <div className="club-invite-logo club-invite-logo--fallback" aria-hidden="true">KC</div>
+                )}
+                <div className="club-invite-brand-copy">
+                  <span className="club-invite-eyebrow">Smarter.Poker · {clubDisplayName}</span>
+                  <p className="club-invite-promise">
+                    Finish Your Free Smarter.Poker Account Below To Claim Your Tournament Ticket And Join {clubDisplayName}.
+                  </p>
+                </div>
+              </div>
+              <div className="club-invite-host" data-testid="club-invite-host">
+                {clubReferral.inviterAvatarUrl && !failedHostAvatar ? (
+                  <img
+                    src={clubReferral.inviterAvatarUrl}
+                    alt={hostDisplayName}
+                    className="club-invite-host-avatar"
+                    onError={() => setFailedHostAvatar(true)}
+                  />
+                ) : (
+                  <div className="club-invite-host-avatar club-invite-host-avatar--fallback" aria-hidden="true">{hostInitials}</div>
+                )}
+                <div className="club-invite-host-meta">
+                  <strong>Invited By {hostDisplayName}</strong>
+                  <span>Your {clubDisplayName} Host &amp; Agent</span>
+                </div>
+              </div>
+              <p className="club-invite-step-note" data-testid="club-invite-step-note">
+                {formStep === 1
+                  ? `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias To Join ${clubDisplayName} And Get Your Username For Your Ticket.`
+                  : `Step 2: Pick Your Poker Alias Below To Finish Joining ${clubDisplayName}, Then Send Your Username To ${hostDisplayName} For Your Ticket.`}
+              </p>
+            </div>
+          )}
+          {formStep === 1 && !clubReferral && campaignCopy && !router.query?.unlock && (
             <p className="bridge-feedback" data-testid="signup-campaign-context">
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
             </p>
           )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
-          {formStep === 1 && referralEntry.field}
-          {formStep === 1 && <>
-            <div className="bridge-providers" data-facebook-first={promoteFacebook ? 'true' : 'false'}>
-              {promoteFacebook ? (
-                <>
-                  <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                    onClick={() => handleOAuthSignIn('facebook')}>
-                    <span className="bridge-provider-mark" aria-hidden="true" />
-                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-                  </button>
-                  <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                    onClick={() => handleOAuthSignIn('google')}>
-                    <span className="bridge-provider-mark" aria-hidden="true" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                    onClick={() => handleOAuthSignIn('google')}>
-                    <span className="bridge-provider-mark" aria-hidden="true" />
-                    {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                  </button>
-                  <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                    onClick={() => handleOAuthSignIn('facebook')}>
-                    <span className="bridge-provider-mark" aria-hidden="true" />
-                    {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
-                  </button>
-                </>
-              )}
-            </div>
-            <div className="bridge-divider">Or Use Email</div>
-          </>}
+          {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
+          {formStep === 1 && (() => {
+            const facebookFirst = clubReferral ? Boolean(iabInfo.googleBlocked) : promoteFacebook;
+            return (
+              <>
+                <div className="bridge-providers" data-facebook-first={facebookFirst ? 'true' : 'false'}>
+                  {facebookFirst ? (
+                    <>
+                      <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => handleOAuthSignIn('facebook')}>
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                      </button>
+                      <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => handleOAuthSignIn('google')}>
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => handleOAuthSignIn('google')}>
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                      </button>
+                      <button type="button" className="bridge-provider bridge-facebook" data-testid="signup-mobile-facebook-cta" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => handleOAuthSignIn('facebook')}>
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="bridge-divider">Or Use Email</div>
+              </>
+            );
+          })()}
           {socialStep && !socialUserId ? <div className="bridge-feedback" role="status">
             {socialLookupError ? <>Your Session Could Not Be Loaded. <button type="button" className="bridge-link" onClick={() => setSocialLookupAttempt((attempt) => attempt + 1)}>Try Again</button> <a className="bridge-link" href={authSwitchHref('/auth/login', { next: socialNext })}>Sign In</a></> : 'Loading Your Profile…'}
-          </div> : <form className="bridge-signup-form" onSubmit={formStep === 1 ? continueToProfile : socialStep ? finishSocialProfile : handleSignUp}>
+          </div> : <form className="bridge-signup-form" noValidate onSubmit={formStep === 1 ? continueToProfile : socialStep ? finishSocialProfile : handleSignUp}>
             {renderSignupFields()}
-            {formStep === 2 && referralEntry.field}
+            {referralEntry.field}
             {error && <div className="bridge-feedback" role="alert">{error}{errorDetail && <small>{errorDetail}</small>}</div>}
-            <button type="submit" className="bridge-primary" disabled={loading || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
-              {formStep === 1 ? 'Continue' : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
+            <button type="submit" className="bridge-primary" disabled={loading || continuing || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
+              {formStep === 1 ? (continuing ? 'Checking…' : 'Continue') : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
+            {formStep === 1 && step1Attempted && accountMissing.length > 0 && (
+              <small role="status" className="bridge-signup-hint">Still Needed: {accountMissing.join(', ')}</small>
+            )}
             {formStep === 2 && profileMissing.length > 0 && (
               <small role="status" className="bridge-signup-hint">Still Needed: {profileMissing.join(', ')}</small>
             )}
@@ -1633,6 +1848,50 @@ export default function SignUpPage() {
             </div>
           )}
           <style jsx global>{`
+            .club-invite-brand {
+              display: grid; gap: 12px; margin: 0 0 16px; padding: 14px 15px; border-radius: 12px;
+              background: linear-gradient(155deg, rgba(246, 201, 91, 0.14) 0%, rgba(11, 27, 42, 0.94) 58%, rgba(18, 42, 66, 0.92) 100%);
+              border: 1.5px solid rgba(246, 201, 91, 0.48);
+              box-shadow: inset 0 1px 0 rgba(255, 232, 163, 0.2), 0 8px 20px rgba(0, 0, 0, 0.28);
+            }
+            .club-invite-brand-top { display: flex; align-items: center; gap: 12px; }
+            .club-invite-logo {
+              width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none;
+              border: 1.5px solid rgba(246, 201, 91, 0.65); background: #07131f;
+            }
+            .club-invite-logo--fallback {
+              display: flex; align-items: center; justify-content: center;
+              font-weight: 800; font-size: 18px; color: #f6c95b;
+              background: linear-gradient(145deg, #1b2d42, #091522);
+            }
+            .club-invite-brand-copy { display: grid; gap: 4px; min-width: 0; }
+            .club-invite-eyebrow {
+              font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f6c95b;
+            }
+            .club-invite-promise { margin: 0; font-size: 14px; line-height: 1.4; color: #eef6ff; font-weight: 600; }
+            .club-invite-host {
+              display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 9px;
+              background: rgba(6, 16, 26, 0.72); border: 1px solid rgba(246, 201, 91, 0.28);
+            }
+            .club-invite-host-avatar {
+              width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none;
+              border: 2px solid #f6c95b; background: #0c1d2e;
+            }
+            .club-invite-host-avatar--fallback {
+              display: flex; align-items: center; justify-content: center;
+              font-weight: 800; font-size: 15px; color: #f6c95b;
+            }
+            .club-invite-host-meta { display: grid; gap: 2px; min-width: 0; }
+            .club-invite-host-meta strong { color: #ffffff; font-size: 14px; line-height: 1.25; }
+            .club-invite-host-meta span { color: #f6c95b; font-size: 12px; font-weight: 600; }
+            .club-invite-step-note {
+              margin: 0; font-size: 12.5px; line-height: 1.45; color: #c7d9ea;
+              padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .club-invite-info-notice {
+              padding: 10px 12px; border-radius: 8px; background: rgba(79, 197, 255, 0.12);
+              border: 1px solid rgba(79, 197, 255, 0.35); color: #dff4ff; font-size: 13.5px;
+            }
             .bridge-signup-form { display: grid; gap: 13px; margin: 0; }
             .bridge-signup-form .bridge-field, .bridge-signup-form .bridge-fields { min-width: 0; }
             .bridge-signup-form select { width: 100%; min-width: 0; font-size: 16px; }

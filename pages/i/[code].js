@@ -31,7 +31,7 @@ import {
     resolveInviteServer,
 } from '../../src/lib/clubInvite';
 import {
-    bindResolvedSignupReferral, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
+    bindResolvedSignupReferral, enrichClubReferralHost, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
 } from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
 
@@ -74,7 +74,8 @@ export async function getServerSideProps({ params, req, res }) {
                 referral = referralFromResolvedClub(previous) || clickedReferral;
             }
             const firstSeen = hasLegacy && existing.code === referral.code ? existing.firstSeen : Date.now();
-            referral = bindResolvedSignupReferral(req, res, referral, firstSeen);
+            const enriched = typeof enrichClubReferralHost === 'function' ? await enrichClubReferralHost(referral) : referral;
+            referral = bindResolvedSignupReferral(req, res, enriched, firstSeen);
         }
     }
     if (!bot && referral?.kind === 'club' && (!isInviteFresh(existing) || existing.code !== referral.code)) {

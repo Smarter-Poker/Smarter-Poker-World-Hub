@@ -31,6 +31,8 @@ import { expectedAuthRejectionReason } from './expectedAuthRejections.mjs';
 export const AUTH_DETAIL_KEY = 'auth_error_detail';
 /** Which page started an OAuth flow, so a failure returns to it. */
 export const AUTH_ORIGIN_KEY = 'oauth_origin';
+/** Query string of the page that started OAuth, so cancel/error restores invite params. */
+export const AUTH_RETURN_SEARCH_KEY = 'oauth_return_search';
 /**
  * There is deliberately no bounce/resume key here.
  *
@@ -56,6 +58,7 @@ export const OAUTH_PROVIDERS = ['google', 'facebook'];
 export const AUTH_ORIGINS = ['/auth/login', '/auth/signup'];
 
 export const AUTH_ERROR_MESSAGES = {
+  cancelled: 'Sign-in was cancelled. You can try again, use Google, or sign up with email below.',
   provider: 'That sign-in provider did not complete. Please try again, or use email and password.',
   no_email:
     'That provider did not share an email address, so we could not create your account. Try Google, or sign up with email and password.',
@@ -65,6 +68,19 @@ export const AUTH_ERROR_MESSAGES = {
   no_session: 'No active session was found. Please sign in again.',
   generic: 'Something went wrong signing you in. Please try again.',
 };
+
+/**
+ * True when an OAuth provider returned because the user tapped Cancel / Deny
+ * (e.g. Facebook `error=access_denied&error_description=Permissions+error`).
+ * These should return immediately without flashing a red error page.
+ */
+export function isUserCancelledOAuth(providerError, description = '') {
+  const err = String(providerError || '').trim().toLowerCase();
+  const desc = String(description || '').trim().toLowerCase();
+  if (err === 'access_denied' || err === 'user_cancelled' || err === 'user_denied') return true;
+  if (/permissions?\s*error|user\s*(cancelled|canceled|denied)|did\s*not\s*authorize/.test(desc)) return true;
+  return false;
+}
 
 /** Headline for a code, always a string we wrote. */
 export function authErrorMessage(code) {

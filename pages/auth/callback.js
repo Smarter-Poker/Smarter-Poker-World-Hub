@@ -40,6 +40,8 @@ import {
     AUTH_DETAIL_KEY,
     AUTH_ORIGIN_KEY,
     AUTH_ORIGINS,
+    AUTH_RETURN_SEARCH_KEY,
+    isUserCancelledOAuth,
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
@@ -207,6 +209,39 @@ export default function AuthCallback() {
                         hDesc ||
                         providerError;
                     const desc = typeof rawDesc === 'string' ? rawDesc.replace(/\+/g, ' ') : '';
+                    // User tapped Cancel / Deny on Facebook or Google: never flash a
+                    // giant red "Permissions error" page. Return immediately to the
+                    // originating signup/login page with its invite query preserved.
+                    if (typeof isUserCancelledOAuth === 'function' && isUserCancelledOAuth(providerError, desc)) {
+                        setStatus('Returning…');
+                        let dest = '/auth/login';
+                        let preservedSearch = '';
+                        try {
+                            sessionStorage.removeItem(AUTH_DETAIL_KEY);
+                            const origin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
+                            sessionStorage.removeItem(AUTH_ORIGIN_KEY);
+                            if (AUTH_ORIGINS.includes(origin)) dest = origin;
+                            const rawSearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
+                            sessionStorage.removeItem(AUTH_RETURN_SEARCH_KEY);
+                            if (rawSearch.startsWith('?')) {
+                                const kept = new URLSearchParams(rawSearch.slice(1));
+                                kept.delete('authError');
+                                kept.delete('provider');
+                                kept.set('authError', 'cancelled');
+                                preservedSearch = `?${kept.toString()}`;
+                            }
+                        } catch (_e) {
+                            /* storage unavailable */
+                        }
+                        if (!preservedSearch) {
+                            const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
+                            const rawRedir = Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect;
+                            const safeBack = isSafeRelativePath(rawNext) ? rawNext : (isSafeRelativePath(rawRedir) ? rawRedir : null);
+                            preservedSearch = `?authError=cancelled${safeBack ? `&redirect=${encodeURIComponent(safeBack)}` : ''}`;
+                        }
+                        router.replace(`${dest}${preservedSearch}`);
+                        return;
+                    }
                     console.warn('[auth-callback] provider error:', providerError, desc);
                     // User-cancelled OAuth (`access_denied`) and expired email links
                     // (`otp_expired`) show inline guidance without polluting client_crash_log;
