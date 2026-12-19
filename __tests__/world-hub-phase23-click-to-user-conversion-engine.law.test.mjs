@@ -9,6 +9,7 @@ import {
 import {
   isRealHumanSignup,
   isIndependentNonClubUser,
+  isOwnerSignupAlertEligible,
   buildOwnerAlertSummary,
   notifyOwnerOfIndependentSignup,
   OWNER_USER_ID,
@@ -143,4 +144,66 @@ test('Phase 23: GOAT Spot Quiz, Schedule Alert Bars, Google One Tap on / and Aca
   assert.ok(read('src/components/seo/GuestConversionBar.jsx').includes("currentPath === '/hub/poker-academy'"));
   assert.ok(read('src/components/seo/SmarterEngagedConversionPrompt.jsx').includes('scroll-reversal'));
   assert.ok(read('pages/api/auth/ensure-profile.js').includes('notifyOwnerOfIndependentSignup'));
+});
+
+test('Owner signup alert fires on existingProfile branch, covers organic club auto-joiners and Facebook OAuth without email, and keeps PushContext on /push/ scope', async () => {
+  // Real Facebook OAuth user with empty email and organic club membership (no owner invite)
+  const fbUser = {
+    id: 'u-fb-organic',
+    email: '',
+    app_metadata: { provider: 'facebook' },
+    user_metadata: { username: 'Legend' },
+  };
+  assert.equal(isRealHumanSignup(fbUser), true);
+  assert.equal(isOwnerSignupAlertEligible(fbUser, { ownerInvited: false }), true);
+  // Email provider with empty email still rejected; .smarter.poker probes rejected
+  assert.equal(isRealHumanSignup({ id: 'u-no-email', email: '', app_metadata: { provider: 'email' } }), false);
+  assert.equal(isRealHumanSignup({ id: 'u-probe-sub', email: 'vip-menu@probe.smarter.poker', user_metadata: { username: 'VipMenuQA' } }), false);
+  assert.equal(isRealHumanSignup({ id: 'u-cert', email: 'real@gmail.com', user_metadata: { username: 'Certmiss2d3' } }), false);
+  // Owner-invited club member is skipped so club_invite_joined does not double-alert
+  assert.equal(isOwnerSignupAlertEligible(fbUser, { ownerInvited: true }), false);
+
+  const pushed = [];
+  const fakeSb = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          limit: async () => ({ data: [{ club_id: 'kings-club', invited_by: null }], error: null }),
+        }),
+      }),
+    }),
+    auth: {
+      admin: {
+        updateUserById: async () => ({ data: {}, error: null }),
+      },
+    },
+  };
+  const res = await notifyOwnerOfIndependentSignup(fakeSb, fbUser, {
+    includeAllOrganicSignups: true,
+    notifyFn: async (_sb, args) => {
+      pushed.push(args);
+      return { ok: true };
+    },
+    sendEmail: async () => ({ ok: true }),
+  });
+  assert.equal(res.alerted, true);
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].userId, OWNER_USER_ID);
+  assert.equal(pushed[0].withPush, true);
+  assert.match(pushed[0].title, /^New Signup: Legend/);
+
+  // ensure-profile must run the alert in the existingProfile branch (DB trigger handle_new_user
+  // already inserts public.profiles synchronously before ensure-profile is called).
+  const ensureSrc = read('pages/api/auth/ensure-profile.js');
+  const existingBranchStart = ensureSrc.indexOf('if (existingProfile)');
+  const existingBranchEnd = ensureSrc.indexOf("status: 'EXISTS'");
+  assert.ok(existingBranchStart > 0 && existingBranchEnd > existingBranchStart);
+  const existingBranch = ensureSrc.slice(existingBranchStart, existingBranchEnd);
+  assert.ok(existingBranch.includes('notifyOwnerOfIndependentSignup'));
+  assert.ok(existingBranch.includes('includeAllOrganicSignups: true'));
+
+  // PushContext must read the dedicated /push/ worker via push-client, not root navigator.serviceWorker.ready
+  const ctxSrc = read('src/contexts/PushContext.jsx');
+  assert.ok(ctxSrc.includes('getLocalSubscriptionEndpoint'));
+  assert.ok(!ctxSrc.includes('navigator.serviceWorker.ready'));
 });
