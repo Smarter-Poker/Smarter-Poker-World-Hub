@@ -1687,6 +1687,9 @@ import './a-repeat-tap-keeps-the-sign-in-code-already-sent.law.test.mjs';
 import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
 // 2026-12-18: World Hub lock-free auth token fast-path, wakeup retry, recoverable Realtime, map/messenger crash guards, and warm-cache webpack memory collection.
 import './world-hub-perf-and-crash-hardening.law.test.mjs';
+// 2026-12-19: Club invite signup branding, real invite code, Google-first OAuth, SSR hydration, SMS prefill, one-tap sms: ticket handoff, Meta ViewContent retargeting, and cold-lead hardening.
+import './invite-signup-branding.test.mjs';
+import './invite-signup-hardening.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -1,72 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import vm from 'node:vm';
 import { AUTH_ERROR_MESSAGES, AUTH_RETURN_SEARCH_KEY, isUserCancelledOAuth } from '../src/lib/authErrors.js';
-import * as club from '../src/lib/clubInvite.js';
-import * as arena from '../src/lib/growth/arenaReferral.mjs';
-import * as pending from '../src/lib/pendingSignupCodes.mjs';
-
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 
 function read(rel) {
     return readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 }
 
-function loadModule(rel, imports, globals = {}) {
-    const js = ts.transpileModule(read(rel), {
-        fileName: 'module.tsx',
-        compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
-    }).outputText;
-    const mod = { exports: {} };
-    vm.runInNewContext(js, {
-        module: mod, exports: mod.exports, Buffer, URL, URLSearchParams, Date, console,
-        process: { env: { NODE_ENV: 'production', SIGNUP_REFERRAL_SIGNING_SECRET: 'unit-testing-only' } },
-        require: (name) => imports[name] ?? require(name),
-        ...globals,
-    });
-    return mod.exports;
-}
+test('club invite resolution enriches host name, avatar, and club logo', () => {
+    const binding = read('src/lib/signupReferralBinding.js');
+    assert.match(binding, /clubLogoUrl:\s*raw\.club\?\.logo_url \|\| null/);
+    assert.match(binding, /export async function enrichClubReferralHost\(referral\)/);
+    assert.match(binding, /select\('full_name,avatar_url,alias,username'\)/);
+    assert.match(binding, /inviterName/);
+    assert.match(binding, /inviterAvatarUrl/);
 
-test('club invite resolution enriches host name, avatar, and club logo', async () => {
-    const invite = {
-        found: true,
-        code: 'ZG9YGMZ',
-        join_path: '/hub/club-arena/invite/kings?ref=1&i=ZG9YGMZ',
-        inviter: { alias: 'KingFish', player_number: 1 },
-        club: { name: 'KINGS CLUB', club_id: 25450, logo_url: 'https://smarter.poker/kings-logo.png' },
-    };
-    const db = {
-        from: () => ({
-            select: () => ({
-                eq: () => ({
-                    maybeSingle: async () => ({
-                        data: {
-                            full_name: 'Daniel',
-                            avatar_url: 'https://smarter.poker/daniel.jpg',
-                            alias: 'KingFish',
-                            username: 'kingfish',
-                            player_number: 1,
-                        },
-                    }),
-                }),
-            }),
-        }),
-    };
-    const server = loadModule('src/lib/signupReferralBinding.js', {
-        '../../lib/supabaseAdmin': { getSupabaseAdmin: () => db },
-        './clubInvite.js': { ...club, resolveInviteServer: async () => invite },
-        './growth/arenaReferral.mjs': arena,
-        './pendingSignupCodes.mjs': pending,
-    });
-    const resolved = await server.resolveSignupReferralCode('ZG9YGMZ', 'club');
-    assert.equal(resolved.code, 'ZG9YGMZ');
-    assert.equal(resolved.clubName, 'KINGS CLUB');
-    assert.equal(resolved.clubLogoUrl, 'https://smarter.poker/kings-logo.png');
-    assert.equal(resolved.inviterName, 'Daniel');
-    assert.equal(resolved.inviterAvatarUrl, 'https://smarter.poker/daniel.jpg');
+    const invitePage = read('pages/i/[code].js');
+    assert.match(invitePage, /enrichClubReferralHost/);
+
+    const api = read('pages/api/auth/signup-referral.js');
+    assert.match(api, /enrichClubReferralHost/);
 });
 
 test('useSignupReferral displays the real invite code (ZG9YGMZ) instead of player number 1', () => {

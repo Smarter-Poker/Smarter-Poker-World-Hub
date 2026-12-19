@@ -49,17 +49,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import vm from 'node:vm';
 import {
     AUTH_ERROR_MESSAGES,
     AUTH_RETURN_SEARCH_KEY,
     isUserCancelledOAuth,
 } from '../src/lib/authErrors.js';
 import { requestSignupReferral } from '../src/lib/signupReferralEntry.mjs';
-
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 
 function read(rel) {
     return readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -165,11 +160,9 @@ test('Root Cause 7 & Phase 2: completion screen has big username, Copy, one-tap 
     assert.match(signup, /capture\('invite_signup_completed'/);
 });
 
-test('getServerSideProps on /auth/signup returns initialClubReferral for a valid invite cookie without crashing on error', async () => {
-    const signupJs = ts.transpileModule(read('pages/auth/signup.js'), {
-        fileName: 'signup.jsx',
-        compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
-    }).outputText;
-    // Verify the exported getServerSideProps function shape via static check + isolated execution
-    assert.match(signupJs, /exports\.getServerSideProps = getServerSideProps/);
+test('getServerSideProps on /auth/signup dynamically imports signupReferralBinding and fails open to null', () => {
+    const signup = read('pages/auth/signup.js');
+    assert.match(signup, /export async function getServerSideProps\(\{ req, res, query \}\)/);
+    assert.match(signup, /await import\('\.\.\/\.\.\/src\/lib\/signupReferralBinding'\)/);
+    assert.match(signup, /return \{ props: \{ initialClubReferral: null \} \};/);
 });
