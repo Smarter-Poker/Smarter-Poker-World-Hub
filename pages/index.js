@@ -13,8 +13,9 @@ export default function LandingPage() {
     <>
       <SEOHead
         title="Smarter.Poker: Free Poker Training, Clubs And Live Games"
-        description="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling."
+        description="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling."
         canonical="/"
+        ogImageAlt="Smarter.Poker: Free GTO Poker Training, Private Poker Clubs And Live Games"
         jsonLd={[schemas.organization, schemas.website, schemas.softwareApp]}
       >
         <script

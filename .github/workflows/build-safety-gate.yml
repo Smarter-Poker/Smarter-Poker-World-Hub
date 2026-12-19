@@ -1797,6 +1797,8 @@ jobs:
           node --experimental-vm-modules --test \
             __tests__/_test-guards-exist.test.mjs \
             __tests__/auth-routes-exist.test.mjs \
+            __tests__/meta-oauth-pixel-hardening.law.test.mjs \
+            __tests__/meta-pixel-and-capi.test.mjs \
             __tests__/commander-orb-sso.test.mjs \
             __tests__/player-waitlist-mobile-access.test.mjs \
             __tests__/hub-commander-smarterdesign.law.test.mjs \

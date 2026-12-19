@@ -21,6 +21,10 @@ import {
     DEFAULT_POKER_AVATAR_PERSISTED,
     resolveBirthAvatarUrl,
 } from '../../../src/lib/resolveAvatarDisplay';
+import {
+    isExpiringMetaAvatarUrl,
+    mirrorOAuthAvatar,
+} from '../../../src/lib/auth/mirrorOAuthAvatar.mjs';
 
 /**
  * How long a phone-verification receipt stays usable. HISTORICAL (pre
@@ -102,17 +106,28 @@ export default async function handler(req, res) {
       // package decision is made against the address the account holds.
       submittedEmail = typeof authUser.email === 'string' ? authUser.email.trim() : '';
       email = submittedEmail || null;
-      const birthAvatarUrl = resolveBirthAvatarUrl({
+      const rawBirthAvatarUrl = resolveBirthAvatarUrl({
           authUser,
           bodyAvatarUrl: avatar_url,
           bodyMetadata: metadata,
       });
+      let birthAvatarUrl = rawBirthAvatarUrl;
+      if (isExpiringMetaAvatarUrl(rawBirthAvatarUrl)) {
+          const mirrored = await mirrorOAuthAvatar({
+              avatarUrl: rawBirthAvatarUrl,
+              userId: user_id,
+              storage: getSupabase().storage,
+          });
+          if (mirrored.mirrored && mirrored.url) {
+              birthAvatarUrl = mirrored.url;
+          }
+      }
 
       try {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, created_at, last_active, is_online, diamonds, phone_verified')
+              .select('id, username, full_name, email, avatar_url, created_at, last_active, is_online, diamonds, phone_verified')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -148,13 +163,18 @@ export default async function handler(req, res) {
                   existingProfile.is_online === true &&
                   Number.isFinite(lastActiveMs) &&
                   (Date.now() - lastActiveMs) < 10 * 60 * 1000;
-              if (!presenceFresh) {
+              const needsAvatarHeal =
+                  isExpiringMetaAvatarUrl(existingProfile.avatar_url) &&
+                  birthAvatarUrl &&
+                  !isExpiringMetaAvatarUrl(birthAvatarUrl);
+              if (!presenceFresh || needsAvatarHeal) {
                   const { error: err_profiles_rzlwk } = await getSupabase()
                     .from('profiles')
                     .update({
                           last_login: new Date().toISOString(),
                           last_active: new Date().toISOString(),
-                          is_online: true
+                          is_online: true,
+                          ...(needsAvatarHeal ? { avatar_url: birthAvatarUrl } : {}),
                       })
                       .eq('id', user_id);
                   if (err_profiles_rzlwk) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_rzlwk.message);
