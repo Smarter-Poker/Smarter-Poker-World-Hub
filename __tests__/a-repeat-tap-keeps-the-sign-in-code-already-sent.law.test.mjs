@@ -1,6 +1,6 @@
 /**
  * LAW: asking twice for a sign-in text code keeps the first one (2026-12-18).
- * Prelude refuses a second send seconds after the first; the second-factor
+ * The provider refused a second send seconds after the first; the second-factor
  * routes passed that on as 429 "try again in a few minutes" although the code
  * had arrived and still worked. Same rule as phone verification codes
  * (a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs).
@@ -18,7 +18,7 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const PHONE = '+13125551234';
 const KEY = `mfa:${PHONE}`;
 
-/** The real route over the real code library; Prelude refuses like the live one. */
+/** The real route over the real code library; the Twilio text can be refused on demand. */
 async function route(file = 'send-code', { enabled = true, refuse } = {}) {
     const stack = await loadSmsStack();
     const tables = {
@@ -36,11 +36,11 @@ async function route(file = 'send-code', { enabled = true, refuse } = {}) {
         ...stack.shared,
         phoneVerification: {
             ...real,
-            sendPreludeVerification: async (args) => {
+            sendTwilioCodeText: async (args) => {
                 const code = (refuse || tooSoon)(++provider, tables);
                 if (code) throw Object.assign(new Error(code), { code });
                 lastSend = Date.now();
-                return real.sendPreludeVerification(args);
+                return real.sendTwilioCodeText(args);
             },
         },
     };
@@ -96,7 +96,7 @@ test('two taps that race: the refused one answers with the first code and remove
     const r = await route('send-code', {
         // The first tap's row lands while the second is with the provider.
         refuse: (_n, tables) => {
-            tables.sms_otp_codes.push({ id: 'first', phone: KEY, code: '__PRELUDE_VERIFY__', user_id: USER, attempts: 0, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() });
+            tables.sms_otp_codes.push({ id: 'first', phone: KEY, code: '482913', user_id: USER, attempts: 0, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() });
             return 'too_many_requests';
         },
     });
@@ -121,7 +121,7 @@ test('a refusal with no code behind it is still a 429, and a failed send is stil
 });
 
 test('only this account\'s own live sign-in code counts', async () => {
-    const live = { code: '__PRELUDE_VERIFY__', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() };
+    const live = { code: '482913', attempts: 0, expires_at: new Date(Date.now() + 600000).toISOString(), created_at: new Date().toISOString() };
     for (const [why, row] of [
         ['another account', { phone: KEY, user_id: OTHER }],
         ['a phone verification code', { phone: PHONE, user_id: USER }],

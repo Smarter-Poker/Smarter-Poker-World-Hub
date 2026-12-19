@@ -84,13 +84,13 @@ import { isDisposableEmail } from '../../../src/lib/antiAbuse';
 import {
     normalizePhone,
     isValidPhoneE164,
-    checkPreludeVerification,
-    PRELUDE_VERIFY_MARKER,
+    checkTwilioVerification,
+    twilioCredentials,
+    twilioVerifyConfigured,
+    TWILIO_VERIFY_MARKER,
     OTP_MAX_ATTEMPTS,
 } from '../../../src/lib/phoneVerification.mjs';
 
-const preludeApiKey = (process.env.PRELUDE_API_KEY || '').trim();
-// Twilio Verify is retired (2026-12-11): a row left from it can only expire.
 import { requireRecentMfa, raiseMfaProofEpoch } from '../../../src/lib/mfaGate';
 import {
     checkSmsCode,
@@ -364,21 +364,22 @@ export default async function handler(req, res) {
               return res.status(503).json({ success: false, error: 'Unable To Verify Right Now. Please Try Again.' });
           }
 
-          // ── Compare code (Prelude Verify v2, or a local code still in sms_otp_codes) ─
+          // ── Compare code (Twilio Verify, or a local code still in sms_otp_codes) ─
           let codeMatched = false;
-          if (storedOtp.code === PRELUDE_VERIFY_MARKER) {
-              if (!preludeApiKey) {
+          if (storedOtp.code === TWILIO_VERIFY_MARKER) {
+              const twilio = twilioCredentials();
+              if (!twilioVerifyConfigured(twilio)) {
                   return res.status(503).json({ success: false, error: 'Verification service temporarily unavailable.' });
               }
               try {
-                  const check = await checkPreludeVerification({
-                      apiKey: preludeApiKey,
+                  const check = await checkTwilioVerification({
                       phone: cleanPhone,
                       code: trimmedCode,
+                      creds: twilio,
                   });
                   if (check.expired) {
                       const { error: delExpErr } = await supabase.from('sms_otp_codes').delete().eq('id', storedOtp.id);
-                      if (delExpErr) console.warn('[verify-otp] expired prelude row delete failed:', delExpErr.message);
+                      if (delExpErr) console.warn('[verify-otp] expired verify row delete failed:', delExpErr.message);
                       return res.status(400).json({
                           success: false,
                           error: 'Verification code has expired. Please request a new code.',
@@ -386,13 +387,13 @@ export default async function handler(req, res) {
                       });
                   }
                   codeMatched = check.approved === true;
-              } catch (preludeErr) {
-                  console.warn('[verify-otp] Prelude Verify check failed:', preludeErr?.message || preludeErr);
+              } catch (verifyErr) {
+                  console.warn('[verify-otp] Twilio Verify check failed:', verifyErr?.message || verifyErr);
                   codeMatched = false;
               }
-          } else if (storedOtp.code === '__TWILIO_VERIFY__') {
-              codeMatched = false;
           } else {
+              // A local code (digits). A marker left by the retired stand-in
+              // provider is never digits, so it can only fail and expire.
               codeMatched = storedOtp.code === trimmedCode;
           }
 

@@ -1,6 +1,6 @@
 /**
  * LAW: asking for a code twice never spends the first one (2026-12-18).
- * On 2026-12-17 two players tapped twice within eight seconds. Prelude refused
+ * On 2026-12-17 two players tapped twice within eight seconds. The provider refused
  * the second request, the route logged a failed send, and its clean-up deleted
  * every pending marker for that number, including the one for the code the
  * player had just received: typing it was then refused.
@@ -26,10 +26,10 @@ async function route({ refuse = () => null } = {}) {
     const real = stack.shared.phoneVerification;
     const phoneVerification = {
         ...real,
-        sendPreludeVerification: async (args) => {
+        sendTwilioVerification: async (args) => {
             const code = refuse(++provider, tables);
             if (code) throw Object.assign(new Error(code), { code });
-            return real.sendPreludeVerification(args);
+            return real.sendTwilioVerification(args);
         },
     };
     const mod = await loadModule('pages/api/sms/send-otp.js', {
@@ -67,7 +67,7 @@ test('two taps that race: the refused one removes only its own marker and is not
     const r = await route({
         // The first tap's marker lands while the second is with the provider.
         refuse: (_n, tables) => {
-            tables.sms_otp_codes.push({ id: 'first', phone: PHONE, code: '__PRELUDE_VERIFY__', user_id: ALICE, attempts: 0, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() });
+            tables.sms_otp_codes.push({ id: 'first', phone: PHONE, code: '__TWILIO_VERIFY__', user_id: ALICE, attempts: 0, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() });
             return 'too_many_requests';
         },
     });

@@ -1,7 +1,7 @@
 // "Verified Host" on a Home Games listing (2026-12-18).
 //
 // The database decides who is verified (a host who confirmed a phone number
-// through Prelude): `hg_hosts_verified` answers for active public groups only.
+// by text code): `hg_hosts_verified` answers for active public groups only.
 // The public APIs stamp its answer on each group as `host_verified`; anything
 // but a literal true reads as not verified, so a missing field never shows
 // a badge and a host cannot claim one from listing text. Public listing without it is refused by the database with
