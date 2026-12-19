@@ -168,10 +168,12 @@ import {
   GlobalHeaderSlotContext,
   createGlobalHeaderStore,
 } from '../src/components/ui/UniversalHeader';
-const GuestConversionBar = dynamic(() => import('../src/components/seo/GuestConversionBar'), {
-  ssr: false,
-  loading: () => null,
-});
+// Static on purpose: GuestConversionBar renders in document flow above
+// PageErrorBoundary on SSR for unauthenticated /hub/* visitors; deferring it
+// with ssr:false shifts the viewport after hydration (0.159 CLS on /hub/trivia).
+// It imports openQuickSignup from quickSignupEvents.js so SmarterQuickSignupSheet
+// remains 100% lazy.
+import GuestConversionBar from '../src/components/seo/GuestConversionBar';
 const SmarterQuickSignupSheet = dynamic(() => import('../src/components/seo/SmarterQuickSignupSheet'), {
   ssr: false,
   loading: () => null,

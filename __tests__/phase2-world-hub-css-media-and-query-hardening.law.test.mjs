@@ -79,7 +79,6 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
 
     const dynamicOverlays = [
       'GlobalPageOverlay',
-      'GuestConversionBar',
       'SmarterQuickSignupSheet',
       'SmarterEngagedConversionPrompt',
       'SmarterUnlockedWelcomeBanner',
@@ -95,6 +94,20 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
         `${name} must be lazy-loaded with next/dynamic({ ssr: false }) in pages/_app.js`,
       );
     }
+
+    // GuestConversionBar renders in-flow above PageErrorBoundary on SSR for
+    // cold /hub/* guests, so it MUST be statically imported for 0.000 CLS while
+    // decoupled from SmarterQuickSignupSheet via quickSignupEvents.js.
+    assert.match(
+      appSrc,
+      /import\s+GuestConversionBar\s+from\s+['"]\.\.\/src\/components\/seo\/GuestConversionBar['"]/,
+    );
+    const guestBarSrc = read('src/components/seo/GuestConversionBar.jsx');
+    assert.match(
+      guestBarSrc,
+      /import\s*\{\s*openQuickSignup\s*\}\s*from\s*['"]\.\/quickSignupEvents['"]/,
+    );
+    assert.doesNotMatch(guestBarSrc, /from\s*['"]\.\/SmarterQuickSignupSheet['"]/);
 
     // Unused swrCacheMiddleware (+ lz-string) must not be statically imported in _app.js
     assert.doesNotMatch(appSrc, /swrCacheMiddleware/);
@@ -129,6 +142,7 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
       '<HubErrorBoundary',
       '<PageErrorBoundary',
       '<UniversalHeader',
+      '<GuestConversionBar',
       '<BottomNavBar',
       '<ServiceWorkerUpdater',
       '<WorldCopyPolicy',
@@ -167,10 +181,11 @@ describe('1. World Hub pages/_app.js JS & Static Data-Bank Diet', () => {
       'src/components/ui/ExternalLinkModal.jsx',
       'src/world/components/Geeves/LiveHelpPanel.tsx',
       'src/world/components/Geeves/RichMediaRenderer.tsx',
-      'src/components/ui/GuestConversionBar.jsx',
       'src/components/seo/SmarterQuickSignupSheet.jsx',
+      'src/components/seo/SmarterEngagedConversionPrompt.jsx',
+      'src/components/seo/SmarterUnlockedWelcomeBanner.jsx',
       'src/components/tutorial/TutorialProvider.jsx',
-      'src/world/components/Jarvis/ProactiveHelp.tsx',
+      'src/world/components/Geeves/ProactiveHelp.tsx',
     ]) {
       assert.ok(
         !relPaths.includes(deferredFile),

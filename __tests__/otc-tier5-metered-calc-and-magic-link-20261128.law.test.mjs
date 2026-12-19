@@ -88,6 +88,9 @@ test('OTC-T5 LAW 1: recordCalcEngagement deduplicates keys, caps at 25, and fail
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name === './SmarterQuickSignupSheet') return { openQuickSignup: () => {} };
     if (name === '../../lib/seo/seoFunnelTelemetry') return { trackSeoFunnelEvent: () => {} };
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
+    }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterCalculatorSaveBar import: ${name}`);
   });
@@ -136,6 +139,9 @@ test('OTC-T5 LAW 2: SmarterCalculatorSaveBar renders dismissible calc-metered-mi
     }
     if (name === '../../lib/seo/seoFunnelTelemetry') {
       return { trackSeoFunnelEvent: (event, props) => funnelEvents.push({ event, props }) };
+    }
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
     }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterCalculatorSaveBar import: ${name}`);
@@ -310,6 +316,9 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
           error: null,
         }),
       };
+    }
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
     }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterQuickSignupSheet import: ${name}`);
