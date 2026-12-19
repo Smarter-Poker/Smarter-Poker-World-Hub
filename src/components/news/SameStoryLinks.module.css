@@ -1,0 +1,7 @@
+.box { margin: -4px 0 10px; border: 1px solid #1c3749; border-top: 0; background: #040c12; }
+.box summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; color: #86daff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.box ul { list-style: none; margin: 0; padding: 0; }
+.box button { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-top: 1px solid #132836; background: transparent; color: #e2e8f0; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.box button:hover { background: #0a1926; }
+.box button span { display: block; color: #94a3b8; font-size: 12px; }
+.box summary:focus-visible, .box button:focus-visible { outline: 2px solid #86daff; outline-offset: -2px; }

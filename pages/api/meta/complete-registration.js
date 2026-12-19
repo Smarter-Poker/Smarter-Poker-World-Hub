@@ -32,7 +32,12 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const result = await sendCompleteRegistration({
     eventId: body.eventId,
+    userId: body.userId,
     email: body.email,
+    firstName: body.firstName,
+    lastName: body.lastName,
+    fbclid: body.fbclid,
+    leadId: body.leadId,
     eventSourceUrl: body.eventSourceUrl,
     clientIp: headerIp(req),
     userAgent: req.headers['user-agent'],

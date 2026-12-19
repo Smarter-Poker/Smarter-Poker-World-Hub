@@ -34,6 +34,9 @@ const CRITICAL_AUTH_FILES = [
     'pages/auth/signin.js',          // safety-net redirect → /auth/login
     'pages/auth/quick.js',           // emergency signup page
     'pages/api/auth/quick-signup.js',
+    'pages/data-deletion.js',        // Meta compliance Data Deletion Instructions & status page
+    'pages/api/auth/facebook-data-deletion.js',
+    'pages/api/auth/facebook-deauthorize.js',
     'src/lib/supabase.ts',           // the real Supabase client
     'src/lib/authUtils.ts',          // webpack-aliased target of authUtils.js
 ];

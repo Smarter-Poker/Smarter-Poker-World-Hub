@@ -2,7 +2,9 @@
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  /* On top of the bottom menu at every width, never over it. Fixed offsets
+     (74px, 66px, 20px) were guesses at a menu that is 44px to 132px tall. */
+  bottom: calc(max(var(--sp-footer-height, 0px), var(--sp-footer-dock-height, 0px) + env(safe-area-inset-bottom, 0px)) + 8px);
   z-index: 920;
   display: flex;
   justify-content: center;
@@ -194,17 +196,10 @@
   font-weight: 600;
 }
 
-@media (min-width: 960px) {
-  .floatingWrap {
-    bottom: 20px;
-  }
-}
-
 @media (max-width: 640px) {
   .floatingWrap {
     left: 10px;
     right: 10px;
-    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
   }
 
   .floatingCard {

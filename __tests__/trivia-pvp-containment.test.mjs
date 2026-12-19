@@ -797,7 +797,8 @@ test('entry, public settlement and direct page all use the server-only gate', ()
     assert.match(sessionSubmitRoute, /mode === 'pvp' && !isTriviaPvpReleased\(process\.env\)[\s\S]{0,140}rejectUnavailableTriviaPvp\(res\)/);
     assert.match(settlementRoute, /if \(!isTriviaPvpReleased\(process\.env\)\)[\s\S]{0,160}rejectUnavailableTriviaPvp\(res\)/);
     assert.match(pvpPage, /export function getServerSideProps\((?:\{ res \} = \{\})?\)[\s\S]{0,160}triviaPvpPageReleaseResult\(process\.env(?:,\s*res)?\)/);
-    assert.match(pvpPage, /pvpHorsesEnabled=\{pvpHorsesEnabled\}/);
+    // The horse release flag gates the server only; the page never receives a horse timing to show (ledger 192).
+    assert.doesNotMatch(pvpPage, /pvpHorsesEnabled=\{pvpHorsesEnabled\}/);
     assert.match(pvpExperience, /requestPvp\('join'/);
     assert.doesNotMatch(pvpExperience, /handleHorseMatch|pvpMatchmaking|\.from\('trivia_pvp_/,
         'horse selection, matching and table access must stay behind the server contract');

@@ -26,17 +26,13 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 // ---------------------------------------------------------------------------
 // 1. 1v1 PvP Smarter Horse <= 30s Polling Hardening
 // ---------------------------------------------------------------------------
-test('effectivePvpPollDelay never lets realtime throttle searching polls and hits horseEligibleAt on time', () => {
+test('effectivePvpPollDelay never lets realtime throttle searching polls and keeps the plain heartbeat', () => {
     const baseNow = Date.parse('2026-11-28T02:00:00.000Z');
     const searchingDto = {
         state: 'searching',
         pollAfterMs: 2_000,
         heartbeatSeconds: 5,
-        ticket: {
-            id: 'tkt-1',
-            horseFallbackEnabled: true,
-            horseEligibleAt: new Date(baseNow + 10_000).toISOString(),
-        },
+        ticket: { id: 'tkt-1' },
     };
 
     // Even when Realtime wants 10s backoff, searching MUST stay <= 2000ms.
@@ -49,34 +45,11 @@ test('effectivePvpPollDelay never lets realtime throttle searching polls and hit
         2_000,
     );
 
-    // When horseEligibleAt is 800ms away, aim directly at horseEligibleAt + 50ms.
+    // A searching poll never exceeds the heartbeat, so the server's 6 s
+    // in-poll wait always reaches the opponent instant (ledger 192).
     assert.equal(
-        effectivePvpPollDelay(
-            {
-                ...searchingDto,
-                ticket: {
-                    ...searchingDto.ticket,
-                    horseEligibleAt: new Date(baseNow + 800).toISOString(),
-                },
-            },
-            { realtimeConnected: true, realtimePollMs: 10_000, nowMs: baseNow },
-        ),
-        850,
-    );
-
-    // When horseEligibleAt has already arrived (<= 0ms), poll in 250ms immediately.
-    assert.equal(
-        effectivePvpPollDelay(
-            {
-                ...searchingDto,
-                ticket: {
-                    ...searchingDto.ticket,
-                    horseEligibleAt: new Date(baseNow - 200).toISOString(),
-                },
-            },
-            { realtimeConnected: true, realtimePollMs: 10_000, nowMs: baseNow },
-        ),
-        250,
+        effectivePvpPollDelay({ ...searchingDto, pollAfterMs: 9_000 }, { nowMs: baseNow }),
+        5_000,
     );
 
     // Non-searching polled states (waiting/settling) may still use realtime backoff.

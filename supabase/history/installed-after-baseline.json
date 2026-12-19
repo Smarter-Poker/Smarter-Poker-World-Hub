@@ -2017,6 +2017,48 @@
       "sha256": "fa569e33b01ac30bf65ab7a027a92e00b321b8ee2a24c8df8c95b168487f631e",
       "installedVersion": "20261218231229",
       "installedName": "promo_codes_never_an_active_vip_reward"
+    },
+    {
+      "path": "supabase/migrations/20261219002107_scheduled_job_watch.sql",
+      "sha256": "08dcc5ee515f6d987382084eb8311c80b07a2fd61acce5d87c0358759fad1aa8",
+      "installedVersion": "20261219002107",
+      "installedName": "scheduled_job_watch"
+    },
+    {
+      "path": "supabase/migrations/20261219002112_trivia_health_sees_horses_not_answering.sql",
+      "sha256": "ea02d79e1c16a09e35da34e9b32e43f72d2ea8d5c78fc6706ca88190d4ed8842",
+      "installedVersion": "20261219002112",
+      "installedName": "trivia_health_sees_horses_not_answering"
+    },
+    {
+      "path": "supabase/migrations/20261219002418_trivia_noon_invite_names_the_1_pm_event.sql",
+      "sha256": "56671d6cb5872c3abc390421c7e2d7869c4ea7d2ee6cf30b37aff42ea4c61e49",
+      "installedVersion": "20261219002418",
+      "installedName": "trivia_noon_invite_names_the_1_pm_event"
+    },
+    {
+      "path": "supabase/migrations/20261219003306_database_call_windows_only_the_watch_writes.sql",
+      "sha256": "2d0f567cee2141357aee592fcf9fe15dcf2aab7a0caa0c7d2970801b57b4128d",
+      "installedVersion": "20261219003306",
+      "installedName": "database_call_windows_only_the_watch_writes"
+    },
+    {
+      "path": "supabase/migrations/20261218235500_meta_compliance_callbacks.sql",
+      "sha256": "2257ad01138299a238f30764eaa02c91ef3f3fb4a03bc1e5029f99f1ff832b78",
+      "installedVersion": "20261219002008",
+      "installedName": "meta_compliance_callbacks"
+    },
+    {
+      "path": "supabase/migrations/20261218235600_meta_compliance_callbacks_service_role_boundary.sql",
+      "sha256": "357125a66362c3d59b59fe8a3856ce11cd4a165abd32984ee12bcf9ab40c963a",
+      "installedVersion": "20261219003052",
+      "installedName": "meta_compliance_callbacks_service_role_boundary"
+    },
+    {
+      "path": "supabase/migrations/20261219002145_digest_house_figures_plans_with_known_dates.sql",
+      "sha256": "51304766e0a21a1e8e657f53ae6a7e7ab8870cb04fe43ddadac9b5f7143fe600",
+      "installedVersion": "20261219031705",
+      "installedName": "digest_house_figures_plans_with_known_dates"
     }
   ]
 }

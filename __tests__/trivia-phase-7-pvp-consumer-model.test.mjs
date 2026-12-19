@@ -29,14 +29,12 @@ const quote = Object.freeze({
     balance: 30,
     rulesVersion: 'pvp.standard@1',
     joinsEnabled: true,
-    horseFallbackEnabled: true,
     stakes: [
         { stake: 10, pot: 20, rake: 2, possibleReturn: 18, netWin: 8 },
         { stake: 25, pot: 50, rake: 5, possibleReturn: 45, netWin: 20 },
         { stake: 50, pot: 100, rake: 10, possibleReturn: 90, netWin: 40 },
     ],
     questionCount: 20,
-    horseWaitSeconds: { min: 20, max: 45 },
     cancellation: 'search_only_before_match',
     tie: 'stake_refund',
 });
@@ -51,7 +49,8 @@ test('pre-commit quote must be complete and remains server-owned', () => {
     assert.equal(isAuthoritativePvpQuote({ ...quote, horseLabel: 'Bot', humanFirst: false }), true);
     assert.equal(isAuthoritativePvpQuote({ ...quote, cancellation: null }), false);
     assert.equal(isAuthoritativePvpQuote({ ...quote, joinsEnabled: null }), false);
-    assert.equal(isAuthoritativePvpQuote({ ...quote, horseFallbackEnabled: null }), false);
+    // Ledger 192: no horse capability or wait window is quoted, so neither decides authority.
+    assert.equal(isAuthoritativePvpQuote({ ...quote, horseFallbackEnabled: undefined, horseWaitSeconds: undefined }), true);
     assert.equal(isAuthoritativePvpQuote({ ...quote, rulesVersion: 'pvp.standard/roster@1' }), false);
 });
 
@@ -227,7 +226,7 @@ test('PvP experience wires resume and duplicate paint to server question receipt
     assert.match(pvpExperience, /setSelectedAnswer\(applied\.storedDisplayIndex\)/);
     assert.match(pvpExperience, /rulesVersion: quote\.rulesVersion/);
     assert.match(pvpExperience, /quote\?\.joinsEnabled !== true/);
-    assert.match(pvpExperience, /pvpHorsesEnabled && quote\.horseFallbackEnabled/);
+    assert.doesNotMatch(pvpExperience, /horseFallbackEnabled|horseWaitSeconds|horseEligibleAt|AI Opponents|Opponent Gate/);
     assert.doesNotMatch(
         pvpExperience,
         /const answered = Math\.max\(0, Math\.min\(Number\(match\.me\?\.answered\)/,

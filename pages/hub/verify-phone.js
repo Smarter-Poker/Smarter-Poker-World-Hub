@@ -528,6 +528,14 @@ export default function VerifyPhonePage() {
                     welcome_choice: choice,
                     package_status: data.packageStatus || null,
                 });
+                import('../../src/lib/meta/completeRegistration')
+                    .then((m) => m.reportMetaActivation({
+                        eventName: 'PhoneVerified',
+                        userId: user?.id,
+                        email: user?.email,
+                        customData: { welcome: isWelcome },
+                    }))
+                    .catch(() => {});
             } catch (_e) { /* best-effort */ }
             // Hydrate the header and balance the way the old welcome popup did:
             // the VIP badge flips on and the diamonds land without a reload.
