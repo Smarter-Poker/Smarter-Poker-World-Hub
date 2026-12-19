@@ -7,6 +7,7 @@
  * crawlable internal links of /hub/news and /sitemap.
  */
 
+import { measuredReadMinutes, topicLabel } from '../news/storyDesk.mjs';
 import { serviceRoleKeyOrNull } from '../server/serviceRoleKey.js';
 
 export const SITE_ORIGIN = 'https://smarter.poker';
@@ -62,7 +63,7 @@ export async function fetchNewsArchivePage({
     const to = from + pageSize - 1;
     const { data, count, error } = await client
       .from('poker_news')
-      .select('id, title, summary, content, category, source_name, image_url, published_at, read_time', {
+      .select('id, title, summary, content, category, source_name, image_url, published_at, read_time, tags', {
         count: 'exact',
       })
       .eq('is_published', true)
@@ -91,11 +92,11 @@ export async function fetchNewsArchivePage({
           id: String(row.id),
           title: String(row.title).replace(/[—–]/g, '-').trim(),
           excerpt: rawExcerpt.length > 180 ? `${rawExcerpt.slice(0, 177)}...` : rawExcerpt,
-          category: row.category ? String(row.category).trim() : 'Poker News',
+          category: row.category ? topicLabel(String(row.category).trim()) : 'Poker News',
           source_name: row.source_name ? String(row.source_name).trim() : 'Smarter.Poker',
           image_url: row.image_url ? String(row.image_url).trim() : null,
           published_at: row.published_at || null,
-          read_time: Number(row.read_time) > 0 ? Number(row.read_time) : 3,
+          read_time: measuredReadMinutes(row),
         };
       });
 

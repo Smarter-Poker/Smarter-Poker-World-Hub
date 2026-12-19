@@ -14,7 +14,7 @@ test('a selected source builds the top grid from that source, not the fixed sour
   assert.match(PAGE, /const sourceFilterActive = activeSourceFilters\.length > 0;/);
   assert.match(
     PAGE,
-    /const allTopArticles = sourceFilterActive\s*\?\s*filteredNews\.filter\(a => activeSourceFilters\.includes\(a\.source_name\)\)\.slice\(0, FILTERED_TOP_GRID_SIZE\)\s*:\s*\(sourceBoxes\.length > 0/
+    /const allTopArticles = storyFilterActive\s*\?\s*filteredNews\.filter\(a => !sourceFilterActive \|\| activeSourceFilters\.includes\(a\.source_name\)\)\.slice\(0, FILTERED_TOP_GRID_SIZE\)\s*:\s*\(sourceBoxes\.length > 0/
   );
   // The grid is derived from the filtered feed, so the feed must exist first.
   assert.ok(PAGE.indexOf('const filteredNews = news.filter(') < PAGE.indexOf('const allTopArticles ='));

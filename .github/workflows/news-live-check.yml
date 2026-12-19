@@ -1,0 +1,74 @@
+# After every successful Production deployment, reads the live news pages as a
+# reader: headlines, every picture, and one story per publisher opened in the
+# in-app reader (scripts/ci/check-live-news.mjs). The nightly picture check in
+# the workers repo could take a day to notice a release that broke them.
+#
+# Same trigger as live-seo-contract.yml. No schedule (cron governance). It
+# never deploys, retries, repairs or certifies a release. A failure opens or
+# updates one GitHub issue labelled news-live; the next pass closes it.
+name: News Live Check
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: news-live-check
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: News Pictures And Stories Open Live
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment_status.environment, 'Production'))
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      NEWS_CHECK_REPORT: ${{ runner.temp }}/news-live.json
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.deployment.sha || github.sha }}
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Its own folder, as in live-seo-contract.yml.
+      - name: Install Playwright at the locked version
+        run: |
+          PW_VERSION=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund "playwright@${PW_VERSION}"
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then ./node_modules/.bin/playwright install chromium; else ./node_modules/.bin/playwright install --with-deps chromium; fi
+      - name: Read the live news pages
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
+        run: node scripts/ci/check-live-news.mjs
+
+      - name: Raise or update the news alert
+        if: failure()
+        run: |
+          gh label create news-live --color B60205 --description "The live news page check is failing" 2>/dev/null || true
+          reason="The check stopped before it wrote a report. This is not a pass."
+          [ -s "$NEWS_CHECK_REPORT" ] && reason=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).problems.map(p=>"- "+p).join("\n"))' "$NEWS_CHECK_REPORT")
+          printf '## The Live News Pages Failed Their Check\n\n%s\n\nRun: %s\n' "$reason" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
+          open=$(gh issue list --label news-live --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue edit "$open" --body-file "$RUNNER_TEMP/issue.md"; else gh issue create --title "Live News Check Is Failing" --label news-live --body-file "$RUNNER_TEMP/issue.md"; fi
+
+      - name: Close the news alert after a passing run
+        if: success()
+        run: |
+          for n in $(gh issue list --label news-live --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The live news check passes again: $RUN_URL"
+          done

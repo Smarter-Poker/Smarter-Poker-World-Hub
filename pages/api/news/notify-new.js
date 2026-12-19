@@ -33,6 +33,13 @@
  *   If that table is missing, this route sends NOTHING and returns 503 rather
  *   than pushing undeduplicated notifications to real devices.
  *
+ * WHO GETS WHAT: someone who follows players, tours or sources
+ *   (news_preferences.follows) is told only about those stories. Someone with
+ *   alerts on and nothing followed gets the newest story of the run, not all
+ *   of them: the workers call this after every two-hourly scrape that saved
+ *   something, and ten notifications at once is how alerts get switched off.
+ *   Nobody gets more than MAX_PER_PERSON in one run.
+ *
  * SAFETY: credentials required in every environment (no NODE_ENV escape
  * hatch), hard recipient cap, chunked sends, and structured logging.
  */
@@ -42,6 +49,7 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { sendPushNotification, getOneSignalStatus } from '../../../src/lib/commander/pushNotifications';
 import { notifyPublishedUrls } from '../../../src/lib/seo/indexNowPing.mjs';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+import { matchesFollows } from '../../../src/lib/news/storyDesk.mjs';
 import { refuseIfDecoy } from '../../../src/lib/security/decoyCredentials.mjs';
 
 let _supabase = null;
@@ -82,6 +90,7 @@ const RECIPIENT_PAGE_SIZE = 1000;  // PostgREST returns at most 1000 rows/reques
 const PUSH_CHUNK_SIZE = 500;       // per sendPushNotification call
 const DEFAULT_WINDOW_HOURS = 24;
 const DEFAULT_ARTICLE_LIMIT = 3;
+const MAX_PER_PERSON = 3;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -205,7 +214,7 @@ export default async function handler(req, res) {
       // ── Candidate articles ──────────────────────────────────────────────
       const { data: articleRows, error: articleError } = await getSupabase()
           .from('poker_news')
-          .select('id, title, summary, excerpt, source_name, category, published_at')
+          .select('id, title, summary, excerpt, source_name, category, tags, published_at')
           .eq('is_published', true)
           .gte('published_at', since)
           .order('published_at', { ascending: false })
@@ -233,12 +242,12 @@ export default async function handler(req, res) {
 
       // ── Recipients: users who opted in ──────────────────────────────────
       // news_preferences is a JSONB column; ->> compares the value as text.
-      const userIds = [];
+      const people = [];
       for (let offset = 0; offset < MAX_RECIPIENTS; offset += RECIPIENT_PAGE_SIZE) {
           const upper = Math.min(offset + RECIPIENT_PAGE_SIZE, MAX_RECIPIENTS) - 1;
           const { data: page, error: prefError } = await getSupabase()
               .from('profiles')
-              .select('id')
+              .select('id, news_preferences')
               .eq('news_preferences->>pushNotifications', 'true')
               .order('id', { ascending: true })
               .range(offset, upper);
@@ -247,13 +256,13 @@ export default async function handler(req, res) {
           if (!page || page.length === 0) break;
 
           for (const row of page) {
-              if (row?.id) userIds.push(String(row.id));
+              if (row?.id) people.push({ id: String(row.id), follows: row.news_preferences?.follows, left: MAX_PER_PERSON });
           }
 
           if (page.length < RECIPIENT_PAGE_SIZE) break;
       }
 
-      const recipients = userIds.length;
+      const recipients = people.length;
 
       // ── Dry run: report, claim nothing, send nothing ────────────────────
       if (dryRun) {
@@ -318,10 +327,16 @@ export default async function handler(req, res) {
       let failures = 0;
 
       for (const article of candidates) {
+          const audience = people.filter((p) => p.left > 0 && (
+              Array.isArray(p.follows) && p.follows.length > 0
+                  ? matchesFollows(article, p.follows)
+                  : article === candidates[0]
+          ));
+          const userIds = audience.map((p) => p.id);
           // Claim first: the primary key INSERT is the dedupe lock.
           const { error: claimError } = await getSupabase()
               .from(DEDUPE_TABLE)
-              .insert({ article_id: article.id, recipient_count: recipients });
+              .insert({ article_id: article.id, recipient_count: userIds.length });
 
           if (claimError) {
               if (isUniqueViolation(claimError)) {
@@ -343,6 +358,12 @@ export default async function handler(req, res) {
                   });
               }
               throw claimError;
+          }
+
+          // Claimed, so it is never considered again, but nobody asked for it.
+          if (userIds.length === 0) {
+              skipped.push({ id: article.id, reason: 'no_followers' });
+              continue;
           }
 
           const payload = {
@@ -386,6 +407,7 @@ export default async function handler(req, res) {
 
           // Partial delivery keeps its claim: re-sending would double-notify
           // everyone in the chunks that already succeeded.
+          for (const person of audience) person.left -= 1;
           pushedArticles.push({ id: article.id, title: article.title, delivered, partial: Boolean(sendError) });
           log('pushed', { articleId: article.id, delivered, partial: Boolean(sendError) });
       }
