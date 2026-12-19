@@ -10,8 +10,9 @@ export default function StoryConnections({ article }) {
     const [note, setNote] = useState('');
     const tours = storyTours(article);
     const tourWords = new Set(tours.flatMap((t) => [t.name.toLowerCase(), t.code.toLowerCase()]));
-    const names = storyNames(article).filter((n) => !tourWords.has(n.toLowerCase()));
     const source = String(article?.source_name || '').trim();
+    const sourceLower = source.toLowerCase();
+    const names = storyNames(article).filter((n) => !tourWords.has(n.toLowerCase()) && n.toLowerCase() !== sourceLower);
     const topics = [
         ...tours.map((t) => ({ name: t.code === 'BAY_101' ? 'Bay 101' : t.code === 'WSOPC' ? 'WSOP Circuit' : t.code === 'WPTPRIME' ? 'WPT Prime' : t.code, label: t.name, href: t.href, link: 'Schedule And Stops' })),
         ...names.map((n) => ({ name: n, label: n, href: `/hub/news?q=${encodeURIComponent(n)}`, link: 'All Stories' })),
