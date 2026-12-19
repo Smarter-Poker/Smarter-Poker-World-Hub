@@ -32,6 +32,14 @@ export const META_ACTIVATION_EVENTS = new Set([
   'FirstDrillCompleted',
   'FirstTriviaCompleted',
   'StartTrial',
+  'Purchase',
+]);
+
+export const META_STANDARD_EVENTS = new Set([
+  'CompleteRegistration',
+  'StartTrial',
+  'Purchase',
+  'Lead',
 ]);
 
 export function metaCapiPixelId() {
@@ -59,6 +67,15 @@ function cleanEmail(email) {
   const value = email.trim().toLowerCase();
   if (!value || value.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) return '';
   return value;
+}
+
+/**
+ * Normalize and SHA-256 hash an email address using Meta's exact CAPI spec
+ * (trimmed, lowercased). Shared by CAPI user_data and Lead Ads CRM matching.
+ */
+export function hashEmailForCrm(email) {
+  const clean = cleanEmail(email);
+  return clean ? sha256(clean) : '';
 }
 
 function cleanNamePart(name) {
@@ -196,7 +213,8 @@ export async function sendCompleteRegistration(input = {}, fetchImpl = globalThi
 
 /**
  * Send an allowlisted post-signup activation milestone event (e.g.
- * `PhoneVerified`, `FirstHandPlayed`, `FirstDrillCompleted`) so Meta Ads can
+ * `PhoneVerified`, `FirstHandPlayed`, `FirstDrillCompleted`,
+ * `FirstTriviaCompleted`, `StartTrial`, `Purchase`) so Meta Ads can
  * optimize and build Lookalike audiences from real active poker players.
  */
 export async function sendMetaActivationEvent(input = {}, fetchImpl = globalThis.fetch) {
@@ -205,4 +223,21 @@ export async function sendMetaActivationEvent(input = {}, fetchImpl = globalThis
     return { sent: false, reason: 'unsupported_event' };
   }
   return dispatchMetaEvent(eventName, input, fetchImpl);
+}
+
+/**
+ * Send a server-side Stripe VIP / Diamond / Merch `Purchase` or `StartTrial`
+ * conversion to Meta CAPI using a deterministic eventId (`stripe_cs_<id>` or
+ * `stripe_inv_<id>`) for 1:1 browser+server deduplication.
+ */
+export async function sendMetaPurchase(input = {}, fetchImpl = globalThis.fetch) {
+  const eventName = input.eventName === 'StartTrial' ? 'StartTrial' : 'Purchase';
+  const rawValue = Number(input.value);
+  const currency = cleanShort(input.currency, 8).toUpperCase() || 'USD';
+  const customData = {
+    ...(input.customData && typeof input.customData === 'object' ? input.customData : {}),
+    currency,
+    ...(Number.isFinite(rawValue) && rawValue >= 0 ? { value: Math.round(rawValue * 100) / 100 } : {}),
+  };
+  return dispatchMetaEvent(eventName, { ...input, customData }, fetchImpl);
 }

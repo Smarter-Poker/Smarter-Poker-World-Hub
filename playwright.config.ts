@@ -330,5 +330,17 @@ export default defineConfig({
       retries: 1,
       use: { ...devices['Pixel 7'], serviceWorkers: 'block', storageState: { cookies: [], origins: [] } },
     },
+    {
+      // Phase 2 Meta IAB auth UX, verified Pixel 1146750628163022, WebView guard & /data-deletion gate.
+      name: 'meta-growth-chromium',
+      testMatch: /meta-growth-hardening\.spec\.ts$/,
+      fullyParallel: true,
+      retries: 0,
+      use: {
+        ...devices['Desktop Chrome'],
+        serviceWorkers: 'block',
+        storageState: { cookies: [], origins: [] },
+      },
+    },
   ],
 });

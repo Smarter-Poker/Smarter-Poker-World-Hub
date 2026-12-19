@@ -55,6 +55,7 @@ export const AUTH_ORIGINS = ['/auth/login', '/auth/signup'];
 
 export const AUTH_ERROR_MESSAGES = {
   provider: 'That sign-in provider did not complete. Please try again, or use email and password.',
+  canceled: 'Sign-in was canceled. Please try again, or continue with email and password.',
   no_email:
     'That provider did not share an email address, so we could not create your account. Try Google, or sign up with email and password.',
   exchange: 'We could not finish signing you in. Please try again.',

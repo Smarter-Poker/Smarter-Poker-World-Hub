@@ -537,6 +537,19 @@ export default function LoginPage() {
     appName: null,
   });
   const [promoteFacebook, setPromoteFacebook] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleCopyLoginLink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
+        await navigator.clipboard.writeText(window.location.href);
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 3500);
+      }
+    } catch {
+      /* clipboard permission denied inside webview */
+    }
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof detectInAppBrowser !== 'function') return;
@@ -600,6 +613,13 @@ export default function LoginPage() {
       // A new Google account can be created from this page too; bind any
       // campaign to this exact flow (src/lib/acquisition/firstTouch.mjs).
       const attributionNonce = beginOAuthAttribution();
+      const loginDeepNext = router?.query?.redirect || router?.query?.next;
+      const loginDeepNextStr = Array.isArray(loginDeepNext) ? loginDeepNext[0] : loginDeepNext;
+      if (loginDeepNextStr && typeof document !== 'undefined') {
+        void import('../../src/lib/meta/attributionCookie.mjs')
+          .then((m) => m?.persistOAuthNextCookie?.(loginDeepNextStr))
+          .catch(() => {});
+      }
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -645,7 +665,16 @@ export default function LoginPage() {
       {OpeningComponent}
       <Head>
         <title>Sign In | Smarter.Poker</title>
-        <meta name="description" content="Sign In To Continue To Smarter.Poker." />
+        <meta name="description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Smarter.Poker" />
+        <meta property="og:title" content="Sign In | Smarter.Poker" />
+        <meta property="og:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
+        <meta property="og:image" content="https://smarter.poker/images/og-card.jpg" />
+        <meta property="og:image:alt" content="Sign In To Smarter.Poker" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Sign In | Smarter.Poker" />
+        <meta name="twitter:description" content="Sign In To Your Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues And Bankroll Tracking." />
         <meta name="robots" content="noindex, nofollow" />
       </Head>
       <BridgeAuthShell title="Welcome Back">
@@ -702,6 +731,18 @@ export default function LoginPage() {
                 <div className="bridge-feedback" role={error ? 'alert' : 'status'}>
                   <span>{error || message}</span>
                   {error && errorDetail && <div>{errorDetail}</div>}
+                  {error && iabInfo?.googleBlocked && /Google Sign-In Is Blocked/i.test(String(error)) && (
+                    <div>
+                      <button
+                        type="button"
+                        className="bridge-link"
+                        data-testid="copy-login-link-btn"
+                        onClick={handleCopyLoginLink}
+                      >
+                        {linkCopied ? 'Link Copied - Paste In Safari Or Chrome' : 'Copy Sign-In Link To Open In Safari Or Chrome'}
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="bridge-link"

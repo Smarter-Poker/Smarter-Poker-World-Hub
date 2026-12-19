@@ -816,6 +816,19 @@ export default function useServerGradedRun(mode, opts = {}) {
             integrityTelemetry.flushTelemetry(id, mode, accuracyPct);
             lastSettlementRef.current = json;
             setLastSettlement(json);
+            if (accountId) {
+                void import('../lib/meta/completeRegistration')
+                    .then((m) => m.reportMetaActivation({
+                        eventName: 'FirstTriviaCompleted',
+                        userId: accountId,
+                        customData: {
+                            mode: typeof mode === 'string' ? mode : 'trivia',
+                            ...(correctCount !== null ? { correct: correctCount } : {}),
+                            ...(totalQuestions !== null ? { total: totalQuestions } : {}),
+                        },
+                    }))
+                    .catch(() => {});
+            }
             // The session is single-use in memory, but keep the durable
             // settling pointer until the result screen acknowledges custody.
             // A reload after the HTTP response but before React commits can

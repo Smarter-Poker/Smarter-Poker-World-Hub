@@ -4,6 +4,15 @@ import geoBlocks from './config/geo-blocks.json';
 import { createMiddlewareClient } from './src/lib/supabaseServer';
 import { startResponse } from './src/lib/redditStart/edge.mjs';
 import { paidAcademyRedirect } from './src/lib/academy/paidAcademyEntry.mjs';
+import {
+  META_ATTR_COOKIE_NAME,
+  META_ATTR_MAX_AGE_SECONDS,
+  cookieDomainForHost,
+  extractMetaAttrFromSearch,
+  mergeMetaAttr,
+  parseMetaAttrCookie,
+  serializeMetaAttrCookie,
+} from './src/lib/meta/attributionCookie.mjs';
 import { presentsDecoy, requestAddress } from './src/lib/security/decoyCredentials.mjs';
 import { isTriviaContentPost } from './src/lib/trivia/contentOperationPolicy.mjs';
 import {
@@ -224,6 +233,28 @@ function withNativeAppCors(res: NextResponse, origin: string): NextResponse {
 // Do not read the two lists below as protection for these prefixes.
 const BOTID_PATH_PREFIX = '/149e9513-01fa-4fb0-aad4-566afd725d1b/';
 
+function attachMetaAttrCookie(request: NextRequest, response: NextResponse): NextResponse {
+  if (request.nextUrl.pathname.startsWith('/api/')) return response;
+  const incoming = extractMetaAttrFromSearch(request.nextUrl.search);
+  if (!incoming) return response;
+  const existing = parseMetaAttrCookie(request.cookies.get(META_ATTR_COOKIE_NAME)?.value || '');
+  const merged = mergeMetaAttr(existing, incoming);
+  const serialized = serializeMetaAttrCookie(merged);
+  if (!serialized) return response;
+  const hostname = request.nextUrl.hostname || '';
+  const domain = cookieDomainForHost(hostname);
+  const secure = hostname !== 'localhost' && !hostname.startsWith('127.');
+  response.cookies.set(META_ATTR_COOKIE_NAME, serialized, {
+    path: '/',
+    maxAge: META_ATTR_MAX_AGE_SECONDS,
+    sameSite: 'lax',
+    secure,
+    httpOnly: false,
+    ...(domain ? { domain } : {}),
+  });
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const { hostname, pathname, search } = request.nextUrl;
 
@@ -281,7 +312,7 @@ export async function middleware(request: NextRequest) {
     target.search = queryAt >= 0 ? paidAcademy.slice(queryAt) : '';
     const response = NextResponse.redirect(target, 307);
     response.headers.set('Cache-Control', 'private, no-store');
-    return response;
+    return attachMetaAttrCookie(request, response);
   }
 
   // ── 2. Jurisdiction gate (geo-block) ───────────────────────────────────
@@ -570,9 +601,9 @@ export async function middleware(request: NextRequest) {
   }
 
   const redditStart = startResponse(request);
-  if (redditStart) return redditStart;
+  if (redditStart) return attachMetaAttrCookie(request, redditStart);
 
-  return NextResponse.next();
+  return attachMetaAttrCookie(request, NextResponse.next());
 }
 
 export const config = {

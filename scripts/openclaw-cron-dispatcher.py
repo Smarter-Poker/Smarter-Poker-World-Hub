@@ -1027,6 +1027,12 @@ ALL_CRONS = [
     # the email and the text. Hourly, off the top of the hour so it never
     # shares the :00 crowd or the :50-:03 UTC break window.
     ('/api/cron/signup-welcome-back',             dict(minute=17)),
+    # Meta OAuth, Graph API version & Pixel health canary (2026-12-19):
+    # daily observation-only probe verifying App 838993589254717 stays Live,
+    # anonymous Facebook IAB OAuth returns no "App not active" error, Graph API
+    # version has not drifted, homepage Meta tags are intact, and /data-deletion
+    # returns HTTP 200. Off the top of the hour and away from :50-:03.
+    ('/api/cron/meta-oauth-canary',               dict(hour=13, minute=23)),
 
 
     # ══ WAVE 5 — Club Arena platform crons (Round 9 + X7.4, 2026-04-29) ═════
@@ -2081,6 +2087,7 @@ CRITICAL_JOBS = {
     '/api/cron/trivia-nightly-tournament': 2,
     '/api/cron/signup-welcome-back':    3,   # hourly; 3 = three hours of sign-ups not getting their 25 chips
     '/api/cron/seo-indexnow':           2,   # daily 06:17 UTC; 2 = two consecutive days of failed IndexNow search pings
+    '/api/cron/meta-oauth-canary':      1,   # daily 13:23 UTC; 1 = immediate page if Meta OAuth or Pixel 1146750628163022 breaks
 }
 CRITICAL_RUNBOOKS = {
     '/api/internal/commander-cashier-probe': 'smarter-poker-commander/docs/runbooks/cashier.md section 2',
@@ -2100,6 +2107,7 @@ CRITICAL_RUNBOOKS = {
     '/api/cron/trivia-nightly-tournament': 'World-Hub docs/trivia/PHASE-6-RELEASE-REPORT.md (runbook) + trivia_tournament_health_v1()',
     '/api/cron/signup-welcome-back':    'club-arena docs/changelog/2026-11-04-new-signups-in-the-digest-and-welcome-back-chips.md + journalctl -u openclaw | grep signup-welcome-back',
     '/api/cron/seo-indexnow':           'World-Hub pages/api/cron/seo-indexnow.js + src/lib/seo/indexingService.mjs + journalctl -u openclaw | grep seo-indexnow',
+    '/api/cron/meta-oauth-canary':      'World-Hub docs/ops/meta-facebook-login-and-pixel.md + pages/api/cron/meta-oauth-canary.js',
 }
 _critical_state = {}
 

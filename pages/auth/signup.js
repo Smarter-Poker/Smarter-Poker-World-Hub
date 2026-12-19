@@ -401,6 +401,28 @@ export default function SignUpPage() {
     : aliasResult?.alias === pokerAlias && aliasResult.account === socialUserId ? aliasResult.status : 'checking';
 
   const [oauthLoading, setOauthLoading] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleCopySignupLink = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
+        await navigator.clipboard.writeText(window.location.href);
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 3500);
+      }
+    } catch {
+      /* clipboard permission denied inside webview */
+    }
+  };
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawEmail = Array.isArray(router.query?.email) ? router.query.email[0] : router.query?.email;
+    if (typeof rawEmail === 'string' && rawEmail.includes('@')) {
+      const cleaned = rawEmail.trim().slice(0, 254);
+      setFormData((prev) => (prev.email ? prev : { ...prev, email: cleaned }));
+    }
+  }, [router.isReady, router.query?.email]);
 
   // Password visibility toggles
   const [showPassword, setShowPassword] = useState(false);
@@ -850,6 +872,12 @@ export default function SignUpPage() {
       const callback = new URL(callbackBase);
       callback.searchParams.set('signup_profile', '1');
       if (selectedReferral) callback.searchParams.set('signup_referral', selectedReferral.code);
+      const deepLinkNext = callback.searchParams.get('next') || callback.searchParams.get('redirect');
+      if (deepLinkNext && typeof document !== 'undefined') {
+        void import('../../src/lib/meta/attributionCookie.mjs')
+          .then((m) => m?.persistOAuthNextCookie?.(deepLinkNext))
+          .catch(() => {});
+      }
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -1154,6 +1182,8 @@ export default function SignUpPage() {
             email: formData.email,
             firstName: formData.firstName,
             lastName: formData.lastName,
+            authMethod: 'email',
+            accessToken: authData?.session?.access_token,
             posthog: false,
           });
         }
@@ -1557,6 +1587,8 @@ export default function SignUpPage() {
       <SEOHead
         title="Create Account - Smarter.Poker"
         description="Create A Free Smarter.Poker Account: GTO Training, Private Poker Clubs In Poker Arena, Live Poker Room Waitlists, Home Games, Trivia And A Bankroll Manager. Free To Play, No Real-Money Gambling."
+        ogDescription="Create A Free Smarter.Poker Account For GTO Training, Private Poker Clubs, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling."
+        ogImageAlt="Create Your Free Smarter.Poker Account"
         canonical="/auth/signup"
         noindex
       />
@@ -1574,6 +1606,19 @@ export default function SignUpPage() {
           {formStep === 1 && campaignCopy && !router.query?.unlock && (
             <p className="bridge-feedback" data-testid="signup-campaign-context">
               <strong>{campaignCopy.eyebrow}:</strong> {campaignCopy.detail}
+            </p>
+          )}
+          {formStep === 1 && iabInfo?.isMetaIAB && (
+            <p className="bridge-foot" data-testid="signup-iab-returning-shortcut" style={{ marginTop: 0, marginBottom: 10 }}>
+              Already Have An Account?{' '}
+              <button
+                type="button"
+                className="bridge-link"
+                disabled={Boolean(oauthLoading) || loading}
+                onClick={() => handleOAuthSignIn('facebook')}
+              >
+                Sign In With Facebook In One Tap
+              </button>
             </p>
           )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
@@ -1615,7 +1660,24 @@ export default function SignUpPage() {
           </div> : <form className="bridge-signup-form" onSubmit={formStep === 1 ? continueToProfile : socialStep ? finishSocialProfile : handleSignUp}>
             {renderSignupFields()}
             {formStep === 2 && referralEntry.field}
-            {error && <div className="bridge-feedback" role="alert">{error}{errorDetail && <small>{errorDetail}</small>}</div>}
+            {error && (
+              <div className="bridge-feedback" role="alert">
+                {error}
+                {errorDetail && <small>{errorDetail}</small>}
+                {iabInfo?.googleBlocked && /Google Sign-In Is Blocked/i.test(String(error)) && (
+                  <div style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="bridge-link"
+                      data-testid="copy-signup-link-btn"
+                      onClick={handleCopySignupLink}
+                    >
+                      {linkCopied ? 'Link Copied - Paste In Safari Or Chrome' : 'Copy Signup Link To Open In Safari Or Chrome'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <button type="submit" className="bridge-primary" disabled={loading || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
               {formStep === 1 ? 'Continue' : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
@@ -1628,6 +1690,20 @@ export default function SignUpPage() {
           ) : (
             <div className="bridge-signup-footer">
               {!socialStep && <button type="button" className="bridge-link" disabled={loading} onClick={() => goToFormStep(1)}>Back To Account Details</button>}
+              {socialStep && (
+                <button
+                  type="button"
+                  className="bridge-link"
+                  data-testid="signup-social-switch-account"
+                  disabled={loading}
+                  onClick={async () => {
+                    try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* best-effort sign-out */ }
+                    window.location.assign('/auth/login');
+                  }}
+                >
+                  Already Have An Account Under Another Email? Sign In Instead
+                </button>
+              )}
               <a className="bridge-link" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
             </div>
           )}

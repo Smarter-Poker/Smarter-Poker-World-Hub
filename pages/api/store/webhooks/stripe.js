@@ -27,6 +27,12 @@ import {
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
 import { vipDiscountedAdmissionDecision } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
 import { applyVipPromoAward } from '../../../../src/lib/store/vipPromoAwards.mjs';
+import { sendMetaPurchase } from '../../../../src/lib/meta/conversionsApi.mjs';
+import {
+    claimMetaConversionReceipt,
+    lookupAndMatchLeadId,
+    markMetaConversionReceiptSent,
+} from '../../../../src/lib/meta/capiServer.mjs';
 const {
     buildPrintfulItems,
     cancelPrintfulOrder,
@@ -457,6 +463,18 @@ async function handleCheckoutCompleted(session) {
                     `Diamond card settlement refused: ${settlement?.error || 'unknown_error'}`
                 );
             }
+            if (!settlement.duplicate) {
+                await emitStripeMetaConversion({
+                    eventName: 'Purchase',
+                    dedupeKey: id,
+                    eventId: `stripe_cs_${id}`,
+                    userId: metadata.user_id,
+                    email: session.customer_details?.email || session.customer_email,
+                    value: Number(session.amount_total || 0) / 100,
+                    currency: session.currency || 'USD',
+                    customData: { content_type: 'diamonds' },
+                });
+            }
         } else if (metadata?.type === 'vip_lifetime' && metadata.purchase_id) {
             /* ADDED 2026-09-05. Until this branch existed there was NO VIP case
                under `mode === 'payment'` at all: a paid one-time VIP session
@@ -486,6 +504,18 @@ async function handleCheckoutCompleted(session) {
                 throw settlementError || new Error(
                     `Lifetime VIP settlement refused: ${settlement?.error || 'unknown_error'}`
                 );
+            }
+            if (!settlement.duplicate) {
+                await emitStripeMetaConversion({
+                    eventName: 'Purchase',
+                    dedupeKey: id,
+                    eventId: `stripe_cs_${id}`,
+                    userId: metadata.user_id,
+                    email: session.customer_details?.email || session.customer_email,
+                    value: Number(session.amount_total || 0) / 100,
+                    currency: session.currency || 'USD',
+                    customData: { content_type: 'vip_lifetime' },
+                });
             }
 
         } else if (metadata?.type === 'merchandise' && metadata.order_id) {
@@ -561,6 +591,18 @@ async function handleCheckoutCompleted(session) {
                 );
             }
             const stockTaken = settlement.stock_taken === true;
+            if (stockTaken) {
+                await emitStripeMetaConversion({
+                    eventName: 'Purchase',
+                    dedupeKey: id,
+                    eventId: `stripe_cs_${id}`,
+                    userId: metadata.user_id,
+                    email: session.customer_details?.email || session.customer_email,
+                    value: Number(session.amount_total || 0) / 100,
+                    currency: session.currency || 'USD',
+                    customData: { content_type: 'merchandise' },
+                });
+            }
             const settledMetadata = settlement.metadata || settlementMetadata;
 
             if (isPrintfulOrder
@@ -640,10 +682,22 @@ async function handleCheckoutCompleted(session) {
             const subscription = await stripe.subscriptions.retrieve(subscriptionId, {
                 expand: ['items.data.price'],
             });
-            await handleStripeSubscriptionEvent(subscription, {
+            const subOutcome = await handleStripeSubscriptionEvent(subscription, {
                 checkoutSession: session,
                 authoritative: true,
             });
+            if (subOutcome?.projected && (subOutcome.status === 'trialing' || subOutcome.status === 'active')) {
+                await emitStripeMetaConversion({
+                    eventName: 'StartTrial',
+                    dedupeKey: id,
+                    eventId: `stripe_cs_${id}`,
+                    userId: subOutcome.userId || metadata?.user_id,
+                    email: session.customer_details?.email || session.customer_email,
+                    value: Number(session.amount_total || 0) / 100,
+                    currency: session.currency || 'USD',
+                    customData: { content_type: 'subscription', tier: subOutcome.tier || 'vip' },
+                });
+            }
         } catch (subErr) {
             // Note: this handler has no `req` — pass null so the report actually sends.
             try { reportApiError(subErr, null); } catch (_reportError) { console.warn('[App] Handled exception:', _reportError?.message || _reportError); }
@@ -1584,6 +1638,72 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
             tier: outcome.tier,
             status: outcome.status,
         }));
+        if (outcome?.projected && outcome.userId && Number(invoice?.amount_paid || 0) > 0) {
+            await emitStripeMetaConversion({
+                eventName: 'Purchase',
+                dedupeKey: invoice.id || subscriptionId,
+                eventId: `stripe_inv_${invoice.id || subscriptionId}`,
+                userId: outcome.userId,
+                email: invoice.customer_email,
+                value: Number(invoice.amount_paid || 0) / 100,
+                currency: invoice.currency || 'USD',
+                customData: {
+                    content_type: 'subscription_invoice',
+                    billing_reason: invoice.billing_reason || 'subscription',
+                    tier: outcome.tier || 'vip',
+                },
+            });
+        }
+    }
+}
+
+async function emitStripeMetaConversion({
+    eventName,
+    dedupeKey,
+    eventId,
+    userId,
+    email,
+    value,
+    currency,
+    customData,
+}) {
+    if (!userId || !eventId) return;
+    try {
+        const sb = getSupabase();
+        let resolvedEmail = typeof email === 'string' ? email : '';
+        if (!resolvedEmail && sb?.auth?.admin?.getUserById) {
+            const { data } = await sb.auth.admin.getUserById(userId);
+            resolvedEmail = data?.user?.email || '';
+        }
+        const leadId = resolvedEmail ? await lookupAndMatchLeadId(sb, { email: resolvedEmail, userId }) : '';
+        const claim = await claimMetaConversionReceipt(sb, {
+            userId,
+            eventName,
+            dedupeKey: dedupeKey || eventId,
+            eventId,
+            leadId: leadId || null,
+        });
+        if (claim.duplicate) return;
+        const result = await sendMetaPurchase({
+            eventName,
+            eventId,
+            userId,
+            email: resolvedEmail || undefined,
+            leadId: leadId || undefined,
+            value,
+            currency,
+            eventSourceUrl: 'https://smarter.poker/hub/vip-membership',
+            customData,
+        });
+        if (result.sent === true) {
+            await markMetaConversionReceiptSent(sb, {
+                userId,
+                eventName,
+                dedupeKey: dedupeKey || eventId,
+            });
+        }
+    } catch (metaErr) {
+        console.warn('[stripe-webhook] Meta CAPI conversion telemetry failed (non-fatal):', metaErr?.message || metaErr);
     }
 }
 

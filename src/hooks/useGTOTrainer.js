@@ -1848,6 +1848,15 @@ export default function useGTOTrainer(
                 setOutboxPendingCount(flushedRes.remaining);
               }
             });
+            if (userId) {
+              void import('../lib/meta/completeRegistration')
+                .then((m) => m.reportMetaActivation({
+                  eventName: 'FirstHandPlayed',
+                  userId,
+                  customData: { source: 'gto_trainer', game_id: gameId || undefined },
+                }))
+                .catch(() => {});
+            }
             return {
               ok: true,
               evidence: serverEvidence,
@@ -3154,6 +3163,18 @@ export default function useGTOTrainer(
       );
     } catch (busError) {
       console.warn('[GTOTrainer] Bus emit failed (non-critical):', busError.message);
+    }
+    if (userId) {
+      void import('../lib/meta/completeRegistration')
+        .then((m) => m.reportMetaActivation({
+          eventName: 'FirstDrillCompleted',
+          userId,
+          customData: {
+            game_id: gameId || undefined,
+            hands_played: Number(completion.answered) || undefined,
+          },
+        }))
+        .catch(() => {});
     }
     return { ...completion, dailyCapNotice };
   }, [captureTrainingLease, gameId, gtowScoring.gtowScore, isTrainingLeaseActive, prefetchNextLevel, resumeKey, selectedLevel, userId]);
