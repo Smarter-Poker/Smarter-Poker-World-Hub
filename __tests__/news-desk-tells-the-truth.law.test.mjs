@@ -6,6 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
+import { summarizeSignupAttribution, sanitizeAttributionLandingPath } from '../src/lib/acquisition/attributionSummary.mjs';
+import { PUBLIC_LANDING_HUB_PREFIXES } from '../src/lib/acquisition/firstTouch.mjs';
 import {
   cleanFollows, followsFilter, groupSameStory, matchesFollows, measuredReadMinutes, pictureCredit, storyNames, storyTours,
 } from '../src/lib/news/storyDesk.mjs';
@@ -110,6 +113,66 @@ test('alerts go to people who follow the story, and never in a burst', () => {
   assert.match(sender, /\? matchesFollows\(article, p\.follows\)\s*: article === candidates\[0\]/);
   assert.match(sender, /const MAX_PER_PERSON = 3;/);
   assert.match(sender, /for \(const person of audience\) person\.left -= 1;/);
+});
+
+// 2026-12-18: the workers sent their own CRON_SECRET, which is not this site's and must not be,
+// so every story alert and search-engine notice was refused with a 401 nobody saw.
+test('story alerts accept our own backend and nobody else', async () => {
+  const run = (path, modules) => {
+    const code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const exports = {};
+    new Function('require', 'exports', 'process', 'console', code)((id) => {
+      assert.ok(id in modules, `Unexpected dependency ${id}`);
+      return modules[id];
+    }, exports, { env: { CRON_SECRET: 'site-secret-0123456789' } }, { log() {}, warn() {}, error() {} });
+    return exports;
+  };
+  const authority = run('src/lib/server/databaseServiceAuthority.js', {
+    '../supabaseServerClient': { createClient: (_url, key) => ({ rpc: () => ({ abortSignal: async () => {
+      if (key === 'service') return { data: [], error: null, status: 200 };
+      if (key === 'outage') return { data: null, error: { code: 'x' }, status: 500 };
+      return { data: null, error: { code: '42501' }, status: 403 };
+    } }) }) },
+  });
+  const { default: handler } = run('pages/api/news/notify-new.js', {
+    '../../../src/lib/server/serviceRoleKey': { requireServiceRoleKey: () => 'k', sendServiceKeyMissing: () => false },
+    '../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
+    '../../../src/lib/apiErrorHandler': { reportApiError() {} },
+    '../../../src/lib/commander/pushNotifications': { getOneSignalStatus: () => ({ configured: false }) },
+    '../../../src/lib/seo/indexNowPing.mjs': {},
+    '../../../src/lib/operationalAlerts.mjs': await import('../src/lib/operationalAlerts.mjs'),
+    '../../../src/lib/news/storyDesk.mjs': {},
+    '../../../src/lib/security/decoyCredentials.mjs': { refuseIfDecoy: async () => false },
+    '../../../src/lib/server/databaseServiceAuthority': authority,
+  });
+  const ask = async (authorization) => {
+    let answered;
+    const res = { setHeader() {}, status(code) { answered = code; return this; }, json() { return this; } };
+    await handler({ method: 'POST', headers: authorization ? { authorization } : {}, query: { dryRun: '1' } }, res);
+    return answered;
+  };
+  // Past the door it stops at "push is not configured" (503) in this test.
+  assert.equal(await ask('Bearer service'), 503);
+  assert.equal(await ask('Bearer site-secret-0123456789'), 503);
+  assert.equal(await ask('Bearer the-workers-own-cron-secret'), 401);
+  assert.equal(await ask('Bearer a-signed-in-player'), 401);
+  assert.equal(await ask(null), 401);
+  assert.equal(await ask('Bearer outage'), 503);
+  assert.doesNotMatch(read('pages/api/internal/tournament-reminders.js'), /get_tournament_reminder_delivery/, 'one shared check, not two copies');
+});
+
+test('the signup report names the news page and calls a plain Facebook click a referral', () => {
+  const summary = summarizeSignupAttribution([
+    { raw_user_meta_data: { acquisition_utm_source: 'facebook', acquisition_utm_medium: 'social', acquisition_landing_path: '/hub/article', seo_source: 'news-reader' } },
+    { raw_user_meta_data: { acquisition_utm_source: 'share', acquisition_utm_medium: 'social', acquisition_utm_campaign: 'news_share', acquisition_landing_path: '/hub/article' } },
+  ]);
+  assert.equal(summary.channels.referral, 1);
+  assert.equal(summary.channels.paid_or_utm, 1);
+  assert.deepEqual(summary.landingPages, [{ path: '/hub/article', count: 2 }]);
+  assert.deepEqual(summary.sources.map((s) => s.source).sort(), ['button: news-reader', 'facebook', 'share']);
+  // Everything recorded as a landing page must be reported as that page.
+  for (const page of PUBLIC_LANDING_HUB_PREFIXES) assert.equal(sanitizeAttributionLandingPath(`/hub/${page}`), `/hub/${page}`);
+  assert.equal(sanitizeAttributionLandingPath('/hub/club-arena/invite/ABC123'), '/hub', 'invite codes never reach the report');
 });
 
 test('a story links to the tours it names', () => {

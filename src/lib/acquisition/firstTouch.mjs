@@ -41,7 +41,7 @@ const SEO_SINGLE_PREFIXES = new Set([
   'glossary',
 ]);
 const SEO_HUB_PREFIXES = new Set(['series', 'venues', 'poker-near-me']);
-const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
+export const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
   ...SEO_SINGLE_PREFIXES,
   'poker-series',
   'daily-tournaments',
@@ -54,7 +54,7 @@ const PUBLIC_LANDING_SINGLE_PREFIXES = new Set([
   'sitemap',
   'search',
 ]);
-const PUBLIC_LANDING_HUB_PREFIXES = new Set([
+export const PUBLIC_LANDING_HUB_PREFIXES = new Set([
   ...SEO_HUB_PREFIXES,
   'poker-academy',
   'daily-tournaments',

@@ -9,6 +9,8 @@
  * arbitrary untrusted strings are NEVER emitted in the returned summary.
  */
 
+import { PUBLIC_LANDING_HUB_PREFIXES, PUBLIC_LANDING_SINGLE_PREFIXES } from './firstTouch.mjs';
+
 export const ATTRIBUTION_CHANNELS = Object.freeze([
   'organic_google',
   'organic_bing',
@@ -91,32 +93,10 @@ const OTHER_ORGANIC_SEARCH_SOURCES = new Set([
 
 const GOOGLE_HOST_RE = /^(?:(?:m|encrypted|search)\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/;
 const BING_HOST_RE = /^(?:(?:www|m|cn)\.)?bing\.com$/;
-const SEO_SINGLE_PREFIXES = new Set([
-  'tools',
-  'learn',
-  'features',
-  'poker-rooms',
-  'games',
-  'research',
-  'compare',
-  'rules',
-  'glossary',
-  'poker-series',
-  'freerolls',
-  'daily-tournaments',
-  'es',
-  'pt',
-]);
-const SEO_HUB_PREFIXES = new Set([
-  'series',
-  'venues',
-  'poker-near-me',
-  'poker-series',
-  'poker-tours',
-  'poker-academy',
-  'daily-tournaments',
-  'events-calendar',
-]);
+// The pages we record a landing for are the pages we report. A second, shorter list here
+// turned every signup that started on a news story into "/hub" (2026-12-18).
+const SEO_SINGLE_PREFIXES = new Set([...PUBLIC_LANDING_SINGLE_PREFIXES, 'freerolls']);
+const SEO_HUB_PREFIXES = PUBLIC_LANDING_HUB_PREFIXES;
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 const SAFE_FIRST_SEGMENT_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 const SAFE_UNLOCK_KEY_RE = /^[a-z0-9][a-z0-9._:-]{0,63}$/;
@@ -289,6 +269,12 @@ export function classifySignupChannel(meta = {}) {
     return { channel: 'referral', aiEngine: null };
   }
 
+  // A plain link someone followed from Facebook, X or the like. firstTouch.mjs names the site for
+  // us; with no campaign on it, nobody ran anything, so it is a referral and not a campaign.
+  if (utmMedium === 'social' && !utmCampaign) {
+    return { channel: 'referral', aiEngine: null };
+  }
+
   // Explicit UTM campaign tags (social, newsletter, reddit, linkedin, etc.).
   if (utmSource || utmMedium || utmCampaign) {
     return { channel: 'paid_or_utm', aiEngine: null };
@@ -364,6 +350,7 @@ export function summarizeSignupAttribution(users, options = {}) {
   };
   const landingCounts = new Map();
   const unlockCounts = new Map();
+  const sourceCounts = new Map();
 
   let totalSignups = 0;
 
@@ -402,6 +389,14 @@ export function summarizeSignupAttribution(users, options = {}) {
       }
     }
 
+    // The site or campaign they came from, then the sign-up button they used.
+    for (const label of [meta.acquisition_utm_source || meta.utm_source, meta.seo_source && `button: ${meta.seo_source}`]) {
+      const name = typeof label === 'string' ? label.trim().toLowerCase() : '';
+      const tag = name.replace(/^button: /, '');
+      if (!sanitizeAttributionUnlockKey(tag)) continue;
+      sourceCounts.set(name, (sourceCounts.get(name) || 0) + 1);
+    }
+
     const landingPath = sanitizeAttributionLandingPath(
       meta.acquisition_landing_path || meta.landing_path || '',
     );
@@ -424,6 +419,7 @@ export function summarizeSignupAttribution(users, options = {}) {
     aiEngines,
     experimentVariants,
     landingPages: topEntries(landingCounts, 'path', topLimit),
+    sources: topEntries(sourceCounts, 'source', topLimit),
     unlockKeys: topEntries(unlockCounts, 'key', topLimit),
   };
 }
