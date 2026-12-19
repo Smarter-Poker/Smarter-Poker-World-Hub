@@ -29,8 +29,8 @@ test('a read time is measured or absent: the column default of 3 is never shown'
 });
 
 test('a view is counted however the story reached the article page', () => {
-  const effect = ARTICLE.slice(ARTICLE.indexOf('const viewedRef'), ARTICLE.indexOf('}, [article?.id]);'));
-  assert.match(effect, /viewedRef\.current === article\.id/);
+  const effect = ARTICLE.slice(ARTICLE.indexOf('const countedViewRef'), ARTICLE.indexOf('}, [article?.id]);'));
+  assert.match(effect, /countedViewRef\.current === article\.id/);
   assert.match(effect, /fetch\('\/api\/news\/articles', \{\s*method: 'POST'/);
   assert.equal(ARTICLE.split("fetch('/api/news/articles'").length - 1, 1, 'counted in one place only');
 });

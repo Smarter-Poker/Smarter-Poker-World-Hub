@@ -16,10 +16,11 @@ const MARKERS = new Set([TIMED_TAG, 'no-summary']);
  * workers measured (the `timed` tag) or text we hold ourselves counts.
  */
 export function measuredReadMinutes(article) {
-    const stored = Number(article?.read_time);
-    if (stored > 0 && Array.isArray(article?.tags) && article.tags.includes(TIMED_TAG)) return Math.round(stored);
+    // Our own text is what the reader is about to read, so it is counted first.
     const words = typeof article?.content === 'string' ? article.content.trim().split(/\s+/).filter(Boolean).length : 0;
-    return words >= 120 ? Math.max(1, Math.round(words / 225)) : null;
+    if (words >= 120) return Math.max(1, Math.round(words / 225));
+    const stored = Number(article?.read_time);
+    return stored > 0 && Array.isArray(article?.tags) && article.tags.includes(TIMED_TAG) ? Math.round(stored) : null;
 }
 
 /** `poker_news.category` values and the word a reader sees. */

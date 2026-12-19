@@ -1680,6 +1680,8 @@ import './vip-promo-enhancements.law.test.mjs';
 import './vip-is-only-ever-bought.law.test.mjs';
 // 2026-12-18: asking for a phone code twice never spends the one already sent.
 import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
+// 2026-12-18: the same for a sign-in (second factor) text code, on the route and on both screens.
+import './a-repeat-tap-keeps-the-sign-in-code-already-sent.law.test.mjs';
 // 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
 import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
 // 2026-12-18: World Hub lock-free auth token fast-path, wakeup retry, recoverable Realtime, map/messenger crash guards, and warm-cache webpack memory collection.
@@ -1795,4 +1797,7 @@ import './listing-profiles-are-verified-and-wired.law.test.mjs';
 // 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
 // Imported so CHECK 8 runs it on every pull request.
 import './hub-page-summary-smarterdesign.law.test.mjs';
+// 2026-12-18: PostgREST reruns a 40001 refusal with no limit. Imported so
+// CHECK 8 runs it on every pull request.
+import './a-stale-write-is-answered-once.law.test.mjs';
 import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a news link shows the full story with no tap

@@ -98,6 +98,31 @@ const SEARCH_REFERRER_RULES = [
   { source: 'ecosia', hosts: ['ecosia.org'] },
 ];
 
+// Links posted without utm tags still say where they came from. `reddit_organic`
+// is deliberately not `reddit`: that exact token is owed the Reddit welcome chips
+// (src/lib/growth/redditWelcome.mjs), which only a tagged campaign link may trigger.
+const SOCIAL_REFERRER_RULES = [
+  { source: 'facebook', hosts: ['facebook.com', 'fb.com', 'fb.me', 'messenger.com'] },
+  { source: 'instagram', hosts: ['instagram.com'] },
+  { source: 'threads', hosts: ['threads.net', 'threads.com'] },
+  { source: 'x', hosts: ['t.co', 'twitter.com', 'x.com'] },
+  { source: 'linkedin', hosts: ['linkedin.com', 'lnkd.in'] },
+  { source: 'reddit_organic', hosts: ['reddit.com', 'redd.it'] },
+  { source: 'youtube', hosts: ['youtube.com', 'youtu.be'] },
+  { source: 'tiktok', hosts: ['tiktok.com'] },
+  { source: 'telegram', hosts: ['t.me', 'telegram.org'] },
+  { source: 'discord', hosts: ['discord.com', 'discordapp.com'] },
+  { source: 'whatsapp', hosts: ['whatsapp.com', 'wa.me'] },
+];
+// In-app browsers on Android report the app, not a web address.
+const SOCIAL_APP_RULES = [
+  { source: 'facebook', app: 'com.facebook.' },
+  { source: 'instagram', app: 'com.instagram.' },
+  { source: 'x', app: 'com.twitter.' },
+  { source: 'linkedin', app: 'com.linkedin.' },
+  { source: 'reddit_organic', app: 'com.reddit.' },
+];
+
 function hostMatches(host, domain) {
   return host === domain || host.endsWith(`.${domain}`);
 }
@@ -109,6 +134,11 @@ function classifyReferrer(referrer) {
 
   if (ANDROID_GOOGLE_APP_RE.test(trimmed)) {
     return { utm_source: 'google', utm_medium: 'organic' };
+  }
+  const app = /^android-app:\/\/([a-z0-9._]+)/i.exec(trimmed)?.[1]?.toLowerCase();
+  if (app) {
+    const rule = SOCIAL_APP_RULES.find((r) => app.startsWith(r.app));
+    return rule ? { utm_source: rule.source, utm_medium: 'social' } : null;
   }
 
   let host;
@@ -132,6 +162,12 @@ function classifyReferrer(referrer) {
   for (const rule of SEARCH_REFERRER_RULES) {
     if (rule.hosts.some((d) => hostMatches(host, d))) {
       return { utm_source: rule.source, utm_medium: 'organic' };
+    }
+  }
+
+  for (const rule of SOCIAL_REFERRER_RULES) {
+    if (rule.hosts.some((d) => hostMatches(host, d))) {
+      return { utm_source: rule.source, utm_medium: 'social' };
     }
   }
 
@@ -228,7 +264,9 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
   if (source) {
     record = { utm_source: source, ...readCampaignFields(params, FIELDS.slice(1)), ...readClickIds(params) };
   } else {
-    const inferred = classifyReferrer(referrer);
+    // Facebook adds fbclid to every link it opens, even when the app hides the referrer.
+    const inferred = classifyReferrer(referrer)
+      || (cleanClickId(params.get('fbclid')) ? { utm_source: 'facebook', utm_medium: 'social' } : null);
     const extras = { ...readCampaignFields(params, ['utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
     if (inferred) {
       record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium, ...extras };

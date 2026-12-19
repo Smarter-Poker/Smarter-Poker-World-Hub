@@ -36,16 +36,12 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import { buildArticleEditorialContext } from '../../src/lib/seo/articleEditorialContext.mjs';
 import { useRoomLabel, withPageVenueStats } from '../../src/lib/venueStatsContext.mjs';
 import { getVenueStatsProps } from '../../src/lib/server/venueStats.mjs';
+import { hasOriginalRecap, readableSourceUrl, storyShareUrl } from '../../src/lib/news/storyLinks.mjs';
+import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 
 const ArticleReaderModal = dynamic(() => import('../../src/components/social/ArticleReaderModal'), { ssr: false });
 const FALLBACK_HERO_IMAGE = '/api/news/email-image?fallback=1&m=hero';
 const FALLBACK_THUMB_IMAGE = '/api/news/email-image?fallback=1&m=thumb';
-
-/** The publisher's URL for a story that lives on another site, otherwise ''. */
-function externalSourceUrlOf(article) {
-    const url = typeof article?.source_url === 'string' ? article.source_url.trim() : '';
-    return /^https?:\/\//i.test(url) && !url.includes('smarter.poker') ? url : '';
-}
 
 function normalizeComparableText(text) {
     return String(text || '')
@@ -60,8 +56,8 @@ function buildDisplayParagraphs(article) {
     const seen = new Set();
     const out = [];
     const candidates = [
-        article.summary || '',
-        article.excerpt || '',
+        // Our own recap opens the story itself; a publisher blurb above it would repeat it.
+        ...(hasOriginalRecap(article) ? [] : [article.summary || '', article.excerpt || '']),
         ...String(article.content || '').split('\n'),
     ];
     for (const raw of candidates) {
@@ -159,7 +155,10 @@ function buildNewsArticleJsonLd(article) {
     if (article.published_at) articleNode.datePublished = article.published_at;
     if (article.updated_at) articleNode.dateModified = article.updated_at;
     if (article.category) articleNode.articleSection = String(article.category);
-    if (article.source_name) {
+    if (hasOriginalRecap(article)) {
+        articleNode.author = { '@type': 'Organization', name: 'Smarter.Poker' };
+        if (readableSourceUrl(article)) articleNode.isBasedOn = article.source_url;
+    } else if (article.source_name) {
         articleNode.author = { '@type': 'Organization', name: String(article.source_name) };
     }
     articleNode.publisher = { '@type': 'Organization', '@id': `${SITE_ORIGIN}/#organization`, name: 'Smarter.Poker', url: SITE_ORIGIN };
@@ -233,7 +232,10 @@ function formatDate(dateStr) {
     return d.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
-        day: 'numeric'
+        day: 'numeric',
+        // Fixed zone: the server runs in UTC, so a local date differed from the one the browser
+        // rendered and React threw the whole page away and drew it again.
+        timeZone: 'America/Chicago'
     });
 }
 
@@ -284,7 +286,7 @@ export async function getServerSideProps({ query = {}, res }) {
         if (data.category) {
             const { data: rel } = await db
                 .from('poker_news')
-                .select('id, title, image_url, slug')
+                .select('id, title, image_url, slug, source_url')
                 .eq('category', data.category)
                 .eq('is_published', true)
                 .neq('id', data.id)
@@ -337,7 +339,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         try {
             const { data } = await supabase
                 .from('poker_news')
-                .select('id, title, image_url, slug')
+                .select('id, title, image_url, slug, source_url')
                 .eq('category', category)
                 .eq('is_published', true)
                 .neq('id', excludeId)
@@ -419,13 +421,13 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
         }
     }, [router.isReady, id, slug, fetchArticle, initialArticle, initialRelated]);
 
-    // One view per story shown, however the story arrived. This used to sit
-    // inside fetchArticle(), which stopped running when the server began
-    // sending the story with the page, and every count stayed at 0.
-    const viewedRef = useRef(null);
+    // Count the view once the story is on screen, however it got there. This used to live in
+    // the client fetch, which a server-rendered visit (every shared link) never runs, so almost
+    // every story read "0 Views".
+    const countedViewRef = useRef(null);
     useEffect(() => {
-        if (!article?.id || viewedRef.current === article.id) return;
-        viewedRef.current = article.id;
+        if (!article?.id || countedViewRef.current === article.id) return;
+        countedViewRef.current = article.id;
         const accessToken = getAccessToken();
         fetch('/api/news/articles', {
             method: 'POST',
@@ -439,25 +441,61 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
     }, [article?.id]);
 
     // A news link opens straight to the full story (Dan, 2026-12-18): no "Read Full Story" tap.
+    // Our own recap is already the full story on this page; otherwise the publisher's opens.
     // If the publisher's page cannot be served (retired story, timeout), the reader closes again
     // so the visitor lands on our summary instead of an error. Back also returns to the summary.
-    const externalSourceUrl = externalSourceUrlOf(article);
+    const externalSourceUrl = readableSourceUrl(article);
+    const opensInReader = Boolean(externalSourceUrl) && !hasOriginalRecap(article);
     useEffect(() => {
-        if (!article?.id || !externalSourceUrl) return;
-        // The reader's own "Story Page" button: they came for this page.
+        if (!article?.id || !opensInReader) return;
+        // The reader's own "About" button: they came for this page.
         if (router.query.view === 'summary') return;
         const controller = new AbortController();
         setReaderOpen(true);
         fetch(`/api/proxy?url=${encodeURIComponent(externalSourceUrl)}`, { signal: controller.signal })
             .then((res) => {
                 const isPage = res.ok && /text\/html/i.test(res.headers.get('content-type') || '');
-                if (!isPage) setReaderOpen(false);
+                if (!isPage) {
+                    setReaderOpen(false);
+                    trackSeoFunnelEvent('news_reader_failed', {
+                        article_id: article.id,
+                        source_host: new URL(externalSourceUrl).hostname,
+                        status: res.status,
+                    });
+                }
                 // Only the verdict is needed; the reader frame loads the page itself.
                 controller.abort();
             })
             .catch(() => { /* aborted, or offline: the reader shows its own state */ });
         return () => controller.abort();
-    }, [article?.id, externalSourceUrl, router.query.view]);
+    }, [article?.id, externalSourceUrl, opensInReader, router.query.view]);
+
+    // Load the next story's page while this one is being read, so "Next Story" opens at once.
+    const nextStory = related[0] || null;
+    const nextSourceUrl = readableSourceUrl(nextStory);
+    useEffect(() => {
+        if (!readerOpen || !nextSourceUrl) return undefined;
+        const timer = setTimeout(() => {
+            // The answer is kept at the edge nearest this visitor, where the next open will look.
+            fetch(`/api/proxy?url=${encodeURIComponent(nextSourceUrl)}`, { priority: 'low', headers: { 'X-Reader-Prewarm': '1' } }).catch(() => {});
+        }, 3000);
+        return () => clearTimeout(timer);
+    }, [readerOpen, nextSourceUrl]);
+
+    const openNextStory = () => {
+        if (!nextStory) return;
+        // Closing the reader hands back its Back-gesture history entry. Navigate only after that
+        // lands, or the pop would undo the navigation.
+        let gone = false;
+        const go = () => {
+            if (gone) return;
+            gone = true;
+            setTimeout(() => { void router.push(`/hub/article?id=${nextStory.id}`); }, 0);
+        };
+        window.addEventListener('popstate', go, { once: true });
+        setTimeout(go, 600);
+        setReaderOpen(false);
+    };
 
     useEffect(() => {
         if (!article?.id) return;
@@ -604,7 +642,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
 
     const handleShare = async () => {
         if (!article) return;
-        const url = typeof window !== 'undefined' ? window.location.href : `https://smarter.poker/hub/article?id=${article.id}`;
+        // Never window.location: that would pass on the tags of whatever link this visitor used.
+        const url = storyShareUrl(article.id);
         if (typeof navigator !== 'undefined' && navigator.share) {
             try {
                 await navigator.share({
@@ -878,7 +917,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                     <h1>{article.title}</h1>
 
                     <div className="meta">
-                        <span><User size={14} /> {article.source_name || 'Smarter.Poker'}</span>
+                        <span><User size={14} /> {hasOriginalRecap(article) ? 'Smarter.Poker' : (article.source_name || 'Smarter.Poker')}</span>
                         {publishedDate && (
                             <span><Calendar size={14} /> {publishedDate}</span>
                         )}
@@ -893,7 +932,9 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                             ))
                         ) : (
                             <p>
-                                Open The Full Dispatch Below To Read Complete Coverage From {article.source_name || 'Our Poker News Desk'}.
+                                {externalSourceUrl
+                                    ? `Open The Full Dispatch Below To Read Complete Coverage From ${article.source_name || 'Our Poker News Desk'}.`
+                                    : `${article.source_name || 'The Publisher'} Does Not Make This Story Available To Readers In The United States.`}
                             </p>
                         )}
                     </div>
@@ -919,8 +960,8 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '8px',
-                                    background: '#4fc1b3',
-                                    color: '#05070a',
+                                    background: '#1877F2',
+                                    color: '#ffffff',
                                     border: 'none',
                                     borderRadius: '8px',
                                     padding: '12px 20px',
@@ -930,7 +971,7 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                                 }}
                             >
                                 <BookOpen size={16} />
-                                Read Full Story In Reader
+                                {opensInReader ? 'Read Full Story In Reader' : `Read The ${article.source_name || 'Original'} Report`}
                             </button>
                             <a
                                 href={externalSourceUrl}
@@ -1100,6 +1141,12 @@ function ArticlePage({ initialArticle = null, initialRelated = [], initialError 
                         url={externalSourceUrl}
                         title={article.title || 'Poker News Story'}
                         onClose={() => setReaderOpen(false)}
+                        onShare={handleShare}
+                        onSave={handleBookmark}
+                        isSaved={isBookmarked}
+                        onNext={nextStory ? openNextStory : undefined}
+                        nextTitle={nextStory?.title}
+                        signupHref={userId ? '' : `/auth/signup?redirect=${encodeURIComponent(`/hub/article?id=${article.id}`)}&src=news-reader`}
                     />
                 )}
 
