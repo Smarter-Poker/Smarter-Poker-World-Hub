@@ -87,6 +87,8 @@ test('Root Cause 3: Step 1 form uses noValidate, focuses first missing field, an
     assert.match(signup, /const \[step1Attempted, setStep1Attempted\] = useState\(false\)/);
     assert.match(signup, /firstMissingId/);
     assert.match(signup, /continuing \? 'Checking…' : 'Continue'/);
+    // Live check 2026-12-19 showed "Still Needed" twice: the alert and the hint. One message only.
+    assert.match(signup, /formStep === 1 && step1Attempted && accountMissing\.length > 0 && !error &&/);
 });
 
 test('Root Cause 4: requestSignupReferral retries once on Safari Load failed and OAuth reuses locked referral', async () => {
@@ -152,8 +154,7 @@ test('Root Cause 7 & Phase 2: completion screen has big username, Copy, one-tap 
     assert.match(signup, /data-testid="club-invite-sms-btn"/);
     assert.match(signup, /href=\{`sms:\?&body=\$\{encodeURIComponent/);
     assert.match(signup, /Send This Username To Your Host/);
-    assert.match(signup, /one\(router\.query\.fn\)/);
-    assert.match(signup, /one\(router\.query\.ln\)/);
+    assert.match(signup, /const prefill = initialPrefill \|\| \{/);
     assert.match(signup, /trackMetaOnce\(`vc:club-invite:\$\{clubReferral\.code\}`/);
     assert.match(signup, /capture\('invite_signup_viewed'/);
     assert.match(signup, /capture\('invite_signup_step2_reached'/);
@@ -164,5 +165,5 @@ test('getServerSideProps on /auth/signup dynamically imports signupReferralBindi
     const signup = read('pages/auth/signup.js');
     assert.match(signup, /export async function getServerSideProps\(\{ req, res, query \}\)/);
     assert.match(signup, /await import\('\.\.\/\.\.\/src\/lib\/signupReferralBinding'\)/);
-    assert.match(signup, /return \{ props: \{ initialClubReferral: null \} \};/);
+    assert.match(signup, /return \{ props: \{ initialClubReferral: null, initialPrefill \} \};/);
 });

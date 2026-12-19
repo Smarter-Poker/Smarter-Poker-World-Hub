@@ -109,7 +109,7 @@ export async function fetchLeadDetailsFromGraph(leadgenId, accessToken, fetchImp
   }
 }
 
-export function buildLeadRecoverySignupUrl({ leadgenId, email, campaign = 'facebook_lead_ad' }) {
+export function buildLeadRecoverySignupUrl({ leadgenId, email, firstName, campaign = 'facebook_lead_ad' }) {
   const params = new URLSearchParams();
   params.set('utm_source', 'facebook');
   params.set('utm_medium', 'lead_ad');
@@ -120,12 +120,15 @@ export function buildLeadRecoverySignupUrl({ leadgenId, email, campaign = 'faceb
   if (typeof email === 'string' && email.trim()) {
     params.set('email', email.trim());
   }
+  // Route A prefill (src/lib/signupPrefill.mjs): the lead's first name fills First Name.
+  const cleanFirst = typeof firstName === 'string' ? firstName.replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60) : '';
+  if (cleanFirst) params.set('fn', cleanFirst);
   return `https://smarter.poker/auth/signup?${params.toString()}`;
 }
 
 export function buildLeadRecoveryEmail({ firstName, email, leadgenId }) {
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
-  const signupUrl = buildLeadRecoverySignupUrl({ leadgenId, email });
+  const signupUrl = buildLeadRecoverySignupUrl({ leadgenId, email, firstName: greetingName });
   const subject = greetingName
     ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
     : 'Finish Setting Up Your Free Smarter.Poker Account';

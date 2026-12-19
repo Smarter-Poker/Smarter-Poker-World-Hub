@@ -1690,6 +1690,8 @@ import './world-hub-perf-and-crash-hardening.law.test.mjs';
 // 2026-12-19: Club invite signup branding, real invite code, Google-first OAuth, SSR hydration, SMS prefill, one-tap sms: ticket handoff, Meta ViewContent retargeting, and cold-lead hardening.
 import './invite-signup-branding.test.mjs';
 import './invite-signup-hardening.law.test.mjs';
+// 2026-12-19 (Route A): a personal signup link prefills the lead's name, email and phone.
+import './a-personal-signup-link-prefills-the-lead.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');

@@ -1,5 +1,6 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { savePendingPhoneVerification, readPendingPhoneVerification, clearPendingPhoneVerification } from '../../src/lib/pendingPhoneVerification.mjs';
+import { clearPrefillPhone, readPrefillPhone } from '../../src/lib/signupPrefill.mjs';
 import {
     COUNTRY_CODES,
     normalizePhone,
@@ -336,6 +337,16 @@ export default function VerifyPhonePage() {
             setChoice(recallWelcomeChoice(user.id) || 'phone');
             setStage('code');
             setCooldown(Math.max(0, Math.ceil((pending.sentAt + RESEND_COOLDOWN_S * 1000 - Date.now()) / 1000)));
+            return;
+        }
+        // Route A personal signup link carried the lead's phone (signupPrefill.mjs).
+        // Only an editable prefill: nothing is sent until the person taps Send.
+        const linked = typeof readPrefillPhone === 'function' ? readPrefillPhone() : '';
+        if (linked && typeof splitStoredPhone === 'function') {
+            const split = splitStoredPhone(linked);
+            setCountryCode(split.countryCode);
+            countryCodeRef.current = split.countryCode;
+            setPhone((current) => current || split.localPhone);
         }
     }, [user?.id]);
 
@@ -516,6 +527,7 @@ export default function VerifyPhonePage() {
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) throw new Error(data.error || 'Verification Failed');
             clearPendingPhoneVerification(phoneChallengeStorage(), user.id);
+            if (typeof clearPrefillPhone === 'function') clearPrefillPhone();
             try {
                 if (typeof clearPendingPromoSignupToken === 'function') clearPendingPromoSignupToken();
             } catch (_promoClearErr) { /* ignore */ }

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import * as club from '../src/lib/clubInvite.js';
 import * as arena from '../src/lib/growth/arenaReferral.mjs';
 import * as pending from '../src/lib/pendingSignupCodes.mjs';
+import * as prefill from '../src/lib/signupPrefill.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -123,6 +124,7 @@ test('share short link routes guests and members differently, keeps the first in
         '../../src/lib/authUtils':{getSessionToken:()=>hasSession?'session':null},
         '../../styles/ClubInvite.module.css':{default:{}},
         '../../src/components/landing/BridgeAuthShell':{BridgeInviteHandoff:()=>null},
+        '../../src/lib/signupPrefill.mjs':prefill,
     },{window:{location:{replace:path=>navigations.push(path)}}});
     const run=(agent,cookie='') => {
         const res=response();

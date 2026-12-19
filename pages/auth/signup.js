@@ -38,6 +38,7 @@ import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
 import { trackMetaOnce } from '../../src/lib/meta/pixel';
+import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -351,6 +352,14 @@ async function checkPokerAlias(alias, account, signal) {
 }
 
 export async function getServerSideProps({ req, res, query }) {
+  // Route A: a lead's details never render in a page address (Meta pixel, PostHog
+  // and the PageView beacon read it). Move them to the cookie, then reload clean.
+  if (hasPrefillParams(query || {})) {
+    writePrefillCookie(res, query);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return { redirect: { destination: `/auth/signup${searchWithoutPrefill(query)}`, permanent: false } };
+  }
+  const initialPrefill = takePrefillCookie(req, res);
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
     const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
@@ -362,15 +371,15 @@ export async function getServerSideProps({ req, res, query }) {
       const enriched = typeof binding.enrichClubReferralHost === 'function'
         ? await binding.enrichClubReferralHost(referral)
         : referral;
-      return { props: { initialClubReferral: enriched || referral } };
+      return { props: { initialClubReferral: enriched || referral, initialPrefill } };
     }
   } catch {
     /* Non-blocking: client useSignupReferral will still resolve normally. */
   }
-  return { props: { initialClubReferral: null } };
+  return { props: { initialClubReferral: null, initialPrefill } };
 }
 
-export default function SignUpPage({ initialClubReferral = null } = {}) {
+export default function SignUpPage({ initialClubReferral = null, initialPrefill = null } = {}) {
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
@@ -416,6 +425,7 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
   const [step1Attempted, setStep1Attempted] = useState(false);
   const [error, setError] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
+  const [prefillApplied, setPrefillApplied] = useState(false);
   const [clubCompletion, setClubCompletion] = useState(null);
   const [copiedAlias, setCopiedAlias] = useState(false);
   const [failedHostAvatar, setFailedHostAvatar] = useState(false);
@@ -1030,20 +1040,16 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
     if (!router.isReady) return;
 
     const one = (v) => (Array.isArray(v) ? v[0] : v);
-    const emailParam = one(router.query.email);
-    const fnParam = one(router.query.fn) || one(router.query.firstName);
-    const lnParam = one(router.query.ln) || one(router.query.lastName);
-    const cleanNameParam = (raw) => {
-      if (typeof raw !== 'string') return '';
-      const trimmed = raw.trim().replace(/[^A-Za-z' -]/g, '').slice(0, 60).trim();
-      return trimmed;
-    };
-    const safeFirst = cleanNameParam(fnParam);
-    const safeLast = cleanNameParam(lnParam);
-    const safeEmail = typeof emailParam === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailParam.trim())
-      ? emailParam.trim().toLowerCase()
-      : '';
+    // Route A personal links (src/lib/signupPrefill.mjs), read once from the
+    // server cookie; the details are never in this page's address.
+    const prefill = initialPrefill || { firstName: '', lastName: '', email: '', phone: '' };
+    const safeFirst = prefill.firstName;
+    const safeLast = prefill.lastName;
+    const safeEmail = prefill.email;
+    // Signup collects no phone; the verify-phone step prefills it from here.
+    if (prefill.phone) rememberPrefillPhone(prefill.phone);
     if (safeEmail || safeFirst || safeLast) {
+      setPrefillApplied(true);
       setFormData((prev) => ({
         ...prev,
         email: prev.email && prev.email.trim() ? prev.email : (safeEmail || prev.email),
@@ -1930,6 +1936,11 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
           )}
           {router.query?.unlock && <p className="bridge-feedback" data-testid="signup-unlock-context">{formatUnlockPromise(router.query.unlock)}</p>}
           {infoNotice && <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-info-notice">{infoNotice}</p>}
+          {prefillApplied && formStep === 1 && (
+            <p className="bridge-feedback club-invite-info-notice" role="status" data-testid="signup-prefill-notice">
+              We Filled In The Details You Already Gave Us. Check Them, Then Choose A Password.
+            </p>
+          )}
           {formStep === 1 && (() => {
             const facebookFirst = clubReferral ? Boolean(iabInfo.googleBlocked) : promoteFacebook;
             return (
@@ -1993,7 +2004,7 @@ export default function SignUpPage({ initialClubReferral = null } = {}) {
             <button type="submit" className="bridge-primary" disabled={loading || continuing || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
               {formStep === 1 ? (continuing ? 'Checking…' : 'Continue') : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
-            {formStep === 1 && step1Attempted && accountMissing.length > 0 && (
+            {formStep === 1 && step1Attempted && accountMissing.length > 0 && !error && (
               <small role="status" className="bridge-signup-hint">Still Needed: {accountMissing.join(', ')}</small>
             )}
             {formStep === 2 && profileMissing.length > 0 && (
