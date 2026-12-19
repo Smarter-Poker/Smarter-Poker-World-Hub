@@ -414,9 +414,20 @@ export function collectMigrationsToCheck({
   }
 
   try {
+    let diffRange = `${base}...HEAD`;
+    try {
+      const p2 = execFileSync('git', ['rev-parse', '--verify', '-q', 'HEAD^2'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (p2) diffRange = 'HEAD^1...HEAD^2';
+    } catch {
+      // Single-parent HEAD: compare base...HEAD normally.
+    }
     const out = execFileSync(
       'git',
-      ['diff', '--name-only', '--diff-filter=ACMR', `${base}...HEAD`, '--', 'supabase/migrations'],
+      ['diff', '--name-only', '--diff-filter=ACMR', diffRange, '--', 'supabase/migrations'],
       { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
     );
     for (const line of out.split('\n')) {
