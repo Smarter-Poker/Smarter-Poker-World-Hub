@@ -2017,6 +2017,18 @@
       "sha256": "fa569e33b01ac30bf65ab7a027a92e00b321b8ee2a24c8df8c95b168487f631e",
       "installedVersion": "20261218231229",
       "installedName": "promo_codes_never_an_active_vip_reward"
+    },
+    {
+      "path": "supabase/migrations/20261219002107_scheduled_job_watch.sql",
+      "sha256": "08dcc5ee515f6d987382084eb8311c80b07a2fd61acce5d87c0358759fad1aa8",
+      "installedVersion": "20261219002107",
+      "installedName": "scheduled_job_watch"
+    },
+    {
+      "path": "supabase/migrations/20261219002112_trivia_health_sees_horses_not_answering.sql",
+      "sha256": "ea02d79e1c16a09e35da34e9b32e43f72d2ea8d5c78fc6706ca88190d4ed8842",
+      "installedVersion": "20261219002112",
+      "installedName": "trivia_health_sees_horses_not_answering"
     }
   ]
 }

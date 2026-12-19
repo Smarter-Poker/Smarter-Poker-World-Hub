@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { cronFailureEvent, nextFailureEpisode, settleFailureEpisode } from '../src/lib/ops/cronFailureAlerts.mjs';
+import { jobWatchConditions, jobWatchEvents } from '../src/lib/ops/scheduledJobWatch.mjs';
 import { HEARTBEAT_JOBS, silencePage, silenceStep, watchHetznerSilence } from '../src/lib/ops/hetznerSilence.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -83,11 +84,13 @@ function database({ last, error = null }) {
 test('replaying the December 18 outage every 5 minutes pages three times and closes itself', async () => {
   const db = database({ last: T0 });
   const keys = new Set();
+  let drains = 0;
   for (let m = 0; m <= 328; m += 5) {
-    await watchHetznerSilence(db, { nowMs: T0 + m * MIN, record: async (e) => e.forEach((x) => keys.add(x.event_key)), findOpen: async () => [] });
+    await watchHetznerSilence(db, { nowMs: T0 + m * MIN, record: async (e) => e.forEach((x) => keys.add(x.event_key)), findOpen: async () => [], drain: async () => { drains += 1; } });
   }
   assert.equal(db.pages.size, 3);
   assert.equal(keys.size, 1, 'one alert for the episode');
+  assert.equal(drains, 64, 'push is drained from Vercel on every silent run');
   assert.match([...db.pages.values()][0].title, /silent since Dec 18, 4:50 AM Central/);
 
   const closed = [];
@@ -113,4 +116,21 @@ test('the watch runs on Vercel, not Hetzner, and its heartbeats are every-minute
   assert.equal(cron?.schedule, '*/5 * * * *');
   const dispatcher = read('scripts/openclaw-cron-dispatcher.py');
   for (const job of HEARTBEAT_JOBS) assert.ok(dispatcher.includes(job.split('/').pop()), `${job} is still dispatched`);
+});
+
+test('the Hetzner job watch opens one alert per subject, keeps it while it lasts and closes it after', () => {
+  const answer = { success: true, failing: [{ job: '/cron/a', failed: 7, runs: 10, last_error: 'HTTP 500' }],
+    near_limit: [{ fn: 'slow_fn', mean_ms: 6100, limit_ms: 8000, percent: 76 }] };
+  const conditions = jobWatchConditions(answer);
+  const first = jobWatchEvents(conditions, [], T0);
+  assert.deepEqual(first.map((e) => [e.alertname, e.status, e.payload.subject]),
+    [['HetznerJobFailing', 'firing', '/cron/a'], ['DatabaseCallNearItsTimeLimit', 'firing', 'slow_fn']]);
+  const open = first.map((e, i) => ({ id: i + 1, alertname: e.alertname, payload: e.payload }));
+  assert.deepEqual(jobWatchEvents(conditions, open, T0 + 5 * MIN), []);
+  const after = jobWatchEvents(jobWatchConditions({ success: true, failing: [], near_limit: answer.near_limit }), open, T0 + 10 * MIN);
+  assert.deepEqual(after.map((e) => [e.status, e.payload.resolves_event_ids]), [['resolved', [1]]]);
+});
+
+test('the pager runs the job watch', () => {
+  assert.match(read('pages/api/cron/critical-pager.js'), /jobs = await watchScheduledJobs\(sb\)/);
 });
