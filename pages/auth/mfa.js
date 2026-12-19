@@ -48,11 +48,13 @@ import {
     safePostAuthInvitePath,
 } from '../../src/lib/commanderMemberInvite';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
+import { OTP_RESEND_SECONDS } from '../../src/lib/phoneVerification.mjs';
 import { twoFactorEnrollmentUrl } from '../../src/lib/twoFactorEnrollment.mjs';
 import { CODE_LENGTH as AUTHENTICATOR_CODE_LENGTH, findVerifiedTotpFactor, verifyTotpCode } from '../../src/lib/secondFactor/totp';
 
-/* Seconds the "Resend code" button stays locked after a successful send. */
-const RESEND_COOLDOWN_SEC = 30;
+/* Seconds the "Resend code" button stays locked after a successful send: the
+   same interval the server holds, so the button never opens early. */
+const RESEND_COOLDOWN_SEC = OTP_RESEND_SECONDS;
 /* Longer lock when the server tells us we are rate limited. */
 const RATE_LIMITED_COOLDOWN_SEC = 60;
 /* Backup codes are 8 hex chars — crypto.randomBytes(4).toString('hex'). */
@@ -255,8 +257,8 @@ export default function MfaChallengePage() {
             if (typeof json.phoneHint === 'string' && json.phoneHint) setPhoneHint(json.phoneHint);
             if (json.challengeId) setChallengeId(json.challengeId);
             if (Number.isFinite(Number(json.codeLength))) setCodeLength(Number(json.codeLength));
-            setCooldown(RESEND_COOLDOWN_SEC);
-            setNotice(isResend ? 'New code sent.' : null);
+            setCooldown(json.alreadySent ? json.retryAfter : RESEND_COOLDOWN_SEC);
+            setNotice(json.alreadySent ? json.message : isResend ? 'New code sent.' : null);
             setTimeout(() => inputRef.current?.focus(), 50);
         } catch (err) {
             console.warn('[mfa] send error:', err);
