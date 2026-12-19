@@ -37,7 +37,7 @@ export function referralFromResolvedClub(raw) {
     return { code, kind: 'club', playerNumber: number, joinPath,
         alias: raw.inviter.alias || null, clubNumber: raw.club?.club_id == null ? null : String(raw.club.club_id),
         clubName: raw.club?.name || null, clubLogoUrl: raw.club?.logo_url || null,
-        ...(figureLines.length ? { figureLines } : {}) };
+        figureLines };
 }
 
 /** Accept only HTTPS or safe root-relative asset paths (reject javascript:, data:, //, http:). */
@@ -66,7 +66,7 @@ export async function enrichClubReferralHost(referral) {
             : {}),
     };
     const needsProfile = enriched.inviterName === undefined || enriched.inviterAvatarUrl === undefined;
-    const needsFigures = (!Array.isArray(enriched.figureLines) || enriched.figureLines.length === 0)
+    const needsFigures = enriched.figureLines === undefined
         && Boolean(normalizeInviteCode(enriched.code));
     if (!needsProfile && !needsFigures) return enriched;
 
@@ -97,9 +97,7 @@ export async function enrichClubReferralHost(referral) {
         try {
             const resolved = await resolveInviteServer(enriched.code, { countClick: false });
             const figureLines = typeof inviteFigureLines === 'function' ? inviteFigureLines(resolved?.club) : [];
-            if (figureLines.length > 0) {
-                enriched = { ...enriched, figureLines };
-            }
+            enriched = { ...enriched, figureLines };
         } catch {
             /* best-effort club figureLines backfill for legacy 30-day cookies */
         }
