@@ -14,8 +14,17 @@
  */
 import { createClient as sharedCreateClient } from '@smarter-poker/commander-shared/lib/supabaseServerClient';
 import { serviceRoleKeyOrNull, ServiceRoleKeyMissingError } from './server/serviceRoleKey.js';
+import { withSupabaseFetchTimeout } from './supabaseFetchTimeout.mjs';
 
 export * from '@smarter-poker/commander-shared/lib/supabaseServerClient';
+export {
+    DEFAULT_SUPABASE_FETCH_TIMEOUT_MS,
+    MIDDLEWARE_SUPABASE_FETCH_TIMEOUT_MS,
+    MAX_SUPABASE_FETCH_TIMEOUT_MS,
+    MIN_SUPABASE_FETCH_TIMEOUT_MS,
+    resolveSupabaseFetchTimeoutMs,
+    withSupabaseFetchTimeout,
+} from './supabaseFetchTimeout.mjs';
 
 /** A client whose every property refuses: the server key is missing. */
 function refusingClient(label) {
@@ -28,9 +37,22 @@ function refusingClient(label) {
     });
 }
 
+function withBoundedFetchOptions(options) {
+    const { timeoutMs, ...restOptions } = options || {};
+    const timedFetch = withSupabaseFetchTimeout(restOptions.global?.fetch, timeoutMs);
+    return {
+        ...restOptions,
+        global: {
+            ...(restOptions.global || {}),
+            fetch: timedFetch,
+        },
+    };
+}
+
 export function createClient(url, key, options) {
-    if (key) return sharedCreateClient(url, key, options);
+    const boundedOptions = withBoundedFetchOptions(options);
+    if (key) return sharedCreateClient(url, key, boundedOptions);
     const serverKey = serviceRoleKeyOrNull('supabaseServerClient');
     if (!serverKey) return refusingClient('supabaseServerClient');
-    return sharedCreateClient(url, serverKey, options);
+    return sharedCreateClient(url, serverKey, boundedOptions);
 }

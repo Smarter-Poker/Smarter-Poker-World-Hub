@@ -418,6 +418,27 @@ function recoveredUnderInvestigation(item) {
         && item.fixes.every((group) => group.total > 0 && group.recovered === group.total);
 }
 
+/**
+ * Partitions Needs Your Attention items into three strict signal-to-noise tiers:
+ *   1. `actionRequired`: active unresolved items (`not_picked_up`, `tracked`, or
+ *      `in_progress` whose cohort has not unanimously recovered).
+ *   2. `recovered`: transient alerts whose full cohort recovered (`recovered` or
+ *      `recoveredUnderInvestigation`), still visible for root-cause audit without
+ *      crying wolf as active emergencies in the 7 AM subject line.
+ *   3. `fixed`: verified fixed or reviewed items (`fixed`).
+ */
+export function partitionAttention(items) {
+    const actionRequired = [];
+    const recovered = [];
+    const fixed = [];
+    for (const it of Array.isArray(items) ? items : []) {
+        if (it?.status === 'fixed') fixed.push(it);
+        else if (it?.status === 'recovered' || recoveredUnderInvestigation(it)) recovered.push(it);
+        else actionRequired.push(it);
+    }
+    return { actionRequired, recovered, fixed };
+}
+
 function attentionStatusLabel(item) {
     if (recoveredUnderInvestigation(item)) return 'Recovered (Under Investigation)';
     return ATTENTION_STATUS_LABELS[item.status] || 'Not Yet Picked Up';
@@ -453,20 +474,22 @@ export function attentionHtml(digest) {
         return `<tr><td style="padding:14px 16px;border:1px solid ${C.line};border-radius:10px;background:${C.row};color:${C.green};font-size:14px;font-weight:600;">Nothing needs your attention.</td></tr>`;
     }
     const s = digest.attention_status || {};
-    const openItems = items.filter((it) => it.status !== 'fixed');
-    const fixedItems = items.filter((it) => it.status === 'fixed');
-    const allFixed = openItems.length === 0 && fixedItems.length > 0;
-    const borderColor = allFixed ? C.green : C.red;
-    const bgColor = allFixed ? '#0d1a12' : '#1a0d10';
-    const titleColor = allFixed ? C.green : C.red;
+    const { actionRequired, recovered, fixed: fixedItems } = partitionAttention(items);
+    const hasAction = actionRequired.length > 0;
+    const onlyRecoveredOrFixed = !hasAction && recovered.length > 0;
+    const allFixed = !hasAction && recovered.length === 0 && fixedItems.length > 0;
+    const borderColor = allFixed ? C.green : onlyRecoveredOrFixed ? C.amber : C.red;
+    const bgColor = allFixed ? '#0d1a12' : onlyRecoveredOrFixed ? '#1a150b' : '#1a0d10';
+    const titleColor = allFixed ? C.green : onlyRecoveredOrFixed ? C.amber : C.red;
     const investigatingRecovered = items.filter(recoveredUnderInvestigation).length;
     const investigationDetail = investigatingRecovered ? ` (including ${fmtInt(investigatingRecovered)} recovered)` : '';
     const head = `<div style="color:${titleColor};font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">Needs Your Attention (${items.length})</div>`
         + `<div style="color:${C.muted};font-size:12px;margin-bottom:10px;">Alert records show ${fmtInt(s.fixed)} resolved or reviewed, ${fmtInt(s.in_progress)} under investigation${investigationDetail}, ${fmtInt(s.recovered)} recovered without an open investigation, ${fmtInt(s.not_picked_up)} not yet picked up, and ${fmtInt(s.tracked)} recorded without confirmed assignment. Recording an alert does not confirm that a repair is underway.</div>`;
     const renderItem = (it) => {
-        const color = it.status === 'fixed' ? C.green : it.severity === 'critical' ? C.red : C.amber;
+        const isRec = it.status === 'recovered' || recoveredUnderInvestigation(it);
+        const color = it.status === 'fixed' ? C.green : isRec ? C.amber : it.severity === 'critical' ? C.red : C.amber;
         const status = attentionStatusLabel(it);
-        const sColor = it.status === 'fixed' ? C.green : it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
+        const sColor = it.status === 'fixed' ? C.green : isRec || it.status === 'in_progress' || it.status === 'tracked' ? C.amber : C.muted;
         return `<tr><td style="padding:8px 0;border-top:1px solid ${C.line};font-size:14px;color:${C.text};">`
             + `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color};margin-right:8px;"></span>${esc(shortTitle(it.title))}`
             + `<div style="margin:3px 0 0 16px;font-size:11px;color:${sColor};">${esc(status)}${it.resolution ? ` - ${esc(cleanClip(it.resolution, 200))}` : ''}</div>`
@@ -474,17 +497,16 @@ export function attentionHtml(digest) {
             + `</td></tr>`;
     };
     const subhead = (label, color) => `<tr><td style="padding:8px 0 4px;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${color};">${esc(label)}</td></tr>`;
+    const tiers = [
+        actionRequired.length ? [subhead(`Action Required (${actionRequired.length})`, C.red), actionRequired] : null,
+        recovered.length ? [subhead(`Recovered - Root-Cause Review Pending (${recovered.length})`, C.amber), recovered] : null,
+        fixedItems.length ? [subhead(`Resolved / Verified (${fixedItems.length})`, C.green), fixedItems] : null,
+    ].filter(Boolean);
     let list = '';
-    if (openItems.length && fixedItems.length) {
-        list = subhead(`Still Open (${openItems.length})`, C.amber)
-            + openItems.map(renderItem).join('')
-            + subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
-            + fixedItems.map(renderItem).join('');
-    } else if (allFixed) {
-        list = subhead(`Resolved / Verified (${fixedItems.length})`, C.green)
-            + fixedItems.map(renderItem).join('');
+    if (tiers.length === 1 && actionRequired.length === items.length) {
+        list = actionRequired.map(renderItem).join('');
     } else {
-        list = openItems.map(renderItem).join('');
+        list = tiers.map(([hdr, group]) => hdr + group.map(renderItem).join('')).join('');
     }
     return `<tr><td style="padding:16px;border:1px solid ${borderColor};border-radius:10px;background:${bgColor};">${head}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">${list}</table></td></tr>`;
 }
@@ -1159,10 +1181,15 @@ function tourSourceCard(digest) {
 
 export function buildSubject(digest) {
     const m = digest.metrics || {};
-    const n = (digest.attention || []).length;
+    const { actionRequired, recovered } = partitionAttention(digest.attention || []);
+    const prefix = actionRequired.length
+        ? `[${actionRequired.length} Need Attention] `
+        : recovered.length
+            ? `[${recovered.length} Recovered - Review Pending] `
+            : '';
     const rake = (Number(get(m, 'money.cash_rake')) || 0) + (Number(get(m, 'money.tournament_rake')) || 0);
     const label = digest.day_label ? digest.day_label.replace(/^\w+,\s*/, '') : digest.day;
-    return `${n ? `[${n} Need Attention] ` : ''}Smarter.Poker Daily Digest - ${fmtInt(get(m, 'growth.signups'))} Signups, ${fmtInt(rake)} Rake, ${fmtUsd(get(m, 'sales.revenue_usd'))} Sales (${label})`;
+    return `${prefix}Smarter.Poker Daily Digest - ${fmtInt(get(m, 'growth.signups'))} Signups, ${fmtInt(rake)} Rake, ${fmtUsd(get(m, 'sales.revenue_usd'))} Sales (${label})`;
 }
 
 export function buildHtml(digest, opts = {}) {
@@ -1647,24 +1674,25 @@ export function buildText(digest, opts = {}) {
     }
     const items = digest.attention || [];
     lines.push(items.length ? `NEEDS YOUR ATTENTION (${items.length})` : 'Nothing needs your attention.');
-    const openItems = items.filter((it) => it.status !== 'fixed');
-    const fixedItems = items.filter((it) => it.status === 'fixed');
+    const { actionRequired, recovered, fixed: fixedItems } = partitionAttention(items);
     const pushItemLines = (list) => {
         for (const it of list) {
             lines.push(`- ${shortTitle(it.title)} [${attentionStatusLabel(it)}]${it.resolution ? ` - ${cleanClip(it.resolution, 200)}` : ''}`);
             for (const line of alertFixLines(it)) lines.push(`    ${line}`);
         }
     };
-    if (openItems.length && fixedItems.length) {
-        lines.push(`Still Open (${openItems.length}):`);
-        pushItemLines(openItems);
-        lines.push(`Resolved / Verified (${fixedItems.length}):`);
-        pushItemLines(fixedItems);
-    } else if (!openItems.length && fixedItems.length) {
-        lines.push(`Resolved / Verified (${fixedItems.length}):`);
-        pushItemLines(fixedItems);
+    const textTiers = [
+        actionRequired.length ? [`Action Required (${actionRequired.length}):`, actionRequired] : null,
+        recovered.length ? [`Recovered - Root-Cause Review Pending (${recovered.length}):`, recovered] : null,
+        fixedItems.length ? [`Resolved / Verified (${fixedItems.length}):`, fixedItems] : null,
+    ].filter(Boolean);
+    if (textTiers.length === 1 && actionRequired.length === items.length) {
+        pushItemLines(actionRequired);
     } else {
-        pushItemLines(openItems);
+        for (const [hdr, group] of textTiers) {
+            lines.push(hdr);
+            pushItemLines(group);
+        }
     }
     const periods = updatePeriodTitles(digest);
     lines.push('', periods.day.toUpperCase());
@@ -1775,7 +1803,11 @@ export function allowedNumbers(digest, extra = []) {
     }
     extra.forEach(add);
     // counts the email states (attention items, status buckets) and the 7 of "7 day"
+    const tiers = partitionAttention(digest.attention || []);
     add((digest.attention || []).length);
+    add(tiers.actionRequired.length);
+    add(tiers.recovered.length);
+    add(tiers.fixed.length);
     add(7); add(24); add(30); add(35); add(50); add(5000); add(1);
     return set;
 }

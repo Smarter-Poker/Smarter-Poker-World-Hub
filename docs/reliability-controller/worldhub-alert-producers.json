@@ -49,6 +49,10 @@
     "worldhub.text-channel": {
       "kind": "twin-event",
       "via": "src/lib/ops/textChannel.mjs (called every 5 minutes by pages/api/cron/critical-pager.js on Vercel) posts a resolved event naming every open firing row once the Twilio account status returns active"
+    },
+    "worldhub.vendor-health": {
+      "kind": "twin-event",
+      "via": "src/lib/ops/vendorHealthWatch.mjs (called by pages/api/internal/provider-account-watch.js) posts a resolved event naming every open VendorAuthRejected or HetznerServerIpBlocked firing row once the vendor credential or Hetzner server public-IP block check returns healthy"
     }
   }
 }

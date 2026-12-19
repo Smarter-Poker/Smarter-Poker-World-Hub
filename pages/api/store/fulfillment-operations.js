@@ -5,10 +5,18 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { setPrivateCommerceResponse } from '../../../src/lib/store/privateCommerceResponse';
+import { reconcileSinglePrintfulOrder } from '../../../src/lib/store/printfulRetryQueue.mjs';
 import { requireOperatorWriteSecondFactor } from '../../../src/lib/horses/operatorRoute.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ACTIONS = new Set(['mark_processing', 'mark_shipped', 'mark_delivered', 'refund']);
+const ACTIONS = new Set([
+  'mark_processing',
+  'mark_shipped',
+  'mark_delivered',
+  'refund',
+  'retry_printful',
+  'reconcile_printful',
+]);
 const MAX_QUEUE_CURSOR_LENGTH = 512;
 const QUEUE_CURSOR_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 const QUEUE_CURSOR_TIMESTAMP_RE =
@@ -187,7 +195,35 @@ export default async function handler(req, res) {
 
     let result;
     let error;
-    if (action === 'refund') {
+    if (action === 'retry_printful' || action === 'reconcile_printful') {
+      const { data: orderRow, error: orderFetchError } = await supabase
+        .from('merchandise_orders')
+        .select('id, status, items, shipping_address, metadata, fulfillment_version')
+        .eq('id', orderId)
+        .maybeSingle();
+      if (orderFetchError) throw orderFetchError;
+      if (!orderRow) {
+        return res.status(404).json({ success: false, error: 'Order not found' });
+      }
+      if (Number(orderRow.fulfillment_version) !== expectedVersion) {
+        return res.status(409).json({
+          success: false,
+          error: 'version_conflict',
+          data: { currentVersion: orderRow.fulfillment_version },
+        });
+      }
+      const reconciled = await reconcileSinglePrintfulOrder(supabase, orderRow, {
+        submitIfAbsent: action === 'retry_printful',
+      });
+      if (!reconciled.ok) {
+        return res.status(502).json({
+          success: false,
+          error: reconciled.reason || 'Printful reconciliation failed',
+          data: reconciled,
+        });
+      }
+      return res.status(200).json({ success: true, data: reconciled });
+    } else if (action === 'refund') {
       const reference = `merch-refund:${orderId}:${createHash('sha256')
         .update(orderId)
         .digest('hex')

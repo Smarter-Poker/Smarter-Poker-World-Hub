@@ -19,8 +19,11 @@
  * and the coverage (which endpoints answered and which permissions are
  * missing), never a token or a secret.
  */
+import { createClient } from '../../../src/lib/supabaseServerClient';
 import { validateCronAuth } from '../../../src/utils/cron-auth.js';
 import { runProviderAccountWatch } from '../../../src/lib/security/providerAccountWatch.mjs';
+import { watchVendorHealth } from '../../../src/lib/ops/vendorHealthWatch.mjs';
+import { drainPrintfulRetryQueue } from '../../../src/lib/store/printfulRetryQueue.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -40,6 +43,25 @@ export default async function handler(req, res) {
   const trigger = req.query?.trigger === 'on-demand' ? 'on-demand' : 'scheduled';
   try {
     const { result, coverage, observed, events, coverageAlerts } = await runProviderAccountWatch({ trigger });
+    let vendorHealth = null;
+    try {
+      vendorHealth = await watchVendorHealth();
+    } catch (vhErr) {
+      vendorHealth = { error: String(vhErr?.message || vhErr).slice(0, 200) };
+    }
+    let printfulRetry = null;
+    if (vendorHealth?.checks?.printful?.healthy === true) {
+      try {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (url && key) {
+          const sb = createClient(url, key, { auth: { persistSession: false } });
+          printfulRetry = await drainPrintfulRetryQueue(sb, { limit: 5 });
+        }
+      } catch (pfErr) {
+        printfulRetry = { error: String(pfErr?.message || pfErr).slice(0, 200) };
+      }
+    }
     return res.status(200).json({
       ok: true,
       trigger,
@@ -52,6 +74,8 @@ export default async function handler(req, res) {
       gaps: coverage.gaps,
       endpoints: coverage.endpoints,
       coverage_alerts: coverageAlerts || { attempted: 0, recorded: 0 },
+      vendor_health: vendorHealth,
+      printful_retry: printfulRetry,
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: String(err?.message || err).slice(0, 300) });

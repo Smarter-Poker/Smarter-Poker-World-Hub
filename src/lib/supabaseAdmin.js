@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { withSupabaseFetchTimeout } from './supabaseFetchTimeout.mjs';
 
 // WARNING: This client bypasses RLS and uses the Service Role Key.
 // ONLY use this in Server-Side code (getStaticProps, getServerSideProps, API routes).
@@ -22,5 +23,9 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
 
 export const supabaseAdmin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://kuklfnapbkmacvwxktbh.supabase.co',
-    SERVICE_ROLE_KEY
+    SERVICE_ROLE_KEY,
+    {
+        auth: { persistSession: false },
+        global: { fetch: withSupabaseFetchTimeout() },
+    }
 );
