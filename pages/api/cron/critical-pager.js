@@ -29,6 +29,9 @@ import { esc } from '../../../src/lib/dailyDigest/render.mjs';
 import { watchHetznerSilence } from '../../../src/lib/ops/hetznerSilence.mjs';
 import { watchTextChannel, TEXT_CHANNEL_RULE } from '../../../src/lib/ops/textChannel.mjs';
 import { watchScheduledJobs } from '../../../src/lib/ops/scheduledJobWatch.mjs';
+import { runTriviaFailover } from '../../../src/lib/ops/triviaFailoverDriver.mjs';
+import { dispatchBackupPage } from '../../../src/lib/ops/backupPageChannel.mjs';
+import { notifyTriviaChallengeAccepted } from '../../../src/lib/trivia/challengeNotifications.mjs';
 
 export const config = { maxDuration: 60 };
 
@@ -101,16 +104,45 @@ async function handler(req, res) {
             texted = r.ok;
             if (!r.ok) errors.push(r.error);
         }
+        // Best-effort Twilio-independent backup channels (Admin Web Push + JSON Webhook).
+        // Isolated from `errors` and `fn_sp_critical_mark` so a missing env var or
+        // backup failure never consumes one of the 5 attempts or prevents Email delivery.
+        let backup = null;
+        if (p.need_email || p.need_sms) {
+            try {
+                backup = await dispatchBackupPage(sb, p);
+            } catch {
+                backup = { delivered: false };
+            }
+        }
         await sb.rpc('fn_sp_critical_mark', { p_id: p.id, p_emailed: emailed, p_sms: texted, p_error: errors.length ? errors.join(' | ') : null });
-        results.push({ id: p.id, rule: p.rule, emailed, texted, errors });
+        results.push({ id: p.id, rule: p.rule, emailed, texted, backup, errors });
     }
+    // Failover for the 1-minute Hetzner Trivia tournament & horse driver.
+    // Runs AFTER owner critical pages are sent and is bounded + fail-open so a
+    // Trivia RPC error is reported in `triviaFailover` without blocking alerts.
+    let triviaFailover;
+    try {
+        triviaFailover = await runTriviaFailover(sb, {
+            hetznerSilent: hetzner?.silent === true,
+            notifyAccepted: notifyTriviaChallengeAccepted,
+        });
+    } catch (err) {
+        triviaFailover = {
+            triggered: false,
+            staleSeconds: null,
+            ok: false,
+            error: String(err?.message || err).slice(0, 200),
+        };
+    }
+
     let jobs;
     try { jobs = await watchScheduledJobs(sb); } catch (err) { jobs = { error: err?.message || String(err) }; }
 
     // A page that did not go out is a failed run: on 2026-12-18 a drill found
     // the text account had been closed for twelve days and nothing had said so.
     const ok = !hetzner.error && !texts.error && !jobs.error && results.every((r) => r.errors.length === 0);
-    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs });
+    return res.status(ok ? 200 : 500).json({ ok, new: data?.new ?? 0, sent: results, hetzner, texts, jobs, triviaFailover });
 }
 
 export default withCronHealth('critical-pager', handler);

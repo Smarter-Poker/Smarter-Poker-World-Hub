@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const original = readFileSync(new URL('../pages/api/cron/critical-pager.js', import.meta.url), 'utf8');
-function load(pending, { auth = true, scanError = null, smsError = null, texts = { working: true } } = {}) {
+function load(pending, { auth = true, scanError = null, smsError = null, texts = { working: true }, backup = async () => ({ delivered: false, webPush: { configured: false, ok: false }, webhook: { configured: false, ok: false } }), failover = async () => ({ triggered: false, staleSeconds: 12, ok: true }) } = {}) {
   const calls = [];
   const sb = { async rpc(name, args) { calls.push([name, args]); return name === 'fn_sp_critical_scan' ? { data: { pending, new: pending.length }, error: scanError } : { data: {} }; } };
-  const context = { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'isolated' } }, createClient: () => sb, validateCronAuth: () => auth, withCronHealth: (_, handler) => handler, adminRecipients: async () => [{ email: 'test@example.invalid' }], TEXT_CHANNEL_RULE: 'texts_down', watchTextChannel: async () => texts, sendEmail: async (m) => { calls.push(['email', m]); return { ok: true }; }, sendSms: async () => { calls.push(['sms']); return smsError ? { ok: false, error: smsError } : { ok: true }; }, esc: String, watchHetznerSilence: async () => ({ silent: false }), watchScheduledJobs: async () => ({ conditions: 0, recorded: 0 }), Date, JSON };
+  const context = { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'isolated' } }, createClient: () => sb, validateCronAuth: () => auth, withCronHealth: (_, handler) => handler, adminRecipients: async () => [{ email: 'test@example.invalid' }], TEXT_CHANNEL_RULE: 'texts_down', watchTextChannel: async () => texts, sendEmail: async (m) => { calls.push(['email', m]); return { ok: true }; }, sendSms: async () => { calls.push(['sms']); return smsError ? { ok: false, error: smsError } : { ok: true }; }, dispatchBackupPage: async (_sb, page) => { calls.push(['backup', page.id]); return backup(page); }, runTriviaFailover: failover, notifyTriviaChallengeAccepted: async () => ({ ok: true }), esc: String, watchHetznerSilence: async () => ({ silent: false }), watchScheduledJobs: async () => ({ conditions: 0, recorded: 0 }), Date, JSON, String };
   const source = original.replace(/^import .*;\n/gm, '').replace('export const config', 'const config').replace('export default withCronHealth', 'globalThis.handler = withCronHealth');
   vm.runInNewContext(source, context);
   return { calls, async run() { const res = { status(n) { this.code = n; return this; }, json(value) { this.body = value; return this; } }; await context.handler({}, res); return res; } };
@@ -21,7 +21,7 @@ test('tournament failures retain chat destination with no SMS/email or fabricate
 test('unrelated critical delivery retains existing sender and receipt behavior', async () => {
   const h = load([{ id: 3, rule: 'payment_problem', title: 'isolated', need_email: true, need_sms: true }]);
   assert.equal((await h.run()).code, 200);
-  assert.deepEqual(h.calls.map(x => x[0]), ['fn_sp_critical_scan', 'email', 'sms', 'fn_sp_critical_mark']);
+  assert.deepEqual(h.calls.map(x => x[0]), ['fn_sp_critical_scan', 'email', 'sms', 'backup', 'fn_sp_critical_mark']);
 });
 test('a page whose text was refused is a failed run, and its receipt names the error', async () => {
   const h = load([{ id: 5, rule: 'payment_problem', title: 'isolated', need_email: true, need_sms: true }], { smsError: 'twilio 401' });
@@ -31,7 +31,7 @@ test('a page whose text was refused is a failed run, and its receipt names the e
 test('while texts are closed a page is emailed, never texted, and spends no attempt', async () => {
   const h = load([{ id: 6, rule: 'payment_problem', title: 'isolated', need_email: true, need_sms: true }], { texts: { working: false, reason: 'closed' }, smsError: 'twilio 401' });
   assert.equal((await h.run()).code, 200);
-  assert.deepEqual(h.calls.map(x => x[0]), ['fn_sp_critical_scan', 'email', 'fn_sp_critical_mark']);
+  assert.deepEqual(h.calls.map(x => x[0]), ['fn_sp_critical_scan', 'email', 'backup', 'fn_sp_critical_mark']);
   assert.match(h.calls[1][1].text, /Texts are not working, so this page came by email only/);
   assert.equal(h.calls.at(-1)[1].p_error, null);
 });
