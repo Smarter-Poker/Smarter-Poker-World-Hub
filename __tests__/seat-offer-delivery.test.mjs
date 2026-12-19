@@ -113,7 +113,7 @@ test('an expiry notice replaces the offer without a second buzz', () => {
 
 test('the offer carries an expiry the service worker can read back', () => {
     assert.match(DISPATCH, /payload\.data\.expiresAt = Date\.parse\(row\.created_at \|\| Date\.now\(\)\) \+ ttl \* 1000/);
-    assert.match(SW, /expiresAt: typeof data\.expiresAt === 'number' \? data\.expiresAt : null/);
+    assert.match(SW, /expiresAt:\s*typeof data\.expiresAt === 'number'\s*\?\s*data\.expiresAt\s*:\s*\(typeof details\.expiresAt === 'number' \? details\.expiresAt : null\)/);
 });
 
 test('the sweep runs at both moments the worker is provably alive, never on a timer', () => {
