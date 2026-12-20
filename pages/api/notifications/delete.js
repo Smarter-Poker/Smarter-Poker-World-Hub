@@ -1,3 +1,4 @@
+import { recordJoinInteraction } from '../../../src/lib/notifications/recordJoinInteraction.mjs';
 /**
  * DELETE /api/notifications/delete — Delete one or more notifications
  * Body: { ids: string[] } or { id: string }
@@ -46,6 +47,23 @@ export default async function handler(req, res) {
         // AUDIT-FIX: add UUID regex validation (mark-read.js standard). Non-UUID strings
         // silently returned { deleted: 0, success: true } masking the error to the client.
         const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (req.body?.action !== undefined) {
+            const { action, revision } = req.body;
+            if (req.method !== 'POST' || action !== 'restore' || ids !== undefined ||
+                typeof id !== 'string' || !uuidRe.test(id) || typeof revision !== 'string' ||
+                (revision && !uuidRe.test(revision))) {
+                return res.status(400).json({ success: false, error: 'Invalid Restore Request' });
+            }
+            const { data, error } = await callerSupabase(req)
+                .rpc('restore_dismissed_join', { p_id: id, p_revision: revision });
+            if (error) throw error;
+            if (data?.length !== 1) {
+                return res.status(409).json({ success: false, error: 'Dismissal Has Changed' });
+            }
+            invalidateFeedCache(userId);
+            invalidateUnreadCache(userId);
+            return res.status(200).json({ success: true, restored: 1 });
+        }
         const deleteIds = rawIds.filter(v => v && typeof v === 'string' && uuidRe.test(v));
 
         if (!deleteIds.length) {
@@ -76,6 +94,8 @@ export default async function handler(req, res) {
                 error: 'Notification could not be deleted',
             });
         }
+
+        await recordJoinInteraction(supabase, userId, deletedRows, 'dismissed');
 
         // Invalidate server-side feed cache so next fetch doesn't return deleted items
         invalidateFeedCache(userId);

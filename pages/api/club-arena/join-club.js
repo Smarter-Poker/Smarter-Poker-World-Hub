@@ -217,6 +217,10 @@ export default async function handler(req, res) {
               });
           }
 
+
+          await import('../../../src/lib/push/fastClubJoin.mjs')
+              .then(({ afterJoin }) => afterJoin(getSupabase(), user.id, club.id))
+              .catch(() => console.warn('[JoinPush] Dispatch deferred'));
           // Atomically increment agent's player count
           if (resolvedAgentUserId) {
               await getSupabase().rpc('fn_increment_agent_player_count', {

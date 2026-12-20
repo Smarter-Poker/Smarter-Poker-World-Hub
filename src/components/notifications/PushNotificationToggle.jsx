@@ -12,6 +12,7 @@
  *   showTypePrefs? render the per-category list (default true)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import JoinDeliverySettings from './JoinDeliverySettings';
 import Switch from '../ui/Switch';
 import {
     enablePush, disablePush, sendTestPush,
@@ -48,7 +49,7 @@ export default function PushNotificationToggle({
     const [prefs, setPrefs] = useState({});
     const [muteAll, setMuteAll] = useState(false);
     const [quietHours, setQuietHours] = useState({ start: null, end: null, tz: null });
-    const [devices, setDevices] = useState(null); // null = not loaded yet
+    const [deviceVersion, setDeviceVersion] = useState(0);
     const [dailyCap, setDailyCap] = useState(0);
     const [joinChannels, setJoinChannels] = useState(null);
     const [savingChannel, setSavingChannel] = useState('');
@@ -282,63 +283,11 @@ export default function PushNotificationToggle({
     };
 
     // ---- render ------------------------------------------------------------
-    // ---- enrolled devices --------------------------------------------------
-    // Read directly through RLS ("user reads own push subs"). No API route is
-    // needed and none should exist: the policy already scopes this to the
-    // caller, so a server round trip would only re-implement the same check.
-    const loadDevices = useCallback(async () => {
-        try {
-            const { data, error } = await supabase
-                .from('push_subscriptions')
-                .select('id, device_label, user_agent, is_active, last_used_at, last_receipt_at, created_at')
-                .order('created_at', { ascending: false });
-            if (error) throw error;
-            if (mounted.current) setDevices(data || []);
-        } catch {
-            if (mounted.current) setDevices([]); // an empty list is honest; a spinner forever is not
-        }
-    }, []);
-
-    useEffect(() => { if (showTypePrefs) loadDevices(); }, [showTypePrefs, loadDevices]);
-
-    const revokeDevice = async (id) => {
-        const previous = devices;
-        setDevices((d) => (d || []).filter((x) => x.id !== id));
-        try {
-            // Allowed by the "user deletes own push subs" policy.
-            const { error } = await supabase.from('push_subscriptions').delete().eq('id', id);
-            if (error) throw error;
-            toast('info', 'Device removed');
-            // If they revoked the device they are sitting on, the local
-            // PushSubscription is now orphaned -- drop it so the UI and the
-            // browser agree instead of showing "On" for a device the server
-            // has forgotten.
-            const stillHere = await hasLocalSubscription();
-            const revokedSelf = !(previous || []).some(
-                (x) => x.id !== id && x.is_active
-            );
-            if (stillHere && revokedSelf) {
-                await disablePush();
-                if (mounted.current) setSubscribed(false);
-            }
-        } catch {
-            if (mounted.current) { setDevices(previous); toast('error', 'Could not remove that device'); }
-        }
-    };
-
-    const relativeTime = (iso) => {
-        if (!iso) return 'never';
-        const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
-        if (!Number.isFinite(mins)) return 'never';
-        if (mins < 1) return 'just now';
-        if (mins < 60) return `${mins}m ago`;
-        const hrs = Math.round(mins / 60);
-        if (hrs < 24) return `${hrs}h ago`;
-        return `${Math.round(hrs / 24)}d ago`;
-    };
+    const loadDevices = useCallback(() => setDeviceVersion(v => v + 1), []);
 
     const saveQuietHours = async (next) => {
         const previous = quietHours;
+        next = { ...next, tz: next.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
         setQuietHours(next);
         try {
             const res = await authFetch('/api/notifications/push-types', {
@@ -443,7 +392,7 @@ export default function PushNotificationToggle({
             </section>
 
             {needsIosInstall && (
-                <div className="mt-4 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">
+                <div className="mt-4 rounded-lg bg-blue-500/10 p-3 text-sm text-blue-100">
                     On IPhone And IPad, Notifications Only Work Once Smarter Poker Is On Your
                     Home Screen. Tap Share, Then Add To Home Screen, Then Open It From There.
                 </div>
@@ -488,58 +437,9 @@ export default function PushNotificationToggle({
                         <Switch checked={muteAll} onChange={handleMuteAll} label="Mute all push notifications" />
                     </div>
 
-                    {/* Your devices. Makes "one account per device" and dead
-                        subscriptions legible to the person they affect, instead
-                        of only to an admin on /admin/push-health. */}
-                    <div className="mt-6 border-t border-white/10 pt-5">
-                        <h4 className="text-sm font-semibold">Your Devices</h4>
-                        <p className="mb-3 text-xs text-gray-400">
-                            Every Phone Or Computer Signed In To This Account. An Acknowledgment
-                            Means Its Notification Service Responded. It Does Not Confirm A Banner Or Sound.
-                        </p>
-
-                        {devices === null ? (
-                            <p className="text-sm text-gray-500">Loading Devices...</p>
-                        ) : devices.length === 0 ? (
-                            <p className="text-sm text-gray-500">
-                                No Devices Yet. Turn On The Switch Above To Add This One.
-                            </p>
-                        ) : (
-                            <div className="space-y-2">
-                                {devices.map((d) => {
-                                    // No acknowledgment has been recorded. Its absence does not
-                                    // prove that the notification failed to display.
-                                    const zombie = d.is_active && d.last_used_at && !d.last_receipt_at;
-                                    return (
-                                        <div key={d.id} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2">
-                                            <div className="min-w-0">
-                                                <p className="truncate text-sm">
-                                                    {d.device_label || 'Unknown device'}
-                                                    {!d.is_active && (
-                                                        <span className="ml-2 text-xs text-gray-500">(Inactive)</span>
-                                                    )}
-                                                    {zombie && (
-                                                        <span className="ml-2 text-xs text-gray-400">(No Acknowledgment Yet)</span>
-                                                    )}
-                                                </p>
-                                                <p className="truncate text-xs text-gray-500">
-                                                    Acknowledged {relativeTime(d.last_receipt_at)}
-                                                    {d.last_used_at ? ` - last sent ${relativeTime(d.last_used_at)}` : ''}
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => revokeDevice(d.id)}
-                                                className="shrink-0 rounded-md border border-white/10 px-2 py-1 text-xs text-gray-300 hover:bg-white/10"
-                                            >
-                                                Remove
-                                            </button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
+                    {joinChannels && <JoinDeliverySettings authFetch={authFetch} version={deviceVersion}
+                        masters={joinChannels} timeZone={quietHours.tz} onReset={loadPrefs}
+                        onRemoved={() => setSubscribed(false)} />}
 
                     {/* Quiet hours: a poker product pushes around the clock.
                         Without this, a seat alert at 4am is a reason to turn
@@ -562,6 +462,17 @@ export default function PushNotificationToggle({
                             />
                         </div>
 
+                        <label className="mt-3 block text-xs text-slate-300">
+                            Time zone for quiet hours and summaries
+                            <select className="mt-1 block w-full rounded-md border border-white/10 bg-[#0B1120] p-2 text-sm text-white"
+                                value={quietHours.tz || ''}
+                                onChange={e => saveQuietHours({ ...quietHours, tz: e.target.value })}>
+                                <option value="" disabled>Choose time zone (summaries default to UTC)</option>
+                                {[...new Set(['UTC', quietHours.tz, Intl.DateTimeFormat().resolvedOptions().timeZone,
+                                    ...(Intl.supportedValuesOf?.('timeZone') || [])].filter(Boolean))].map(zone =>
+                                    <option key={zone} value={zone}>{zone}</option>)}
+                            </select>
+                        </label>
                         {quietOn && (
                             <div className="mt-3 flex flex-wrap items-center gap-3">
                                 <label className="text-xs text-gray-400">
@@ -588,9 +499,6 @@ export default function PushNotificationToggle({
                                         ))}
                                     </select>
                                 </label>
-                                <span className="text-xs text-gray-500">
-                                    {quietHours.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
-                                </span>
                             </div>
                         )}
 

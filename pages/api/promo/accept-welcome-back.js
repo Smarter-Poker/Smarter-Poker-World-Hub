@@ -74,6 +74,10 @@ export default async function handler(req, res) {
         if (!outcome.success) {
             return res.status(403).json(outcome);
         }
+
+        await import('../../../src/lib/push/fastClubJoin.mjs')
+            .then(({ afterJoin }) => afterJoin(sb, user.id))
+            .catch(() => console.warn('[JoinPush] Dispatch deferred'));
         return res.status(200).json(outcome);
     } catch (error) {
         try { reportApiError(error, req); } catch (_e) { /* noop */ }

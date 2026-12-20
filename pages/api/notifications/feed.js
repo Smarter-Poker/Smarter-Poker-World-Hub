@@ -142,12 +142,20 @@ export default async function handler(req, res) {
             }
             ids = [...new Set(raw)];
         }
+        const { history = '', search = '' } = req.query;
+        if (!['', 'joins', 'dismissed'].includes(history) || typeof search !== 'string' ||
+            search.length > 80 || (!history && search) || /[\x00-\x1f*]/.test(search)) {
+            return res.status(400).json({ success: false, error: 'Invalid Join History Search' });
+        }
         const requestedLimit = Number.parseInt(req.query.limit || '50', 10);
         const limit = ids?.length || Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 50, 1), 100);
         let cursor;
         try { cursor = decodeCursor(req.query.cursor); } catch (error) {
             if (sendServiceKeyMissing(res, error)) return;
             return res.status(400).json({ success: false, error: error.message });
+        }
+        if (history && cursor && cursor.source !== 'social') {
+            return res.status(400).json({ success: false, error: 'Invalid Join History Cursor' });
         }
         // Always read authoritative state from Postgres (no per-lambda cache drift).
 
@@ -162,7 +170,14 @@ export default async function handler(req, res) {
         const personal = withTurnedOffFilters(callerSupabase(req)
             .from('personal_notifications')
             .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
-            .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys);
+            .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, [], history === 'dismissed');
+        if (history) {
+            // Match the durable receipt predicate of dismiss_personal_notifications.
+            // Search the original player/club text before pagination. Never splice
+            // untrusted text into a PostgREST .or() expression.
+            personal.or('type.eq.member_joined,and(type.eq.club_invite_joined,or(data->>join_delivery.eq.true,data->>membership_status.in.(active,approved)))');
+            if (search.trim()) personal.ilike('message', '%' + search.trim().replace(/[\\%_]/g, '\\$&') + '%');
+        }
         const [socialResult, followsResult] = await Promise.all([
             // in-list: bounded by 30 validated notification UUIDs
             afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
@@ -170,7 +185,7 @@ export default async function handler(req, res) {
                 .order('id', { ascending: false })
                 .limit(limit + 1),
 
-            ids ? { data: [] } : supabase
+            ids || history ? { data: [] } : supabase
                 .from('page_followers')
                 .select('page_type, page_id')
                 .eq('user_id', userId)

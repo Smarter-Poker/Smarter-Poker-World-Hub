@@ -225,11 +225,30 @@ export function UnreadProvider({ children }) {
         let sub = null;
         try {
             const { data } = supabase.auth.onAuthStateChange((event, session) => {
-                if (event === 'SIGNED_OUT') { setUserId(null); return; }
+                if (event === 'SIGNED_OUT') {
+                    identityRef.current = null;
+                    ++refreshSequence.current;
+                    setMessageCount(0);
+                    setNotificationCount(0);
+                    setMessengerUnread(null);
+                    setUserId(null);
+                    return;
+                }
                 if (session?.access_token && typeof supabase.realtime?.setAuth === 'function') {
-                    supabase.realtime.setAuth(session.access_token);
+                    Promise.resolve(supabase.realtime.setAuth(session.access_token))
+                        .catch(error => console.warn('[UnreadProvider] Channel Auth Unavailable:', error?.name));
                 }
                 const next = session?.user?.id || getAuthUser()?.id || null;
+                if (next !== identityRef.current) {
+                    identityRef.current = next;
+                    ++refreshSequence.current;
+                    setMessageCount(0);
+                    setNotificationCount(0);
+                    setMessengerUnread(null);
+                } else if (next && event === 'TOKEN_REFRESHED') {
+                    invalidateHeaderStats();
+                    for (const listener of feedListeners.current) listener('RECONNECT', null, next);
+                }
                 setUserId(prev => (prev === next ? prev : next));
             });
             sub = data?.subscription || null;
@@ -242,7 +261,7 @@ export function UnreadProvider({ children }) {
     // One authoritative snapshot serves both badges and the club tab counts.
     // Explicit read events invalidate in-flight pre-read responses as well.
     const refreshCounts = async (opts = {}) => {
-        if (!userId) return;
+        if (!userId || identityRef.current !== userId || globalThis.navigator?.onLine === false) return;
         const requestId = ++refreshSequence.current;
         if (opts?.invalidate) invalidateHeaderStats();
         try {
@@ -298,7 +317,7 @@ export function UnreadProvider({ children }) {
             const scheduleNotifRefresh = () => {
                 // A busy club can receive events continuously. Coalesce into
                 // bounded windows without postponing the badge indefinitely.
-                if (notifDebounceRef.current) return;
+                if (cancelled || identityRef.current !== userId || notifDebounceRef.current) return;
                 notifDebounceRef.current = setTimeout(() => {
                     notifDebounceRef.current = null;
                     refreshCounts({ force: true, invalidate: true });
@@ -325,6 +344,7 @@ export function UnreadProvider({ children }) {
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
                         }, (payload) => {
+                            if (cancelled || identityRef.current !== userId || (payload.new?.user_id && payload.new.user_id !== userId)) return;
                             scheduleNotifRefresh();
                             publish('INSERT', payload);
                             if (payload.new?.data?.join_delivery === true && payload.new.user_id === userId) {
@@ -477,6 +497,10 @@ export function UnreadProvider({ children }) {
                     checkPendingWaitlistOffer();
                 }
             };
+            const onReconnect = event => {
+                if (event.type === 'pageshow' && !event.persisted) return;
+                if (!isHidden()) scheduleNotifRefresh();
+            };
             const onWindowFocus = () => {
                 checkPendingWaitlistOffer();
             };
@@ -492,6 +516,8 @@ export function UnreadProvider({ children }) {
             }
             if (typeof window !== 'undefined') {
                 window.addEventListener('focus', onWindowFocus);
+                window.addEventListener('online', onReconnect);
+                window.addEventListener('pageshow', onReconnect);
                 window.addEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                 window.addEventListener('sp:notif-cleared', onNotifClearedEvent);
                 for (const type of UNREAD_INPUT_EVENTS) window.addEventListener(type, onInput, { passive: true });
@@ -507,6 +533,8 @@ export function UnreadProvider({ children }) {
                 }
                 if (typeof window !== 'undefined') {
                     window.removeEventListener('focus', onWindowFocus);
+                    window.removeEventListener('online', onReconnect);
+                    window.removeEventListener('pageshow', onReconnect);
                     window.removeEventListener(MESSENGER_ACTIVITY_EVENT, onActivity);
                     window.removeEventListener('sp:notif-cleared', onNotifClearedEvent);
                     for (const type of UNREAD_INPUT_EVENTS) window.removeEventListener(type, onInput);

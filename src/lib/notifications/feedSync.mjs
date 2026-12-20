@@ -11,9 +11,9 @@ export function requestFeedPage(userId, token, url, request = fetch) {
     const key = userId + ':' + url;
     const existing = pendingPages.get(key);
     if (existing?.token === token) return existing.pending;
-    const pending = request(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
+    const pending = request(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: globalThis.AbortSignal?.timeout?.(15000) })
         .then(response => {
-            if (!response.ok) throw new Error('Notification Feed Unavailable (' + response.status + ')');
+            if (!response.ok) throw Object.assign(new Error('Notification Feed Unavailable (' + response.status + ')'), { status: response.status });
             return response.json();
         })
         .finally(() => {
@@ -25,6 +25,12 @@ export function requestFeedPage(userId, token, url, request = fetch) {
 
 // Events received while a page was loading take precedence over its older snapshot.
 // A null change is a dismissal. A read may predate loading the affected row.
+// Stable sort keeps source/UUID tie ordering from the API and puts a restored
+// join back near its original time, even when inserted by a realtime update.
+export function orderFeedRows(rows) {
+    return rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
 export function mergeFeedPage(previous, page, append, changes) {
     const rows = new Map((append ? previous : []).map(row => [row.id, row]));
     for (const row of page) rows.set(row.id, row);
@@ -36,11 +42,12 @@ export function mergeFeedPage(previous, page, append, changes) {
             rows.delete(id);
         } else if (rows.has(id)) rows.set(id, { ...rows.get(id), ...change });
     }
-    return [...[...inserts.values()].reverse(), ...rows.values()];
+    return orderFeedRows([...[...inserts.values()].reverse(), ...rows.values()]);
 }
 
 export function rememberFeedChange(changes, id, patch, insert = false) {
-    if (!changes || changes.get(id) === null) return;
+    // Only an authenticated fresh insert (e.g. Undo) can supersede a tombstone.
+    if (!changes || (!insert && changes.get(id) === null)) return;
     const old = changes.get(id);
     if (!patch) changes.set(id, null);
     else if (insert || old?.insert) changes.set(id, { insert: { ...old?.insert, ...patch } });
@@ -52,7 +59,8 @@ export function rememberFeedChange(changes, id, patch, insert = false) {
 // per event. A newer version while fetching takes a single trailing read.
 export function createJoinRefresh({ request, apply, failed, batchMs = 80 }) {
     const waiting = new Set();
-    let active = false, timer, closed = false;
+    const cancelled = new Set();
+    let active = false, timer, closed = false, generation = 0;
     function schedule() {
         if (!closed && !active && !timer && waiting.size) timer = setTimeout(flush, batchMs);
     }
@@ -61,23 +69,36 @@ export function createJoinRefresh({ request, apply, failed, batchMs = 80 }) {
         if (closed || !waiting.size) return;
         const ids = Array.from(waiting).slice(0, 30);
         ids.forEach(id => waiting.delete(id));
+        const current = generation;
         active = true;
+        cancelled.clear();
         try {
             const result = await request(ids);
             if (!result?.success || !Array.isArray(result.notifications)) throw new Error('Join Details Unavailable');
-            if (!closed) {
+            if (!closed && generation === current) {
                 const rows = new Map(result.notifications.map(row => [row.id, row]));
-                for (const id of ids) if (!waiting.has(id)) apply(id, rows.get(id));
+                for (const id of ids) if (!waiting.has(id) && !cancelled.has(id)) apply(id, rows.get(id));
             }
         } catch (error) {
-            if (!closed) failed(error);
+            const failedIds = ids.filter(id => !waiting.has(id) && !cancelled.has(id));
+            if (!closed && generation === current && failedIds.length) failed(error, failedIds);
         } finally {
-            active = false;
-            schedule();
+            if (generation === current) { active = false; schedule(); }
         }
     }
     return {
         queue(id) { if (!closed) { waiting.add(id); schedule(); } },
+        cancel(id) { waiting.delete(id); if (active) cancelled.add(id); },
+        // A full catch-up supersedes any outstanding partial hydration. The
+        // prior network response must not restore revoked privileges or rows.
+        reset() {
+            generation++;
+            waiting.clear();
+            cancelled.clear();
+            clearTimeout(timer);
+            timer = null;
+            active = false;
+        },
         close() { closed = true; clearTimeout(timer); waiting.clear(); },
     };
 }

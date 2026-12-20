@@ -417,3 +417,12 @@ test('unavailable or incomplete request enrichment cannot silently break committ
         assert.equal((await historyFixture(options).run()).status, 503);
     }
 });
+
+test('a welcome committed by another sender returns a conflict without another dispatch', async () => {
+    const f = fixture({ rpcError: { code: '23505', message: 'Club Member Already Welcomed' } });
+    const result = await f.run();
+    assert.equal(result.status, 409);
+    assert.equal(result.payload.code, 'already_welcomed');
+    assert.equal(f.deliveries.length, 0);
+    assert.equal(f.presence.length, 0);
+});

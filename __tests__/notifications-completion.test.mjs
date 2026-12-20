@@ -15,12 +15,22 @@ const evaluate = (code, context, returned) => new Function(...Object.keys(contex
 const slice = (from, to) => component.slice(component.indexOf(from), component.indexOf(to, component.indexOf(from)));
 
 async function apiFixture(file = 'pages/api/notifications/feed.js') {
-    const state = { calls: [], social: [], poker: [], reads: [], failedTable: null };
-    const db = { from(table) {
+    const state = { calls: [], rpcs: [], receipts: [], social: [], poker: [], reads: [], failedTable: null };
+    const db = { async rpc(name, args) {
+        state.rpcs.push({ name, args });
+        if (name === 'record_club_join_interaction' && state.failReceipt) throw new Error('Unavailable');
+        return { data: state.receipts, error: null };
+    }, from(table) {
         const call = { table, filters: [], orders: [], ors: [], limit: null };
         state.calls.push(call);
         const q = {
-            select(_columns, options) { call.count = options?.count; return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => path.reduce((v, k) => v?.[k], row) === value); return q; },
+            update(value) { call.update = value; return q; },
+            ilike(key, value) {
+                call.pattern = value;
+                const search = value.slice(1, -1).replace(/\\([_%\\])/g, '$1').toLowerCase();
+                call.filters.push(row => row[key]?.toLowerCase().includes(search)); return q;
+            },
+            select(_columns, options) { call.count = options?.count; return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => { const cell = path.reduce((v, k) => v?.[k], row); return (key.includes('->>') ? String(cell) : cell) === value; }); return q; },
             not(key, _operator, value) { call.filters.push(row => row[key] !== value); return q; },
             in(key, values) { call.filters.push(row => values.includes(row[key])); return q; },
             lt(key, value) { call.filters.push(row => row[key] < value); return q; },
@@ -28,6 +38,11 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
             gt(key, value) { call.filters.push(row => row[key] > value); return q; },
             or(value) {
                 call.ors.push(value);
+                if (value.startsWith('type.eq.member_joined,and(')) {
+                    call.filters.push(row => row.type === 'member_joined' || (row.type === 'club_invite_joined' &&
+                        (row.data?.join_delivery || ['approved', 'active'].includes(row.data?.membership_status))));
+                }
+                if (value.startsWith('data->>join_dismissed.is.null')) call.filters.push(row => !row.data?.join_dismissed);
                 if (value.startsWith('created_at.lt.')) {
                     const match = value.match(/^created_at\.lt\.(.*),and\(created_at\.eq\.(.*),id\.lt\.([^)]*)\)$/);
                     assert.ok(match, 'cursor must use a validated timestamp/UUID filter');
@@ -40,7 +55,7 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
             maybeSingle() { call.single = true; return q; },
             then(resolve, reject) {
                 if (state.failedTable === table) return Promise.resolve({ data: null, error: { message: 'Fixture Read Refused' } }).then(resolve, reject);
-                let rows = [...({ personal_notifications: state.social, page_notifications: state.poker,
+                let rows = [...({ personal_notifications: state.social, notifications: state.social, page_notifications: state.poker,
                     notification_reads: state.reads, page_followers: [{ user_id: 'fixture', page_type: 'venue', page_id: 'venue' }], profiles: [{ id: 'fixture', username: 'fixture' }] }[table] || [])];
                 for (const predicate of call.filters) rows = rows.filter(predicate);
                 rows.sort((a, b) => {
@@ -62,7 +77,9 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
     const exports = { createClient: () => db, callerSupabase: () => db, getServerUserWithFallback: async () => ({ user: { id: 'fixture' } }), reportApiError() {}, enrichOperationalResolution: async (_db, rows) => rows,
     // The real join-notice enricher: with no join notice in the rows it reads nothing.
     enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices, resolveNotificationRoute: () => '/fixture',
-        applyRateLimit: () => true, LIMITS: { read: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
+        invalidateFeedCache() {}, invalidateUnreadCache() {},
+        ...(await import('../src/lib/notifications/recordJoinInteraction.mjs')),
+        applyRateLimit: () => true, LIMITS: { read: {}, write: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
         // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
         ...(await import('../src/lib/notifications/turnedOff.mjs')),
         // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
@@ -71,10 +88,10 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
         for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
     }, { context }));
     await module.evaluate();
-    return { state, async request(query = {}) {
+    return { state, async request(query = {}, method = 'GET', body = {}) {
         const out = { statusCode: 200, headers: {}, status(value) { this.statusCode = value; return this; },
             setHeader(key, value) { this.headers[key] = value; }, json(value) { this.body = value; return this; } };
-        await module.namespace.default({ method: 'GET', query }, out);
+        await module.namespace.default({ method, query, body }, out);
         return out;
     } };
 }
@@ -221,9 +238,13 @@ function resolutionFixture() {
         ], ca_drift_incidents: [{ id: incidentId, status: 'resolved', resolved_at: '2026-10-19T23:23:00Z' }],
     } };
     const contains = (object, part) => Object.entries(part).every(([key, value]) => value && typeof value === 'object' ? contains(object?.[key], value) : object?.[key] === value);
-    const db = { from(table) {
+    const db = { async rpc(name, args) {
+        state.rpcs.push({ name, args });
+        if (name === 'record_club_join_interaction' && state.failReceipt) throw new Error('Unavailable');
+        return { data: state.receipts, error: null };
+    }, from(table) {
         const call = { table, filters: [], limit: null }; state.calls.push(call);
-        const q = { select() { return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => path.reduce((v, k) => v?.[k], row) === value); return q; },
+        const q = { select() { return q; }, eq(key, value) { const path = key.split(/->>?/); call.filters.push(row => { const cell = path.reduce((v, k) => v?.[k], row); return (key.includes('->>') ? String(cell) : cell) === value; }); return q; },
             in(key, values) { call.filters.push(row => values.includes(row[key])); return q; },
             contains(key, value) { call.filters.push(row => contains(row[key], value)); return q; }, limit(value) { call.limit = value; return q; },
             then(resolve, reject) { return Promise.resolve(state.failed === table ? { error: new Error('Read Refused') } :
@@ -293,4 +314,71 @@ test('a detail refresh is scoped to requested, visible personal rows and never p
     for (const ids of ['', 'x', [uuid(1)], Array(31).fill(uuid(1)).join(',')]) {
         assert.equal((await f.request({ ids })).statusCode, 400);
     }
+});
+
+test('join history scopes by owner and dismissal before pagination, searches literal names and avoids page followers', async () => {
+    const f = await apiFixture();
+    const row = n => ({ id: uuid(n), user_id: 'fixture', type: 'member_joined', message: 'A_100% Joined North Club.', data: {}, created_at: stamp(n) });
+    f.state.social = [row(1), row(2), { ...row(3), user_id: 'another' }, { ...row(4), type: 'system' },
+        { ...row(5), data: { join_dismissed: true } }, { ...row(6), message: 'AA1000 Joined South Club.' }];
+    for (const query of [{ history: 'hidden' }, { search: 'ignored' }, { history: 'joins', search: ['x', 'y'] },
+        { history: 'joins', search: '*' }, { history: 'joins', search: 'a'.repeat(81) },
+        { history: 'joins', cursor: JSON.stringify({ source: 'poker', at: stamp(1), id: uuid(1) }) }]) {
+        assert.equal((await f.request(query)).statusCode, 400);
+    }
+    const query = { history: 'joins', search: 'a_100%', limit: '1' };
+    const first = await f.request(query);
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.body.notifications[0].id, uuid(2));
+    assert.ok(first.body.nextCursor);
+    assert.equal(f.state.calls.find(c => c.table === 'personal_notifications').pattern, '%a\\_100\\%%');
+    const last = await f.request({ ...query, cursor: first.body.nextCursor });
+    assert.equal(last.body.notifications[0].id, uuid(1));
+    assert.equal(last.body.nextCursor, null);
+    const dismissed = await f.request({ history: 'dismissed', search: 'North' });
+    assert.deepEqual(Array.from(dismissed.body.notifications, n => n.id), [uuid(5)]);
+    assert.ok(!f.state.calls.some(c => ['page_followers', 'page_notifications'].includes(c.table)));
+    const injected = 'x),or(user_id.eq.another';
+    await f.request({ history: 'joins', search: injected });
+    assert.ok(f.state.calls.every(c => c.ors.every(or => !or.includes(injected))));
+});
+
+test('explicit join opens and dismissals record only acknowledged rows and never turn into a retry on reporting failure', async () => {
+    const id = uuid(1);
+    const read = await apiFixture('pages/api/notifications/mark-read.js');
+    read.state.social = [{ id, user_id: 'fixture' }, { id: uuid(2), user_id: 'other' }];
+    for (const body of [{ opened: true }, { opened: true, ids: [id] }, { opened: 'yes', notificationId: id }]) {
+        assert.equal((await read.request({}, 'POST', body)).statusCode, 400);
+    }
+    assert.equal((await read.request({}, 'POST', { ids: [id] })).body.success, true);
+    assert.equal((await read.request({}, 'POST', { notificationId: uuid(2), opened: true })).statusCode, 404);
+    assert.equal(read.state.rpcs.length, 0);
+    assert.equal((await read.request({}, 'POST', { notificationId: id, opened: true, userId: 'spoof' })).body.success, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(read.state.rpcs)), [{ name: 'record_club_join_interaction',
+        args: { p_viewer: 'fixture', p_ids: [id], p_action: 'opened' } }]);
+    const write = await apiFixture('pages/api/notifications/delete.js');
+    const post = body => write.request({}, 'POST', body);
+    assert.equal((await post({ id })).statusCode, 404);
+    assert.deepEqual(write.state.rpcs.map(c => c.name), ['dismiss_personal_notifications']);
+    write.state.receipts = [{ id }];
+    write.state.failReceipt = true;
+    assert.equal((await post({ ids: [id, uuid(2)], userId: 'spoof' })).body.deleted, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(write.state.rpcs.at(-1))), { name: 'record_club_join_interaction',
+        args: { p_viewer: 'fixture', p_ids: [id], p_action: 'dismissed' } });
+});
+
+test('restore fails closed on stale or ambiguous requests without a delete or a second interaction', async () => {
+    const f = await apiFixture('pages/api/notifications/delete.js');
+    const request = { action: 'restore', id: uuid(1), revision: '' };
+    for (const body of [{ ...request, ids: [] }, { ...request, action: 'bad' }, { ...request, revision: 'not-an-id' }, { id: uuid(1), action: 'restore' }]) {
+        assert.equal((await f.request({}, 'POST', body)).statusCode, 400);
+    }
+    assert.equal((await f.request({}, 'DELETE', request)).statusCode, 400);
+    assert.equal(f.state.rpcs.length, 0);
+    assert.equal((await f.request({}, 'POST', request)).statusCode, 409);
+    f.state.receipts = [{ id: request.id }];
+    assert.equal((await f.request({}, 'POST', { ...request, revision: uuid(2) })).body.restored, 1);
+    assert.deepEqual(f.state.rpcs.map(c => [c.name, c.args.p_id, c.args.p_revision]), [
+        ['restore_dismissed_join', uuid(1), ''], ['restore_dismissed_join', uuid(1), uuid(2)],
+    ]);
 });

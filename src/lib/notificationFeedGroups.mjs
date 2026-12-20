@@ -35,3 +35,45 @@ export function groupNotificationsByDate(notifications, now = new Date()) {
   }
   return groups;
 }
+
+// This is the same receipt boundary as dismiss_personal_notifications.
+// Other kinds (including a request for approval) are not restorable joins.
+export function isClubAdmission(row) {
+  return row?.type === 'member_joined' || (row?.type === 'club_invite_joined' &&
+    (String(row.data?.join_delivery) === 'true' || ['approved', 'active'].includes(row.data?.membership_status)));
+}
+
+export function joinActions(row) {
+  const notice = row?.joinNotice;
+  const active = notice?.state === 'active' && !notice.requested && !row.data?.join_closed && !row.data?.join_dismissed;
+  const welcome = active && !!notice.canWelcome && !notice.welcomed;
+  const ticket = active && ['Pending', 'Review Needed'].includes(notice.ticket?.status);
+  return { welcome, ticket, attention: welcome || ticket };
+}
+
+export function matchesJoinFilter(row, filter) {
+  if (filter === 'all') return true;
+  if (!isClubAdmission(row)) return false;
+  if (filter === 'favorite') return row.data?.join_favorite === true;
+  if (filter === 'joins' || filter === 'dismissed') return true;
+  return joinActions(row)[filter] === true;
+}
+
+export function groupNotificationsByClub(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const club = row.joinNotice?.clubId || row.data?.club_id;
+    const key = club || 'other';
+    if (!groups.has(key)) groups.set(key, {
+      key,
+      label: row.joinNotice?.clubName || row.data?.club_name || (club ? 'Club Notifications' : 'Other Notifications'),
+      notifications: [],
+    });
+    groups.get(key).notifications.push(row);
+  }
+  return [...groups.values()];
+}
+
+export function shouldDismissSwipe(start, end, id) {
+  return !!end && start?.id === id && start.x - end.clientX >= 84 && Math.abs(start.y - end.clientY) <= 32;
+}

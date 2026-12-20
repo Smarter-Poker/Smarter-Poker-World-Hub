@@ -29,10 +29,14 @@ function ticketStatus(row) {
 }
 
 function ticketView(row) {
+    const sourceName = campaignPart(row.utm_source);
+    const campaign = campaignPart(row.utm_campaign);
     return {
         label: row.offer_type === 'chips25' ? 'Promo Chips' : 'Tournament Ticket',
         status: ticketStatus(row),
-        source: [...new Set([row.utm_source, row.utm_campaign].map(campaignPart).filter(Boolean))].join(' / ') || 'Invite Link',
+        sourceName: sourceName || 'Invite Link',
+        campaign,
+        source: [...new Set([sourceName, campaign].filter(Boolean))].join(' / ') || 'Invite Link',
         url: '/admin/signup-health?ticket=' + encodeURIComponent(row.id) + '#kings-club-tickets',
     };
 }

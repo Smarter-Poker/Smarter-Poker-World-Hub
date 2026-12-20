@@ -32,6 +32,7 @@ import { normalizeKingsClubAdOffer } from '../../../src/lib/acquisition/kingsClu
 import { attemptKingsClubAdOfferAutoPayout } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 const ALLOWED_ACTIONS = new Set([
+    'retry_join_notice',
     'mark_issued',
     'mark_duplicate',
     'mark_declined',
@@ -50,7 +51,7 @@ async function logTicketOperatorAudit(adm, { actorId, action, targetId = null, d
             admin_user_id: actorId || null,
             actor_role: actorId ? 'admin' : 'admin_secret',
             action: `host_ticket_${action}`,
-            target_type: 'club_invite_ticket_queue',
+            target_type: action === 'retry_join_notice' ? 'club_join_deliveries' : 'club_invite_ticket_queue',
             target_id: targetId || null,
             details,
         });
@@ -213,6 +214,18 @@ async function handler(req, res) {
         const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 240) : undefined;
         if (!ALLOWED_ACTIONS.has(action)) {
             return res.status(400).json({ error: 'Invalid ticket queue action payload.' });
+        }
+
+        if (action === 'retry_join_notice') {
+            if (!UUID_RE.test(id) || !Number.isSafeInteger(body.attempt) || body.attempt < 1) {
+                return res.status(400).json({ error: 'Invalid delivery receipt' });
+            }
+            const { data: outcome, error } = await adm.rpc('retry_failed_club_join', {
+                p_notice: id, p_attempt: body.attempt,
+            });
+            if (error || !outcome) return res.status(503).json({ error: 'Delivery state unknown' });
+            await logTicketOperatorAudit(adm, { actorId, action, targetId: id, details: { attempt: body.attempt, outcome } });
+            return res.status(outcome === 'queued' ? 200 : 409).json({ ok: outcome === 'queued', outcome });
         }
 
         if (action === 'reconcile_queue') {

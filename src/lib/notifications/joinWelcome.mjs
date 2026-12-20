@@ -11,5 +11,6 @@ export function welcomeDraftKey(suggestion, conversation, actorId) {
 export function canUseWelcome(row, actorId, recipientId, noticeId) {
     return Boolean(row && row.id === noticeId && row.user_id === actorId &&
         row.joinNotice?.playerId === recipientId && !row.joinNotice.requested &&
-        row.joinNotice.state === 'active' && row.joinNotice.welcomeLink && !row.joinNotice.welcomed);
+        row.joinNotice.state === 'active' && row.joinNotice.canWelcome === true &&
+        row.joinNotice.welcomeLink && !row.joinNotice.welcomed);
 }

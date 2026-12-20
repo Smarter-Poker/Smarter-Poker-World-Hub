@@ -4,15 +4,18 @@ import { isVisibleNotification } from '../notificationVisibility.mjs';
 // autoplay, storage and locking support. A hidden app leaves sound to push.
 export async function playJoinSound(row, currentUser, browser = window, now = Date.now()) {
     const userId = row?.user_id;
-    const age = now - Date.parse(row?.created_at);
+    const age = now - Date.parse(row?.data?.event_at || row?.created_at);
+    const volume = Number.isFinite(row?.data?.join_volume) ? Math.min(100, row.data.join_volume) : 35;
     if (!browser.location.pathname.startsWith('/hub') || !userId || !row.id || !Number.isFinite(age) || age > 60_000 || age < -60_000 ||
-        !row.data?.join_delivery || row.data.join_sound_off || row.read || row.is_read ||
+        volume <= 0 || browser.navigator.onLine === false || row.data?.join_delivery !== true ||
+        row.data.join_was_dismissed || row.data.join_closed || row.data.recovered || row.data.join_sound_off || row.read || row.is_read ||
         !isVisibleNotification(row, userId)) return false;
     const key = 'sp:join-sound:' + userId;
     const play = async () => {
         if (browser.document.visibilityState !== 'visible' || currentUser() !== userId) return false;
         // Without durable storage skip this optional cue rather than ring every tab.
         const store = browser.localStorage;
+        if (row.data.join_primary_device && row.data.join_primary_device !== store.getItem('smarter-poker-push-device-id')) return false;
         const record = JSON.parse(store.getItem(key) || '{}');
         const recent = (record.recent || []).filter(item => now - item.at <= 120_000);
         if (recent.some(item => item.id === row.id)) return false;
@@ -21,7 +24,7 @@ export async function playJoinSound(row, currentUser, browser = window, now = Da
         store.setItem(key, JSON.stringify({ last: quiet ? record.last : now, recent: recent.slice(-128) }));
         if (quiet) return false;
         const audio = new browser.Audio('/audio/club-join.wav');
-        audio.volume = 0.35;
+        audio.volume = volume / 100;
         await audio.play();
         return true;
     };

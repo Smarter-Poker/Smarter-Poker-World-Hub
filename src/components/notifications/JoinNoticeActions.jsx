@@ -18,7 +18,7 @@ const pill = (primary) => ({
     background: primary ? '#145DC2' : '#E4E6EB', color: primary ? 'white' : '#050505',
     fontWeight: 600, fontSize: 14, cursor: 'pointer',
 });
-const TONE = { pending: '#B7791F', success: '#2F855A', muted: '#65676B' };
+const TONE = { pending: '#1965CD', success: '#2F855A', muted: '#65676B' };
 
 export default function JoinNoticeActions({ notice, playerName, onState, textColor }) {
     const busyRef = useRef(false);
@@ -27,6 +27,8 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
     const reviewable = notice.requested && notice.state === 'pending' && notice.canReview;
     const member = notice.state === 'active';
     const ticket = member && notice.ticket;
+    const milestones = member && notice.onboarding;
+    const step = value => value === true ? 'Complete' : value === false ? 'Pending' : 'Unknown';
     const name = playerName || 'This Player';
     const club = notice.clubName || 'This Club';
     const stop = (e) => e.stopPropagation();
@@ -64,11 +66,26 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
             {status && (
                 <div role="status" style={{ fontSize: 12, fontWeight: 700, color: TONE[status.tone] || TONE.muted }}>{status.text}</div>
             )}
-            {member && (ticket || notice.welcomed || notice.bonusStatus || notice.benefitsUnavailable) && (
+            {member && notice.playerNumber && <div style={{fontSize:13}}>Player ID · {notice.playerNumber}</div>}
+            {member && notice.detailsUnavailable && <div role="status">Join Details Unavailable</div>}
+            {member && (ticket || notice.welcomed || notice.bonusStatus || notice.benefitsUnavailable || milestones) && (
                 <div role="status" style={{ fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
                     {ticket && <div>{ticket.label} · <strong>{ticket.status}</strong></div>}
                     {notice.bonusStatus && <div>Invite Bonus · <strong>{notice.bonusStatus}</strong></div>}
-                    {ticket?.source && <div>Source · {ticket.source}</div>}
+                    {notice.referrerName && <div>Referred By · {notice.referrerName}</div>}
+                    {ticket?.source && <div>Source · {ticket.sourceName || ticket.source}</div>}
+                    {ticket?.campaign && <div>Campaign · {ticket.campaign}</div>}
+                    {milestones && <div>Assigned Agent · {notice.agentName || 'Unassigned'}</div>}
+                    {milestones && (
+                        <details>
+                            <summary style={{cursor:'pointer',fontWeight:600}}>
+                                {notice.needsOnboarding ? 'Onboarding Help Needed' : 'Player Milestones'}
+                            </summary>
+                            <div>First Login · {step(milestones.firstLogin)}</div>
+                            <div>First Game · {step(milestones.firstGame)}</div>
+                            <div>First Tournament · {step(milestones.firstTournament)}</div>
+                        </details>
+                    )}
                     {notice.benefitsUnavailable && <div>Some Reward Details Are Unavailable</div>}
                     {notice.welcomed && <strong>Already Welcomed</strong>}
                 </div>
@@ -90,7 +107,13 @@ export default function JoinNoticeActions({ notice, playerName, onState, textCol
                         View Player
                     </a>
                 )}
-                {member && notice.welcomeLink && !notice.welcomed && (
+                {member && (
+                    <a style={{ ...pill(false), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                        href={`/hub/club-arena/clubs/${notice.clubId}`} onClick={stop}>
+                        View Club
+                    </a>
+                )}
+                {member && notice.canWelcome && notice.welcomeLink && !notice.welcomed && (
                     <a style={{ ...pill(!reviewable), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         href={notice.welcomeLink} onClick={stop}>
                         Send Welcome Message

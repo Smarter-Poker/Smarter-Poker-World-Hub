@@ -1013,8 +1013,9 @@ function MessengerPage() {
     };
     useEffect(() => {
         if (!user?.id) return;
-        const { conversation = router.query.c, recipientId } = router.query;
-        const key = `${user.id}:${recipientId || ''}`;
+        const { conversation = router.query.c, recipientId, welcomeNotice } = router.query;
+        if (welcomeNotice !== undefined && !isMessageId(welcomeNotice)) return;
+        const key = `${user.id}:${recipientId || ''}:${welcomeNotice || ''}`;
         if (conversation || !isMessageId(recipientId) || lastHandledConvLink.current === key) return;
         lastHandledConvLink.current = key;
         const generation = authGenerationRef.current;
@@ -1023,9 +1024,14 @@ function MessengerPage() {
             const { data, error } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', recipientId).maybeSingle();
             if (!current()) return;
             if (error || !data) throw new Error('Profile Unavailable');
-            await handleStartConversation(data);
-        })().catch(() => {
+            await handleStartConversation(data, '', welcomeNotice);
+        })().catch(error => {
             if (!current()) return;
+            if (welcomeNotice && [403,409].includes(error?.status)) {
+                setConsumedWelcome(welcomeNotice);
+                setToast({ type: 'error', message: error.status === 409 ? 'Already Welcomed' : 'This Welcome Is No Longer Available' });
+                return;
+            }
             lastHandledConvLink.current = null;
             setToast({ type: 'error', message: 'Could Not Open This Player’s Conversation. Please Try Again.' });
         });
@@ -2766,7 +2772,7 @@ function MessengerPage() {
         }, 300);
     }, [user]);
 
-    const handleStartConversation = async (otherUser, prefillText = '') => {
+    const handleStartConversation = async (otherUser, prefillText = '', welcomeNotice) => {
         if (!user) return;
         const generation = authGenerationRef.current;
         setSearchQuery('');
@@ -2783,15 +2789,17 @@ function MessengerPage() {
                 },
                 body: JSON.stringify({
                     otherUserId: otherUser.id,
-                    // Club mode: scope the new conversation to the club identity so it
-                    // lands in the club inbox (personal inbox for the recipient).
-                    contextEntityId: selectedClub?.pageId || null,
-                    contextEntityType: selectedClub?.pageId ? 'club' : null,
+                    // A welcome belongs to the signed-in operator's own receipt,
+                    // never to a previously selected club page.
+                    ...(welcomeNotice ? { welcomeNotice } : {
+                        contextEntityId: selectedClub?.pageId || null,
+                        contextEntityType: selectedClub?.pageId ? 'club' : null,
+                    }),
                 }),
             });
             if (!resp.ok) {
                 const errData = await resp.json().catch(() => ({}));
-                throw new Error(errData.error || `HTTP ${resp.status}`);
+                throw Object.assign(new Error(errData.error || `HTTP ${resp.status}`), { status: resp.status });
             }
             const { conversationId: convId, isRequest } = await resp.json();
 
@@ -2832,6 +2840,7 @@ function MessengerPage() {
                 });
             }
         } catch (e) {
+            if (welcomeNotice) throw e;
             console.warn('Start conversation error:', e);
             setToast({ type: 'error', message: 'Could not create conversation. Please try again later.' });
             throw e; // re-throw so the caller (openCompose) can catch and handle it

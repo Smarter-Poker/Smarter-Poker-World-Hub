@@ -93,6 +93,26 @@ export async function enqueuePush(supabase, args = {}) {
     const url = args.url || '/hub';
     const event = args.event || null;
 
+    // A self-test is one explicit request for this device. The account
+    // outbox has no endpoint binding and a retry there would reach all devices.
+    if (event === 'self_test') {
+        if (!args.testEndpoint) return { ...out, skipped: true, reason: 'no_subscription' };
+        try {
+            const ctx = await loadGateContext(supabase, [userId], { strict: true });
+            const decision = gateDecision(ctx.get(userId), event);
+            if (!decision.allowed) return { ...out, skipped: true, reason: decision.reason };
+            const result = await deliverPushNow(supabase, userId, {
+                title, body, url, tag: args.tag, data: { event },
+            }, { testEndpoint: args.testEndpoint, ttl: 60 });
+            const sent = result.accepted === 1;
+            const missing = result.errors?.some(e => e.error === 'no_subscription');
+            return { ...out, sent, accepted: result.accepted,
+                reason: sent ? null : missing ? 'no_subscription' : 'test_unconfirmed' };
+        } catch {
+            return { ...out, reason: 'test_unconfirmed' };
+        }
+    }
+
     // -- 1. GATE -------------------------------------------------------------
     if (args.force !== true) {
         const gate = await checkGate(supabase, userId, event);
