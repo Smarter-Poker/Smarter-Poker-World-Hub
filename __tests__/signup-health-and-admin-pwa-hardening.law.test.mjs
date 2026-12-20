@@ -569,4 +569,11 @@ test('Wave 2 hardening: sp_real_humans parity, emailStatus truth, 7d dailySeries
   assert.match(uiSrc, /SignupTrendCard/);
   assert.match(uiSrc, /filtered-synthetic-pill/);
   assert.match(uiSrc, /Pending Link/);
+
+  const viewMig = read('supabase/migrations/20261220103158_align_signup_health_view_sp_real_humans.sql');
+  assert.match(viewMig, /CREATE OR REPLACE VIEW public\.signup_health_view/);
+  assert.match(viewMig, /security_invoker = false/);
+  assert.match(viewMig, /FROM smarter_private\.sp_real_humans/);
+  assert.match(viewMig, /REVOKE ALL ON public\.signup_health_view FROM PUBLIC, anon, authenticated, service_role;/);
+  assert.match(viewMig, /GRANT SELECT ON public\.signup_health_view TO service_role;/);
 });
