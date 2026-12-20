@@ -211,25 +211,46 @@ export default async function handler(req, res) {
                     try {
                         const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
                         const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+                        const { claimMetaConversionReceipt, markMetaConversionReceiptSent } = await import('../../../src/lib/meta/capiReceipts.mjs');
                         const metaCtx = readMetaReq(req);
-                        await sendMetaActivationEvent({
-                            eventName: 'KingsClubJoined',
-                            eventId: `kc_join_${caller.id}_25450`,
+                        const kcEventId = `kc_join_${caller.id}_25450`;
+                        const kcLeadId = metaCtx?.attr?.leadId || '';
+                        const kcClaim = await claimMetaConversionReceipt(db, {
                             userId: caller.id,
-                            email: account.email || '',
-                            firstName: account.user_metadata?.first_name || parts[0] || '',
-                            lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
-                            city: profile?.city || '',
-                            state: profile?.state || '',
-                            country: profile?.country || '',
-                            clientIp: extractClientIp(req),
-                            userAgent: String(req.headers?.['user-agent'] || ''),
-                            fbp: metaCtx?.fbp || '',
-                            fbc: metaCtx?.fbc || '',
-                            fbclid: metaCtx?.attr?.fbclid || '',
-                            eventSourceUrl: 'https://smarter.poker/auth/signup',
-                            customData: { club_number: '25450', invite_code: referral.code, auth_method: membership.provider || 'oauth' },
+                            eventName: 'KingsClubJoined',
+                            dedupeKey: kcEventId,
+                            eventId: kcEventId,
+                            leadId: kcLeadId || undefined,
                         });
+                        if (kcClaim.claimed) {
+                            const kcRes = await sendMetaActivationEvent({
+                                eventName: 'KingsClubJoined',
+                                eventId: kcEventId,
+                                userId: caller.id,
+                                email: account.email || '',
+                                phone: account.phone || profile?.phone || undefined,
+                                firstName: account.user_metadata?.first_name || parts[0] || '',
+                                lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
+                                city: profile?.city || '',
+                                state: profile?.state || '',
+                                country: profile?.country || '',
+                                leadId: kcLeadId || undefined,
+                                clientIp: extractClientIp(req),
+                                userAgent: String(req.headers?.['user-agent'] || ''),
+                                fbp: metaCtx?.fbp || '',
+                                fbc: metaCtx?.fbc || '',
+                                fbclid: metaCtx?.attr?.fbclid || '',
+                                eventSourceUrl: 'https://smarter.poker/auth/signup',
+                                customData: { club_number: '25450', invite_code: referral.code, auth_method: membership.provider || 'oauth' },
+                            });
+                            if (kcRes?.sent === true) {
+                                await markMetaConversionReceiptSent(db, {
+                                    userId: caller.id,
+                                    eventName: 'KingsClubJoined',
+                                    dedupeKey: kcEventId,
+                                });
+                            }
+                        }
                     } catch { /* non-blocking CAPI signal */ }
                 }
             } catch {

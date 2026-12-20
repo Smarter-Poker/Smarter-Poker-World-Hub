@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import OperatorGlyph from '../../src/components/admin/OperatorGlyph';
 import { authedFetch, getFreshAccessToken } from '../../src/lib/authUtils';
+import { resolveFreshAccessToken } from '../../src/lib/admin/adminClientFetch';
 import {
     MAGAZINE_POSTAL_ADDRESS,
     currentIssuePeriod,
@@ -346,10 +347,19 @@ export default function NewsletterOperations() {
             const timer = setTimeout(() => controller.abort(), 15000);
             let body;
             try {
-                const response = await fetch(`/api/news/operations?${params}${periodSuffix}`, {
-                    headers: { Authorization: `Bearer ${effectiveToken}` },
+                const runOps = (bearer) => fetch(`/api/news/operations?${params}${periodSuffix}`, {
+                    credentials: 'include',
+                    headers: { Authorization: `Bearer ${bearer}` },
                     signal: controller.signal,
                 });
+                let response = await runOps(effectiveToken);
+                if (response.status === 401) {
+                    const refreshed = await resolveFreshAccessToken(true);
+                    if (refreshed && refreshed !== effectiveToken) {
+                        setToken(refreshed);
+                        response = await runOps(refreshed);
+                    }
+                }
                 // DEFECT 3: the body read stays INSIDE the armed abort window.
                 body = await response.json();
                 if (!response.ok || !body.success) throw new Error(body.error || 'Unable to load newsletter operations');
@@ -381,6 +391,7 @@ export default function NewsletterOperations() {
         if (!sessionToken) return;
         try {
             const response = await fetch('/api/news/promo-campaign', {
+                credentials: 'include',
                 headers: { Authorization: `Bearer ${sessionToken}` },
             });
             const body = await response.json();

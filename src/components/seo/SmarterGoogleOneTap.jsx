@@ -11,6 +11,8 @@
 
 import { useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
+
+const IN_APP_GOOGLE_BLOCKED_RE = /\b(?:FBAN|FBAV|FB_IAB|FBIOS|Instagram|BytedanceWebview|Musical_ly|TikTok|Snapchat|Line\/|Twitter|LinkedInApp)\b|;\s*wv\)/i;
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { getSeoOfferExperiment, getAiWelcomeContext } from '../../lib/seo/seoExperiment';
 import {
@@ -92,6 +94,12 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
     const clientId = String(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
     if (!clientId) return undefined;
     if (signedIn || hasStoredGuestSession() || isOneTapDismissedSession()) return undefined;
+    // Skip loading Google GSI inside Meta / TikTok / X in-app WebViews where Google Sign-In is blocked.
+    try {
+      if (IN_APP_GOOGLE_BLOCKED_RE.test(String(window.navigator?.userAgent || ''))) return undefined;
+    } catch (_) {
+      /* ignore */
+    }
 
     let cancelled = false;
 
@@ -187,7 +195,14 @@ export default function SmarterGoogleOneTap({ currentPath = '/', signedIn = fals
         }
 
         import('../../lib/meta/completeRegistration')
-          .then((m) => (m.isFreshSignup(user) ? m.reportSignupConversion({ userId: user.id, email: user.email }) : null))
+          .then((m) => (m.isFreshSignup(user)
+            ? m.reportSignupConversion({
+                userId: user.id,
+                email: user.email,
+                authMethod: 'google_one_tap',
+                accessToken,
+              })
+            : null))
           .catch(() => null);
 
         try {

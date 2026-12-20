@@ -222,6 +222,7 @@ export async function reportSignupConversion({
           phone: typeof phone === 'string' && phone.trim() ? phone.trim() : undefined,
           fbclid: resolvedFbclid,
           leadId: resolvedLeadId,
+          authMethod: typeof authMethod === 'string' && authMethod.trim() ? authMethod.trim() : undefined,
           eventSourceUrl: window.location?.href || undefined,
         }),
         keepalive: true,

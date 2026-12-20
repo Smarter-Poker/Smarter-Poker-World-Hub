@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getAccessToken, getAuthUser } from '../../lib/authUtils';
+import { resolveFreshAccessToken } from '../../lib/admin/adminClientFetch';
 import { createLatestRequestGuard } from '../../lib/latestRequestGuard.mjs';
 import { createReelAccountScope } from '../../lib/reelAccountScope.mjs';
 import { supabase } from '../../lib/supabase';
@@ -320,9 +321,16 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
     setError('');
     try {
       if (!owner.ownerId) throw Object.assign(new Error('Sign in to open this rights console.'), { status: 401 });
-      const token = getAccessToken();
+      let token = mode === 'admin' ? ((await resolveFreshAccessToken(false)) || getAccessToken()) : getAccessToken();
       if (!token) throw Object.assign(new Error('Your session must be refreshed.'), { status: 401 });
-      const response = await fetch(endpoint, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+      let response = await fetch(endpoint, { credentials: 'include', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+      if (response.status === 401 && mode === 'admin') {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          response = await fetch(endpoint, { credentials: 'include', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal });
+        }
+      }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw Object.assign(new Error(body.error || 'The rights console could not be loaded.'), { status: response.status });
       if (!request.isCurrent() || !owner.isCurrent()) return;
@@ -346,13 +354,27 @@ export default function VideoCreatorRightsConsole({ mode = 'creator' }) {
     setMutating(true);
     setError('');
     try {
-      const token = getAccessToken();
+      let token = mode === 'admin' ? ((await resolveFreshAccessToken(false)) || getAccessToken()) : getAccessToken();
       if (!token) throw new Error('Your session must be refreshed.');
-      const response = await fetch(endpoint, {
+      const payload = JSON.stringify({ action, operationId: crypto.randomUUID(), ownerId: owner.ownerId, ...values });
+      let response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, operationId: crypto.randomUUID(), ownerId: owner.ownerId, ...values }),
+        body: payload,
       });
+      if (response.status === 401 && mode === 'admin') {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          response = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: payload,
+          });
+        }
+      }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'The rights operation did not complete.');
       if (!owner.isCurrent()) return null;

@@ -18,9 +18,21 @@ export default function usePushHealth() {
             const current = () => live && ticket === generation && getAuthUser()?.id === userId;
             (async () => {
                 try {
-                    const response = await fetch('/api/admin/push-health-data', {
-                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    const runFetch = (bearer) => fetch('/api/admin/push-health-data', {
+                        credentials: 'include',
+                        cache: 'no-store',
+                        headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
                     });
+                    let response = await runFetch(token);
+                    if (response.status === 401 && typeof supabase?.auth?.refreshSession === 'function') {
+                        try {
+                            const { data: refreshed } = await supabase.auth.refreshSession();
+                            const nextToken = refreshed?.session?.access_token;
+                            if (nextToken && nextToken !== token && current()) {
+                                response = await runFetch(nextToken);
+                            }
+                        } catch { /* fall through to error state */ }
+                    }
                     const data = await response.json();
                     if (!current()) return;
                     if (!response.ok || !isPushHealthSnapshot(data)

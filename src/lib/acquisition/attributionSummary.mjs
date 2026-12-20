@@ -572,6 +572,34 @@ function buildDailySeries(users, nowMs, days = 7) {
  * and cross-checks recent IDs against public `profiles` columns to exclude any
  * horses or synthetic usernames. Never emits raw emails or private PII.
  */
+function buildProviderCompletionMatrix(rows = []) {
+  const buckets = {
+    google: { provider: 'google', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
+    facebook: { provider: 'facebook', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
+    email: { provider: 'email', signups: 0, emailVerified: 0, phoneVerified: 0, profileCompleted: 0, clubJoined: 0, firstHandPlayed: 0 },
+  };
+  for (const row of rows) {
+    const rawProv = cleanLower(row?.authProvider || row?.provider || 'email');
+    const key = rawProv === 'google' ? 'google' : rawProv === 'facebook' ? 'facebook' : 'email';
+    const b = buckets[key];
+    b.signups += 1;
+    if (row?.emailVerified === true) b.emailVerified += 1;
+    if (row?.phoneVerified === true) b.phoneVerified += 1;
+    if (row?.profileCompleted === true) b.profileCompleted += 1;
+    if (row?.clubJoined === true) b.clubJoined += 1;
+    if (Number(row?.totalHandsPlayed || 0) > 0) b.firstHandPlayed += 1;
+  }
+  const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
+  return Object.values(buckets).map((b) => ({
+    ...b,
+    emailVerifiedPct: pct(b.emailVerified, b.signups),
+    phoneVerifiedPct: pct(b.phoneVerified, b.signups),
+    profileCompletedPct: pct(b.profileCompleted, b.signups),
+    clubJoinedPct: pct(b.clubJoined, b.signups),
+    firstHandPct: pct(b.firstHandPlayed, b.signups),
+  }));
+}
+
 export async function loadRealHumanSignupActivity(sb, options = {}) {
   const windowDays =
     Number.isInteger(options.windowDays) && options.windowDays > 0 ? options.windowDays : 7;
@@ -605,6 +633,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
     recentSignups = [],
     excludedStats = { total: 0, h24: 0, d7: 0 },
     priorStats = { prior24h: 0, prior7d: 0 },
+    providerCompletionMatrix = [],
   ) => {
     const cutoff24h = now - 24 * 60 * 60 * 1000;
     const cutoff1h = now - 60 * 60 * 1000;
@@ -652,6 +681,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       last_24h: summary24h,
       last_7d: summary7d,
       realCounts: available ? realCounts : null,
+      providerCompletionMatrix,
     };
     return {
       available,
@@ -661,8 +691,98 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       dailySeries,
       deltas,
       recentSignups,
+      providerCompletionMatrix,
     };
   };
+
+  // Fast single-round-trip RPC path over smarter_private.sp_real_humans (~5ms vs ~1,400ms
+  // multi-page auth.admin.listUsers scan), eliminating cold-start latency and JS/SQL drift.
+  if (typeof sb?.rpc === 'function') {
+    let rpcTimer = null;
+    try {
+      const rpcResp = await Promise.race([
+        Promise.resolve(sb.rpc('fn_real_human_signup_activity', {
+          p_window_days: windowDays,
+          p_recent_limit: recentLimit,
+          p_exclude_example_domains: excludeExampleDomains,
+        })),
+        new Promise((resolve) => {
+          rpcTimer = setTimeout(() => resolve({ data: null, error: { message: 'rpc_timeout' } }), Math.min(timeoutMs, 3500));
+        }),
+      ]);
+      if (rpcTimer) clearTimeout(rpcTimer);
+      if (rpcResp && !rpcResp.error && rpcResp.data && typeof rpcResp.data === 'object' && rpcResp.data.counts) {
+        const rpcCounts = rpcResp.data.counts;
+        const rawUsers = Array.isArray(rpcResp.data.users) ? rpcResp.data.users : [];
+        const normalizedUsers = rawUsers.map((row) => ({
+          id: row.id || null,
+          created_at: row.created_at || null,
+          email_confirmed_at: row.email_confirmed_at || null,
+          user_metadata: row.user_metadata && typeof row.user_metadata === 'object' ? row.user_metadata : {},
+          app_metadata: row.app_metadata && typeof row.app_metadata === 'object'
+            ? row.app_metadata
+            : { provider: row.provider || 'email', ...(row.email_ownership ? { email_ownership: row.email_ownership } : {}) },
+        }));
+        const enrichedRows = rawUsers.map((row) => {
+          const isUnproven = row.email_ownership === 'unproven';
+          const emailVerified = Boolean((row.email_confirmed_at && !isUnproven) || row.email_verified === true);
+          const emailStatus = emailVerified
+            ? 'verified'
+            : (row.email_confirmed_at && isUnproven ? 'unproven' : 'unconfirmed');
+          return {
+            id: row.id || null,
+            username: row.username || null,
+            displayName: row.display_name || null,
+            authProvider: resolveAuthProvider({
+              app_metadata: row.app_metadata || { provider: row.provider || 'email' },
+            }),
+            emailVerified,
+            emailStatus,
+            phoneVerified: row.phone_verified === true,
+            profileCompleted: row.social_profile_completed === true,
+            clubJoined: row.club_joined === true,
+            totalHandsPlayed: Number(row.total_hands_played || 0),
+            createdAt: row.created_at || null,
+          };
+        });
+        const recentSignups = options.includeRecent ? enrichedRows.slice(0, recentLimit) : [];
+        const providerCompletionMatrix = buildProviderCompletionMatrix(enrichedRows);
+        const latestMs = rpcCounts.last_signup_at ? Date.parse(rpcCounts.last_signup_at) : NaN;
+        const result = buildResult(
+          true,
+          false,
+          normalizedUsers,
+          latestMs,
+          recentSignups,
+          {
+            total: Number(rpcCounts.excluded_total || 0),
+            h24: Number(rpcCounts.excluded_24h || 0),
+            d7: Number(rpcCounts.excluded_7d || 0),
+          },
+          {
+            prior24h: Number(rpcCounts.prior_24h || 0),
+            prior7d: Number(rpcCounts.prior_7d || 0),
+          },
+          providerCompletionMatrix,
+        );
+        // Pin exact Postgres window counts from counts CTE so server clock and RPC match identically.
+        if (result.realCounts) {
+          result.realCounts.new_users_15m = Number(rpcCounts.new_users_15m ?? result.realCounts.new_users_15m);
+          result.realCounts.new_users_1h = Number(rpcCounts.new_users_1h ?? result.realCounts.new_users_1h);
+          result.realCounts.new_users_24h = Number(rpcCounts.new_users_24h ?? result.realCounts.new_users_24h);
+          result.realCounts.new_users_7d = Number(rpcCounts.new_users_7d ?? result.realCounts.new_users_7d);
+          if (result.attribution?.realCounts) {
+            result.attribution.realCounts = { ...result.realCounts };
+          }
+        }
+        return result;
+      }
+    } catch {
+      /* fall through to bounded listUsers fallback */
+    } finally {
+      if (rpcTimer) clearTimeout(rpcTimer);
+    }
+  }
 
   if (!sb?.auth?.admin?.listUsers) {
     return buildResult(false, false, [], NaN, []);
@@ -826,6 +946,22 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
         })
       : [];
 
+    const matrixRows = verified7d.map((u) => {
+      const p = profileMap.get(u.id) || {};
+      const appMeta = extractAppMeta(u);
+      const isUnproven = appMeta.email_ownership === 'unproven';
+      const emailVerified = Boolean((u.email_confirmed_at && !isUnproven) || p.email_verified === true);
+      return {
+        authProvider: resolveAuthProvider(u),
+        emailVerified,
+        phoneVerified: p.phone_verified === true,
+        profileCompleted: p.social_profile_completed === true,
+        clubJoined: false,
+        totalHandsPlayed: Number(p.total_hands_played || 0),
+      };
+    });
+    const providerCompletionMatrix = buildProviderCompletionMatrix(matrixRows);
+
     return buildResult(
       true,
       truncated,
@@ -834,6 +970,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       recentSignups,
       { total: excludedSyntheticCount, h24: excluded24h, d7: excluded7d },
       { prior24h, prior7d: verifiedPrior7d.length },
+      providerCompletionMatrix,
     );
   } catch {
     return buildResult(false, false, [], NaN, []);

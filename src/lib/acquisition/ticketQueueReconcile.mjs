@@ -16,6 +16,7 @@
  */
 
 import { sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
+import { claimMetaConversionReceipt, markMetaConversionReceiptSent } from '../meta/capiReceipts.mjs';
 
 const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
 const PLACEHOLDER_HANDLE_RE = /^Player[0-9a-f]{8,}$/i;
@@ -105,9 +106,10 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
   const memberRows = [];
   const profileRows = [];
   const handRows = [];
+  const statRows = [];
   for (let start = 0; start < userIds.length; start += 50) {
     const batch = userIds.slice(start, start + 50);
-    const [membersRes, profilesRes, handsRes] = await Promise.all([
+    const [membersRes, profilesRes, handsRes, statsRes] = await Promise.all([
       supabase
         .from('club_members')
         .select('user_id, club_id, hands_played')
@@ -116,7 +118,7 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
         .catch(() => ({ data: [] })),
       supabase
         .from('profiles')
-        .select('id, phone_verified')
+        .select('id, phone_verified, total_hands_played, email, full_name, phone, city, state, country')
         .in('id', batch)
         .then((r) => r)
         .catch(() => ({ data: [] })),
@@ -127,20 +129,38 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
         .in('user_id', batch)
         .then((r) => r)
         .catch(() => ({ data: [] })),
+      supabase
+        .from('ca_hand_player_stat')
+        .select('user_id')
+        .in('user_id', batch)
+        .limit(500)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
     ]);
     if (Array.isArray(membersRes?.data)) memberRows.push(...membersRes.data);
     if (Array.isArray(profilesRes?.data)) profileRows.push(...profilesRes.data);
     if (Array.isArray(handsRes?.data)) handRows.push(...handsRes.data);
+    if (Array.isArray(statsRes?.data)) statRows.push(...statsRes.data);
   }
 
   const memberPairs = new Set();
   const playedUsers = new Set();
+  const profileById = new Map();
   for (const m of memberRows) {
     if (m?.user_id && m?.club_id) memberPairs.add(`${m.user_id}:${m.club_id}`);
     if (m?.user_id && Number(m.hands_played || 0) > 0) playedUsers.add(m.user_id);
   }
+  for (const p of profileRows) {
+    if (p?.id) {
+      profileById.set(p.id, p);
+      if (Number(p.total_hands_played || 0) > 0) playedUsers.add(p.id);
+    }
+  }
   for (const h of handRows) {
     if (h?.user_id) playedUsers.add(h.user_id);
+  }
+  for (const s of statRows) {
+    if (s?.user_id) playedUsers.add(s.user_id);
   }
   const verifiedUsers = new Set(
     profileRows.filter((p) => p?.phone_verified === true).map((p) => p.id),
@@ -168,7 +188,44 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100, back
       out.updated += 1;
       if (patch.club_joined) out.clubJoinedSynced += 1;
       if (patch.phone_verified) out.phoneVerifiedSynced += 1;
-      if (patch.first_hand_played) out.firstHandSynced += 1;
+      if (patch.first_hand_played) {
+        out.firstHandSynced += 1;
+        // Close the Meta ad-optimization loop: fire a deduplicated server-side
+        // FirstHandPlayed CAPI event once per player so Meta optimizes for active players.
+        try {
+          const dedupeKey = `kc_first_hand_${row.user_id}`;
+          const claim = await claimMetaConversionReceipt(supabase, {
+            userId: row.user_id,
+            eventName: 'FirstHandPlayed',
+            dedupeKey,
+            eventId: dedupeKey,
+          });
+          if (claim?.claimed && String(process.env.META_CAPI_TOKEN || '').trim()) {
+            const prof = profileById.get(row.user_id) || {};
+            const split = splitFullName(prof.full_name || '');
+            const capiRes = await sendMetaEventByName({
+              eventName: 'FirstHandPlayed',
+              eventId: dedupeKey,
+              userId: row.user_id,
+              email: prof.email || undefined,
+              phone: prof.phone || undefined,
+              firstName: split.firstName || undefined,
+              lastName: split.lastName || undefined,
+              city: prof.city || undefined,
+              state: prof.state || undefined,
+              country: prof.country || undefined,
+              eventSourceUrl: 'https://smarter.poker/hub/club-arena',
+            });
+            if (capiRes?.sent === true) {
+              await markMetaConversionReceiptSent(supabase, {
+                userId: row.user_id,
+                eventName: 'FirstHandPlayed',
+                dedupeKey,
+              });
+            }
+          }
+        } catch { /* non-blocking CAPI signal */ }
+      }
     }
   }
   return out;
@@ -263,6 +320,63 @@ export async function evaluateSilentFunnelHealth(
     });
   }
 
+  // Zero-signup silence & provider-drop anomaly detection (daytime America/Chicago hours).
+  let realSignups6h = null;
+  let realSignups7d = null;
+  let providerDrop = null;
+  if (supabase && typeof supabase.rpc === 'function') {
+    try {
+      const { data: rpcAct, error: rpcErr } = await supabase.rpc('fn_real_human_signup_activity', {
+        p_window_days: 7,
+        p_recent_limit: 50,
+        p_exclude_example_domains: true,
+      });
+      if (!rpcErr && rpcAct && typeof rpcAct === 'object') {
+        const users = Array.isArray(rpcAct.users) ? rpcAct.users : [];
+        const cut6h = nowMs - 6 * 60 * 60 * 1000;
+        const cut12h = nowMs - 12 * 60 * 60 * 1000;
+        realSignups7d = Number(rpcAct.counts?.new_users_7d ?? users.length);
+        realSignups6h = users.filter((u) => Date.parse(u?.created_at || '') >= cut6h).length;
+        const last12hUsers = users.filter((u) => Date.parse(u?.created_at || '') >= cut12h);
+
+        let chicagoHour = 12;
+        try {
+          chicagoHour = Number(
+            new Intl.DateTimeFormat('en-US', {
+              timeZone: 'America/Chicago',
+              hour: 'numeric',
+              hour12: false,
+            }).format(new Date(nowMs)),
+          );
+        } catch { /* default midday */ }
+
+        if (realSignups7d >= 10 && realSignups6h === 0 && chicagoHour >= 9 && chicagoHour < 23) {
+          issues.push({
+            code: 'signup_silence_6h',
+            severity: 'warning',
+            message: `Zero real human signups recorded in the last 6 hours during daytime Central hours (7d baseline: ${realSignups7d}).`,
+          });
+        }
+
+        if (realSignups7d >= 10 && last12hUsers.length >= 5) {
+          for (const prov of ['facebook', 'google']) {
+            const count7d = users.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
+            const share7d = count7d / Math.max(1, realSignups7d);
+            const count12h = last12hUsers.filter((u) => String(u?.provider || '').toLowerCase() === prov).length;
+            if (share7d >= 0.2 && count12h === 0) {
+              providerDrop = prov;
+              issues.push({
+                code: `provider_drop_${prov}`,
+                severity: 'warning',
+                message: `${prov.charAt(0).toUpperCase() + prov.slice(1)} signups dropped to 0 over the last 12h despite ${last12hUsers.length} total signups (7d share: ${Math.round(share7d * 100)}%).`,
+              });
+            }
+          }
+        }
+      }
+    } catch { /* non-blocking anomaly probe */ }
+  }
+
   return {
     ok: issues.length === 0,
     issues,
@@ -281,6 +395,11 @@ export async function evaluateSilentFunnelHealth(
         taps24h: oauthTaps,
         blockedIab24h: oauthBlockedIab,
         errors24h: oauthErrors,
+      },
+      signupVelocity: {
+        realSignups6h,
+        realSignups7d,
+        providerDrop,
       },
     },
   };
@@ -314,7 +433,7 @@ export async function flushPendingMetaCapiReceipts(
     const batch = userIds.slice(start, start + 50);
     const { data: profs } = await supabase
       .from('profiles')
-      .select('id, email, full_name, city, state, country')
+      .select('id, email, phone, full_name, city, state, country')
       .in('id', batch)
       .then((r) => r)
       .catch(() => ({ data: [] }));
@@ -335,6 +454,7 @@ export async function flushPendingMetaCapiReceipts(
         eventTime: createdSec,
         userId: row.user_id,
         email: prof.email || undefined,
+        phone: prof.phone || undefined,
         firstName: split.firstName || undefined,
         lastName: split.lastName || undefined,
         city: prof.city || undefined,

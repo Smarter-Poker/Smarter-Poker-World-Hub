@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getAccessToken } from '../../src/lib/authUtils';
+import { clearStaleAdminAuthAndRedirect } from '../../src/lib/admin/adminClientFetch';
 import { createClient } from '../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../src/lib/serverAuth';
 import { formatQualityIssueLabel } from '../../src/lib/trivia/questionQualityAudit.mjs';
@@ -51,24 +52,27 @@ async function fetchPoolWithTokenRefresh(url, init = {}) {
     if (!token) {
         return { response: null, unauthenticated: true };
     }
-    const buildHeaders = (accessToken) => ({
-        ...(init.headers || {}),
-        Authorization: `Bearer ${accessToken}`,
+    const buildInit = (accessToken) => ({
+        credentials: 'include',
+        cache: 'no-store',
+        ...init,
+        headers: {
+            ...(init.headers || {}),
+            Authorization: `Bearer ${accessToken}`,
+        },
     });
-    let response = await fetch(url, { ...init, headers: buildHeaders(token) });
+    let response = await fetch(url, buildInit(token));
     if (response.status === 401) {
         const freshToken = await refreshPoolAccessToken();
         if (freshToken && freshToken !== token) {
-            response = await fetch(url, { ...init, headers: buildHeaders(freshToken) });
+            response = await fetch(url, buildInit(freshToken));
         }
     }
     return { response, unauthenticated: response.status === 401 };
 }
 
 function redirectToPoolLogin() {
-    if (typeof window !== 'undefined') {
-        window.location.replace('/auth/login?redirect=' + encodeURIComponent(ADMIN_POOL_PATH));
-    }
+    void clearStaleAdminAuthAndRedirect(ADMIN_POOL_PATH);
 }
 
 function buildCategoryCounts(statusCategories, categoryDepth) {

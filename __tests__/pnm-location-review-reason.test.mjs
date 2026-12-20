@@ -95,6 +95,13 @@ test('actual staff form changes location apply limit without truncating rejected
   const page = compile('pages/admin/venue-contributions.js', {
     'next/head': { default: wrapper }, 'next/link': { default: props => React.createElement('a', props) }, 'next/router': { useRouter: () => ({ query: { venue_id: '10' } }) },
     '../../src/lib/authUtils': { getSessionToken: () => 'isolated-fixture' },
+    '../../src/lib/admin/adminClientFetch': {
+      adminFetch: async (url, init = {}) => ({
+        response: await globalThis.fetch(url, { ...init, credentials: 'include', headers: { Authorization: 'Bearer isolated-fixture' } }),
+        redirected: false,
+        tokenMissing: false,
+      }),
+    },
     '../../src/components/poker-near-me/PokerNearMeConsole': { PokerNearMePanelShell: wrapper },
     '../../src/components/poker-near-me/VenueContributions': { ContributionButton: props => React.createElement('button', props), ContributionField: wrapper, ContributionWriteState: () => null, useContributionWrite: () => ({ busy: false, pending: null, submit() {} }) },
     '../../src/components/poker-near-me/venueContributionClient.mjs': { readContributionJson: async response => response.json() },

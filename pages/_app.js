@@ -161,6 +161,10 @@ import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleR
 // in the shell, and it is the control that tells a reader a new build is
 // waiting - the earlier it can speak, the better.
 import ServiceWorkerUpdater from '../src/components/ui/ServiceWorkerUpdater';
+const PwaUpdatePill = dynamic(() => import('../src/components/ui/PwaUpdatePill'), {
+  ssr: false,
+  loading: () => null,
+});
 import PageErrorBoundary from '../src/components/ui/PageErrorBoundary';
 import UniversalHeader from '../src/components/ui/UniversalHeader';
 import {
@@ -1504,6 +1508,7 @@ export default function App({ Component, pageProps }) {
                                 {!isEmbedRoute && (
                                   <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
                                     <ServiceWorkerUpdater />
+                                    {!isTvDisplayRoute && !isPrintProofRoute && <PwaUpdatePill />}
                                     {!isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
                                       <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
                                     )}
