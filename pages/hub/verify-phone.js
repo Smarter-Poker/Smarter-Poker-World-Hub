@@ -396,18 +396,15 @@ export default function VerifyPhonePage() {
                 // withheld on purpose); phone_verified is.
                 const { data: profile, error: readErr } = await supabase
                     .from('profiles')
-                    .select('phone_verified, email_verified, is_vip, vip_tier')
+                    .select('phone_verified, is_vip, vip_tier')
                     .eq('id', user.id)
                     .maybeSingle();
                 if (cancelled) return;
                 if (readErr) console.warn('[verify-phone] profile read failed:', readErr.message);
                 if (profile?.phone_verified === true) setAlreadyVerified(true);
-                if (profile) setProfileEmailVerified(profile.email_verified === true);
                 if (!readErr && profile && isWelcome && !shouldOfferPhoneWelcome(profile)) {
-                    if (profile.email_verified === true) {
-                        window.location.replace(queryNext || '/hub');
-                        return;
-                    }
+                    window.location.replace(queryNext || '/hub');
+                    return;
                 }
             } catch (_e) { /* show the form anyway */ }
             if (!cancelled) setProfileChecked(true);
@@ -433,33 +430,42 @@ export default function VerifyPhonePage() {
     // so a missing user keeps the skeleton up instead of flashing the form.
     const checking = authChecking || !user?.id || !profileChecked;
 
+    const [adOfferStatusChecked, setAdOfferStatusChecked] = useState(false);
+
+    useEffect(() => {
+        if (!alreadyVerified || !pendingAdOffer?.offerType || typeof authedFetch !== 'function') {
+            setAdOfferStatusChecked(true);
+            return undefined;
+        }
+        let cancelled = false;
+        authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
+            .then((r) => (r && r.ok ? r.json() : null))
+            .then((info) => {
+                if (cancelled) return;
+                if (info?.ok) {
+                    setProfileEmailVerified(info.emailVerified === true);
+                    if (info.emailMasked) setEmailMasked(info.emailMasked);
+                    if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
+                    if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
+                }
+                setAdOfferStatusChecked(true);
+            })
+            .catch(() => { if (!cancelled) setAdOfferStatusChecked(true); });
+        return () => { cancelled = true; };
+    }, [alreadyVerified, pendingAdOffer?.offerType]);
+
     const needsInPageEmailCodeForReturningPhone = Boolean(
-        alreadyVerified && !profileEmailVerified && pendingAdOffer?.offerType
+        alreadyVerified && adOfferStatusChecked && !profileEmailVerified && pendingAdOffer?.offerType
     );
 
     // A completed account continues immediately without another verification form,
     // UNLESS they already verified their phone and returned here to enter their
     // 6-digit email code to unlock a pending Kings Club ad offer.
     useEffect(() => {
-        if (!checking && alreadyVerified && !needsInPageEmailCodeForReturningPhone) {
+        if (!checking && alreadyVerified && adOfferStatusChecked && !needsInPageEmailCodeForReturningPhone) {
             window.location.replace(nextPath || (fromRewards ? '/hub/new-player-rewards' : '/hub'));
         }
-    }, [checking, alreadyVerified, needsInPageEmailCodeForReturningPhone, nextPath, fromRewards]);
-
-    useEffect(() => {
-        if (!needsInPageEmailCodeForReturningPhone || typeof authedFetch !== 'function') return undefined;
-        let cancelled = false;
-        authedFetch('/api/email/verify-code', { method: 'GET', cache: 'no-store' })
-            .then((r) => (r && r.ok ? r.json() : null))
-            .then((info) => {
-                if (cancelled || !info?.ok) return;
-                if (info.emailMasked) setEmailMasked(info.emailMasked);
-                if (info.offer?.emailBounceReason) setEmailBounceReason(info.offer.emailBounceReason);
-                if (info.offer?.cooldownRemainingSec > 0) setEmailCodeCooldown(info.offer.cooldownRemainingSec);
-            })
-            .catch(() => { /* best-effort */ });
-        return () => { cancelled = true; };
-    }, [needsInPageEmailCodeForReturningPhone]);
+    }, [checking, alreadyVerified, adOfferStatusChecked, needsInPageEmailCodeForReturningPhone, nextPath, fromRewards]);
 
     useEffect(() => {
         if (emailCodeCooldown <= 0) return undefined;
