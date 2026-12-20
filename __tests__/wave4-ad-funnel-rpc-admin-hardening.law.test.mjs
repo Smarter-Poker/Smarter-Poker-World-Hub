@@ -203,6 +203,7 @@ test('Wave 4 Law 3: step2Recovery queries recent incomplete profiles from DB ins
       const chain = {
         select: () => chain,
         gte: () => chain,
+        is: () => chain,
         or: () => chain,
         order: () => chain,
         limit: async () => ({ data: [{ id: 'u-recent-oauth' }], error: null }),
@@ -418,5 +419,106 @@ test('Wave 4 Law 6: Ad-signup automation, CAPI receipts, /admin/signup-health up
   const attrSrc = read('src/lib/acquisition/attributionSummary.mjs');
   for (const token of ['.invalid', '@hydra.bot', 'pepnationlab', 'bekavactrading', 'crest_cert_', 'postdeploy', 'reels_qa', 'trivia_canary']) {
     assert.ok(attrSrc.includes(token), `attributionSummary.mjs must keep excluding ${token}`);
+  }
+});
+
+test('Wave 5 Law 7: socialProfileValues, handle_new_user, ensure-profile, and step2Recovery keep birth_year and social_profile_completed accurate', async () => {
+  const { socialProfileValues } = await import('../src/lib/signupProfileDetails.mjs');
+  const parsed = socialProfileValues({
+    birthMonth: '05',
+    birthYear: '1992',
+    city: 'Austin',
+    state: 'TX',
+    outsideUs: false,
+    pokerAlias: 'RiverAce99',
+    avatarUrl: '/avatars/free/shark.webp',
+    ageConfirmed: true,
+  });
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.profile.social_profile_completed, true);
+  assert.equal(parsed.profile.birth_year, 1992);
+
+  const ensureSrc = read('pages/api/auth/ensure-profile.js');
+  assert.match(ensureSrc, /needsSocialCompleteHeal/);
+  assert.match(ensureSrc, /social_profile_completed:\s*true/);
+
+  const step2Src = read('src/lib/acquisition/step2Recovery.mjs');
+  assert.match(step2Src, /\.is\('birth_year',\s*null\)/);
+  assert.doesNotMatch(step2Src, /social_profile_completed\.eq\.false/);
+
+  const mig = read('supabase/migrations/20261220212648_wave5_handle_new_user_birth_year_and_social_completed.sql');
+  assert.match(mig, /e8ad8c44d2be3f385e8276e9386820c8/);
+  assert.match(mig, /city, state, country, birth_year, social_profile_completed,/);
+  assert.match(mig, /false, NULL, NULL,/);
+  assert.doesNotMatch(mig, /fn_ca_mint/);
+});
+
+test('Wave 5 Law 8: complete-registration merges user_metadata UTMs/offer, signup-health SSR/401 parity, PwaUpdatePill clears bottom nav, and transactionalEmail retries 429 opt-in', async () => {
+  const { sendTransactionalEmail } = await import('../src/lib/email/transactionalEmail.mjs');
+
+  // Default payment path stays strictly single-attempt
+  let singleAttempts = 0;
+  const singleRes = await sendTransactionalEmail({
+    to: 'player@gmail.com',
+    subject: 'Test',
+    html: '<p>Hi</p>',
+    text: 'Hi',
+    idempotencyKey: 'wave5-single-429',
+    env: { RESEND_BULK_API_KEY: 're_test_key' },
+    fetchImpl: async () => {
+      singleAttempts += 1;
+      return { ok: false, status: 429, json: async () => ({ message: 'Too many requests' }) };
+    },
+  });
+  assert.equal(singleAttempts, 1);
+  assert.equal(singleRes.ok, false);
+  assert.equal(singleRes.error, 'resend_429');
+  assert.equal(singleRes.detail, 'Too many requests');
+
+  // Opt-in retryOn429 succeeds cleanly on the second attempt
+  let retryAttempts = 0;
+  const retryRes = await sendTransactionalEmail({
+    to: 'player@gmail.com',
+    subject: 'Follow-up',
+    html: '<p>Hi</p>',
+    text: 'Hi',
+    idempotencyKey: 'wave5-retry-429',
+    retryOn429: true,
+    env: { RESEND_BULK_API_KEY: 're_test_key' },
+    fetchImpl: async () => {
+      retryAttempts += 1;
+      if (retryAttempts === 1) {
+        return { ok: false, status: 429, json: async () => ({ message: 'Rate limited' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ id: 're_scheduled_123' }) };
+    },
+  });
+  assert.equal(retryAttempts, 2);
+  assert.equal(retryRes.ok, true);
+  assert.equal(retryRes.id, 're_scheduled_123');
+
+  // complete-registration merges user_metadata UTMs and explicit ad offer
+  const crSrc = read('pages/api/meta/complete-registration.js');
+  assert.match(crSrc, /userMeta\.acquisition_utm_source/);
+  assert.match(crSrc, /userMeta\.ad_offer_type/);
+  assert.match(crSrc, /explicitOffer,/);
+
+  // signup-health SSR carries providerCompletionMatrix, recentOperatorActions, first_hand per provider, and 401 retry
+  const shSrc = read('pages/admin/signup-health.js');
+  assert.match(shSrc, /providerCompletionMatrix:\s*Array\.isArray\(realActivity\?\.providerCompletionMatrix\)/);
+  assert.match(shSrc, /recentOperatorActions:\s*Array\.isArray\(auditRes\?\.data\)/);
+  assert.match(shSrc, /byProvider\[pKey\]\s*=\s*\{[^}]*first_hand:\s*0/);
+  assert.match(shSrc, /sendBatch\(token\)[\s\S]{0,400}resolveFreshAccessToken\(true\)/);
+  assert.match(shSrc, /sendReconcile\(token\)[\s\S]{0,400}resolveFreshAccessToken\(true\)/);
+
+  // PwaUpdatePill clears mobile BottomNavBar via --sp-bottom-nav-height
+  assert.match(read('src/components/ui/PwaUpdatePill.jsx'), /var\(--sp-bottom-nav-height,\s*0px\)/);
+
+  // Follow-up schedulers use retryOn429 + safe 71h Day 3 window + non-PII warning logs
+  for (const rel of ['pages/api/internal/lead-prefill-link.js', 'pages/api/webhooks/meta-leads.js']) {
+    const src = read(rel);
+    assert.match(src, /retryOn429:\s*true/, `${rel} must opt into 429 retry`);
+    assert.match(src, /71 \* 60 \* 60 \* 1000/, `${rel} must keep Day 3 schedule inside Resend 72h ceiling`);
+    assert.match(src, /Day 1 follow-up scheduling failed/, `${rel} must log Day 1 failures`);
   }
 });

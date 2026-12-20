@@ -110,16 +110,43 @@ export default async function handler(req, res) {
       let inviteCode = attrRow?.code || caller.clubInviteCode || '';
       let resolvedClubId = attrRow?.club_id || undefined;
       let resolvedInviterId = attrRow?.inviter_id || undefined;
-      if (!inviteCode && typeof supabase.auth?.admin?.getUserById === 'function') {
+      let fullAuthUser = null;
+      if (
+        (!inviteCode || !attr?.utmSource || !attr?.utmCampaign)
+        && typeof supabase.auth?.admin?.getUserById === 'function'
+      ) {
         try {
           const { data: fullAuth } = await supabase.auth.admin.getUserById(caller.userId);
-          inviteCode = String(
-            fullAuth?.user?.user_metadata?.club_invite_code
-            || fullAuth?.user?.app_metadata?.signup_referral?.code
-            || ''
-          ).trim().toUpperCase();
+          fullAuthUser = fullAuth?.user || null;
+          if (!inviteCode) {
+            inviteCode = String(
+              fullAuthUser?.user_metadata?.club_invite_code
+              || fullAuthUser?.app_metadata?.signup_referral?.code
+              || ''
+            ).trim().toUpperCase();
+          }
         } catch { /* best-effort metadata fallback */ }
       }
+      const userMeta = fullAuthUser?.user_metadata && typeof fullAuthUser.user_metadata === 'object'
+        ? fullAuthUser.user_metadata
+        : {};
+      const appMeta = fullAuthUser?.app_metadata && typeof fullAuthUser.app_metadata === 'object'
+        ? fullAuthUser.app_metadata
+        : {};
+      const resolvedUtm = {
+        utmSource: attr?.utmSource || userMeta.acquisition_utm_source || null,
+        utmMedium: attr?.utmMedium || userMeta.acquisition_utm_medium || null,
+        utmCampaign: attr?.utmCampaign || userMeta.acquisition_utm_campaign || null,
+        utmContent: attr?.utmContent || userMeta.acquisition_utm_content || null,
+        utmTerm: attr?.utmTerm || userMeta.acquisition_utm_term || null,
+      };
+      const hasResolvedUtm = Object.values(resolvedUtm).some(Boolean);
+      const explicitOffer = (
+        (typeof body.offer === 'string' && body.offer.trim())
+        || (typeof userMeta.ad_offer_type === 'string' && userMeta.ad_offer_type.trim())
+        || (typeof appMeta?.signup_referral?.adOffer === 'string' && appMeta.signup_referral.adOffer.trim())
+        || null
+      );
       if (inviteCode && (!resolvedClubId || !resolvedInviterId)) {
         try {
           const { data: linkRow } = await supabase
@@ -145,7 +172,7 @@ export default async function handler(req, res) {
           clubId: resolvedClubId,
           inviterId: resolvedInviterId,
           authMethod: typeof body.authMethod === 'string' ? body.authMethod : 'email',
-          utm: attr || null,
+          utm: hasResolvedUtm ? resolvedUtm : null,
           deviceId: attrRow?.device_id || '',
           phoneVerified: profRow?.phone_verified === true,
         });
@@ -154,8 +181,9 @@ export default async function handler(req, res) {
           await seedKingsClubAdOffer(supabase, {
             userId: caller.userId,
             inviteCode,
-            utmCampaign: attr?.utmCampaign || null,
-            utmContent: attr?.utmContent || null,
+            explicitOffer,
+            utmCampaign: resolvedUtm.utmCampaign || null,
+            utmContent: resolvedUtm.utmContent || null,
             email: caller.email || '',
           });
         } catch { /* non-blocking ad offer seed */ }

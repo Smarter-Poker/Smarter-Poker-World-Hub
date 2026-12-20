@@ -162,7 +162,7 @@ export default async function handler(req, res) {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, avatar_url, arena_avatar_url, birth_year, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
+              .select('id, username, full_name, email, avatar_url, arena_avatar_url, birth_year, social_profile_completed, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -226,7 +226,16 @@ export default async function handler(req, res) {
                   && metaBirthYear >= 1900
                   && metaBirthYear <= maxAdultYear
               ) ? metaBirthYear : null;
-              if (!presenceFresh || needsAvatarHeal || needsArenaAvatarSync || backfillBirthYear != null) {
+              const effectiveBirthYear = existingProfile.birth_year ?? backfillBirthYear;
+              const hasRealUsername = typeof existingProfile.username === 'string'
+                  && existingProfile.username.trim().length > 0
+                  && !/^player[0-9a-f]{4,}$/i.test(existingProfile.username.trim());
+              const needsSocialCompleteHeal = Boolean(
+                  existingProfile.social_profile_completed !== true
+                  && effectiveBirthYear != null
+                  && hasRealUsername
+              );
+              if (!presenceFresh || needsAvatarHeal || needsArenaAvatarSync || backfillBirthYear != null || needsSocialCompleteHeal) {
                   const { error: err_profiles_rzlwk } = await getSupabase()
                     .from('profiles')
                     .update({
@@ -236,11 +245,15 @@ export default async function handler(req, res) {
                           ...(needsAvatarHeal ? { avatar_url: mirroredAvatarUrl } : {}),
                           ...(needsArenaAvatarSync ? { arena_avatar_url: chosenFreeAvatar } : {}),
                           ...(backfillBirthYear != null ? { birth_year: backfillBirthYear } : {}),
+                          ...(needsSocialCompleteHeal ? { social_profile_completed: true } : {}),
                       })
                       .eq('id', user_id);
                   if (err_profiles_rzlwk) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_rzlwk.message);
                   if (!err_profiles_rzlwk && backfillBirthYear != null) {
                       existingProfile.birth_year = backfillBirthYear;
+                  }
+                  if (!err_profiles_rzlwk && needsSocialCompleteHeal) {
+                      existingProfile.social_profile_completed = true;
                   }
                   if (!err_profiles_rzlwk && needsArenaAvatarSync) {
                       existingProfile.arena_avatar_url = chosenFreeAvatar;

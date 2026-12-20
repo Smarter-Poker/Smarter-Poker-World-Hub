@@ -77,6 +77,7 @@ export default async function handler(req, res) {
 
   const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`;
   let scheduledFollowups = 0;
+  const followupErrors = [];
 
   // Persist sealed Route B prefill + phone_sha256 + ad attribution on meta_lead_ads_intake
   // AND idempotently schedule Day 1 (+24h) / Day 3 (+72h) encrypted ?p= follow-up emails
@@ -168,10 +169,14 @@ export default async function handler(req, res) {
           text: d1.text,
           idempotencyKey: d1.idempotencyKey,
           scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+          retryOn429: true,
         });
         if (d1Res.ok && d1Res.id) {
           fuPatch.followup_24h_email_id = d1Res.id;
           scheduledFollowups += 1;
+        } else {
+          followupErrors.push(`d1:${d1Res.error || 'unknown'}`);
+          console.warn('[lead-prefill-link] Day 1 follow-up scheduling failed:', d1Res.error, d1Res.detail || '');
         }
       }
       if (!targetLeadRow.followup_72h_email_id) {
@@ -191,11 +196,15 @@ export default async function handler(req, res) {
           html: d3.html,
           text: d3.text,
           idempotencyKey: d3.idempotencyKey,
-          scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+          retryOn429: true,
         });
         if (d3Res.ok && d3Res.id) {
           fuPatch.followup_72h_email_id = d3Res.id;
           scheduledFollowups += 1;
+        } else {
+          followupErrors.push(`d3:${d3Res.error || 'unknown'}`);
+          console.warn('[lead-prefill-link] Day 3 follow-up scheduling failed:', d3Res.error, d3Res.detail || '');
         }
       }
       if (Object.keys(fuPatch).length > 0) {
@@ -205,7 +214,9 @@ export default async function handler(req, res) {
           .eq('leadgen_id', targetLeadRow.leadgen_id);
       }
     }
-  } catch { /* non-blocking Route B persistence & follow-up scheduling */ }
+  } catch (err) {
+    console.warn('[lead-prefill-link] Route B persistence/follow-up threw:', err?.message || err);
+  }
 
   return res.status(200).json({
     ok: true,
@@ -213,5 +224,6 @@ export default async function handler(req, res) {
     offerType: offerType || null,
     url,
     scheduledFollowups,
+    ...(followupErrors.length > 0 ? { followupErrors } : {}),
   });
 }

@@ -2215,6 +2215,12 @@
       "sha256": "57953f9f2c2b6ccd0f27f66f8a387e25f7bbc3637372b9152c9eeb292cad828f",
       "installedVersion": "20261220202552",
       "installedName": "vip_invoice_stipend"
+    },
+    {
+      "path": "supabase/migrations/20261220212648_wave5_handle_new_user_birth_year_and_social_completed.sql",
+      "sha256": "5c6088f080431bfcf9565821c24b9a185c865273cf241565eb317994b3a08218",
+      "installedVersion": "20261220212648",
+      "installedName": "wave5_handle_new_user_birth_year_and_social_completed"
     }
   ]
 }
