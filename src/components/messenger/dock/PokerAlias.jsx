@@ -1,4 +1,13 @@
+import { BadgeCheck } from 'lucide-react';
+import { isSupportThread } from '../../../lib/messenger/arenaRewards.mjs';
 import { dockProfilePath } from './dockState.mjs';
+
+export function SupportBadge({ thread }) {
+    return isSupportThread(thread) ? (
+        <BadgeCheck size={17} role="img" aria-label="Verified Smarter.Poker Support"
+            style={{ verticalAlign: 'middle', color: '#80d5ff', flexShrink: 0, marginRight: 4 }} />
+    ) : null;
+}
 
 // When the display name already is the alias, link its single occurrence.
 export function PokerAlias({ conversation, account }) {
@@ -25,6 +34,7 @@ export function PokerAlias({ conversation, account }) {
 export function AccountLabel({ conversation, account }) {
   return (
     <>
+      <SupportBadge thread={conversation} />
       {account.alias && <span>{account.name} </span>}
       <PokerAlias conversation={conversation} account={account} />
     </>

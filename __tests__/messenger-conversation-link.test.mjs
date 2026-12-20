@@ -142,3 +142,22 @@ test('asking about two invoices in the same thread anchors each original and pre
     }
     f.unmount();
 });
+
+test('Support push links enter the same authorized resolver as full conversation links', async () => {
+    const page = fs.readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
+    const call = page.slice(page.indexOf('    useMessengerConversationLink({'), page.indexOf('    const lastHandledConvLink'));
+    const read = new Function('router', 'useMessengerConversationLink', 'user', 'workspaceKey', call);
+    function route(query) {
+        const f = fixture();
+        read({ query }, ({ conversation }) => f.render({ conversation }), { id: 'account-a' }, 'account-a:social:1');
+        f.commit();
+        return f;
+    }
+    const f = route({ c: 'support-a' });
+    assert.deepEqual(f.pending[0]?.body, { workspace: 'resolve', conversationId: 'support-a' });
+    f.pending[0].resolve(response('support-a')); await settle();
+    assert.deepEqual(f.accepted.find(([kind]) => kind === 'pending'), ['pending', 'support-a']);
+    assert.equal(route({ conversation: 'primary', c: 'support-a' }).pending[0].body.conversationId, 'primary');
+    assert.equal(route({ c: ['one', 'two'] }).pending.length, 0);
+    f.unmount();
+});
