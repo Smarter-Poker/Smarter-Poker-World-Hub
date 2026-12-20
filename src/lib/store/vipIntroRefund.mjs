@@ -46,13 +46,19 @@ export async function verifiedIntroRefund(stripe, session, expectedCharge = null
   return (await verifiedIntroRefundReason(stripe, session, expectedCharge)) === 'card_reused';
 }
 
-export async function refundedIntroSession(stripe, subscription, charge = null) {
+export async function compensatedIntro(stripe, subscription, charge = null) {
   if (!subscription) return null;
   const sessions = await stripe.checkout.sessions.list({ subscription, limit: 2 });
   if (sessions.has_more !== false || sessions.data.length !== 1) return null;
   const [session] = sessions.data;
-  return id(session.subscription) === subscription && await verifiedIntroRefund(stripe, session, charge)
-    ? session : null;
+  if (id(session.subscription) !== subscription) return null;
+  const reason = await verifiedIntroRefundReason(stripe, session, charge);
+  return reason ? { reason, session } : null;
+}
+
+export async function refundedIntroSession(stripe, subscription, charge = null) {
+  const verified = await compensatedIntro(stripe, subscription, charge);
+  return verified?.reason === 'card_reused' ? verified.session : null;
 }
 
 // The issuing webhook or a later explicit checkout attempt may arrive first.

@@ -2,6 +2,7 @@
 // production migration and this migration's rollback. Only the unrelated
 // payment rails and authentication hook use isolated stand-ins.
 import test from 'node:test';
+import { verifyVipCycles } from './helpers/vip-accelerated-cycle.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -20,6 +21,10 @@ const terms = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_invoice_t
 const [installTerms, undoTerms] = read(terms).split(/^-- ROLLBACK:.*\n/m);
 const readback = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_terms_readback\.sql$/.test(name));
 const [installRead, undoRead] = read(readback).split(/^-- ROLLBACK:.*\n/m);
+const invoiceConstraint = readdirSync(migrations).find(name => name.endsWith('_vip_invoice_stipend_constraint.sql'));
+const [installConstraint, undoConstraint] = read(invoiceConstraint).split(/^-- ROLLBACK:.*\n/m);
+const invoiceStipend = readdirSync(migrations).find(name => name.endsWith('_vip_invoice_stipend.sql'));
+const [installInvoice, undoInvoice] = read(invoiceStipend).split(/^-- ROLLBACK:.*\n/m);
 const oldProjection = read('20261127171926_vip_failed_renewal_revokes_card_vip.sql');
 const projectionStart = oldProjection.indexOf('CREATE OR REPLACE FUNCTION public.apply_vip_subscription_projection');
 const projection = oldProjection.slice(projectionStart).match(/^[\s\S]*?AS (\$[a-z_]*\$)[\s\S]*?\1;/i)[0];
@@ -176,6 +181,12 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     await admin.query(undoTerms.replace(/^-- ?/gm, ''));
     await admin.query(installTerms);
     await admin.query(installRead);
+    await admin.query(installConstraint);
+    await admin.query(installInvoice);
+    await admin.query(undoInvoice.replace(/^-- ?/gm, ''));
+    await admin.query(undoConstraint.replace(/^-- ?/gm, ''));
+    await admin.query(installConstraint);
+    await admin.query(installInvoice);
     for (const role of ['anon','authenticated','service_role']) {
       await replay.query(`SET ROLE ${role}`);
       if (role !== 'service_role') {
@@ -247,7 +258,8 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     assert.equal(await count('disbursements'), 1);
     assert.equal(await count('diamond_transactions'), 2);
     assert.equal(await count('financial_alerts WHERE NOT resolved'), 0);
-    const key = `vip_stipend_${user}_2027-02`;
+    const key = 'vip_renewal_in_renew';
+    await assert.rejects(admin.query("UPDATE vip_renewal_promo_awards SET stipend_reference_id='vip_renewal_in_other'"), { code: '23514' });
     assert.equal(await sql('SELECT stipend_reference_id AS value FROM vip_renewal_promo_awards'), key);
     assert.equal((await issue('vip_stipend', key)).awarded, 0);
     assert.equal((await issue('other', 'unrelated')).awarded, 200, 'other actions retain their multiplier');
@@ -328,6 +340,26 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     assert.equal(await count(scoped),2);
     assert.equal(await count('chip_ledger'),chipCount);
     assert.equal(await count("financial_alerts WHERE source='vip_intro_bundle_extension' AND resolved"),2);
+    await t.test('annual renewal shares a posted calendar stipend without minting again', async () => {
+      const annual = '66666666-6666-4666-8666-666666666666';
+      const annualKey = 'vip_stipend_' + annual + '_2027-02';
+      await admin.query(`
+        INSERT INTO profiles(id,stripe_customer_id,vip_tier) VALUES ('${annual}','cus_annual','yearly');
+        INSERT INTO vip_subscriptions(user_id,stripe_subscription_id,tier,status,price_usd,
+          stripe_customer_id,current_period_start,current_period_end)
+        VALUES ('${annual}','sub_annual','yearly','active',200,'cus_annual','${renew}','2028-02-28 23:30:00+00');
+        INSERT INTO club_members(user_id,club_id) VALUES ('${annual}','${club}');
+      `);
+      assert.equal((await sql(`SELECT award_diamonds_v2('${annual}','vip_stipend','${annualKey}') AS value`, worker)).awarded, 500);
+      const yearly = settle('renewal','annual',20000,'2027-03-01 00:30:00+00',renew,'2028-02-28 23:30:00+00')
+        .replace(user, annual).replaceAll('_exact','_annual');
+      assert.equal((await sql(yearly, worker)).status, 'awarded');
+      assert.equal((await sql(yearly, worker)).status, 'already_awarded');
+      assert.equal(await count(`diamond_transactions WHERE user_id='${annual}'`), 1);
+      assert.equal(await sql(`SELECT stipend_reference_id AS value FROM vip_renewal_promo_awards WHERE user_id='${annual}'`), annualKey);
+    });
+    await t.test('signed checkout, two month-end renewals, interrupted settlement and member recovery', () =>
+      verifyVipCycles({ admin, worker, replay, read, club }));
   } finally {
     await Promise.all(clients.map((c) => c.end()));
     if (running) invoke('pg_ctl', ['-D', data, '-w', '-m', 'fast', 'stop']);

@@ -19,7 +19,7 @@ export function indexAwards(signup, renewal) {
     // Also flag an identical grant operation presented as two different
     // payments. Do not choose a winning owner or count a grant twice.
     const op = row.op_id || row.chips_detail?.op_id;
-    const ledger = row.chips_detail?.chip_ledger_id;
+    const ledger = row.postedLedgerId || row.chips_detail?.chip_ledger_id;
     const keys = ['invoice:' + invoice];
     if (op) keys.push('operation:' + op);
     if (ledger) keys.push('ledger:' + ledger);
@@ -43,7 +43,7 @@ function age(now, at) {
 }
 
 export function buildVipReview({ now, invoices, subscriptions, awards, paid, sessions, unmatched,
-  checkoutUsers, support, partial, owner }) {
+  checkoutUsers, support, partial, owner, repeatedPayments, repeatedTerms }) {
   const current = new Map(paid.map(row => [row.invoice, row]));
   const observed = new Set(invoices.map(row => row.id));
   const queue = [];
@@ -64,13 +64,23 @@ export function buildVipReview({ now, invoices, subscriptions, awards, paid, ses
   const issuedAt = [];
   const reusedAccounts = new Set();
   const chargesByUser = new Map();
-  const seenCharges = new Set();
+  const active = new Map();
+  const track = (user, sub, at) => {
+    if (!user || !sub) return;
+    if (!active.has(user)) active.set(user, new Map());
+    active.get(user).set(sub, at);
+  };
   for (const invoice of invoices) {
     const row = current.get(invoice.id);
-    const user = invoice.subscription.metadata.user_id;
+    const user = invoice.subscription?.metadata?.user_id;
+    // The local membership row can be replaced by a later subscription.
+    // Compare distinct current provider subscriptions as well as local rows.
+    if (invoice.subscription?.status === 'active' && invoice.subscription.current_period_end * 1000 > now)
+      track(user, invoice.subscription.id, invoice.subscription.created * 1000);
     const created = invoice.created * 1000;
     if (!row && invoice.status === 'paid' && invoice.amount_paid > 0) {
-      flag(invoice.id, created, 'High', 'Unverified Charge', 'Verify Charge Ownership');
+      flag(invoice.id, created, 'High', repeatedPayments.has(invoice.id) ? 'Repeated Payment Reference' :
+        'Unverified Charge', 'Verify Charge Ownership');
     }
     if (invoice.status === 'paid' && invoice.attempt_count > 1 && row && created >= now - 30 * DAY) recovered++;
     if (!['open', 'uncollectible'].includes(invoice.status) || !invoice.attempted ||
@@ -93,8 +103,6 @@ export function buildVipReview({ now, invoices, subscriptions, awards, paid, ses
     if (row.type === '$1 Intro' && row.outcome === 'Paid' && !row.reversed) {
       chargesByUser.set(row.user, (chargesByUser.get(row.user) || 0) + 1);
     }
-    if (seenCharges.has(row.charge)) flag(row.invoice, row.paidAt, 'High', 'Repeated Charge Reference', 'Verify Invoices');
-    seenCharges.add(row.charge);
     const award = awards.byInvoice.get(row.invoice);
     const created = timestamp(award?.created_at);
     if (created >= row.paidAt && !row.issues.length && row.outcome === 'Paid') issuedAt.push(created - row.paidAt);
@@ -127,7 +135,16 @@ export function buildVipReview({ now, invoices, subscriptions, awards, paid, ses
     if (end <= now) {
       overdue++;
       flag(order.stripe_subscription_id, end, 'Review', 'Active Order Past Term', 'Check Current Subscription');
-    } else if (!order.cancel_at_period_end && end <= now + 7 * DAY) renewalDue++;
+    } else {
+      track(order.user_id, order.stripe_subscription_id, timestamp(order.created_at));
+      if (!order.cancel_at_period_end && end <= now + 7 * DAY) renewalDue++;
+    }
+  }
+  let conflictingMembers = 0;
+  for (const orders of active.values()) {
+    if (orders.size < 2) continue;
+    conflictingMembers++;
+    for (const [sub, at] of orders) flag(sub, at, 'High', 'Multiple Active Subscriptions', 'Check Concurrent Billing');
   }
   for (const ticket of support || []) {
     addEvent(ticket.user_id, timestamp(ticket.created_at), 'VIP Subject Support Request', null);
@@ -171,6 +188,8 @@ export function buildVipReview({ now, invoices, subscriptions, awards, paid, ses
     queue, timeline, funnel: [...funnel.values()], cash: [...cash.values()].sort((a, b) => b.month.localeCompare(a.month)),
     outstanding, failedAttempts, recovered, uncollectible, renewalDue, overdue, orphans: partial.invoices ? null : orphans,
     duplicates: awards.duplicate.size, reuses: reusedAccounts.size,
+    repeatedPayments: repeatedPayments.size, repeatedTerms: repeatedTerms.size, conflictingMembers,
+    pendingAwards: paid.filter(row => row.issues.includes('Award Pending')).length,
     duplicateIntros: [...chargesByUser.values()].filter(n => n > 1).length,
     distinctStarters: checkoutUsers.size, verifiedCheckouts: verified.length, recoveredCheckouts: retryUsers.size,
     overDay: queue.filter(row => row.ageMinutes >= DAY / 60000).length,
@@ -194,7 +213,9 @@ export function vipSummaryCsv(report) {
     promo_chips: report.chips, diamonds: report.diamonds, chips_used: report.used,
     renewal_conversions: report.renewal[0], renewal_eligible: report.renewal[1],
     review_items: report.review.queue.length, duplicate_awards: report.review.duplicates,
-    unpaid_open_cents: report.review.outstanding
+    unpaid_open_cents: report.review.outstanding, conflicting_members: report.review.conflictingMembers,
+    repeated_payment_invoices: report.review.repeatedPayments, repeated_term_invoices: report.review.repeatedTerms,
+    pending_award_invoices: report.review.pendingAwards
   };
   return ['metric,value', ...Object.entries(rows).map(([key, value]) =>
     key + ',' + (Number.isFinite(value) ? value : 'unknown'))].join('\r\n') + '\r\n';

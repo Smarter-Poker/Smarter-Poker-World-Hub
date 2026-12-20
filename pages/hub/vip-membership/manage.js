@@ -22,7 +22,8 @@ import { authedFetch, ensureAuthReady, getAuthUser } from '../../../src/lib/auth
 import { useAvatar } from '../../../src/contexts/AvatarContext';
 import { acquireScrollLock } from '../../../src/lib/scrollLock';
 import supabase from '../../../src/lib/supabase';
-import { VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
+import { broadcastSync } from '../../../src/lib/broadcastSync';
+import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { VIP_MONTHLY_PURCHASE_PATH } from '../../../src/lib/store/vipIntroPrompt.mjs';
 
 const EMPTY_MEMBERSHIP = {
@@ -384,7 +385,8 @@ export default function VipManagePage() {
     const controller = new AbortController();
     actionControllerRef.current = controller;
     actionBusyRef.current = true;
-    setAction({ status: 'busy', message: '' });
+    const rewardCheck = endpoint === '/api/store/check-vip-rewards';
+    setAction({ status: 'busy', rewardCheck, message: rewardCheck ? 'Checking Your Current VIP Payment…' : '' });
     let retainedAction;
     try {
       retainedAction = retainedMembershipAction(expectedAccountId, endpoint, body);
@@ -442,6 +444,33 @@ export default function VipManagePage() {
       if (!attemptOwnsCurrentAccount()) return;
       const payload = await Promise.race([response.json().catch(() => null), deadline]);
       if (!attemptOwnsCurrentAccount()) return;
+      if (rewardCheck) {
+        if (!response.ok || payload?.success !== true || payload.accountId !== expectedAccountId)
+          throw new Error('Unverified VIP Reward Response');
+        const signup = payload.kind === 'signup';
+        const verified = payload.status === 'verified' && (signup || payload.kind === 'renewal')
+          && payload.chips === (signup ? VIP_SIGNUP_PROMO.chips : VIP_SIGNUP_PROMO.renewalChips)
+          && payload.diamonds === (signup ? VIP_SIGNUP_PROMO.diamonds : VIP_SIGNUP_PROMO.renewalDiamonds);
+        const message = verified
+          ? (signup ? 'Signup' : 'Renewal') + ' Confirmed. ' + payload.chips + ' Promo Chips And ' + payload.diamonds + ' Diamonds Posted.'
+          : payload.status === 'reversed'
+            ? 'We Found A Refund Or Dispute On This Payment. Contact VIP Support Before Paying Again.'
+            : payload.status === 'pending'
+              ? 'Your Payment Or Rewards Are Still Pending. Check Your Activity Below Or Contact VIP Support. Do Not Pay Again.'
+              : 'We Could Not Confirm The Rewards For This Payment. Check Your Receipts Or Contact VIP Support Before Paying Again.';
+        setAction(current => commitOwnsCurrentAccount()
+          ? { status: verified ? 'success' : 'error', rewardCheck, message } : current);
+        // A reward receipt is not a new entitlement or the player's wallet
+        // balance. Ask each consumer to read back its own authoritative data.
+        void loadMembership();
+        if (verified || payload.status === 'pending' || payload.status === 'reversed') {
+          broadcastSync('smarter_poker_diamond_sync', 'refresh');
+          broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+          window.dispatchEvent(new CustomEvent('diamond-balance-refresh'));
+          window.dispatchEvent(new CustomEvent('vip-status-changed'));
+        }
+        return;
+      }
       if (!response.ok || !payload?.success) {
         if ([400, 402, 404, 409].includes(response.status) && !payload?.reconciliationPending) {
           clearRetainedMembershipAction(intentIdentity, intentKey);
@@ -474,6 +503,10 @@ export default function VipManagePage() {
       setAction((current) => {
         if (!generationOwnsCurrentAccount() || getAuthUser()?.id !== expectedAccountId)
           return current;
+        if (rewardCheck) return {
+          status: 'error', rewardCheck,
+          message: 'We Could Not Verify Your Rewards. Please Try Again Or Contact VIP Support. Do Not Pay Again.',
+        };
         return {
           status: 'error',
           message:
@@ -484,6 +517,9 @@ export default function VipManagePage() {
       });
     } finally {
       if (timer) clearTimeout(timer);
+      // Reward settlement is keyed by invoice. Unlike plan changes, recovery
+      // does not need to reserve a browser intent after completion or failure.
+      if (rewardCheck) clearRetainedMembershipAction(intentIdentity, intentKey);
       if (actionGenerationRef.current === actionId && actionControllerRef.current === controller) {
         actionControllerRef.current = null;
         actionBusyRef.current = false;
@@ -499,6 +535,10 @@ export default function VipManagePage() {
       }
     }
   };
+
+  const checkRewards = () => runAction('/api/store/check-vip-rewards', {
+    action: 'check_current_rewards', accountId: committedAccountId,
+  });
 
   const switchPlan = (plan) =>
     runAction(
@@ -641,6 +681,9 @@ export default function VipManagePage() {
       structuredData={schema}
       noindex
     >
+      {accountView.status !== 'ready' && accountAction.rewardCheck && accountAction.message && (
+        <p role="status" className={m.notice}>{accountAction.message}</p>
+      )}
       {accountView.status === 'loading' && (
         <section className={`${k.kit} ${k.frame} ${m.panel}`} role="status" aria-live="polite">
           <h2 className={m.panelTitle}>Synchronizing VIP Record</h2>
@@ -685,7 +728,7 @@ export default function VipManagePage() {
                 </h2>
                 <p className={m.sub}>
                   {billingProblem ? 'Check Your Card Subscription Below Before Paying Again.'
-                    : 'Review Your Plan And Posted Rewards. Billing Dates Are In Central Time.'}
+                    : 'Review Your Plan And Reward Receipts. Billing Dates Are In Central Time.'}
                 </p>
               </div>
             </div>
@@ -720,6 +763,17 @@ export default function VipManagePage() {
               )}
             </dl>
             <VipRenewalDetails membership={membership} />
+            <VipGhost disabled={controlsBusy} onClick={checkRewards} sub="Checks Your Current VIP Card Payment Without Charging You">
+              Check Missing Rewards
+            </VipGhost>
+            {accountAction.rewardCheck && accountAction.message && (
+              <p className={m.notice} role="status">
+                {accountAction.message}
+                {accountAction.status === 'error' && <>{' '}
+                  <a className={m.helpLink} href={vipHelpLink(membership.history?.reference)}>Contact VIP Support</a>
+                </>}
+              </p>
+            )}
             {membership.cancelAtPeriodEnd && (
               <p className={m.notice}>
                 Cancellation Is Scheduled. This Card Subscription Will Not Renew.
@@ -891,7 +945,7 @@ export default function VipManagePage() {
               </p>
             )}
 
-            {accountAction.message && (
+            {!accountAction.rewardCheck && accountAction.message && (
               <p
                 className={`${m.notice} ${accountAction.status === 'error' ? m.noticeError : ''}`}
                 role={accountAction.status === 'error' ? 'alert' : 'status'}

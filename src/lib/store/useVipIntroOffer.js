@@ -94,7 +94,7 @@ export function usePublicVipIntroOffer(enabled = true) {
  * (for example 'verify_contact'); null when the route does not send one.
  * `enabled: false` asks nothing, for a prompt that is not on screen.
  */
-export function useVipIntroOffer(accountId, { enabled = true } = {}) {
+export function useVipIntroOffer(accountId, { enabled = true, sync = false } = {}) {
   const [state, setState] = useState({ accountId: null, eligible: null, reason: null, phoneOffer: NO_PHONE_OFFER, menuOffer: null, checkoutOpensAt: null });
   const requestRef = useRef(0);
   // A visitor (no account) is shown the offer only while the catalog has it on.
@@ -118,6 +118,27 @@ export function useVipIntroOffer(accountId, { enabled = true } = {}) {
   useEffect(() => {
     load(false);
   }, [load]);
+
+  /* A free-month member who pays the $1 was VIP before and after, so the
+     live flag does not move. The verified payment announces itself instead
+     (vip-status-changed in this tab, smarter_poker_vip_sync in every tab). */
+  useEffect(() => {
+    if (!accountId || !enabled || !sync || typeof window === 'undefined') return undefined;
+    const reread = () => refresh();
+    const onReturn = () => {
+      if (document.visibilityState === 'visible' && getAuthUser()?.id === accountId) reread();
+    };
+    window.addEventListener('online', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('vip-status-changed', reread);
+    const stopListening = listenBroadcast('smarter_poker_vip_sync', reread);
+    return () => {
+      window.removeEventListener('vip-status-changed', reread);
+      window.removeEventListener('online', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+      stopListening?.();
+    };
+  }, [accountId, enabled, sync, refresh]);
 
   const current = state.accountId === accountId;
   const eligible = current ? state.eligible : null;
@@ -166,7 +187,7 @@ export function useVipIntroPrompt(accountId, { enabled = true } = {}) {
  * went through, or a renewal that just failed, is never answered from before.
  */
 export function useVipMenuOffer(accountId, { open = true, liveVip = null } = {}) {
-  const offer = useVipIntroOffer(accountId, { enabled: Boolean(accountId) && open });
+  const offer = useVipIntroOffer(accountId, { enabled: Boolean(accountId) && open, sync: true });
   const lastVip = useRef(liveVip);
   const { refresh } = offer;
   useEffect(() => {
@@ -174,18 +195,5 @@ export function useVipMenuOffer(accountId, { open = true, liveVip = null } = {})
     lastVip.current = liveVip;
     if (accountId) refresh();
   }, [accountId, liveVip, refresh]);
-  /* A free-month member who pays the $1 was VIP before and after, so the
-     live flag does not move. The verified payment announces itself instead
-     (vip-status-changed in this tab, smarter_poker_vip_sync in every tab). */
-  useEffect(() => {
-    if (!accountId || typeof window === 'undefined') return undefined;
-    const reread = () => refresh();
-    window.addEventListener('vip-status-changed', reread);
-    const stopListening = listenBroadcast('smarter_poker_vip_sync', reread);
-    return () => {
-      window.removeEventListener('vip-status-changed', reread);
-      stopListening?.();
-    };
-  }, [accountId, refresh]);
   return offer;
 }

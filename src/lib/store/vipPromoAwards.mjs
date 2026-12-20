@@ -15,7 +15,7 @@
  *   - A monthly or yearly renewal invoice (billing_reason subscription_cycle),
  *     PAID with money (the store promises it on every paid Monthly And Yearly
  *     renewal; until 2026-12-18 a yearly one paid no chips): public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
- *     invoice). The renewal's 500 Diamonds are the existing VIP monthly stipend.
+ *     invoice). Monthly credits follow the invoice, annual plans share the calendar stipend.
  *
  * Nothing is earned by a failed, open, retrying, zero-amount or refunded-to-0
  * invoice. Both awards are idempotent on the Stripe ids, so a replayed event
@@ -286,7 +286,7 @@ export async function recoverPaidVipInvoice({ supabase, stripe, userId, subscrip
 
 // Newer event versions can omit charge.invoice. Retrieve through the same
 // pinned client as settlement and correlate by charge + invoice, never email.
-export async function recordVipPromoReversal(supabase, stripe, chargeRef, event) {
+export async function recordVipPromoReversal(supabase, stripe, chargeRef, event, disputeId = null) {
   const chargeId = objectId(chargeRef);
   if (!chargeId) return false;
   const charge = await stripe.charges.retrieve(chargeId, { expand: ['invoice'] });
@@ -304,6 +304,24 @@ export async function recordVipPromoReversal(supabase, stripe, chargeRef, event)
   }
   const subscriptionId = objectId(invoice.subscription);
   if (!subscriptionId) return false;
+  // The SQL reversal is deliberately one-way. A won dispute or a stale
+  // "created" event arriving after a win must never create a new hold.
+  // A prior hold still needs review: a separate refund may also exist.
+  if (event.startsWith('charge.dispute.')) {
+    if (!disputeId) throw new Error('Cannot verify dispute without its ID');
+    const dispute = await stripe.disputes.retrieve(disputeId);
+    if (dispute?.id !== disputeId || objectId(dispute.charge) !== chargeId
+        || !vipPaymentModeMatches(invoice, dispute) || !dispute.status
+        || (dispute.payment_intent && objectId(dispute.payment_intent) !== objectId(charge.payment_intent))) {
+      throw new Error('Cannot verify invoice dispute');
+    }
+    if (['won', 'warning_closed', 'prevented'].includes(dispute.status)) {
+      const { data, error } = await supabase.from('vip_subscriptions')
+        .select('stripe_subscription_id').eq('stripe_subscription_id', subscriptionId).maybeSingle();
+      if (error) throw error;
+      return data?.stripe_subscription_id === subscriptionId ? { reviewStatus: dispute.status } : false;
+    }
+  }
   const { data, error } = await supabase.rpc('fn_sp_vip_promo_payment_reversed', {
     p_stripe_invoice_id: invoice.id,
     p_stripe_subscription_id: subscriptionId,
