@@ -219,7 +219,7 @@ describe('Law 14: Meta CAPI Auth Unwrap, Dotted fbclid, EMQ Hashing, Retryable R
     assert.match(pixel, /method !== 'track' && method !== 'trackCustom'/);
     assert.match(pixel, /query\.set\('eid', opts\.eventID\)/);
     assert.match(compReg, /pixel_only/);
-    assert.match(regApi, /recordAndNotifyHostClubInviteSignup/);
+    assert.match(regApi, /recordClubInviteSignup/);
 
     // Signup fires reportSignupConversion in all 3 paths: handleSignUp, handleVerifyCode, and finishSocialProfile
     const conversionCalls = signup.match(/reportSignupConversion\(/g) || [];
@@ -387,7 +387,7 @@ describe('Law 18: Auth UX, Returning Social Users, Branded /auth/login, Email-OT
     // Returning social users get clubCompletion payload
     assert.match(detailsApi, /completed:\s*true/);
     assert.match(signup, /enrollment\.completed/);
-    assert.match(detailsApi, /recordAndNotifyHostClubInviteSignup/);
+    assert.match(detailsApi, /recordClubInviteSignup/);
 
     // Branded /auth/login obeys strict laws (zero <style>, exact 4 navigateWithFreshAuth, dynamic crypto-safe SSR import)
     assert.doesNotMatch(login, /<style\b/i, 'login.js must keep zero <style> tags');
@@ -408,7 +408,7 @@ describe('Law 18: Auth UX, Returning Social Users, Branded /auth/login, Email-OT
   });
 });
 
-describe('Law 19: Host Ticket Alerts, Duplicate Risk, Admin Dashboard, Funnel API & Lead Ads Auto-Chase', () => {
+describe('Law 19: Host Ticket Queue, Duplicate Risk, Admin Dashboard, Funnel API & Lead Ads Auto-Chase', () => {
   test('canonicalizeEmailForDuplicateCheck catches Gmail dot and +alias tricks without mangling non-Gmail addresses', () => {
     assert.equal(canonicalizeEmailForDuplicateCheck('J.O.H.N+kings1@gmail.com'), 'john@gmail.com');
     assert.equal(canonicalizeEmailForDuplicateCheck('john+burner@googlemail.com'), 'john@gmail.com');

@@ -159,10 +159,10 @@ export default async function handler(req, res) {
         });
         if (metadataError) throw new Error('Signup Details Save Failed');
         if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
-        // Notify club host + enqueue pending ticket for club-invited signups (non-blocking, idempotent).
+        // Queue the ticket silently. The membership receipt notifies the host.
         if (referral?.kind === 'club' && referral?.code) {
             try {
-                const { recordAndNotifyHostClubInviteSignup } = await import('../../../src/lib/acquisition/hostInviteTicketAlert.mjs');
+                const { recordClubInviteSignup } = await import('../../../src/lib/acquisition/hostInviteTicketAlert.mjs');
                 const { readMetaCookiesFromRequest } = await import('../../../src/lib/meta/capiServer.mjs');
                 const { attr } = readMetaCookiesFromRequest(req);
                 const fullName = account.user_metadata?.full_name || account.user_metadata?.name || '';
@@ -174,7 +174,7 @@ export default async function handler(req, res) {
                     || 'oauth'
                 );
                 const chosenAlias = profile?.username || req.body?.pokerAlias || '';
-                await recordAndNotifyHostClubInviteSignup(db, {
+                await recordClubInviteSignup(db, {
                     userId: caller.id,
                     email: account.email || '',
                     firstName: account.user_metadata?.first_name || parts[0] || '',
@@ -183,8 +183,6 @@ export default async function handler(req, res) {
                     inviteCode: referral.code,
                     clubId: referral.clubId || undefined,
                     inviterId: referral.inviterId || referral.referredBy || undefined,
-                    clubName: referral.clubName || 'Kings Club',
-                    clubNumber: referral.clubNumber || '25450',
                     authMethod: resolvedAuthProvider,
                     utm: attr || null,
                     phoneVerified: false,
@@ -248,7 +246,7 @@ export default async function handler(req, res) {
                     } catch { /* non-blocking CAPI signal */ }
                 }
             } catch {
-                /* host alert never blocks signup completion */
+                /* ticket tracking never blocks signup completion */
             }
         }
         return res.status(200).json({ success: true, next, referralNotice });

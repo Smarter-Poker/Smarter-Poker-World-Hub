@@ -57,7 +57,16 @@ export function isStoredTurnedOff(row) {
     return v === true || v === 'true';
 }
 
+// Retain old ticket records for audit, but only show the membership receipt.
+// The ticket producer used camelCase identity and risk fields. The receipt,
+// player welcome and separate payout events have different payloads.
+const TICKET_FIELDS = ['inviteCode', 'userId', 'clubId', 'riskLevel'];
+export const NOT_TICKET_SIGNUP_OR_FILTER = [
+    'type.is.null', 'type.neq.club_invite_joined', ...TICKET_FIELDS.map(key => `data->>${key}.is.null`),
+].join(',');
+
 export function isVisibleNotification(row, userId) {
+    if (row?.type === 'club_invite_joined' && TICKET_FIELDS.every(key => row.data?.[key] != null)) return false;
     const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
     return !!row && !isStoredTurnedOff(row) && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
 }

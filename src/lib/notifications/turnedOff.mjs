@@ -28,7 +28,7 @@ import {
     notificationTypesForKeys, notificationRowPrefKey, prefIsOff,
     PUSH_TYPE_KEYS, OPS_PREF_KEY_RE, OPS_ALERT_SOURCE,
 } from '../push/push-prefs.js';
-import { isStoredTurnedOff } from '../notificationVisibility.mjs';
+import { isStoredTurnedOff, NOT_TICKET_SIGNUP_OR_FILTER } from '../notificationVisibility.mjs';
 
 export { isStoredTurnedOff };
 
@@ -118,7 +118,8 @@ export function opsAlertOrFilter(turnedOffKeys) {
 export function withTurnedOffFilters(query, baseOrFilter, turnedOffKeys, extraHiddenTypes = []) {
     let q = query
         .or(visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenTypes))
-        .or(NOT_TURNED_OFF_OR_FILTER);
+        .or(NOT_TURNED_OFF_OR_FILTER)
+        .or(NOT_TICKET_SIGNUP_OR_FILTER);
     const ops = opsAlertOrFilter(turnedOffKeys);
     if (ops) q = q.or(ops);
     return q;

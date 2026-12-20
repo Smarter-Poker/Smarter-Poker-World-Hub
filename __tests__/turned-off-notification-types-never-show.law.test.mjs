@@ -449,3 +449,18 @@ test('loadNotificationPushFacts names the ops key and the stored marker per noti
         [uuid(8)]: { turnedOff: true, prefKey: 'like' },
     });
 });
+
+test('ticket signup copies never occupy feed pages, unread counts, cached rows or realtime', () => {
+    const filters = [];
+    const q = { or(f) { filters.push(f); return q; } };
+    turnedOff.withTurnedOffFilters(q, FEED_VISIBLE_TYPE_OR_FILTER, new Set());
+    const ticket = { type: 'club_invite_joined', data: { userId: USER, clubId: uuid(1), inviteCode: 'CODE', riskLevel: 'low' } };
+    const joined = { type: 'club_invite_joined', data: { referee_id: USER, club_id: uuid(1), membership_status: 'active' } };
+    const keep = [joined, { type: 'club_invite_joined', data: { source: 'club_host_auto_welcome' } },
+        { type: 'system', data: ticket.data }, { type: null, data: null }];
+    const rows = [ticket, ...keep];
+    assert.deepEqual(rows.filter(row => filters.every(f => orMatches(row, f))), keep);
+    assert.deepEqual(rows.filter(row => isVisibleNotification(row, USER)), keep);
+    const raw = notificationCache([joined, ticket], USER);
+    assert.equal(readNotificationCache(raw, USER).length, 1);
+});
