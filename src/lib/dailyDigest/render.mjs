@@ -1145,6 +1145,27 @@ export function tourSourceRows(digest) {
     return rows;
 }
 
+// Requests refused for volume (2026-12-20). Hidden on a day with none.
+const LIMITER_REFUSALS_RED_AT = 50;
+export function limiterRefusalRows(digest) {
+    const l = digest && digest.limiter_refusals;
+    if (!l) return [];
+    if (l.error) return [['Report Unavailable', 'Unavailable', `api_rate_limit_refusals could not be read: ${String(l.error).slice(0, 160)}`, true]];
+    if (!(l.total > 0)) return [];
+    const rows = [['Refused Requests', fmtInt(l.total),
+        `Across ${fmtInt(l.route_count)} route${l.route_count === 1 ? '' : 's'}; a floor, not an exact count`, false]];
+    for (const r of l.routes || []) {
+        rows.push([r.route, fmtInt(r.refusals), '', r.refusals >= LIMITER_REFUSALS_RED_AT]);
+    }
+    return rows;
+}
+
+function limiterRefusalCard(digest) {
+    const rows = limiterRefusalRows(digest);
+    if (!rows.length) return '';
+    return cardOpen('Requests Refused For Volume') + rows.map((r) => rowHtml(r[0], esc(r[1]), r[2], r[3], false)).join('') + cardClose;
+}
+
 function homeGamesCard(digest) {
     const rows = homeGamesRows(digest);
     if (!rows.length) return '';
@@ -1190,6 +1211,7 @@ export function buildHtml(digest, opts = {}) {
     }
     body += freeBuyFundingCard(digest);
     body += tourSourceCard(digest);
+    body += limiterRefusalCard(digest);
     body += homeGamesCard(digest);
     if (!opts.email) body += horseRosterCard(digest);
     else body += listCard('Horse Roster', horseRosterRows(digest).slice(0, 6));
@@ -1699,6 +1721,11 @@ export function buildText(digest, opts = {}) {
     if (tourRows.length) {
         lines.push('', 'TOUR SCHEDULE SOURCES');
         for (const [label, value, sub] of tourRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
+    }
+    const refusalRows = limiterRefusalRows(digest);
+    if (refusalRows.length) {
+        lines.push('', 'REQUESTS REFUSED FOR VOLUME');
+        for (const [label, value, sub] of refusalRows) lines.push(`${label}: ${value}${sub ? `  (${sub})` : ''}`);
     }
     const homeRows = homeGamesRows(digest);
     if (homeRows.length) {

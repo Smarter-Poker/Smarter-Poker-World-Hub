@@ -370,6 +370,54 @@ export async function loadUndeliveredTexts(sb, day) {
     } catch (err) { return { day, error: String(err?.message || err) }; }
 }
 
+// Requests the rate limiter refused that day (2026-12-20). One row per route
+// and cap, written in batches by src/lib/rateLimitRefusals.mjs. The counts are
+// a floor: a server instance that shuts down before its next batch loses what
+// it had not sent. Shown so a limit that is turning real people away is seen
+// the next morning instead of being reported by a player.
+export const LIMITER_REFUSALS_ATTENTION_AT = 50;
+
+export async function loadLimiterRefusals(sb, day) {
+    try {
+        const { data, error } = await sb.from('api_rate_limit_refusals').select('route, cap, refusals')
+            .eq('day', day).order('refusals', { ascending: false }).limit(500);
+        if (error) return { day, error: error.message };
+        const byRoute = new Map();
+        for (const r of data || []) {
+            const n = Number(r.refusals) || 0;
+            if (n <= 0 || typeof r.route !== 'string') continue;
+            const entry = byRoute.get(r.route) || { route: r.route, refusals: 0, caps: [] };
+            entry.refusals += n;
+            if (typeof r.cap === 'string' && !entry.caps.includes(r.cap)) entry.caps.push(r.cap);
+            byRoute.set(r.route, entry);
+        }
+        const routes = [...byRoute.values()].sort((a, b) => b.refusals - a.refusals || a.route.localeCompare(b.route));
+        return { day, total: routes.reduce((sum, r) => sum + r.refusals, 0), route_count: routes.length, routes: routes.slice(0, 5) };
+    } catch (err) { return { day, error: String(err?.message || err) }; }
+}
+
+export function limiterRefusalsTitle(l) {
+    const top = (l.routes || [])[0];
+    return `${Number(l.total).toLocaleString('en-US')} request${l.total === 1 ? ' was' : 's were'} refused for volume`
+        + (top ? ` (most: ${top.route}, ${Number(top.refusals).toLocaleString('en-US')})` : '');
+}
+
+/** Attaches the day's refusals and raises one attention item when a single route is refusing a lot. */
+export function addLimiterRefusalAttention(digest, refusals) {
+    if (!digest) return;
+    digest.limiter_refusals = refusals;
+    const top = refusals && !refusals.error ? (refusals.routes || [])[0] : null;
+    if (!top || top.refusals < LIMITER_REFUSALS_ATTENTION_AT) return;
+    pushAttention(digest, {
+        rule: 'limiter_refusals_high',
+        severity: 'warning',
+        status: 'not_picked_up',
+        title: limiterRefusalsTitle(refusals),
+        detail: refusals,
+        dispatch: false,
+    });
+}
+
 export function undeliveredTextsTitle(u) {
     const parts = Object.entries(u.by_code || {}).sort((a, b) => b[1] - a[1])
         .map(([code, n]) => `${n} ${SMS_ERROR_LABELS[code] || (code === 'none' ? 'no reason given' : `error ${code}`)}`);
@@ -1179,6 +1227,7 @@ export async function loadDigestData(sb, day, { withCosts = true, dispatch = tru
     if (digest && !digest.week) {
         digest.week = await loadWeeklySummary(sb, day);
     }
+    addLimiterRefusalAttention(digest, await loadLimiterRefusals(sb, day));
     const undelivered = await loadUndeliveredTexts(sb, day);
     if (digest) digest.undelivered_texts = undelivered;
     if (digest && undelivered && !undelivered.error && undelivered.total > 0) {
