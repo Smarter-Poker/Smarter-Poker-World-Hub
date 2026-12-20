@@ -35,6 +35,7 @@ async function fixture(options = {}) {
   const state = (actor = actors[0].id, conv = conversations[0].id) => { const k = key(actor, conv); if (!states.has(k)) states.set(k, empty()); return states.get(k); };
   const savedFor = (actor, conv) => [...saved.values()].filter(item => item.actor === actor && (!conv || item.conversationId === conv) && item.saved && !item.unavailable && !revoked.has(item.conversationId) && histories.get(item.conversationId)?.some(message => message.id === item.messageId)).map(({ actor: _actor, ...item }) => ({ ...clone(item), message: clone(histories.get(item.conversationId)?.find(message => message.id === item.messageId)) }));
   let holdRead = false, readHeld = false, failDraft = 0;
+  const throttled = new Map();
   const conflictFields = new Set();
   const releaseReads = [];
   const actorFrom = request => { try { const token = request.headers().authorization?.replace(/^Bearer /, ''); const uid = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub; return actors.find(actor => actor.id === uid) || actors[0]; } catch { return actors[0]; } };
@@ -100,6 +101,7 @@ async function fixture(options = {}) {
           if (conflictFields.delete(body.field)) current[body.field] = body.field === 'draft'
             ? { text: 'Other Tab Draft', replyToId: null, revision: current.draft.revision + 1 }
             : { messageId: histories.get(body.conversationId)[0].id, offset: 0, revision: current.position.revision + 5 };
+          if ((throttled.get(body.field) || 0) > 0) { throttled.set(body.field, throttled.get(body.field) - 1); return respond({ success: false, error: 'Too many requests', retryAfter: 2 }, 429); }
           if (body.field === 'draft' && failDraft > 0) { failDraft--; return respond({ success: false, error: 'Fixture Save Temporarily Unavailable' }, 503); }
           const savedKey = `${actor.id}:${body.value?.messageId}`;
           const previous = body.field === 'saved' ? saved.get(savedKey) || { revision: 0, saved: false } : current[body.field];
@@ -149,7 +151,7 @@ async function fixture(options = {}) {
   const newPage = async () => { const page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => report.errors.push(error.message)); return page; };
   const open = async (page, conv = conversations[0]) => { await page.goto(`${base.origin}/hub/messenger?conversation=${conv.id}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor(); };
   return { context, state, states, saved, histories, watermarks, revoked, requests, readReceipts, failures, forbidden, newPage, open,
-    hold: () => { holdRead = true; }, held: () => readHeld, release: () => { holdRead = false; releaseReads.splice(0).forEach(resolve => resolve()); }, failDraft: () => { failDraft++; }, conflictNext: field => { conflictFields.add(field); },
+    hold: () => { holdRead = true; }, held: () => readHeld, release: () => { holdRead = false; releaseReads.splice(0).forEach(resolve => resolve()); }, failDraft: () => { failDraft++; }, throttle: (field, times) => { throttled.set(field, times); }, conflictNext: field => { conflictFields.add(field); },
     async switchActor(page, actor) {
       await page.evaluate(current => { localStorage.setItem('smarter-poker-auth', JSON.stringify(current)); const channel = new BroadcastChannel('smarter-poker-auth'); channel.postMessage({ event: 'SIGNED_IN', session: current }); channel.close(); }, session(actor));
       const broadcaster = await context.newPage();
@@ -166,6 +168,14 @@ async function fixture(options = {}) {
       return row;
     } };
 }
+
+// The full-page messenger saves the reading position when the person leaves
+// (hides the tab, changes conversation, closes the page), not while scrolling.
+const leave = page => page.evaluate(() => {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+  delete document.visibilityState;
+});
 
 async function check(name, options, run) {
   if (selectedCase && selectedCase !== name) return;
@@ -259,14 +269,44 @@ async function visibleInPane(page, messageId) {
     const positionConflict = page.waitForResponse(response => response.url().endsWith('/api/messenger/continuity')
       && response.status() === 409 && response.request().postDataJSON()?.field === 'position');
     await pane.evaluate(node => { node.scrollTop -= 160; node.dispatchEvent(new Event('scroll')); });
+    await leave(page);
     await positionConflict;
     const peerRevision = f.state().position.revision;
     await expect(page.getByText('Your Reading Position Changed On Another Device.', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Keep This Position|Use Saved Position/ })).toHaveCount(0);
     await pane.evaluate(node => { node.scrollTop -= 160; node.dispatchEvent(new Event('scroll')); });
+    await leave(page);
     await expect.poll(() => f.state().position.revision).toBeGreaterThan(peerRevision);
     await page.screenshot({ path: path.join(evidence, 'draft-conflict-recovered.png') });
   });
+  // 2026-12-20: the server refusing an automatic save for volume is not the
+  // person's problem. Nothing is shown, the text stays, and the page sends it
+  // again after the server's wait. Scrolling alone sends nothing.
+  await check('refused-autosave-is-quiet-and-recovers', { long: true }, async f => {
+    const page = await f.newPage();
+    await f.open(page);
+    const box = page.getByRole('textbox', { name: 'Message', exact: true });
+    await box.waitFor();
+    f.throttle('draft', 2);
+    const refused = page.waitForResponse(response => response.url().endsWith('/api/messenger/continuity') && response.status() === 429);
+    await box.fill('Quiet Refused Draft');
+    await refused;
+    await expect(page.getByText(/too many requests/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Retry Continuity', exact: true })).toHaveCount(0);
+    await expect(box).toHaveValue('Quiet Refused Draft');
+    await expect.poll(() => f.state().draft.text, { timeout: 20000 }).toBe('Quiet Refused Draft');
+    await expect(page.getByText(/too many requests/i)).toHaveCount(0);
+    const writes = () => f.requests.filter(r => r.route.endsWith('/continuity') && r.body.action === 'write');
+    const before = writes().filter(r => r.body.field === 'position').length;
+    const pane = page.locator('[data-messenger-message-scroll]');
+    for (let n = 0; n < 6; n++) { await pane.evaluate(node => { node.scrollTop -= 80; node.dispatchEvent(new Event('scroll')); }); await page.waitForTimeout(250); }
+    await page.waitForTimeout(900);
+    assert.equal(writes().filter(r => r.body.field === 'position').length, before, 'Scrolling alone saved the reading position');
+    await leave(page);
+    await expect.poll(() => writes().filter(r => r.body.field === 'position').length).toBe(before + 1);
+    report.refusedAutosave = { draftWrites: writes().filter(r => r.body.field === 'draft').length, positionWritesAfterSixScrolls: 1 };
+  });
+
   await check('two-tabs-pin-save-remove-convergence', {}, async f => {
     const page = await f.newPage(), peer = await f.newPage();
     await f.open(page); await f.open(peer);
@@ -327,6 +367,7 @@ async function visibleInPane(page, messageId) {
     await page.getByRole('button', { name: 'Load Newer Messages', exact: true }).click();
     await expect.poll(() => f.requests.some(r => r.route.endsWith('/get-messages') && r.body.after)).toBe(true);
     await page.locator('[data-messenger-message-scroll]').evaluate(pane => { pane.scrollTop += 160; pane.dispatchEvent(new Event('scroll')); });
+    await leave(page);
     await expect.poll(() => f.state().position.revision).toBeGreaterThan(1);
     const position = clone(f.state().position);
     report.readingCheckpoint = { position, visibleOffset: await page.locator(`[data-message-id="${position.messageId}"]`).evaluate(node => Math.round(node.getBoundingClientRect().top - document.querySelector('[data-messenger-message-scroll]').getBoundingClientRect().top)).catch(() => null) };
