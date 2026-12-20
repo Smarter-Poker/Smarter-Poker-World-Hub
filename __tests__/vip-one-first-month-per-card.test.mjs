@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 
+import { releaseRefundedIntro } from '../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
 import {
@@ -110,6 +111,11 @@ function harness({
         const filters = {};
         const query = {
           select() { return query; },
+          delete() {
+            assert.equal(table, 'vip_subscription_checkout_claims');
+            mutations.push({ table, kind: 'release', filters });
+            return query;
+          },
           eq(field, value) { filters[field] = value; return query; },
           async upsert(row, options) {
             mutations.push({ table, row, options });
@@ -225,6 +231,7 @@ function harness({
     stripe,
     getSupabase,
     vipDiscountedAdmissionDecision,
+    releaseRefundedIntro,
     STRIPE_VIP_AUTHORITY: AUTH,
     classifyStripeSubscriptionForVip: (s) => s.authority,
     classifyStripeCheckoutSessionForVip: (c) => (c?.metadata?.type === 'subscription' ? AUTH.VIP : AUTH.UNKNOWN),
@@ -278,6 +285,9 @@ test('another account paying $1 with the same card is refunded and ended, never 
   assert.deepEqual(stripeMutations(h), ['refund', 'cancel'], 'refund first, then end it');
   const refund = h.mutations.find((m) => m.kind === 'refund');
   assert.equal(refund.params.amount, 100);
+  assert.equal(h.mutations.at(-1).kind, 'release');
+  assert.deepEqual(h.mutations.at(-1).filters, { state: 'open', user_id: USER_B,
+    request_id: 'request-1', intent_hash: 'b'.repeat(64), session_id: SESSION });
   assert.equal(refund.params.payment_intent, 'pi_first');
   assert.equal(refund.params.metadata.smarter_poker_reason, 'vip_intro_card_reused');
   assert.equal(refund.params.metadata.stripe_subscription_id, SUB);
@@ -441,4 +451,61 @@ test('the ledger migration: two service-only tables, RLS on, no policies, no for
   assert.doesNotMatch(body, /REFERENCES/);
   assert.doesNotMatch(body, /CREATE POLICY/);
   assert.equal((body.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 2);
+});
+
+test('only a proven, fully refunded $1 card reuse closes the signup and releases its exact request', async () => {
+  const { verifiedIntroRefund, refundedIntroSession } =
+    await import('../src/lib/store/vipIntroRefund.mjs');
+  const { normalizeVerifiedCheckoutStatus, checkoutRequestReplacementRequired } =
+    await import('../src/lib/store/verifiedCheckoutUrl.mjs');
+  const sub = subscription();
+  sub.status = 'canceled';
+  sub.metadata.checkout_request_id = 'request-0000001';
+  const session = {
+    id: 'cs_live_ABCDEF123456', customer: CUSTOMER, mode: 'subscription',
+    metadata: { ...sub.metadata }, subscription: SUB, invoice: INVOICE,
+    status: 'complete', payment_status: 'paid', amount_total: 100, currency: 'usd',
+  };
+  const invoice = { id: INVOICE, subscription: sub, customer: CUSTOMER, billing_reason: 'subscription_create',
+    charge: 'ch_exact', paid: true, amount_paid: 100, currency: 'usd' };
+  const refund = { status: 'succeeded', amount: 100, charge: 'ch_exact', currency: 'usd',
+    metadata: { stripe_invoice_id: INVOICE, stripe_subscription_id: SUB, smarter_poker_reason: 'vip_intro_card_reused' } };
+  const stripe = {
+    checkout: { sessions: { list: async () => ({ data: [session], has_more: false }) } },
+    invoices: { retrieve: async () => invoice },
+    refunds: { list: async () => ({ data: [refund], has_more: false }) },
+  };
+  for (const [target, key, value] of [
+    [sub, 'status', 'active'], [session, 'payment_status', 'unpaid'],
+    [session.metadata, 'user_id', USER_B], [session.metadata, 'checkout_request_id', 'wrong'],
+    [invoice, 'billing_reason', 'subscription_cycle'], [invoice, 'customer', 'other'],
+    [refund, 'charge', 'wrong'], [refund, 'amount', 50], [refund, 'status', 'pending'],
+    [refund.metadata, 'stripe_invoice_id', 'wrong'], [refund.metadata, 'stripe_subscription_id', 'wrong'],
+    [refund.metadata, 'smarter_poker_reason', 'other'],
+  ]) {
+    const saved = target[key];
+    target[key] = value;
+    assert.equal(await verifiedIntroRefund(stripe, session), false, key);
+    target[key] = saved;
+  }
+  assert.equal(await verifiedIntroRefund(stripe, session), true);
+  assert.equal(await refundedIntroSession(stripe, sub.id, 'ch_other'), null);
+  assert.equal(await refundedIntroSession(stripe, sub.id, 'ch_exact'), session);
+  const filters = {};
+  const query = { delete() { return query; }, eq(k, v) { filters[k] = v; return query; } };
+  await releaseRefundedIntro({ from(t) { assert.equal(t, 'vip_subscription_checkout_claims'); return query; } }, session);
+  assert.deepEqual(filters, { state: 'open', user_id: USER_A, request_id: sub.metadata.checkout_request_id,
+    intent_hash: sub.metadata.checkout_intent_hash, session_id: session.id });
+  const expected = { accountId: USER_A, sessionId: session.id };
+  const receipt = { ...expected, type: 'subscription', status: 'refunded', requestId: sub.metadata.checkout_request_id,
+    paymentStatus: 'paid', sessionStatus: 'complete', currency: 'usd', amountTotal: 100,
+    walletBalance: null, diamonds: null, cartItems: [], orderId: null, orderSource: null,
+    label: null, purchaseKind: null, itemId: null, redemptionStatus: null, redemptionError: null };
+  const normalize = (fields) => normalizeVerifiedCheckoutStatus({ success: true, data: { ...receipt, ...fields } }, expected);
+  assert.equal(normalize({})?.status, 'refunded');
+  for (const patch of [{ accountId: USER_B }, { type: 'diamonds' }, { amountTotal: 2000 },
+    { paymentStatus: 'unpaid' }, { sessionStatus: 'open' }, { walletBalance: 500 }, { orderId: 'wrong' }]) {
+    assert.equal(normalize(patch), null);
+  }
+  assert.equal(checkoutRequestReplacementRequired({ code: 'VIP_INTRO_REFUNDED' }), true);
 });

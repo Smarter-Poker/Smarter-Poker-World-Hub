@@ -1434,7 +1434,7 @@ export default function DiamondStorePage({
             );
             broadcastSync('smarter_poker_diamond_sync', 'refresh');
           }
-          const isTerminal = status === 'complete' || status === 'failed';
+          const isTerminal = status === 'complete' || status === 'failed' || status === 'refunded';
           const recoveryRetired =
             !isTerminal ||
             clearCommerceRequestById({
@@ -1490,6 +1490,7 @@ export default function DiamondStorePage({
             }
             return;
           }
+          if (status === 'refunded') return;
           if (status === 'failed') {
             captureStoreEvent('checkout_failed', {
               route: activeTab,
@@ -3850,6 +3851,7 @@ export default function DiamondStorePage({
                           ? `Your Free VIP Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. `
                           : ''}{VIP_SIGNUP_PROMO_COPY.activeMemberLine}</p>
                         <p>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure}</p>
+                        <p>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>
                       </div>
                       <a href={vipProduct && vipProduct.plan !== 'monthly' ? vipProductPath('monthly') : '#vip-plans'}
                         className={`${vipStyles.action} ${vipStyles.primaryAction}`}
@@ -3912,6 +3914,9 @@ export default function DiamondStorePage({
                           <span className={vipStyles.savings}>Save ${formatStoreUsd(VIP_MEMBERSHIP.yearly.savings)} A Year Compared With Monthly.</span>
                         )}
                       </div>
+                      {selectedVipIntro && (
+                        <p className={vipStyles.termsNote}>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>
+                      )}
                       {vipTermRunningUntil && vipCardReady && !lifetimeSelected && (
                         <p className={vipStyles.termsNote} role="status">
                           Your Current VIP Runs Until {new Date(vipTermRunningUntil).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}. Card Checkout For This Plan Opens That Day, So You Never Pay For Time You Already Have.

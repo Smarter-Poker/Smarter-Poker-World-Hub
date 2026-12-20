@@ -3,11 +3,11 @@ const MAX_CHECKOUT_URL_LENGTH = 4096;
 const VERIFIED_CHECKOUT_HOSTS = new Set(['checkout.stripe.com']);
 const STRIPE_CHECKOUT_SESSION_ID_RE = /^cs_(?:test|live)_[A-Za-z0-9]{6,255}$/;
 const CHECKOUT_REQUEST_ID_RE = /^[a-z0-9][a-z0-9_-]{11,127}$/i;
-const CHECKOUT_REQUEST_REPLACEMENT_CODES = new Set(['CHECKOUT_EXPIRED']);
+const CHECKOUT_REQUEST_REPLACEMENT_CODES = new Set(['CHECKOUT_EXPIRED', 'VIP_INTRO_REFUNDED']);
 const CHECKOUT_STATUS_TYPES = new Set(['diamonds', 'merchandise', 'subscription', 'vip_lifetime']);
 const CHECKOUT_PAYMENT_STATUSES = new Set(['paid', 'unpaid', 'no_payment_required']);
 const CHECKOUT_SESSION_STATUSES = new Set(['open', 'complete', 'expired']);
-const CHECKOUT_RECORD_STATUSES = new Set(['pending', 'complete', 'failed']);
+const CHECKOUT_RECORD_STATUSES = new Set(['pending', 'complete', 'failed', 'refunded']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const POSTGRES_INT4_MIN = -2_147_483_648;
 const POSTGRES_INT4_MAX = 2_147_483_647;
@@ -595,6 +595,11 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
         data.sessionStatus !== 'complete' ||
         !orderId.value ||
         orderSource !== expectedOrderSource)) ||
+    (data.status === 'refunded' &&
+      (data.type !== 'subscription' || data.paymentStatus !== 'paid' ||
+        data.sessionStatus !== 'complete' || amountTotal !== VIP_INTRO_OFFER.firstPeriodCents ||
+        orderId.value !== null || orderSource !== null || walletBalance !== null ||
+        diamonds !== null || cartItems.length !== 0)) ||
     (data.status === 'failed' &&
       (data.paymentStatus !== 'unpaid' || data.sessionStatus !== 'expired')) ||
     (data.status === 'pending' && data.sessionStatus === 'expired')
