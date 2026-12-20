@@ -306,6 +306,21 @@ async function handler(req, res) {
                 campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
                 providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
             };
+            const rawView24h = Number(healthRes?.data?.new_users_24h || 0);
+            const real24h = useCanonicalCounts ? Number(realActivity.realCounts.new_users_24h || 0) : rawView24h;
+            const viewExcluded24h = useCanonicalCounts ? Math.max(0, rawView24h - real24h) : 0;
+            const filteredSynthetic24h = useCanonicalCounts
+                ? Math.max(viewExcluded24h, Number(realActivity.realCounts.excluded24h || 0))
+                : 0;
+            const signupTrend = useCanonicalCounts
+                ? {
+                    dailySeries: Array.isArray(realActivity.dailySeries) ? realActivity.dailySeries : [],
+                    deltas: realActivity.deltas || null,
+                    filteredSynthetic24h,
+                    filteredSynthetic7d: Number(realActivity.realCounts.excluded7d || 0),
+                }
+                : null;
+
             const basePayload = {
                 section,
                 health: mergedHealth,
@@ -315,6 +330,7 @@ async function handler(req, res) {
                 generatedAt: new Date().toISOString(),
                 dataSources,
                 recentSignups,
+                signupTrend,
                 kingsClubInvites,
                 kingsClubTickets: ticketRows,
                 kingsClubAdFunnel,

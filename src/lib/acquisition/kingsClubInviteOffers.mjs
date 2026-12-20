@@ -269,7 +269,7 @@ export async function runKingsClubInviteOffers(
               userId: OWNER_USER_ID,
               title: 'Invited Player Joined KINGS CLUB (+25 Chips)',
               body: `An invited independent player just joined KINGS CLUB (#25450) and automatically claimed ${row.amount || KINGS_CLUB_BONUS_CHIPS} free promo chips.`,
-              url: '/admin/signup-health',
+              url: '/admin/signup-health#kings-club-tickets',
               tag: `kings-club-invite-claimed:${row.user_id || 'unknown'}`,
               data: { source: 'kings_club_invite_claimed', claimedUserId: row.user_id, amount: row.amount || KINGS_CLUB_BONUS_CHIPS },
             });

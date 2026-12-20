@@ -369,6 +369,10 @@ test('OperatorConsoleShell exposes 1-tap Console Switcher and 2FA status pill, a
   assert.match(shell, /operator-console-switcher/);
   assert.match(shell, /Consoles/);
   assert.match(shell, /\/api\/auth\/mfa\/check-trusted/);
+  assert.match(shell, /fetch\('\/api\/auth\/mfa\/check-trusted',\s*\{\s*method:\s*'GET'/);
+  const checkTrustedSrc = read('pages/api/auth/mfa/check-trusted.js');
+  assert.match(checkTrustedSrc, /req\.method !== 'POST' && req\.method !== 'GET'/);
+  assert.match(checkTrustedSrc, /if \(isReadOnlyStatus\) \{\s*return res\.status\(200\)\.json\(/);
   assert.match(shell, /2FA Ready/);
   assert.match(shell, /Verify 2FA/);
   assert.match(shell, /Enroll 2FA/);
@@ -465,4 +469,104 @@ test('real-human signup counts exclude soft-deleted users, horses, probe.smarter
   assert.match(uiSrc, /loadRealHumanSignupActivity/);
   assert.match(uiSrc, /Cross-Surface Ratio/);
   assert.match(uiSrc, /Direct \+ Click Entry/);
+});
+
+test('Wave 2 hardening: sp_real_humans parity, emailStatus truth, 7d dailySeries/deltas, banner dedup, and deep-link anchors', async () => {
+  const now = Date.parse('2026-12-20T06:00:00.000Z');
+  const h2 = new Date(now - 2 * 3600_000).toISOString();
+  const h30 = new Date(now - 30 * 3600_000).toISOString();
+  const d9 = new Date(now - 9 * 86400_000).toISOString();
+
+  const mockSb = {
+    auth: {
+      admin: {
+        listUsers: async () => ({
+          data: {
+            users: [
+              // Real humans in last 24h (2)
+              { id: 'h-verified', email: 'real1@gmail.com', email_confirmed_at: h2, created_at: h2, app_metadata: { provider: 'google' }, user_metadata: { username: 'RealOne' } },
+              { id: 'h-unproven', email: 'reddit1@gmail.com', email_confirmed_at: h2, created_at: h2, app_metadata: { provider: 'email', email_ownership: 'unproven' }, user_metadata: { username: 'RedditPlayer' } },
+              // Real human in prior 24h (1)
+              { id: 'h-prior24', email: 'real2@yahoo.com', email_confirmed_at: null, created_at: h30, app_metadata: { provider: 'email' }, user_metadata: { username: 'PriorDay' } },
+              // Real human in prior 7d (1)
+              { id: 'h-prior7d', email: 'real3@icloud.com', email_confirmed_at: d9, created_at: d9, app_metadata: { provider: 'facebook' }, user_metadata: { username: 'LastWeek' } },
+              // Synthetic / sp_real_humans exclusions
+              { id: '00000000-0000-0000-0000-000000000001', email: 'seed@gmail.com', created_at: h2, app_metadata: {}, user_metadata: {} },
+              { id: 'anon-1', is_anonymous: true, email: 'anon@gmail.com', created_at: h2, app_metadata: {}, user_metadata: {} },
+              { id: 'corp-1', email: 'ops@pepnationlab.com', created_at: h2, app_metadata: {}, user_metadata: {} },
+              { id: 'corp-2', email: 'ops@bekavactrading.com', created_at: h2, app_metadata: {}, user_metadata: {} },
+              { id: 'ex-1', email: 'qa@example.com', created_at: h2, app_metadata: {}, user_metadata: {} },
+              { id: 'qa-1', email: 'player@gmail.com', created_at: h2, app_metadata: {}, user_metadata: { username: 'reels_qa_01' } },
+              { id: 'triv-1', email: 'player2@gmail.com', created_at: h2, app_metadata: {}, user_metadata: { username: 'trivia_canary_01' } },
+              { id: 'codex-1', email: 'player3@gmail.com', created_at: h2, app_metadata: {}, user_metadata: { username: 'codex-bot-1' } },
+              { id: 'cert-tbl-1', email: 'cert@gmail.com', created_at: h2, app_metadata: {}, user_metadata: { username: 'CleanLooking' } },
+            ],
+          },
+          error: null,
+        }),
+      },
+    },
+    from: (table) => ({
+      select: () => ({
+        in: async () => {
+          if (table === 'ca_cert_accounts') {
+            return { data: [{ user_id: 'cert-tbl-1', active: true }], error: null };
+          }
+          if (table === 'profiles') {
+            return {
+              data: [
+                { id: 'h-verified', username: 'RealOne', display_name: null, is_horse: false, phone_verified: true, email_verified: false, social_profile_completed: true, total_hands_played: 4 },
+                { id: 'h-unproven', username: 'RedditPlayer', display_name: null, is_horse: false, phone_verified: false, email_verified: false, social_profile_completed: false, total_hands_played: 0 },
+                { id: 'h-prior24', username: 'PriorDay', display_name: null, is_horse: false, phone_verified: false, email_verified: false, social_profile_completed: false, total_hands_played: 0 },
+              ],
+              error: null,
+            };
+          }
+          return { data: [], error: null };
+        },
+      }),
+    }),
+  };
+
+  const act = await loadRealHumanSignupActivity(mockSb, { now, timeoutMs: 2000, maxPages: 1, perPage: 100, includeRecent: true });
+  assert.equal(act.available, true);
+  assert.equal(act.realCounts.new_users_24h, 2);
+  assert.equal(act.realCounts.new_users_7d, 3);
+  assert.equal(act.realCounts.excluded24h, 9);
+  assert.equal(act.realCounts.excluded7d, 9);
+  assert.equal(act.dailySeries.length, 7);
+  assert.equal(act.dailySeries.reduce((sum, d) => sum + d.count, 0), 3);
+  assert.equal(act.deltas.last24h, 2);
+  assert.equal(act.deltas.prior24h, 1);
+  assert.equal(act.deltas.dayDeltaPct, 100);
+  assert.equal(act.deltas.last7d, 3);
+  assert.equal(act.deltas.prior7d, 1);
+  assert.equal(act.deltas.weekDeltaPct, 200);
+
+  const byId = Object.fromEntries(act.recentSignups.map((r) => [r.id, r]));
+  assert.equal(byId['h-verified'].emailStatus, 'verified');
+  assert.equal(byId['h-verified'].emailVerified, true);
+  assert.equal(byId['h-unproven'].emailStatus, 'unproven', 'unproven email_ownership must NOT show as verified without profiles.email_verified');
+  assert.equal(byId['h-unproven'].emailVerified, false);
+  assert.equal(byId['h-prior24'].emailStatus, 'unconfirmed');
+  assert.equal(byId['h-prior24'].emailVerified, false);
+
+  const bannerSrc = read('src/components/seo/SmarterUnlockedWelcomeBanner.jsx');
+  assert.match(bannerSrc, /sp:seo-activation-tracked:/);
+  assert.match(bannerSrc, /entry_surface:/);
+
+  const ownerAlertSrc = read('src/lib/acquisition/ownerNewUserAlert.mjs');
+  assert.match(ownerAlertSrc, /\/admin\/signup-health#latest-signups/);
+
+  const kingsClubSrc = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
+  assert.match(kingsClubSrc, /\/admin\/signup-health#kings-club-tickets/);
+
+  const apiSrc = read('pages/api/admin/auth-health-data.js');
+  assert.match(apiSrc, /const signupTrend =/);
+  assert.match(apiSrc, /filteredSynthetic24h/);
+
+  const uiSrc = read('pages/admin/signup-health.js');
+  assert.match(uiSrc, /SignupTrendCard/);
+  assert.match(uiSrc, /filtered-synthetic-pill/);
+  assert.match(uiSrc, /Pending Link/);
 });

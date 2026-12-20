@@ -306,7 +306,7 @@ export async function notifyOwnerOfIndependentSignup(
         type: 'system',
         title: summary.title,
         body: summary.body,
-        url: '/admin/signup-health',
+        url: '/admin/signup-health#latest-signups',
         withPush: true,
         tag: alertTag,
         data: {
@@ -344,7 +344,7 @@ export async function notifyOwnerOfIndependentSignup(
       `<li><strong>Landing Page:</strong> ${escapeHtml(summary.landingPath)}</li>`,
       `<li><strong>Conversion Gate:</strong> ${escapeHtml(summary.unlockKey)}</li>`,
       `</ul>`,
-      `<p><a href="https://smarter.poker/admin/signup-health">Open Signup Health Dashboard</a></p>`,
+      `<p><a href="https://smarter.poker/admin/signup-health#latest-signups">Open Signup Health Dashboard</a></p>`,
     ].join('');
 
     if (typeof sendEmail === 'function') {
@@ -352,7 +352,7 @@ export async function notifyOwnerOfIndependentSignup(
         to: ownerEmail,
         subject: summary.title,
         html,
-        text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health`,
+        text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health#latest-signups`,
       });
       emailOk = Boolean(r?.ok !== false);
     } else if (apiKey && ownerEmail) {
@@ -367,7 +367,7 @@ export async function notifyOwnerOfIndependentSignup(
           to: [ownerEmail],
           subject: summary.title,
           html,
-          text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health`,
+          text: `${summary.title}\n${summary.body}\nhttps://smarter.poker/admin/signup-health#latest-signups`,
         }),
         signal: AbortSignal.timeout(6000),
       });
