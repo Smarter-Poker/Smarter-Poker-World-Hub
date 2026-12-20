@@ -165,7 +165,7 @@ self.addEventListener('push', (event) => {
 
     // Older in-flight accounting payloads can contain private invoice text.
     // These markers only restrict presentation; they never establish access.
-    const details = data?.data && typeof data.data === 'object' ? data.data : {};
+    let details = data?.data && typeof data.data === 'object' ? data.data : {};
     const deliveryReceipt = readDeliveryReceipt(details);
     let displayed = false;
     const accounting = data?.event === 'accounting_invoice' || details.event === 'accounting_invoice' ||
@@ -179,6 +179,7 @@ self.addEventListener('push', (event) => {
             event: 'accounting_invoice', outboxId: details.outboxId ?? data.outboxId,
             accountingNotificationId: details.accountingNotificationId ?? data.accountingNotificationId,
         };
+        details = {};
     }
 
     const title = toTitleCase(data.title || 'Smarter Poker');
@@ -361,13 +362,21 @@ self.addEventListener('notificationclick', (event) => {
         self.clients
             .matchAll({ type: 'window', includeUncontrolled: true })
             .then(async (clients) => {
+                // 1. Prefer any open window already at the exact destination.
+                if (url) {
+                    const exact = clients.find((c) => 'focus' in c && sameDestination(c.url, url));
+                    if (exact) return exact.focus();
+                }
+                // 2. Otherwise navigate an existing window. Because this SW is scoped
+                // to /push/, W3C WindowClient.navigate(outOfScopeUrl) navigates the tab
+                // and resolves to null — focus the client instead of opening a duplicate tab.
                 for (const c of clients) {
                     if ('focus' in c) {
                         if (url && !sameDestination(c.url, url)) {
                             if ('navigate' in c) {
                                 try {
                                     const navigated = await c.navigate(url);
-                                    if (navigated) return navigated.focus();
+                                    return (navigated || c).focus();
                                 } catch (e) { /* open the exact destination below */ }
                             }
                             return self.clients.openWindow ? self.clients.openWindow(url) : null;
@@ -414,11 +423,13 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                     }
                 } catch (e) { /* ignore */ }
 
+                const oldEndpoint = (event.oldSubscription && event.oldSubscription.endpoint) || null;
                 const rotationResponse = await fetch('/api/push/rotate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
                     body: JSON.stringify({
-                        oldEndpoint: (event.oldSubscription && event.oldSubscription.endpoint) || null,
+                        oldEndpoint,
                         endpoint: sub.endpoint,
                         keys: json.keys,
                         oldKeys,
@@ -432,7 +443,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                 const receipt = outcome && outcome.receipt;
                 if (outcome.ok !== true || outcome.rotated !== true || !receipt ||
                     receipt.schema_version !== 1 || receipt.success !== true ||
-                    receipt.old_endpoint !== (event.oldSubscription && event.oldSubscription.endpoint) ||
+                    (receipt.old_endpoint || null) !== oldEndpoint ||
                     receipt.endpoint !== sub.endpoint || receipt.transport !== 'webpush') {
                     console.warn('[push] Rotation receipt unconfirmed; authenticated enrollment is required.');
                     return;

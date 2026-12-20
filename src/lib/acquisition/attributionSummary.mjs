@@ -477,21 +477,26 @@ function isNonHumanProfile(profile, certAccountIds = null) {
   return Boolean(uname && SYNTHETIC_UNAME_RE.test(uname));
 }
 
-async function fetchPublicProfileMap(sb, userIds) {
+async function fetchPublicProfileMap(sb, userIds, deadlineMs = Infinity) {
   const map = new Map();
   const certIds = new Set();
+  let truncated = false;
   if (!sb || typeof sb.from !== 'function' || !Array.isArray(userIds) || userIds.length === 0) {
-    return { map, certIds };
+    return { map, certIds, truncated };
   }
-  const sliceIds = userIds.slice(0, 500);
+  const uniqueIds = [...new Set(userIds.filter(Boolean))];
   const BATCH_SIZE = 100;
   try {
-    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+    for (let start = 0; start < uniqueIds.length; start += BATCH_SIZE) {
+      if (Date.now() >= deadlineMs) {
+        truncated = true;
+        break;
+      }
       let q = sb
         .from('profiles')
         .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
       if (typeof q?.in !== 'function') break;
-      q = q.in('id', sliceIds.slice(start, start + BATCH_SIZE));
+      q = q.in('id', uniqueIds.slice(start, start + BATCH_SIZE));
       const res = await q;
       if (!res?.error && Array.isArray(res?.data)) {
         for (const row of res.data) {
@@ -503,10 +508,14 @@ async function fetchPublicProfileMap(sb, userIds) {
     /* non-blocking: fall back to Auth metadata filtering only */
   }
   try {
-    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+    for (let start = 0; start < uniqueIds.length; start += BATCH_SIZE) {
+      if (Date.now() >= deadlineMs) {
+        truncated = true;
+        break;
+      }
       let cq = sb.from('ca_cert_accounts').select('user_id, active');
       if (typeof cq?.in !== 'function') break;
-      cq = cq.in('user_id', sliceIds.slice(start, start + BATCH_SIZE));
+      cq = cq.in('user_id', uniqueIds.slice(start, start + BATCH_SIZE));
       const cRes = await cq;
       if (!cRes?.error && Array.isArray(cRes?.data)) {
         for (const row of cRes.data) {
@@ -517,7 +526,7 @@ async function fetchPublicProfileMap(sb, userIds) {
   } catch {
     /* non-blocking */
   }
-  return { map, certIds };
+  return { map, certIds, truncated };
 }
 
 function computePctDelta(current, previous) {
@@ -528,13 +537,18 @@ function computePctDelta(current, previous) {
 }
 
 function buildDailySeries(users, nowMs, days = 7) {
-  const dayMs = 24 * 60 * 60 * 1000;
   const buckets = [];
   const byKey = new Map();
-  const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+  const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // Derive today's exact YYYY-MM-DD in America/Chicago, then step calendar days
+  // using UTC noon so spring/fall DST (23h/25h days) never duplicate or skip a date.
+  const todayChicago = new Date(nowMs).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const [y, m, d] = todayChicago.split('-').map((n) => parseInt(n, 10));
+  const anchorUtcNoon = Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  const dayMs = 24 * 60 * 60 * 1000;
   for (let i = days - 1; i >= 0; i -= 1) {
-    const dt = new Date(nowMs - i * dayMs);
-    const key = dt.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const dt = new Date(anchorUtcNoon - i * dayMs);
+    const key = dt.toISOString().slice(0, 10);
     const entry = { date: key, label: fmt.format(dt), count: 0 };
     buckets.push(entry);
     byKey.set(key, entry);
@@ -543,7 +557,7 @@ function buildDailySeries(users, nowMs, days = 7) {
     const ms = Date.parse(user?.created_at || '');
     if (!Number.isFinite(ms)) continue;
     const key = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
-    const entry = byKey.get(key);
+    const entry = byKey.get(key) || (buckets.length > 0 && key < buckets[0].date ? buckets[0] : null);
     if (entry) entry.count += 1;
   }
   return buckets;
@@ -746,7 +760,12 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
         ...recentPool.map((u) => u.id),
       ].filter(Boolean)),
     ];
-    const { map: profileMap, certIds } = await fetchPublicProfileMap(sb, lookupIds);
+    const { map: profileMap, certIds, truncated: profileMapTruncated } = await fetchPublicProfileMap(
+      sb,
+      lookupIds,
+      startedAt + timeoutMs,
+    );
+    if (profileMapTruncated) truncated = true;
 
     const verified7d = [];
     for (const u of candidates7d) {
@@ -766,12 +785,17 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       return Number.isFinite(ms) && ms >= cutoff48h && ms < cutoff24h;
     }).length;
 
-    let verifiedLatestMs = latestRealMs;
-    if (verified7d.length > 0) {
-      verifiedLatestMs = verified7d.reduce((max, u) => {
+    // Never fall back to pre-filtered latestRealMs (which could belong to an
+    // excluded horse/cert user). Derive from verified real human signups only.
+    const verifiedPoolForLatest = verified7d.length > 0 ? verified7d : verifiedPrior7d;
+    let verifiedLatestMs = NaN;
+    if (verifiedPoolForLatest.length > 0) {
+      verifiedLatestMs = verifiedPoolForLatest.reduce((max, u) => {
         const ms = Date.parse(u.created_at || '');
         return Number.isFinite(ms) && (!Number.isFinite(max) || ms > max) ? ms : max;
       }, NaN);
+    } else if (candidates7d.length === 0 && candidatesPrior7d.length === 0) {
+      verifiedLatestMs = latestRealMs;
     }
 
     const recentSignups = options.includeRecent

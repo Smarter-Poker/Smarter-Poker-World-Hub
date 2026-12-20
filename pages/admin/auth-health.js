@@ -151,6 +151,7 @@ export default function AuthHealthDashboard(props) {
                 setState((s) => ({ ...s, loading: false, error: json.error || `HTTP ${res.status}` }));
                 return;
             }
+            if (abortRef.current !== controller) return;
             lastLoadedAtRef.current = Date.now();
             setState({
                 loading: false,
@@ -161,13 +162,14 @@ export default function AuthHealthDashboard(props) {
                 generatedAt: json.generatedAt || new Date().toISOString(),
             });
         } catch (e) {
+            if (abortRef.current !== controller) return;
             const msg = e?.name === 'AbortError'
                 ? 'Request Timed Out After 20s. Tap Retry To Reload.'
                 : (e?.message || 'Failed To Load Health Data');
             setState((s) => ({ ...s, loading: false, error: msg }));
         } finally {
             if (timer) clearTimeout(timer);
-            setRefreshing(false);
+            if (abortRef.current === controller) setRefreshing(false);
         }
     }, [props.clientMode]);
 
@@ -259,6 +261,13 @@ export default function AuthHealthDashboard(props) {
                     </span>
                 )}
             </header>
+
+            {error && (
+                <div role="alert" style={{ ...S.err, marginBottom: 16 }}>
+                    <div style={{ marginBottom: 8 }}>{error}</div>
+                    <button type="button" onClick={() => loadAuthHealth({ isRefresh: true })} style={S.btn}>Retry</button>
+                </div>
+            )}
 
             <section className={consoleStyles.panel} style={S.section}>
                 <h2 style={S.h2}>Flow Status</h2>

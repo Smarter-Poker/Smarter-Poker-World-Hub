@@ -26,6 +26,15 @@
   background: var(--console-black);
 }
 
+.shell[data-has-hub-header="true"] {
+  padding-top: calc(var(--sp-header-height, 64px) + env(safe-area-inset-top, 0px));
+}
+
+.shell[data-has-hub-header="true"] .topChrome {
+  top: calc(var(--sp-header-height, 64px) + env(safe-area-inset-top, 0px));
+  padding-top: 0;
+}
+
 .frameRail {
   position: relative;
   z-index: 300;

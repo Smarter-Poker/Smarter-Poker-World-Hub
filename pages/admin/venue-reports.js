@@ -9,8 +9,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
-import { adminFetch } from '../../src/lib/admin/adminClientFetch';
+import { adminFetch, buildAdminMfaHref } from '../../src/lib/admin/adminClientFetch';
 
 function fmtDate(iso) {
   if (!iso) return '-';
@@ -28,6 +29,7 @@ const PATCH_FIELD_KEYS = [
 ];
 
 export default function AdminVenueReportsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('reports');
   const [statusFilter, setStatusFilter] = useState('open');
   const [reports, setReports] = useState([]);
@@ -36,6 +38,15 @@ export default function AdminVenueReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mfaNotice, setMfaNotice] = useState(null);
+  const [mfaRequiresEnroll, setMfaRequiresEnroll] = useState(false);
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    const tabParam = Array.isArray(router.query?.tab) ? router.query.tab[0] : router.query?.tab;
+    if (tabParam === 'reports' || tabParam === 'hygiene' || tabParam === 'gaps') {
+      setActiveTab(tabParam);
+    }
+  }, [router.isReady, router.query?.tab]);
   const [actionMsg, setActionMsg] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [patchDrafts, setPatchDrafts] = useState({});
@@ -130,6 +141,7 @@ export default function AdminVenueReportsPage() {
     setBusyId(report.id);
     setError(null);
     setMfaNotice(null);
+    setMfaRequiresEnroll(false);
     setActionMsg(null);
 
     const draft = patchDrafts[report.id] || {};
@@ -155,6 +167,7 @@ export default function AdminVenueReportsPage() {
       if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json.requiresMfa) {
+        setMfaRequiresEnroll(Boolean(json.requiresEnrollment));
         setMfaNotice(json.error || 'MFA Verification Is Required To Resolve Or Patch Venue Reports.');
         return;
       }
@@ -234,8 +247,8 @@ export default function AdminVenueReportsPage() {
       {mfaNotice && (
         <div className={consoleStyles.state} role="alert" style={S.warnBox}>
           <span>{mfaNotice}</span>{' '}
-          <a href="/auth/mfa?next=/admin/venue-reports" style={S.link}>
-            Complete MFA Verification
+          <a href={buildAdminMfaHref(mfaRequiresEnroll, '/admin/venue-reports')} style={S.link}>
+            {mfaRequiresEnroll ? 'Enroll 2FA' : 'Complete MFA Verification'}
           </a>
         </div>
       )}

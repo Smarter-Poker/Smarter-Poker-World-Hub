@@ -178,6 +178,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   // snapshotted in the same commit - so whichever ran second wrote the other's
   // deleted param straight back into the URL, and a refresh resurrected the
   // very error this is supposed to clear. They strip both params in one pass.
+  const hadAuthErrorRef = useRef(false);
   useEffect(() => {
     if (!router.isReady) return;
 
@@ -190,6 +191,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
         : null;
 
     if (codeRaw) {
+      hadAuthErrorRef.current = true;
       const code = String(codeRaw);
       setError(authErrorMessage(code));
       // Only shows when it adds something: takeAuthErrorDetail drops a detail
@@ -261,21 +263,24 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
       const prefill = sessionStorage.getItem('login_email_prefill');
       if (prefill) { setEmail(prefill); sessionStorage.removeItem('login_email_prefill'); return; }
     } catch { /* storage may be unavailable */ }
-    const savedEmail = localStorage.getItem('smarter-poker-remembered-email');
-    const wasRemembered = localStorage.getItem('smarter-poker-remember-me') === 'true';
-    if (savedEmail && wasRemembered) {
-      setEmail(savedEmail);
-      setRememberMe(true);
-    }
+    try {
+      const savedEmail = localStorage.getItem('smarter-poker-remembered-email');
+      const wasRemembered = localStorage.getItem('smarter-poker-remember-me') === 'true';
+      if (savedEmail && wasRemembered) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch { /* storage may be unavailable */ }
   }, []);
 
   useEffect(() => {
     // Check for existing Supabase session
     async function checkSession() {
       // Never auto-bounce a user who was sent here because their token expired
-      // or was rejected (authError=no_session / session_expired) — doing so
-      // against a stale localStorage cache creates an infinite redirect loop.
+      // or was rejected (authError=no_session / session_expired) — even after
+      // Effect 1 strips authError from router.query via shallow replace.
       if (router.query.authError) return;
+      if (hadAuthErrorRef.current) return;
       const user = await getAuthUser();
       if (user) {
         // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
@@ -285,7 +290,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
             const freshToken = await getFreshAccessToken().catch(() => null);
             if (!freshToken) return;
           }
-          sessionStorage.setItem('just_authenticated', 'true');
+          try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {
           // Show "already signed in" banner instead of auto-redirecting
@@ -400,12 +405,16 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
       }
 
       // Remember device if checkbox is checked
-      if (rememberMe) {
-        localStorage.setItem('smarter-poker-remembered-email', safeEmail);
-        localStorage.setItem('smarter-poker-remember-me', 'true');
-      } else {
-        localStorage.removeItem('smarter-poker-remembered-email');
-        localStorage.removeItem('smarter-poker-remember-me');
+      try {
+        if (rememberMe) {
+          localStorage.setItem('smarter-poker-remembered-email', safeEmail);
+          localStorage.setItem('smarter-poker-remember-me', 'true');
+        } else {
+          localStorage.removeItem('smarter-poker-remembered-email');
+          localStorage.removeItem('smarter-poker-remember-me');
+        }
+      } catch {
+        /* storage may be blocked in restricted Safari/WebViews */
       }
 
       // Reset any prior invite destination before MFA/redirect resolution.
@@ -491,7 +500,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
 
       await opening;
       // The gesture opening has already played before authenticated navigation.
-      sessionStorage.setItem('just_authenticated', 'true');
+      try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
       navigateWithFreshAuth(await withPhoneWelcome(getRedirectUrl(), data?.user), router);
     } catch (err) {
       cancelOpening();
@@ -617,14 +626,36 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   const [linkCopied, setLinkCopied] = useState(false);
 
   const handleCopyLoginLink = async () => {
+    if (typeof window === 'undefined') return;
+    const href = window.location.href;
+    let copied = false;
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
-        await navigator.clipboard.writeText(window.location.href);
-        setLinkCopied(true);
-        setTimeout(() => setLinkCopied(false), 3500);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(href);
+        copied = true;
       }
     } catch {
-      /* clipboard permission denied inside webview */
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined' && document.body) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = href;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 3500);
     }
   };
 
@@ -770,7 +801,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
               title="Continue To Hub"
               onClick={async () => {
                 await beginOpening();
-                sessionStorage.setItem('just_authenticated', 'true');
+                try { sessionStorage.setItem('just_authenticated', 'true'); } catch { /* storage blocked */ }
                 router.push('/hub');
               }}
               disabled={isLoading}

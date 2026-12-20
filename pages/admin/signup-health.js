@@ -431,7 +431,9 @@ export default function SignupHealthDashboard(props) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
+            if (abortRef.current !== controller) return;
             const json = await res.json().catch(() => ({}));
+            if (abortRef.current !== controller) return;
             if (!res.ok) {
                 setState((s) => ({
                     ...s,
@@ -472,6 +474,7 @@ export default function SignupHealthDashboard(props) {
                     credentials: 'include',
                     ...(slowController ? { signal: slowController.signal } : {}),
                 });
+                if (slowAbortRef.current !== slowController) return;
                 const slowJson = slowRes.ok ? await slowRes.json().catch(() => ({})) : {};
                 let attribution = slowJson.attribution || null;
                 let seoFunnel = slowJson.seoFunnel || null;
@@ -482,6 +485,7 @@ export default function SignupHealthDashboard(props) {
                     attribution = attribution || healthProbe?.attribution || null;
                     seoFunnel = seoFunnel || healthProbe?.seoFunnel || null;
                 }
+                if (slowAbortRef.current !== slowController) return;
                 setState((prev) => ({
                     ...prev,
                     slowLoading: false,
@@ -492,18 +496,21 @@ export default function SignupHealthDashboard(props) {
                     seoFunnel: seoFunnel || prev.seoFunnel,
                 }));
             } catch (_slowErr) {
-                setState((prev) => ({ ...prev, slowLoading: false }));
+                if (slowAbortRef.current === slowController) {
+                    setState((prev) => ({ ...prev, slowLoading: false }));
+                }
             } finally {
                 if (slowTimer) clearTimeout(slowTimer);
             }
         } catch (e) {
+            if (abortRef.current !== controller) return;
             const msg = e?.name === 'AbortError'
                 ? 'Request Timed Out After 20s. Tap Retry To Reload.'
                 : (e?.message || 'Failed To Load Health Data');
             setState((s) => ({ ...s, loading: false, slowLoading: false, error: msg }));
         } finally {
             if (timer) clearTimeout(timer);
-            setRefreshing(false);
+            if (abortRef.current === controller) setRefreshing(false);
         }
     }, [props.clientMode]);
 
@@ -1854,6 +1861,13 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
             if (json.row && typeof onRowUpdated === 'function') {
                 onRowUpdated(json.row);
             }
+            if (noteText !== undefined) {
+                setNoteDrafts((prev) => {
+                    const next = { ...prev };
+                    delete next[id];
+                    return next;
+                });
+            }
             const labelMap = {
                 mark_issued: 'Ticket Marked Issued.',
                 mark_duplicate: 'Entry Marked Duplicate.',
@@ -2187,7 +2201,7 @@ function PersonalInviteLinkBuilderCard() {
             aria-labelledby="personal-invite-builder-title"
             data-testid="personal-invite-link-builder"
             className={consoleStyles.panel}
-            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
         >
             <div style={S.attrHeader}>
                 <div>
@@ -2318,7 +2332,7 @@ function KingsClubAdFunnelCard({ funnel }) {
             aria-labelledby="kings-club-ad-funnel-title"
             data-testid="kings-club-ad-funnel-card"
             className={consoleStyles.panel}
-            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
         >
             <div style={S.attrHeader}>
                 <div>

@@ -50,11 +50,29 @@ export function trackSeoFunnelEvent(event, properties = {}) {
       properties: payloadProps,
     });
 
+    // Use CORS-safelisted text/plain so cross-origin navigator.sendBeacon never
+    // fails CORS preflight against PostHog's wildcard ACAO header (application/json
+    // with sendBeacon's credentials:include is rejected by Chromium & Safari).
+    let queued = false;
     if (typeof window.navigator?.sendBeacon === 'function') {
-      window.navigator.sendBeacon(
-        POSTHOG_CAPTURE_URL,
-        new Blob([body], { type: 'application/json' }),
-      );
+      try {
+        queued = window.navigator.sendBeacon(
+          POSTHOG_CAPTURE_URL,
+          new Blob([body], { type: 'text/plain;charset=UTF-8' }),
+        );
+      } catch (_) {
+        queued = false;
+      }
+    }
+    if (!queued && typeof window.fetch === 'function') {
+      window.fetch(POSTHOG_CAPTURE_URL, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body,
+      }).catch(() => {});
     }
   } catch (_) {
     /* telemetry must never disrupt user conversion flow */

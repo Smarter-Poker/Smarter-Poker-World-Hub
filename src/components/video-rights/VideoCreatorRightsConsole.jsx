@@ -115,7 +115,7 @@ function CreatorSources({ rows, mutate, busy }) {
         <Field label="Evidence Type"><select value={draft.evidence_kind} onChange={event => setDraft(current => ({ ...current, evidence_kind: event.target.value }))}><option value="provider_verification">Provider Verification</option><option value="ownership_document">Ownership Document</option><option value="creator_authorization">Creator Authorization</option></select></Field>
         <Field label="Evidence Reference"><input required value={draft.evidence_reference} onChange={event => setDraft(current => ({ ...current, evidence_reference: event.target.value }))} /></Field>
       </div>
-      <ActionButton disabled={busy}>Submit Source Claim</ActionButton>
+      <ActionButton type="submit" disabled={busy}>Submit Source Claim</ActionButton>
     </form>
     <RecordList rows={rows} empty="No source claims yet. Submit a channel above to begin verification." />
   </>;
@@ -183,7 +183,7 @@ function CreatorSubmissions({ rows, mutate, busy }) {
         <Field label="Rights Expire"><input type="date" value={draft.valid_until} onChange={event => setDraft(current => ({ ...current, valid_until: event.target.value }))} /></Field>
       </div>
       {uploadState ? <p className={styles.detail} role="status">{uploadState}</p> : null}
-      <ActionButton disabled={busy}>Submit Media For Review</ActionButton>
+      <ActionButton type="submit" disabled={busy}>Submit Media For Review</ActionButton>
     </form>
     <RecordList rows={rows} empty="No source master submissions are attached to this account." />
   </>;
@@ -231,7 +231,7 @@ function CreatorCases({ rows, mutate, busy }) {
         <Field label="Case Type"><select value={draft.reason} onChange={event => setDraft(current => ({ ...current, reason: event.target.value }))}><option value="rights_revoked">Rights Revoked</option><option value="copyright">Copyright Or Rights</option><option value="incorrect_attribution">Incorrect Attribution</option><option value="unlabeled_sponsored">Sponsored Media Not Labeled</option><option value="unlabeled_generated">Generated Media Not Labeled</option></select></Field>
         <Field label="Case Details" wide><textarea required minLength={10} value={draft.details} onChange={event => setDraft(current => ({ ...current, details: event.target.value }))} /></Field>
       </div>
-      <ActionButton danger disabled={busy}>Submit Rights Case</ActionButton>
+      <ActionButton type="submit" danger disabled={busy}>Submit Rights Case</ActionButton>
     </form>
     <RecordList rows={rows} empty="No open or historical rights cases for this account." />
   </>;

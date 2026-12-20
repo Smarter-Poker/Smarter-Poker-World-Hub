@@ -42,18 +42,22 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 export const config = { maxDuration: 30 };
 
 const SLOW_CACHE_TTL_MS = 2 * 60 * 1000;
+const REAL_ACTIVITY_CACHE_TTL_MS = 15 * 1000;
 let slowSignupCache = { data: null, expiresAt: 0, cachedAt: null };
+let realActivityCache = { data: null, expiresAt: 0 };
 
 export function resetSignupHealthCacheForTest() {
     slowSignupCache = { data: null, expiresAt: 0, cachedAt: null };
+    realActivityCache = { data: null, expiresAt: 0 };
 }
 
 function buildDataSourcesStatus(env = process.env) {
     const trim = (v) => (typeof v === 'string' ? v.trim() : '');
     const posthogKey = trim(env?.POSTHOG_REPORTING_API_KEY);
     const posthogProj = trim(env?.POSTHOG_REPORTING_PROJECT_ID);
+    const srKey = trim(env?.SUPABASE_SECRET_KEY) || trim(env?.SUPABASE_SERVICE_ROLE_KEY);
     return {
-        supabase: Boolean(trim(env?.NEXT_PUBLIC_SUPABASE_URL) && trim(env?.NEXT_PUBLIC_SUPABASE_ANON_KEY) && trim(env?.SUPABASE_SERVICE_ROLE_KEY)),
+        supabase: Boolean(trim(env?.NEXT_PUBLIC_SUPABASE_URL) && trim(env?.NEXT_PUBLIC_SUPABASE_ANON_KEY) && srKey),
         posthog: Boolean(posthogKey && /^\d+$/.test(posthogProj)),
         guidePosthog: Boolean(trim(env?.NEXT_PUBLIC_GUIDE_POSTHOG_KEY)),
         imap: Boolean(trim(env?.SUPPORT_REPORTING_IMAP_PASSWORD)),
@@ -62,7 +66,7 @@ function buildDataSourcesStatus(env = process.env) {
     };
 }
 
-const SYNTHETIC_USER_RE = /^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)/i;
+const SYNTHETIC_USER_RE = /^(deleted-|postdeploy|probe|smoke|crest[_-]?cert|certpost|certmiss|reels_qa|trivia_canary|codex-|synthetic|e2e)/i;
 
 function isSyntheticProfileRow(row) {
     if (!row || typeof row !== 'object') return true;
@@ -92,7 +96,7 @@ async function handler(req, res) {
 
         const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
         const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-        const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+        const srKey = (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
         if (!url || !anonKey || !srKey) {
             return res.status(500).json({ error: 'Server misconfigured (missing Supabase env)' });
         }
@@ -130,17 +134,33 @@ async function handler(req, res) {
             const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
             const dataSources = buildDataSourcesStatus(process.env);
 
+            const loadSharedRealActivity = async (includeRecent) => {
+                const nowMs = Date.now();
+                if (
+                    !forceRefresh &&
+                    realActivityCache.data &&
+                    nowMs < realActivityCache.expiresAt &&
+                    (!includeRecent || Array.isArray(realActivityCache.data.recentSignups))
+                ) {
+                    return realActivityCache.data;
+                }
+                if (typeof loadRealHumanSignupActivity !== 'function') return null;
+                const fresh = await safePromise(
+                    loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true }),
+                    null,
+                );
+                if (fresh?.available === true && fresh?.truncated === false) {
+                    realActivityCache = { data: fresh, expiresAt: Date.now() + REAL_ACTIVITY_CACHE_TTL_MS };
+                }
+                return fresh;
+            };
+
             const loadSlowBlock = async (existingActivity = null) => {
                 const nowMs = Date.now();
                 if (!forceRefresh && slowSignupCache.data && nowMs < slowSignupCache.expiresAt) {
                     return { ...slowSignupCache.data, slowCached: true, slowCachedAt: slowSignupCache.cachedAt };
                 }
-                const activityPromise = existingActivity
-                    ? Promise.resolve(existingActivity)
-                    : (typeof loadRealHumanSignupActivity === 'function'
-                        ? safePromise(loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: false }), null)
-                        : Promise.resolve(null));
-                const activity = await activityPromise;
+                const activity = existingActivity || await loadSharedRealActivity(false);
                 const realNewAccounts = activity?.available === true && activity?.truncated === false && Number.isSafeInteger(activity?.realCounts?.new_users_7d)
                     ? activity.realCounts.new_users_7d
                     : null;
@@ -155,15 +175,23 @@ async function handler(req, res) {
                     activity?.attribution
                         ? Promise.resolve(activity.attribution)
                         : (typeof loadRecentSignupAttribution === 'function'
-                            ? safePromise(loadRecentSignupAttribution(adm, { timeoutMs: 4500 }), { available: false, truncated: false, window_days: 7 })
+                            ? safePromise(loadRecentSignupAttribution(adm, { timeoutMs: 4500, excludeExampleDomains: true }), { available: false, truncated: false, window_days: 7 })
                             : Promise.resolve(null)),
                     typeof loadSeoFunnelRollup === 'function'
-                        ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500 }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
+                        ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500, bypassCache: forceRefresh }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
                         : Promise.resolve(null),
                 ]);
                 const cachedAt = new Date().toISOString();
                 const payload = { growth, attribution, seoFunnel };
-                slowSignupCache = { data: payload, expiresAt: Date.now() + SLOW_CACHE_TTL_MS, cachedAt };
+                // Never poison the 2-minute cache with failed/degraded blocks.
+                const cacheable = Boolean(
+                    growth &&
+                    (!attribution || attribution.available !== false) &&
+                    (!seoFunnel || seoFunnel.available !== false || seoFunnel.reason === 'unconfigured')
+                );
+                if (cacheable) {
+                    slowSignupCache = { data: payload, expiresAt: Date.now() + SLOW_CACHE_TTL_MS, cachedAt };
+                }
                 return { ...payload, slowCached: false, slowCachedAt: cachedAt };
             };
 
@@ -206,7 +234,8 @@ async function handler(req, res) {
                     let fq = adm
                         .from('profiles')
                         .select('id, username, display_name, phone_verified, email_verified, is_horse, social_profile_completed, total_hands_played, created_at');
-                    if (typeof fq?.eq === 'function') fq = fq.eq('is_horse', false);
+                    if (typeof fq?.not === 'function') fq = fq.not('is_horse', 'is', true);
+                    else if (typeof fq?.eq === 'function') fq = fq.eq('is_horse', false);
                     if (typeof fq?.order === 'function') fq = fq.order('created_at', { ascending: false });
                     return await safePromise(fq.limit(40), { data: [] });
                 } catch {
@@ -214,9 +243,7 @@ async function handler(req, res) {
                 }
             };
 
-            const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
-                ? safePromise(loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true }), null)
-                : Promise.resolve(null);
+            const realActivityPromise = loadSharedRealActivity(true);
 
             const corePromises = [
                 safePromise(adm.from('signup_health_view').select('*').maybeSingle(), { data: null, error: { message: 'Signup health view unavailable' } }),
@@ -262,6 +289,7 @@ async function handler(req, res) {
                         authProvider: row.auth_provider || 'email',
                         phoneVerified: row.phone_verified === true,
                         emailVerified: row.email_verified === true,
+                        emailStatus: row.email_verified === true ? 'verified' : 'unconfirmed',
                         profileCompleted: row.profile_completed === true || row.social_profile_completed === true,
                         totalHandsPlayed: Number(row.total_hands_played || 0),
                         createdAt: row.created_at || null,
@@ -290,13 +318,13 @@ async function handler(req, res) {
                     byCampaign[cKey] = {
                         campaign: ev?.utm_campaign || 'direct',
                         content: ev?.utm_content || 'default',
-                        click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0,
+                        click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0,
                     };
                 }
                 if (st in byCampaign[cKey]) byCampaign[cKey][st] += 1;
                 if (ev?.provider) {
                     const pKey = String(ev.provider);
-                    if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+                    if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
                     if (st in byProvider[pKey]) byProvider[pKey][st] += 1;
                 }
             }

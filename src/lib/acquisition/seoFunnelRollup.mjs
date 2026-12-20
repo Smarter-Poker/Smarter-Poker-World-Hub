@@ -195,6 +195,7 @@ export async function loadSeoFunnelRollup({
   windowDays = 7,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   now = Date.now(),
+  bypassCache = false,
 } = {}) {
   const safeWindowDays = normalizeWindowDays(windowDays);
   const safeTimeoutMs = Number.isFinite(timeoutMs) && timeoutMs > 0
@@ -214,7 +215,7 @@ export async function loadSeoFunnelRollup({
   }
 
   const cacheKey = `${projectId}:${safeWindowDays}`;
-  const cached = rollupCache.get(cacheKey);
+  const cached = !bypassCache ? rollupCache.get(cacheKey) : null;
   if (cached && nowMs < cached.expiresAt) {
     return cloneSummary(cached.value);
   }

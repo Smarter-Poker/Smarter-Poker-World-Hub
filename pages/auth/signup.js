@@ -420,8 +420,9 @@ export async function getServerSideProps({ req, res, query }) {
         ]);
         const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
         if (adminDb && typeof loadNextClubTournament === 'function') {
+          const targetClubId = (enriched || referral)?.clubId || undefined;
           initialNextTournament = await Promise.race([
-            loadNextClubTournament(adminDb),
+            loadNextClubTournament(adminDb, targetClubId),
             new Promise((resolve) => setTimeout(() => resolve(null), 1800)),
           ]);
         }
