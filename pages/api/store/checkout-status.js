@@ -2,7 +2,8 @@ import Stripe from 'stripe';
 import { exactVipSession, recentVipCheckout } from '../../../src/lib/store/vipCheckoutRecovery.mjs';
 import { VIP_INTRO_OFFER } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { paidVipIntro, vipSignupReceipt } from '../../../src/lib/store/vipSignupReceipt.mjs';
-import { recoverPaidVipInvoice } from '../../../src/lib/store/vipPromoAwards.mjs';
+import { readVipRewardPostings } from '../../../src/lib/store/vipRewardPostings.mjs';
+import { readVipSignupPayment, recoverPaidVipInvoice } from '../../../src/lib/store/vipPromoAwards.mjs';
 import { verifiedIntroRefundReason } from '../../../src/lib/store/vipIntroRefund.mjs';
 
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -170,19 +171,28 @@ async function lookupRecord(session, userId, recover = false) {
     if (data && paidVipIntro(session)) {
       const invoiceId = typeof session.invoice === 'string' ? session.invoice : session.invoice?.id;
       const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+      let recovery;
       if (recover && invoiceId && customer && data.stripe_customer_id === customer) {
-        await recoverPaidVipInvoice({ supabase: getSupabase(), stripe, userId, subscriptionId, invoiceId });
+        recovery = await recoverPaidVipInvoice({ supabase: getSupabase(), stripe, userId, subscriptionId, invoiceId });
       }
       const [profile, award] = await Promise.all([
         getSupabase().from('profiles').select('id, diamonds, is_vip, vip_expires_at')
           .eq('id', userId).maybeSingle(),
         invoiceId ? getSupabase().from('vip_signup_promo_awards')
-          .select('user_id, stripe_subscription_id, stripe_invoice_id, amount_paid_cents, diamonds, diamonds_status, chips_status, chips_detail, reversed_at')
+          .select('user_id, stripe_subscription_id, stripe_invoice_id, amount_paid_cents, diamonds, diamonds_status, diamonds_detail, chips_status, chips_detail, reversed_at')
           .eq('user_id', userId).eq('stripe_subscription_id', subscriptionId)
           .eq('stripe_invoice_id', invoiceId).maybeSingle() : { data: null },
       ]);
       if (profile.error || award.error) throw profile.error || award.error;
-      const vipSignup = vipSignupReceipt(session, data, profile.data, award.data);
+      // A declined recovery must not fall through to stale granted flags.
+      // Read-only polling waits for an award before verifying the payment.
+      const paid = recover ? recovery?.kind === 'signup' : award.data?.reversed_at === null
+        && customer && data.stripe_customer_id === customer
+        && await readVipSignupPayment({ stripe, userId, subscriptionId, invoiceId, membership: data });
+      const postings = paid ? await readVipRewardPostings(getSupabase(), userId, award.data, 'signup') : null;
+      const receiptAward = paid || award.data?.reversed_at ? award.data : null;
+      const vipSignup = vipSignupReceipt(session, data, paid ? profile.data : null, receiptAward, Date.now(), postings);
+      if (recovery?.status === 'payment_reversed') vipSignup.action = 'support';
       return {
         status: vipSignup.action === 'none' ? 'completed' : 'pending',
         orderId: data.id, orderSource: 'vip', label: '$1 VIP Signup', cartItems: [], vipSignup,

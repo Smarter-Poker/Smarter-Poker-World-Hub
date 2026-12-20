@@ -131,7 +131,6 @@ export default function PreflopVipUpsell({
             // the plan key accepted by create-checkout-session.
             items: [{ plan: 'monthly' }],
             offerConfirmation,
-            successUrl: `${window.location.origin}/hub/preflop-charts?vip_success=true`,
             cancelUrl: `${window.location.origin}/hub/preflop-charts?vip_canceled=true`,
           }),
         },

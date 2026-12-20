@@ -20,7 +20,7 @@ const award = { user_id: accountId, stripe_subscription_id: 'sub_A', stripe_invo
   amount_paid_cents: 100, reversed_at: null, diamonds_status: 'granted', diamonds: 500,
   chips_status: 'granted', chips_detail: { success: true, amount: 25, club: 'Club 1' } };
 const project = (a = award, m = membership, p = profile) =>
-  vipSignupReceipt(session, m, p, a, Date.parse('2028-02-01T12:00:00Z'));
+  vipSignupReceipt(session, m, p, a, Date.parse('2028-02-01T12:00:00Z'), { chips: 25, diamonds: 500 });
 const normalize = (vipSignup, extra = {}) => normalizeVerifiedCheckoutStatus({ success: true,
   data: { accountId, sessionId, requestId: 'request-0000001', type: 'subscription',
     status: 'complete', paymentStatus: 'paid', sessionStatus: 'complete', amountTotal: 100, currency: 'usd',
@@ -32,6 +32,9 @@ test('receipt binds a paid USD signup to one owner, charge period and both exact
   assert.equal(paidVipIntro(session), true);
   for (const patch of [{ payment_status: 'unpaid' }, { amount_total: 2000 }, { currency: 'cad' },
     { status: 'open' }, { metadata: {} }]) assert.equal(paidVipIntro({ ...session,...patch }), false);
+  const unconfirmed = vipSignupReceipt(session, membership, profile, award, Date.parse('2028-02-01T12:00:00Z'));
+  assert.equal(unconfirmed.action, 'verify');
+  assert.equal(unconfirmed.chips + unconfirmed.diamonds, 0);
   const full = project();
   assert.deepEqual(full, { action: 'none', vipThrough: profile.vip_expires_at, renewsAt: membership.current_period_end,
     diamonds: 500, chips: 25, club: 'Club 1' });
@@ -269,4 +272,121 @@ test('a bounded pending check gives a support path and alternate checkout routes
   assert.match(panel,/refundReason === 'overlap'/);
   assert.match(upsell,/'VIP_INTRO_CHANGE_PAYMENT'[\s\S]{1,260}router.push\('\/hub\/vip-membership'\)/);
   assert.doesNotMatch(upsell,/X-VIP-Change-Card/);
+});
+
+// Exercise the real route with isolated provider reads and inspect every query
+// filter. A paid Stripe Session can survive a reversal or a missing journal.
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+import { paymentTest, paidCharge, vipLine, vipItem } from './helpers/vip-payment-fixtures.mjs';
+
+paymentTest('checkout GET and recovery POST agree on exact payment and posted signup credits', async () => {
+  const route = new URL('../pages/api/store/checkout-status.js', import.meta.url);
+  const require = createRequire(route);
+  const start = Math.floor(Date.now() / 1000) - 120;
+  const end = start + 2592000;
+  const iso = seconds => new Date(seconds * 1000).toISOString();
+  const current = { ...membership, id: 'vip-A', current_period_start: iso(start), current_period_end: iso(end) };
+  const signup = { ...award, chips_detail: { ...award.chips_detail, op_id: 'chips' }, diamonds_detail: { op_id: 'diamonds' } };
+  const chip = { id: 'cashier', correlation_id: 'chips', amount: 25, to_type: 'player_wallet',
+    to_entity_id: accountId, status: 'posted', category: 'promo_send' };
+  const credit = { user_id: accountId, amount: 500, reference_id: 'diamonds', transaction_type: 'mint' };
+  const rows = {
+    profiles: [{ ...profile, vip_expires_at: iso(end), diamonds: 1234 }],
+    vip_subscriptions: [current], vip_signup_promo_awards: [signup],
+    chip_ledger: [chip], diamond_transactions: [credit],
+  };
+  const checkout = { ...session, id: 'cs_test_Receipt', livemode: false,
+    metadata: { ...session.metadata, vip_tier: 'monthly', checkout_request_id: 'request-0000001' } };
+  const sub = { id: 'sub_A', customer: 'cus_A', status: 'active', livemode: false, latest_invoice: 'in_A',
+    current_period_start: start, current_period_end: end, metadata: checkout.metadata, items: { data: [vipItem()] } };
+  const invoice = { id: 'in_A', customer: 'cus_A', subscription: 'sub_A', livemode: false, status: 'paid', paid: true,
+    billing_reason: 'subscription_create', amount_paid: 100, currency: 'usd', status_transitions: { paid_at: start },
+    lines: vipLine('sub_A', 2000, start, end), charge: paidCharge('in_A', 100, 'cus_A'), payment_intent: 'pi_exact' };
+  const stripe = {
+    checkout: { sessions: { retrieve: async () => checkout } },
+    subscriptions: { retrieve: async () => sub },
+    invoices: { retrieve: async () => invoice },
+  };
+  let writes = 0, reversed = false;
+  const db = {
+    from(name) {
+      let list = rows[name];
+      return {
+        select(fields) { this.fields = fields.split(',').map(s => s.trim()); return this; },
+        eq(key, value) { list = list.filter(r => r[key] === value); return this; },
+        in(key, values) { list = list.filter(r => values.includes(r[key])); return this; },
+        limit(n) { return { data: list.slice(0, n) }; },
+        maybeSingle() { return { data: list[0] ? Object.fromEntries(this.fields.map(k => [k, list[0][k]])) : null }; },
+      };
+    },
+    async rpc(name) {
+      assert.equal(name, 'fn_sp_settle_vip_paid_invoice');
+      writes++;
+      return { data: reversed ? { status: 'payment_reversed' } : { success: true, status: 'qualified',
+        chips_status: 'granted', chips: 25, diamonds_status: 'granted', diamonds: 500 } };
+    },
+  };
+  const imports = key => {
+    if (key === 'stripe') return class { constructor() { return stripe; } };
+    if (key.endsWith('/supabaseServerClient')) return { createClient: () => db };
+    if (key.endsWith('/serverAuth')) return { getServerUserWithFallback: async () => ({ user: { id: accountId } }) };
+    if (key.endsWith('/apiRateLimit')) return { LIMITS: {}, applyRateLimit: () => true };
+    if (key.endsWith('/apiErrorHandler')) return { reportApiError() {} };
+    return require(key);
+  };
+  const { outputText } = ts.transpileModule(readFileSync(route,'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  });
+  const exports = {};
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture';
+  process.env.STRIPE_SECRET_KEY = 'sk_test_fixture';
+  vm.compileFunction(outputText, ['require','exports'])(imports, exports);
+  const check = async (method = 'GET') => {
+    const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(value) { this.data = value; } };
+    await exports.default({ method, headers: { authorization: 'Bearer fixture', 'x-vip-recovery': 'verify-benefits' },
+      query: { session_id: checkout.id } }, res);
+    assert.equal(res.code, 200);
+    const result = normalizeVerifiedCheckoutStatus(res.data, { accountId, sessionId: checkout.id });
+    assert.ok(result, 'client must accept the owned status');
+    return result;
+  };
+  assert.equal((await check()).status, 'complete');
+  assert.equal(writes, 0);
+  rows.chip_ledger = [];
+  const missing = await check();
+  assert.equal(missing.status, 'pending');
+  assert.equal(missing.vipSignup.chips, 0);
+  assert.equal(missing.vipSignup.diamonds, 500);
+  rows.chip_ledger = [chip, chip];
+  assert.equal((await check('POST')).vipSignup.chips, 0);
+  rows.chip_ledger = [chip];
+  rows.diamond_transactions = [{ ...credit, user_id: 'other' }];
+  const wrongOwner = await check();
+  assert.equal(wrongOwner.vipSignup.diamonds, 0);
+  assert.equal(wrongOwner.walletBalance, null);
+  rows.diamond_transactions = [credit];
+  signup.chips_detail = { ...signup.chips_detail, chip_ledger_id: 'cashier', op_id: null };
+  assert.equal((await check('POST')).status, 'complete');
+  reversed = true;
+  assert.equal((await check('POST')).vipSignup.action, 'support');
+  assert.equal(writes, 3);
+  reversed = false;
+  for (const method of ['GET','POST']) {
+    invoice.charge.amount_refunded = 1;
+    const disputed = await check(method);
+    assert.equal(disputed.status, 'pending');
+    assert.equal(disputed.vipSignup.chips + disputed.vipSignup.diamonds, 0);
+    invoice.charge.amount_refunded = 0;
+    sub.current_period_end++;
+    assert.equal((await check(method)).status, 'pending');
+    sub.current_period_end--;
+    for (const key of ['current_period_start', 'current_period_end']) {
+      const previous = current[key];
+      current[key] = undefined;
+      assert.equal((await check(method)).status, 'pending');
+      current[key] = previous;
+    }
+  }
+  assert.equal(writes, 3);
 });

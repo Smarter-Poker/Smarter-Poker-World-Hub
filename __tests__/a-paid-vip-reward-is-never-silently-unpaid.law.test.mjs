@@ -111,7 +111,9 @@ test('explicit verification recovers only its already admitted owner and exact c
       assert.equal(table, 'vip_subscriptions');
       return { select() { return this; }, eq() { return this; }, maybeSingle() {
         return { data: { user_id: owner, stripe_subscription_id: SUB,
-          stripe_customer_id: 'cus_exact', status: 'active', tier: 'monthly' } };
+          stripe_customer_id: 'cus_exact', status: 'active', tier: 'monthly',
+          current_period_start: new Date(outcome.subscription.current_period_start * 1000).toISOString(),
+          current_period_end: new Date(outcome.subscription.current_period_end * 1000).toISOString() } };
       } };
     },
     async rpc(name, args) {

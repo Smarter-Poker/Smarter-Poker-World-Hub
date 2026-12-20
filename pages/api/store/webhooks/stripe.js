@@ -296,6 +296,7 @@ export default async function handler(req, res) {
 
       // Handle the event
       let stage = 'handler';
+      let verifiedPayment = null;
       try {
 
           // Club Commander subscriptions are sold on this Stripe account but
@@ -324,9 +325,20 @@ export default async function handler(req, res) {
                   break;
 
               case 'customer.subscription.created':
-              case 'customer.subscription.updated':
-                  await handleStripeSubscriptionEvent(event.data.object);
+              case 'customer.subscription.updated': {
+                  const outcome = await handleStripeSubscriptionEvent(event.data.object);
+                  const current = outcome?.verifiedInvoice;
+                  // The provider read can be newer than this signed update. A stale
+                  // event must never initiate payment work for a different invoice.
+                  if (current && event.data.object.status === 'active'
+                      && stripeObjectId(event.data.object.latest_invoice) === current.id
+                      && stripeObjectId(event.data.object.customer) === stripeObjectId(current.customer)
+                      && vipPaymentModeMatches(event.data.object, current)) {
+                      verifiedPayment = { invoice: current, metadata: outcome.subscription.metadata };
+                      await settleProjectedVipRewards(outcome, current);
+                  }
                   break;
+              }
 
               case 'customer.subscription.deleted':
                   await handleStripeSubscriptionEvent(event.data.object, { deletedEvent: true });
@@ -410,7 +422,7 @@ export default async function handler(req, res) {
                   console.error(`[stripe-webhook] FAILED TO RELEASE claim on ${event.id} - retries will be skipped:`, releaseErr?.message || releaseErr);
               }
           }
-          await alertPaidVipFailure(event, stage);
+          await alertPaidVipFailure(event, stage, verifiedPayment);
           return res.status(500).json({ error: 'Webhook handler failed' });
       }
 
@@ -423,14 +435,14 @@ export default async function handler(req, res) {
 
 // Report only signed, paid VIP evidence. A retry must keep its original
 // non-2xx response even if the operational inbox is also unavailable.
-async function alertPaidVipFailure(event, stage) {
-    const object = event.data?.object;
-    const invoice = event.type === 'invoice.payment_succeeded';
+async function alertPaidVipFailure(event, stage, verifiedPayment = null) {
+    const object = verifiedPayment?.invoice ?? event.data?.object;
+    const invoice = Boolean(verifiedPayment) || event.type === 'invoice.payment_succeeded';
     const checkout = ['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)
         && object?.mode === 'subscription' && object.payment_status === 'paid';
     if (!invoice && !checkout) return;
     const meta = invoice
-        ? object?.parent?.subscription_details?.metadata ?? object?.subscription_details?.metadata
+        ? verifiedPayment?.metadata ?? object?.parent?.subscription_details?.metadata ?? object?.subscription_details?.metadata
         : object.metadata;
     const cents = invoice ? object?.amount_paid : object?.amount_total;
     if (meta?.type !== 'subscription' || !['monthly', 'yearly'].includes(meta.vip_tier)
@@ -729,6 +741,15 @@ async function handleCheckoutCompleted(session) {
                 checkoutSession: session,
                 authoritative: true,
             });
+            const initial = subOutcome?.verifiedInvoice;
+            if (initial?.billing_reason === 'subscription_create'
+                && session.status === 'complete' && session.payment_status === 'paid'
+                && stripeObjectId(session.invoice) === initial.id
+                && stripeObjectId(session.customer) === stripeObjectId(initial.customer)
+                && session.currency === initial.currency && session.amount_total === initial.amount_paid
+                && vipPaymentModeMatches(session, initial)) {
+                await settleProjectedVipRewards(subOutcome, initial);
+            }
             if (subOutcome?.projected && (subOutcome.status === 'trialing' || subOutcome.status === 'active')) {
                 await emitStripeMetaConversion({
                     eventName: 'StartTrial',
@@ -1527,6 +1548,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // The subscription can advance before Stripe collects a renewal. For an
     // acquired or extended term, require the exact paid line before writing
     // a claim, profile, membership, card fingerprint or refund.
+    let verifiedInvoice = null;
     if (status === 'active') {
         const latest = stripeObjectId(subscription.latest_invoice);
         if (!latest) throw new Error('Active VIP subscription has no invoice');
@@ -1545,8 +1567,9 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
             && Date.parse(existingSubscription.current_period_end) === Date.parse(currentPeriodEnd);
         if (!(sameTerm && existingSubscription.tier === tier && candidate.billing_reason === 'subscription_update')) {
             const paid = await withVipInvoiceCharge(stripe, candidate);
-            if (!vipMembershipPaymentMatches(subscription, paid, userId, tier)
-                && !(existingSubscription?.status === 'active'
+            if (vipMembershipPaymentMatches(subscription, paid, userId, tier)) {
+                verifiedInvoice = paid;
+            } else if (!(existingSubscription?.status === 'active'
                     && vipSwitchPaymentMatches(subscription, paid, userId, tier))) {
                 // A worker may die after refund but before cancellation.
                 // Resume only a proven platform denial, never issue another
@@ -1743,7 +1766,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // state". Every other exit (ignored, Commander, compensated) returns
     // nothing, so a caller can never notify a member about a subscription
     // that was not projected.
-    return { projected: true, userId, tier, status, subscription };
+    return { projected: true, userId, tier, status, subscription, verifiedInvoice };
 }
 
 async function handleInvoicePaymentSucceeded(eventInvoice) {
@@ -1751,25 +1774,7 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
     if (subscriptionId) {
         const invoice = await pinnedEventInvoice(eventInvoice);
         const outcome = await handleStripeSubscriptionEvent(subscriptionId, { triggerInvoice: invoice });
-        // The paid $1 signup earns 500 Diamonds + 25 chips; a paid monthly
-        // renewal earns 20 promo chips (Dan, 2026-12-14). Idempotent on the
-        // Stripe ids; a database error throws so Stripe retries the event.
-        const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
-        if (promo.kind) console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
-        await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
-            subscription: outcome.subscription,
-            invoice,
-            award: promo.result,
-            tier: outcome.tier,
-            status: outcome.status,
-        }));
-        await sendVipLifecycleNotice(outcome, () => buildVipRenewalRewardNotice({
-            subscription: outcome.subscription,
-            invoice,
-            award: promo.result,
-            tier: outcome.tier,
-            status: outcome.status,
-        }));
+        await settleProjectedVipRewards(outcome, invoice);
         if (outcome?.projected && outcome.userId && Number(invoice?.amount_paid || 0) > 0) {
             await emitStripeMetaConversion({
                 eventName: 'Purchase',
@@ -1787,6 +1792,28 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
             });
         }
     }
+}
+
+// A paid Checkout, current subscription update or invoice can arrive first.
+// All use the same locked, invoice-bound payment writer and notice identities.
+// Never acknowledge a failed settlement as a successfully handled event.
+async function settleProjectedVipRewards(outcome, invoice) {
+    const promo = await applyVipPromoAward(getSupabase(), outcome, invoice);
+    if (promo.kind) console.info(`[stripe-webhook] VIP ${promo.kind} promo for ${outcome.userId}: ${promo.status}`);
+    await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
+        subscription: outcome.subscription,
+        invoice,
+        award: promo.result,
+        tier: outcome.tier,
+        status: outcome.status,
+    }));
+    await sendVipLifecycleNotice(outcome, () => buildVipRenewalRewardNotice({
+        subscription: outcome.subscription,
+        invoice,
+        award: promo.result,
+        tier: outcome.tier,
+        status: outcome.status,
+    }));
 }
 
 async function emitStripeMetaConversion({
