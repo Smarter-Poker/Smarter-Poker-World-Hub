@@ -11,7 +11,7 @@ test('every table felt and background the theme bridge names is shipped', () => 
   // Club Arena copy next to it, so every training table and the assistant
   // sandbox painted with no felt for six weeks.
   const theme = read('src/lib/clubArenaTheme.js');
-  const files = [...new Set(theme.match(/'(?:skin|bg)_[a-z0-9_]+\.(?:png|jpg|webp)'/g).map((f) => f.slice(1, -1)))];
+  const files = [...new Set(theme.match(/'(?:skin|bg)_[a-z0-9_-]+\.(?:png|jpg|webp)'/g).map((f) => f.slice(1, -1)))];
   assert.ok(files.length > 20, 'expected the felt and background catalogs');
   const missing = files.filter((f) => {
     const dir = f.startsWith('skin_') ? 'tables' : 'backgrounds';

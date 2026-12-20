@@ -84,6 +84,11 @@ export const config = { maxDuration: 300 };
 // at 75 seconds, leaving 15 seconds for the heartbeat and response.
 const HANDLER_BUDGET_SECONDS = 90;
 const RESPONSE_RESERVE_SECONDS = 15;
+const DEADLINE_MS = (HANDLER_BUDGET_SECONDS - RESPONSE_RESERVE_SECONDS) * 1000;
+// Steady-state 15-minute hand volume is ~1,500 hands (~142k/day). Bounding each
+// 15-minute pass to 12,000 hands (4 x 3,000-hand SQL chunks = 8x live volume)
+// avoids 60,000-row cold JSONB scans while preserving >1.1M hands/day capacity.
+const INDEX_HANDS_PER_RUN = 12_000;
 
 /**
  * 'break' while the daily maintenance break is announced, counting down or not
@@ -149,6 +154,7 @@ async function handler(req, res) {
 
   const handlerDeadline = started + HANDLER_BUDGET_SECONDS * 1000;
   const optionalWorkDeadline = handlerDeadline - RESPONSE_RESERVE_SECONDS * 1000;
+  const hasTimeBudget = () => !result.budget_exhausted && Date.now() < optionalWorkDeadline && (Date.now() - started) < DEADLINE_MS;
   const result = {
     hand_index: null,
     stat_rollup: null,
@@ -203,112 +209,104 @@ async function handler(req, res) {
         );
         result.snapshot_heal = healData;
       }
-
-      const { data: healthData, error: healthErr } = await rpc('fn_snapshot_health', {
-        p_days: 35,
-      });
-      if (healthErr) {
-        result.errors.push(`snapshot health: ${healthErr.message}`);
-      } else if (healthData) {
-        result.snapshot_health = healthData;
-        // Only gaps inside the actionable window raise an error. An older gap
-        // cannot be healed - a snapshot captures counters at a moment that has
-        // passed - so alerting on it forever would pin this probe to non-ok and
-        // train everyone to ignore it. All gaps remain visible in
-        // snapshot_health for anyone who looks.
-        const RECENT_GAP_DAYS = 7;
-        const cutoff = new Date(Date.now() - RECENT_GAP_DAYS * 86400000).toISOString().slice(0, 10);
-        const recentGaps = (healthData.missing_days || []).filter((d) => d >= cutoff);
-        if (recentGaps.length > 0) {
-          result.errors.push(
-            `snapshot gaps in the last ${RECENT_GAP_DAYS}d: ${JSON.stringify(recentGaps)} - period leaderboard windows are wider than their labels for affected ranges`
-          );
-        }
-      }
     } catch (e) {
       result.errors.push(`snapshot heal: ${e?.message || e}`);
     }
 
-    // ── 0. ADVANCE THE PLAYER -> HAND INDEX ──────────────────────────────
-    // ca_hand_player_idx is what makes the Club Arena stats page fast: without
-    // it, "this player's most recent N hands" is a JSONB containment scan that
-    // materialises every hand they ever played (measured 71,238 rows / ~12s for
-    // one account) and gets cancelled by the 8s statement_timeout.
-    //
-    // It advances on stats-page loads, but that makes freshness depend on
-    // traffic — and a player who has not opened the page is exactly the one
-    // whose window has grown. Doing it here instead is deliberate: this route
-    // already exists and is already scheduled, so it needs no net-new cron file
-    // (CLAUDE.md section 11.3 forbids growing pages/api/cron/) and no second
-    // scheduler. The advisory lock inside the function makes a concurrent
-    // page-triggered refresh a no-op rather than duplicate work.
-    try {
-      const { data: idxRows, error: idxErr } = await rpc('ca_refresh_hand_player_index', {
-        p_max_hands: 60000,
-      });
-      if (idxErr) {
-        result.errors.push(`hand index: ${idxErr.message}`);
-      } else {
-        const row = Array.isArray(idxRows) ? idxRows[0] : idxRows;
-        result.hand_index = row || null;
-      }
-    } catch (e) {
-      result.errors.push(`hand index: ${e?.message || e}`);
-    }
+    // ── PARALLEL WAVE (snapshot health + hand index + stat rollup) ─────────
+    // Why this route previously averaged 15.3 s in production: all 5 RPCs ran
+    // in a strict sequential waterfall even though snapshot health
+    // (player_stats_snapshots), ca_refresh_hand_player_index
+    // (ca_hand_player_idx under advisory lock ca_hand_player_idx_background),
+    // and ca_roll_hand_stats_forward (ca_hand_player_stat under advisory lock
+    // ca_hand_player_stat_background) touch disjoint tables and locks.
+    // Running these three concurrently cuts wall-clock duration to max(...)
+    // instead of sum(...), while initiating them synchronously in exact
+    // periodic order and keeping every step independently failure-isolated.
+    if (hasTimeBudget()) {
+      const runSnapshotHealth = async () => {
+        try {
+          const { data: healthData, error: healthErr } = await rpc('fn_snapshot_health', {
+            p_days: 35,
+          });
+          if (healthErr) {
+            result.errors.push(`snapshot health: ${healthErr.message}`);
+          } else if (healthData) {
+            result.snapshot_health = healthData;
+            const RECENT_GAP_DAYS = 7;
+            const cutoff = new Date(Date.now() - RECENT_GAP_DAYS * 86400000).toISOString().slice(0, 10);
+            const recentGaps = (healthData.missing_days || []).filter((d) => d >= cutoff);
+            if (recentGaps.length > 0) {
+              result.errors.push(
+                `snapshot gaps in the last ${RECENT_GAP_DAYS}d: ${JSON.stringify(recentGaps)} - period leaderboard windows are wider than their labels for affected ranges`
+              );
+            }
+          }
+        } catch (e) {
+          result.errors.push(`snapshot health: ${e?.message || e}`);
+        }
+      };
 
-    // ── 0a2. ROLL THE PER-HAND STAT SUMMARIES FORWARD ─────────────────────
-    // ca_hand_player_stat holds the ~28 scalars per (player, hand) that the
-    // Club Arena stats page actually needs, so ca_player_stats_full reads ~20
-    // pages instead of dragging 750 rows of 6.4 KB JSONB off disk. Measured
-    // before it existed: 15,071 ms cold against an 8,000 ms statement_timeout,
-    // which meant the page was being CANCELLED on heavy accounts, not merely
-    // being slow.
-    //
-    // Anything the rollup has not reached, the RPC computes live. So the gap
-    // since this last ran IS a term in the page's response time - at roughly
-    // 142,000 hands a day, 15 minutes is about 1,500 hands and costs the page
-    // very little, while a day of this step failing silently would be 142,000
-    // and would put the page back where it started. That is why the row count
-    // is reported rather than discarded: a number that keeps climbing across
-    // runs means this step is not keeping up.
-    //
-    // Ordered immediately after the hand index for the same reason that one is
-    // ordered early: the backlog drain below can take 150 seconds, and a step
-    // placed after it is not guaranteed to run on a heavy day.
-    try {
-      const { data: rolled, error: rollErr } = await rpc('ca_roll_hand_stats_forward');
-      if (rollErr) {
-        result.errors.push(`stat rollup: ${rollErr.message}`);
-      } else {
-        result.stat_rollup = { hands_rolled: Number(rolled) || 0 };
-      }
-    } catch (e) {
-      result.errors.push(`stat rollup: ${e?.message || e}`);
+      // ── 0. ADVANCE THE PLAYER -> HAND INDEX ──────────────────────────────
+      const runHandIndex = async () => {
+        try {
+          const { data: idxRows, error: idxErr } = await rpc('ca_refresh_hand_player_index', {
+            p_max_hands: INDEX_HANDS_PER_RUN,
+          });
+          if (idxErr) {
+            result.errors.push(`hand index: ${idxErr.message}`);
+          } else {
+            const row = Array.isArray(idxRows) ? idxRows[0] : idxRows;
+            result.hand_index = row || null;
+          }
+        } catch (e) {
+          result.errors.push(`hand index: ${e?.message || e}`);
+        }
+      };
+
+      // ── 0a2. ROLL THE PER-HAND STAT SUMMARIES FORWARD ────────────────────
+      const runStatRollup = async () => {
+        try {
+          const { data: rolled, error: rollErr } = await rpc('ca_roll_hand_stats_forward');
+          if (rollErr) {
+            result.errors.push(`stat rollup: ${rollErr.message}`);
+          } else {
+            result.stat_rollup = { hands_rolled: Number(rolled) || 0 };
+          }
+        } catch (e) {
+          result.errors.push(`stat rollup: ${e?.message || e}`);
+        }
+      };
+
+      await Promise.all([
+        runSnapshotHealth(),
+        runHandIndex(),
+        runStatRollup(),
+      ]);
+    } else {
+      result.budget_exhausted = true;
     }
 
     // ── 0b. REFRESH THE PERCENTILE DISTRIBUTION ────────────────────────────
-    // ca_stat_distribution holds the p10/p25/p50/p75/p90 breakpoints that the
-    // Club Arena stats page compares a player against ("how you compare").
-    // Without a refresh the breakpoints freeze at whatever the field looked
-    // like the day they were first computed, and every percentile shown slowly
-    // becomes a lie about a club that has moved on.
-    //
-    // It lands here for the same reason the hand index does: this route is
-    // already scheduled, and CLAUDE.md 11.3/11.5 fail CI on net-new
-    // pages/api/cron files. It is a single aggregate over player_stats and
-    // player_position_stats, so it is cheap; running it every 15 minutes is
-    // wasteful but harmless, and simpler than carrying its own schedule.
-    try {
-      const { data: distData, error: distErr } = await rpc('ca_refresh_stat_distribution', {
-        p_min_hands: 1000,
-      });
-      if (distErr) {
-        result.errors.push(`stat distribution: ${distErr.message}`);
-      } else {
-        result.stat_distribution = distData || null;
+    // Runs right after ca_roll_hand_stats_forward settles because
+    // ca_refresh_stat_distribution aggregates ca_hand_player_stat; ordering it
+    // after the parallel wave avoids write/prune contention on ca_hand_player_stat
+    // and guarantees fresh percentiles while respecting the explicit deadline.
+    if (hasTimeBudget()) {
+      try {
+        const { data: distData, error: distErr } = await rpc('ca_refresh_stat_distribution', {
+          p_min_hands: 1000,
+        });
+        if (distErr) {
+          result.errors.push(`stat distribution: ${distErr.message}`);
+        } else {
+          result.stat_distribution = distData || null;
+        }
+      } catch (e) {
+        result.errors.push(`stat distribution: ${e?.message || e}`);
       }
-    } catch (e) {
-      result.errors.push(`stat distribution: ${e?.message || e}`);
+    } else {
+      result.budget_exhausted = true;
     }
 
     clearTimeout(workAbortTimer);

@@ -1,3 +1,4 @@
+import VerifiedHostBadge from './VerifiedHostBadge';
 import { idBatches } from '../../lib/inBatches.mjs';
 import { LISTING_AMENITIES as listingAmenities, LISTING_STYLES as listingStyles, listingFilterParams } from '../../lib/home-games/listingOptions.mjs';
 import React, { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { LobbyPodAction, LobbyPodPanel, LobbyPodField } from '../poker-near-me/l
 export function listingFields(g) {
   return {
     page_verified: g.page_verified,
+    host_verified: g.host_verified === true,
     amenities: g.amenities || [],
     confirmed: g.host_confirmed,
     welcoming: g.new_players_welcome,
@@ -95,7 +97,7 @@ export async function serverListingIds(fetcher, baseQuery, prefs, maxPages = 5) 
   for (let page = 0; page < maxPages; page += 1) {
     params.set('offset', String(offset));
     const data = await fetcher('/api/public/home-games/discover?' + params.toString());
-    if (!data || data.success === false || !Array.isArray(data.groups)) throw new Error('Listing filter unavailable');
+    if (!data || data.success === false || !Array.isArray(data.groups)) throw new Error('Listing Filter Unavailable');
     data.groups.forEach(g => { if (g?.id != null) ids.add(String(g.id)); });
     const next = data.pagination?.next_offset;
     if (data.pagination?.has_more !== true || !Number.isSafeInteger(next) || next <= offset) return ids;
@@ -213,6 +215,7 @@ export function NightBadges({ game, onCamera, compact = false }) {
   const { row: v, live, friends, member, soon, recurring } = game;
   return (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-sky-100">
+                  <VerifiedHostBadge row={v} />
                   {v.page_verified && <strong>Verified Page</strong>}
                   {v.confirmed && <span>Host Confirmed This Week</span>}
                   {v.welcoming && <strong>New Players Welcome</strong>}
@@ -243,7 +246,7 @@ export function SavedHomeSearch({ userId, value, rows, loading, restore }) {
   useEffect(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(key) || '[]');
-      if (!Array.isArray(stored)) throw new Error('Invalid searches');
+      if (!Array.isArray(stored)) throw new Error('Invalid Searches');
       const entries = stored.filter(({ name, value, events } = {}) => typeof name === 'string'
         && typeof value?.search === 'string' && typeof value.sortBy === 'string'
         && ['gameType', 'selectedState', 'format'].every(k => typeof value.filters?.[k] === 'string')

@@ -450,6 +450,29 @@ members their VIP was paid with Diamonds. Player Capalot reported it. Pinned by
 and `__tests__/vip-card-signup-over-any-running-term.test.mjs` (real PostgreSQL);
 Club Arena: `tests/vip-access-is-not-a-vip-signup.law.test.ts`.
 
+## 10.47 VIP IS ONLY EVER BOUGHT (Dan, 2026-12-17, BINDING)
+
+Dan, verbatim: "$1 VIP ONLY COVERS EVERYTHING". VIP is held only by buying
+it: the $1 first month, the $10 comeback and $20 monthly Card subscription,
+paid Diamond and gift terms, in-app purchases and Lifetime. No promotion,
+signup or Reddit bonus, welcome-back offer, referral, promo code, trial or
+giveaway grants VIP time, and no copy advertises free VIP; their Diamonds and
+promo chips stay. Nobody who already holds VIP loses any of it (the "free
+month" in 10.46 now means only terms granted before this ruling).
+
+App code never writes `is_vip` / `vip_tier` / `vip_expires_at` onto a profile
+except the non-VIP birth state; every grant is a database purchase function
+named only by its purchase file. Promo codes refuse VIP reward types
+(`promoRewardGrantsVip`, `src/lib/promo/promoRedemption.js`).
+
+Why it broke: "every signup gets a 30-Day VIP Card" was copied into the Reddit
+/start bonus, the welcome-back offer, promo codes (VIP30, and the welcome-back
+claim row was a typeable unlimited 30-day code) and the profile seed/heal SQL,
+while funnel copy kept promising it. Audit:
+`.agent/audits/2026-12-18-vip-is-only-bought.md`; migration
+`20261218045322`. Pinned by `__tests__/vip-is-only-ever-bought.law.test.mjs`
+and `__tests__/phone-verification-pays-diamonds-not-vip.law.test.mjs`.
+
 ## 10.4 THE HEADER PORTRAIT HAS ONE 1px CHROME RIM (Dan, 2026-11-29, BINDING)
 
 Full current rule and history: `GLOBAL_HEADER_PROFILE_FRAME_LAW.md`. Tests:
@@ -881,6 +904,16 @@ GitHub's environment to execute:
   `__tests__/academy-nightly-live-check.law.test.mjs` and
   `__tests__/academy-nightly-diagnosis.test.mjs`.
 
+- `home-games-live-check.yml` — daily 19:23 UTC (13:23 Central standard),
+  added 2026-12-18 as the backup run of the Home Games signed-in live check
+  (owner approval 2026-12-17: "YES APPROVED" to the test accounts; the
+  check runs mainly after each World Hub and Commander Production
+  deployment). It plays one game night as the isolated, password-less QA
+  fixtures `home-games-host@probe.smarter.poker` and
+  `home-games-player@probe.smarter.poker` in a private, unlisted group, and
+  raises the `home-games-live` issue when no run has passed in 30 hours.
+  Pinned by `__tests__/home-games-live-check-uses-isolated-fixtures.law.test.mjs`.
+
 - `trivia-pvp-nightly-live-check.yml` — daily 13:17 UTC (07:17 Central
   standard, 08:17 daylight), added 2026-12-17 on Dan's instruction "Build the
   nightly PvP live test". It plays one real 10-diamond Trivia 1v1 on
@@ -926,7 +959,10 @@ GitHub's environment to execute:
   work with no application logic, the same reason as the Academy check. It
   never deploys, retries, repairs or certifies a release. Its manual
   `identity_setup` input only creates the fixture if absent; it never funds,
-  credits or subscribes anything, and a scheduled run changes nothing. Pinned
+  credits or subscribes anything. The only write a run makes is the one a
+  player makes: if Poker Arena's age gate has no date of birth for the
+  fixture, the mint step states one adult date through the fixture's own
+  session (`fn_set_my_birthday`), once (2026-12-18). Pinned
   by `__tests__/vip-menu-check-uses-an-isolated-non-member.law.test.mjs`.
 
 These are the ONLY permitted GitHub Actions `schedule:` cron triggers. Any

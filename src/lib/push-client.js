@@ -633,16 +633,21 @@ export async function deviceEnrollmentStopped(supabaseClient, userId) {
     }
 }
 
-/** Is this specific device currently subscribed? */
-export async function hasLocalSubscription() {
-    if (!isWebPushSupported()) return false;
+/** Read this device's push endpoint from the dedicated /push/ worker registration. */
+export async function getLocalSubscriptionEndpoint() {
+    if (!isWebPushSupported()) return null;
     try {
         const registration = await getRegistration();
         const sub = await withTimeout(registration.pushManager.getSubscription(), T.getSubscription, 'Reading subscription');
-        return Boolean(sub);
+        return sub?.endpoint || null;
     } catch {
-        return false;
+        return null;
     }
 }
 
-export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, thisDeviceServerEnrolled, deviceEnrollmentStopped };
+/** Is this specific device currently subscribed? */
+export async function hasLocalSubscription() {
+    return Boolean(await getLocalSubscriptionEndpoint());
+}
+
+export default { enablePush, disablePush, sendTestPush, isWebPushSupported, notificationPermission, hasLocalSubscription, getLocalSubscriptionEndpoint, thisDeviceServerEnrolled, deviceEnrollmentStopped };

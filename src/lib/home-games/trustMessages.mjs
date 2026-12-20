@@ -6,6 +6,10 @@
 export const TRUST_CODES = Object.freeze([
   'HOST_TERMS_REQUIRED', 'AGE_CONFIRMATION_REQUIRED', 'LISTING_TEXT_NOT_ALLOWED', 'RATE_LIMITED',
   'TERMS_VERSION_STALE', 'TERMS_KIND_UNKNOWN', 'REPORT_UNAVAILABLE', 'OWN_GROUP', 'INVALID_REPORT',
+  'ONBOARDING_REQUIRED',
+  // Round three (2026-12-18): every code the installed functions raise.
+  'HOST_VERIFICATION_REQUIRED', 'AGE_REVIEW_PENDING', 'UNDERAGE_ACCOUNT', 'FEATURE_PAUSED', 'TARGET_NOT_COHOST',
+  'OWNER_REQUIRED', 'RATING_CLOSED', 'RATING_NOT_ALLOWED', 'INVALID_RATING', 'NOT_GAME_DAY', 'MEMBERS_ONLY', 'NOT_A_MEMBER',
 ]);
 
 const LIMITS = Object.freeze({
@@ -25,6 +29,21 @@ const MESSAGES = Object.freeze({
   REPORT_UNAVAILABLE: 'This Home Game Can No Longer Be Reported.',
   OWN_GROUP: 'You Cannot Report Your Own Home Game.',
   INVALID_REPORT: 'Choose A Reason And Keep The Note Under 500 Characters.',
+  // The older onboarding gate; a current age or host terms acceptance satisfies it.
+  ONBOARDING_REQUIRED: 'Confirm You Are At Least 21, Or The Legal Age For Poker Where You Live, To Use Home Games.',
+  HOST_VERIFICATION_REQUIRED: 'Verify Your Phone Number To List Your Game In Poker Near Me. Private Games Do Not Need It.',
+  AGE_REVIEW_PENDING: 'Your Account Is Being Reviewed. You Can Join New Home Games Once The Review Is Done.',
+  UNDERAGE_ACCOUNT: 'This Account Cannot Join Home Games. Contact Support If This Is A Mistake.',
+  // A Home Games feature staff paused from the operations page (hg_feature_switches).
+  FEATURE_PAUSED: 'This Feature Is Paused For A Moment While We Check Something. Try Again Later.',
+  TARGET_NOT_COHOST: 'Choose A Co-Host Of This Group. Make Them A Co-Host First.',
+  OWNER_REQUIRED: 'Only The Group Owner Can Do This.',
+  RATING_CLOSED: 'Ratings Close Seven Days After The Game.',
+  RATING_NOT_ALLOWED: 'Only The Host And The Players Who Were Seated Can Rate This Game.',
+  INVALID_RATING: 'Choose Thumbs Up Or Thumbs Down.',
+  NOT_GAME_DAY: 'You Can Report A Problem From Twelve Hours Before The Game Until Twelve Hours After It Starts.',
+  MEMBERS_ONLY: 'Only Players Of This Group Can Do This.',
+  NOT_A_MEMBER: 'This Player Is Not A Member Of The Group.',
 });
 
 function textOf(value) {

@@ -19,6 +19,7 @@ import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnl
 import SmarterScheduleAlertBar from '../../src/components/seo/SmarterScheduleAlertBar';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
@@ -134,8 +135,11 @@ export default function PotOddsCalculatorPage({
     });
   }, [pageDesc]);
 
+  const directAnswer =
+    'Pot Odds Measure The Ratio Of The Current Pot To The Cost Of A Call, Determining The Exact Break-Even Equity Required To Continue Profitably. Enter Any Pot Size, Facing Bet, And Draw Outs Below To Calculate Required Calling Equity, Minimum Defense Frequency (MDF), Polarized Bluff Ratios, And Exact Hypergeometric Draw Probabilities.';
+
   return (
-    <div style={{ minHeight: '100vh', background: '#070b14', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title={pageTitle}
         description={pageDesc}
@@ -143,28 +147,19 @@ export default function PotOddsCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1020, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8', marginBottom: 18 }}>
-          <Link href="/" style={{ color: '#38bdf8', textDecoration: 'none' }}>Smarter.Poker</Link>
-          {' / '}
-          <Link href="/tools" style={{ color: '#38bdf8', textDecoration: 'none' }}>Poker Tools</Link>
-          {' / '}
-          <span>Pot Odds &amp; MDF Calculator</span>
-        </nav>
-
-        <h1 style={{ fontSize: 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Poker Pot Odds, Required Equity &amp; Minimum Defense Frequency (MDF) Calculator
-        </h1>
-
+      <ToolPageShell
+        slug="pot-odds-calculator"
+        crumb="Pot Odds & MDF Calculator"
+        heading="Poker Pot Odds, Required Equity & Minimum Defense Frequency (MDF) Calculator"
+        helpAnswer={directAnswer}
+        faqs={POT_ODDS_CALCULATOR_FAQS}
+        intro={<p className="sd-tool-lead">{directAnswer}</p>}
+      >
         <SmarterScheduleAlertBar
           variant="tool"
           label="Pot Odds & MDF Calculator"
           redirectPath="/tools/pot-odds-calculator"
         />
-
-        <p style={{ fontSize: 17, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-          Pot Odds Measure The Ratio Of The Current Pot To The Cost Of A Call, Determining The Exact Break-Even Equity Required To Continue Profitably. Enter Any Pot Size, Facing Bet, And Draw Outs Below To Calculate Required Calling Equity, Minimum Defense Frequency (MDF), Polarized Bluff Ratios, And Exact Hypergeometric Draw Probabilities.
-        </p>
 
         <CalculatorShareAndPresets
           toolTitle="Poker Pot Odds, Required Equity And MDF Calculator"
@@ -184,151 +179,138 @@ export default function PotOddsCalculatorPage({
         />
 
         {/* Interactive Calculator Grid */}
-        <section style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 20,
-          marginBottom: 36,
-        }}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
-              1. Spot Inputs (Pot, Bet &amp; Outs)
-            </h2>
+        <section className="sd-tool-grid" aria-label="Pot Odds Calculator">
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">1. Spot Inputs (Pot, Bet &amp; Outs)</h2>
 
-            <div style={{ marginBottom: 16 }}>
-              <label htmlFor="pot-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="pot-input" className="sd-field-label">
                 Pot Size Before Bet ($ Or BB)
               </label>
               <input
                 id="pot-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 min="1"
                 value={potSize}
                 onChange={(e) => setPotSize(Number(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
               />
             </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label htmlFor="bet-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="bet-input" className="sd-field-label">
                 Opponent Bet / Call Amount ($ Or BB)
               </label>
               <input
                 id="bet-input"
+                className="sd-input"
                 type="number"
+                inputMode="decimal"
                 min="1"
                 value={betSize}
                 onChange={(e) => setBetSize(Number(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
               />
             </div>
 
-            <div>
-              <label htmlFor="outs-input" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+            <div className="sd-field">
+              <label htmlFor="outs-input" className="sd-field-label">
                 Your Unseen Draw Outs (0 To 20)
               </label>
               <input
                 id="outs-input"
+                className="sd-input"
                 type="number"
+                inputMode="numeric"
                 min="0"
                 max="20"
                 value={outs}
                 onChange={(e) => setOuts(Number(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: '#070b14',
-                  border: '1px solid #334155',
-                  borderRadius: 0,
-                  color: '#f8fafc',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
               />
             </div>
           </div>
 
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 0, padding: 24 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 16px 0' }}>
-              2. Exact Math Output ({metrics.betPctOfPot}% Pot Bet)
-            </h2>
-            <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9, color: '#cbd5e1', fontSize: 15 }}>
-              <li><strong>Pot Odds Ratio:</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.potOddsRatio} : 1</span></li>
-              <li><strong>Break-Even Required Equity:</strong> <span style={{ color: '#34d399', fontWeight: 700 }}>{metrics.reqEquity}%</span></li>
-              <li><strong>Minimum Defense Frequency (MDF):</strong> <span style={{ color: '#38bdf8', fontWeight: 700 }}>{metrics.mdf}%</span> (Max Fold: {metrics.maxFoldPct}%)</li>
-              <li><strong>Polarized River Bluff Share (Caller Indifferent):</strong> {metrics.bluffFreqOnRiver}% Of Betting Range</li>
-              <li><strong>1-Card Draw Equity ({metrics.safeOuts} Outs):</strong> {metrics.turnHitExact}% ({metrics.profitableTurnCall ? 'Direct +EV Call' : 'Requires Implied Odds'})</li>
-              <li><strong>2-Card All-In Equity ({metrics.safeOuts} Outs):</strong> {metrics.flopToRiverExact}% ({metrics.profitableAllInFlopCall ? 'Direct +EV All-In Call' : 'Below Break-Even Threshold'})</li>
-            </ul>
-            <p style={{ fontSize: 12, color: '#94a3b8', margin: '14px 0 0 0', lineHeight: 1.5 }}>
+          <div className="sd-panel sd-tool-panel">
+            <h2 className="sd-section-title">2. Exact Math Output ({metrics.betPctOfPot}% Pot Bet)</h2>
+            <div className="sd-tool-metrics sd-tool-metrics-compact">
+              <div className="sd-metric">
+                <span className="sd-metric-label">Pot Odds Ratio</span>
+                <span className="sd-metric-value sd-emphasis">{metrics.potOddsRatio}<span className="sd-metric-unit">: 1</span></span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Break-Even Required Equity</span>
+                <span className="sd-metric-value sd-emphasis">{metrics.reqEquity}<span className="sd-metric-unit">%</span></span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Minimum Defense Frequency (MDF)</span>
+                <span className="sd-metric-value">{metrics.mdf}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">Max Fold: {metrics.maxFoldPct}%</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">Polarized River Bluff Share (Caller Indifferent)</span>
+                <span className="sd-metric-value">{metrics.bluffFreqOnRiver}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">Of Betting Range</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">1-Card Draw Equity ({metrics.safeOuts} Outs)</span>
+                <span className="sd-metric-value">{metrics.turnHitExact}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">{metrics.profitableTurnCall ? 'Direct +EV Call' : 'Requires Implied Odds'}</span>
+              </div>
+              <div className="sd-metric">
+                <span className="sd-metric-label">2-Card All-In Equity ({metrics.safeOuts} Outs)</span>
+                <span className="sd-metric-value">{metrics.flopToRiverExact}<span className="sd-metric-unit">%</span></span>
+                <span className="sd-metric-note">{metrics.profitableAllInFlopCall ? 'Direct +EV All-In Call' : 'Below Break-Even Threshold'}</span>
+              </div>
+            </div>
+            <p className="sd-tool-note">
               {POT_ODDS_METHOD_LINE}
             </p>
           </div>
         </section>
 
-        <div style={{ marginBottom: 32 }}>
-          <SmarterCalculatorSaveBar
-            toolSlug="pot-odds-calculator"
-            toolName="Pot Odds & MDF Calculator"
-            eyebrow="Free Math Cloud Sync"
-            title="Save This Pot Odds & MDF Spot To Your Free Cloud Account"
-            description="Sync Required Calling Equity, Minimum Defense Frequency & Draw Outs Across Phone & Desktop."
-            ctaLabel="Save Pot Odds Spot Free"
-            summaryText={`Pot $${metrics.safePot}, Facing Bet $${metrics.safeBet} (${metrics.betPctOfPot}% Pot): Pot Odds ${metrics.potOddsRatio}:1, Req Equity ${metrics.reqEquity}%, MDF ${metrics.mdf}%`}
-            redirectPath={canonicalPath}
-          />
-          <SmarterAccountUnlockGate
-            variant="calculator-pro"
-            context="tools-pot-odds-calculator"
-            redirectPath={canonicalPath}
-          />
-        </div>
+        <SmarterCalculatorSaveBar
+          toolSlug="pot-odds-calculator"
+          toolName="Pot Odds & MDF Calculator"
+          eyebrow="Free Math Cloud Sync"
+          title="Save This Pot Odds & MDF Spot To Your Free Cloud Account"
+          description="Sync Required Calling Equity, Minimum Defense Frequency & Draw Outs Across Phone & Desktop."
+          ctaLabel="Save Pot Odds Spot Free"
+          summaryText={`Pot $${metrics.safePot}, Facing Bet $${metrics.safeBet} (${metrics.betPctOfPot}% Pot): Pot Odds ${metrics.potOddsRatio}:1, Req Equity ${metrics.reqEquity}%, MDF ${metrics.mdf}%`}
+          redirectPath={canonicalPath}
+        />
+        <SmarterAccountUnlockGate
+          variant="calculator-pro"
+          context="tools-pot-odds-calculator"
+          redirectPath={canonicalPath}
+        />
 
         {/* Reference Table 1: Standard Bet Sizes */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             GTO Bet Sizing Cheat Sheet: Pot Odds, Required Equity &amp; MDF
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact Break-Even Equity, Minimum Defense Frequency, And Polarized Bluff Ratios Across Standard Bet Sizings
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Bet Size (% Of Pot)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Pot Odds Ratio</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Calling Equity</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Minimum Defense Frequency (MDF)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Polarized River Bluff / Value Split</th>
+                <tr>
+                  <th scope="col">Bet Size (% Of Pot)</th>
+                  <th scope="col">Pot Odds Ratio</th>
+                  <th scope="col">Required Calling Equity</th>
+                  <th scope="col">Minimum Defense Frequency (MDF)</th>
+                  <th scope="col">Polarized River Bluff / Value Split</th>
                 </tr>
               </thead>
               <tbody>
                 {STANDARD_BET_SIZES.map((row) => (
-                  <tr key={row.label} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.label}</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{row.ratio}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.reqEquity}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{row.mdf}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{row.bluffRatio}</td>
+                  <tr key={row.label}>
+                    <td className="sd-cell-head" data-label="Bet Size (% Of Pot)">{row.label}</td>
+                    <td data-label="Pot Odds Ratio">{row.ratio}</td>
+                    <td className="sd-cell-emphasis" data-label="Required Calling Equity">{row.reqEquity}</td>
+                    <td className="sd-cell-value" data-label="Minimum Defense Frequency (MDF)">{row.mdf}</td>
+                    <td data-label="Polarized River Bluff / Value Split">{row.bluffRatio}</td>
                   </tr>
                 ))}
               </tbody>
@@ -337,32 +319,32 @@ export default function PotOddsCalculatorPage({
         </section>
 
         {/* Reference Table 2: Common Poker Draws */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Poker Outs &amp; Rule Of 4 And 2 Probability Chart
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#0f172a', borderRadius: 0 }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact Hypergeometric Draw Completion Probabilities Vs. Rule Of 4 And 2 Mental Shortcuts
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#38bdf8', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Drawing Hand Type</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Clean Outs</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>1 Card (Flop To Turn)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>2 Cards (Flop To River All-In)</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Rule Of 4 / Rule Of 2</th>
+                <tr>
+                  <th scope="col">Drawing Hand Type</th>
+                  <th scope="col">Clean Outs</th>
+                  <th scope="col">1 Card (Flop To Turn)</th>
+                  <th scope="col">2 Cards (Flop To River All-In)</th>
+                  <th scope="col">Rule Of 4 / Rule Of 2</th>
                 </tr>
               </thead>
               <tbody>
                 {COMMON_DRAWS.map((d) => (
-                  <tr key={d.draw} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{d.draw}</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{d.outs} Outs</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{d.flopTurn}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{d.flopRiver}</td>
-                    <td style={{ padding: '10px 14px', color: '#94a3b8' }}>{d.rule42}</td>
+                  <tr key={d.draw}>
+                    <td className="sd-cell-head" data-label="Drawing Hand Type">{d.draw}</td>
+                    <td className="sd-cell-value" data-label="Clean Outs">{d.outs} Outs</td>
+                    <td data-label="1 Card (Flop To Turn)">{d.flopTurn}</td>
+                    <td className="sd-cell-emphasis" data-label="2 Cards (Flop To River All-In)">{d.flopRiver}</td>
+                    <td data-label="Rule Of 4 / Rule Of 2">{d.rule42}</td>
                   </tr>
                 ))}
               </tbody>
@@ -371,27 +353,27 @@ export default function PotOddsCalculatorPage({
         </section>
 
         {/* Cross-Link Navigation */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#0f172a', borderRadius: 0, border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker Calculators &amp; Strategy Guides
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/poker-odds-calculator" style={{ padding: '8px 14px', background: '#1f6feb', color: '#fff', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/poker-odds-calculator" className="sd-button sd-primary">
               Multiway Equity Calculator
             </Link>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/icm-calculator" className="sd-button">
               Tournament ICM Calculator
             </Link>
-            <Link href="/tools/bankroll-calculator" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/bankroll-calculator" className="sd-button">
               Bankroll &amp; Risk Of Ruin Calculator
             </Link>
-            <Link href="/tools/preflop-ranges" style={{ padding: '8px 14px', background: '#1e293b', color: '#e2e8f0', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/preflop-ranges" className="sd-button">
               13x13 GTO Preflop Ranges
             </Link>
-            <Link href="/learn/pot-odds" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/pot-odds" className="sd-button">
               Lesson: Pot Odds &amp; Required Equity
             </Link>
-            <Link href="/learn/minimum-defense-frequency" style={{ padding: '8px 14px', background: '#1e293b', color: '#38bdf8', borderRadius: 0, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/learn/minimum-defense-frequency" className="sd-button">
               Lesson: Minimum Defense Frequency
             </Link>
           </div>
@@ -425,8 +407,8 @@ export default function PotOddsCalculatorPage({
           canonicalUrl={canonicalUrl}
           markdownUrl={`${canonicalUrl}.md`}
         />
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

@@ -1,0 +1,45 @@
+/* SmarterMobileStickyCta ("Save Progress" bar), #SMARTERDESIGN. A module so
+   it ships with the (dynamically loaded) bar, not in the _app CSS budget
+   (__tests__/site-wide-payload-budget.test.mjs). Fixed, phones only (the
+   component shows it at 768px and under). Its bottom edge sits on top of the
+   fixed footer: --sp-footer-height is the footer's measured height, published
+   by BottomNavBar while a footer is mounted and removed when none is, so on a
+   page without a footer the bar sits at the bottom edge. It never covers the
+   footer and never moves it (CLAUDE.md rule 15). The footer's height already
+   includes the home indicator, hence max() rather than a sum. The frame is
+   the .sd-panel steel rim, the action the cobalt .sd-primary, the X a 44px
+   console button. Doubled classes outrank the global .sd-panel and
+   .sd-button rules whatever order the sheets load in. */
+.bar.bar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(max(var(--sp-footer-height, 0px), env(safe-area-inset-bottom, 0px)) + 8px);
+  z-index: 9980;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-width: 4px;
+  box-shadow: 0 10px 26px #000c, 0 0 18px #2d9dff33;
+}
+.action.action,
+.dismiss.dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.action.action {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 0.98rem;
+  line-height: 1.15;
+}
+.dismiss.dismiss {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+  color: #bdd0e2;
+  font-size: 1rem;
+}

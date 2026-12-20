@@ -204,54 +204,31 @@ export function toWhatsAppAddress(e164) {
 }
 
 /**
- * WHICH TWILIO PRODUCT CARRIES A CODE (2026-12-03).
+ * WHICH TWILIO PRODUCT CARRIES A CODE (2026-12-19).
  *
- * Measured on the production Twilio account the day international verification
- * shipped: its only sender is a US toll-free number, and Twilio carries
- * toll-free SMS to the US and Canada only. A text to any other country from
- * that number is never delivered. Twilio Verify sends from Twilio's own
- * senders worldwide, so when a Verify service is configured every SMS outside
- * +1 goes through it. Voice calls from the toll-free number do reach other
- * countries (voice dialing permissions), so calls stay direct.
+ * Twilio Verify carries every phone-verification code: SMS and voice calls,
+ * in the US and abroad. The platform's own sender is a US toll-free number,
+ * which carriers accept for texts to the US and Canada only, while Verify
+ * sends from Twilio's own senders worldwide and keeps the code on Twilio's
+ * side (send, then check). The stand-in provider added on 2026-12-07 while
+ * the Twilio account was locked is removed (owner direction, 2026-12-19).
  *
  * WhatsApp through Verify needs the account's own registered WhatsApp sender
- * (Twilio retired its shared sender on 2024-03-01). A Verify service alone is
- * not that, so Verify carries WhatsApp only when the operator has said the
- * sender is registered (TWILIO_VERIFY_WHATSAPP_ENABLED=true). A directly
- * configured WhatsApp number (TWILIO_WHATSAPP_NUMBER) still works on its own.
+ * (Twilio retired its shared sender on 2024-03-01), so Verify carries WhatsApp
+ * only when the operator has said the sender is registered
+ * (TWILIO_VERIFY_WHATSAPP_ENABLED=true).
  *
- * Returns 'prelude' | 'verify' | 'direct' | 'unavailable'.
+ * Returns 'verify' | 'unavailable'.
  */
-export function otpDeliveryRoute({
-    channel,
-    phone,
-    preludeApiKey,
-    preludeWhatsAppEnabled,
-    verifyServiceSid,
-    verifyWhatsAppEnabled,
-    whatsappNumber,
-} = {}) {
-    const hasPrelude = Boolean(preludeApiKey);
-    const hasVerify = Boolean(verifyServiceSid);
-    if (channel === 'whatsapp') {
-        if (hasPrelude && preludeWhatsAppEnabled === true) return 'prelude';
-        if (hasVerify && verifyWhatsAppEnabled === true) return 'verify';
-        if (whatsappNumber) return 'direct';
-        return 'unavailable';
-    }
-    if (channel === 'call') {
-        return hasPrelude ? 'prelude' : 'direct';
-    }
-    if (channel === 'sms') {
-        if (hasPrelude) return 'prelude';
-        const northAmerica = typeof phone === 'string' && phone.startsWith('+1');
-        return hasVerify && !northAmerica ? 'verify' : 'direct';
-    }
-    return hasPrelude ? 'prelude' : 'direct';
+export function otpDeliveryRoute({ channel, verifyServiceSid, verifyWhatsAppEnabled } = {}) {
+    if (!verifyServiceSid) return 'unavailable';
+    if (channel === 'whatsapp') return verifyWhatsAppEnabled === true ? 'verify' : 'unavailable';
+    if (channel === 'sms' || channel === 'call') return 'verify';
+    return 'unavailable';
 }
 
 /**
- * What an OTP provider refusal (Prelude v2 or Twilio Messaging/Voice/Verify)
+ * What a Twilio refusal (Messaging, Voice or Verify)
  * means to the player. Returns null for anything this map does not know, which
  * the route reports as a plain failure.
  */
@@ -360,143 +337,208 @@ export function describeOtpDeliveryError(code, requestedChannel = 'sms') {
 }
 
 /**
- * PRELUDE VERIFY v2 — OTP DELIVERY & VERIFICATION HELPERS (2026-12-07)
+ * TWILIO VERIFY + DIRECT CODE TEXTS (2026-12-19)
  *
- * Added after the production Twilio account was suspended (status 4 / 20003).
- * Uses standard fetch() with Bearer PRELUDE_API_KEY so zero extra dependencies
- * or Node-only built-ins are required.
+ * Plain fetch() against the Twilio REST API (the `twilio` npm package is not
+ * a dependency). Credentials are read when called, trimmed: production env
+ * values have carried a trailing newline.
  */
-export const PRELUDE_API_BASE = 'https://api.prelude.dev';
-export const PRELUDE_VERIFY_MARKER = '__PRELUDE_VERIFY__';
+/** One code per number per minute: the page's countdown and the route's repeat check share it. */
+export const OTP_RESEND_SECONDS = 60;
+/** Wrong guesses one code allows before verify-otp refuses it. */
+export const OTP_MAX_ATTEMPTS = 5;
+/** sms_otp_codes.code for a code Twilio Verify holds (the digits never touch our database). */
+export const TWILIO_VERIFY_MARKER = '__TWILIO_VERIFY__';
+export const TWILIO_VERIFY_API_BASE = 'https://verify.twilio.com/v2';
+export const TWILIO_API_BASE = 'https://api.twilio.com/2010-04-01';
 
-/** Map Smarter.Poker OTP channel ('sms' | 'call' | 'whatsapp') to Prelude v2 preferred_channel. */
-export function mapChannelToPrelude(channel) {
-    if (channel === 'call') return 'voice';
+const trimEnv = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/** The Twilio account, sender and Verify service this process holds (values never logged). */
+export function twilioCredentials(env = process.env) {
+    return {
+        accountSid: trimEnv(env.TWILIO_ACCOUNT_SID),
+        authToken: trimEnv(env.TWILIO_AUTH_TOKEN),
+        fromNumber: trimEnv(env.TWILIO_PHONE_NUMBER),
+        verifyServiceSid: trimEnv(env.TWILIO_VERIFY_SERVICE_SID),
+        verifyWhatsAppEnabled: trimEnv(env.TWILIO_VERIFY_WHATSAPP_ENABLED).toLowerCase() === 'true',
+    };
+}
+
+/** True when Twilio Verify can send and check codes. */
+export function twilioVerifyConfigured(creds = twilioCredentials()) {
+    return Boolean(creds.accountSid && creds.authToken && creds.verifyServiceSid);
+}
+
+/** True when this process can text a code from its own Twilio number. */
+export function twilioTextConfigured(creds = twilioCredentials()) {
+    return Boolean(creds.accountSid && creds.authToken && creds.fromNumber);
+}
+
+/**
+ * This account's code to this number that is still inside the resend interval,
+ * or null. A repeat tap is answered with it instead of sending again (Twilio
+ * Verify refuses a burst of sends to one number, and a second text would
+ * replace a code the person is already typing). `phoneKey` is the storage
+ * key: the bare number for phone verification, `mfa:+1...` for a second-factor
+ * code, so neither is ever mistaken for the other.
+ */
+export async function recentCodeSend(supabase, { userId, phoneKey, label = 'phoneVerification' } = {}) {
+    if (!userId || !phoneKey) return null;
+    const { data, error } = await supabase
+        .from('sms_otp_codes')
+        .select('id, created_at')
+        .eq('user_id', userId)
+        .eq('phone', phoneKey)
+        // A code spent on wrong guesses is not one to send anybody back to.
+        .lt('attempts', OTP_MAX_ATTEMPTS)
+        .gte('created_at', new Date(Date.now() - OTP_RESEND_SECONDS * 1000).toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (error) {
+        // Unreadable: the caller carries on to its durable caps, which fail closed.
+        console.warn(`[${label}] recent send read failed:`, error.message);
+        return null;
+    }
+    if (!data?.created_at) return null;
+    const retryAfter = Math.ceil((Date.parse(data.created_at) + OTP_RESEND_SECONDS * 1000 - Date.now()) / 1000);
+    if (retryAfter <= 0) return null;
+    return {
+        id: data.id,
+        retryAfter,
+        message: `A Code Was Just Sent. Enter It Below, Or Ask For Another In ${retryAfter} Seconds.`,
+    };
+}
+
+/** Map Smarter.Poker OTP channel ('sms' | 'call' | 'whatsapp') to a Twilio Verify Channel. */
+export function mapChannelToTwilioVerify(channel) {
+    if (channel === 'call') return 'call';
     if (channel === 'whatsapp') return 'whatsapp';
     return 'sms';
 }
 
-function makePreludeError(message, { code, status, reason = null } = {}) {
+const TOO_MANY_TWILIO_CODES = new Set([60203, 60202, 20429]);
+const UNAVAILABLE_TWILIO_CODES = new Set([20003, 20005, 20404, 20008]);
+
+function makeTwilioError(message, { code, status, twilioCode = null } = {}) {
     const err = new Error(message);
-    err.provider = 'prelude';
-    err.code = code || 'prelude_error';
+    err.provider = 'twilio';
+    err.code = code;
     if (status != null) err.status = status;
-    if (reason != null) err.reason = reason;
+    if (twilioCode != null) err.twilioCode = twilioCode;
     return err;
 }
 
-function normalizePreludeHttpErrorCode(status, bodyCode) {
-    const raw = typeof bodyCode === 'string' ? bodyCode.trim().toLowerCase() : '';
-    if (raw) {
-        if (raw.includes('phone') || raw.includes('target') || raw === 'invalid_phone_number') return 'invalid_phone_number';
-        if (raw.includes('rate') || raw.includes('limit') || raw === 'too_many_requests') return 'too_many_requests';
-        if (raw.includes('balance') || raw.includes('credit') || raw.includes('payment')) return 'insufficient_balance';
-        if (raw.includes('channel')) return 'channel_unavailable';
-        if (raw.includes('block')) return 'blocked';
-    }
-    if (status === 401 || status === 403) return 'unauthorized';
-    if (status === 402) return 'insufficient_balance';
-    if (status === 429) return 'too_many_requests';
-    if (status === 400 || status === 422) return 'invalid_phone_number';
-    return raw || `http_${status}`;
+/**
+ * A Twilio error body ({ code, message, status }) as the error the routes
+ * read: 'too_many_requests' and 'unauthorized' as words (repeat-tap and
+ * service-down handling), every other Twilio code as its number, which
+ * describeOtpDeliveryError explains to the player.
+ */
+function twilioFailure(res, body, fallback) {
+    const twilioCode = Number(body?.code) || null;
+    let code = twilioCode ?? `http_${res.status}`;
+    if (TOO_MANY_TWILIO_CODES.has(twilioCode) || res.status === 429) code = 'too_many_requests';
+    else if (UNAVAILABLE_TWILIO_CODES.has(twilioCode) || res.status === 401 || res.status === 403) code = 'unauthorized';
+    const msg = body?.message || `${fallback} with HTTP ${res.status}`;
+    return makeTwilioError(msg, { code, status: res.status, twilioCode });
 }
 
-/** Start (or retry) a Prelude v2 OTP verification (POST /v2/verification). */
-export async function sendPreludeVerification({
-    apiKey,
+function basicAuth(creds) {
+    return `Basic ${Buffer.from(`${creds.accountSid}:${creds.authToken}`).toString('base64')}`;
+}
+
+/** Start a Twilio Verify verification (POST /v2/Services/{sid}/Verifications). */
+export async function sendTwilioVerification({
     phone,
     channel = 'sms',
-    codeSize = 4,
-    ip = null,
-    userAgent = null,
+    creds = twilioCredentials(),
     fetchImpl = fetch,
 } = {}) {
-    const key = String(apiKey || '').trim();
-    if (!key) {
-        throw makePreludeError('Prelude API key is not configured', { code: 'unauthorized', status: 503 });
+    if (!twilioVerifyConfigured(creds)) {
+        throw makeTwilioError('Twilio Verify is not configured', { code: 'unauthorized', status: 503 });
     }
-
-    const preferredChannel = mapChannelToPrelude(channel);
-    const signals = {};
-    if (typeof ip === 'string' && ip.trim()) signals.ip = ip.trim();
-    if (typeof userAgent === 'string' && userAgent.trim()) signals.user_agent = userAgent.trim().slice(0, 512);
-
-    const payload = {
-        target: { type: 'phone_number', value: phone },
-        options: { code_size: codeSize, preferred_channel: preferredChannel },
-        ...(Object.keys(signals).length > 0 ? { signals } : {}),
-    };
-
-    const res = await fetchImpl(`${PRELUDE_API_BASE}/v2/verification`, {
+    const res = await fetchImpl(`${TWILIO_VERIFY_API_BASE}/Services/${encodeURIComponent(creds.verifyServiceSid)}/Verifications`, {
         method: 'POST',
         headers: {
-            Authorization: `Bearer ${key}`,
-            'Content-Type': 'application/json',
+            Authorization: basicAuth(creds),
+            'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: JSON.stringify(payload),
+        body: new URLSearchParams({ To: phone, Channel: mapChannelToTwilioVerify(channel) }).toString(),
         signal: AbortSignal.timeout(10000),
     });
-
     const body = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-        const mappedCode = normalizePreludeHttpErrorCode(res.status, body?.code || body?.type);
-        const msg = body?.message || body?.error || `Prelude verification failed with HTTP ${res.status}`;
-        throw makePreludeError(msg, { code: mappedCode, status: res.status });
-    }
-
-    if (body?.status === 'blocked') {
-        throw makePreludeError(
-            `Prelude blocked verification${body?.reason ? ` (${body.reason})` : ''}`,
-            { code: 'blocked', status: 400, reason: body?.reason || null }
-        );
-    }
-
+    if (!res.ok) throw twilioFailure(res, body, 'Twilio Verify send failed');
     return {
-        id: body?.id || null,
-        status: body?.status || 'success',
-        channel: body?.channels?.[0] || preferredChannel,
+        id: body?.sid || null,
+        status: body?.status || 'pending',
+        channel: body?.channel || mapChannelToTwilioVerify(channel),
     };
 }
 
-/** Check a user-supplied OTP code against Prelude v2 (POST /v2/verification/check). */
-export async function checkPreludeVerification({
-    apiKey,
+/** Check a code against Twilio Verify (POST /v2/Services/{sid}/VerificationCheck). */
+export async function checkTwilioVerification({
     phone,
     code,
+    creds = twilioCredentials(),
     fetchImpl = fetch,
 } = {}) {
-    const key = String(apiKey || '').trim();
-    if (!key) {
-        throw makePreludeError('Prelude API key is not configured', { code: 'unauthorized', status: 503 });
+    if (!twilioVerifyConfigured(creds)) {
+        throw makeTwilioError('Twilio Verify is not configured', { code: 'unauthorized', status: 503 });
     }
-
-    const res = await fetchImpl(`${PRELUDE_API_BASE}/v2/verification/check`, {
+    const res = await fetchImpl(`${TWILIO_VERIFY_API_BASE}/Services/${encodeURIComponent(creds.verifyServiceSid)}/VerificationCheck`, {
         method: 'POST',
         headers: {
-            Authorization: `Bearer ${key}`,
-            'Content-Type': 'application/json',
+            Authorization: basicAuth(creds),
+            'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: JSON.stringify({
-            target: { type: 'phone_number', value: phone },
-            code: String(code || '').trim(),
-        }),
+        body: new URLSearchParams({ To: phone, Code: String(code || '').trim() }).toString(),
         signal: AbortSignal.timeout(10000),
     });
-
     const body = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-        const mappedCode = normalizePreludeHttpErrorCode(res.status, body?.code || body?.type);
-        const msg = body?.message || body?.error || `Prelude check failed with HTTP ${res.status}`;
-        throw makePreludeError(msg, { code: mappedCode, status: res.status });
+    // 404 / 20404: no pending verification for this number (expired, already
+    // approved, or its check attempts used up).
+    if (res.status === 404 || Number(body?.code) === 20404) {
+        return { id: null, status: 'expired', approved: false, expired: true };
     }
-
-    const status = body?.status || 'failure';
+    if (!res.ok) throw twilioFailure(res, body, 'Twilio Verify check failed');
+    const status = body?.status || 'pending';
     return {
-        id: body?.id || null,
+        id: body?.sid || null,
         status,
-        approved: status === 'success',
-        expired: status === 'expired_or_not_found',
+        approved: status === 'approved',
+        expired: status === 'canceled' || status === 'expired',
     };
+}
+
+/**
+ * Text a code from the platform's own Twilio number (Messages API). Used for
+ * second-factor codes, which are 6 digits (the Verify service sends 4) and go
+ * to US mobiles only. Throws with the Twilio code like the Verify helpers.
+ */
+export async function sendTwilioCodeText({
+    phone,
+    body,
+    statusCallback = null,
+    creds = twilioCredentials(),
+    fetchImpl = fetch,
+} = {}) {
+    if (!twilioTextConfigured(creds)) {
+        throw makeTwilioError('Twilio is not configured', { code: 'unauthorized', status: 503 });
+    }
+    const params = new URLSearchParams({ To: phone, From: creds.fromNumber, Body: String(body || '').slice(0, 600) });
+    if (statusCallback) params.set('StatusCallback', statusCallback);
+    const res = await fetchImpl(`${TWILIO_API_BASE}/Accounts/${encodeURIComponent(creds.accountSid)}/Messages.json`, {
+        method: 'POST',
+        headers: {
+            Authorization: basicAuth(creds),
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: params.toString(),
+        signal: AbortSignal.timeout(15000),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.sid) throw twilioFailure(res, json, 'Twilio message send failed');
+    return { id: json.sid, status: json.status || 'queued' };
 }

@@ -10,9 +10,16 @@
  * One place owns the terms and the words, so every screen, email and help
  * answer says the same thing and the figures match what the server pays.
  *
+ * PHONE VERIFICATION (Dan, 2026-12-17, superseding the 2026-12-14 VIP month):
+ *   "eliminate the 'verify your phone number' for one month free vip, that
+ *    doesn't exist anymore, its $1 VIP Only." and then "no don't retire it
+ *    completly, they can still get 500 diamonds for verifying there phone
+ *    number... make that the promo and thing to do to get more phone number
+ *    validations."
+ *
  * Who pays what:
- *   - Verifying a phone: the free 30-day VIP month (pages/api/sms/verify-otp.js).
- *     Nothing else.
+ *   - Verifying a phone: 500 promotional Diamonds once per account, never VIP
+ *     (pages/api/sms/verify-otp.js, Mint op signup:<uid>).
  *   - The paid $1 first month of VIP (a card subscription whose first invoice
  *     is paid): 500 promotional Diamonds once per account and the 25 signup
  *     chips for new players (public.fn_sp_vip_signup_promo_award, called by
@@ -30,7 +37,8 @@ export const VIP_SIGNUP_PROMO = Object.freeze({
   chips: 25,
   renewalChips: 20,
   renewalDiamonds: 500,
-  phoneVipDays: 30,
+  phoneVipDays: 0,
+  phoneDiamonds: 500,
 });
 
 /* Display copy, written once. Title Case for UI labels (#SmarterDesign). */
@@ -43,12 +51,12 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerChipsNote: '25 Chips Available Once Per Account With Verified Phone.',
   offerCta: 'Join VIP For $1',
   // Phone verification only.
-  phoneTitle: 'Verify Your Phone For A Free VIP Month',
-  phoneLine: 'Verify Your Phone Number To Get 1 Month Of VIP Free. No Card Needed.',
-  phoneShort: 'Free VIP Month On Phone Verify',
-  phoneMenu: 'Get 1 Month Of VIP Free',
+  phoneTitle: 'Verify Your Phone For 500 Free Diamonds',
+  phoneLine: 'Verify Your Phone Number To Get 500 Free Diamonds. No Card Needed.',
+  phoneShort: '500 Free Diamonds On Phone Verify',
+  phoneMenu: 'Get 500 Free Diamonds',
   // Both, for marketing lines that name the two ways in.
-  bothShort: 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
+  bothShort: '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips',
   // The renewal perk.
   renewalPerk: '20 Promo Chips And 500 Diamonds Every Paid Renewal',
   renewalPerkShort: '20 Promo Chips + 500 Diamonds Each Renewal',
@@ -58,8 +66,8 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
      and the one month vip for there $20 monthly vip card charge."). */
   renewalDisclosure: 'Next Month Your Card Is Charged $20. Every $20 Charge Includes 20 Promo Chips, 500 Diamonds And 1 Month Of VIP. Cancel Anytime.',
   renewalDisclosureShort: 'Then $20/Month With 20 Promo Chips, 500 Diamonds And VIP. Cancel Anytime.',
-  /* A member whose VIP is already running (a free month from phone
-     verification, a promotion) may still take the $1 signup. It adds no VIP
+  /* A member whose VIP is already running (a promotional grant; the phone
+     verification month was retired on 2026-12-17) may still take the $1 signup. It adds no VIP
      time: the membership month restarts on the signup day (Dan, 2026-12-17). */
   activeMemberTitle: 'Your VIP Is Active. The $1 Signup Is Still Yours.',
   activeMemberLine: 'Pay $1 Today And Get 500 Diamonds And 25 Chips. No Extra VIP Time Is Added: Your Membership Month Restarts Today.',

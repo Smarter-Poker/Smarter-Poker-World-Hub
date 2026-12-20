@@ -26,6 +26,7 @@ import '../src/styles/worlds/poker-near-me-lobby.css';
 import '../src/styles/worlds/personal-assistant.css';
 import '../src/styles/worlds/bankroll.css';
 import '../styles/smarterdesign.css';
+import '../styles/tools-smarterdesign.css';
 import '../src/styles/worlds/preflop-smarterdesign.css';
 import '../src/styles/worlds/training-lobby-arena.css';
 import '../src/styles/tutorial.css';
@@ -136,7 +137,6 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { SWRConfig } from 'swr';
 import { swrLocalStorageProvider, SWR_DEFAULTS } from '../src/lib/swrCacheProvider';
-import { swrCacheMiddleware } from '../src/lib/swrCacheMiddleware';
 import { useEffect, createContext, useState, useContext } from 'react';
 import { releaseMediaStreamOnLeave } from '../src/lib/mediaStreamSingleton';
 import { AntiGravityProvider } from '../src/providers/AntiGravityProvider';
@@ -146,13 +146,16 @@ import { SoundEngine } from '../src/audio/SoundEngine';
 import { AvatarProvider, useAvatar } from '../src/contexts/AvatarContext';
 import useEasterEggSweep from '../src/hooks/useEasterEggSweep';
 import usePresenceHeartbeat from '../src/hooks/usePresenceHeartbeat';
-import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkModal';
+import { ExternalLinkProvider } from '../src/components/ui/ExternalLinkContext';
 import { PushProvider } from '../src/contexts/PushContext';
 import { TrainingSettingsProvider } from '../src/contexts/TrainingSettingsContext';
 import { ActiveIdentityProvider } from '../src/contexts/ActiveIdentityContext';
 import CallProvider from '../src/components/calls/CallProvider';
 import ToastContainer from '../src/components/ui/ToastContainer';
-import GlobalPageOverlay from '../src/components/ui/GlobalPageOverlay';
+const GlobalPageOverlay = dynamic(() => import('../src/components/ui/GlobalPageOverlay'), {
+  ssr: false,
+  loading: () => null,
+});
 import { isOperatorConsoleRoute } from '../src/components/admin/operatorConsoleRoutes';
 // Static on purpose: __tests__/sw-update.test.mjs requires the update prompt
 // in the shell, and it is the control that tells a reader a new build is
@@ -165,18 +168,36 @@ import {
   GlobalHeaderSlotContext,
   createGlobalHeaderStore,
 } from '../src/components/ui/UniversalHeader';
+// Static on purpose: GuestConversionBar renders in document flow above
+// PageErrorBoundary on SSR for unauthenticated /hub/* visitors; deferring it
+// with ssr:false shifts the viewport after hydration (0.159 CLS on /hub/trivia).
+// It imports openQuickSignup from quickSignup.js so SmarterQuickSignupSheet
+// remains 100% lazy via QuickSignupOnDemand.
 import GuestConversionBar from '../src/components/seo/GuestConversionBar';
-import SmarterQuickSignupSheet from '../src/components/seo/SmarterQuickSignupSheet';
-import SmarterEngagedConversionPrompt from '../src/components/seo/SmarterEngagedConversionPrompt';
+import SmarterQuickSignupSheet from '../src/components/seo/QuickSignupOnDemand';
+const SmarterEngagedConversionPrompt = dynamic(
+  () => import('../src/components/seo/SmarterEngagedConversionPrompt'),
+  { ssr: false, loading: () => null }
+);
 const KingsClubOfferBanner = dynamic(() => import('../src/components/seo/KingsClubOfferBanner'), { ssr: false });
 const SmarterMobileStickyCta = dynamic(() => import('../src/components/seo/SmarterMobileStickyCta'), { ssr: false });
 const SmarterStarterChecklistBanner = dynamic(() => import('../src/components/seo/SmarterStarterChecklistBanner'), { ssr: false });
-import SmarterUnlockedWelcomeBanner from '../src/components/seo/SmarterUnlockedWelcomeBanner';
+import { forMembers } from '../src/components/ui/MembersOnDemand';
+const SmarterUnlockedWelcomeBanner = forMembers(() => import('../src/components/seo/SmarterUnlockedWelcomeBanner'));
 import WorldCopyPolicy from '../src/components/ui/WorldCopyPolicy';
 import BottomNavBar, { BottomNavSpacer } from '../src/components/ui/BottomNavBar';
-import ActivePokerSeatLink from '../src/components/ui/ActivePokerSeatLink';
-import OfflineBar from '../src/components/ui/OfflineBar';
-import TutorialProvider from '../src/components/tutorial/TutorialProvider';
+const ActivePokerSeatLink = dynamic(() => import('../src/components/ui/ActivePokerSeatLink'), {
+  ssr: false,
+  loading: () => null,
+});
+const OfflineBar = dynamic(() => import('../src/components/ui/OfflineBar'), {
+  ssr: false,
+  loading: () => null,
+});
+const TutorialProvider = dynamic(() => import('../src/components/tutorial/TutorialProvider'), {
+  ssr: false,
+  loading: () => null,
+});
 import bottomNavRoutes from '../src/config/bottom-nav-routes.json';
 import {
   getFallbackFooter,
@@ -185,7 +206,10 @@ import {
 } from '../src/config/worldFooterNavigation';
 import { HubErrorBoundary } from '../src/components/ui/HubErrorBoundary';
 import { WorldThemeProvider } from '../src/components/WorldThemeProvider';
-import { ProactiveHelp } from '../src/world/components/Geeves/ProactiveHelp';
+const ProactiveHelp = dynamic(
+  () => import('../src/world/components/Geeves/ProactiveHelp').then((m) => m.ProactiveHelp),
+  { ssr: false, loading: () => null }
+);
 import { useJarvis } from '../src/world/components/Jarvis/useJarvis';
 import { ToastProvider } from '../src/components/club-arena/ToastProvider';
 import { isStandaloneAcademyPage, WORLD_COPY_SCOPE_CLASS } from '../src/lib/world-copy-policy.mjs';
@@ -560,7 +584,7 @@ const ChunkLoadRecovery = dynamic(() => import('../src/components/ui/ChunkLoadRe
   ssr: false,
 });
 
-// Dynamic import for New User Welcome Modal (500 diamonds + 30-Day VIP announcement)
+// Dynamic import for New User Welcome Modal (never opened since 2026-12-17: its art announces a free VIP card)
 const NewUserWelcomeModal = dynamic(() => import('../src/components/gates/NewUserWelcomeModal'), {
   ssr: false,
 });
@@ -688,18 +712,25 @@ function NavigationGuard({ children }) {
       // This runs once on mount. If user is logged in on a new device,
       // their preferences (theme, poker felt, Geeves language, etc.)
       // are restored from profiles.app_settings JSONB.
+      // Skip on /auth/* routes so cold-lead mobile signup/login stay lean.
       // ═══════════════════════════════════════════════════════════════════
-      import('../src/lib/appSettingsSync')
-        .then(({ seedLocalStorageFromDB }) => {
-          seedLocalStorageFromDB().catch((e) =>
-            console.warn('[App] Handled promise rejection:', e?.message || e)
-          );
-        })
-        .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
+      const isAuthEntryPath = /^\/auth(?:\/|$)/.test(window.location.pathname || '');
+      if (!isAuthEntryPath) {
+        import('../src/lib/appSettingsSync')
+          .then(({ seedLocalStorageFromDB }) => {
+            seedLocalStorageFromDB().catch((e) =>
+              console.warn('[App] Handled promise rejection:', e?.message || e)
+            );
+          })
+          .catch((e) => console.warn('[App] Handled promise rejection:', e?.message || e));
+      }
     }
 
-    // Initialize SoundEngine for audio playback
-    SoundEngine.init().catch((err) => console.warn('[App] SoundEngine init failed:', err));
+    // Skip SoundEngine preload on /auth/* routes (cinematicIntro warms explicitly on tap)
+    const isAuthBootPath = typeof window !== 'undefined' && /^\/auth(?:\/|$)/.test(window.location.pathname || '');
+    if (!isAuthBootPath) {
+      SoundEngine.init().catch((err) => console.warn('[App] SoundEngine init failed:', err));
+    }
 
     // Inject the hiding CSS on mount
     const style = document.createElement('style');
@@ -881,8 +912,8 @@ function NavigationGuard({ children }) {
  */
 // PHONE VERIFY VIP GATE — RETIRED (2026-10-07). Nothing set its
 // `needs_phone_verify` flag any more and its modal advertised a 90-day card.
-// Phone verification lives on /hub/verify-phone (30-day VIP card + 500
-// welcome diamonds), reached as a new player's first screen and from the hub
+// Phone verification lives on /hub/verify-phone (500 Diamonds, never VIP
+// since 2026-12-17), reached as a new player's first screen and from the hub
 // hamburger menu until verified.
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1045,8 +1076,11 @@ export default function App({ Component, pageProps }) {
   // Bankroll Manager switches every section with ?view= / ?type=: a remount per
   // tap re-read the whole ledger and reset its location and game-type filters.
   // Academy course tabs and lessons use shallow query navigation within a course.
+  // Auth pages strip ?authError= / ?provider= with shallow router.replace after
+  // reading them; remounting <PageErrorBoundary> on that query cleanup wiped the
+  // OAuth cancel notice, provider error banner, and prefilled lead inputs in 1 frame.
   // Other routes retain the historical full-URL error-boundary reset behavior.
-  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
+  const pageErrorBoundaryKey = resolvedPath === '/hub/reels' || resolvedPath === '/horses' || resolvedPath === '/hub/bankroll-manager' || resolvedPath === '/hub/video-library' || resolvedPath === '/hub/personal-assistant/leaks' || resolvedPath === '/hub/personal-assistant/review' || resolvedPath === '/auth/signup' || resolvedPath === '/auth/login' || /^\/hub\/training\/academy\/phase-\d+\/course-\d+-\d+$/.test(resolvedPath)
     ? resolvedPath
     : router.asPath;
   // Every Poker Near Me route owns a complete SEOHead. Keeping the generic
@@ -1236,6 +1270,8 @@ export default function App({ Component, pageProps }) {
               }
             />
             {defaultCanonical && <link key="canonical" rel="canonical" href={defaultCanonical} />}
+            <meta key="fb-app-id" property="fb:app_id" content="838993589254717" />
+            <meta key="facebook-domain-verification" name="facebook-domain-verification" content="4biffukm6rd9wm7ogpjnepwrimua7c" />
             {/* These defaults must live inside next/head. _document metadata
                 cannot be deduplicated, so route-level SEOHead used to produce
                 two contradictory social previews. */}
@@ -1248,7 +1284,7 @@ export default function App({ Component, pageProps }) {
                   <meta key="og-url" property="og:url" content={defaultCanonical || 'https://smarter.poker/'} />
                 )}
                 <meta key="og-title" property="og:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="og-description" property="og:description" content="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling." />
+                <meta key="og-description" property="og:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
                 {/* og-card.jpg is the 1200x630 hero crop of og-default.png
                     (2026-09-17). The full poster is 1200x2151; every social
                     card crops to about 1.91:1, so it showed a random band of
@@ -1259,10 +1295,11 @@ export default function App({ Component, pageProps }) {
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/jpeg" />
+                <meta key="og-image-alt" property="og:image:alt" content="Smarter.Poker: Free GTO Poker Training, Private Poker Clubs And Live Games" />
                 <meta key="twitter-card" name="twitter:card" content="summary_large_image" />
                 <meta key="twitter-site" name="twitter:site" content="@SmarterPoker" />
                 <meta key="twitter-title" name="twitter:title" content="Smarter.Poker: Free Poker Training, Clubs And Live Games" />
-                <meta key="twitter-description" name="twitter:description" content="Smarter.Poker Is A Free Online Poker Platform: GTO Training, Private Poker Clubs In Poker Arena, Club Commander Room Management, Live Venue Discovery, Home Games And A Bankroll Manager. Free To Play, No Real-Money Gambling." />
+                <meta key="twitter-description" name="twitter:description" content="Free Poker Platform: GTO Training, Private Clubs In Poker Arena, Live Venues & Bankroll Tools. Free To Play, No Real-Money Gambling." />
                 <meta key="twitter-image" name="twitter:image" content="https://smarter.poker/images/og-card.jpg" />
               </>
             )}
@@ -1342,7 +1379,7 @@ export default function App({ Component, pageProps }) {
               </>
             )}
           </Head>
-          <AntiGravityProvider>
+          <AntiGravityProvider skipHealthCheck={resolvedPath.startsWith('/auth/')}>
             <WorldCopyPolicy worldId={worldCopyWorldId} />
             <ThemeProvider>
               <UnreadProvider>

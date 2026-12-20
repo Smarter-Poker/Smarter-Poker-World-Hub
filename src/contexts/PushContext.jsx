@@ -18,7 +18,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
     enablePush, disablePush, isWebPushSupported,
-    notificationPermission, hasLocalSubscription,
+    notificationPermission, getLocalSubscriptionEndpoint,
 } from '../lib/push-client';
 
 const PushContext = createContext(null);
@@ -37,17 +37,12 @@ export function PushProvider({ children }) {
             return;
         }
         try {
-            const has = await hasLocalSubscription();
-            setIsSubscribed(has);
-            if (has) {
-                const reg = await navigator.serviceWorker.ready;
-                const sub = await reg.pushManager.getSubscription();
-                setEndpoint(sub?.endpoint || null);
-            } else {
-                setEndpoint(null);
-            }
+            const currentEndpoint = await getLocalSubscriptionEndpoint();
+            setIsSubscribed(Boolean(currentEndpoint));
+            setEndpoint(currentEndpoint || null);
         } catch {
             setIsSubscribed(false);
+            setEndpoint(null);
         }
     }, []);
 

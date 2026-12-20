@@ -12,8 +12,9 @@
  *   - The first invoice of a $1 intro subscription, PAID with money:
  *     public.fn_sp_vip_signup_promo_award (500 Diamonds + the 25 signup chips,
  *     once per account).
- *   - A monthly renewal invoice (billing_reason subscription_cycle), PAID with
- *     money: public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
+ *   - A monthly or yearly renewal invoice (billing_reason subscription_cycle),
+ *     PAID with money (the store promises it on every paid Monthly And Yearly
+ *     renewal; until 2026-12-18 a yearly one paid no chips): public.fn_sp_vip_renewal_promo_award (20 promo chips, once per
  *     invoice). The renewal's 500 Diamonds are the existing VIP monthly stipend.
  *
  * Nothing is earned by a failed, open, retrying, zero-amount or refunded-to-0
@@ -21,6 +22,8 @@
  * pays nothing twice.
  */
 import { isVipIntroSubscription } from './vipIntroOffer.mjs';
+
+const RENEWING_TIERS = new Set(['monthly', 'yearly']);
 
 function objectId(value) {
   if (typeof value === 'string') return value;
@@ -48,7 +51,7 @@ export function vipPromoAwardFor(outcome, invoice) {
   if (objectId(invoice?.subscription) !== subscriptionId) return null;
   if (invoice?.status !== 'paid' || invoice?.paid !== true) return null;
   if (!Number.isInteger(amountPaid) || amountPaid <= 0 || !paidAt) return null;
-  if (outcome.tier !== 'monthly') return null;
+  if (!RENEWING_TIERS.has(outcome.tier)) return null;
 
   const args = {
     p_user_id: outcome.userId,
@@ -57,7 +60,7 @@ export function vipPromoAwardFor(outcome, invoice) {
     p_amount_paid_cents: amountPaid,
     p_paid_at: paidAt,
   };
-  if (invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
+  if (outcome.tier === 'monthly' && invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
     return { kind: 'signup', rpc: 'fn_sp_vip_signup_promo_award', args };
   }
   if (invoice.billing_reason === 'subscription_cycle') {
@@ -72,9 +75,23 @@ function isMissingFunction(error) {
 }
 
 /**
- * Ask the database for the award. A database or network error throws, so
- * Stripe retries the whole (idempotent) event; an award that is not installed
- * yet, or a refusal, is logged and returned.
+ * Did a paid award stop on something that clears by itself? 'frozen' is an
+ * engine break (they run every three hours), and the others are a payout that
+ * errored. A refusal such as chip_dumping_disqualified is an answer, not a
+ * hiccup: the database raises a critical alert for it.
+ */
+function isUnfinishedAward(kind, data) {
+  const unfinished = (status) => /^(frozen|error|failed|disburse_)/.test(String(status || ''));
+  if (kind === 'renewal') return data?.success !== true && unfinished(data?.status);
+  return unfinished(data?.chips_status) || ['error', 'refused'].includes(data?.diamonds_status);
+}
+
+/**
+ * Ask the database for the award. A database or network error, or a payout
+ * that could not finish yet, throws so Stripe sends the whole (idempotent)
+ * event again until it pays (2026-12-18: a player who paid during an engine
+ * break was answered 200 and never paid). An award that is not installed yet,
+ * or a refusal, is logged and returned.
  */
 export async function applyVipPromoAward(supabase, outcome, invoice, log = console.warn) {
   const award = vipPromoAwardFor(outcome, invoice);
@@ -88,6 +105,10 @@ export async function applyVipPromoAward(supabase, outcome, invoice, log = conso
     throw new Error(`[vip-promo] ${award.rpc} failed: ${error.message || error.code || 'unknown error'}`);
   }
   const status = data?.status || 'unknown';
+  if (isUnfinishedAward(award.kind, data)) {
+    throw new Error(`[vip-promo] ${award.kind} award for ${award.args.p_stripe_invoice_id} is not finished: `
+      + `${status}, chips ${data?.chips_status || 'n/a'}, diamonds ${data?.diamonds_status || 'n/a'}`);
+  }
   if (data?.success !== true) log(`[vip-promo] ${award.kind} award for ${award.args.p_stripe_invoice_id}: ${status}`);
   return { kind: award.kind, status, result: data };
 }

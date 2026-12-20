@@ -61,7 +61,20 @@ timing="${PVP_TIMING_MIGRATION-supabase/migrations/20261217230747_trivia_tournam
 # Resolution never drives (ledger 187), on top of the timing migration.
 resolve_fix="${PVP_RESOLVE_FIX_MIGRATION-supabase/migrations/20261218030340_trivia_tournament_resolve_never_drives.sql}"
 [[ -z "$resolve_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$resolve_fix" | "${db[@]}"
+# The scheduler tick at production size (ledger 192): shipped tick, then the fix.
+tick_fix="${PVP_TICK_MIGRATION-$(ls supabase/migrations/*_trivia_tournament_tick_always_commits.sql)}"
+[[ -z "$tick_fix" ]] || sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$tick_fix" | "${db[@]}"
 "${db[@]}" -f "$suite/tournament.sql"
+"${db[@]}" -f "$suite/tournament-tick.sql"
+# The scheduled job watch and the silent-field alarm (ledgers 198 and 199), in a
+# database of their own: the repository's health body, then both migrations.
+"$bin/createdb" -U postgres -h "$work" -p 54896 job_watch
+watch=("$bin/psql" -XqAt -U postgres -d job_watch -h "$work" -p 54896 -v ON_ERROR_STOP=1)
+"${watch[@]}" -f "$suite/job-watch-fixture.sql"
+node "$suite/job-watch-extract.mjs" | "${watch[@]}"
+"${watch[@]}" -f "$(ls supabase/migrations/*_scheduled_job_watch.sql)"
+sed -e '/^DO \$pre\$/,/^\$pre\$;/d' "$(ls supabase/migrations/*_trivia_health_sees_horses_not_answering.sql)" | "${watch[@]}"
+"${watch[@]}" -f "$suite/job-watch.sql"
 # A friend challenge can target a horse (ledger 187): the shipped friend-challenge
 # functions, then the migration, then the parity and acceptance qualification.
 # The replica's base bodies are the repository's; production identity is pinned
@@ -74,6 +87,13 @@ for f in $friend_horse; do
     sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
 done
 "${db[@]}" -f "$suite/friend-horse.sql"
+# A horse answers a rematch the way a person does (ledger 193): the table, then
+# the runback edit on the repository's body, then the qualification.
+runback_horse="${PVP_RUNBACK_HORSE_MIGRATION-$(ls supabase/migrations/*_trivia_pvp_runback_horse_answers.sql supabase/migrations/*_trivia_pvp_runback_horse_answers_like_a_person.sql)}"
+for f in $runback_horse; do
+    sed -e '/^DO \$pre\$/,/^\$pre\$;/d' -e '/^DO \$post\$/,/^\$post\$;/d' "$f" | "${db[@]}"
+done
+"${db[@]}" -f "$suite/runback-horse.sql"
 # Two real connections accept the same invite at once. Both receive the
 # same bound match, exactly two distinct holds and zero open public tickets.
 clients=()

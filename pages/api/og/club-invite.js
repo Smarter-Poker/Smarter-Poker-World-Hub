@@ -82,9 +82,9 @@ export default async function handler(req) {
                     }}
                 >
                     {logo ? (
-                        <img src={logo} width={180} height={180} style={{ objectFit: 'cover' }} />
+                        <img src={logo} width={logoSize} height={logoSize} style={{ objectFit: 'cover' }} />
                     ) : (
-                        <div style={{ display: 'flex', fontSize: 84, fontWeight: 800, color: '#f5c542' }}>
+                        <div style={{ display: 'flex', fontSize: lines.length > 2 ? 52 : 84, fontWeight: 800, color: '#f5c542' }}>
                             {clubName.charAt(0).toUpperCase()}
                         </div>
                     )}

@@ -73,3 +73,12 @@ export function writeSetup(storage,owner,previous,entry) {
   storage.setItem(key,next);
   return next;
 }
+
+// Who the setup form belongs to. `form` names one person's form: it changes,
+// and the form starts over, only when a signed-in account leaves.
+export const FIRST_SESSION=Object.freeze({owner:null,form:0});
+export function nextSetupSession(current,next) {
+  const owner=next || null;
+  if (owner===current.owner) return current;
+  return {owner,form:current.owner?current.form+1:current.form};
+}

@@ -17,8 +17,10 @@ function walk(dir, out = []) {
   return out;
 }
 
+// pages/tools/index.js left this list on 2026-12-17 (#SMARTERDESIGN rollout R1):
+// the /tools directory renders the Cashier-composition image header through
+// ToolPageShell instead, pinned by tool-pages-smarterdesign-rollout-R1.law.
 const MASTHEAD_FLAGSHIP_PAGES = [
-  'pages/tools/index.js',
   'pages/learn/index.js',
   'pages/poker-rooms/index.js',
   'pages/research/index.js',
@@ -66,7 +68,7 @@ const ZERO_GOLD_PHASE2_FILES = [
 
 const BANNED_GOLD_RE = /#(d4a853|d4af37|f59e0b|fbbf24|c9a227|b8860b)/gi;
 
-test('PHASE2 LAW 1: SmarterSeoMasthead is wired into all 16 flagship SEO pillar pages and every 3D art asset exists on disk', () => {
+test('PHASE2 LAW 1: SmarterSeoMasthead is wired into all 15 flagship SEO pillar pages and every 3D art asset exists on disk', () => {
   for (const rel of MASTHEAD_FLAGSHIP_PAGES) {
     const src = read(rel);
     assert.match(src, /import\s+SmarterSeoMasthead\s+from/, `${rel} must import SmarterSeoMasthead`);
@@ -171,7 +173,8 @@ test('PHASE2 LAW 5: All remaining public hub discovery, search, sitemap, methodo
 
 test('PHASE2 LAW 6: Quick-Signup Sheet coordinates with Weekly Wire bar, forwards OAuth unlock params, and signup.js renders contextual unlock banners on both desktop and mobile', () => {
   const sheetSrc = read('src/components/seo/SmarterQuickSignupSheet.jsx');
-  assert.match(sheetSrc, /QUICK_SIGNUP_STATE_EVENT\s*=\s*['"]sp:quick-signup-state['"]/);
+  assert.match(sheetSrc, /new CustomEvent\(QUICK_SIGNUP_STATE_EVENT/);
+  assert.match(read('src/components/seo/quickSignup.js'), /QUICK_SIGNUP_STATE_EVENT\s*=\s*['"]sp:quick-signup-state['"]/);
   assert.match(sheetSrc, /cbParams\.set\(['"]unlock['"]/);
   assert.match(sheetSrc, /cbParams\.set\(['"]src['"]/);
 

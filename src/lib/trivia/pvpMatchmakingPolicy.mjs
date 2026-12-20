@@ -110,10 +110,12 @@ function sanitizeTicket(t) {
         stake: int(t.stake),
         rulesVersion: str(t.rules_version_id),
         joinedAt: str(t.joined_at),
-        horseWaitSeconds: int(t.horse_wait_seconds),
-        horseEligibleAt: str(t.horse_eligible_at),
-        secondsUntilHorseEligible: int(t.seconds_until_horse_eligible),
-        horseFallbackEnabled: bool(t.horse_fallback_enabled),
+        // The search widening to the horse fleet (`horse_wait_seconds`,
+        // `horse_eligible_at`, `seconds_until_horse_eligible`,
+        // `horse_fallback_enabled`) never leaves the server (ledger 192): a
+        // countdown that ends when a horse may be seated tells the player that
+        // the opponent who appears then is a horse. Matchmaking stays on time
+        // through `pvpSearchAlignDelayMs`, which reads the raw row server-side.
         leaseExpiresAt: str(t.lease_expires_at),
         presence: str(t.presence),
         searchExpiresAt: str(t.search_expires_at),
@@ -252,13 +254,17 @@ export function toPvpDto(raw) {
     )) {
         throw new Error('invalid_pvp_dto');
     }
+    const heartbeatSeconds = int(d.heartbeat_seconds);
     const out = {
         success: true,
         engine: 'pvp-v2',
         serverNow: str(d.server_now),
         state,
-        pollAfterMs: int(d.poll_after_ms),
-        heartbeatSeconds: int(d.heartbeat_seconds),
+        // A searching poll is the heartbeat for every searcher. The database
+        // shortens it toward the horse instant; that shortening would date the
+        // instant, so the browser always gets the plain heartbeat (ledger 192).
+        pollAfterMs: state === 'searching' && heartbeatSeconds ? heartbeatSeconds * 1000 : int(d.poll_after_ms),
+        heartbeatSeconds,
         ticket,
         match,
         result,
@@ -270,7 +276,7 @@ export function toPvpDto(raw) {
 }
 
 /** Allowlist projection for the pre-commit rules and balance quote. */
-export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
+export function toPvpQuoteDto(raw) {
     const d = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     return {
         success: true,
@@ -279,9 +285,7 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
         balance: int(d.balance) ?? 0,
         rulesVersion: str(d.rulesVersion),
         joinsEnabled: d.joinsEnabled === true,
-        // The database owns the operational capability; the server-only
-        // release flag is the final gate. Neither one can imply the other.
-        horseFallbackEnabled: d.horseFallbackEnabled === true && horsesAllowed === true,
+        // No horse capability or horse wait window is quoted (ledger 192).
         stakes: (Array.isArray(d.stakes) ? d.stakes : []).slice(0, PVP_V2_STAKES.length).map((quote) => ({
             stake: int(quote?.stake),
             pot: int(quote?.pot),
@@ -290,10 +294,6 @@ export function toPvpQuoteDto(raw, { horsesAllowed = false } = {}) {
             netWin: int(quote?.netWin),
         })).filter((quote) => PVP_V2_STAKES.includes(quote.stake)),
         questionCount: int(d.questionCount),
-        horseWaitSeconds: {
-            min: int(d.horseWaitSeconds?.min),
-            max: int(d.horseWaitSeconds?.max),
-        },
         cancellation: d.cancellation === 'search_only_before_match' ? d.cancellation : null,
         tie: d.tie === 'stake_refund' ? d.tie : null,
         // First Match Free: the server decides eligibility; the client only displays it.
@@ -351,15 +351,19 @@ export function pvpErrorStatus(code) {
 }
 
 /**
- * Milliseconds a status poll should wait server-side so the House Player
- * claim happens at the stored deadline rather than at the next client poll.
- * Only for a live searching ticket with horse fallback enabled.
+ * Milliseconds a status poll should wait server-side so the horse claim
+ * happens at the stored instant rather than at the next client poll. Reads
+ * the raw database reply, because the browser DTO never carries the instant
+ * (ledger 192). Only for a live searching ticket with horse fallback enabled
+ * by both the database and the server release flag. The browser polls every
+ * heartbeat (5 s), inside the 6 s window, so some poll always lands on it.
  */
-export function deadlineAlignDelayMs(dto, maxMs = PVP_DEADLINE_ALIGN_MAX_MS) {
-    const t = dto?.ticket;
-    if (dto?.state !== 'searching' || !t || t.presence !== 'live' || t.horseFallbackEnabled !== true) return 0;
-    const now = Date.parse(dto.serverNow);
-    const eligible = Date.parse(t.horseEligibleAt);
+export function pvpSearchAlignDelayMs(raw, { horsesAllowed = false, maxMs = PVP_DEADLINE_ALIGN_MAX_MS } = {}) {
+    const t = raw?.ticket;
+    if (horsesAllowed !== true || raw?.state !== 'searching' || !t || t.presence !== 'live'
+        || t.horse_fallback_enabled !== true) return 0;
+    const now = Date.parse(raw.server_now);
+    const eligible = Date.parse(t.horse_eligible_at);
     if (!Number.isFinite(now) || !Number.isFinite(eligible)) return 0;
     const wait = eligible - now;
     return wait > 0 && wait <= maxMs ? wait + 25 : 0;

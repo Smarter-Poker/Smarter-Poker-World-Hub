@@ -12,6 +12,12 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/supabase';
 import { resolveAnonKey, anonKeyWarning } from './supabaseKeys';
 import { createHardenedSupabaseClient } from './realtimeTransportGuard';
+import {
+   AUTH_STORAGE_KEY,
+   REQUEST_TOKEN_MARGIN_MS,
+   attachLockFreeAccessToken,
+   createWakeupResilientFetch,
+} from './supabaseBrowserResilience.mjs';
 
 // CRITICAL: .trim() removes trailing newlines/whitespace that cause connection issues
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -44,6 +50,9 @@ if (typeof window !== 'undefined' && supabaseUrl) {
 }
 
 let _supabase: any = null;
+const wakeupResilientRestFetch = createWakeupResilientFetch();
+
+export { REQUEST_TOKEN_MARGIN_MS };
 
 function getSupabase() {
    if (!_supabase) {
@@ -70,7 +79,7 @@ function getSupabase() {
                   }
                   return fetchAuthWithDeadline(input, init);
                }
-               return fetch(input, init);
+               return wakeupResilientRestFetch(input, init);
             },
          },
          auth: {
@@ -79,6 +88,14 @@ function getSupabase() {
             detectSessionInUrl: true,
             storageKey: 'smarter-poker-auth',
          },
+      });
+      // Eliminate cross-tab / HubFrame navigator.locks ('lock:smarter-poker-auth')
+      // contention on every REST, RPC, Storage, Functions, and Realtime read when
+      // a valid token (>= 60s before expiry) is already present in localStorage,
+      // while preserving supabase.auth.* as the single rotating-token refresher.
+      attachLockFreeAccessToken(_supabase, {
+         storageKey: AUTH_STORAGE_KEY,
+         marginMs: REQUEST_TOKEN_MARGIN_MS,
       });
       // Keep the Realtime WebSocket authenticated on initial session and every
       // token refresh, and explicitly clear Realtime auth on SIGNED_OUT so

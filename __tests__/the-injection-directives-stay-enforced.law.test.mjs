@@ -51,6 +51,7 @@ import { test } from 'node:test';
 
 const CONFIG = readFileSync('next.config.js', 'utf8');
 const PROXY = readFileSync('pages/api/proxy.js', 'utf8');
+const READER_HTML = readFileSync('src/lib/news/readerHtml.mjs', 'utf8');
 
 /** The `enforcedCsp` array literal, as written. */
 const ENFORCED = (() => {
@@ -203,7 +204,7 @@ test('the proxy still sets its own enforced policy, which is what makes base-uri
       'tag it injects cannot work.',
   );
   assert.ok(
-    /<base href="\$\{originUrl\}\/">/.test(PROXY),
+    /<base href="\$\{origin\}\/">/.test(READER_HTML) && /readerHtml\(html, \{/.test(PROXY),
     'the proxy no longer injects a <base> tag - if that is deliberate, the assertions ' +
       "above can go and base-uri 'self' becomes unconditionally safe.",
   );

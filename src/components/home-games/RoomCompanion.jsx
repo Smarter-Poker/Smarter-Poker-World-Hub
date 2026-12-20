@@ -235,7 +235,7 @@ export function RoomCompanion({ mode, base, authorize, floor, title, stop, watch
     }
   }
   async function send(action, value) {
-    if (action === 'Stop' && !window.confirm('Stop the paired camera or viewer now?')) return;
+    if (action === 'Stop' && !window.confirm('Stop The Paired Camera Or Viewer Now?')) return;
     if (!remote) return receive({ action, value });
     try {
       if (!linked || !connection.current?.room) return;

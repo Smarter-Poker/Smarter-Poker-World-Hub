@@ -36,12 +36,9 @@ export function isAuthoritativePvpQuote(value) {
     if (!isIntegerAtLeast(value.balance)) return false;
     if (typeof value.rulesVersion !== 'string'
         || !/^pvp\.standard@[1-9][0-9]*$/.test(value.rulesVersion)) return false;
-    if (typeof value.joinsEnabled !== 'boolean'
-        || typeof value.horseFallbackEnabled !== 'boolean') return false;
+    if (typeof value.joinsEnabled !== 'boolean') return false;
     if (!isIntegerAtLeast(value.questionCount, 1)) return false;
     if (value.cancellation !== 'search_only_before_match' || value.tie !== 'stake_refund') return false;
-    if (!isIntegerAtLeast(value.horseWaitSeconds?.min, 1)
-        || !isIntegerAtLeast(value.horseWaitSeconds?.max, value.horseWaitSeconds.min)) return false;
     if (!Array.isArray(value.stakes) || value.stakes.length === 0) return false;
     const seen = new Set();
     for (const quote of value.stakes) {
@@ -228,6 +225,14 @@ export function pvpSecondsUntil(isoTime, anchor, clientNow = Date.now()) {
     return Math.max(0, Math.ceil((target - now) / 1000));
 }
 
+/** Whole seconds of the published search window, from the ticket's own times. */
+export function pvpSearchWindowSeconds(ticket) {
+    const joined = Date.parse(ticket?.joinedAt);
+    const expires = Date.parse(ticket?.searchExpiresAt);
+    if (!Number.isFinite(joined) || !Number.isFinite(expires) || expires <= joined) return null;
+    return Math.round((expires - joined) / 1000);
+}
+
 export function formatPvpDuration(totalSeconds) {
     if (!Number.isFinite(totalSeconds)) return 'Awaiting Server Time';
     const safe = Math.max(0, Math.floor(totalSeconds));
@@ -250,40 +255,24 @@ export function pvpPollDelay(dto) {
 /**
  * Effective client poll interval for PvP matchmaking and active matches.
  *
- * Critical invariant: while `state === 'searching'`, House Player fallback at
- * `horseEligibleAt` (15..30s) is triggered by the client's heartbeat poll and
- * keeps the server presence lease alive. Realtime must NEVER throttle searching
- * polls, and when `horseEligibleAt` is approaching we aim directly at it so a
- * solo human matches a House Player on-time (<= 30s) without overshooting.
+ * Critical invariant: while `state === 'searching'` the poll is the presence
+ * heartbeat that keeps the queue lease alive and lets the server seat an
+ * opponent on time (the server waits inside a poll for the exact instant, so
+ * the browser never needs to know it, ledger 192). Realtime must NEVER
+ * throttle searching polls.
  */
 export function effectivePvpPollDelay(dto, {
     realtimeConnected = false,
     realtimePollMs = null,
-    serverClockAnchor = null,
-    nowMs = Date.now(),
 } = {}) {
     const baseDelay = pvpPollDelay(dto);
     if (baseDelay == null) return null;
 
     if (dto.state === 'searching') {
         const heartbeatMs = Number(dto.heartbeatSeconds) * 1000;
-        const safeCap = Number.isFinite(heartbeatMs) && heartbeatMs > 0
+        return Number.isFinite(heartbeatMs) && heartbeatMs > 0
             ? Math.min(baseDelay, Math.max(500, Math.floor(heartbeatMs)))
             : baseDelay;
-
-        if (dto.ticket?.horseFallbackEnabled === true && dto.ticket?.horseEligibleAt) {
-            const eligibleMs = Date.parse(dto.ticket.horseEligibleAt);
-            const serverNow = estimatedPvpServerNow(serverClockAnchor, nowMs);
-            const currentMs = Number.isFinite(serverNow) ? serverNow : nowMs;
-            if (Number.isFinite(eligibleMs) && Number.isFinite(currentMs)) {
-                const untilEligible = eligibleMs - currentMs;
-                if (untilEligible <= 0) return 250;
-                if (untilEligible < safeCap) {
-                    return Math.max(250, Math.min(safeCap, Math.ceil(untilEligible) + 50));
-                }
-            }
-        }
-        return safeCap;
     }
 
     if (realtimeConnected && Number.isFinite(realtimePollMs) && realtimePollMs >= baseDelay) {

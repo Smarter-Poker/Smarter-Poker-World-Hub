@@ -1,11 +1,13 @@
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { savePendingPhoneVerification, readPendingPhoneVerification, clearPendingPhoneVerification } from '../../src/lib/pendingPhoneVerification.mjs';
+import { clearPrefillPhone, readPrefillPhone } from '../../src/lib/signupPrefill.mjs';
 import {
     COUNTRY_CODES,
     normalizePhone,
     isValidPhoneE164,
     formatPhoneDisplay,
     splitStoredPhone,
+    OTP_RESEND_SECONDS,
 } from '../../src/lib/phoneVerification.mjs';
 /* ═══════════════════════════════════════════════════════════════════════════
    SMARTER.POKER — VERIFY PHONE / PICK YOUR WELCOME
@@ -23,10 +25,18 @@ import {
      vip    verify the phone, then the $1 monthly VIP checkout (or straight to
             checkout). The Stripe webhook pays the 500 Diamonds and 25 chips
             when the $1 invoice is paid (src/lib/store/vipPromoAwards.mjs).
-     phone  verify the phone for the free 30-day VIP month, nothing else.
+     phone  verify the phone for 500 free Diamonds, nothing else.
      skip   no offer today.
    ?choice=vip|phone opens straight on that path (the hamburger's item opens
-   phone). pages/api/sms/verify-otp.js pays only the VIP month.
+   phone).
+
+   PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17):
+   "eliminate the 'verify your phone number' for one month free vip, that
+   doesn't exist anymore, its $1 VIP Only." then "no don't retire it
+   completly, they can still get 500 diamonds for verifying there phone
+   number... make that the promo and thing to do to get more phone number
+   validations." pages/api/sms/verify-otp.js pays the 500 Diamonds once per
+   account on the first verification; VIP comes only with the $1 signup.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -49,7 +59,7 @@ import {
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
 
-const RESEND_COOLDOWN_S = 60;
+const RESEND_COOLDOWN_S = OTP_RESEND_SECONDS;
 const DISMISS_KEY = 'phone_prompt_dismissed_at';
 const WELCOME_CHOICES = ['vip', 'phone'];
 const CHOICE_KEY = 'sp_verify_welcome_choice';
@@ -147,6 +157,9 @@ export function describePendingDestination(nextPath) {
     }
     if (pathname === '/hub/training' || pathname.startsWith('/hub/training/')) {
         return 'Your 107 GTO Training Games';
+    }
+    if (pathname.startsWith('/hub/club-arena/invite/')) {
+        return 'Your Kings Club Invite';
     }
     if (pathname === '/hub/club-arena' || pathname.startsWith('/hub/club-arena/')) {
         return 'Your Club Arena Table';
@@ -327,6 +340,16 @@ export default function VerifyPhonePage() {
             setChoice(recallWelcomeChoice(user.id) || 'phone');
             setStage('code');
             setCooldown(Math.max(0, Math.ceil((pending.sentAt + RESEND_COOLDOWN_S * 1000 - Date.now()) / 1000)));
+            return;
+        }
+        // Route A personal signup link carried the lead's phone (signupPrefill.mjs).
+        // Only an editable prefill: nothing is sent until the person taps Send.
+        const linked = typeof readPrefillPhone === 'function' ? readPrefillPhone() : '';
+        if (linked && typeof splitStoredPhone === 'function') {
+            const split = splitStoredPhone(linked);
+            setCountryCode(split.countryCode);
+            countryCodeRef.current = split.countryCode;
+            setPhone((current) => current || split.localPhone);
         }
     }, [user?.id]);
 
@@ -463,12 +486,13 @@ export default function VerifyPhonePage() {
             savePendingPhoneVerification(phoneChallengeStorage(), user.id, storedDest);
             setStage('code');
             setCode('');
-            setCooldown(RESEND_COOLDOWN_S);
+            setCooldown(data.alreadySent ? data.retryAfter : RESEND_COOLDOWN_S);
+            if (data.alreadySent) setError(data.message);
             // A CODE THAT NEVER ARRIVES IS SAID SO (2026-11-07): the carrier's
             // answer lands in sms_delivery_receipts; on a refusal the player is
             // told at once and may send a new code without waiting out the timer.
             if (data.messageId) watchCodeDelivery(data.messageId);
-            try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
+            if (!data.alreadySent) try { capture(FunnelEvents.PHONE_VERIFY_CODE_SENT, { welcome: isWelcome, channel: activeChannel }); } catch (_e) { /* best-effort */ }
             setTimeout(() => codeRef.current?.focus(), 50);
         } catch (err) {
             setError(err.message || 'Failed To Send Code');
@@ -487,7 +511,7 @@ export default function VerifyPhonePage() {
         setError('');
         try {
             // authedFetch attaches the bearer token; verify-otp only pays the
-            // free VIP month on the authenticated path.
+            // 500 phone Diamonds on the authenticated path.
             const activeDial = countryCodeRef.current || '+1';
             const verifyPhone =
                 activeDial === '+1' && digits.length === 10
@@ -506,6 +530,7 @@ export default function VerifyPhonePage() {
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.success) throw new Error(data.error || 'Verification Failed');
             clearPendingPhoneVerification(phoneChallengeStorage(), user.id);
+            if (typeof clearPrefillPhone === 'function') clearPrefillPhone();
             try {
                 if (typeof clearPendingPromoSignupToken === 'function') clearPendingPromoSignupToken();
             } catch (_promoClearErr) { /* ignore */ }
@@ -518,6 +543,15 @@ export default function VerifyPhonePage() {
                     welcome_choice: choice,
                     package_status: data.packageStatus || null,
                 });
+                import('../../src/lib/meta/completeRegistration')
+                    .then((m) => m.reportMetaActivation({
+                        eventName: 'PhoneVerified',
+                        userId: user?.id,
+                        email: user?.email,
+                        phone: digits,
+                        customData: { welcome: isWelcome },
+                    }))
+                    .catch(() => {});
             } catch (_e) { /* best-effort */ }
             // Hydrate the header and balance the way the old welcome popup did:
             // the VIP badge flips on and the diamonds land without a reload.
@@ -528,7 +562,7 @@ export default function VerifyPhonePage() {
                     window.dispatchEvent(new CustomEvent('vip-status-changed', { detail: { vipGranted: true } }));
                 }
                 if (welcome > 0) {
-                    busEmit.diamondsEarned(welcome, 'Welcome Package');
+                    busEmit.diamondsEarned(welcome, 'Phone Verified');
                 }
                 if (bonus > 0) {
                     busEmit.diamondsEarned(bonus, 'Phone Verified');
@@ -592,8 +626,14 @@ export default function VerifyPhonePage() {
 
     const goHub = useCallback(() => {
         try { sessionStorage.setItem('just_authenticated', 'true'); } catch (_e) { /* ignore */ }
-        // Picked the $1 VIP signup: the phone is verified, now the checkout.
-        if (choice === 'vip') window.location.assign(VIP_MONTHLY_PURCHASE_PATH);
+        // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
+        if (choice === 'vip') {
+            const vipUrl = nextPath
+                ? `${VIP_MONTHLY_PURCHASE_PATH}?next=${encodeURIComponent(nextPath)}`
+                : VIP_MONTHLY_PURCHASE_PATH;
+            window.location.assign(vipUrl);
+        }
+        else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
         else if (promoChips > 0) window.location.replace('/hub/club-arena/?welcome=chips');
         else if (nextPath) window.location.replace(nextPath);
         else router.replace('/hub');
@@ -607,12 +647,11 @@ export default function VerifyPhonePage() {
         return () => clearTimeout(timer);
     }, [stage, goHub]);
 
-    const vipDays = result?.vipDays || (result?.vipGranted ? 30 : 0);
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
     const doneLead = packageStatus === 'withheld_disposable'
-        ? 'Your Phone Number Is Verified. The Free VIP Month Is Not Available To Accounts Registered With A Temporary Email Address.'
+        ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
         : choice === 'vip'
             ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
             : 'Your Phone Number Is Verified.';
@@ -620,8 +659,8 @@ export default function VerifyPhonePage() {
     return (
         <>
             <SEOHead
-                title="Verify Your Phone For A Free VIP Month"
-                description="Verify Your Phone Number On Smarter.Poker For 1 Month Of VIP Free, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
+                title="Verify Your Phone For 500 Free Diamonds"
+                description="Verify Your Phone Number On Smarter.Poker For 500 Free Diamonds, Or Join VIP For $1 To Also Get 500 Diamonds And 25 Chips."
                 canonical="/hub/verify-phone"
                 noindex
             />
@@ -659,7 +698,7 @@ export default function VerifyPhonePage() {
                             {`Waiting Next: ${pendingDestinationLabel}`}
                         </span>
                         <span>
-                            {' · Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There'}
+                            {' · Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There'}
                         </span>
                     </div>
                 </div>
@@ -691,7 +730,7 @@ export default function VerifyPhonePage() {
                 sendCode={() => sendCode()}
                 sendViaChannel={(altChannel) => sendCode(altChannel)}
                 verifyCode={verifyCode}
-                skip={skip} goHub={goHub} doneLead={doneLead} vipDays={vipDays}
+                skip={skip} goHub={goHub} doneLead={doneLead}
                 welcomeDiamonds={welcomeDiamonds} bonusDiamonds={bonusDiamonds} promoChips={promoChips} packageStatus={packageStatus}
                 continueLabel={
                     choice === 'vip'

@@ -7,8 +7,9 @@
  * and a platform-wide ceiling, refusing when a counter cannot be read.
  * Before this change send-otp texted any E.164 number (a Jamaican +1, a
  * premium-rate 900 number, a Nigerian mobile) to anyone signed in, with only
- * per-number and per-account hourly counters, and fell back to Twilio
- * without Prelude's fraud screening.
+ * per-number and per-account hourly counters. Since 2026-12-19 Twilio (Verify
+ * for phone verification, Messages for second-factor codes) carries every
+ * code, and the same guard runs before it is asked.
  *
  * Run: node --experimental-vm-modules --test __tests__/sms-send-guard-refuses-pumping.test.mjs
  */
@@ -18,7 +19,6 @@ import { readFileSync } from 'node:fs';
 import {
     checkSmsDestination,
     guardSmsSend,
-    preludeSignalsFor,
     SMS_SEND_LIMITS,
     SMS_ALLOWED_COUNTRIES,
 } from '../src/lib/smsSendGuard.mjs';
@@ -120,12 +120,6 @@ test('fail closed: an unreadable counter, or no account and no address, refuses'
     assert.equal(anonymous.status, 503);
 });
 
-test('Prelude receives the platform-set address, never the client-supplied leftmost forwarded value', () => {
-    const signals = preludeSignalsFor({ headers: { 'x-real-ip': '203.0.113.9', 'x-forwarded-for': '1.2.3.4, 203.0.113.9', 'user-agent': 'UA/1' } });
-    assert.deepEqual(signals, { ip: '203.0.113.9', userAgent: 'UA/1' });
-    assert.equal(preludeSignalsFor({ headers: { 'x-forwarded-for': '1.2.3.4, 198.51.100.7' } }).ip, '198.51.100.7');
-});
-
 async function sendRoute(db) {
     const stack = await loadSmsStack();
     const common = {
@@ -165,20 +159,22 @@ test('restricted: send-otp refuses a Caribbean +1 number: no code row, no text, 
     assert.equal(db.tables.sms_otp_codes.length, 0);
 });
 
-test('legitimate: send-otp sends a US code through Prelude with its anti-fraud signals', async () => {
+test('legitimate: send-otp sends a US code through Twilio Verify', async () => {
     const db = routeDb();
     const { post, texts } = await sendRoute(db);
     const res = await post({ phone: '3125551234', countryCode: '+1' });
     assert.equal(res.statusCode, 200);
     assert.equal(texts.length, 1);
     assert.equal(texts[0].to, '+13125551234');
-    assert.deepEqual(texts[0].signals, { ip: '203.0.113.9', userAgent: 'UA/route' });
+    assert.equal(texts[0].channel, 'sms');
+    assert.equal(db.tables.sms_otp_codes[0].code, '__TWILIO_VERIFY__');
 });
 
-test('no code path reaches Twilio any more, and the dependency is gone', () => {
+test('code paths reach Twilio through REST (no twilio SDK dependency), never the retired provider', () => {
     for (const file of ['pages/api/sms/send-otp.js', 'pages/api/sms/verify-otp.js', 'src/lib/mfaSmsCode.js', 'pages/api/admin/health.js']) {
         const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
         assert.doesNotMatch(src, /from 'twilio'|import\('twilio'\)|commander\/twilio/, file);
+        assert.doesNotMatch(src, /prelude/i, file);
     }
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     assert.equal(pkg.dependencies?.twilio, undefined);

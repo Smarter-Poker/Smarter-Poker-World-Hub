@@ -4,11 +4,15 @@
  */
 
 import { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { supabase } from '../../../../src/lib/supabase';
-import LivePokerTable from '../../../../src/components/poker/LivePokerTable';
 import SEOHead from '../../../../src/components/seo/SEOHead';
 import { getAuthUser } from '../../../../src/lib/authUtils';
+
+const LivePokerTable = dynamic(() => import('../../../../src/components/poker/LivePokerTable'), {
+  ssr: false,
+});
 
 export default function PokerTablePage() {
   const router = useRouter();

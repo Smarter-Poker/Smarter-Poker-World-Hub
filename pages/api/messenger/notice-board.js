@@ -22,7 +22,7 @@ export default async function handler(req, res) {
             p_actor: user.id, p_club: clubId, p_action: action, p_payload: payload,
         });
         if (error) {
-            const status = { '42501': 403, '22023': 400, '22P02': 400, '22007': 400, '40001': 409, P0002: 404 }[error.code] || 503;
+            const status = { '42501': 403, '22023': 400, '22P02': 400, '22007': 400, PT409: 409, '40001': 409, P0002: 404 }[error.code] || 503;
             return res.status(status).json({ success: false, error: status === 503 ? 'Notice Board Unavailable' : error.message });
         }
         if (action === 'read') {

@@ -1,0 +1,85 @@
+// Spanish for the Home Games player pages (2026-12-18). The site has no
+// locale system, so this is a small dictionary: English is the key and the
+// default; Spanish applies when the visitor chose it (?lang=es or the
+// language switch, remembered on this device) or the browser prefers Spanish.
+// Alert text written by the database stays English until the alerts carry a
+// language (database lane). Pinned by __tests__/home-game-spanish.test.mjs.
+
+export const LOCALES = Object.freeze(['en', 'es']);
+const STORE = 'hg-lang';
+
+export const ES = Object.freeze({
+  // Join and the game page
+  'Join Group': 'Unirse Al Grupo',
+  'Requesting...': 'Enviando Solicitud...',
+  'Request Pending': 'Solicitud Pendiente',
+  'Member': 'Miembro',
+  'Confirm Your Age Before Joining.': 'Confirma Tu Edad Antes De Unirte.',
+  // The lineup
+  'Who’s Playing': 'Quién Juega',
+  'Refresh': 'Actualizar',
+  'Coming': 'Voy',
+  'Maybe': 'Tal Vez',
+  'Not Coming': 'No Voy',
+  'Waitlisted': 'En Lista De Espera',
+  'Request Seat': 'Pedir Asiento',
+  'Lock It Up': 'Reservar',
+  'RSVPs Closed': 'Respuestas Cerradas',
+  'Leave Waiting List': 'Salir De La Lista De Espera',
+  'Your Seat Offer Expired.': 'Tu Oferta De Asiento Expiró.',
+  'Add To Calendar': 'Agregar Al Calendario',
+  'Show Table Map': 'Ver Mapa De Mesas',
+  'Compact Seat List': 'Lista Compacta De Asientos',
+  'This Game Is No Longer On The Lineup.': 'Este Juego Ya No Está En La Lista.',
+  'Live Updates Disconnected. Refresh For Current Seats.': 'Actualizaciones En Vivo Desconectadas. Actualiza Para Ver Los Asientos.',
+  'Offline. Reconnect To Verify Your Seat. No Changes Will Be Queued.': 'Sin Conexión. Vuelve A Conectarte Para Verificar Tu Asiento. No Se Guardarán Cambios.',
+  // Game-night safety
+  'Share With Someone I Trust': 'Compartir Con Alguien De Confianza',
+  'Report A Problem': 'Reportar Un Problema',
+  'In An Emergency, Call 911 First.': 'En Una Emergencia, Llama Primero Al 911.',
+  'What Is Wrong?': '¿Qué Está Pasando?',
+  'I Feel Unsafe': 'No Me Siento Seguro',
+  'Emergency At The Game': 'Emergencia En El Juego',
+  'Something Else Is Wrong': 'Otro Problema',
+  'Anything We Should Know': 'Algo Que Debamos Saber',
+  Sending: 'Enviando',
+  'Send Report': 'Enviar Reporte',
+  'Your Report Was Sent To Our Team. If Anyone Is In Danger, Call 911 Now.': 'Tu Reporte Fue Enviado A Nuestro Equipo. Si Alguien Está En Peligro, Llama Al 911 Ahora.',
+  // Alerts shown in the page
+  'Home Game Cancelled': 'Juego En Casa Cancelado',
+  'Seat Confirmed': 'Asiento Confirmado',
+  'A Seat Is Held For You': 'Tenemos Un Asiento Para Ti',
+  'Game Location Updated': 'Ubicación Del Juego Actualizada',
+  'Game Is On': 'El Juego Va',
+  'Schedule Changed': 'Cambio De Horario',
+  'Español': 'Español',
+  'English': 'English',
+});
+
+export function pickLocale({ query, stored, languages } = {}) {
+  const q = String(query || '').toLowerCase();
+  if (LOCALES.includes(q)) return q;
+  if (LOCALES.includes(stored)) return stored;
+  const first = (Array.isArray(languages) ? languages : []).map((l) => String(l).toLowerCase())[0] || '';
+  return first.startsWith('es') ? 'es' : 'en';
+}
+
+export function currentLocale(win = globalThis.window) {
+  if (!win) return 'en';
+  let stored = null;
+  try { stored = win.localStorage?.getItem(STORE); } catch { stored = null; }
+  const query = new URLSearchParams(win.location?.search || '').get('lang');
+  return pickLocale({ query, stored, languages: win.navigator?.languages });
+}
+
+export function rememberLocale(locale, win = globalThis.window) {
+  if (!LOCALES.includes(locale)) return;
+  try { win?.localStorage?.setItem(STORE, locale); } catch { /* private mode */ }
+  try { win?.dispatchEvent(new Event('hg-lang')); } catch { /* server */ }
+}
+
+// English text is the key. An untranslated string falls back to English.
+export function t(text, locale = 'en') {
+  if (locale !== 'es') return text;
+  return Object.prototype.hasOwnProperty.call(ES, text) ? ES[text] : text;
+}

@@ -14,13 +14,16 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as readerPage from '../src/lib/news/readerHtml.mjs';
 import { createRouteContext, loadModule, response } from './helpers/api-route-vm.mjs';
 
 async function proxied(contentType, body = '<svg xmlns="http://www.w3.org/2000/svg"><script>parent.document</script></svg>') {
     const bytes = Buffer.from(body);
     const context = createRouteContext({ setInterval: () => 0, AbortController, Map, Promise, Math, Date, Error });
     const route = await loadModule('pages/api/proxy.js', {
+        readerHtml: readerPage,
         fetchableUrl: {
+            isAllowedProxyHost: () => true,
             assertFetchableUrl: async () => true,
             fetchGuarded: async () => ({
                 ok: true,

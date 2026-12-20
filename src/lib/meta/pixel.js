@@ -8,6 +8,11 @@
  *   Lead                  newsletter sign-up and home-game seat requests
  *   ViewContent           reels and video-library watch pages
  *
+ * The script (214 KB, the largest file on most pages) waits until the page has
+ * finished loading. Events are queued from the first moment, so none is lost
+ * to the wait. Someone who leaves before it arrives still counts: their queued
+ * PageView goes by Meta's own image address instead.
+ *
  * Privacy: the pixel never loads when the browser sends Do Not Track (the signal
  * PostHog's respect_dnt already honors) or Global Privacy Control.
  */
@@ -31,6 +36,49 @@ export function metaPrivacyBlocked() {
 
 let booted = false;
 
+/** Runs `load` once the page has loaded and gone quiet; `leave` if the visitor goes first. */
+export function afterPageSettles(load, leave) {
+  let done = false;
+  const onHide = () => {
+    if (done) return;
+    done = true;
+    leave();
+  };
+  const start = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('pagehide', onHide);
+    load();
+  };
+  const idle = () => (typeof window.requestIdleCallback === 'function'
+    ? window.requestIdleCallback(start, { timeout: 2000 })
+    : window.setTimeout(start, 1));
+  window.addEventListener('pagehide', onHide, { once: true });
+  if (window.document.readyState === 'complete') idle();
+  else window.addEventListener('load', idle, { once: true });
+}
+
+/** Sends queued events (PageView, CompleteRegistration, ViewContent, etc.) if the user navigates away before fbevents.js loads. */
+function sendQueuedPageViews(id, queue) {
+  for (const args of queue) {
+    const method = args[0];
+    const eventName = args[1];
+    if ((method !== 'track' && method !== 'trackCustom') || typeof eventName !== 'string' || !eventName) continue;
+    const query = new URLSearchParams({
+      id,
+      ev: eventName,
+      noscript: '1',
+      dl: window.location.href,
+      rl: window.document.referrer || '',
+    });
+    const opts = args[3];
+    if (opts && typeof opts === 'object' && typeof opts.eventID === 'string' && opts.eventID) {
+      query.set('eid', opts.eventID);
+    }
+    new window.Image().src = `https://www.facebook.com/tr?${query}`;
+  }
+}
+
 export function bootMetaPixel() {
   if (booted || typeof window === 'undefined') return metaPixelId();
   const id = metaPixelId();
@@ -45,12 +93,14 @@ export function bootMetaPixel() {
     fbq.loaded = true;
     fbq.version = '2.0';
     fbq.queue = [];
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-    const first = document.getElementsByTagName('script')[0];
-    if (first && first.parentNode) first.parentNode.insertBefore(script, first);
-    else document.head.appendChild(script);
+    afterPageSettles(() => {
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      const first = document.getElementsByTagName('script')[0];
+      if (first && first.parentNode) first.parentNode.insertBefore(script, first);
+      else document.head.appendChild(script);
+    }, () => sendQueuedPageViews(id, fbq.queue));
     window.fbq = fbq;
   }
   window.fbq('init', id);
@@ -88,9 +138,9 @@ export function resetMetaPixelForTests() {
  * Fire an event at most once per page session for a given key, so a re-render
  * or a swipe back to the same reel does not double count.
  */
-export function trackMetaOnce(key, eventName, params) {
+export function trackMetaOnce(key, eventName, params, eventId) {
   if (!key || sentOnce.has(key)) return false;
-  const sent = trackMeta(eventName, params);
+  const sent = trackMeta(eventName, params, eventId);
   if (sent) sentOnce.add(key);
   return sent;
 }
@@ -114,4 +164,30 @@ export function trackMetaLead(source, eventId) {
   const params = { content_name: String(source || 'lead').slice(0, 60) };
   if (eventId) return trackMeta('Lead', params, eventId);
   return trackMeta('Lead', params, newMetaEventId());
+}
+
+const STANDARD_PIXEL_EVENTS = new Set([
+  'CompleteRegistration',
+  'StartTrial',
+  'Purchase',
+  'Lead',
+  'ViewContent',
+  'PageView',
+]);
+
+/**
+ * High-intent post-signup activation milestone (`trackCustom` for custom events,
+ * `track` for Meta Standard Events like `StartTrial` and `Purchase`), deduplicated
+ * by eventID so browser pixel + server CAPI stay 1:1.
+ */
+export function trackMetaActivation(eventName, params, eventId) {
+  if (!metaPixelId() || typeof window === 'undefined' || !eventName) return false;
+  if (metaPrivacyBlocked()) return false;
+  bootMetaPixel();
+  if (typeof window.fbq !== 'function') return false;
+  const cleanName = String(eventName).slice(0, 40);
+  const id = eventId || newMetaEventId();
+  const method = STANDARD_PIXEL_EVENTS.has(cleanName) ? 'track' : 'trackCustom';
+  window.fbq(method, cleanName, params || {}, { eventID: id });
+  return true;
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { openQuickSignup } from './SmarterQuickSignupSheet';
+import { openQuickSignup } from './quickSignup';
 import { VENUE_COUNT_LABEL } from '../../lib/venueCount.mjs';
 import { getAiWelcomeContext } from '../../lib/seo/seoExperiment';
 
@@ -253,14 +253,14 @@ export default function GuestConversionBar() {
           </span>
           {!aiWelcome ? (
             <span className="sd-guest-bar__vip" data-testid="guest-bar-vip-hook">
-              + Free 30-Day VIP
+              + 500 Free Diamonds
             </span>
           ) : null}
         </div>
 
         <div className="sd-guest-bar__actions">
           <a href={signupHref} rel="nofollow" onClick={handleSignupClick} className="sd-guest-bar__signup">
-            {aiWelcome ? 'Run Solvers Free' : 'Sign Up Free + 30-Day VIP'}
+            {aiWelcome ? 'Run Solvers Free' : 'Sign Up Free + 500 Diamonds'}
           </a>
           <Link href={loginHref} rel="nofollow" prefetch={false} className="sd-guest-bar__login">
             Sign In

@@ -26,6 +26,7 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { promotePendingSeoUnlock } from '../../src/components/seo/SmarterUnlockedWelcomeBanner';
 import {
+    autoJoinInvitedClub,
     claimInvite,
     clearPendingInvite,
     normalizeInviteCode,
@@ -40,9 +41,12 @@ import {
     AUTH_DETAIL_KEY,
     AUTH_ORIGIN_KEY,
     AUTH_ORIGINS,
+    AUTH_RETURN_SEARCH_KEY,
+    isUserCancelledOAuth,
     reportAuthError,
 } from '../../src/lib/authErrors';
 import { redeemPendingSignupCodes } from '../../src/lib/pendingSignupCodes.mjs';
+import { expectedAuthRejectionReason } from '../../src/lib/expectedAuthRejections.mjs';
 import { reportSignInDevice } from '../../src/lib/security/reportSignInDevice';
 import { safeRedirectPath } from '../../src/lib/security/safeRedirect.mjs';
 import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
@@ -57,6 +61,7 @@ import {
     readPendingPromoSignupToken,
     rememberPromoSignupToken,
 } from '../../src/lib/promoCampaigns/promoSignupStorage.mjs';
+import { detectInAppBrowser } from '../../src/lib/auth/inAppBrowser.mjs';
 
 // Email-link `type` values that Supabase produces.
 // https://supabase.com/docs/reference/javascript/auth-verifyotp
@@ -78,6 +83,12 @@ export default function AuthCallback() {
     const router = useRouter();
     const [status, setStatus] = useState('Verifying…');
     const [error, setError] = useState('');
+    const [oauthErrorRecovery, setOauthErrorRecovery] = useState(null);
+    const [needsEmailProvider, setNeedsEmailProvider] = useState('');
+    const [recoveryEmail, setRecoveryEmail] = useState('');
+    const [recoveryBusy, setRecoveryBusy] = useState(false);
+    const [recoveryNotice, setRecoveryNotice] = useState('');
+    const [recoveryError, setRecoveryError] = useState('');
     // Guard against StrictMode double-invocation in dev and any router re-render
     // racing the in-flight exchange. Without this, exchangeCodeForSession can
     // be called twice and the second call fails with "code has already been used".
@@ -167,7 +178,7 @@ export default function AuthCallback() {
                     return;
                 }
 
-                const { code, token_hash, type, error: qError, error_description } = router.query;
+                const { code, token_hash, type, error: qError, error_code: qErrorCode, error_description } = router.query;
                 const hash = typeof window !== 'undefined' ? window.location.hash : '';
 
                 // ── 1. Surface OAuth/email-link server errors first ──
@@ -186,22 +197,109 @@ export default function AuthCallback() {
                 const hashParams = new URLSearchParams(
                     (hash || '').replace(/^#/, '')
                 );
-                const hError = hashParams.get('error') || hashParams.get('error_code');
+                const hErrorCode = hashParams.get('error_code');
+                const hError = hashParams.get('error') || hErrorCode;
                 const hDesc = hashParams.get('error_description');
                 const providerError = qError || hError;
+                const providerErrorCode =
+                    (Array.isArray(qErrorCode) ? qErrorCode[0] : qErrorCode) ||
+                    hErrorCode ||
+                    null;
                 if (providerError) {
                     const rawDesc =
                         (Array.isArray(error_description) ? error_description[0] : error_description) ||
                         hDesc ||
                         providerError;
                     const desc = typeof rawDesc === 'string' ? rawDesc.replace(/\+/g, ' ') : '';
-                    console.warn('[auth-callback] provider error:', providerError, desc);
-                    // This branch was the ONLY failure path with no server-side
-                    // capture at all — the exact one we needed a record of.
-                    reportAuthError('oauth_provider_error', {
-                        message: desc || String(providerError),
-                        code: String(providerError),
+                    // User tapped Cancel / Deny on Facebook or Google: never flash a
+                    // giant red "Permissions error" page. Return immediately to the
+                    // originating signup/login page with its invite query preserved.
+                    if (typeof isUserCancelledOAuth === 'function' && isUserCancelledOAuth(providerError, desc)) {
+                        setStatus('Returning…');
+                        let dest = '/auth/login';
+                        let preservedSearch = '';
+                        try {
+                            sessionStorage.removeItem(AUTH_DETAIL_KEY);
+                            const origin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
+                            sessionStorage.removeItem(AUTH_ORIGIN_KEY);
+                            if (AUTH_ORIGINS.includes(origin)) dest = origin;
+                            const rawSearch = sessionStorage.getItem(AUTH_RETURN_SEARCH_KEY) || '';
+                            sessionStorage.removeItem(AUTH_RETURN_SEARCH_KEY);
+                            if (rawSearch.startsWith('?')) {
+                                const kept = new URLSearchParams(rawSearch.slice(1));
+                                kept.delete('authError');
+                                kept.delete('provider');
+                                kept.set('authError', 'cancelled');
+                                preservedSearch = `?${kept.toString()}`;
+                            }
+                        } catch (_e) {
+                            /* storage unavailable */
+                        }
+                        if (!preservedSearch) {
+                            const rawNext = Array.isArray(router.query.next) ? router.query.next[0] : router.query.next;
+                            const rawRedir = Array.isArray(router.query.redirect) ? router.query.redirect[0] : router.query.redirect;
+                            const safeBack = isSafeRelativePath(rawNext) ? rawNext : (isSafeRelativePath(rawRedir) ? rawRedir : null);
+                            preservedSearch = `?authError=cancelled${safeBack ? `&redirect=${encodeURIComponent(safeBack)}` : ''}`;
+                        }
+                        router.replace(`${dest}${preservedSearch}`);
+                        return;
+                    }
+                    const normalizedCode = String(providerError || 'provider').trim().toLowerCase().slice(0, 64);
+                    const errorReason = String(
+                        (Array.isArray(router.query.error_reason) ? router.query.error_reason[0] : router.query.error_reason)
+                        || hashParams.get('error_reason')
+                        || ''
+                    ).trim().toLowerCase();
+                    console.warn('[auth-callback] provider error:', normalizedCode, desc);
+                    // User-cancelled OAuth (`access_denied`) and expired email links
+                    // (`otp_expired`) show inline guidance without polluting client_crash_log;
+                    // genuine provider/exchange failures (`server_error`, `unexpected_failure`)
+                    // remain durably logged.
+                    if (
+                        !expectedAuthRejectionReason({
+                            flow: 'oauth_provider_error',
+                            code: String(providerError),
+                            errorCode: providerErrorCode,
+                            message: desc || String(providerError),
+                        })
+                    ) {
+                        reportAuthError('oauth_provider_error', {
+                            message: desc || String(providerError),
+                            code: String(providerError),
+                            error_code: providerErrorCode || undefined,
+                        });
+                    }
+                    void Promise.all([
+                        import('../../src/lib/analytics'),
+                        import('../../src/lib/meta/completeRegistration'),
+                    ]).then(([analyticsMod, metaMod]) => {
+                        analyticsMod?.capture?.(analyticsMod?.FunnelEvents?.OAUTH_ERROR || 'oauth_error', {
+                            error_code: normalizedCode,
+                            error_reason: errorReason || undefined,
+                            iab_source: metaMod?.resolveIabSource?.() || 'web',
+                        });
+                    }).catch(() => {});
+
+                    const wasCanceled = normalizedCode === 'access_denied' || errorReason === 'user_denied';
+                    const friendlyHeadline = wasCanceled
+                        ? 'Sign-In Was Canceled'
+                        : 'Sign-In Could Not Be Completed';
+                    const friendlyDetail = wasCanceled
+                        ? 'No Problem - You Can Tap Below To Try Again Or Continue With Email.'
+                        : 'Please Try Again Or Continue With Email Below.';
+                    let retryOrigin = '/auth/login';
+                    try {
+                        const savedOrigin = sessionStorage.getItem(AUTH_ORIGIN_KEY);
+                        if (AUTH_ORIGINS.includes(savedOrigin)) retryOrigin = savedOrigin;
+                    } catch (_e) { /* private mode */ }
+                    setOauthErrorRecovery({
+                        headline: friendlyHeadline,
+                        detail: friendlyDetail,
+                        retryHref: retryOrigin,
                     });
+                    if (wasCanceled) {
+                        return goLogin('Sign-in was canceled. Please try again.', 'canceled');
+                    }
                     return goLogin(desc || 'Sign-in failed. Please try again.', 'provider');
                 }
 
@@ -314,10 +412,14 @@ export default function AuthCallback() {
                         message: `${provider} returned a session with no email address`,
                         code: provider,
                     });
-                    return goLogin(
-                        `${pretty} did not share an email address, so we cannot create your account. Sign in with Google, or use email and password.`,
-                        'no_email'
-                    );
+                    // Phone-only / unshared-email recovery: instead of bouncing
+                    // the user back to /auth/login with a hollow active session
+                    // (and recommending Google inside Meta's in-app browser),
+                    // prompt them right here to attach an email address or sign
+                    // out cleanly into email signup.
+                    setNeedsEmailProvider(pretty);
+                    setStatus(`Add Your Email To Finish ${pretty} Sign-In`);
+                    return;
                 }
 
                 // ── 6. Ensure the profile exists. /api/auth/ensure-profile is
@@ -326,6 +428,7 @@ export default function AuthCallback() {
                 //      and same-email-different-provider linking (LINKED). ──
                 setStatus('Setting up your account…');
                 let newPlayerNeedsPhone = false;
+                let ensuredBrandNew = false;
                 try {
                     const meta = user.user_metadata || {};
                     const fullName =
@@ -352,6 +455,10 @@ export default function AuthCallback() {
                             username,
                             avatar_url: meta.avatar_url || meta.picture || null,
                             metadata: meta,
+                            // Defer owner signup alert until Step 6.4 UTM attribution and
+                            // Step 6.6 / signup-details club-invite settlement finish so
+                            // club-invited OAuth signups never trigger a false "No Club Joined" alert.
+                            defer_owner_alert: true,
                         }),
                     });
 
@@ -371,6 +478,9 @@ export default function AuthCallback() {
                         // players go where they were going.
                         try {
                             const ensured = await resp.clone().json().catch(() => null);
+                            if (ensured?.isBrandNew === true || ensured?.created === true) {
+                                ensuredBrandNew = true;
+                            }
                             // ensure-profile reports a young, unverified profile
                             // whether it created the row or the DB trigger did.
                             const dismissed = !!user.user_metadata?.phone_prompt_dismissed_at;
@@ -416,9 +526,20 @@ export default function AuthCallback() {
                         createdMs - nowMs <= 60 * 1000;
 
                     if (isBrandNewOAuth) {
+                        const oauthMeta = user.user_metadata || {};
+                        const oauthFullName =
+                            oauthMeta.full_name ||
+                            oauthMeta.name ||
+                            [oauthMeta.given_name, oauthMeta.family_name].filter(Boolean).join(' ') ||
+                            undefined;
                         reportSignupConversion({
                             userId: user.id,
                             email: user.email,
+                            firstName: oauthMeta.given_name || oauthMeta.first_name || undefined,
+                            lastName: oauthMeta.family_name || oauthMeta.last_name || undefined,
+                            fullName: oauthFullName,
+                            authMethod: oauthProvider,
+                            accessToken: session?.access_token,
                         }).catch(() => null);
                         const existingMeta = {
                             ...(user.user_metadata || {}),
@@ -468,13 +589,17 @@ export default function AuthCallback() {
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
                 const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
+                const bridgeHasReferral = bridgeSignup && Boolean(router.query.signup_referral || user.app_metadata?.signup_referral?.code);
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
                         userId: user.id, skipReferral: bridgeSignup,
                     }).catch(() => null)
                     : Promise.resolve(null);
-                const growthDone = session?.access_token
+                // When a bridge OAuth signup carries a club invite, let signup-details
+                // action:'begin' join the club WITH the inviter's referral code first so
+                // reddit-welcome's no-code ensurePromotionalClub never races ahead with invited_by=null.
+                const growthDone = session?.access_token && !bridgeHasReferral
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
                 let commanderInviteDone = Promise.resolve(null);
@@ -516,6 +641,19 @@ export default function AuthCallback() {
                         claimAttempted = true;
                         claimed = await claimInvite(session.access_token, invite);
                         if (claimed?.success) {
+                            // Attach the player to the invited club immediately on signup/callback
+                            // so they are already an active club member under their inviter even if
+                            // they leave before opening the club join page.
+                            if (claimed.status !== 'blocked' && typeof autoJoinInvitedClub === 'function'
+                                && (claimed.club?.club_id != null || claimed.club?.id)) {
+                                try {
+                                    await autoJoinInvitedClub(session.access_token, {
+                                        clubId: claimed.club.id,
+                                        clubNumber: claimed.club.club_id,
+                                        userId: user.id,
+                                    });
+                                } catch { /* non-blocking: club join page retries idempotently */ }
+                            }
                             // Only a fresh signup or a just-verified claim still
                             // has a join page to visit; joined, already_member
                             // and blocked do not.
@@ -593,6 +731,15 @@ export default function AuthCallback() {
                     nextPath = rawRedirect;
                 } else {
                     nextPath = pickSafe(rawReturnTo) || pickSafe(rawCallbackUrl);
+                }
+                if (!nextPath && typeof document !== 'undefined') {
+                    try {
+                        const cookieMod = await import('../../src/lib/meta/attributionCookie.mjs');
+                        const cookieNext = cookieMod?.readAndClearOAuthNextCookie?.();
+                        if (cookieNext && isSafeRelativePath(cookieNext)) {
+                            nextPath = cookieNext;
+                        }
+                    } catch (_cookieErr) { /* best-effort cookie fallback */ }
                 }
 
                 const inviteDest = inviteJoinPath;
@@ -677,8 +824,24 @@ export default function AuthCallback() {
                     const params = new URLSearchParams({ profile: 'social', next });
                     const expectedReferral = user.app_metadata?.signup_referral?.code || router.query.signup_referral;
                     if (typeof expectedReferral === 'string') params.set('signup_referral', expectedReferral);
+                    if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !expectedReferral && session?.access_token) {
+                        fetch('/api/auth/ensure-profile', {
+                            method: 'POST',
+                            keepalive: true,
+                            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                            body: JSON.stringify({ user_id: user.id }),
+                        }).catch(() => null);
+                    }
                     await router.replace(`/auth/signup?${params}`);
                     return;
+                }
+                if (typeof ensuredBrandNew !== 'undefined' && ensuredBrandNew && !claimAttempted && session?.access_token) {
+                    fetch('/api/auth/ensure-profile', {
+                        method: 'POST',
+                        keepalive: true,
+                        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+                        body: JSON.stringify({ user_id: user.id }),
+                    }).catch(() => null);
                 }
                 const safeDest = typeof safeRedirectPath === 'function'
                     ? safeRedirectPath(dest, '/hub')
@@ -699,6 +862,42 @@ export default function AuthCallback() {
 
         handleCallback();
     }, [router, router.isReady]);
+
+    const handleAttachRecoveryEmail = async (e) => {
+        e.preventDefault();
+        if (recoveryBusy) return;
+        const clean = recoveryEmail.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+            setRecoveryError('Please enter a valid email address.');
+            return;
+        }
+        setRecoveryBusy(true);
+        setRecoveryError('');
+        setRecoveryNotice('');
+        try {
+            const { error: updErr } = await supabase.auth.updateUser({ email: clean });
+            if (updErr) throw updErr;
+            setRecoveryNotice(
+                `We sent a confirmation link to ${clean}. Open that link to finish activating your Smarter.Poker account.`
+            );
+        } catch (err) {
+            setRecoveryError(err?.message || 'Unable to attach that email right now. Please try Email Signup below.');
+        } finally {
+            setRecoveryBusy(false);
+        }
+    };
+
+    const handleCancelNoEmailSession = async () => {
+        setRecoveryBusy(true);
+        try {
+            await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+            /* best effort */
+        }
+        const iab = typeof window !== 'undefined' ? detectInAppBrowser(window.navigator?.userAgent || '') : detectInAppBrowser('');
+        const target = iab.isMetaIAB ? '/auth/signup' : '/auth/signup';
+        router.replace(target);
+    };
 
     return (
         <div
@@ -747,7 +946,140 @@ export default function AuthCallback() {
                 {error || status}
             </h1>
 
-            {!error && (
+            {oauthErrorRecovery && !needsEmailProvider ? (
+                <div
+                    data-testid="oauth-error-recovery"
+                    style={{
+                        width: '100%',
+                        maxWidth: 420,
+                        marginTop: 12,
+                        padding: '20px',
+                        borderRadius: '12px',
+                        background: 'rgba(13, 31, 53, 0.92)',
+                        border: '1px solid rgba(255, 77, 77, 0.4)',
+                        textAlign: 'left',
+                    }}
+                >
+                    <p style={{ fontSize: 15, fontWeight: 700, color: '#ffffff', margin: '0 0 8px' }}>
+                        {oauthErrorRecovery.headline}
+                    </p>
+                    <p style={{ fontSize: 14, lineHeight: 1.5, color: '#d8e6f5', margin: '0 0 14px' }}>
+                        {oauthErrorRecovery.detail}
+                    </p>
+                    <div style={{ display: 'grid', gap: 10 }}>
+                        <a
+                            href={oauthErrorRecovery.retryHref}
+                            style={{
+                                display: 'block',
+                                textAlign: 'center',
+                                padding: '12px 14px',
+                                borderRadius: 8,
+                                background: '#00D4FF',
+                                color: '#071222',
+                                fontWeight: 700,
+                                fontSize: 15,
+                                textDecoration: 'none',
+                            }}
+                        >
+                            Try Again
+                        </a>
+                        <a
+                            href="/auth/signup"
+                            style={{
+                                display: 'block',
+                                textAlign: 'center',
+                                padding: '10px 14px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(255,255,255,0.25)',
+                                color: '#cfe2f7',
+                                fontSize: 14,
+                                textDecoration: 'none',
+                            }}
+                        >
+                            Continue With Email
+                        </a>
+                    </div>
+                </div>
+            ) : needsEmailProvider ? (
+                <div
+                    data-testid="oauth-no-email-recovery"
+                    style={{
+                        width: '100%',
+                        maxWidth: 420,
+                        marginTop: 12,
+                        padding: '20px',
+                        borderRadius: '12px',
+                        background: 'rgba(13, 31, 53, 0.92)',
+                        border: '1px solid rgba(0, 212, 255, 0.35)',
+                        textAlign: 'left',
+                    }}
+                >
+                    <p style={{ fontSize: 14, lineHeight: 1.5, color: '#d8e6f5', marginBottom: 14 }}>
+                        {needsEmailProvider} Did Not Share An Email Address (Common On Phone-Only Accounts). Enter An Email Below To Finish Creating Your Smarter.Poker Account:
+                    </p>
+                    <form onSubmit={handleAttachRecoveryEmail} style={{ display: 'grid', gap: 10 }}>
+                        <input
+                            type="email"
+                            required
+                            value={recoveryEmail}
+                            onChange={(ev) => setRecoveryEmail(ev.target.value)}
+                            placeholder="you@example.com"
+                            aria-label="Email Address"
+                            disabled={recoveryBusy}
+                            style={{
+                                width: '100%',
+                                padding: '12px 14px',
+                                borderRadius: 8,
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                background: '#071222',
+                                color: '#fff',
+                                fontSize: 16,
+                            }}
+                        />
+                        {recoveryError && (
+                            <p role="alert" style={{ color: '#ff8a8a', fontSize: 13, margin: 0 }}>{recoveryError}</p>
+                        )}
+                        {recoveryNotice && (
+                            <p role="status" style={{ color: '#75eda7', fontSize: 13, margin: 0 }}>{recoveryNotice}</p>
+                        )}
+                        <button
+                            type="submit"
+                            disabled={recoveryBusy}
+                            style={{
+                                width: '100%',
+                                minHeight: 44,
+                                borderRadius: 8,
+                                border: 'none',
+                                background: '#00D4FF',
+                                color: '#071222',
+                                fontWeight: 700,
+                                fontSize: 15,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            {recoveryBusy ? 'Sending Confirmation…' : 'Send Confirmation Link'}
+                        </button>
+                    </form>
+                    <button
+                        type="button"
+                        onClick={handleCancelNoEmailSession}
+                        disabled={recoveryBusy}
+                        style={{
+                            width: '100%',
+                            marginTop: 10,
+                            minHeight: 40,
+                            background: 'transparent',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            borderRadius: 8,
+                            color: '#cfe2f7',
+                            fontSize: 14,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Use Email Signup Instead
+                    </button>
+                </div>
+            ) : !error && (
                 <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
                     {[0, 1, 2].map((i) => (
                         <div

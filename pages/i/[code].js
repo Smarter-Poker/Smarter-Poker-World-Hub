@@ -31,20 +31,41 @@ import {
     resolveInviteServer,
 } from '../../src/lib/clubInvite';
 import {
-    bindResolvedSignupReferral, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
+    bindResolvedSignupReferral, enrichClubReferralHost, readSignupReferralBinding, referralFromResolvedClub, signupHrefForBinding,
 } from '../../src/lib/signupReferralBinding';
 import { getSessionToken } from '../../src/lib/authUtils';
+// Route A personal links: the lead's details move into a short-lived cookie and
+// this page redirects to its clean address, so no script ever sees them in a URL.
+import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
 
-export async function getServerSideProps({ params, req, res }) {
+export async function getServerSideProps({ params, req, res, query = {} }) {
     const code = normalizeInviteCode(String(params?.code || ''));
     if (!code) return { props: { invite: null, code: null } };
 
     const bot = isLinkPreviewBot(req.headers['user-agent']);
+    // Link-preview bots (iMessage, WhatsApp, Facebook) render the clean OG card
+    // directly with zero redirect hop and zero cookie, even on a personal prefill
+    // link, because some messaging crawlers do not follow 307 redirects.
+    if (!bot && hasPrefillParams(query)) {
+        let decrypted = null;
+        const rawP = Array.isArray(query.p) ? query.p[0] : query.p;
+        if (typeof rawP === 'string' && rawP.trim()) {
+            try {
+                const tokenMod = await import('../../src/lib/signupPrefillToken');
+                decrypted = tokenMod.openPrefillToken(rawP);
+            } catch {
+                decrypted = null;
+            }
+        }
+        writePrefillCookie(res, query, undefined, decrypted);
+        res.setHeader('Cache-Control', 'private, no-store');
+        return { redirect: { destination: `/i/${code}${searchWithoutPrefill(query, ['code'])}`, permanent: false } };
+    }
     const existing = parseInviteCookieValue(readCookie(req.headers.cookie, CLUB_INVITE_COOKIE));
     // One click per person: a preview crawler, or a browser already carrying
     // this same code (a reload, a second tap), is not a new open.
@@ -58,6 +79,30 @@ export async function getServerSideProps({ params, req, res }) {
     if (!invite?.found) {
         res.setHeader('Cache-Control', 'no-store');
         return { props: { invite: null, code } };
+    }
+
+    if (countClick) {
+        try {
+            const [{ getSupabaseAdmin }, { readMetaCookiesFromRequest }] = await Promise.all([
+                import('../../lib/supabaseAdmin'),
+                import('../../src/lib/meta/capiServer.mjs'),
+            ]);
+            const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
+            if (adminDb) {
+                const { attr } = readMetaCookiesFromRequest(req);
+                const oneQ = (v) => (Array.isArray(v) ? v[0] : v);
+                await adminDb.from('club_invite_funnel_events').insert({
+                    invite_code: code,
+                    step: 'click',
+                    utm_source: String(oneQ(query?.utm_source) || attr?.utmSource || '').trim().slice(0, 64) || null,
+                    utm_medium: String(oneQ(query?.utm_medium) || attr?.utmMedium || '').trim().slice(0, 64) || null,
+                    utm_campaign: String(oneQ(query?.utm_campaign) || attr?.utmCampaign || '').trim().slice(0, 120) || null,
+                    utm_content: String(oneQ(query?.utm_content) || attr?.utmContent || '').trim().slice(0, 120) || null,
+                });
+            }
+        } catch {
+            /* funnel click telemetry never blocks redirect */
+        }
     }
 
     // Share previews use the clicked club. Attribution for a new account uses
@@ -74,7 +119,8 @@ export async function getServerSideProps({ params, req, res }) {
                 referral = referralFromResolvedClub(previous) || clickedReferral;
             }
             const firstSeen = hasLegacy && existing.code === referral.code ? existing.firstSeen : Date.now();
-            referral = bindResolvedSignupReferral(req, res, referral, firstSeen);
+            const enriched = typeof enrichClubReferralHost === 'function' ? await enrichClubReferralHost(referral) : referral;
+            referral = bindResolvedSignupReferral(req, res, enriched, firstSeen);
         }
     }
     if (!bot && referral?.kind === 'club' && (!isInviteFresh(existing) || existing.code !== referral.code)) {
@@ -169,6 +215,7 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
                 <meta key="og-title" property="og:title" content={headline} />
                 <meta key="og-description" property="og:description" content={description} />
                 <meta key="og-image" property="og:image" content={ogImage} />
+                <meta key="og-image-alt" property="og:image:alt" content={headline} />
                 <meta key="og-image-width" property="og:image:width" content="1200" />
                 <meta key="og-image-height" property="og:image:height" content="630" />
                 <meta key="og-image-type" property="og:image:type" content="image/png" />

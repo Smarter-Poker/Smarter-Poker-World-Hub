@@ -27,7 +27,9 @@
  *        seo_post_signup_day0_win_click with { intentId }.
  *      - Tiered 2-Sided Referral Milestones (data-testid="tiered-referral-milestones")
  *        rendered beside Invite A Poker Friend button:
- *        "1 Friend: 500 Diamonds" · "3 Friends: +30 Days VIP" · "5 Friends: Pro Badge".
+ *        "1 Friend: 500 Diamonds" · "3 Friends: 1,500 Diamonds" · "5 Friends: Pro Badge".
+ *        (Until 2026-12-17 the 3-friend tier read "+30 Days VIP". Dan: "$1 VIP
+ *        ONLY COVERS EVERYTHING" - no referral grants VIP.)
  *      - 'returning-guest-sync' present in UNLOCK_COPY_MAP.
  *   3. Global hygiene: zero em/en dashes, zero banned gold hexes, zero static
  *      lib/supabase or lib/analytics imports, canonical F1 events only, and
@@ -141,7 +143,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
 
   const pillMod = compileModule('src/components/seo/ReturningGuestSyncPill.jsx', (name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
-    if (name === './SmarterQuickSignupSheet') {
+    if (name === './quickSignup') {
       return { openQuickSignup: (payload) => quickSignupCalls.push(payload) };
     }
     if (name.endsWith('/seoFunnelTelemetry')) {
@@ -214,7 +216,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
     const copySingle = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-copy' });
     assert.equal(
       extractText(copySingle),
-      'Welcome Back - Sync Your 1 Saved Spot & Claim Free 30-Day VIP',
+      'Welcome Back - Sync Your 1 Saved Spot & Claim 500 Free Diamonds',
     );
     await renderer.act(async () => tree.unmount());
 
@@ -235,7 +237,7 @@ test('OTC-T8 LAW 1: ReturningGuestSyncPill gates strictly on visitCount >= 2 && 
     const copyPlural = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-copy' });
     assert.equal(
       extractText(copyPlural),
-      'Welcome Back - Sync Your 3 Saved Spots & Claim Free 30-Day VIP',
+      'Welcome Back - Sync Your 3 Saved Spots & Claim 500 Free Diamonds',
     );
 
     const ctaBtn = tree.root.findByProps({ 'data-testid': 'returning-guest-sync-cta' });
@@ -408,7 +410,7 @@ test('OTC-T8 LAW 3: Day0IntentRouter (3 tiles + localStorage + F1 tracking) & Ti
     const fullBannerText = extractText(tree.toJSON());
     assert.match(
       fullBannerText,
-      /Welcome Back - Your Saved Spots Are Synced & Your Free 30-Day VIP Offer Is Ready\./,
+      /Welcome Back - Your Saved Spots Are Synced & Your 500 Free Diamonds Offer Is Ready\./,
       'UNLOCK_COPY_MAP must provide tailored copy for returning-guest-sync',
     );
 
@@ -456,7 +458,8 @@ test('OTC-T8 LAW 3: Day0IntentRouter (3 tiles + localStorage + F1 tracking) & Ti
 
     const milestoneText = extractText(milestones);
     assert.ok(milestoneText.includes('1 Friend: 500 Diamonds'), 'Must display 1 Friend tier');
-    assert.ok(milestoneText.includes('3 Friends: +30 Days VIP'), 'Must display 3 Friends tier');
+    assert.ok(milestoneText.includes('3 Friends: 1,500 Diamonds'), 'Must display 3 Friends tier');
+    assert.ok(!/VIP/i.test(milestoneText), 'No referral milestone may promise VIP (VIP is only ever bought, Dan 2026-12-17)');
     assert.ok(milestoneText.includes('5 Friends: Pro Badge'), 'Must display 5 Friends tier');
   } finally {
     if (tree) {

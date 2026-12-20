@@ -1,8 +1,10 @@
 /** Verified Stripe webhook objects only. All writes stay in service-only RPCs. */
+const VIP_GIFT_SETTLE_SELECT = 'id, amount, sender_id, recipient_id, plan';
+
 export async function settleVipGift(db, session) {
   if (session.metadata?.type !== 'vip_gift') return false;
   if (session.mode !== 'payment' || session.payment_status !== 'paid') return true;
-  const { data: gift, error } = await db.from('vip_gifts').select('*').eq('id', session.metadata.gift_id).maybeSingle();
+  const { data: gift, error } = await db.from('vip_gifts').select(VIP_GIFT_SETTLE_SELECT).eq('id', session.metadata.gift_id).maybeSingle();
   if (error || !gift) throw error || new Error('Paid VIP gift was not found');
   if (session.currency !== 'usd' || session.amount_total !== gift.amount
       || session.metadata.sender_id !== gift.sender_id || session.metadata.recipient_id !== gift.recipient_id

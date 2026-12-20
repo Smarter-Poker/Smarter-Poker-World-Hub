@@ -65,13 +65,13 @@ test('signup uses the recovering sign-up and explains a dropped connection', () 
 test('the post-signup screen leads with the welcome package and its perks', () => {
   const welcome = read('src/components/auth/SignupWelcome.jsx');
   // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month only.
-  assert.match(welcome, /Verify Your Phone Number To Get 1 Month Of VIP Free\. No Card Needed\./);
+  assert.match(welcome, /Verify Your Phone Number To Get 500 Free Diamonds\. No Card Needed\./);
   assert.doesNotMatch(welcome, /500 Diamonds/);
   assert.ok(welcome.indexOf('onClick={onVerifyPhone}') < welcome.indexOf('onClick={onContinue}'), 'Verify is the primary action, Skip the secondary');
   assert.match(welcome, /Skip For Now/);
   const console = read('src/components/gates/VerificationConsole.jsx');
-  assert.match(console, /Enter The Code To Claim 1 Month Free VIP'/);
-  assert.match(read('src/config/hamburgerMenus.js'), /description: 'Get 1 Month Of VIP Free'/);
+  assert.match(console, /Enter The Code To Claim 500 Free Diamonds'/);
+  assert.match(read('src/config/hamburgerMenus.js'), /description: 'Get 500 Free Diamonds'/);
 });
 
 test('a sign-in returning to Club Arena passes through the welcome offer first', () => {
@@ -87,9 +87,9 @@ test('every send attempt is logged durably without the phone or the code', () =>
   const helper = send.slice(send.indexOf('async function logSendAttempt'), send.indexOf('/* ── Identity'));
   assert.match(helper, /\.from\('sms_otp_send_log'\)\.insert\(\{/);
   assert.doesNotMatch(helper, /cleanPhone|otpCode|phone:/);
-  // The sent row carries the provider's verification id (Prelude since 2026-12-11).
-  assert.match(send, /await logSendAttempt\(supabase, 'sent', null, preludeVerification\?\.id\);/);
+  // The sent row carries Twilio Verify's verification id (2026-12-19).
+  assert.match(send, /await logSendAttempt\(supabase, 'sent', null, verification\?\.id\);/);
   assert.match(send, /await logSendAttempt\(supabase, 'failed', error\?\.code \?\? null\);/);
   assert.match(send, /await logSendAttempt\(supabase, 'rate_limited'\);/);
-  assert.ok(send.indexOf("logSendAttempt(supabase, 'sent', null, preludeVerification?.id)") > send.indexOf('sendPreludeVerification('), 'sent is logged only after the provider accepted the code');
+  assert.ok(send.indexOf("logSendAttempt(supabase, 'sent', null, verification?.id)") > send.indexOf('sendTwilioVerification('), 'sent is logged only after the provider accepted the code');
 });

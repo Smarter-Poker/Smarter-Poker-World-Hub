@@ -88,6 +88,9 @@ test('OTC-T5 LAW 1: recordCalcEngagement deduplicates keys, caps at 25, and fail
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
     if (name === './SmarterQuickSignupSheet') return { openQuickSignup: () => {} };
     if (name === '../../lib/seo/seoFunnelTelemetry') return { trackSeoFunnelEvent: () => {} };
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
+    }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterCalculatorSaveBar import: ${name}`);
   });
@@ -136,6 +139,9 @@ test('OTC-T5 LAW 2: SmarterCalculatorSaveBar renders dismissible calc-metered-mi
     }
     if (name === '../../lib/seo/seoFunnelTelemetry') {
       return { trackSeoFunnelEvent: (event, props) => funnelEvents.push({ event, props }) };
+    }
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
     }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterCalculatorSaveBar import: ${name}`);
@@ -196,7 +202,7 @@ test('OTC-T5 LAW 2: SmarterCalculatorSaveBar renders dismissible calc-metered-mi
     const milestoneText = milestone.findByType('span').children.join('');
     assert.equal(
       milestoneText,
-      'Session Milestone: 2 Spots Studied - Save Your Study History & Claim 30-Day Free VIP',
+      'Session Milestone: 2 Spots Studied - Save Your Study History & Claim 500 Free Diamonds',
     );
 
     const unlockCta = tree.root.findByProps({ 'data-testid': 'calc-milestone-unlock-cta' });
@@ -261,6 +267,7 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
 
   const mod = compileModule(rel, (name) => {
     if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === './quickSignup') return compileModule('src/components/seo/quickSignup.js', () => ({}));
     if (name === 'next/link') return linkStub;
     if (name === 'next/router') return { useRouter: () => ({ asPath: '/tools/icm-calculator', push: () => {} }) };
     if (name === '../../lib/supabase') {
@@ -310,6 +317,9 @@ test('OTC-T5 LAW 3: SmarterQuickSignupSheet wires returning-player 1-Click Magic
           error: null,
         }),
       };
+    }
+    if (name === './quickSignupEvents') {
+      return compileModule('src/components/seo/quickSignupEvents.js', () => ({}));
     }
     if (name === './SmarterSeoKit.module.css') return { __esModule: true, default: styleProxy };
     throw new Error(`Unexpected SmarterQuickSignupSheet import: ${name}`);

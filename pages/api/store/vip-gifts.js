@@ -24,6 +24,19 @@ function provider() {
   if (!stripe) stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2023-10-16', timeout: 15000, maxNetworkRetries: 2, telemetry: false });
   return stripe;
 }
+const VIP_GIFT_PUBLIC_SELECT = [
+  'id',
+  'sender_id',
+  'recipient_id',
+  'plan',
+  'method',
+  'amount',
+  'status',
+  'request_id',
+  'created_at',
+  'delivered_at',
+  'redeemed_at',
+].join(', ');
 const publicGift = (g, viewer) => ({ id: g.id, senderId: g.sender_id, recipientId: g.recipient_id,
   plan: g.plan, method: g.method, amount: g.amount, status: g.status,
   ...(g.sender_id === viewer ? { requestId: g.request_id } : {}), createdAt: g.created_at, deliveredAt: g.delivered_at, redeemedAt: g.redeemed_at });
@@ -43,7 +56,7 @@ export default async function handler(req, res) {
     const { user, error } = await getServerUserWithFallback(req, database());
     if (error || !user?.id) return res.status(401).json({ success: false, error: 'Please Sign In To View Or Send VIP Gifts.' });
     if (req.method === 'GET') {
-      let query = database().from('vip_gifts').select('*')
+      let query = database().from('vip_gifts').select(VIP_GIFT_PUBLIC_SELECT)
         .or(`sender_id.eq.${user.id},and(recipient_id.eq.${user.id},delivered_at.not.is.null)`);
       if (req.query?.before || req.query?.beforeId) {
         const before = typeof req.query.before === 'string' ? req.query.before : '';
@@ -71,7 +84,7 @@ export default async function handler(req, res) {
     const body = req.body || {};
     if (body.action === 'redeem' || body.action === 'return') {
       if (!UUID.test(body.giftId || '')) return refuse(res, 'invalid_gift', 400);
-      const { data: gift, error: readError } = await database().from('vip_gifts').select('*').eq('id', body.giftId)
+      const { data: gift, error: readError } = await database().from('vip_gifts').select(VIP_GIFT_PUBLIC_SELECT).eq('id', body.giftId)
         .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`).maybeSingle();
       if (readError) throw readError;
       if (!gift) return refuse(res, 'gift_not_found', 404);
@@ -180,7 +193,7 @@ export default async function handler(req, res) {
     }
     if (session.status === 'complete' && session.payment_status === 'paid') {
       await settleVipGift(database(), session);
-      const read = await database().from('vip_gifts').select('*').eq('id', gift.id).eq('sender_id', user.id).maybeSingle();
+      const read = await database().from('vip_gifts').select(VIP_GIFT_PUBLIC_SELECT).eq('id', gift.id).eq('sender_id', user.id).maybeSingle();
       if (read.error || !read.data) throw read.error || new Error('Gift receipt unavailable');
       return res.status(200).json({ success: true, accountId: user.id, gift: publicGift(read.data, user.id) });
     }

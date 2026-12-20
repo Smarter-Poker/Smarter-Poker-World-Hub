@@ -54,7 +54,8 @@ test('PHASE3 LAW 4: SmarterQuickSignupSheet provides 1-tap Google + Facebook OAu
   assert.match(sheetSrc, /data-testid="quick-signup-facebook-btn"/);
   assert.match(sheetSrc, /data-testid="quick-signup-email-input"/);
   assert.match(sheetSrc, /data-testid="quick-signup-email-submit"/);
-  assert.match(sheetSrc, /params\.set\(['"]email['"]/);
+  assert.match(sheetSrc, /email: inlineEmail/);
+  assert.match(read('src/components/seo/quickSignup.js'), /params\.set\(['"]email['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_opened['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_oauth_click['"]/);
   assert.match(sheetSrc, /trackFunnelEvent\(['"]seo_quick_signup_email_continue['"]/);
@@ -83,7 +84,10 @@ test('PHASE3 LAW 6: Peak-intent conversion triggers are wired into all 50+ calcu
 
 test('PHASE3 LAW 7: SmarterEngagedConversionPrompt is mounted in _app.js with strict once-per-session anti-annoyance gates and telemetry', () => {
   const appSrc = read('pages/_app.js');
-  assert.match(appSrc, /import\s+SmarterEngagedConversionPrompt\s+from/);
+  assert.match(
+    appSrc,
+    /(?:import\s+SmarterEngagedConversionPrompt\s+from|const\s+SmarterEngagedConversionPrompt\s*=\s*dynamic\()/
+  );
   assert.match(appSrc, /<SmarterEngagedConversionPrompt\s*\/>/);
 
   const promptSrc = read('src/components/seo/SmarterEngagedConversionPrompt.jsx');

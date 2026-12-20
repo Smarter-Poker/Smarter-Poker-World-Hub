@@ -327,6 +327,7 @@ test('FORENSIC LAW FH-7: Embed builder emits ?embed=true and both GuestConversio
   assert.match(embedsSrc, /\?embed=true&utm_source=embed&utm_medium=widget/);
 
   const guestBarMod = loadTranspiledModule('src/components/seo/GuestConversionBar.jsx', {
+    './quickSignupEvents': { openQuickSignup: () => {} },
     './SmarterQuickSignupSheet': { openQuickSignup: () => {} },
     '../../lib/venueCount.mjs': { VENUE_COUNT_LABEL: '470+' },
     '../../lib/seo/seoExperiment': { getAiWelcomeContext: () => null },

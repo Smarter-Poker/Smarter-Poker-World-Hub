@@ -74,6 +74,7 @@ async function crash({ headers = {}, body }) {
       '../../src/lib/crashSource.mjs': { nonProductionCrashReason: () => null },
       '../../src/lib/crashTriage.mjs': { buildPersistedCrashStack: (_t, stack) => stack, enrichClientCrash: () => ({ fingerprint: 'fp', freshness: { status: 'active_regression' } }) },
     },
+    real: ['../../src/lib/expectedAuthRejections.mjs'],
   });
   const res = fakeRes();
   await route.default(fakeReq({ method: 'POST', headers, body }), res);

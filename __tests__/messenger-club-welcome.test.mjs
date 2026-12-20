@@ -19,7 +19,7 @@ test('unreadable settings and uncertain writes never claim success',async()=>{
  await assert.rejects(executeClubWelcomeRequest({action:'read'},async()=>({data:null})),e=>e.status===503);
  const valid={action:'save',clubId:id(1),requestId:id(2),content:'Hello',enabled:true,revision:0};
  for(const data of [null,{}, {success:true}, {success:true,revision:0}, {success:true,revision:1}]) await assert.rejects(executeClubWelcomeRequest(valid,async()=>({data})),e=>e.status===503);
- for(const [code,status] of [['42501',403],['40001',409],['22023',400],['57014',503]])await assert.rejects(executeClubWelcomeRequest(valid,async()=>({error:{code,message:'Refused'}})),e=>e.status===status);
+ for(const [code,status] of [['42501',403],['40001',409],['PT409',409],['22023',400],['57014',503]])await assert.rejects(executeClubWelcomeRequest(valid,async()=>({error:{code,message:'Refused'}})),e=>e.status===status);
 });
 test('club labels enrich only already-authorized human peers and never trust message metadata',async()=>{
  const rows=[{id:id(5),otherUser:{id:id(2)},media_metadata:{role:'owner'}},{id:id(6),is_group:true,otherUser:{id:id(3)}},{id:id(7),otherUser:{id:id(4),is_club_identity:true}}];
@@ -31,14 +31,16 @@ test('relationship lookup failure or unrelated peer data is unavailable rather t
  const rows=[{id:id(5),otherUser:{id:id(2)}}];
  for(const reply of [{error:{code:'57014'}},{data:null},{data:[{peer_user_id:id(99),club_id:id(10),label:'Owner Of Another Club'}]}])await assert.rejects(enrichMessengerClubRelationships({rpc:async()=>reply},id(1),rows),e=>e.status===503);
 });
-test('owner club welcome uses the separately authorized owner RPC and rejects unknown purposes',async()=>{
- const valid={action:'save',clubId:id(1),requestId:id(2),content:'Owner Club Welcome',enabled:true,revision:0,messageKind:'club_owner'};
+test('retired club_owner second welcome and unknown purposes are rejected before calling any RPC',async()=>{
+ const valid={action:'save',clubId:id(1),requestId:id(2),content:'Owner Club Welcome',enabled:true,revision:0};
+ for (const messageKind of ['club_owner', 'admin_bypass']) {
+  await assert.rejects(executeClubWelcomeRequest({...valid,messageKind},()=>assert.fail('must not call RPC')),e=>e.status===400);
+ }
  let selected;
- await executeClubWelcomeRequest(valid,async(name)=>{selected=name;return{data:{success:true,revision:1,content:valid.content,enabled:true}};});
- assert.equal(selected,'fn_save_club_owner_welcome_message');
- await assert.rejects(executeClubWelcomeRequest({...valid,messageKind:'admin_bypass'},()=>assert.fail('must not call RPC')),e=>e.status===400);
+ await executeClubWelcomeRequest({...valid,messageKind:'downline'},async(name)=>{selected=name;return{data:{success:true,revision:1,content:valid.content,enabled:true}};});
+ assert.equal(selected,'fn_save_club_welcome_message');
 });
-test('the cron dispatches both queues independently and preserves each failure response', async () => {
+test('the cron dispatches only user-scheduled messages and never calls the retired owner welcome RPC', async () => {
     const vm = await import('node:vm');
     const { readFileSync } = await import('node:fs');
     const context = vm.createContext({
@@ -46,9 +48,7 @@ test('the cron dispatches both queues independently and preserves each failure r
         console: { warn() {}, error() {} },
     });
     const scheduled = 'fn_messenger_dispatch_scheduled';
-    const owner = 'fn_dispatch_club_owner_welcomes';
     const sent = { success: true, sent: 2, failed: 0 };
-    const welcome = { sent: 1, blocked: 0, cancelled: 0 };
     const responses = {};
     const calls = [];
     const db = { rpc(name) {
@@ -79,35 +79,18 @@ test('the cron dispatches both queues independently and preserves each failure r
     assert.deepEqual(calls, []);
 
     const okScheduled = { data: sent, error: null };
-    const okOwner = { data: welcome, error: null };
     const failure = { data: null, error: { message: 'Scheduled Queue Unavailable' } };
-    const brokenWelcome = { data: null, error: { message: 'Refused' } };
     const rejected = () => Promise.reject(new Error('Transport Unavailable'));
-    for (const [scheduledResult, ownerResult, status, body] of [
-        [okScheduled, okOwner, 200, { ...sent, ownerWelcomes: welcome }],
-        [failure, okOwner, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
-        [new Error('Synchronous Transport Failure'), okOwner, 500, { success: false, error: 'Internal server error' }],
-        [rejected, okOwner, 500, { success: false, error: 'Internal server error' }],
-        [okScheduled, brokenWelcome, 503, { success: false, error: 'Owner Welcome Dispatch Unavailable' }],
-        [okScheduled, { data: {}, error: null }, 503, { success: false, error: 'Owner Welcome Dispatch Unavailable' }],
-        [okScheduled, rejected, 500, { success: false, error: 'Internal server error' }],
-        [failure, brokenWelcome, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
+    for (const [scheduledResult, status, body] of [
+        [okScheduled, 200, sent],
+        [failure, 500, { success: false, error: 'Scheduled Queue Unavailable' }],
+        [new Error('Synchronous Transport Failure'), 500, { success: false, error: 'Internal server error' }],
+        [rejected, 500, { success: false, error: 'Internal server error' }],
     ]) {
         responses[scheduled] = scheduledResult;
-        responses[owner] = ownerResult;
         assert.deepEqual(await invoke(), { status, body });
-        assert.deepEqual(calls, [scheduled, owner]);
+        assert.deepEqual(calls, [scheduled]);
     }
-
-    // Prove a slow scheduled call cannot delay starting the independently due owner queue.
-    let finishScheduled;
-    responses[scheduled] = () => new Promise(resolve => { finishScheduled = resolve; });
-    responses[owner] = okOwner;
-    const ticking = invoke();
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(calls, [scheduled, owner]);
-    finishScheduled(okScheduled);
-    assert.equal((await ticking).status, 200);
 });
 test('bounded local cache compression cannot change Vercel or development cache behavior',async()=>{
  const {readFileSync}=await import('node:fs');const {createRequire}=await import('node:module');const vm=await import('node:vm');

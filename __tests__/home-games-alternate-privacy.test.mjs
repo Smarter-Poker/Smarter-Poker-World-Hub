@@ -503,7 +503,7 @@ test('native post creation forwards the original canonical contract without manu
   const failed = await runNative({ userId: 'viewer', forward: async () => { calls += 1; throw new Error('Acknowledgment lost'); } }, 'POST', body);
   assert.equal(failed.statusCode, 502);
   assert.equal(calls, 1);
-  assert.match(failed.body.error, /unconfirmed/);
+  assert.match(failed.body.error, /Unconfirmed/);
 });
 
 test('actual moderation continuation retains rows on failure, advances empty slices, deduplicates and guards concurrent loads', async () => {
@@ -598,6 +598,7 @@ test('camera issuer grants only camera video to a consenting host and read-only 
   let alerts = 0;
   let reserved = false;
   let authorityAvailable = true;
+  let streamOn = true;
   const claimStart = async (fn, params) => {
     if (fn === 'hg_live_alert') {
       assert.equal(params.p_group_id, 'group');
@@ -620,6 +621,10 @@ test('camera issuer grants only camera video to a consenting host and read-only 
     '../../../src/lib/supabaseServerClient': { createClient: () => ({ ...fixture({ member, games }), rpc: claimStart }) },
     '../../../src/lib/apiRateLimit': { applyRateLimit: () => true, LIMITS: {} },
     '../../../src/lib/server/serviceRoleKey': SERVICE_ROLE_KEY_DOUBLE,
+    '../../../src/lib/home-games/featureSwitches.mjs': {
+      FEATURE_PAUSED: 'FEATURE_PAUSED', pausedMessage: () => 'Stream The Room Is Paused Right Now. Try Again Later.',
+      featureOn: async (_db, key) => { assert.equal(key, 'stream_the_room'); return streamOn; },
+    },
     '../../../src/lib/roomLive.mjs': { ...camera, roomScope: body => {
       assert.deepEqual(camera.roomScope(body), { kind: 'group', id: group });
       return { kind: 'group', id: 'group' };
@@ -640,6 +645,15 @@ test('camera issuer grants only camera video to a consenting host and read-only 
     return res;
   };
   assert.equal((await execute('publish')).code, 403);
+  // Stream the Room paused by staff: no new camera and no pairing; the
+  // consent check still answers first for a request that could never publish.
+  streamOn = false;
+  id = 'host';
+  const pausedPair = await execute('pair');
+  assert.equal(pausedPair.code, 503);
+  assert.equal(pausedPair.body.code, 'FEATURE_PAUSED');
+  assert.equal((await execute('publish', { consent: true })).code, 503);
+  streamOn = true;
   const verifier = new sdk.TokenVerifier(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET);
   const pairing = (await execute('pair')).body;
   const display = await verifier.verify(pairing.token);

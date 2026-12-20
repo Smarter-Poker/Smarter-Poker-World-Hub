@@ -25,10 +25,14 @@
  * is two copies that drift.
  */
 
+import { expectedAuthRejectionReason } from './expectedAuthRejections.mjs';
+
 /** Session keys the auth pages hand to each other across a redirect. */
 export const AUTH_DETAIL_KEY = 'auth_error_detail';
 /** Which page started an OAuth flow, so a failure returns to it. */
 export const AUTH_ORIGIN_KEY = 'oauth_origin';
+/** Query string of the page that started OAuth, so cancel/error restores invite params. */
+export const AUTH_RETURN_SEARCH_KEY = 'oauth_return_search';
 /**
  * There is deliberately no bounce/resume key here.
  *
@@ -54,7 +58,9 @@ export const OAUTH_PROVIDERS = ['google', 'facebook'];
 export const AUTH_ORIGINS = ['/auth/login', '/auth/signup'];
 
 export const AUTH_ERROR_MESSAGES = {
+  cancelled: 'Sign-in was cancelled. You can try again, use Google, or sign up with email below.',
   provider: 'That sign-in provider did not complete. Please try again, or use email and password.',
+  canceled: 'Sign-in was canceled. Please try again, or continue with email and password.',
   no_email:
     'That provider did not share an email address, so we could not create your account. Try Google, or sign up with email and password.',
   exchange: 'We could not finish signing you in. Please try again.',
@@ -63,6 +69,19 @@ export const AUTH_ERROR_MESSAGES = {
   no_session: 'No active session was found. Please sign in again.',
   generic: 'Something went wrong signing you in. Please try again.',
 };
+
+/**
+ * True when an OAuth provider returned because the user tapped Cancel / Deny
+ * (e.g. Facebook `error=access_denied&error_description=Permissions+error`).
+ * These should return immediately without flashing a red error page.
+ */
+export function isUserCancelledOAuth(providerError, description = '') {
+  const err = String(providerError || '').trim().toLowerCase();
+  const desc = String(description || '').trim().toLowerCase();
+  if (err === 'access_denied' || err === 'user_cancelled' || err === 'user_denied') return true;
+  if (/permissions?\s*error|user\s*(cancelled|canceled|denied)|did\s*not\s*authorize/.test(desc)) return true;
+  return false;
+}
 
 /** Headline for a code, always a string we wrote. */
 export function authErrorMessage(code) {
@@ -94,17 +113,36 @@ export function takeAuthErrorDetail(code) {
  * `flow` must be a value in ALLOWED_FLOWS in pages/api/auth/log-client-error.js
  * or the report is bucketed as 'unknown' next to malformed payloads.
  */
-export function reportAuthError(flow, err) {
+export function reportAuthError(flow, err, context = null) {
   try {
+    const message = err?.message || String(err);
+    const code = err?.code || err?.status;
+    const errorCode = err?.error_code || err?.errorCode;
+    if (
+      expectedAuthRejectionReason({
+        flow,
+        errorName: err?.name,
+        code,
+        errorCode,
+        message,
+      })
+    ) {
+      return;
+    }
+    const inviteCode = context?.inviteCode ? String(context.inviteCode).trim().toUpperCase().slice(0, 16) : undefined;
+    const clubName = context?.clubName ? String(context.clubName).trim().slice(0, 80) : undefined;
     fetch('/api/auth/log-client-error', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         flow,
-        message: err?.message || String(err),
+        message,
         stack: err?.stack,
-        code: err?.code || err?.status,
+        code,
+        error_code: errorCode || undefined,
         url: typeof window !== 'undefined' ? window.location.href : '',
+        ...(inviteCode ? { invite_code: inviteCode } : {}),
+        ...(clubName ? { club_name: clubName } : {}),
       }),
     }).catch(() => {
       /* telemetry is best-effort */

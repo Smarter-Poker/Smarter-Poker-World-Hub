@@ -5,13 +5,16 @@
  * button on the Poker Near Me Search Gaps report, so support had no page to
  * open. This is that page. It calls the same admin route with the session's
  * Bearer token (/api/admin/pnm-search-gaps?home=1, admin check and second
- * factor on the server) and shows counts only: no player, no host name and
- * no street location.
+ * factor on the server). Figures are counts only. The one exception is Safety
+ * And Age Review, which names the player staff must act on; no street location
+ * appears anywhere.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
+import { SAFETY_KINDS } from '../../../src/lib/home-games/safety.mjs';
 import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
 
 const C = {
@@ -23,6 +26,8 @@ const C = {
   cyan: '#00D4FF',
   red: '#ef4444',
 };
+
+const reviewButton = (edge) => ({ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 8, border: `1px solid ${edge}`, background: C.panelSoft, color: C.text, cursor: 'pointer' });
 
 function readLocalAccessToken() {
   try {
@@ -43,13 +48,13 @@ const fmtTime = (iso) => {
 export default function HomeGameOperationsAdmin() {
   const [state, setState] = useState({ status: 0, loading: true, report: null, at: null });
 
-  const load = useCallback(async (resolve = null) => {
+  const load = useCallback(async (post = null) => {
     const token = readLocalAccessToken();
     if (!token) { setState({ status: 401, loading: false, report: null, at: null }); return; }
     setState((prev) => ({ ...prev, loading: true }));
     try {
       const response = await fetch('/api/admin/pnm-search-gaps?home=1', {
-        ...(resolve ? { method: 'POST', body: JSON.stringify({ resolve }) } : {}),
+        ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
@@ -76,11 +81,35 @@ export default function HomeGameOperationsAdmin() {
 
   function resolveCase(id) {
     if (!window.confirm('Mark This Report Resolved After Follow-Up?')) return;
-    load(id);
+    load({ resolve: id });
+  }
+
+  function finishSafety(item) {
+    if (!window.confirm('Mark This Safety Report Handled? Do This After You Have Followed Up With The Player.')) return;
+    load({ review: { safety: item.id } });
+  }
+  function reviewAge(item, outcome) {
+    const question = outcome === 'cleared'
+      ? `Clear ${item.player.name}? They Can Join Home Games Again Right Away.`
+      : `Confirm ${item.player.name} Is Underage? This Account Will Be Refused By Every Home Game.`;
+    if (window.confirm(question)) load({ review: { ageFlag: item.id, outcome } });
+  }
+
+  // Pause or resume one Home Games feature (hg_feature_switches). A pause
+  // needs a reason, which the database records with the admin's id.
+  function setSwitch(key, enabled) {
+    const label = FEATURE_SWITCHES[key];
+    let reason = null;
+    if (!enabled) {
+      reason = window.prompt(`Why Pause ${label}? Players Will Not See It Until It Is Resumed.`);
+      if (!reason || reason.trim().length < 3) return;
+    } else if (!window.confirm(`Resume ${label}?`)) return;
+    load({ switch: { key, enabled, reason } });
   }
 
   const { report } = state;
-  const attention = report ? allAttentionCount(report) : 0;
+  const review = report?.review;
+  const attention = report ? allAttentionCount(report) + (review ? review.safety.length + review.ageFlags.length : 0) : 0;
   let body;
   if (state.loading && !report) {
     body = <p className={consoleStyles.state} role="status" style={{ color: C.dim }}>Loading Home Game Operations...</p>;
@@ -102,6 +131,34 @@ export default function HomeGameOperationsAdmin() {
           {attention > 0 ? `${attention} Failure Or Support Items Need Review` : 'No Failures Or Open Support Items'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}
         </p>
+        <section aria-label="Safety And Age Review" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Safety And Age Review</h2>
+          {!review && <p role="alert" style={{ color: C.red, fontSize: 14 }}>Safety Reports And Age Flags Are Unavailable. Refresh Before Assuming There Are None.</p>}
+          {review && !review.safety.length && !review.ageFlags.length && <p style={{ color: C.dim, fontSize: 14 }}>Nothing Is Waiting.</p>}
+          {review?.safety.map((r) => (
+            <article key={r.id} aria-label={'Safety Report From ' + r.player.name} style={{ padding: 12, margin: '8px 0', borderRadius: 8, border: `1px solid ${C.red}`, background: C.panelSoft, overflowWrap: 'anywhere' }}>
+              <strong>{SAFETY_KINDS[r.kind] || 'Safety Report'} · {r.player.name}</strong>
+              <p style={{ fontSize: 13, color: C.dim, margin: '4px 0' }}>{[r.game, r.group].filter(Boolean).join(' · ')} · {fmtTime(r.created_at)} Central</p>
+              {r.note && <p style={{ margin: '8px 0' }}>{r.note}</p>}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {r.player.username && <Link href={'/hub/user/' + encodeURIComponent(r.player.username)} style={reviewButton(C.border)}>Open Profile</Link>}
+                <button type="button" disabled={state.loading} onClick={() => finishSafety(r)} style={reviewButton(C.cyan)}>Mark Handled</button>
+              </div>
+            </article>
+          ))}
+          {review?.ageFlags.map((r) => (
+            <article key={r.id} aria-label={'Age Review For ' + r.player.name} style={{ padding: 12, margin: '8px 0', borderRadius: 8, border: `1px solid ${C.border}`, background: C.panelSoft, overflowWrap: 'anywhere' }}>
+              <strong>Possible Underage Player · {r.player.name}</strong>
+              <p style={{ fontSize: 13, color: C.dim, margin: '4px 0' }}>{r.group ? r.group + ' · ' : ''}{fmtTime(r.created_at)} Central · Held Out Of New Home Games Until You Answer</p>
+              {r.note && <p style={{ margin: '8px 0' }}>{r.note}</p>}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {r.player.username && <Link href={'/hub/user/' + encodeURIComponent(r.player.username)} style={reviewButton(C.border)}>Open Profile</Link>}
+                <button type="button" disabled={state.loading} onClick={() => reviewAge(r, 'cleared')} style={reviewButton(C.cyan)}>Clear Player</button>
+                <button type="button" disabled={state.loading} onClick={() => reviewAge(r, 'confirmed')} style={reviewButton(C.red)}>Confirm Underage</button>
+              </div>
+            </article>
+          ))}
+        </section>
         {[...OPERATIONS_SECTIONS, ...DELIVERY_SECTIONS].map((section) => (
           <section key={section.title} aria-label={section.title} style={{ margin: '20px 0' }}>
             <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>{section.title}</h2>
@@ -136,6 +193,22 @@ export default function HomeGameOperationsAdmin() {
               );
             })}
           </ol>
+        </section>
+        <section aria-label="Feature Switches" style={{ margin: '20px 0' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Feature Switches</h2>
+          {!Array.isArray(report.switches) && <p role="alert" style={{ color: C.red, fontSize: 14 }}>Feature Switches Unavailable.</p>}
+          {Array.isArray(report.switches) && Object.keys(FEATURE_SWITCHES).map((key) => {
+            const row = report.switches.find((r) => r.key === key) || { key, enabled: true };
+            return (
+              <div key={key} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${C.border}` }}>
+                <span style={{ flex: '1 1 200px', fontSize: 14 }}>
+                  {FEATURE_SWITCHES[key]} · <strong style={{ color: row.enabled ? C.cyan : C.red }}>{row.enabled ? 'On' : 'Paused'}</strong>
+                  {!row.enabled && row.reason ? <span style={{ display: 'block', color: C.dim, fontSize: 13, overflowWrap: 'anywhere' }}>{row.reason} · {fmtTime(row.updated_at)} Central</span> : null}
+                </span>
+                <button type="button" disabled={state.loading} onClick={() => setSwitch(key, !row.enabled)} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${row.enabled ? C.red : C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>{row.enabled ? 'Pause' : 'Resume'}</button>
+              </div>
+            );
+          })}
         </section>
         <section aria-label="Open Support Reports" style={{ margin: '20px 0' }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px' }}>Open Support Reports</h2>
@@ -173,7 +246,7 @@ export default function HomeGameOperationsAdmin() {
       <main className={consoleStyles.surface} style={{ minHeight: '100vh', background: C.bg, color: C.text, fontFamily: 'Inter, -apple-system, sans-serif', padding: '0 12px' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto', paddingBottom: 48 }}>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '24px 0 4px' }}>Home Game Operations</h1>
-          <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Counts Only. No Player, Host Name Or Address Appears Here.</p>
+          <p style={{ fontSize: 13, color: C.dim, margin: 0 }}>Counts Only, Except Safety And Age Review. No Address Appears Here.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
             <button type="button" disabled={state.loading} onClick={() => load()} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${C.cyan}`, background: C.panelSoft, color: C.text, cursor: 'pointer' }}>
               {state.loading ? 'Refreshing...' : 'Refresh'}

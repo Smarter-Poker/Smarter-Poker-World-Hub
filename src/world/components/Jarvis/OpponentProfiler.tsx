@@ -81,7 +81,7 @@ export function OpponentProfiler({ onAskJarvis, onClose }: OpponentProfilerProps
                 // Load from Supabase
                 const { data, error } = await (supabase
                     .from('opponent_profiles') as any)
-                    .select('*')
+                    .select('id, name, position, notes, style, stats, tags')
                     .eq('user_id', user.id)
                     .order('created_at', { ascending: false });
 

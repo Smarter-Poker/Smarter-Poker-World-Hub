@@ -82,7 +82,7 @@ export function useConversationMemory() {
                 // Load from Supabase
                 const { data, error } = await (supabase
                     .from('jarvis_conversations') as any)
-                    .select('*')
+                    .select('id, title, messages, created_at, updated_at')
                     .eq('user_id', user.id)
                     .order('updated_at', { ascending: false })
                     .limit(20);

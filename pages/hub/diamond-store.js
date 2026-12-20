@@ -1466,6 +1466,20 @@ export default function DiamondStorePage({
               payment_status: receipt.paymentStatus,
               verification_attempts: attempt + 1,
             });
+            if (receipt.sessionId) {
+              const amountUsd = Number.isFinite(Number(receipt.amountTotal))
+                ? Number(receipt.amountTotal) / 100
+                : undefined;
+              void import('../../src/lib/meta/completeRegistration')
+                .then((m) => m.reportMetaPurchasePixel({
+                  eventName: receipt.type === 'subscription' ? 'StartTrial' : 'Purchase',
+                  sessionId: receipt.sessionId,
+                  value: amountUsd,
+                  currency: receipt.currency || 'USD',
+                  customData: { content_type: receipt.type || 'store' },
+                }))
+                .catch(() => {});
+            }
             /* A verified Card VIP payment tells every open tab at once, as the
                diamond VIP purchase always has, so a Sign Up For VIP row in
                another tab (Club Arena included) hides now, not at its next
@@ -3858,8 +3872,8 @@ export default function DiamondStorePage({
                   )}
 
                   {/* Phone verification reward first (Dan, 2026-11-27): an account
-                      that has not claimed its free VIP month (VIP only, no
-                      Diamonds or chips; Dan, 2026-12-14) sees that offer above the plans. Skip hides it;
+                      that has not claimed its 500 phone-verification Diamonds
+                      (never a VIP month; Dan, 2026-12-17) sees that offer above the plans. Skip hides it;
                       the plans below are unchanged either way. */}
                   {!isVip && !vipProduct?.gift && (
                     <VipPhoneOfferGate accountId={committedStoreAccountId} heading="h2">{null}</VipPhoneOfferGate>

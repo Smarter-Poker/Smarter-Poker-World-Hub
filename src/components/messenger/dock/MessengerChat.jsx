@@ -142,6 +142,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         });
     }, [actorId, id, services, continuityOwner]);
     const draftTimer = useRef(null);
+    const inFlightLoad = useRef(null);
+    const loadMutationSeq = useRef(0);
     const draft = continuity.state(id).draft;
     const editDraft = text => {
         continuity.edit(id, 'draft', { text, replyToId: continuity.state(id).draft.replyToId });
@@ -149,44 +151,73 @@ export default function MessengerChat({ actorId, identity, conversation, service
         draftTimer.current = setTimeout(() => void continuity.write(id, 'draft'), 600);
     };
     const load = useCallback(async (before = null, anchor = null) => {
+        const isLatestRead = before === null && anchor === null;
+        if (isLatestRead && inFlightLoad.current && inFlightLoad.current.actorId === actorId && inFlightLoad.current.id === id
+            && !inFlightLoad.current.dirty && inFlightLoad.current.mutationSeq === loadMutationSeq.current) {
+            return inFlightLoad.current.promise;
+        }
+        const active = isLatestRead ? {
+            actorId,
+            id,
+            mutationSeq: loadMutationSeq.current,
+            dirty: false,
+            promise: null,
+        } : null;
         const requestSequence = ++sequence.current;
         const previousHeight = scroll.current?.scrollHeight || 0;
         const position = continuity.state(id).position;
         const boundary = visibleMessageBoundary(scroll.current);
         const anchorId = anchor || (!hasLoaded.current && isMessageId(position.messageId) ? position.messageId : null);
         const offset = boundary?.first === anchorId ? boundary.offset : position.messageId === anchorId ? position.offset : 0;
-        try {
-            const data = await request('get-messages', { conversationId: id, limit: 50,
-                ...(before ? { before: before.created_at, beforeId: before.id } : anchorId ? { anchorMessageId: anchorId } : {}) });
-            if (!current() || sequence.current !== requestSequence || !Array.isArray(data.messages)) return;
-            setMessages(previous => {
-                let next = before ? previous : [];
-                for (const message of data.messages) next = reconcileMessengerMessage(next, message);
-                for (const operation of ops.current.values()) {
-                    const receipt = data.messages.find(message => message.request_id === operation.requestId && message.sender_id === actorId);
-                    if (receipt) acknowledgeMessengerSend(operation, receipt, window.localStorage);
-                }
-                next = mergeMessengerPendingMessages(next, [...ops.current.values()], actorId, id);
-                return next.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-            });
-            hasLoaded.current = true;
-            setOlder(data.hasOlder === true || data.messages.length === 50);
-            setError('');
-            requestAnimationFrame(() => {
-                if (!current() || !scroll.current) return;
-                if (anchorId) {
-                    const row = scroll.current.querySelector(`[data-message-id="${anchorId}"]`);
-                    if (row) scroll.current.scrollTop += row.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - offset;
-                }
-                else if (before) scroll.current.scrollTop += scroll.current.scrollHeight - previousHeight;
-                else if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-            });
-        } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
-        finally { if (current() && sequence.current === requestSequence) setLoading(false); }
+        const run = (async () => {
+            try {
+                const data = await request('get-messages', { conversationId: id, limit: 50,
+                    ...(before ? { before: before.created_at, beforeId: before.id } : anchorId ? { anchorMessageId: anchorId } : {}) });
+                if (!current() || sequence.current !== requestSequence || !Array.isArray(data.messages)) return;
+                setMessages(previous => {
+                    let next = before ? previous : [];
+                    for (const message of data.messages) next = reconcileMessengerMessage(next, message);
+                    for (const operation of ops.current.values()) {
+                        const receipt = data.messages.find(message => message.request_id === operation.requestId && message.sender_id === actorId);
+                        if (receipt) acknowledgeMessengerSend(operation, receipt, window.localStorage);
+                    }
+                    next = mergeMessengerPendingMessages(next, [...ops.current.values()], actorId, id);
+                    return next.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+                });
+                hasLoaded.current = true;
+                setOlder(data.hasOlder === true || data.messages.length === 50);
+                setError('');
+                requestAnimationFrame(() => {
+                    if (!current() || !scroll.current) return;
+                    if (anchorId) {
+                        const row = scroll.current.querySelector(`[data-message-id="${anchorId}"]`);
+                        if (row) scroll.current.scrollTop += row.getBoundingClientRect().top - scroll.current.getBoundingClientRect().top - offset;
+                    }
+                    else if (before) scroll.current.scrollTop += scroll.current.scrollHeight - previousHeight;
+                    else if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+                });
+            } catch (failure) { if (current() && sequence.current === requestSequence) { if ([401,403,404].includes(failure.status)) setMessages([]); setError(dockFailureText(failure)); } }
+            finally {
+                if (active && inFlightLoad.current === active) inFlightLoad.current = null;
+                if (current() && sequence.current === requestSequence) setLoading(false);
+            }
+        })();
+        if (active) {
+            active.promise = run;
+            inFlightLoad.current = active;
+        }
+        await run;
+        if (active && (active.dirty || loadMutationSeq.current !== active.mutationSeq) && current()) {
+            void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null);
+        }
     }, [actorId, id, services]);
 
     useEffect(() => {
         mounted.current = true;
+        inFlightLoad.current = null;
+        const mountedAt = Date.now();
+        let everSubscribed = false;
+        let sawDisconnect = false;
         try {
             const pending = restoreMessengerSendOperations(window.localStorage, actorId).filter(operation => operation.conversationId === id);
             ops.current = new Map(pending.map(operation => [operation.requestId, operation]));
@@ -195,6 +226,8 @@ export default function MessengerChat({ actorId, identity, conversation, service
         let refreshTimer = null;
         const refresh = payload => {
             if (!current()) return;
+            ++loadMutationSeq.current;
+            if (inFlightLoad.current) inFlightLoad.current.dirty = true;
             clearTimeout(refreshTimer);
             if (payload?.eventType === 'INSERT' && !nearBottom.current) { setNewAvailable(true); return; }
             const anchor = !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null;
@@ -202,7 +235,23 @@ export default function MessengerChat({ actorId, identity, conversation, service
         };
         const realtime = services.supabase.channel(`dock-conversation:${actorId}:${id}:${Math.random().toString(36).slice(2, 8)}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'social_messages', filter: `conversation_id=eq.${id}` }, refresh)
-            .subscribe(status => { if (status === 'SUBSCRIBED' && current()) void load(); });
+            .subscribe(status => {
+                if (!current()) return;
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                    sawDisconnect = true;
+                    return;
+                }
+                if (status === 'SUBSCRIBED') {
+                    const shouldReload = sawDisconnect || (everSubscribed && Date.now() - mountedAt >= 2500);
+                    everSubscribed = true;
+                    sawDisconnect = false;
+                    if (shouldReload) {
+                        ++loadMutationSeq.current;
+                        if (inFlightLoad.current) inFlightLoad.current.dirty = true;
+                        void load(null, !nearBottom.current ? visibleMessageBoundary(scroll.current)?.first : null);
+                    }
+                }
+            });
         const existingTyping = typeof services.supabase.getChannels === 'function'
             ? services.supabase.getChannels().find(ch => ch.topic === `realtime:typing:${id}` || ch.topic === `typing:${id}`)
             : null;

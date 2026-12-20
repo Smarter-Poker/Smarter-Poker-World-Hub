@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { isClubStaffMembership } from '../src/lib/club-arena/clubDataAuthorization.mjs';
+import { computeHandChipsInvested, evaluateRiverFoldStrongHand } from '../src/lib/club-arena/handHistoryAnalytics.mjs';
 
 const CLUB = '00000000-0000-4000-8000-0000000000c1';
 const ACTOR = '00000000-0000-4000-8000-0000000000e1';
@@ -43,6 +44,8 @@ async function call(body, { membership = { role: 'owner', status: 'active' }, rp
   };
   const context = {
     isClubStaffMembership,
+    computeHandChipsInvested,
+    evaluateRiverFoldStrongHand,
     createClient: () => db,
     getServerUserWithFallback: async () => ({ user: { id: ACTOR }, error: null }),
     applyRateLimit: () => true,

@@ -14,7 +14,7 @@ async function request(scope, action, consent = false) {
       new Promise((_, reject) => {
         timer = setTimeout(() => {
           controller.abort();
-          reject(new Error('Could not confirm camera access. Please try again.'));
+          reject(new Error('Could Not Confirm Camera Access. Please Try Again.'));
         }, 12000);
       }),
     ]);
@@ -23,14 +23,14 @@ async function request(scope, action, consent = false) {
 
 async function send(scope, action, consent, signal) {
   const token = await getFreshAccessToken();
-  if (!token) throw new Error('Sign in to Smarter.Poker to open this room.');
+  if (!token) throw new Error('Sign In To Smarter.Poker To Open This Room.');
   const response = await fetch('/api/live/room-camera', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ ...scope, action, consent }),
   });
   const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error || 'Could not open the camera.'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(result.error || 'Could Not Open The Camera.'), { status: response.status });
   return result;
 }
 
@@ -142,7 +142,7 @@ function Camera({ group, venue, mode }) {
     setCanExpand(Boolean(stage.current?.requestFullscreen || video.current?.webkitEnterFullscreen));
     function leave() { stop(); }
     function protect() {
-      if (dedicated && document.hidden && session.current.capturing) stop('Camera stopped when the page was hidden.');
+      if (dedicated && document.hidden && session.current.capturing) stop('Camera Stopped When The Page Was Hidden.');
     }
     document.addEventListener('visibilitychange', protect);
     function restore(event) { if (event.persisted) inspect(); }
@@ -217,7 +217,7 @@ function Camera({ group, venue, mode }) {
         if (disposed || current !== session.current || authority !== current.authority) return;
         if (active) {
           refreshPermission(current, next);
-          if (mode && info?.host && !next.host) { setInfo(null); stop('Host access changed.'); return; }
+          if (mode && info?.host && !next.host) { setInfo(null); stop('Host Access Changed.'); return; }
           if (current.binding.publisher && current.restricted) permit(current, next.allowed);
           if (current.awaitingTrack) notify(current);
           updateFloor(current);
@@ -246,7 +246,7 @@ function Camera({ group, venue, mode }) {
   }, [observeIdle, active, idle]);
 
   function permit(current, allowed) {
-    if (!Array.isArray(allowed)) throw new Error('Could not verify the approved audience.');
+    if (!Array.isArray(allowed)) throw new Error('Could Not Verify The Approved Audience.');
     const key = allowed.join(',');
     if (current.permissions === key) return;
     current.room.localParticipant.setTrackSubscriptionPermissions(false,
@@ -255,7 +255,7 @@ function Camera({ group, venue, mode }) {
   }
 
   async function endRemote() {
-    if (!window.confirm('Stop this broadcast for everyone, including the camera device?')) return;
+    if (!window.confirm('Stop This Broadcast For Everyone, Including The Camera Device?')) return;
     close();
     const current = session.current;
     setState('Stopping Camera');
@@ -263,7 +263,7 @@ function Camera({ group, venue, mode }) {
       await request({ ...scope, session: info.session }, 'stop');
       if (current === session.current) stop();
     } catch {
-      if (current === session.current) stop('Camera stop unconfirmed. Refresh status or stop at the source.');
+      if (current === session.current) stop('Camera Stop Unconfirmed. Refresh Status Or Stop At The Source.');
     }
   }
 
@@ -291,14 +291,14 @@ function Camera({ group, venue, mode }) {
 
   async function withdraw() {
     const withdrawal = session.current.withdrawal || info?.withdrawal;
-    if (withdrawing || !withdrawal || !window.confirm('I am in view and withdraw permission to film me. Stop this broadcast for everyone?')) return;
+    if (withdrawing || !withdrawal || !window.confirm('I Am In View And Withdraw Permission To Film Me. Stop This Broadcast For Everyone?')) return;
     setWithdrawing(true);
     try {
       await request({ ...scope, withdrawal, inView: true }, 'withdraw');
       stop();
       setWithdrawn(true);
     } catch (err) {
-      setError(err.message + ' Ask the host to stop filming now.');
+      setError(err.message + ' Ask The Host To Stop Filming Now.');
     } finally { setWithdrawing(false); }
   }
 
@@ -311,19 +311,19 @@ function Camera({ group, venue, mode }) {
       const next = await request({ ...scope, ...current.binding }, 'access');
       if (current !== session.current || current.recovering) return;
       refreshPermission(current, next);
-      if (!next.host) return stop('Host access changed.');
+      if (!next.host) return stop('Host Access Changed.');
       if (current.restricted) permit(current, next.allowed);
       current.paused = false;
       hold(current, false);
       setPaused(false);
-    } catch { if (current === session.current) stop('Could not verify camera access.'); }
+    } catch { if (current === session.current) stop('Could Not Verify Camera Access.'); }
     finally { current.resuming = false; }
   }
 
   async function handoff() {
     const current = session.current;
     if (!backup || !consent || current.transferring || !info.session) return;
-    if (!window.confirm('End the current broadcast? Viewers must rejoin. This phone stays private until you press Go Live.')) return;
+    if (!window.confirm('End The Current Broadcast? Viewers Must Rejoin. This Phone Stays Private Until You Press Go Live.')) return;
     current.transferring = true;
     setSwapping(true);
     try {
@@ -331,7 +331,7 @@ function Camera({ group, venue, mode }) {
       if (current !== session.current) return;
       setBackup(false);
       setFeedback('Previous Camera Stopped. Start This Camera When Ready.');
-    } catch { if (current === session.current) stop('Camera change unconfirmed. Check the room before starting.'); }
+    } catch { if (current === session.current) stop('Camera Change Unconfirmed. Check The Room Before Starting.'); }
     finally { if (current === session.current) setSwapping(false); }
   }
 
@@ -342,7 +342,7 @@ function Camera({ group, venue, mode }) {
     setConsent(false);
     current.capturing = true;
     current.endTimer = setTimeout(() => {
-      if (current === session.current) stop('Private preview timed out.');
+      if (current === session.current) stop('Private Preview Timed Out.');
     }, 300000);
     setState('Opening Camera');
     try {
@@ -351,7 +351,7 @@ function Camera({ group, venue, mode }) {
       const [track] = stream.getVideoTracks();
       if (current !== session.current) return track.stop();
       current.track = track;
-      track.onended = () => { if (current === session.current) stop('Camera disconnected.'); };
+      track.onended = () => { if (current === session.current) stop('Camera Disconnected.'); };
       video.current.srcObject = stream;
       await video.current.play();
       if (current !== session.current) return;
@@ -359,7 +359,7 @@ function Camera({ group, venue, mode }) {
       const devices = await navigator.mediaDevices.enumerateDevices?.().catch(() => []);
       if (current === session.current) setCameras((devices || []).filter(d => d.kind === 'videoinput' && d.deviceId));
     } catch {
-      if (current === session.current) stop('Check your camera permissions and try again.');
+      if (current === session.current) stop('Check Your Camera Permissions And Try Again.');
     }
   }
 
@@ -367,7 +367,7 @@ function Camera({ group, venue, mode }) {
     const current = session.current;
     if (current.switching || !current.track || current.second && !extra) return;
     const live = state === 'Broadcasting';
-    if (live && !window.confirm('Switch the live view? Confirm permission for everyone in the new view first.')) return;
+    if (live && !window.confirm('Switch The Live View? Confirm Permission For Everyone In The New View First.')) return;
     current.switching = true;
     setSwapping(true);
     setError('');
@@ -384,7 +384,7 @@ function Camera({ group, venue, mode }) {
       const stream = await navigator.mediaDevices.getUserMedia(cameraConstraints({ device, front: !front, saver, delay, power, portrait: current.portrait }));
       [candidate] = stream.getVideoTracks();
       if (session.current !== current) return;
-      candidate.onended = () => { if (session.current === current) stop('Camera disconnected.'); };
+      candidate.onended = () => { if (session.current === current) stop('Camera Disconnected.'); };
       if (live && !delay) await current.publication.track.replaceTrack(candidate, { userProvidedTrack: true });
       if (session.current !== current) return;
       const target = extra ? secondary.current : video.current;
@@ -403,8 +403,8 @@ function Camera({ group, venue, mode }) {
       candidate = null;
     } catch {
       if (session.current === current) {
-        if (live || current.track.readyState === 'ended') stop('Camera change failed. Broadcast stopped.');
-        else setError('Camera unavailable. This device may only support one camera at a time.');
+        if (live || current.track.readyState === 'ended') stop('Camera Change Failed. Broadcast Stopped.');
+        else setError('Camera Unavailable. This Device May Only Support One Camera At A Time.');
       }
     } finally {
       candidate?.stop();
@@ -430,12 +430,12 @@ function Camera({ group, venue, mode }) {
     if (!publish) close();
     const current = session.current;
     current.connectTimer = setTimeout(() => {
-      if (current === session.current) stop('Camera connection timed out. Please try again.');
+      if (current === session.current) stop('Camera Connection Timed Out. Please Try Again.');
     }, 30000 + (publish ? delay * 1000 : 0));
     current.connecting = true;
     try {
       let inputs = [current.track, current.second].filter(Boolean);
-      if (publish && mask && !delay) return stop('A privacy mask requires delayed video.');
+      if (publish && mask && !delay) return stop('A Privacy Mask Requires Delayed Video.');
       if (publish && delay) {
         setState('Buffering');
         current.buffers = [];
@@ -457,7 +457,7 @@ function Camera({ group, venue, mode }) {
       current.binding = auth.binding;
       current.withdrawal = auth.withdrawal;
       current.restricted = Boolean(group || (venue && membersOnly));
-      if (!current.binding) throw new Error('Could not verify this camera session.');
+      if (!current.binding) throw new Error('Could Not Verify This Camera Session.');
       const update = () => setViewers(publish ? room.remoteParticipants.size
         : room.remoteParticipants.size + 1 - Number(room.remoteParticipants.has('camera')));
       room.on(RoomEvent.ParticipantConnected, update);
@@ -473,7 +473,7 @@ function Camera({ group, venue, mode }) {
         if (publish) hold(current, true);
         setState('Reconnecting');
         current.recoveryTimer ??= setTimeout(() => {
-          if (current === session.current) stop('Recovery timed out. Reopen the camera.');
+          if (current === session.current) stop('Recovery Timed Out. Reopen The Camera.');
         }, 45000);
       }
       room.on(RoomEvent.Reconnecting, recovering);
@@ -558,13 +558,13 @@ function Camera({ group, venue, mode }) {
         current.started = Date.now();
         current.ends = current.started + minutes * 60000;
         current.endTimer = setTimeout(() => {
-          if (current === session.current) stop('Camera stopped at the selected time limit.');
+          if (current === session.current) stop('Camera Stopped At The Selected Time Limit.');
         }, minutes * 60000);
         setState('Broadcasting');
         if (group) notify(current, true);
-      } else if (!room.remoteParticipants.has('camera')) stop('Camera stopped.');
+      } else if (!room.remoteParticipants.has('camera')) stop('Camera Stopped.');
     } catch (err) {
-      if (current === session.current) stop(err.message || 'Could not connect.');
+      if (current === session.current) stop(err.message || 'Could Not Connect.');
     }
   }
 
@@ -573,14 +573,14 @@ function Camera({ group, venue, mode }) {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (stage.current.requestFullscreen) await stage.current.requestFullscreen();
       else video.current.webkitEnterFullscreen();
-    } catch { setError('Full screen unavailable on this device.'); }
+    } catch { setError('Full Screen Unavailable On This Device.'); }
   }
 
   async function pictureInPicture() {
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await video.current.requestPictureInPicture();
-    } catch { setError('Picture in picture unavailable on this device.'); }
+    } catch { setError('Picture In Picture Unavailable On This Device.'); }
   }
 
   const key = 'sd-button max-w-full disabled:opacity-50';
@@ -608,7 +608,7 @@ function Camera({ group, venue, mode }) {
         authorize={ticket => ticket === null ? request({ ...scope, target: mode }, 'pair') : request({ ...scope, ticket }, 'remote')}
         activity={paused ? 'Paused' : state === 'Camera Live' ? 'Can Watch' : idle ? 'Ready' :
           visibleFeed ? state : state === 'Private Preview' ? 'Preview' : 'Connecting'}
-        stop={() => { if (!idle) stop('Stopped by paired remote.'); }}
+        stop={() => { if (!idle) stop('Stopped By Paired Remote.'); }}
         watch={() => { if (state === 'Camera Live') connect(false); }} />}
       {dedicated && info?.host && <p>Dedicated Camera · Keep This Tab Visible. Hiding It Stops Capture.</p>}
       {info && <p className="text-sky-100">{choosingAudience ? ownAudience : info.audience} · Video Only</p>}
@@ -653,7 +653,7 @@ function Camera({ group, venue, mode }) {
       {error.startsWith('Sign in') && <a className="block underline text-sky-200" href={`/auth/login?redirect=${encodeURIComponent('/room-live?' + (group ? 'group=' + encodeURIComponent(group) : 'venue=' + encodeURIComponent(venue)))}`}>Sign In To Watch</a>}
       {group && info?.host && !tv && !remote && <a href={'/hub/commander/home-games/' + encodeURIComponent(group) + '/manage?tab=members'}
         target="_blank" rel="noopener noreferrer" className={button}>Manage Viewer Approvals</a>}
-      {group && !info && error === 'You do not have access to this camera action.' &&
+      {group && !info && error === 'You Do Not Have Access To This Camera Action.' &&
         <a className={button} href="/hub/commander/home-games">Request To Join With A Code</a>}
       {group && info && <p className="text-sm">Silent Video Only. No Recording By Smarter.Poker. Viewers Could Capture Screens. Keep Hole Cards, Names And Addresses Out Of View.</p>}
       {withdrawn && <p role="status">You Withdrew Consent For The Previous Broadcast. Tell The Host Before Any New Broadcast.</p>}
@@ -729,10 +729,10 @@ function Camera({ group, venue, mode }) {
           aria-pressed={angle === n} onClick={() => choose(session.current, n)}>Camera {n}</button>)}
         {state === 'Watching' && canPip && <button className={button} onClick={pictureInPicture}>Picture In Picture</button>}
         {!idle && state !== 'Loading' && state !== 'Broadcasting' && state !== 'Stopping Camera' && <button className={key + ' !bg-red-900'} onClick={() => stop()}>Stop Now</button>}
-        {state === 'Broadcasting' && <button className={key + ' !bg-red-900'} onClick={() => stop('Filming permission withdrawn.')}>Withdraw Consent</button>}
+        {state === 'Broadcasting' && <button className={key + ' !bg-red-900'} onClick={() => stop('Filming Permission Withdrawn.')}>Withdraw Consent</button>}
         {state === 'Broadcasting' && <button className={key} onClick={async () => {
-          try { await navigator.clipboard.writeText(window.location.origin + base); setFeedback('Link copied.'); }
-          catch { setFeedback('Use the Room Camera link for viewers.'); }
+          try { await navigator.clipboard.writeText(window.location.origin + base); setFeedback('Link Copied.'); }
+          catch { setFeedback('Use The Room Camera Link For Viewers.'); }
         }}>Copy Viewer Link</button>}
       </div>
       {visibleFeed && floor && <nav aria-label="Room Actions" className="flex flex-wrap gap-2">

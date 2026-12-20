@@ -142,7 +142,7 @@ export default function JoinHomeGame() {
 
     if (!codeToUse) {
       setState('error');
-      setMessage('That invite link is missing a code. Ask the host to re-send it.');
+      setMessage('That Invite Link Is Missing A Code. Ask The Host To Re-Send It.');
       return;
     }
 
@@ -171,7 +171,7 @@ export default function JoinHomeGame() {
       if (!attempt) return;
     } catch (err) {
       setState('unknown');
-      setMessage('Your request could not be confirmed. Review your Home Games before retrying.');
+      setMessage('Your Request Could Not Be Confirmed. Review Your Home Games Before Retrying.');
     }
   }, [rawCode, rawSlug, pass, router.query.pass]);
 

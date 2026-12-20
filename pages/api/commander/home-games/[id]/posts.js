@@ -11,11 +11,11 @@ export default async function handler(req, res) {
   res.setHeader('Vary', 'Authorization');
   if (!['GET', 'POST'].includes(req.method)) {
     res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ success: false, error: 'Method not allowed' });
+    return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
   if (!applyRateLimit(req, res, req.method === 'GET' ? LIMITS.read : LIMITS.write)) return;
   const id = req.query.id;
-  if (typeof id !== 'string' || !UUID.test(id)) return res.status(400).json({ success: false, error: 'Valid group identifier required' });
+  if (typeof id !== 'string' || !UUID.test(id)) return res.status(400).json({ success: false, error: 'Valid Group Identifier Required' });
 
   // Canonical Commander retains post creation, validation and persistence.
   // Do not replay a write when its transport acknowledgment is uncertain.
@@ -41,25 +41,25 @@ export default async function handler(req, res) {
       return res.send(body);
     } catch (error) {
       console.warn('[home-games posts] upstream unavailable:', error?.name || 'Error');
-      return res.status(502).json({ success: false, error: 'Post save unconfirmed. Refresh the group before retrying.' });
+      return res.status(502).json({ success: false, error: 'Post Save Unconfirmed. Refresh The Group Before Retrying.' });
     } finally {
       clearTimeout(timeout);
     }
   }
 
   try {
-    if (!req.headers.authorization) return res.status(401).json({ success: false, error: 'Authentication required' });
+    if (!req.headers.authorization) return res.status(401).json({ success: false, error: 'Authentication Required' });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !serviceKey || !anonKey) throw new Error('Home Games configuration unavailable');
+    if (!url || !serviceKey || !anonKey) throw new Error('Home Games Configuration Unavailable');
     const service = createClient(url, serviceKey, OPTIONS);
     const { user, error: authError } = await getServerUserWithFallback(req, service);
-    if (authError || !user?.id) return res.status(401).json({ success: false, error: 'Authentication required' });
+    if (authError || !user?.id) return res.status(401).json({ success: false, error: 'Authentication Required' });
     const access = await homeGameSocialWriteAccess(service, { page_type: 'home_game', linked_entity_id: id }, user.id);
     // This native member feed has always required approved membership. Public
     // profile posts have their separate public projection, not this endpoint.
-    if (!access.allowed) return res.status(403).json({ success: false, error: 'Approved Home Game membership required' });
+    if (!access.allowed) return res.status(403).json({ success: false, error: 'Approved Home Game Membership Required' });
     const caller = createClient(url, anonKey, { ...OPTIONS, global: { headers: req.headers.authorization ? { Authorization: req.headers.authorization } : {} } });
     const scalar = value => Array.isArray(value) ? value[0] : value;
     const limit = Math.min(100, Math.max(1, Number.parseInt(scalar(req.query.limit), 10) || 20));
@@ -71,6 +71,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, data: { posts: result.data || [], total: result.count, limit, offset } });
   } catch (error) {
     console.warn('[home-games posts] read unavailable:', error?.code || error?.name || 'Error');
-    return res.status(503).json({ success: false, error: 'Home Game posts unavailable' });
+    return res.status(503).json({ success: false, error: 'Home Game Posts Unavailable' });
   }
 }

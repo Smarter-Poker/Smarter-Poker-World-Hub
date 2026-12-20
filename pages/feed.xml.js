@@ -150,7 +150,7 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Short-Stack Push/Fold Nash Equilibrium Chart Calculator',
+        title: 'Short-Stack Push/Fold Chart By Seat Calculator',
         link: `${SITE_URL}/tools/push-fold-calculator`,
         description: 'Interactive 5BB To 20BB Short-Stack Jamming Ranges Across All Table Positions With Big Blind Ante Adjustments.',
         category: 'Poker Tools',
@@ -215,7 +215,7 @@ const TOOL_ITEMS = [
     {
         title: 'Preflop 3-Bet, 4-Bet Sizing & Minimum Defense Calculator',
         link: `${SITE_URL}/tools/3bet-calculator`,
-        description: 'Calculate Solver-Backed IP/OOP 3-Bet And 4-Bet Sizing, Break-Even Fold Equity, And Value-To-Bluff Ratios.',
+        description: 'Calculate Standard-Rule IP/OOP 3-Bet And 4-Bet Sizing, Break-Even Fold Equity, And Value-To-Bluff Ratios.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -257,7 +257,7 @@ const TOOL_ITEMS = [
     {
         title: 'Pre-Flop Isolation Raise (ISO) & Limper Sizing Calculator',
         link: `${SITE_URL}/tools/iso-calculator`,
-        description: 'Calculate Optimal Pre-Flop Isolation Raise Sizing Against Live And Online Limpers With Resulting Flop SPR.',
+        description: 'Calculate Standard-Rule Pre-Flop Isolation Raise Sizing Against Live And Online Limpers With Resulting Flop SPR.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -276,9 +276,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Flop Board Texture & GTO C-Bet Strategy Analyzer',
+        title: 'Flop Board Texture Analyzer & C-Bet Guideline',
         link: `${SITE_URL}/tools/board-texture-analyzer`,
-        description: 'Classify Any 3-Card Flop By Suit Texture, Connectedness, Range/Nut Advantage, And Optimal GTO C-Bet Sizing.',
+        description: 'Classify Any 3-Card Flop By Suit Texture, Pairing, Connectedness And Exact Draw Density, With An Approximate Rule-Of-Thumb C-Bet Guideline.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -451,9 +451,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: 'Blind-Vs-Blind (SB Vs BB) GTO Range & Limp-Raise Matrix Calculator',
+        title: 'Blind-Vs-Blind (SB Vs BB) Pot Odds, MDF & Approximate Chart Calculator',
         link: `${SITE_URL}/tools/blind-vs-blind-calculator`,
-        description: 'Solve Small Blind Versus Big Blind Limp, Open-Raise, Iso-Raise, And Limp-3-Bet Frequencies From 20BB To 100BB.',
+        description: 'Exact Big Blind Pot Odds And Minimum Defence Frequency Against A Small Blind Open, Plus An Approximate Rule-Of-Thumb Hand Chart For 25BB, 50BB Or 100BB.',
         category: 'Poker Tools',
         pubDate: LEARN_MODIFIED,
     },
@@ -668,9 +668,9 @@ const TOOL_ITEMS = [
         pubDate: LEARN_MODIFIED,
     },
     {
-        title: '12 Canonical Flop Board Textures & GTO C-Bet Strategy Encyclopedia',
+        title: '12 Canonical Flop Board Textures & C-Bet Guideline Encyclopedia',
         link: `${SITE_URL}/learn/board-textures`,
-        description: 'Solver Range Advantage, Nut Advantage, Optimal C-Bet Frequencies, Sizing Splits, And Turn Barrel Plans Across 12 Flop Textures.',
+        description: 'Range And Nut Advantage Notes, An Approximate Rule-Of-Thumb C-Bet Guideline, And Turn Barrel Plans Across 12 Flop Textures.',
         category: 'Poker Rules & Strategy',
         pubDate: LEARN_MODIFIED,
     },

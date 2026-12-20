@@ -232,6 +232,7 @@ import './phase7-polling-and-cdn-egress.test.mjs';
 import './phase8-root-cache-and-select-slim.test.mjs';
 import './phase12-edge-cache-select-slim-polling.test.mjs';
 import './phase15-egress-cdn-select-and-polling.test.mjs';
+import './phase2-world-hub-css-media-and-query-hardening.law.test.mjs';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The 48 guards CI had never run.
@@ -408,6 +409,8 @@ import './messenger-prefs-sync.test.mjs';
 import './mobile-foundation.test.mjs';
 import './modal-history-core.test.mjs';
 import './news-intelligence-phase-7.test.mjs';
+import './news-images-always-load.law.test.mjs';
+import './news-desk-tells-the-truth.law.test.mjs';
 import './no-slide-to-see.law.test.mjs';
 import './overlays-leave-room-to-close.law.test.mjs';
 import './page-tutorials.test.mjs';
@@ -1120,11 +1123,15 @@ import './player-hub-signed-out-no-waitlist-call.test.mjs';
 import './player-tournament-tabs-fit-phone.test.mjs';
 import './notifications-is-the-top-menu-setting.law.test.mjs';
 import './sign-up-for-vip-is-the-top-menu-setting.law.test.mjs';
+import './vip-free-grants-removed-from-profile-sql.law.test.mjs';
+import './the-world-menu-references-follow-the-approved-drawer.law.test.mjs';
 import './vip-free-month-is-not-a-diamond-pass.law.test.mjs';
 import './vip-card-signup-over-any-running-term.test.mjs';
 import './weekly-rakeback-credit-notices.test.mjs';
 import './backlink-embed-citation-engine.test.mjs';
 import './satellite-seat-math-is-exact-icm.law.test.mjs';
+import './satellite-content-matches-the-module.law.test.mjs';
+import './machine-descriptions-match-the-tool-methods.law.test.mjs';
 import './calculator-audit-B1.law.test.mjs';
 import './calculators-share-one-source-of-truth.law.test.mjs';
 import './calculator-surfaces-state-their-method.law.test.mjs';
@@ -1142,6 +1149,15 @@ import './calculator-audit-F2.law.test.mjs';
 import './tax-figures-have-one-source.law.test.mjs';
 import './matchup-prose-numbers-are-computed.law.test.mjs';
 import './tool-pages-state-their-method.law.test.mjs';
+import './tool-pages-smarterdesign-shell.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R2.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R3.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R4.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R5.law.test.mjs';
+import './embed-mode-has-one-reader.law.test.mjs';
+import './tool-pages-smarterdesign-everywhere.law.test.mjs';
+import './tool-header-art-is-its-own.law.test.mjs';
+import './tool-pages-smarterdesign-rollout-R1.law.test.mjs';
 import './seo-backlink-programme-invariants.law.test.mjs';
 import './aeo-traffic-expansion-master.test.mjs';
 import './training-reconciled-workflows.test.mjs';
@@ -1526,7 +1542,7 @@ import './staff-link-requires-a-mailbox-proven-email.test.mjs';
 import './second-factor-phone-change-needs-the-current-factor.test.mjs';
 // 2026-12-08: text-code send and check limits are durable and survive a replaced code; 6-digit MFA codes.
 import './sms-code-limits-survive-code-replacement.test.mjs';
-// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Prelude only.
+// 2026-12-11 security lane X1: every paid code send passes the SMS pumping guard (countries, line types, durable caps); Twilio carries the codes (2026-12-19).
 import './sms-send-guard-refuses-pumping.test.mjs';
 // 2026-12-11 security lane X1: this app prefers its own named Supabase secret key over the shared legacy key.
 import './supabase-secret-key-is-per-app.test.mjs';
@@ -1657,7 +1673,31 @@ import './commander-zxing-proxy.test.mjs';
 import './commander-member-invite.test.mjs';
 // 2026-12-14: VIP signup promo (500 Diamonds + 25 chips) is earned by the $1 paid VIP signup, not phone verification alone.
 import './vip-signup-promo-is-earned-by-the-dollar-signup.law.test.mjs';
+// 2026-12-17: phone verification pays 500 Diamonds once, never a VIP month; no surface advertises a phone VIP month.
+import './phone-verification-pays-diamonds-not-vip.law.test.mjs';
 import './vip-promo-enhancements.law.test.mjs';
+// 2026-12-17 (Dan: "$1 VIP ONLY COVERS EVERYTHING"): VIP is only ever bought; no promotion, promo code,
+// bonus, referral or profile write grants VIP, and no copy advertises free VIP.
+import './vip-is-only-ever-bought.law.test.mjs';
+// 2026-12-18: asking for a phone code twice never spends the one already sent.
+import './a-repeat-tap-never-kills-the-code-already-sent.law.test.mjs';
+// 2026-12-18: the same for a sign-in (second factor) text code, on the route and on both screens.
+import './a-repeat-tap-keeps-the-sign-in-code-already-sent.law.test.mjs';
+// 2026-12-18: a location with no coordinates is never drawn, measured or saved as 0,0.
+import './a-map-never-draws-a-location-without-coordinates.law.test.mjs';
+// 2026-12-18: World Hub lock-free auth token fast-path, wakeup retry, recoverable Realtime, map/messenger crash guards, and warm-cache webpack memory collection.
+import './world-hub-perf-and-crash-hardening.law.test.mjs';
+// 2026-12-19: Club invite signup branding, real invite code, Google-first OAuth, SSR hydration, SMS prefill, one-tap sms: ticket handoff, Meta ViewContent retargeting, and cold-lead hardening.
+import './invite-signup-branding.test.mjs';
+import './invite-signup-hardening.law.test.mjs';
+// 2026-12-19 (Route A): a personal signup link prefills the lead's name, email and phone.
+import './a-personal-signup-link-prefills-the-lead.law.test.mjs';
+// 2026-12-19: Keep /auth/signup and /auth/login mounted across shallow ?authError= cleanup, validate referral asset URLs, and guard Kings Club invite flow in real Chromium E2E.
+import './auth-cancel-banner-and-asset-url-hardening.law.test.mjs';
+// 2026-12-19: club invite ticket promo scoping, AES-256-GCM ?p= prefill tokens, direct bot OG preview, /auth/login invite parity, trust strip, social proof, geo Step 2, and IAB escape hatch.
+import './invite-signup-funnel-polish.law.test.mjs';
+// 2026-12-19: club-invited signups attach to the invited club immediately on signup (OAuth begin, Step 2, email OTP) and never fire false Independent User alerts.
+import './club-invite-auto-attach-on-signup.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
@@ -1766,3 +1806,17 @@ import './the-guides-live-on-smarter-poker.law.test.mjs';
 // 2026-12-17: verified marketplace profiles are the company's and Club
 // Commander's sameAs, from one list. Imported so CHECK 8 runs it.
 import './listing-profiles-are-verified-and-wired.law.test.mjs';
+// 2026-12-18: HubPageSummary has one #SmarterDesign dress on every page.
+// Imported so CHECK 8 runs it on every pull request.
+import './hub-page-summary-smarterdesign.law.test.mjs';
+// 2026-12-18: PostgREST reruns a 40001 refusal with no limit. Imported so
+// CHECK 8 runs it on every pull request.
+import './a-stale-write-is-answered-once.law.test.mjs';
+import './news-link-opens-the-full-story.law.test.mjs'; // Dan 2026-12-18: a news link shows the full story with no tap
+import './workflows-never-read-runner-in-job-env.law.test.mjs'; // 2026-12-18: a rejected workflow file is a check that never runs
+// 2026-12-18: the digest's BBJ rake and horse cash report plans with known dates.
+import './digest-house-figures-plans-with-known-dates.law.test.mjs';
+// 2026-12-18: operator anti-cheat reads real engine hand_history.actions[] and community_cards instead of nonexistent chips_invested/hand_name.
+import './anti-cheat-reads-real-hand-history.law.test.mjs';
+// 2026-12-19: Phase 4 Kings Club conversion, host ticket automation, Meta CAPI EMQ/auth fix, canary event_key fix, mobile /auth/* speed diet & hardening laws.
+import './kings-club-conversion-suite.law.test.mjs';

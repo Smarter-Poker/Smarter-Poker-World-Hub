@@ -4,7 +4,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { readSignupReferralBinding, clearSignupReferralBinding } from '../../../src/lib/signupReferralBinding';
 import { signupReferralMetadata, referralDestination } from '../../../src/lib/signupReferralAccount.mjs';
 import { bindArenaInvite } from '../../../src/lib/growth/growthServer.mjs';
-import { isSafeRelativePath, claimInvite } from '../../../src/lib/clubInvite';
+import * as clubInviteLib from '../../../src/lib/clubInvite';
+const { isSafeRelativePath, claimInvite, autoJoinInvitedClub } = clubInviteLib;
 import { isNewSocialSignup, socialProfileValues } from '../../../src/lib/signupProfileDetails.mjs';
 
 import { signupAliasAvailable } from '../../../src/lib/signupAlias.mjs';
@@ -30,6 +31,22 @@ async function applySocialReferral(db, accountId, token, referral) {
             return 'This Club Invite Could Not Be Applied To Your Account.';
         }
         if (!claimed?.success) throw new Error('Club Invite Could Not Be Claimed');
+        if (typeof autoJoinInvitedClub === 'function') {
+            const clubNum = claimed?.club?.club_id ?? referral.clubNumber;
+            const clubId = claimed?.club?.id || null;
+            if (clubNum != null || clubId) {
+                try {
+                    await autoJoinInvitedClub(token, {
+                        clubId,
+                        clubNumber: clubNum,
+                        referralCode: referral.playerNumber || null,
+                        userId: accountId,
+                    });
+                } catch {
+                    /* non-blocking: club join page retries idempotently */
+                }
+            }
+        }
     }
     const { data, error } = await db.rpc('fn_settle_signup_referral', { p_referee: accountId });
     if (error) throw new Error('Referral Could Not Be Recorded');
@@ -60,7 +77,25 @@ export default async function handler(req, res) {
             return res.status(403).json({ error: 'This Signup Step Is For A New Social Account' });
         }
         if (membership.signup_profile_details_completed === true) {
-            return res.status(200).json({ success: true, completed: true, referralNotice: membership.signup_referral_notice || null });
+            const completedReferral = membership.signup_referral || readSignupReferralBinding(req) || null;
+            const rawCompletedNext = membership.signup_profile_next || req.body.next;
+            const safeCompletedNext = isSafeRelativePath(rawCompletedNext) && !/^\/auth(?:\/|\?|$)/.test(rawCompletedNext) ? rawCompletedNext : '/hub';
+            const completedNext = referralDestination(safeCompletedNext, completedReferral);
+            let completedAlias = account.user_metadata?.username || account.user_metadata?.poker_alias || null;
+            if (!completedAlias && completedReferral?.kind === 'club') {
+                try {
+                    const { data: prof } = await db.from('profiles').select('username').eq('id', caller.id).maybeSingle();
+                    if (prof?.username) completedAlias = prof.username;
+                } catch { /* non-blocking */ }
+            }
+            return res.status(200).json({
+                success: true,
+                completed: true,
+                referralNotice: membership.signup_referral_notice || null,
+                ...(completedReferral ? { referral: completedReferral } : {}),
+                ...(completedAlias ? { username: completedAlias } : {}),
+                next: completedNext,
+            });
         }
         if (membership.signup_profile_details_pending !== true && !isNewSocialSignup(account)) {
             return res.status(403).json({ error: 'Use Edit Profile To Change An Existing Account' });
@@ -81,6 +116,24 @@ export default async function handler(req, res) {
                     app_metadata: { signup_profile_details_pending: true, signup_profile_next: next, ...(referral ? { signup_referral: referral } : {}) },
                 });
                 if (error) throw new Error('Signup Could Not Be Resumed');
+            }
+            // Attach club-invited social signups to the club immediately upon OAuth
+            // account creation so even if a lead pauses on Step 2 they are already
+            // an active club member under their inviter (and emit club_invite_joined).
+            if (referral?.kind === 'club' && referral?.code && typeof autoJoinInvitedClub === 'function') {
+                const token = (req.headers.authorization || '').replace(/^Bearer /i, '').trim();
+                const clubNum = referral.clubNumber ?? null;
+                if (token && clubNum != null) {
+                    try {
+                        await autoJoinInvitedClub(token, {
+                            clubNumber: clubNum,
+                            referralCode: referral.playerNumber || null,
+                            userId: caller.id,
+                        });
+                    } catch {
+                        /* non-blocking: Step 2 submit and club join page retry idempotently */
+                    }
+                }
             }
             if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
             return res.status(200).json({ success: true, referral, next });
@@ -121,6 +174,31 @@ export default async function handler(req, res) {
         });
         if (metadataError) throw new Error('Signup Details Save Failed');
         if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
+        // Notify club host + enqueue pending ticket for club-invited signups (non-blocking, idempotent).
+        if (referral?.kind === 'club' && referral?.code) {
+            try {
+                const { recordAndNotifyHostClubInviteSignup } = await import('../../../src/lib/acquisition/hostInviteTicketAlert.mjs');
+                const { readMetaCookiesFromRequest } = await import('../../../src/lib/meta/capiServer.mjs');
+                const { attr } = readMetaCookiesFromRequest(req);
+                const fullName = account.user_metadata?.full_name || account.user_metadata?.name || '';
+                const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+                await recordAndNotifyHostClubInviteSignup(db, {
+                    userId: caller.id,
+                    email: account.email || '',
+                    firstName: account.user_metadata?.first_name || parts[0] || '',
+                    lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
+                    username: profile?.username || req.body?.pokerAlias || '',
+                    inviteCode: referral.code,
+                    clubName: referral.clubName || 'Kings Club',
+                    clubNumber: referral.clubNumber || '25450',
+                    authMethod: membership.provider || 'oauth',
+                    utm: attr || null,
+                    phoneVerified: false,
+                });
+            } catch {
+                /* host alert never blocks signup completion */
+            }
+        }
         return res.status(200).json({ success: true, next, referralNotice });
     } catch {
         return res.status(503).json({ error: 'Your Profile Could Not Be Saved. Please Try Again.' });

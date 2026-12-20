@@ -54,10 +54,10 @@ test('the owner page is never held by the player suppression list', async () => 
 });
 
 test('a verification code logs the provider verification id', () => {
-    // 2026-12-11: Prelude carries every code; its verification id is stored
-    // in the send log's provider id column (named twilio_sid historically).
+    // 2026-12-19: Twilio Verify carries every phone-verification code; its
+    // verification id is stored in the send log's twilio_sid column.
     const src = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
-    assert.match(src, /logSendAttempt\(supabase, 'sent', null, preludeVerification\?\.id\)/);
+    assert.match(src, /logSendAttempt\(supabase, 'sent', null, verification\?\.id\)/);
     assert.match(src, /twilio_sid:/);
 });
 
@@ -82,7 +82,7 @@ test('the verify screen watches the code it sent and offers a resend on a refusa
     assert.match(src, /\/api\/sms\/otp-status\?sid=/);
     assert.match(src, /setError\(codeNotDeliveredMessage\(answer\.reason\)\);\s*setCooldown\(0\);/);
     const send = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
-    // Prelude has no per-message carrier receipt here, so no id is watched.
+    // Twilio Verify has no per-message carrier receipt here, so no id is watched.
     assert.match(send, /messageId: null/);
 });
 
@@ -195,7 +195,7 @@ test('lifecycleEngine wires filterSuppressedPhones against hashed carrier suppre
 test('MFA SMS codes check carrier suppression and the send guard before sending', () => {
     const src = readFileSync(new URL('../src/lib/mfaSmsCode.js', import.meta.url), 'utf8');
     assert.match(src, /smsNumberSuppressed/);
-    // 2026-12-11: codes go through Prelude only, after guardSmsSend.
-    assert.ok(src.indexOf('await guardSmsSend(') < src.indexOf('await sendPreludeVerification('));
+    // 2026-12-19: second-factor codes are texted by Twilio, after guardSmsSend.
+    assert.ok(src.indexOf('await guardSmsSend(') < src.indexOf('await sendTwilioCodeText('));
     assert.doesNotMatch(src, /from 'twilio'|messages\.create\(/);
 });

@@ -22,7 +22,7 @@ import {
     rejectUnavailableTriviaPvp,
 } from './pvpReleaseControl.mjs';
 import {
-    deadlineAlignDelayMs,
+    pvpSearchAlignDelayMs,
     parsePvpHistoryQuery,
     parseJoinBody,
     parseTicketId,
@@ -135,12 +135,12 @@ export function createPvpRoute(action, { serviceClient, env = process.env, sleep
             // The server log keeps the operator's match kind; the client DTO never carries it.
             let operatorMatchKind = typeof data.match?.kind === 'string' ? data.match.kind : undefined;
             let dto = action === 'quote'
-                ? toPvpQuoteDto(data, { horsesAllowed })
+                ? toPvpQuoteDto(data)
                 : action === 'history'
                     ? toPvpHistoryDto(data)
                     : toPvpDto(data);
             if (rpc === 'trivia_pvp_status_v2') {
-                const delay = deadlineAlignDelayMs(dto);
+                const delay = pvpSearchAlignDelayMs(data, { horsesAllowed });
                 if (delay > 0) {
                     await sleep(delay);
                     const again = await sb.rpc(rpc, args);

@@ -3,6 +3,7 @@
  * Allows players to create and host their own poker home games
  * UI: Dark industrial sci-fi gaming theme, no emojis, Inter font
  */
+import { verifyPhoneHref } from '../../../../src/lib/home-games/hostVerification.mjs';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import SEOHead from '../../../../src/components/seo/SEOHead';
@@ -57,9 +58,10 @@ const LeafletLocationPicker = dynamic(
   () => import('../../../../src/components/maps/LeafletLocationPicker'),
   { ssr: false }
 );
-import { draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
+import { FIRST_SESSION, nextSetupSession, draftKey, readSetup, writeSetup, serverDraftFields, chooseDraft, WIZARD_STEPS, RESULT_STEP } from '../../../../src/lib/home-games/createDraft.mjs';
 import { HOST_TERMS, HOST_TERMS_TITLE, HOST_TERMS_AGREEMENT, acceptHomeGameTerms } from '../../../../src/lib/home-games/terms.mjs';
 import { trustErrorCode, trustErrorMessage } from '../../../../src/lib/home-games/trustMessages.mjs';
+import { pausedMessage } from '../../../../src/lib/home-games/featureSwitches.mjs';
 import { listingFieldsProblem } from '../../../../src/lib/home-games/listingText.mjs';
 import { getAccessToken, getAuthUserId } from '../../../../src/lib/authUtils';
 import CommanderPageShell, { commanderPageLayout } from '../../../../src/components/commander/CommanderPageShell';
@@ -86,10 +88,13 @@ const DAYS_OF_WEEK = [
 
 export default function CreateHomeGamePage() {
   // Key every stateful control and pending operation to the current account.
-  const [owner,setOwner]=useState(null);
+  // The form starts over only when a signed-in account leaves. Learning who
+  // the host is (nobody yet, then an account) keeps what they already typed.
+  const [{owner,form},setSession]=useState(FIRST_SESSION);
   useEffect(()=>{
     let active=true;
     let subscription;
+    const setOwner=next=>setSession(current=>nextSetupSession(current,next));
     const sync=()=>setOwner(getAuthUserId());
     sync();
     window.addEventListener('storage',sync);
@@ -105,7 +110,7 @@ export default function CreateHomeGamePage() {
       window.removeEventListener('pageshow',sync);
     };
   },[]);
-  return <SetupWizard key={owner || 'anonymous'} owner={owner}/>;
+  return <SetupWizard key={form} owner={owner}/>;
 }
 
 function SetupWizard({owner}) {
@@ -187,7 +192,7 @@ function SetupWizard({owner}) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [owner]);
 
   // Dan-fix/error-visibility (2026-05-11): when a submit fails on step 3
   // and the error message renders in the top of <main>, the user is
@@ -306,6 +311,14 @@ function SetupWizard({owner}) {
     return ()=>clearTimeout(timer);
   },[formData,step,ready,saved,submitting,createdGroup,owner]);
 
+  // A name typed before the page finished loading is in the box but not in the
+  // form yet. Take it, so Continue works without typing it again.
+  const nameRef=useRef(null);
+  useEffect(()=>{
+    const typed=nameRef.current?.value;
+    if (typed) setFormData(old=>old.name?old:{...old,name:typed});
+  },[]);
+
   function clearServerDraft() {
     import('../../../../src/lib/supabase').then(({supabase})=>supabase.rpc('hg_setup_draft_clear')).catch(()=>{});
   }
@@ -343,7 +356,9 @@ function SetupWizard({owner}) {
   function discardSetup() {
     if (submitting || !window.confirm('Discard This Local Setup Draft? This Does Not Delete Any Created Group.')) return;
     if (!storeSetup('clear')) return;
-    setFormData(blank.current);
+    // While an older draft is being offered, discarding it keeps whatever the
+    // host typed before the offer appeared.
+    if (!saved) setFormData(blank.current);
     submissionTokenRef.current=makeToken();
     clearServerDraft();
     setStep(1);setSaved(null);setStorageError('');setLogoError(null);setError(null);setTermsAgreed(false);
@@ -557,7 +572,7 @@ function SetupWizard({owner}) {
       }
       if (!token) {
         setError(
-          'Could not retrieve authentication token. Open DevTools console for details, then try again.'
+          'Could Not Retrieve Authentication Token. Open DevTools Console For Details, Then Try Again.'
         );
         console.error('[home-games-create] BOTH token paths returned null. Auth state:', {
           hasAuthenticatedUser: !!authUser,
@@ -726,7 +741,9 @@ function SetupWizard({owner}) {
         const trustCode = trustErrorCode(errBody) || trustErrorCode(serverMsg);
         if (trustCode === 'HOST_TERMS_REQUIRED') { setTermsAgreed(false); setStep(6); }
         else if (trustCode === 'LISTING_TEXT_NOT_ALLOWED') setStep(2);
-        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request failed (${res.status})`);
+        else if (trustCode === 'HOST_VERIFICATION_REQUIRED') setStep(4);
+        if (trustCode === 'FEATURE_PAUSED') throw new Error(pausedMessage('new_groups'));
+        throw new Error((trustCode && (trustErrorMessage(errBody) || trustErrorMessage(serverMsg))) || serverMsg || `Request Failed (${res.status})`);
       }
       let data;
       try {
@@ -868,11 +885,11 @@ function SetupWizard({owner}) {
                       if (!from) return null;
                       const label =
                         from === 'social_pages'
-                          ? 'via Social Pages'
+                          ? 'Via Social Pages'
                           : from === 'poker_near_me'
-                            ? 'via Poker Near Me'
+                            ? 'Via Poker Near Me'
                             : from === 'club_commander'
-                              ? 'via Club Commander'
+                              ? 'Via Club Commander'
                               : null;
                       if (!label) return null;
                       return (
@@ -910,8 +927,8 @@ function SetupWizard({owner}) {
                   <p className="text-sm text-[#A9BDD1] mt-1">
                     You Already host{' '}
                     {existingGroupCount === 1
-                      ? '1 home group'
-                      : `${existingGroupCount} home groups`}
+                      ? '1 Home Group'
+                      : `${existingGroupCount} Home Groups`}
                     . This 3-Step Form Will Create An Additional Group With Its Own Location,
                     Schedule, And Members.{' '}
                     <button
@@ -979,6 +996,7 @@ function SetupWizard({owner}) {
                   <label className="block text-sm font-medium text-white mb-2">Group Name *</label>
                   <input
                     type="text"
+                    ref={nameRef}
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
                     placeholder="Friday Night Poker Club"
@@ -1017,7 +1035,7 @@ function SetupWizard({owner}) {
               </div>
               <div className="cmd-panel p-6 space-y-4">
                 <h2 className="font-semibold text-white flex items-center gap-2">
-                  <DollarSign className="w-5 h-5 text-[#10B981]" />
+                  <DollarSign className="w-5 h-5 text-[#86DAFF]" />
                   Game Setup
                 </h2>
 
@@ -1073,7 +1091,7 @@ function SetupWizard({owner}) {
                   <p className="text-xs text-[#9FB3C8] mt-2">
                     {formData.tables_count === 1
                       ? 'Single Table - Pick The Game Type And Stakes Below.'
-                      : `Running ${formData.tables_count} tables - set the game type and stakes for each table below.`}
+                      : `Running ${formData.tables_count} Tables - Set The Game Type And Stakes For Each Table Below.`}
                   </p>
                   {formData.tables_count > 1 && (
                     <p className="text-[10px] text-[#9FB3C8]/70 mt-1 italic">
@@ -1305,7 +1323,7 @@ function SetupWizard({owner}) {
                     )}
                   </button>
                 ) : (
-                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#10B981]/40 flex items-center gap-3">
+                  <div className="p-3 bg-[#0D192E] rounded-lg border border-[#86DAFF]/40 flex items-center gap-3">
                     <img
                       src={formData.profile_photo_url}
                       alt="Group Logo Preview"
@@ -1318,7 +1336,7 @@ function SetupWizard({owner}) {
                       }}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#10B981] flex items-center gap-1.5">
+                      <p className="text-sm font-medium text-[#86DAFF] flex items-center gap-1.5">
                         <Check className="w-4 h-4" />
                         Logo Uploaded
                       </p>
@@ -1866,6 +1884,12 @@ function SetupWizard({owner}) {
                     })}
                   </div>
                   <p className="mt-2 text-sm text-[#BDD0E2]">A Shared Link May Reveal The Group Name And Images. Never Include Your Address.</p>
+                  {formData.visibility==='public' && <div role="note" className="mt-3 rounded-lg border border-[#9ACCF4] bg-[#0D2440] p-3 text-sm">
+                    <strong>Public Listings Need A Verified Phone</strong>
+                    <p className="mt-1 text-[#BDD0E2]">Players See A Verified Host Badge On Your Game. Your Number Is Never Shown.</p>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 inline-flex" href={verifyPhoneHref('/hub/commander/home-games/create')}>Verify My Phone</a>
+                    <a className="cmd-btn cmd-btn-secondary mt-2 ml-2 inline-flex" href="/hub/home-games/host-guide" target="_blank" rel="noreferrer">Read The Host Guide</a>
+                  </div>}
                 </fieldset>
               </div>
               <div className="flex gap-3">
@@ -1950,8 +1974,8 @@ function SetupWizard({owner}) {
           {step === RESULT_STEP && !createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Creation Not Confirmed</h2>
                 <p className="text-[#9FB3C8] mt-1">
@@ -1973,8 +1997,8 @@ function SetupWizard({owner}) {
           {step === RESULT_STEP && createdGroup && (
             <div className="space-y-6">
               <div className="cmd-panel p-6 text-center">
-                <div className="w-16 h-16 rounded-full bg-[#10B981]/20 flex items-center justify-center mx-auto mb-4">
-                  <Check className="w-8 h-8 text-[#10B981]" />
+                <div className="w-16 h-16 rounded-full bg-[#86DAFF]/20 flex items-center justify-center mx-auto mb-4">
+                  <Check className="w-8 h-8 text-[#86DAFF]" />
                 </div>
                 <h2 className="text-xl font-bold text-white">Group Created</h2>
                 <div className="flex flex-wrap gap-2 my-3">
@@ -2054,7 +2078,7 @@ function SetupWizard({owner}) {
                             width: `${pct}%`,
                             background:
                               pct === 100
-                                ? 'linear-gradient(90deg, #10B981, #22D3EE)'
+                                ? 'linear-gradient(90deg, #86DAFF, #22D3EE)'
                                 : 'linear-gradient(90deg, #5AA9FF, #C4B5FD)',
                           }}
                         />
@@ -2066,7 +2090,7 @@ function SetupWizard({owner}) {
                             key={idx}
                             className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
                               item.done
-                                ? 'bg-[#10B981]/10'
+                                ? 'bg-[#86DAFF]/10'
                                 : 'bg-[#0D192E] hover:bg-[#132240] cursor-pointer'
                             }`}
                             onClick={() => {
@@ -2079,12 +2103,12 @@ function SetupWizard({owner}) {
                             }}
                           >
                             {item.done ? (
-                              <Check className="w-4 h-4 text-[#10B981]" />
+                              <Check className="w-4 h-4 text-[#86DAFF]" />
                             ) : (
                               <item.icon className="w-4 h-4 text-[#9FB3C8]" />
                             )}
                             <span
-                              className={`text-sm ${item.done ? 'text-[#10B981] line-through' : 'text-white'}`}
+                              className={`text-sm ${item.done ? 'text-[#86DAFF] line-through' : 'text-white'}`}
                             >
                               {item.label}
                             </span>

@@ -199,18 +199,20 @@ function createMockDb(initial = {}) {
     };
 }
 
-test('default Smarter.Poker promo draft offers the free VIP month on phone verify and the $1 VIP signup, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
-    // Dan, 2026-12-14: phone verification pays 1 month of VIP only; the 500
-    // Diamonds and 25 Chips come with the $1 first month of VIP.
+test('default Smarter.Poker promo draft offers 500 free Diamonds on phone verify and the $1 VIP signup, defaults to non_accounts, and carries Oak Lawn PO Box', () => {
+    // Dan, 2026-12-17: phone verification pays 500 Diamonds and never a VIP
+    // month ("make that the promo and thing to do to get more phone number
+    // validations"); the $1 first month of VIP adds its own 500 Diamonds and
+    // 25 Chips. (2026-12-14 to 2026-12-17 the phone paid the VIP month only.)
     for (const field of ['subject', 'headline', 'body', 'smsBody']) {
         const text = DEFAULT_PROMO_DRAFT[field];
-        const vipIdx = text.search(/Free VIP Month|1 month of VIP free|Free VIP month/i);
+        const phoneIdx = text.search(/500 Free Diamonds|500 free Diamonds/);
         const dollarIdx = text.indexOf('$1');
-        assert.ok(vipIdx >= 0, `${field} must offer the free VIP month`);
-        assert.ok(dollarIdx > vipIdx, `${field} must name the $1 VIP signup after the free VIP month`);
-        assert.match(text, /500 Diamonds/, `${field} must name the 500 Diamonds of the $1 signup`);
+        assert.ok(phoneIdx >= 0, `${field} must offer the 500 phone Diamonds`);
+        assert.ok(dollarIdx > phoneIdx, `${field} must name the $1 VIP signup after the phone Diamonds`);
+        assert.match(text.slice(dollarIdx), /500 Diamonds/, `${field} must name the 500 Diamonds of the $1 signup`);
         assert.match(text, /25 Chips/, `${field} must name the 25 Chips of the $1 signup`);
-        assert.doesNotMatch(text, /25 Free Chips|500 Free Diamonds/, `${field} must not promise free chips or diamonds`);
+        assert.doesNotMatch(text, /25 Free Chips|Free VIP Month|month of VIP free|Free VIP month/i, `${field} must not promise free chips or a free VIP month`);
         assert.doesNotMatch(text, /\$25 Chips/, `${field} never writes chips with a currency symbol`);
     }
     assert.ok(DEFAULT_PROMO_DRAFT.smsBody.length <= 160, 'promo SMS fits one segment');
@@ -621,15 +623,16 @@ test('testOnly dispatch accepts admin @smarter.poker inboxes and renders inline 
     }
 });
 
-test('3-week inactive Welcome-Back preset orders 25 Free Chips, 500 Diamonds, and 1-Month VIP and resolves inactive_21d accurately', async () => {
+// Until 2026-12-17 the offer also promised 1-Month Free VIP. Dan: "$1 VIP ONLY COVERS
+// EVERYTHING" - VIP is only ever bought, so the offer is 25 Free Chips + 500 Diamonds.
+test('3-week inactive Welcome-Back preset orders 25 Free Chips then 500 Diamonds, promises no VIP, and resolves inactive_21d accurately', async () => {
     for (const field of ['subject', 'headline', 'body', 'smsBody']) {
         const text = DEFAULT_WELCOME_BACK_DRAFT[field];
         const chipsIdx = text.indexOf('25 Free Chips');
         const diamondsIdx = text.indexOf('500');
-        const vipIdx = text.search(/1-Month Free VIP|1 Month of Free VIP/i);
         assert.ok(chipsIdx >= 0, `${field} must mention 25 Free Chips`);
         assert.ok(diamondsIdx > chipsIdx, `${field} must place 25 Free Chips before 500 Diamonds`);
-        assert.ok(vipIdx > diamondsIdx, `${field} must place 500 Diamonds before 1-Month VIP`);
+        assert.doesNotMatch(text, /vip/i, `${field} must not promise VIP (VIP is only ever bought)`);
     }
     assert.equal(DEFAULT_WELCOME_BACK_DRAFT.scope, 'inactive_21d');
     assert.equal(DEFAULT_WELCOME_BACK_DRAFT.ctaLabel, 'Accept Your Offer');
@@ -700,7 +703,7 @@ test('3-week inactive Welcome-Back preset orders 25 Free Chips, 500 Diamonds, an
     assert.equal(audience.breakdown.excludedRecentActiveUsers, 2);
 });
 
-test('acceptWelcomeBackOffer enforces HMAC + 3-week inactivity, grants 25 Chips + 500 Diamonds + 30d VIP once, and rolls back on RPC failure', async () => {
+test('acceptWelcomeBackOffer enforces HMAC + 3-week inactivity, grants 25 Chips + 500 Diamonds (never VIP) once, and rolls back on RPC failure', async () => {
     const secret = 'test-welcome-back-hmac-secret-20261123';
     const nowMs = Date.parse('2026-11-24T04:00:00Z');
     const uDormant = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
@@ -802,7 +805,7 @@ test('acceptWelcomeBackOffer enforces HMAC + 3-week inactivity, grants 25 Chips 
     );
     assert.equal(db.tables.promo_code_redemptions.length, 0, 'failed claim must roll back redemption lock');
 
-    // 4. Retry succeeds cleanly and grants 25 Free Chips + 500 Diamonds + 30-Day VIP
+    // 4. Retry succeeds cleanly and grants 25 Free Chips + 500 Diamonds, and no VIP
     shouldFailDiamonds = false;
     const accepted = await acceptWelcomeBackOffer(db, {
         user: { id: uDormant, created_at: '2026-06-01T00:00:00Z' },
@@ -822,12 +825,14 @@ test('acceptWelcomeBackOffer enforces HMAC + 3-week inactivity, grants 25 Chips 
     assert.equal(accepted.alreadyClaimed, false);
     assert.equal(accepted.chipsAwarded, 25);
     assert.equal(accepted.diamondsAwarded, 500);
-    assert.equal(accepted.vipDaysAwarded, 30);
+    assert.equal(accepted.vipDaysAwarded, 0);
+    assert.equal(accepted.vipExpiresAt, null);
     assert.equal(joinCalls.some((c) => c.name === 'fn_join_club_atomic' && c.args.p_identifier === '25450'), true);
 
     const updatedProfile = db.tables.profiles.find((p) => p.id === uDormant);
-    assert.equal(updatedProfile.is_vip, true);
-    assert.equal(updatedProfile.vip_expires_at, new Date(nowMs + 30 * 86_400_000).toISOString());
+    // VIP is only ever bought (Dan, 2026-12-17): the profile is left exactly as it was.
+    assert.equal(updatedProfile.is_vip, false);
+    assert.equal(updatedProfile.vip_expires_at, null);
 
     // 5. Second click returns alreadyClaimed=true without invoking chip/diamond RPCs again
     const callCountAfterFirst = rpcCalls.length;

@@ -24,6 +24,8 @@ import SmarterConversionCta from '../../src/components/seo/SmarterConversionCta'
 import SmarterAccountUnlockGate from '../../src/components/seo/SmarterAccountUnlockGate';
 import SmarterCalculatorSaveBar from '../../src/components/seo/SmarterCalculatorSaveBar';
 import CalculatorShareAndPresets from '../../src/components/tools/CalculatorShareAndPresets';
+import ToolPageShell from '../../src/components/tools/ToolPageShell';
+import r3 from '../../src/components/tools/ToolPagesR3.module.css';
 import { hubProductSchema } from '../../src/lib/seo/hubPageSchema';
 import { useSolvedSpotUrlSync } from '../../src/lib/seo/solvedSpotEngine';
 import { renderSatelliteCalculatorMarkdown } from '../../src/lib/seo/markdownIngestion.mjs';
@@ -36,6 +38,7 @@ import {
   satelliteReferenceLadder,
   solveSatelliteSpot,
 } from '../../src/lib/poker/satelliteIcm.mjs';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 const SATELLITE_FAQS = [
   {
@@ -227,10 +230,16 @@ export default function SatelliteCalculatorPage({
     });
   }, [pageDesc]);
 
-  const isEmbed = router.query?.embed === 'true';
+  const isEmbed = isEmbedQuery(router.query?.embed);
+
+  const directAnswer = (
+    <p className="sd-tool-lead">
+      <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Add Very Little Seat Probability, So Bubble Factors Climb Far Above Normal Tournament Levels And Even <strong>KK Or AA Can Be A Fold</strong> Facing A Covering All-In. Every Number Below Is Exact Malmuth-Harville ICM For The Stacks You Enter.
+    </p>
+  );
 
   return (
-    <div style={{ minHeight: isEmbed ? 'auto' : '100vh', background: '#020608', color: '#e2e8f0', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <>
       <SEOHead
         title="Tournament Satellite Seat-Bubble Calculator"
         description="Calculate Target Satellite Seat Stack, Exact ICM Seat Probability, Satellite Bubble Factor, And The Required All-In Calling Equity That Shows When To Fold KK Or AA."
@@ -238,230 +247,150 @@ export default function SatelliteCalculatorPage({
         jsonLd={schema}
       />
 
-      <main style={{ maxWidth: 1060, margin: '0 auto', padding: isEmbed ? '16px 14px 24px' : '40px 20px 80px' }}>
-        {!isEmbed && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-            <nav aria-label="Breadcrumb" style={{ fontSize: 13, color: '#94a3b8' }}>
-              <Link href="/" style={{ color: '#25c8ff', textDecoration: 'none' }}>Smarter.Poker</Link>
-              {' / '}
-              <Link href="/tools" style={{ color: '#25c8ff', textDecoration: 'none' }}>Poker Tools</Link>
-              {' / '}
-              <span>Satellite Seat-Bubble Calculator</span>
-            </nav>
-            <Link
-              href="/search"
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: '#38bdf8',
-                background: '#101a20',
-                border: '1px solid #334155',
-                borderRadius: '2px',
-                padding: '5px 10px',
-                textDecoration: 'none',
-              }}
-            >
-              Press Cmd+K To Search All 400+ Tools &amp; Guides
-            </Link>
-          </div>
-        )}
-
-        <h1 style={{ fontSize: isEmbed ? 22 : 32, fontWeight: 800, color: '#f8fafc', margin: '0 0 14px 0', lineHeight: 1.2 }}>
-          Tournament Satellite Seat-Bubble &amp; Milestone Survival Calculator
-        </h1>
-
-        {!isEmbed && (
+      <ToolPageShell
+        slug="satellite-calculator"
+        crumb="Satellite Seat-Bubble Calculator"
+        heading="Tournament Satellite Seat-Bubble & Milestone Survival Calculator"
+        helpAnswer={directAnswer}
+        faqs={SATELLITE_FAQS}
+        embed={isEmbed}
+        intro={isEmbed ? null : (
           <>
-            <p style={{ fontSize: 16, lineHeight: 1.65, color: '#cbd5e1', margin: '0 0 22px 0' }}>
-              <strong>Direct Answer:</strong> In An Equal-Payout Satellite Where 1st Through Nth Place Win Identical Seats, Chips Above The <strong>Target Seat Stack (Total Chips / Seats Awarded)</strong> Add Very Little Seat Probability, So Bubble Factors Climb Far Above Normal Tournament Levels And Even <strong>KK Or AA Can Be A Fold</strong> Facing A Covering All-In. Every Number Below Is Exact Malmuth-Harville ICM For The Stacks You Enter.
-            </p>
-            <CalculatorShareAndPresets
-              toolTitle="Tournament Satellite Seat-Bubble Calculator"
-              toolPath={canonicalPath}
-              summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Probability = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor} (Req Equity ${metrics.reqCallingEquity}%)`}
-              presets={[
-                { id: 'wsop_main_sat', label: 'WSOP $10K Main Satellite Bubble (10 Seats / 11 Left)', total: 100, start: 15000, seats: 10, val: 10000, rem: 11, hero: 145000, bb: 6000 },
-                { id: 'wpt_milestone', label: 'WPT $3,500 Milestone Satellite (5 Seats / 7 Left)', total: 50, start: 20000, seats: 5, val: 3500, rem: 7, hero: 135000, bb: 8000 },
-                { id: 'short_stack_sat', label: 'Short-Stack Bubble Survival (8 Seats / 9 Left)', total: 80, start: 10000, seats: 8, val: 1100, rem: 9, hero: 45000, bb: 5000 },
-              ]}
-              onSelectPreset={(p) => {
-                setTotalPlayers(p.total);
-                setStartingStack(p.start);
-                setSeatsAwarded(p.seats);
-                setSeatValue(p.val);
-                setPlayersRemaining(p.rem);
-                setHeroStack(p.hero);
-                setBigBlind(p.bb);
-              }}
-            />
+            {directAnswer}
+            <div className={r3.inlineRow}>
+              <Link href="/search" className="sd-button">
+                Press Cmd+K To Search All 400+ Tools &amp; Guides
+              </Link>
+            </div>
           </>
         )}
+      >
+        {!isEmbed && (
+          <CalculatorShareAndPresets
+            toolTitle="Tournament Satellite Seat-Bubble Calculator"
+            toolPath={canonicalPath}
+            summaryText={`Satellite Bubble (${metrics.safeSeats} Seats, ${metrics.safeRem} Left): Target Stack = ${metrics.targetSeatStack.toLocaleString('en-US')} | Hero Seat Probability = ${metrics.seatLockPct}% | Bubble Factor = ${metrics.bubbleFactor} (Req Equity ${metrics.reqCallingEquity}%)`}
+            presets={[
+              { id: 'wsop_main_sat', label: 'WSOP $10K Main Satellite Bubble (10 Seats / 11 Left)', total: 100, start: 15000, seats: 10, val: 10000, rem: 11, hero: 145000, bb: 6000 },
+              { id: 'wpt_milestone', label: 'WPT $3,500 Milestone Satellite (5 Seats / 7 Left)', total: 50, start: 20000, seats: 5, val: 3500, rem: 7, hero: 135000, bb: 8000 },
+              { id: 'short_stack_sat', label: 'Short-Stack Bubble Survival (8 Seats / 9 Left)', total: 80, start: 10000, seats: 8, val: 1100, rem: 9, hero: 45000, bb: 5000 },
+            ]}
+            onSelectPreset={(p) => {
+              setTotalPlayers(p.total);
+              setStartingStack(p.start);
+              setSeatsAwarded(p.seats);
+              setSeatValue(p.val);
+              setPlayersRemaining(p.rem);
+              setHeroStack(p.hero);
+              setBigBlind(p.bb);
+            }}
+          />
+        )}
 
-        <section
-          aria-label="Interactive Satellite Seat-Bubble Calculator"
-          style={{
-            background: '#101a20',
-            border: '1px solid #1e293b',
-            borderRadius: '2px',
-            padding: 24,
-            marginBottom: 36,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: '#25c8ff', margin: 0 }}>
+        <section className="sd-panel sd-tool-panel" aria-label="Interactive Satellite Seat-Bubble Calculator">
+          <div className="sd-tool-panel-head">
+            <h2 className="sd-section-title">
               Interactive Satellite Seat Probability &amp; Bubble Factor Solver
             </h2>
             <button
               type="button"
+              className="sd-button sd-primary"
               onClick={handleCopyScenarioLink}
-              style={{
-                padding: '8px 14px',
-                background: copiedLink ? '#059669' : '#25c8ff',
-                color: '#020608',
-                border: 0,
-                borderRadius: '2px',
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
             >
               {copiedLink ? 'Copied Scenario Link!' : 'Copy Shareable Scenario Link'}
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 22 }}>
+          <div className="sd-tool-fields">
             {[
-              { label: 'Total Players Registered', val: totalPlayers, set: setTotalPlayers, step: 10, color: '#f8fafc' },
-              { label: 'Starting Chip Stack', val: startingStack, set: setStartingStack, step: 1000, color: '#f8fafc' },
-              { label: 'Identical Seats Awarded', val: seatsAwarded, set: setSeatsAwarded, step: 1, color: '#25c8ff' },
-              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500, color: '#38bdf8' },
-              { label: 'Players Remaining Now', val: playersRemaining, set: setPlayersRemaining, step: 1, color: '#f87171' },
-              { label: 'Hero Current Chip Stack', val: heroStack, set: setHeroStack, step: 5000, color: '#34d399' },
-              { label: 'Current Big Blind Size', val: bigBlind, set: setBigBlind, step: 500, color: '#f8fafc' },
+              { label: 'Total Players Registered', val: totalPlayers, set: setTotalPlayers, step: 10 },
+              { label: 'Starting Chip Stack', val: startingStack, set: setStartingStack, step: 1000 },
+              { label: 'Identical Seats Awarded', val: seatsAwarded, set: setSeatsAwarded, step: 1 },
+              { label: 'Seat Package Value ($)', val: seatValue, set: setSeatValue, step: 500 },
+              { label: 'Players Remaining Now', val: playersRemaining, set: setPlayersRemaining, step: 1 },
+              { label: 'Hero Current Chip Stack', val: heroStack, set: setHeroStack, step: 5000 },
+              { label: 'Current Big Blind Size', val: bigBlind, set: setBigBlind, step: 500 },
             ].map((input) => (
-              <div key={input.label}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1', marginBottom: 6 }}>
-                  {input.label}
-                  <input
-                    type="number"
-                    min="1"
-                    step={input.step}
-                    value={input.val}
-                    onChange={(e) => input.set(e.target.value)}
-                    style={{
-                      width: '100%',
-                      marginTop: 6,
-                      padding: '10px 12px',
-                      borderRadius: '2px',
-                      border: '1px solid #334155',
-                      background: '#020608',
-                      color: input.color,
-                      fontSize: 15,
-                      fontWeight: 700,
-                    }}
-                  />
-                </label>
-              </div>
+              <label key={input.label} className="sd-field">
+                <span className="sd-field-label">{input.label}</span>
+                <input
+                  className="sd-input"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step={input.step}
+                  value={input.val}
+                  onChange={(e) => input.set(e.target.value)}
+                />
+              </label>
             ))}
           </div>
 
-          <div style={{ marginBottom: 22 }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#cbd5e1' }}>
-              Every Other Remaining Stack (Optional, Up To {SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1})
-              <input
-                type="text"
-                inputMode="text"
-                value={stackListText}
-                onChange={(e) => setStackListText(e.target.value)}
-                placeholder="Example: 220k, 150k, 110k, 80k, 50k"
-                style={{
-                  width: '100%',
-                  marginTop: 6,
-                  padding: '10px 12px',
-                  borderRadius: '2px',
-                  border: '1px solid #334155',
-                  background: '#020608',
-                  color: '#f8fafc',
-                  fontSize: 15,
-                  fontWeight: 700,
-                }}
-              />
-            </label>
-            <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 6, lineHeight: 1.5 }}>
-              {metrics.everyStack
-                ? `Exact For This Table: You Plus ${metrics.otherStacks.length} Listed ${metrics.otherStacks.length === 1 ? 'Opponent' : 'Opponents'} (${metrics.totalChips.toLocaleString('en-US')} Chips In Play). Players Remaining And Total Chips Now Come From This List.`
-                : `Only Your Stack Is Entered, So Each Of The Other ${metrics.safeRem - 1} Players Is Assumed To Hold An Equal ${metrics.villainStack.toLocaleString('en-US')} Chips. List Their Stacks For An Exact Table.`}
-            </div>
-          </div>
+          <label className="sd-field">
+            <span className="sd-field-label">Every Other Remaining Stack (Optional, Up To {SATELLITE_ICM_MAX_EXPLICIT_STACKS - 1})</span>
+            <input
+              className="sd-input"
+              type="text"
+              inputMode="text"
+              value={stackListText}
+              onChange={(e) => setStackListText(e.target.value)}
+              placeholder="Example: 220k, 150k, 110k, 80k, 50k"
+            />
+          </label>
+          <p className="sd-tool-notice">
+            {metrics.everyStack
+              ? `Exact For This Table: You Plus ${metrics.otherStacks.length} Listed ${metrics.otherStacks.length === 1 ? 'Opponent' : 'Opponents'} (${metrics.totalChips.toLocaleString('en-US')} Chips In Play). Players Remaining And Total Chips Now Come From This List.`
+              : `Only Your Stack Is Entered, So Each Of The Other ${metrics.safeRem - 1} Players Is Assumed To Hold An Equal ${metrics.villainStack.toLocaleString('en-US')} Chips. List Their Stacks For An Exact Table.`}
+          </p>
 
           {/* KPI Output Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14, marginBottom: 18 }}>
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #25c8ff' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Target Average Seat Stack
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#25c8ff', marginTop: 4 }}>
-                {metrics.targetSeatStack.toLocaleString('en-US')} Chips
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                Total Chips In Play: {metrics.totalChips.toLocaleString('en-US')}
-              </div>
+          <div className="sd-tool-metrics">
+            <div className="sd-metric">
+              <span className="sd-metric-label">Target Average Seat Stack</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.targetSeatStack.toLocaleString('en-US')}<span className="sd-metric-unit">Chips</span></span>
+              <span className="sd-metric-note">Total Chips In Play: {metrics.totalChips.toLocaleString('en-US')}</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #34d399' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Hero Seat Probability (Exact ICM)
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
-                {metrics.seatLockPct}% To Win A Seat
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Hero Seat Probability (Exact ICM)</span>
+              <span className="sd-metric-value sd-emphasis">{metrics.seatLockPct}<span className="sd-metric-unit">% To Win A Seat</span></span>
+              <span className="sd-metric-note">
                 {metrics.targetPct}% Of Target ({metrics.heroStackBb} BB | ${metrics.lockedDollarEv.toLocaleString('en-US')} EV)
-              </div>
+              </span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #38bdf8' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Satellite Bubble Factor
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                {metrics.bubbleFactor}
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
-                {metrics.safeRem} Left For {metrics.safeSeats} Seats
-              </div>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Satellite Bubble Factor</span>
+              <span className="sd-metric-value">{metrics.bubbleFactor}</span>
+              <span className="sd-metric-note">{metrics.safeRem} Left For {metrics.safeSeats} Seats</span>
             </div>
 
-            <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #f87171' }}>
-              <div style={{ fontSize: 12, color: '#94a3b8', textTransform: 'uppercase' }}>
-                Required All-In Calling Equity
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
-                {metrics.reqCallingEquity}% Eq
-              </div>
-              <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 4 }}>
+            <div className="sd-metric">
+              <span className="sd-metric-label">Required All-In Calling Equity</span>
+              <span className="sd-metric-value">{metrics.reqCallingEquity}<span className="sd-metric-unit">% Eq</span></span>
+              <span className="sd-metric-note">
                 {metrics.seatsAlreadyDecided
                   ? 'Every Remaining Player Already Has A Seat'
                   : `Calling A ${metrics.villainStack.toLocaleString('en-US')}-Chip All-In ${metrics.villainCoversHero ? 'That Covers You' : 'From A Shorter Stack'}`}
-              </div>
+              </span>
             </div>
           </div>
 
-          <div style={{ background: '#020608', padding: 16, borderRadius: '2px', border: '1px solid #1e293b' }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>
+          <div className={r3.card}>
+            <h3 className={r3.cardTitle}>
               Satellite Bubble Ruling For Premium Hands (QQ / KK / AA)
-            </div>
-            <div style={{ fontSize: 14, color: '#cbd5e1', lineHeight: 1.55 }}>
+            </h3>
+            <p className="sd-tool-readout">
               {metrics.foldAaOrKk}
-            </div>
-            <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.5, marginTop: 8 }}>
+            </p>
+            <p className="sd-tool-note">
               Model: Malmuth-Harville ICM, Enumerated Exactly. One All-In Called For The Shorter Of The Two Stacks, No Blinds Or Antes In The Pot. Blinds, Position And Skill Are Not Modelled.
-            </div>
+            </p>
           </div>
         </section>
 
         {!isEmbed && (
-          <div style={{ marginBottom: 32 }}>
+          <>
             <SmarterCalculatorSaveBar
               toolSlug="satellite-calculator"
               toolName="Satellite Bubble & Seat Probability Calculator"
@@ -477,36 +406,36 @@ export default function SatelliteCalculatorPage({
               context="tools-satellite-calculator"
               redirectPath={canonicalPath}
             />
-          </div>
+          </>
         )}
 
         {/* Reference Matrix: computed from the same exact module as the solver above */}
-        <section style={{ marginBottom: 36 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-panel">
+          <h2 className="sd-section-title">
             Seat Probability And Calling Equity By Stack Size For This Satellite
           </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-              <caption style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0', color: '#94a3b8' }}>
+          <div className="sd-tool-table-frame">
+            <table className="sd-tool-table sd-stack">
+              <caption>
                 Exact ICM With {metrics.safeRem} Players Left For {metrics.safeSeats} Seats And {metrics.totalChips.toLocaleString('en-US')} Chips In Play, Every Opponent Holding An Equal Share Of The Other Chips
               </caption>
               <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#25c8ff', textAlign: 'left' }}>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hero Stack Vs Target</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Hero Chips</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Seat Probability</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Bubble Factor</th>
-                  <th scope="col" style={{ padding: '10px 14px' }}>Required Calling Equity</th>
+                <tr>
+                  <th scope="col">Hero Stack Vs Target</th>
+                  <th scope="col">Hero Chips</th>
+                  <th scope="col">Seat Probability</th>
+                  <th scope="col">Bubble Factor</th>
+                  <th scope="col">Required Calling Equity</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.ladder.map((row) => (
-                  <tr key={row.fractionPct} style={{ borderBottom: '1px solid #1e293b' }}>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#f8fafc' }}>{row.fractionPct}% Of Target Seat Stack</td>
-                    <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{Math.round(row.heroStack).toLocaleString('en-US')}</td>
-                    <td style={{ padding: '10px 14px', color: '#34d399', fontWeight: 700 }}>{row.seatProbabilityPct.toFixed(1)}%</td>
-                    <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>{formatBubbleFactor(row.bubbleFactor) === null ? 'No Profitable Call' : `${formatBubbleFactor(row.bubbleFactor)}x`}</td>
-                    <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{row.requiredEquityPct.toFixed(1)}%</td>
+                  <tr key={row.fractionPct}>
+                    <td className="sd-cell-head" data-label="Hero Stack Vs Target">{row.fractionPct}% Of Target Seat Stack</td>
+                    <td data-label="Hero Chips">{Math.round(row.heroStack).toLocaleString('en-US')}</td>
+                    <td className="sd-cell-emphasis" data-label="Seat Probability">{row.seatProbabilityPct.toFixed(1)}%</td>
+                    <td className="sd-cell-value" data-label="Bubble Factor">{formatBubbleFactor(row.bubbleFactor) === null ? 'No Profitable Call' : `${formatBubbleFactor(row.bubbleFactor)}x`}</td>
+                    <td className="sd-cell-value" data-label="Required Calling Equity">{row.requiredEquityPct.toFixed(1)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -515,24 +444,24 @@ export default function SatelliteCalculatorPage({
         </section>
 
         {/* Cross-Links */}
-        <section style={{ marginBottom: 32, padding: 20, background: '#101a20', borderRadius: '2px', border: '1px solid #1e293b' }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#f8fafc', margin: '0 0 12px 0' }}>
+        <section className="sd-panel sd-tool-related">
+          <h2 className="sd-section-title">
             Related Smarter.Poker ICM &amp; Tournament Survival Calculators
           </h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <Link href="/tools/icm-calculator" style={{ padding: '8px 14px', background: '#25c8ff', color: '#020608', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+          <div className="sd-tool-links">
+            <Link href="/tools/icm-calculator" className="sd-button sd-primary">
               Tournament ICM &amp; Final Table Solver
             </Link>
-            <Link href="/tools/m-ratio-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#38bdf8', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 700 }}>
+            <Link href="/tools/m-ratio-calculator" className="sd-button">
               Harrington M-Ratio &amp; Effective M Calculator
             </Link>
-            <Link href="/tools/push-fold-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/push-fold-calculator" className="sd-button">
               Short-Stack Push/Fold Nash Chart
             </Link>
-            <Link href="/tools/staking-calculator" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools/staking-calculator" className="sd-button">
               Staking &amp; Markup Split Calculator
             </Link>
-            <Link href="/tools" style={{ padding: '8px 14px', background: '#020608', color: '#e2e8f0', border: '1px solid #334155', borderRadius: '2px', textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>
+            <Link href="/tools" className="sd-button">
               Explore All 52 Free Poker Calculators
             </Link>
           </div>
@@ -570,8 +499,8 @@ export default function SatelliteCalculatorPage({
             />
           </>
         )}
-      </main>
-    </div>
+      </ToolPageShell>
+    </>
   );
 }
 

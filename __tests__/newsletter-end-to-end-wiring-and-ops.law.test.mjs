@@ -254,7 +254,9 @@ test('LAW P2-2: shouldOptimizeSpImageSrc prevents Next.js 16 400s on /api/* & qu
     assert.ok(safeImageUrl('/api/news/email-image?fallback=1&m=hero'), 'First-party hero fallback must pass CSP safeImageUrl');
     assert.ok(safeImageUrl('/api/news/email-image?fallback=1&m=thumb'), 'First-party thumb fallback must pass CSP safeImageUrl');
 
-    for (const rel of ['src/components/news/NewsBox.js', 'src/components/news/VideoCard.js', 'src/components/news/MSPTBox.js']) {
+    assert.match(readRepoFile('src/components/news/NewsBox.js'), /\{\.\.\.newsImageFallback\(fallbackUrl,/,
+        'NewsBox must take its loop-safe fallback from newsImageFallback (behaviour: news-images-always-load.law.test.mjs)');
+    for (const rel of ['src/components/news/VideoCard.js', 'src/components/news/MSPTBox.js']) {
         const src = readRepoFile(rel);
         assert.match(src, /dataset\.fb/, `${rel} must guard onError fallback swap with dataset.fb to prevent relative-URL loops`);
     }

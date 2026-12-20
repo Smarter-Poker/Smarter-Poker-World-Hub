@@ -39,24 +39,23 @@ export default function SmarterScheduleEmbedBox({
     }
   };
 
+  // #SMARTERDESIGN: steel-rim panel, console button, ink code well, in its own
+  // .smarterdesign scope (classes in styles/tools-smarterdesign.css). The two
+  // inline values are the square corner and the 44px touch target this box
+  // has always promised (__tests__ pin both).
   return (
     <section
       aria-label="Embed Live Schedule Widget"
       data-testid="smarter-schedule-embed-box"
-      style={{
-        background: '#0a1a2b',
-        border: '1px solid rgba(56, 189, 248, 0.32)',
-        borderRadius: 0,
-        padding: '18px 20px',
-        margin: '24px 0',
-      }}
+      className="smarterdesign sd-panel sd-embed-box"
+      style={{ borderRadius: 0 }}
     >
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+      <div className="sd-embed-box-head">
         <div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+          <div className="sd-embed-box-eyebrow">
             Free Zero-Cookie Poker Room &amp; Blog Widget
           </div>
-          <h2 style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 800, color: '#f8fafc' }}>
+          <h2 className="sd-section-title sd-embed-box-title">
             {resolvedLabel}
           </h2>
         </div>
@@ -64,36 +63,17 @@ export default function SmarterScheduleEmbedBox({
           type="button"
           onClick={handleCopy}
           data-testid="copy-schedule-embed-btn"
-          style={{
-            minHeight: 44,
-            padding: '10px 14px',
-            fontSize: 13,
-            fontWeight: 800,
-            cursor: 'pointer',
-            background: '#00d4ff',
-            color: '#06101f',
-            border: 'none',
-            borderRadius: 0,
-          }}
+          className="sd-button"
+          data-state={copied ? 'done' : undefined}
+          style={{ minHeight: 44 }}
         >
           {copied ? 'Embed Code Copied' : 'Copy Embed Code'}
         </button>
       </div>
-      <p style={{ margin: '0 0 10px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.5 }}>
+      <p className="sd-embed-box-desc">
         {resolvedDescription}
       </p>
-      <code
-        style={{
-          display: 'block',
-          padding: '10px 12px',
-          background: '#06101f',
-          border: '1px solid rgba(148, 184, 224, 0.25)',
-          color: '#7dd3fc',
-          fontSize: 12,
-          overflowX: 'auto',
-          whiteSpace: 'nowrap',
-        }}
-      >
+      <code className="sd-embed-box-code">
         {iframeCode}
       </code>
     </section>

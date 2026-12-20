@@ -196,6 +196,7 @@ export function UnreadProvider({ children }) {
     const identityRef = useRef(userId);
     identityRef.current = userId;
     const refreshSequence = useRef(0);
+    const prevUserIdRef = useRef(null);
     const handledWaitlistOffersRef = useRef(new Map());
     const lastWaitlistOfferCheckRef = useRef(0);
 
@@ -259,8 +260,12 @@ export function UnreadProvider({ children }) {
         setNotificationCount(0);
         setMessengerUnread(null);
         ++refreshSequence.current;
-        invalidateHeaderStats();
+        if (prevUserIdRef.current && prevUserIdRef.current !== userId) {
+            invalidateHeaderStats();
+        }
+        prevUserIdRef.current = userId;
         if (userId) {
+            const mountedAt = Date.now();
             lastWaitlistOfferCheckRef.current = 0;
             refreshNotifications();
 
@@ -292,6 +297,8 @@ export function UnreadProvider({ children }) {
 
             let notifChannel = null;
             let cancelled = false;
+            let everSubscribed = false;
+            let sawDisconnect = false;
             const openNotificationChannel = () => {
                 if (cancelled || identityRef.current !== userId) return;
                 try {
@@ -364,8 +371,16 @@ export function UnreadProvider({ children }) {
                             }
                         })
                         .subscribe((status) => {
-                            if (status === 'SUBSCRIBED' && !cancelled) {
-                                scheduleNotifRefresh();
+                            if (cancelled) return;
+                            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                                sawDisconnect = true;
+                                return;
+                            }
+                            if (status === 'SUBSCRIBED') {
+                                const shouldRefresh = sawDisconnect || (everSubscribed && Date.now() - mountedAt >= 2500);
+                                everSubscribed = true;
+                                sawDisconnect = false;
+                                if (shouldRefresh) scheduleNotifRefresh();
                             }
                         });
                 } catch (realtimeErr) {

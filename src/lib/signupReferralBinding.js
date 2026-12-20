@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getSupabaseAdmin } from '../../lib/supabaseAdmin';
 import {
-    CLUB_INVITE_TTL_MS, CLUB_INVITE_COOKIE, parseInviteCookieValue, isInviteFresh, normalizeInviteCode, readCookie, resolveInviteServer, safeClubArenaPath,
+    CLUB_INVITE_TTL_MS, CLUB_INVITE_COOKIE, inviteFigureLines, parseInviteCookieValue, isInviteFresh, normalizeInviteCode, readCookie, resolveInviteServer, safeClubArenaPath,
 } from './clubInvite.js';
 import { normalizeArenaInviteCode } from './growth/arenaReferral.mjs';
 import { isReferralInput } from './pendingSignupCodes.mjs';
@@ -33,9 +33,77 @@ export function referralFromResolvedClub(raw) {
     // Replace all attribution parameters so alternate/duplicate fields cannot disagree.
     const path = new URL(resolvedPath, 'https://smarter.poker').pathname;
     const joinPath = path + '?' + new URLSearchParams({ ref: number, i: code });
+    const figureLines = typeof inviteFigureLines === 'function' ? inviteFigureLines(raw.club) : [];
     return { code, kind: 'club', playerNumber: number, joinPath,
         alias: raw.inviter.alias || null, clubNumber: raw.club?.club_id == null ? null : String(raw.club.club_id),
-        clubName: raw.club?.name || null };
+        clubName: raw.club?.name || null, clubLogoUrl: raw.club?.logo_url || null,
+        figureLines };
+}
+
+/** Accept only HTTPS or safe root-relative asset paths (reject javascript:, data:, //, http:). */
+export function safePublicAssetUrl(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 500) return null;
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !/[\u0000-\u0020\u007f\\]/.test(trimmed)) return trimmed;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') return parsed.toString();
+    } catch {
+        /* invalid URL rejected */
+    }
+    return null;
+}
+
+/** Attach inviter display name, avatar, and club figureLines (best-effort, never blocks signup). */
+export async function enrichClubReferralHost(referral) {
+    if (!referral || referral.kind !== 'club' || !referral.playerNumber) return referral;
+    let enriched = {
+        ...referral,
+        clubLogoUrl: safePublicAssetUrl(referral.clubLogoUrl),
+        ...(referral.inviterAvatarUrl !== undefined
+            ? { inviterAvatarUrl: safePublicAssetUrl(referral.inviterAvatarUrl) }
+            : {}),
+    };
+    const needsProfile = enriched.inviterName === undefined || enriched.inviterAvatarUrl === undefined;
+    const needsFigures = enriched.figureLines === undefined
+        && Boolean(normalizeInviteCode(enriched.code));
+    if (!needsProfile && !needsFigures) return enriched;
+
+    if (needsProfile) {
+        try {
+            const db = getSupabaseAdmin();
+            if (db && typeof db.from === 'function') {
+                const { data } = await db.from('profiles')
+                    .select('full_name,avatar_url,alias,username')
+                    .eq('player_number', enriched.playerNumber)
+                    .maybeSingle();
+                if (data) {
+                    const inviterName = typeof data.full_name === 'string' && data.full_name.trim() ? data.full_name.trim() : null;
+                    const inviterAvatarUrl = safePublicAssetUrl(data.avatar_url);
+                    enriched = {
+                        ...enriched,
+                        ...(inviterName ? { inviterName } : {}),
+                        ...(inviterAvatarUrl ? { inviterAvatarUrl } : {}),
+                    };
+                }
+            }
+        } catch {
+            /* best-effort profile enrichment */
+        }
+    }
+
+    if (needsFigures) {
+        try {
+            const resolved = await resolveInviteServer(enriched.code, { countClick: false });
+            const figureLines = typeof inviteFigureLines === 'function' ? inviteFigureLines(resolved?.club) : [];
+            enriched = { ...enriched, figureLines };
+        } catch {
+            /* best-effort club figureLines backfill for legacy 30-day cookies */
+        }
+    }
+
+    return enriched;
 }
 
 /** The source of the code disambiguates an all-digit club or Arena token from a player number. */
@@ -51,7 +119,8 @@ export async function resolveSignupReferralCode(value, kind) {
         normalizeInviteCode(code) ? 'club' : normalizeArenaInviteCode(code) ? 'arena' : null);
 
     if (candidate === 'club' && normalizeInviteCode(code)) {
-        return referralFromResolvedClub(await resolveInviteServer(code, { countClick: false }));
+        const resolved = referralFromResolvedClub(await resolveInviteServer(code, { countClick: false }));
+        return resolved ? enrichClubReferralHost(resolved) : null;
     }
     if (candidate === 'arena' && normalizeArenaInviteCode(code)) {
         const arenaCode = normalizeArenaInviteCode(code);

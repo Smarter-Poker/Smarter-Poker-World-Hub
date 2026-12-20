@@ -6,12 +6,19 @@
  * __tests__/vip-phone-offer-first.test.mjs).
  */
 
-export const PHONE_WELCOME_VIP_DAYS = 30;
-/* VIP SIGNUP PROMO (Dan, 2026-12-14): "if they verify there phone number they
- * will still get 1 month vip, but only vip. no diamonds, no 25 chips." The 500
- * Diamonds and 25 chips moved to the paid $1 first month of VIP
- * (src/lib/store/vipSignupPromo.mjs). Phone verification pays no diamonds. */
-export const PHONE_WELCOME_DIAMONDS = 0;
+/* PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17).
+ *   "eliminate the 'verify your phone number' for one month free vip, that
+ *    doesn't exist anymore, its $1 VIP Only."
+ *   "no don't retire it completly, they can still get 500 diamonds for
+ *    verifying there phone number... make that the promo and thing to do to
+ *    get more phone number validations."
+ * History: until 2026-12-14 the phone paid a 30-day VIP card plus 500
+ * Diamonds; from 2026-12-14 to 2026-12-17 it paid the VIP month only ("if
+ * they verify there phone number they will still get 1 month vip, but only
+ * vip"). VIP now starts only with the paid $1 first month
+ * (src/lib/store/vipSignupPromo.mjs), whose own 500 Diamonds are separate. */
+export const PHONE_WELCOME_VIP_DAYS = 0;
+export const PHONE_WELCOME_DIAMONDS = 500;
 export const PHONE_VERIFY_PATH = '/hub/verify-phone';
 
 /** Session key: the member tapped Skip on the phone step this session. */
@@ -31,9 +38,9 @@ export function parsePhoneWelcomeOffer(ok, body) {
     const reason = typeof offer?.reason === 'string' ? offer.reason : null;
     return { ...NOT_ELIGIBLE, reason };
   }
-  const vipDays = Number.isInteger(offer.vipDays) && offer.vipDays > 0 ? offer.vipDays : PHONE_WELCOME_VIP_DAYS;
-  // Phone verification pays the VIP month only, whatever an older route says.
-  return { eligible: true, reason: null, vipDays, diamonds: 0 };
+  // Phone verification pays 500 Diamonds and never VIP, whatever an older
+  // route says.
+  return { eligible: true, reason: null, vipDays: 0, diamonds: PHONE_WELCOME_DIAMONDS };
 }
 
 /**
@@ -61,20 +68,17 @@ export function phoneVerifyHref(returnPath) {
   return back ? `${PHONE_VERIFY_PATH}?next=${encodeURIComponent(back)}` : PHONE_VERIFY_PATH;
 }
 
-/** The prompt step's words for one eligible answer. */
-export function phoneOfferCopy({ vipDays = PHONE_WELCOME_VIP_DAYS, diamonds = 0 } = {}) {
-  const month = vipDays === 30 ? 'First Month' : `${vipDays} Days`;
-  const bonus = diamonds > 0 ? `+${diamonds.toLocaleString('en-US')} Diamonds` : null;
+/** The prompt step's words for one eligible answer. Never a VIP month. */
+export function phoneOfferCopy({ diamonds = PHONE_WELCOME_DIAMONDS } = {}) {
+  const amount = (Number.isInteger(diamonds) && diamonds > 0 ? diamonds : PHONE_WELCOME_DIAMONDS).toLocaleString('en-US');
   return {
     tag: 'Phone Verification Reward',
-    title: 'Claim Your Free VIP Month',
-    copy: bonus
-      ? `Verify Your Phone Number To Unlock VIP Free For Your ${month} And Get ${diamonds.toLocaleString('en-US')} Diamonds.`
-      : `Verify Your Phone Number To Unlock VIP Free For Your ${month}. Join VIP For $1 To Also Get 500 Diamonds And 25 Chips.`,
-    amount: 'Free',
-    unit: month,
-    bonus,
-    note: 'No Card Needed. Takes Under A Minute.',
+    title: `Verify Your Phone For ${amount} Free Diamonds`,
+    copy: `Verify Your Phone Number To Get ${amount} Free Diamonds And Secure Your Account.`,
+    amount,
+    unit: 'Diamonds',
+    bonus: null,
+    note: 'No Card Needed. Takes Under A Minute. Once Per Account.',
     cta: 'Verify Phone Number',
     skip: 'Skip',
     skipSub: 'See VIP Plans',
@@ -93,26 +97,22 @@ export function rememberPhoneOfferSkipped(storage, accountId) {
 
 /**
  * The decision, pure. Mirrors pages/api/sms/verify-otp.js exactly:
- *   - the reward is paid on the FIRST verification only (phone_verified false)
- *   - never to a lifetime card, never while a VIP term is still running
- *     (verify-otp would not extend a longer term; an active VIP meets no gate)
- *   - never to a temporary email domain (verify-otp withholds the package)
- *   - no diamonds: the 500 Diamonds belong to the paid $1 VIP signup now
+ *   - the 500 Diamonds are paid on the FIRST verification only
+ *   - never to a temporary email domain (verify-otp withholds them)
+ *   - never twice: an account the welcome ledger already paid is not offered
+ *   - VIP status does not matter: the phone grants no VIP, so a VIP or
+ *     lifetime member is offered the Diamonds like anyone else
  * `paid` is welcomePackageAlreadyPaid's answer; reason 'unknown' fails closed.
  */
-export function decidePhoneWelcomeOffer({ profile, email, disposable, paid, now = new Date() } = {}) {
+export function decidePhoneWelcomeOffer({ profile, email, disposable, paid } = {}) {
   if (!profile || typeof profile !== 'object') return { eligible: false, reason: 'unknown' };
   if (profile.phone_verified === true) return { eligible: false, reason: 'already_verified' };
   if (profile.phone_verified !== false) return { eligible: false, reason: 'unknown' };
-  if (profile.vip_tier === 'lifetime') return { eligible: false, reason: 'lifetime' };
-  const expires = profile.vip_expires_at ? Date.parse(profile.vip_expires_at) : NaN;
-  if (profile.is_vip === true && Number.isFinite(expires) && expires > now.getTime()) {
-    return { eligible: false, reason: 'vip_active' };
-  }
   if (typeof email !== 'string' || !email) return { eligible: false, reason: 'unknown' };
   if (disposable === true) return { eligible: false, reason: 'disposable_email' };
   if (disposable !== false) return { eligible: false, reason: 'unknown' };
   if (!paid || typeof paid !== 'object' || paid.reason === 'unknown') return { eligible: false, reason: 'unknown' };
+  if (paid.paid === true) return { eligible: false, reason: 'already_claimed' };
   return {
     eligible: true,
     reason: null,

@@ -39,6 +39,7 @@ import { getBlockedUsers, unblockUser } from '../../src/services/privacy-service
 import styles from '../../src/components/settings/settingsStyles';
 import PushNotificationToggle from '../../src/components/notifications/PushNotificationToggle';
 import SignInDevicesCard from '../../src/components/settings/SignInDevicesCard';
+import ConnectedAccountsCard from '../../src/components/settings/ConnectedAccountsCard';
 import { readOwnProfile } from '../../src/lib/ownProfile';
 import {
     readRailOptIn,
@@ -1437,6 +1438,8 @@ export default function SettingsPage() {
                                         Connected Devices
                                     </button>
                                 </div>
+
+                                {user?.id && <ConnectedAccountsCard />}
 
                                 {user?.id && (
                                     <SignInDevicesCard

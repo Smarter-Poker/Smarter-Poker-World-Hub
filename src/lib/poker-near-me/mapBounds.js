@@ -1,3 +1,5 @@
+import { toLeafletLatLng } from './mapPoint.mjs';
+
 const BOUND_KEYS = Object.freeze(['north', 'south', 'east', 'west']);
 
 function scalar(value) {
@@ -40,9 +42,9 @@ export function parsePokerMapBounds(input = {}) {
 
 export function isVenueWithinPokerMapBounds(venue, bounds) {
   if (!bounds) return true;
-  const latitude = Number(venue?.latitude ?? venue?.lat);
-  const longitude = Number(venue?.longitude ?? venue?.lng);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;
+  const coords = toLeafletLatLng(venue?.latitude ?? venue?.lat, venue?.longitude ?? venue?.lng);
+  if (!coords) return false;
+  const [latitude, longitude] = coords;
   const latitudeMatches = latitude >= bounds.south && latitude <= bounds.north;
   const longitudeMatches = bounds.east >= bounds.west
     ? longitude >= bounds.west && longitude <= bounds.east

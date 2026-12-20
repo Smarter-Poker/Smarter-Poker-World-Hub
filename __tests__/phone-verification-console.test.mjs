@@ -66,7 +66,9 @@ test('an already verified account does not claim unobserved VIP or diamond grant
 test('confirmation toast reports only actual grants and preserves a partial package message', () => {
   const text = f => f.all.map(n => typeof n === 'string' || typeof n === 'number' ? n : '').join(' ').replace(/\s+/g, ' ');
   const granted = fixture({stage:'done', bonusDiamonds:25, doneLead:'Your Phone Number Is Verified.', continueLabel:'Continue To The Club'});
-  assert.match(text(granted), /500 Welcome Diamonds Added/);
+  assert.match(text(granted), /500 Phone Verification Diamonds Added/);
+  // Phone verification grants no VIP since 2026-12-17 (Dan): the toast never says so.
+  assert.doesNotMatch(text(granted), /VIP Activated/);
   assert.match(text(granted), /25 Verification Diamonds Added/);
   assert.match(text(granted), /Opening Your Club/);
   const partial = fixture({stage:'done', vipDays:0, welcomeDiamonds:0, bonusDiamonds:0, doneLead:'Your Welcome Diamonds Are Pending.'});
@@ -76,8 +78,8 @@ test('confirmation toast reports only actual grants and preserves a partial pack
 
 test('a phone code the platform makes itself is six digits, and every input takes six (F2.5)', () => {
   const sendOtp = readFileSync(new URL('../pages/api/sms/send-otp.js', import.meta.url), 'utf8');
-  // 2026-12-11: the platform no longer makes phone codes itself; Prelude does,
-  // so no short local code can be minted here.
+  // Phone-verification codes are made and checked by Twilio Verify
+  // (2026-12-19), so no short local code can be minted here.
   assert.doesNotMatch(sendOtp, /crypto\.randomInt\(/);
   const page = readFileSync(new URL('../pages/hub/verify-phone.js', import.meta.url), 'utf8');
   assert.match(page, /replace\(\/\\D\/g, ''\)\.slice\(0, 6\)/);

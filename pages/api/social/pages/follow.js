@@ -13,6 +13,8 @@ import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { homeGameFollowContext, publicHomeGameFollowPage } from '../../../../src/lib/home-games/socialFollowPrivacy.mjs';
 
+const SOCIAL_FOLLOWED_PAGE_SELECT = 'id, slug, name, page_type, category, description, avatar_url, cover_url, is_public, is_verified, owner_id, follower_count, member_count, post_count, location_city, location_state, location_country, website, linked_venue_id, linked_entity_type, linked_entity_id, created_at';
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -320,7 +322,7 @@ export default async function handler(req, res) {
               if (pageIds.length > 0) {
                   const { data: pageData } = await getSupabase()
                       .from('social_pages')
-                      .select('*')
+                      .select(SOCIAL_FOLLOWED_PAGE_SELECT)
                       .in('id', pageIds)
                           .limit(100);
                   (pageData || []).forEach(p => { pages[p.id] = p; });

@@ -12,6 +12,8 @@ import CitationBacklinkBox from '../../src/components/seo/CitationBacklinkBox';
 import { openQuickSignup } from '../../src/components/seo/SmarterQuickSignupSheet';
 import { trackSeoFunnelEvent } from '../../src/lib/seo/seoFunnelTelemetry';
 import { setPublicSeoHtmlCache } from '../../src/lib/seo/edgeCacheHeaders.mjs';
+import styles from '../../src/components/seo/PreflopRangeMatrixHub.module.css';
+import { isEmbedQuery } from '../../src/lib/seo/embedMode.mjs';
 
 function hasActiveSession() {
   if (typeof window === 'undefined') return false;
@@ -54,7 +56,7 @@ export async function getServerSideProps({ req, res, query }) {
     return { props: {} };
   }
   setPublicSeoHtmlCache(res);
-  const isEmbed = query?.embed === 'true' || query?.embed === '1';
+  const isEmbed = isEmbedQuery(query?.embed);
   return { props: { isEmbed } };
 }
 
@@ -79,51 +81,31 @@ export default function PreflopRangesEntry({ isEmbed = false }) {
   return (
     <PreflopRangeMatrixHub
       showCitationBox={false}
+      embed={isEmbed}
       unlockGateSlot={
         isEmbed ? null : (
         <>
-          <div
+          <section
             data-testid="preflop-printable-chart-bar"
-            style={{
-              background: '#081828',
-              border: '1px solid rgba(0, 212, 255, 0.4)',
-              padding: '14px 18px',
-              marginBottom: 16,
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-            }}
+            className={'sd-panel ' + styles.printBar}
           >
-            <div style={{ flex: '1 1 280px' }}>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#f8fafc' }}>
+            <div className={styles.printCopy}>
+              <h2 className={styles.printTitle}>
                 Printable 6-Max 100BB Preflop Cheat Sheet (PDF / Print)
-              </div>
-              <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>
+              </h2>
+              <p className={styles.printText}>
                 Save A Clean Printable 13x13 GTO Opening Range Reference For Desk Study Or Live Session Warmups.
-              </div>
+              </p>
             </div>
             <button
               type="button"
               onClick={handlePrintChart}
               data-testid="preflop-printable-chart-btn"
-              style={{
-                minHeight: 44,
-                padding: '10px 16px',
-                background: '#00d4ff',
-                color: '#06101f',
-                fontWeight: 900,
-                fontSize: 13,
-                border: 'none',
-                borderRadius: 0,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
+              className="sd-button sd-primary"
             >
               Download Printable Chart Free
             </button>
-          </div>
+          </section>
           <SmarterScheduleAlertBar
             variant="tool"
             label="GTO Preflop Ranges"

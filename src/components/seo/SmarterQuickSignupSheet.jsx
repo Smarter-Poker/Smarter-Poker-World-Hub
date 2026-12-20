@@ -4,6 +4,15 @@ import { useRouter } from 'next/router';
 import { supabase } from '../../lib/supabase';
 import { trackSeoFunnelEvent } from '../../lib/seo/seoFunnelTelemetry';
 import { getSeoOfferExperiment, getAiWelcomeContext } from '../../lib/seo/seoExperiment';
+import {
+  BASIC_EMAIL_RE,
+  buildSignupUrl,
+  openQuickSignup,
+  QUICK_SIGNUP_EVENT,
+  QUICK_SIGNUP_STATE_EVENT,
+  sanitizeRedirect,
+  takeHeldQuickSignup,
+} from './quickSignup';
 import { recordPendingSeoUnlock } from './SmarterUnlockedWelcomeBanner';
 import {
   recordFirstTouch,
@@ -81,41 +90,8 @@ function trackFunnelEvent(event, props) {
   trackSeoFunnelEvent(event, props);
 }
 
-export const QUICK_SIGNUP_EVENT = 'sp:open-quick-signup';
-export const QUICK_SIGNUP_STATE_EVENT = 'sp:quick-signup-state';
-
-const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function sanitizeRedirect(raw) {
-  const value = String(raw || '').trim();
-  if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/auth')) {
-    return '/hub';
-  }
-  return value;
-}
-
-export function openQuickSignup(detail = {}) {
-  if (typeof window === 'undefined') return false;
-  try {
-    window.dispatchEvent(new CustomEvent(QUICK_SIGNUP_EVENT, { detail }));
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-export function buildSignupUrl({ redirectPath = '/hub', unlockKey = '', source = 'seo-unlock', email = '' } = {}) {
-  const safeRedirect = sanitizeRedirect(redirectPath);
-  const params = new URLSearchParams();
-  params.set('redirect', safeRedirect);
-  if (unlockKey) params.set('unlock', String(unlockKey).slice(0, 64));
-  if (source) params.set('src', String(source).slice(0, 64));
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (cleanEmail && BASIC_EMAIL_RE.test(cleanEmail)) {
-    params.set('email', cleanEmail.slice(0, 120));
-  }
-  return `/auth/signup?${params.toString()}`;
-}
+// Pages import these from here; the app shell takes them from ./quickSignup.
+export { buildSignupUrl, openQuickSignup, QUICK_SIGNUP_EVENT, QUICK_SIGNUP_STATE_EVENT };
 
 export default function SmarterQuickSignupSheet() {
   const router = useRouter();
@@ -129,6 +105,9 @@ export default function SmarterQuickSignupSheet() {
   const [experimentVariant, setExperimentVariant] = useState('control-gto');
   const [aiWelcome, setAiWelcome] = useState(null);
   const [socialProof, setSocialProof] = useState(STATIC_SOCIAL_PROOF);
+  const [iabHelper, setIabHelper] = useState(null);
+  const [iabInfo, setIabInfo] = useState({ isInAppBrowser: false, isMetaIAB: false, googleBlocked: false, appName: null });
+  const [promoteFacebook, setPromoteFacebook] = useState(false);
 
   const close = useCallback(() => {
     setPayload(null);
@@ -191,6 +170,9 @@ export default function SmarterQuickSignupSheet() {
     };
 
     window.addEventListener(QUICK_SIGNUP_EVENT, onOpen);
+    // The press that fetched this sheet happened before it could listen.
+    const held = takeHeldQuickSignup();
+    if (held) onOpen({ detail: held });
     return () => window.removeEventListener(QUICK_SIGNUP_EVENT, onOpen);
   }, [router]);
 
@@ -209,6 +191,17 @@ export default function SmarterQuickSignupSheet() {
     fetchCachedPlatformProof().then((counts) => {
       if (!cancelled && counts) setSocialProof(counts);
     });
+    // Dynamically import IAB helpers so SmarterQuickSignupSheet adds zero
+    // static modules to pages/_app.js (the-app-shell-stays-light.law.test.mjs).
+    import('../../lib/auth/inAppBrowser.mjs')
+      .then((mod) => {
+        if (cancelled) return;
+        const ua = typeof window !== 'undefined' ? window.navigator?.userAgent || '' : '';
+        setIabHelper(mod);
+        setIabInfo(mod.detectInAppBrowser(ua));
+        setPromoteFacebook(mod.shouldPromoteFacebookAuth({ userAgent: ua, query: router.query }));
+      })
+      .catch(() => {});
 
     const onKeyDown = (e) => {
       if (e.key === 'Escape') close();
@@ -233,6 +226,14 @@ export default function SmarterQuickSignupSheet() {
 
   const handleOAuthOneTap = async (provider) => {
     if (oauthProviderBusy) return;
+    if (provider === 'google' && iabInfo.googleBlocked) {
+      setOauthError(
+        iabHelper
+          ? iabHelper.googleBlockedInAppMessage(iabInfo)
+          : 'Google Sign-In Is Blocked Inside This In-App Browser. Use Facebook Or Email Below.'
+      );
+      return;
+    }
     setOauthProviderBusy(provider);
     setOauthError('');
     try {
@@ -278,7 +279,7 @@ export default function SmarterQuickSignupSheet() {
         options: {
           redirectTo: callbackUrl,
           queryParams: provider === 'google' ? { access_type: 'offline', prompt: 'select_account' } : undefined,
-          scopes: provider === 'facebook' ? 'email,public_profile' : undefined,
+          scopes: provider === 'facebook' ? (iabHelper?.FACEBOOK_OAUTH_SCOPES || 'public_profile') : undefined,
         },
       });
       if (error) {
@@ -424,12 +425,12 @@ export default function SmarterQuickSignupSheet() {
     oauthProviderBusy === 'google'
       ? 'Connecting To Google...'
       : isVipOfferVariant
-        ? 'Unlock Free + 30-Day VIP With Google (1-Tap)'
+        ? 'Unlock Free + 500 Diamonds With Google (1-Tap)'
         : 'Continue With Google (1-Tap Free)';
 
   const welcomeOfferCopy = isVipOfferVariant
-    ? 'Welcome Bonus: Free VIP Month On Phone Verify'
-    : 'Free VIP Month On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips';
+    ? 'Welcome Bonus: 500 Free Diamonds On Phone Verify'
+    : '500 Free Diamonds On Phone Verify, Or $1 VIP With 500 Diamonds + 25 Chips';
 
   return (
     <div
@@ -508,33 +509,65 @@ export default function SmarterQuickSignupSheet() {
           ))}
         </ul>
 
-        <div className={styles.sheetStack}>
+        <div className={styles.sheetStack} data-facebook-first={promoteFacebook ? 'true' : 'false'}>
           {oauthError && <p className={styles.sheetError}>{oauthError}</p>}
 
-          <button
-            type="button"
-            className={styles.ctaPrimary}
-            onClick={() => handleOAuthOneTap('google')}
-            disabled={Boolean(oauthProviderBusy)}
-            data-testid="quick-signup-google-btn"
-          >
-            <span>{googleButtonLabel}</span>
-          </button>
+          {promoteFacebook ? (
+            <>
+              <button
+                type="button"
+                className={styles.ctaPrimary}
+                style={{ width: '100%', minHeight: 44 }}
+                onClick={() => handleOAuthOneTap('facebook')}
+                disabled={Boolean(oauthProviderBusy)}
+                data-testid="quick-signup-facebook-btn"
+              >
+                <span>
+                  {oauthProviderBusy === 'facebook'
+                    ? 'Connecting To Facebook...'
+                    : 'Continue With Facebook (1-Tap Free)'}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            className={styles.btnSharpSecondary}
-            style={{ width: '100%', minHeight: 44 }}
-            onClick={() => handleOAuthOneTap('facebook')}
-            disabled={Boolean(oauthProviderBusy)}
-            data-testid="quick-signup-facebook-btn"
-          >
-            <span>
-              {oauthProviderBusy === 'facebook'
-                ? 'Connecting To Facebook...'
-                : 'Continue With Facebook (1-Tap Free)'}
-            </span>
-          </button>
+              <button
+                type="button"
+                className={styles.btnSharpSecondary}
+                style={{ width: '100%', minHeight: 44 }}
+                onClick={() => handleOAuthOneTap('google')}
+                disabled={Boolean(oauthProviderBusy)}
+                data-testid="quick-signup-google-btn"
+              >
+                <span>{googleButtonLabel}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={styles.ctaPrimary}
+                onClick={() => handleOAuthOneTap('google')}
+                disabled={Boolean(oauthProviderBusy)}
+                data-testid="quick-signup-google-btn"
+              >
+                <span>{googleButtonLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                className={styles.btnSharpSecondary}
+                style={{ width: '100%', minHeight: 44 }}
+                onClick={() => handleOAuthOneTap('facebook')}
+                disabled={Boolean(oauthProviderBusy)}
+                data-testid="quick-signup-facebook-btn"
+              >
+                <span>
+                  {oauthProviderBusy === 'facebook'
+                    ? 'Connecting To Facebook...'
+                    : 'Continue With Facebook (1-Tap Free)'}
+                </span>
+              </button>
+            </>
+          )}
 
           <div className={styles.sheetDivider}>Or Fast-Track With Email</div>
 

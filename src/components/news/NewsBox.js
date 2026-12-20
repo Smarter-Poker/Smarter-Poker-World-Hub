@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { Eye, CheckCircle, Clock, Trophy, BookOpen, Briefcase, Newspaper, Monitor } from 'lucide-react';
 import { newsImageUrl } from '../../lib/security/imageHosts.js';
+import { newsImageFallback } from './newsImageFallback';
 import useHasMounted from '../../hooks/useHasMounted';
+import { measuredReadMinutes, topicLabel } from '../../lib/news/storyDesk.mjs';
 
 // First-party CSP-compliant Smarter.Poker Vanguard fallback art (HTTP 200 guaranteed, zero 3rd-party CDN dependency)
 const FALLBACK_IMAGES = {
@@ -126,7 +128,7 @@ export function newsBoxImage(article) {
     const rawImageUrl = typeof article?.image_url === 'string' ? article.image_url : '';
     const categoryFallback = pickOwn(FALLBACK_IMAGES, article?.category, FALLBACK_IMAGES.news);
     const fallbackUrl = typeof categoryFallback === 'string' ? categoryFallback : FALLBACK_IMAGES.news;
-    return { imageUrl: newsImageUrl(rawImageUrl) || fallbackUrl, fallbackUrl };
+    return { imageUrl: newsImageUrl(rawImageUrl, { width: 828 }) || fallbackUrl, fallbackUrl };
 }
 
 export class CardErrorBoundary extends React.Component {
@@ -204,20 +206,9 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
     // differ - React #425 on every such visit. The relative time is filled in
     // after hydration instead (2026-10-12).
     const hasMounted = useHasMounted();
-    // Read time: trust any positive stored value; otherwise estimate from real
-    // content at ~200 wpm. When there is nothing to estimate, show no badge
-    // rather than a fabricated number.
-    const readTime = useMemo(() => {
-        if (!article) return null;
-        const dbTime = Number(article.read_time);
-        if (Number.isFinite(dbTime) && dbTime > 0) return Math.round(dbTime);
-        const source = article.content || article.summary || article.excerpt || '';
-        const textToEstimate = typeof source === 'string' ? source : '';
-        const wordCount = textToEstimate.trim().split(/\s+/).filter(Boolean).length;
-        return wordCount > 50 ? Math.min(12, Math.max(2, Math.ceil(wordCount / 200))) : null;
-    }, [article]);
+    const readTime = measuredReadMinutes(article);
 
-    const excerpt = useMemo(() => buildExcerpt(article?.content), [article]);
+    const excerpt = useMemo(() => buildExcerpt(article?.content || article?.summary), [article]);
 
     if (!article) return null;
 
@@ -235,7 +226,7 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
     const title = safeText(article.title);
     const sourceLabel = safeText(article.source_name) || 'Smarter.Poker';
     const categoryLabel = typeof article.category === 'string' && article.category
-        ? article.category.toUpperCase()
+        ? topicLabel(article.category).toUpperCase()
         : 'POKER';
     const canOpen = typeof onOpen === 'function';
 
@@ -296,18 +287,10 @@ function NewsBoxCard({ article, index, onOpen, isRead, priority = false }) {
                     loading={priority ? 'eager' : 'lazy'}
                     fetchpriority={priority ? 'high' : 'auto'}
                     decoding="async"
-                    onError={(e) => {
-                        // Try first-party Vanguard fallback once (dataset.fb avoids relative-vs-absolute src loop)
-                        const img = e?.currentTarget || e?.target;
-                        if (!img) return;
-                        if (!img.dataset.fb && !String(img.getAttribute('src') || '').includes('fallback=1')) {
-                            img.dataset.fb = '1';
-                            img.src = fallbackUrl;
-                        } else {
-                            img.style.display = 'none';
-                            img.parentElement?.classList.add('no-image');
-                        }
-                    }}
+                    {...newsImageFallback(fallbackUrl, (img) => {
+                        img.style.display = 'none';
+                        img.parentElement?.classList.add('no-image');
+                    })}
                 />
                 <div className="image-placeholder" aria-hidden="true">
                     <span className="placeholder-icon"><CategoryIcon size={48} /></span>
@@ -675,6 +658,7 @@ const COMPARED_ARTICLE_FIELDS = [
     'summary',
     'excerpt',
     'read_time',
+    'tags',
     'category',
     'image_url',
     'source_name',

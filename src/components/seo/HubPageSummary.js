@@ -1229,7 +1229,7 @@ export const HUB_PAGE_SUMMARIES = {
     links: [
       { name: 'Late-Reg ICM Calculator', href: '/tools/late-reg-calculator', text: 'Measure Instant Dollar Equity Gained By Entering At 15BB To 30BB.' },
       { name: 'Final Table ICM Simulator', href: '/hub/training/final-table-sim', text: 'Play Final Table Spots And Review Each Decision.' },
-      { name: 'Push-Fold Nash Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
+      { name: 'Push-Fold Calculator', href: '/tools/push-fold-calculator', text: 'Inspect Short-Stack All-In Jamming Ranges By Seat And Stack.' },
     ],
   },
   'learn-leaks': {
@@ -1627,27 +1627,24 @@ const PATH_ALIAS_ENTRIES = [
 
 const PATH_ALIAS_MAP = new Map(PATH_ALIAS_ENTRIES);
 
-// The page keys printed on the #ClubArenaConsole chassis instead of the
-// default rounded-card dress. Trivia joined on 2026-09-20. Poker Near Me
-// joined on 2026-09-30: its lobby and its fifteen stacked discovery sections
-// are painted console art, and this block was the last rounded card left on
-// the route. This list is additive by design, so a route that is not named
-// here keeps exactly the dress it had.
-const CONSOLE_DRESS_PAGES = new Set(['trivia', 'poker-near-me']);
-const CONSOLE_DRESS_PREFIXES = ['trivia-', 'pnm-'];
-
-export function usesConsoleDress(page) {
-  const key = String(page || '');
-  return CONSOLE_DRESS_PAGES.has(key) || CONSOLE_DRESS_PREFIXES.some((prefix) => key.startsWith(prefix));
-}
-
-// #SMARTERDESIGN dress: the Training world and Preflop Charts print the same
-// words on the steel standard - one continuous rim per link card, square
-// corners, white titles, silver copy, ice links (2026-11-27).
-export function usesSmarterDesignDress(page) {
-  const key = String(page || '');
-  return key === 'training' || key.startsWith('training-') || key === 'preflop-charts' || key.startsWith('preflop-');
-}
+// ONE DRESS (2026-12-18). This block used to pick between three inline style
+// objects by page key: a flat default (1px rounded-era cards), a console dress
+// for Trivia and Poker Near Me, and a #SMARTERDESIGN dress for Training and
+// Preflop Charts. Every page that was not named in a list stayed flat, which
+// is how most of the site kept the old look after its pages were rebuilt.
+// There is no list now: every page gets the same #SMARTERDESIGN kit classes
+// from styles/smarterdesign.css (the scope, the steel-rim panel, the section
+// title and the chrome-stat tile), and the layout in the HubPageSummary
+// section of styles/tools-smarterdesign.css. That layout is a global sheet on
+// purpose: with a CSS module imported here (115 pages' chunks), two of three
+// Vercel builds ran out of memory on 2026-12-18. Do not import CSS here.
+// Law: __tests__/hub-page-summary-smarterdesign.law.test.mjs
+export const HUB_SUMMARY_KIT_CLASSES = Object.freeze({
+  scope: 'smarterdesign',
+  panel: 'sd-panel',
+  title: 'sd-section-title',
+  tile: 'sd-metric',
+});
 
 export function lookupHubSummaryEntry(page) {
   if (!page) return null;
@@ -1723,15 +1720,15 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
   // Copy the entry inside the read: its lead getters resolve to this page's figures.
   const entry = withPageStats(() => ({ ...found }));
   const Heading = as === 'h1' ? 'h1' : 'h2';
-  // The console pages are printed on the #ClubArenaConsole chassis: black
-  // glass, the master's inks and engraved rules, never rounded boxes.
-  // The words, links and schema are identical; only the dress follows the page.
-  const styles = usesConsoleDress(page) ? consoleStyles : usesSmarterDesignDress(page) ? smarterDesignStyles : defaultStyles;
   const headingId = `hub-summary-${page}`;
   const schema = summarySchema(page, entry);
 
   return (
-    <section style={styles.section} aria-labelledby={headingId}>
+    <section
+      className={`${HUB_SUMMARY_KIT_CLASSES.scope} sd-hub-summary`}
+      data-hub-summary={page}
+      aria-labelledby={headingId}
+    >
       {/* Built from the heading and the lead just below, so the page cannot
           say one thing to a reader and another to an engine. Absent for the
           pages that already publish their own graph through SEOHead. */}
@@ -1744,10 +1741,14 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
           />
         </Head>
       )}
-      <Heading id={headingId} style={styles.heading}>
-        {entry.heading}
-      </Heading>
-      <p style={styles.lead}>{entry.lead}</p>
+      {/* One steel-rim panel holds what the page is; the link tiles below
+          are separate surfaces, so no frame ever sits inside another. */}
+      <div className={`${HUB_SUMMARY_KIT_CLASSES.panel} sd-hub-summary__head`}>
+        <Heading id={headingId} className={`${HUB_SUMMARY_KIT_CLASSES.title} sd-hub-summary__title`}>
+          {entry.heading}
+        </Heading>
+        <p className="sd-hub-summary__lead">{entry.lead}</p>
+      </div>
       <SmarterScheduleAlertBar
         variant="daily"
         label={entry.heading || 'Smarter.Poker Hub'}
@@ -1763,204 +1764,27 @@ export default function HubPageSummary({ page, path, as = 'h2' }) {
         secondaryLabel="Sign In"
         secondaryHref="/auth/login"
       />
-      <ul style={styles.list}>
+      <ul className="sd-hub-summary__list">
         {entry.links.map((link) => (
-          <li key={link.href} style={styles.item}>
-            <Link href={link.href} style={styles.link}>
+          <li key={link.href} className={`${HUB_SUMMARY_KIT_CLASSES.tile} sd-hub-summary__tile`}>
+            <Link href={link.href} className="sd-hub-summary__link">
               {link.name}
             </Link>
-            <span style={styles.itemText}>{link.text}</span>
+            <span className="sd-hub-summary__text">{link.text}</span>
           </li>
         ))}
       </ul>
-      <p style={styles.compliance}>
+      <p className="sd-hub-summary__terms">
         {page === 'trivia' || String(page).startsWith('trivia-')
           ? '18+. Entry And Reward Terms Are Shown Before Play. Diamonds And Chips Have No Cash Value.'
           : 'Free To Play. 18+. Diamonds And Chips Have No Cash Value.'}{' '}
-        <Link href="/terms" style={styles.inlineLink}>
+        <Link href="/terms" className="sd-hub-summary__legal">
           Terms
         </Link>
-        <Link href="/privacy" style={styles.inlineLink}>
+        <Link href="/privacy" className="sd-hub-summary__legal">
           Privacy
         </Link>
       </p>
     </section>
   );
 }
-
-const defaultStyles = {
-  section: {
-    maxWidth: 1100,
-    margin: '0 auto',
-    padding: '40px 20px 48px',
-    color: '#e6ecf5',
-    fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif",
-  },
-  heading: {
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 'clamp(18px, 2.4vw, 24px)',
-    fontWeight: 700,
-    lineHeight: 1.3,
-    color: '#ffffff',
-    margin: '0 0 14px',
-    letterSpacing: '0.5px',
-  },
-  lead: {
-    fontSize: 15,
-    lineHeight: 1.65,
-    color: '#b8c4d6',
-    margin: '0 0 24px',
-    maxWidth: 860,
-  },
-  list: {
-    listStyle: 'none',
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-    gap: 14,
-    margin: 0,
-    padding: 0,
-  },
-  item: {
-    background: 'linear-gradient(180deg, #0d1f33 0%, #071321 100%)',
-    border: '1px solid #2b4663',
-    borderRadius: 0,
-    boxShadow: 'inset 0 1px 0 rgba(134, 218, 255, 0.16)',
-    padding: '16px 16px 14px',
-  },
-  link: {
-    display: 'block',
-    fontFamily: "var(--font-orbitron), sans-serif",
-    fontSize: 15,
-    fontWeight: 600,
-    color: '#00c6ff',
-    textDecoration: 'none',
-    marginBottom: 6,
-    letterSpacing: '0.5px',
-  },
-  itemText: {
-    fontSize: 14,
-    lineHeight: 1.55,
-    color: '#b8c4d6',
-  },
-  compliance: {
-    fontSize: 12,
-    lineHeight: 1.6,
-    color: '#7f8ca3',
-    margin: '26px 0 0',
-  },
-  inlineLink: {
-    color: '#9fd8ff',
-    textDecoration: 'underline',
-    marginRight: 10,
-  },
-};
-
-const smarterDesignStyles = {
-  ...defaultStyles,
-  section: { ...defaultStyles.section, maxWidth: 1000, padding: '28px 12px 40px' },
-  heading: {
-    ...defaultStyles.heading,
-    fontFamily: "var(--sd-type, var(--font-rajdhani)), system-ui, sans-serif",
-    fontSize: 'clamp(20px, 3vw, 26px)',
-    letterSpacing: 0,
-  },
-  item: {
-    border: '3px solid transparent',
-    borderImage: "url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch",
-    borderRadius: 0,
-    background: 'linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%)',
-    padding: '14px 16px 14px',
-  },
-  link: {
-    display: 'flex',
-    alignItems: 'center',
-    minHeight: 44,
-    fontFamily: "var(--sd-type, var(--font-rajdhani)), system-ui, sans-serif",
-    fontSize: 17,
-    fontWeight: 700,
-    color: '#86daff',
-    textDecoration: 'none',
-    marginBottom: 2,
-    letterSpacing: 0,
-  },
-  itemText: { ...defaultStyles.itemText, color: '#b9c9d6' },
-  compliance: { ...defaultStyles.compliance, color: '#93a8b8' },
-};
-
-// Console dress: the same content printed the way the console prints copy.
-// Colours are the master's inks only (#ClubArenaConsole 3.4); every link is a
-// 44px target; a row is separated by an engraved rule, never a drawn card.
-const consoleStyles = {
-  section: {
-    maxWidth: 1000,
-    margin: '0 auto',
-    padding: '32px 16px 40px',
-    color: '#e4e7ec',
-    background: '#000',
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
-  },
-  heading: {
-    fontFamily: "'Roboto Condensed', Inter, system-ui, sans-serif",
-    fontSize: 'clamp(20px, 3vw, 26px)',
-    fontWeight: 800,
-    lineHeight: 1.2,
-    color: '#e4e7ec',
-    margin: '0 0 12px',
-    letterSpacing: '0.04em',
-    textShadow: '0 -1px 0 rgb(255 255 255 / 55%), 0 1px 0 #6d747c, 0 2px 0 #050607',
-  },
-  lead: {
-    fontSize: 15,
-    lineHeight: 1.65,
-    color: '#9aa5b3',
-    margin: '0 0 20px',
-    maxWidth: 860,
-  },
-  list: {
-    listStyle: 'none',
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-    columnGap: 24,
-    rowGap: 0,
-    margin: 0,
-    padding: 0,
-  },
-  item: {
-    borderTop: '1px solid #000',
-    boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 8%)',
-    padding: '6px 0 12px',
-  },
-  link: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    fontFamily: "'Roboto Condensed', Inter, system-ui, sans-serif",
-    fontSize: 16,
-    fontWeight: 800,
-    color: '#45adff',
-    textDecoration: 'none',
-    letterSpacing: '0.06em',
-  },
-  itemText: {
-    display: 'block',
-    fontSize: 14,
-    lineHeight: 1.55,
-    color: '#9aa5b3',
-  },
-  compliance: {
-    fontSize: 12,
-    lineHeight: 1.6,
-    color: '#9aa5b3',
-    margin: '20px 0 0',
-  },
-  inlineLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    minHeight: 44,
-    minWidth: 44,
-    color: '#45adff',
-    textDecoration: 'underline',
-    marginRight: 10,
-  },
-};

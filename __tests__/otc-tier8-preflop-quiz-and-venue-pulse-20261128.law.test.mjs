@@ -192,6 +192,10 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
       if (name.endsWith('SmarterScheduleAlertBar')) {
         return () => null;
       }
+      // #SMARTERDESIGN rollout R1: the quiz's classes come from the matrix's CSS module.
+      if (name.endsWith('PreflopRangeMatrixHub.module.css')) {
+        return { __esModule: true, default: new Proxy({}, { get: (_, prop) => String(prop) }) };
+      }
       throw new Error(`Unexpected import in [position].js: ${name}`);
     },
     { window: mockWindow, CustomEvent: CustomEventMock },
@@ -254,10 +258,15 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
   const quizBtn = tree.root.find((n) => n.props?.['data-testid'] === 'preflop-mode-quiz');
   assert.equal(collectText(chartBtn), 'Chart View');
   assert.equal(collectText(quizBtn), 'Quiz Yourself (Tap Any Hand)');
-  assert.ok(chartBtn.props.style.minHeight >= 44);
-  assert.ok(quizBtn.props.style.minHeight >= 44);
-  assert.equal(chartBtn.props.style.borderRadius, 0);
-  assert.equal(quizBtn.props.style.borderRadius, 0);
+  // #SMARTERDESIGN rollout R1 (2026-12-17): the mode buttons are console
+  // buttons (.sd-button: 44px min-height, square chrome rim, from
+  // styles/smarterdesign.css) instead of inline style objects, and expose the
+  // selected mode with aria-pressed.
+  assert.match(chartBtn.props.className, /\bsd-button\b/);
+  assert.match(quizBtn.props.className, /\bsd-button\b/);
+  assert.equal(chartBtn.props.style, undefined);
+  assert.equal(quizBtn.props.style, undefined);
+  assert.equal(chartBtn.props['aria-pressed'], true);
 
   // Switch to Quiz Mode
   await act(async () => {
@@ -311,7 +320,7 @@ test('OTC TIER 8 LAW 1: /tools/preflop-ranges/[position] preserves PreflopRangeM
   // After 2+ answers, peak-dopamine Save CTA mounts and wires to openQuickSignup
   const saveCta = tree.root.find((n) => n.props?.['data-testid'] === 'preflop-quiz-save-cta');
   assert.equal(collectText(saveCta), 'Save Your GTO Quiz Score & Play 107 Games Free');
-  assert.equal(saveCta.props.style.borderRadius, 0);
+  assert.match(saveCta.props.className, /\bsd-button sd-primary\b/);
   await act(async () => {
     saveCta.props.onClick();
   });

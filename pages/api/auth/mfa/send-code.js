@@ -107,7 +107,11 @@ export default async function handler(req, res) {
         phoneHint: sent.phoneHint,
         codeLength: sent.codeLength,
         expiresInSec: sent.expiresInSec,
-        message: `We texted a ${sent.codeLength}-digit code to ${sent.phoneHint}.`,
+        // A repeat tap: the code already sent still works (mfaSmsCode.js).
+        ...(sent.alreadySent ? { alreadySent: true, retryAfter: sent.retryAfter } : {}),
+        message: sent.alreadySent
+            ? sent.message
+            : `We texted a ${sent.codeLength}-digit code to ${sent.phoneHint}.`,
     });
 
   } catch (err) {

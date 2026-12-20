@@ -135,7 +135,10 @@ test('OTC-T2 LAW 2: pages/tools/gto-leak-finder/index.js wires SEO, JSON-LD, fun
 
   assert.match(src, /\/api\/og\/tool-card\?tool=gto&title=60-Second%20GTO%20Leak%20Finder&subtitle=5-Hand%20Solver%20Diagnostic/);
   assert.match(src, /CANONICAL_PATH\s*=\s*'\/tools\/gto-leak-finder'/);
-  assert.match(src, /<SmarterSeoMasthead[\s\S]*?vertical="tools"/);
+  // #SMARTERDESIGN rollout R1 (2026-12-17): the masthead became the shell's
+  // image header; its lead, stats and free-account call moved into the intro.
+  assert.match(src, /<ToolPageShell\s+slug="gto-leak-finder"/);
+  assert.match(src, /source: 'masthead-tools'/);
   assert.match(src, /<SmarterAccountUnlockGate[\s\S]*?variant="training-gto"/);
   assert.match(src, /hubProductSchema\(/);
   assert.match(src, /<FaqSection\s+faqs=\{LEAK_FINDER_FAQS\}/);
@@ -147,7 +150,7 @@ test('OTC-T2 LAW 2: pages/tools/gto-leak-finder/index.js wires SEO, JSON-LD, fun
   assert.match(src, /unlockKey:\s*'gto-leak-finder-report'/);
   assert.match(src, /redirectPath:\s*'\/tools\/gto-leak-finder\?unlocked=1'/);
   assert.match(src, /SAVED_SPOTS_STORAGE_KEY/);
-  assert.match(src, /Unlock Full Leak Report &amp; 30-Day Free VIP/);
+  assert.match(src, /Unlock Full Leak Report &amp; 500 Free Diamonds/);
   assert.match(src, /Copy Shareable Score Card/);
 
   // Verify every styles.* reference exists in SmarterSeoKit.module.css
@@ -182,7 +185,7 @@ test('OTC-T2 LAW 3: pages/hub/verify-phone.js exports describePendingDestination
   assert.match(src, /export function appendSeoUnlockedParam\(/);
   assert.match(src, /data-testid="verify-phone-continuity-bar"/);
   // VIP SIGNUP PROMO (Dan, 2026-12-14): phone verification pays the VIP month only.
-  assert.match(src, /Claim Your Free 30-Day VIP In 15 Seconds, Or Skip Straight There/);
+  assert.match(src, /Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There/);
   assert.doesNotMatch(src, BANNED_GOLD, 'verify-phone.js must not contain banned gold hexes');
 
   const compiled = ts.transpileModule(src, {

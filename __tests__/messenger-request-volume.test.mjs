@@ -429,3 +429,5 @@ test('the badge listens for exactly the event the dock announces', async () => {
     const hook = readFileSync(new URL('../src/hooks/useUnreadCount.jsx', import.meta.url), 'utf8');
     assert.match(hook, new RegExp(`export const MESSENGER_ACTIVITY_EVENT = '${gate.MESSENGER_ACTIVITY_EVENT}';`));
 });
+
+import './messenger-workspace-single-pass-and-dock-coalesce.law.test.mjs';

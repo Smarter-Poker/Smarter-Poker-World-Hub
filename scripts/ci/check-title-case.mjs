@@ -79,6 +79,10 @@ const JSX_EXTS = new Set(['.js', '.jsx', '.tsx']);
 const USER_VISIBLE_ATTRIBUTES = new Set(['placeholder', 'aria-label', 'alt', 'title']);
 const MARKETPLACE_ATTRIBUTE_PATH = /^(?:pages\/hub\/(?:diamond-store|merch-store|vip-membership|smarter-rewards|club-shop)(?:\.js|\/)|src\/components\/(?:store|diamond-store)\/)/;
 
+// Home Games joined on 2026-12-18. Its words inside expressions are checked by
+// __tests__/home-game-owner-palette-and-title-case.law.test.mjs.
+const HOME_GAMES_ATTRIBUTE_PATH = /^(?:pages\/hub\/(?:commander\/)?home-games(?:\.js|\/)|pages\/home-game\/|src\/components\/(?:commander\/)?home-games\/)/;
+
 function isNonProseAttributeValue(text) {
   const value = text.trim();
   if (!value) return true;
@@ -244,7 +248,7 @@ async function main() {
 
     let nodes;
     try {
-      nodes = jsxCopyNodes(file, original, Boolean(scanFile) || MARKETPLACE_ATTRIBUTE_PATH.test(relativeFile));
+      nodes = jsxCopyNodes(file, original, Boolean(scanFile) || MARKETPLACE_ATTRIBUTE_PATH.test(relativeFile) || HOME_GAMES_ATTRIBUTE_PATH.test(relativeFile));
     } catch {
       continue; // a file the parser cannot read is not this gate's problem
     }

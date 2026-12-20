@@ -198,7 +198,9 @@ self.addEventListener('push', (event) => {
             event: data.event ?? details.event ?? null,
             outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
-            expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : null,
+            expiresAt: typeof data.expiresAt === 'number'
+                ? data.expiresAt
+                : (typeof details.expiresAt === 'number' ? details.expiresAt : null),
             actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls),
         },
         vibrate: data.vibrate || [120, 60, 120],
@@ -245,7 +247,7 @@ self.addEventListener('push', (event) => {
                     .then((clients) => {
                         for (const c of clients) {
                             try {
-                                c.postMessage({ type: 'SP_PUSH_RECEIVED', event: data.event || null, url });
+                                c.postMessage({ type: 'SP_PUSH_RECEIVED', event: data.event ?? details.event ?? null, url });
                             } catch (e) { /* one bad client must not stop the rest */ }
                         }
                     })
@@ -330,14 +332,13 @@ self.addEventListener('notificationclick', (event) => {
         }
     } catch (e) { /* ignore */ }
 
-    if (event.action === 'decline') return;
-
     const baseUrl = (event.notification.data && event.notification.data.url) || '/hub';
     // Tapping Accept on a ringing call answers it as the page opens
     // (CallProvider reads ?incomingCall=<room>&answer=1). Tapping the banner
     // itself opens the ringing screen so the user can still choose.
     const actionUrls = event.notification.data && pickActionUrls(event.notification.data.actionUrls);
     const actionUrl = event.action && actionUrls ? actionUrls[event.action] : null;
+    if (event.action === 'decline' && !actionUrl) return;
     const url = actionUrl
         ? actionUrl
         : event.action === 'accept' && baseUrl.indexOf('incomingCall=') !== -1

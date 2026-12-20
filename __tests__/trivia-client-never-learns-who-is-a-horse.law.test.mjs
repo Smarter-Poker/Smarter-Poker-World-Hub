@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { toPvpDto, toPvpHistoryDto, toPvpQuoteDto } from '../src/lib/trivia/pvpMatchmakingPolicy.mjs';
 import { buildPvpRivalryCards } from '../src/lib/trivia/pvpRivalriesModel.mjs';
 import { sanitizePvpResume, sanitizeNightlySchedule, formatPlayerCount } from '../src/lib/trivia/competitiveLobbyModel.mjs';
+import { runbackPendingPollMs, RUNBACK_PENDING_POLL_MS } from '../src/lib/trivia/pvpRunback.mjs';
 import { buildCompetitiveJourneyEvent } from '../src/lib/trivia/competitiveJourneyAnalytics.mjs';
 import { buildPostAnswerCommunitySplit } from '../src/lib/trivia/communitySplitRemap.mjs';
 import { projectNightlyDto } from '../src/lib/trivia/nightlyTournamentPolicy.mjs';
@@ -47,6 +48,7 @@ import {
 import {
     mapRpcRivalryCard,
     toPublicStandings,
+    toPublicEventStatus,
     sanitizeFastestDraw,
     sanitizeBiggestUpset,
 } from '../src/lib/trivia/playerFacingProjections.mjs';
@@ -61,6 +63,8 @@ const FORBIDDEN_KEYS = new Set([
     'opponentIsHorse', 'horsesEntered', 'humansEntered', 'horseTarget', 'humanSeatsRemaining', 'horsesDisclosed',
     'humans', 'horses', 'humanPrizeTotal', 'horsePrizeTotal', 'horseLabel', 'humanFirst', 'includeHorses',
     'humanAnswers', 'humanCorrectPct', 'scope',
+    // Ledger 192: when the search may seat a horse dates the opponent who appears then.
+    'horseWaitSeconds', 'horseEligibleAt', 'secondsUntilHorseEligible', 'horseFallbackEnabled',
 ]);
 // Values that say what kind of player someone is.
 const FORBIDDEN_VALUE = /^(?:horse|human|house|human_horse|human_human|smarter_horse|house player|smarter horse)$/i;
@@ -164,6 +168,39 @@ test('the PvP quote carries no house label and no human-first flag', () => {
     assert.deepEqual(horseIdentityIn(quote), []);
 });
 
+test('the PvP search names no moment a particular kind of opponent may be seated (ledger 192)', () => {
+    const raw = {
+        success: true, state: 'searching', server_now: '2026-12-18T00:00:00Z', poll_after_ms: 1050, heartbeat_seconds: 5,
+        ticket: {
+            id: U, status: 'waiting', stake: 25, joined_at: '2026-12-17T23:59:50Z', presence: 'live',
+            search_expires_at: '2026-12-18T00:01:50Z', horse_wait_seconds: 21,
+            horse_eligible_at: '2026-12-18T00:00:01Z', seconds_until_horse_eligible: 1, horse_fallback_enabled: true,
+        },
+        match: null,
+    };
+    const dto = toPvpDto(raw);
+    assert.deepEqual(horseIdentityIn(dto), []);
+    assert.doesNotMatch(JSON.stringify(dto), /horse/i);
+    // The database shortens the searching poll toward the horse instant; the
+    // browser gets the plain heartbeat whether or not a horse may be seated.
+    assert.equal(JSON.stringify(dto), JSON.stringify(toPvpDto({
+        ...raw, poll_after_ms: 5000,
+        ticket: { ...raw.ticket, horse_wait_seconds: null, horse_eligible_at: null, seconds_until_horse_eligible: null, horse_fallback_enabled: false },
+    })));
+    const resume = sanitizePvpResume({ ...dto, ticket: { ...dto.ticket, ...raw.ticket, horseEligibleAt: raw.ticket.horse_eligible_at, horseFallbackEnabled: true, secondsUntilHorseEligible: 1 } });
+    assert.doesNotMatch(JSON.stringify(resume), /horse/i);
+    const quote = toPvpQuoteDto({
+        success: true, serverNow: '2026-12-18T00:00:00Z', balance: 100, rulesVersion: 'pvp.standard@1',
+        joinsEnabled: true, horseFallbackEnabled: true, horseWaitSeconds: { min: 15, max: 30 },
+        stakes: [{ stake: 25, pot: 50, rake: 5, possibleReturn: 45, netWin: 20 }], questionCount: 10,
+        cancellation: 'search_only_before_match', tie: 'stake_refund',
+    }, { horsesAllowed: true });
+    assert.doesNotMatch(JSON.stringify(quote), /horse/i);
+    // And no screen copy announces the widening or labels the fleet.
+    const screen = stripComments(read('src/components/trivia/pvp/PvpCompetitiveExperience.jsx'));
+    assert.doesNotMatch(screen, /AI Opponent|Opponent Gate|Search Expands|House Player|Eligible After/i);
+});
+
 test('client analytics never report an opponent kind', () => {
     for (const opponent_kind of ['smarter_horse', 'human', 'unknown']) {
         const event = buildCompetitiveJourneyEvent('pvp', 'play', { source: 'pvp', state: 'playing', opponent_kind });
@@ -253,6 +290,15 @@ test('championship standings and tournament highlights carry no participant kind
         success: true, month: '2026-12', includeHorses: true, settledTournaments: 3,
         items: [{ rank: 1, participantId: U, participantKind: horse ? 'horse' : 'human', displayName: 'Clover', points: 10 }],
     }));
+    // Ledger 191: the event status repeats the standings as `qualifiers`; the
+    // first live check after row 190 found participantKind there.
+    assertBlind('toPublicEventStatus', (horse) => toPublicEventStatus({
+        success: true, month: '2026-12', qualifierCutoff: 20, viewerRank: null,
+        qualifiers: [{ rank: 1, participantId: U, participantKind: horse ? 'horse' : 'human', displayName: 'Clover', points: 10 }],
+        awards: [{ id: U, userId: U, displayName: 'Clover', rank: 1, participantKind: horse ? 'horse' : 'human' }],
+        viewerBadges: [], viewer_badges: [],
+    }));
+    assert.match(read('pages/api/trivia/championship.js'), /const eventStatus = toPublicEventStatus\(rawEventStatus\);/);
     assertBlind('sanitizeFastestDraw', (horse) => sanitizeFastestDraw({
         entrantId: 'ent-1', displayName: 'Clover', participantKind: horse ? 'horse' : 'human', finalRank: 1, avgMsPerCorrect: 900,
     }));
@@ -288,7 +334,7 @@ const PLAYER_ROUTES = [
     'pages/api/trivia/og-result-card.js',
     'pages/api/trivia/weekly-quests.js',
 ];
-const FORBIDDEN_IDENTIFIERS = /\b(?:isHorse|is_horse|isHouse|horse_side|horseSide|human_horse|smarter_horse|isPvpHorseOpponent|isHouseOpponent|includeHorses|opponent_kind|participantKind|participant_kind|horsesEntered|humansEntered|humanSeatsRemaining|horseTarget|horsesDisclosed|opponentIsHorse|horseLabel|humanFirst|matchKind|match_kind|winnerKind|loserKind|humanAnswers|humanCorrectPct)\b/;
+const FORBIDDEN_IDENTIFIERS = /\b(?:isHorse|is_horse|isHouse|horse_side|horseSide|human_horse|smarter_horse|isPvpHorseOpponent|isHouseOpponent|includeHorses|opponent_kind|participantKind|participant_kind|horsesEntered|humansEntered|humanSeatsRemaining|horseTarget|horsesDisclosed|opponentIsHorse|horseLabel|humanFirst|matchKind|match_kind|winnerKind|loserKind|humanAnswers|humanCorrectPct|horseWaitSeconds|horseEligibleAt|secondsUntilHorseEligible|horseFallbackEnabled)\b/;
 
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 
@@ -330,4 +376,32 @@ test('the PvP tables grant no browser role their match kind', () => {
     const quests = read('supabase/migrations/20261218031815_trivia_weekly_pvp_quest_counts_every_opponent.sql');
     const body = quests.slice(quests.indexOf('CREATE OR REPLACE FUNCTION'), quests.indexOf('$function$;'));
     assert.doesNotMatch(body.toLowerCase(), /human|horse|match_kind|participant_kind/, 'every PvP win counts, and no quest names a kind');
+});
+
+test('a horse answers a rematch the way a person does: later, and never with an instant refusal (ledger 193)', () => {
+    // The newest definition of trivia_pvp_runback_v1 is the one that ships.
+    const dir = join(ROOT, 'supabase/migrations');
+    const defining = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+        .filter((f) => /CREATE OR REPLACE FUNCTION public\.trivia_pvp_runback_v1\(/.test(readFileSync(join(dir, f), 'utf8')));
+    const latest = defining.at(-1);
+    assert.equal(latest, '20261218142100_trivia_pvp_runback_horse_answers_like_a_person.sql');
+    const sql = read(`supabase/migrations/${latest}`);
+    const body = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_runback_v1('), sql.indexOf('$function$;', sql.indexOf('CREATE OR REPLACE FUNCTION public.trivia_pvp_runback_v1(')));
+    assert.doesNotMatch(body, /IF automatic OR r\.offered_by/, 'confirming never pairs a horse at once');
+    assert.match(body, /IF NOT automatic AND r\.offered_by<>p_user_id THEN/);
+    assert.match(body, /THEN willing := false; END IF;/, 'a rematch the horse will not play is one it never answers');
+    assert.match(body, /paired := public\.trivia_pvp__pair_runback\(r,true\);/, 'the answer pairs through the same pairing');
+    assert.match(sql, /md5\(pg_get_functiondef\('public\.trivia_pvp_runback_v1\(uuid,uuid,text,text,integer,text,boolean\)'::regprocedure\)\)\s*<> '033fa6842d1bcbb3ccd6cc4769eec84a'/);
+    const table = read('supabase/migrations/20261218142000_trivia_pvp_runback_horse_answers.sql');
+    assert.match(table, /REVOKE ALL ON public\.trivia_pvp_runback_horse_answers FROM PUBLIC, anon, authenticated, service_role;/);
+    assert.match(table, /ENABLE ROW LEVEL SECURITY/);
+    // The rematch screen reads a pending invitation on one rhythm for everyone.
+    assert.equal(RUNBACK_PENDING_POLL_MS, 5000);
+    assert.equal(runbackPendingPollMs(300000), 5000);
+    assert.equal(runbackPendingPollMs(2000), 2250);
+    assert.equal(runbackPendingPollMs(-5000), 1000);
+    const screen = read('src/components/trivia/pvp/PvpRunback.jsx');
+    assert.match(screen, /window\.setTimeout\(read,runbackPendingPollMs\(expiry\)\)/);
+    // The replica qualification runs the migration on the shipped body.
+    assert.match(read('scripts/trivia/pvp-runback-replica/run.sh'), /runback-horse\.sql/);
 });

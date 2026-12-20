@@ -110,10 +110,10 @@ export default function HomeGamesSeatReservation({
       if (seq !== generation.current) return;
       if (e.code === 'AUTH_REQUIRED' || e.status === 401) {
         setError({ code: 'AUTH_REQUIRED',
-                   message: 'Sign in to see who\'s playing.' });
+                   message: 'Sign In To See Who\'s Playing.' });
       } else if (e.code === 'NOT_A_MEMBER') {
         setError({ code: 'NOT_A_MEMBER',
-                   message: 'Follow or join this home game to see the seat list.' });
+                   message: 'Follow Or Join This Home Game To See The Seat List.' });
       } else {
         setError({ code: e.code || 'LOAD_FAILED', message: e.message });
       }
@@ -180,10 +180,10 @@ export default function HomeGamesSeatReservation({
     setBusy(`seat:${seatNumber}`);
     try {
       await claimLineupSeat(tableId, seatNumber, isGuest);
-      toast.success(isGuest ? 'Guest seat locked up' : 'Seat locked up');
+      toast.success(isGuest ? 'Guest Seat Locked Up' : 'Seat Locked Up');
       await load(true);
     } catch (e) {
-      toast.error(e.message || 'Failed to claim seat');
+      toast.error(e.message || 'Failed To Claim Seat');
       await load(true); // refetch, another user may have taken it
     } finally {
       setBusy(null);
@@ -197,10 +197,10 @@ export default function HomeGamesSeatReservation({
       await jsonFetch(`/api/home-games/seats/${encodeURIComponent(reservationId)}/release`, {
         method: 'POST'
       });
-      toast.success('Seat released');
+      toast.success('Seat Released');
       await load(true);
     } catch (e) {
-      toast.error(e.message || 'Failed to release seat');
+      toast.error(e.message || 'Failed To Release Seat');
       await load(true);
     } finally {
       setBusy(null);
@@ -215,10 +215,10 @@ export default function HomeGamesSeatReservation({
         method: 'POST',
         body: JSON.stringify({ newSeatNumber })
       });
-      toast.success(`Moved to seat ${newSeatNumber}`);
+      toast.success(`Moved To Seat ${newSeatNumber}`);
       await load(true);
     } catch (e) {
-      toast.error(e.message || 'Failed to change seat');
+      toast.error(e.message || 'Failed To Change Seat');
       await load(true);
     } finally {
       setBusy(null);
@@ -241,7 +241,7 @@ export default function HomeGamesSeatReservation({
     //   (b) already-claimed seats weren't dimmed in the picker
     const table = tables.find((t) => t.id === tableId);
     if (!table) {
-      toast.error('Table not found');
+      toast.error('Table Not Found');
       return;
     }
     const occupied = new Set(
@@ -282,8 +282,8 @@ export default function HomeGamesSeatReservation({
         const n = j?.unseated?.length || 0;
         if (n > 0) {
           warning =
-            `\n\n${n} player${n === 1 ? '' : 's'} RSVP'd yes but ${n === 1 ? 'is' : 'are'} not seated ` +
-            `at any table. Starting now will leave ${n === 1 ? 'them' : 'them'} out.`;
+            `\n\n${n} Player${n === 1 ? '' : 's'} RSVP'd Yes But ${n === 1 ? 'Is' : 'Are'} Not Seated ` +
+            `At Any Table. Starting Now Will Leave ${n === 1 ? 'Them' : 'Them'} Out.`;
         }
       }
     } catch (_e) { /* advisory only — never block the host on it */ }
@@ -291,8 +291,8 @@ export default function HomeGamesSeatReservation({
     setStartPrompt({
       tableId,
       message:
-        `Start this table with ${seated} seated player${seated === 1 ? '' : 's'}?` +
-        `${warning}\n\nThis cannot be undone.`,
+        `Start This Table With ${seated} Seated Player${seated === 1 ? '' : 's'}?` +
+        `${warning}\n\nThis Cannot Be Undone.`,
     });
   }, [tables]);
 
@@ -302,10 +302,10 @@ export default function HomeGamesSeatReservation({
     setBusy(`start:${tableId}`);
     try {
       await jsonFetch(`/api/home-games/tables/${tableId}/start`, { method: 'POST' });
-      toast.success('Table started');
+      toast.success('Table Started');
       await load(true);
     } catch (err) {
-      toast.error(err?.message || 'Could not start the table');
+      toast.error(err?.message || 'Could Not Start The Table');
     } finally {
       setBusy(null);
       onSeatsChanged?.();
@@ -324,7 +324,7 @@ export default function HomeGamesSeatReservation({
 
   if (error) {
     return (
-      <div className="rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-4 flex items-start gap-3">
+      <div className="rounded-lg border border-[#86daff]/30 bg-[#132240] p-4 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#86daff] mt-0.5" />
         <div className="flex-1">
           <div className="text-[#86daff] font-medium">Can't Show The Seat List</div>
@@ -363,6 +363,7 @@ export default function HomeGamesSeatReservation({
           key={table.id}
           table={table}
           offers={lineupTables.find(item => item.id === table.id)?.offers || []}
+          layout={lineupTables.find(item => item.id === table.id)?.layout}
           currentUserId={currentUserId}
           isHost={isHost}
           busy={busy}
@@ -388,7 +389,7 @@ export default function HomeGamesSeatReservation({
 
       <CasinoActionDialog
         open={!!startPrompt}
-        eyebrow="Host table control"
+        eyebrow="Host Table Control"
         title="Start This Table?"
         message={startPrompt?.message || ''}
         confirmLabel="Start Table"

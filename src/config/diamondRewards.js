@@ -687,9 +687,13 @@ export const REWARDS = {
 
   phone_verified: {
     key: 'phone_verified',
-    label: 'Verify Your Phone For A Free VIP Month',
-    description: 'Confirm your phone number with a one-time code to get 1 month of VIP free. No card needed. Once per account.',
-    diamonds: 25,
+    label: 'Verify Your Phone For 500 Free Diamonds',
+    description: 'Confirm your phone number with a one-time code to get 500 free Diamonds. No card needed. Once per account.',
+    // Dan, 2026-12-17: the phone pays 500 Diamonds and never VIP. Paid by
+    // pages/api/sms/verify-otp.js through the Mint (op signup:<uid>), not by
+    // award_diamonds_v2, so this figure is what the screen shows, not a
+    // catalog payout.
+    diamonds: 500,
     maxPerDay: 1,
     category: 'profile',
     countsTowardDailyCap: false,

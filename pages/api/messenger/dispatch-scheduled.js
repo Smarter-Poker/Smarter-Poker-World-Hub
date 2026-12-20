@@ -19,7 +19,8 @@
  * that directory at CI, and forbids pg_cron for application logic. The
  * sanctioned shape is a CRON_SECRET bearer on a normal route driven by Open
  * Claw - the same pattern /api/news/digest and /api/club-arena/union-invoice
- * use. Each minute it collects owner welcomes due ten minutes after club admission.
+ * use. The second 10-minute club owner welcome follow-up was retired on
+ * 2026-12-19 per owner instruction; only user-scheduled messages dispatch here.
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -57,32 +58,14 @@ export default async function handler(req, res) {
         }
 
         const limit = Math.min(parseInt(req.query?.limit, 10) || 200, 1000);
-        // Separate queues, both idempotent. Start both before waiting for either:
-        // a scheduled-message failure or slow call must not hold a due club welcome.
-        const db = getSupabase();
-        const dispatch = async name => db.rpc(name, { p_limit: limit });
-        const [scheduled, owner] = await Promise.allSettled([
-            dispatch('fn_messenger_dispatch_scheduled'),
-            dispatch('fn_dispatch_club_owner_welcomes'),
-        ]);
-        const welcomes = owner.status === 'fulfilled' ? owner.value?.data : null;
-        const welcomeError = owner.status === 'rejected' ? owner.reason : owner.value?.error;
-        const welcomeFailed = welcomeError || !Number.isSafeInteger(welcomes?.sent);
-        if (welcomeFailed) {
-            console.warn('[dispatch-scheduled] owner welcomes unavailable:', welcomeError?.message || 'Invalid Receipt');
-        }
+        const { data, error } = await getSupabase()
+            .rpc('fn_messenger_dispatch_scheduled', { p_limit: limit });
 
-        if (scheduled.status === 'rejected') throw scheduled.reason;
-        const { data, error } = scheduled.value;
         if (error) {
             console.warn('[dispatch-scheduled] failed:', error.message);
             return res.status(500).json({ success: false, error: error.message });
         }
-        if (owner.status === 'rejected') throw owner.reason;
-        if (welcomeFailed) {
-            return res.status(503).json({ success: false, error: 'Owner Welcome Dispatch Unavailable' });
-        }
-        return res.status(200).json({ success: true, ...(data || {}), ownerWelcomes: welcomes });
+        return res.status(200).json({ success: true, ...(data || {}) });
     } catch (err) {
         try { reportApiError(err, req); } catch (_e) { console.warn('[dispatch-scheduled] error reporting failed'); }
         console.error('[dispatch-scheduled] error:', err.message);
