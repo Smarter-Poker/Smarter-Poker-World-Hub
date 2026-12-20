@@ -643,7 +643,7 @@ export default async function handler(req, res) {
                       const { lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
                       await lookupAndMatchLeadId(supabase, {
                           email: authedEmail || '',
-                          phone: normalizedPhone || '',
+                          phone: cleanPhone || '',
                           userId: authedUserId,
                       });
                   } catch { /* non-blocking lead phone match */ }

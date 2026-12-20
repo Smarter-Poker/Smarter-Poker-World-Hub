@@ -32,39 +32,48 @@ export async function reconcileTicketQueueStatuses(supabase, { limit = 100 } = {
   out.scanned = rows.length;
 
   const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
-  const [membersRes, profilesRes, handsRes] = await Promise.all([
-    supabase
-      .from('club_members')
-      .select('user_id, club_id, hands_played')
-      .in('user_id', userIds)
-      .then((r) => r)
-      .catch(() => ({ data: [] })),
-    supabase
-      .from('profiles')
-      .select('id, phone_verified')
-      .in('id', userIds)
-      .then((r) => r)
-      .catch(() => ({ data: [] })),
-    supabase
-      .from('meta_conversion_receipts')
-      .select('user_id')
-      .eq('event_name', 'FirstHandPlayed')
-      .in('user_id', userIds)
-      .then((r) => r)
-      .catch(() => ({ data: [] })),
-  ]);
+  const memberRows = [];
+  const profileRows = [];
+  const handRows = [];
+  for (let start = 0; start < userIds.length; start += 50) {
+    const batch = userIds.slice(start, start + 50);
+    const [membersRes, profilesRes, handsRes] = await Promise.all([
+      supabase
+        .from('club_members')
+        .select('user_id, club_id, hands_played')
+        .in('user_id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('profiles')
+        .select('id, phone_verified')
+        .in('id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+      supabase
+        .from('meta_conversion_receipts')
+        .select('user_id')
+        .eq('event_name', 'FirstHandPlayed')
+        .in('user_id', batch)
+        .then((r) => r)
+        .catch(() => ({ data: [] })),
+    ]);
+    if (Array.isArray(membersRes?.data)) memberRows.push(...membersRes.data);
+    if (Array.isArray(profilesRes?.data)) profileRows.push(...profilesRes.data);
+    if (Array.isArray(handsRes?.data)) handRows.push(...handsRes.data);
+  }
 
   const memberPairs = new Set();
   const playedUsers = new Set();
-  for (const m of membersRes?.data || []) {
+  for (const m of memberRows) {
     if (m?.user_id && m?.club_id) memberPairs.add(`${m.user_id}:${m.club_id}`);
     if (m?.user_id && Number(m.hands_played || 0) > 0) playedUsers.add(m.user_id);
   }
-  for (const h of handsRes?.data || []) {
+  for (const h of handRows) {
     if (h?.user_id) playedUsers.add(h.user_id);
   }
   const verifiedUsers = new Set(
-    (profilesRes?.data || []).filter((p) => p?.phone_verified === true).map((p) => p.id),
+    profileRows.filter((p) => p?.phone_verified === true).map((p) => p.id),
   );
 
   const nowIso = new Date().toISOString();

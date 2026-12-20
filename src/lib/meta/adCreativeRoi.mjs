@@ -28,38 +28,41 @@ export async function buildAdIdRoiLeaderboard(supabase, { windowDays = 14, nowMs
     let playedSet = new Set();
 
     if (matchedIds.length > 0) {
-      const [membersRes, profilesRes, handsRes] = await Promise.all([
-        supabase
-          .from('club_members')
-          .select('user_id, hands_played')
-          .eq('club_id', KINGS_CLUB_UUID)
-          .in('user_id', matchedIds)
-          .then((r) => r)
-          .catch(() => ({ data: [] })),
-        supabase
-          .from('profiles')
-          .select('id, phone_verified')
-          .in('id', matchedIds)
-          .then((r) => r)
-          .catch(() => ({ data: [] })),
-        supabase
-          .from('meta_conversion_receipts')
-          .select('user_id')
-          .eq('event_name', 'FirstHandPlayed')
-          .in('user_id', matchedIds)
-          .then((r) => r)
-          .catch(() => ({ data: [] })),
-      ]);
+      for (let start = 0; start < matchedIds.length; start += 50) {
+        const batch = matchedIds.slice(start, start + 50);
+        const [membersRes, profilesRes, handsRes] = await Promise.all([
+          supabase
+            .from('club_members')
+            .select('user_id, hands_played')
+            .eq('club_id', KINGS_CLUB_UUID)
+            .in('user_id', batch)
+            .then((r) => r)
+            .catch(() => ({ data: [] })),
+          supabase
+            .from('profiles')
+            .select('id, phone_verified')
+            .in('id', batch)
+            .then((r) => r)
+            .catch(() => ({ data: [] })),
+          supabase
+            .from('meta_conversion_receipts')
+            .select('user_id')
+            .eq('event_name', 'FirstHandPlayed')
+            .in('user_id', batch)
+            .then((r) => r)
+            .catch(() => ({ data: [] })),
+        ]);
 
-      for (const m of membersRes?.data || []) {
-        if (m?.user_id) joinedSet.add(m.user_id);
-        if (m?.user_id && Number(m.hands_played || 0) > 0) playedSet.add(m.user_id);
-      }
-      for (const p of profilesRes?.data || []) {
-        if (p?.id && p.phone_verified === true) verifiedSet.add(p.id);
-      }
-      for (const h of handsRes?.data || []) {
-        if (h?.user_id) playedSet.add(h.user_id);
+        for (const m of membersRes?.data || []) {
+          if (m?.user_id) joinedSet.add(m.user_id);
+          if (m?.user_id && Number(m.hands_played || 0) > 0) playedSet.add(m.user_id);
+        }
+        for (const p of profilesRes?.data || []) {
+          if (p?.id && p.phone_verified === true) verifiedSet.add(p.id);
+        }
+        for (const h of handsRes?.data || []) {
+          if (h?.user_id) playedSet.add(h.user_id);
+        }
       }
     }
 

@@ -2430,19 +2430,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         <span className="bridge-provider-mark" aria-hidden="true" />
                         {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
                       </button>
-                      {iabInfo?.googleBlocked ? (
+                      <button
+                        type="button"
+                        className={`bridge-provider bridge-google${iabInfo?.googleBlocked ? ' is-iab-demoted' : ''}`}
+                        disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}
+                      >
+                        <span className="bridge-provider-mark" aria-hidden="true" />
+                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                      </button>
+                      {iabInfo?.googleBlocked && (
                         <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
                           Google Sign-In Requires Safari Or Chrome. Use Facebook Above, Email Below, Or{' '}
                           <button type="button" className="bridge-link" onClick={handleCopySignupLink}>
                             {linkCopied ? 'Link Copied' : 'Copy Link'}
                           </button>
                         </p>
-                      ) : (
-                        <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
-                          <span className="bridge-provider-mark" aria-hidden="true" />
-                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                        </button>
                       )}
                     </>
                   ) : (
@@ -2706,6 +2709,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               border: 1px solid rgba(0, 212, 255, 0.36); cursor: pointer;
             }
             .signup-alias-pill:hover { background: rgba(0, 212, 255, 0.24); }
+            .bridge-google.is-iab-demoted { opacity: 0.65; }
             .signup-iab-google-note {
               margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
               color: #b7d0e8; background: rgba(9, 23, 38, 0.72); border: 1px solid rgba(122, 162, 198, 0.24);

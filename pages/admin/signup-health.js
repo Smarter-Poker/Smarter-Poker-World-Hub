@@ -752,7 +752,7 @@ export default function SignupHealthDashboard(props) {
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
                 nowMs={nowMs}
-                onReconciled={() => loadData({ forceRefresh: true })}
+                onReconciled={() => loadDashboard({ isRefresh: true })}
                 onRowUpdated={(updatedRow) => {
                     setState((prev) => ({
                         ...prev,
