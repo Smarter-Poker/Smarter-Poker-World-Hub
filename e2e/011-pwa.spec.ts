@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { installRealtimeSessionGuard } from './fixtures/realtimeSessionGuard';
 
 // ╔═══════════════════════════════════════════════════════════╗
 // ║  PWA TESTS — Service Worker and Offline Capability        ║
@@ -64,6 +65,9 @@ test.describe('PWA — Security Headers (Vercel only)', () => {
 
 test.describe('PWA — Standalone Mobile Escape & Operator Console Chrome', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  test.beforeEach(async ({ context }) => {
+    await installRealtimeSessionGuard(context);
+  });
 
   test('standalone launch clears trapped /admin/signup-health sp:last-route instead of hijacking /hub', async ({ page }) => {
     await page.addInitScript(() => {
