@@ -75,6 +75,13 @@ test('used card preflight consults only this customer, excludes own claims and n
     limit() { return { data: [{}] }; } };
   assert.equal(await hasUsedIntroCard(stripe, db, 'cus_A', accountId), true);
   assert.equal(await hasUsedIntroCard(stripe, db, null, accountId), false);
+  const oversized = { paymentMethods: { list: async ({ limit }) => {
+    assert.equal(limit, 20);
+    return { data: Array.from({ length: 25 }, (_, i) => ({ customer: 'cus_A', card: { fingerprint: 'key'+i } })) };
+  } } };
+  await hasUsedIntroCard(oversized, { ...db, in(key, ids) {
+    assert.equal(ids.length, 20); assert.equal(ids.at(-1), 'key19'); return this;
+  } }, 'cus_A',accountId);
   await assert.rejects(hasUsedIntroCard(stripe, { ...db, limit: () => ({ error: Error('offline') }) }, 'cus_A', accountId));
   assert.deepEqual(vipAcquisitionMetadata({ user_metadata: { acquisition_utm_source: 'reddit' } }), { vip_acquisition_source: 'reddit' });
   assert.deepEqual(vipAcquisitionMetadata({ user_metadata: { acquisition_utm_source: 'private@example.org' } }), {});

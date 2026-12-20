@@ -2083,6 +2083,30 @@
       "sha256": "714a833e7e79b4578e13985a32d4c1510e2ef84ba7a1250060d86367cbdeff4a",
       "installedVersion": "20261219201248",
       "installedName": "kings_club_conversion_ticket_queue_and_funnel"
+    },
+    {
+      "path": "supabase/migrations/20261220103158_align_signup_health_view_sp_real_humans.sql",
+      "sha256": "7a1d1aa63a73d8b6248468e7e3e34af5286e213d0f3ed7fa2fa4f835c95da9a4",
+      "installedVersion": "20261220103158",
+      "installedName": "align_signup_health_view_sp_real_humans"
+    },
+    {
+      "path": "supabase/migrations/20261220151656_vip_paid_receipt_fields.sql",
+      "sha256": "0ed2d22152f44463f5aa5d0efc131195b626b3b5992f551cb55c19cb0ff07cb9",
+      "installedVersion": "20261220151656",
+      "installedName": "vip_paid_receipt_fields"
+    },
+    {
+      "path": "supabase/migrations/20261220151713_settle_vip_renewal_stipend.sql",
+      "sha256": "10cb99b173c6756fe841a160598195af2bd8ded9fc2b1063ed9ceb3b75bbcecf",
+      "installedVersion": "20261220151713",
+      "installedName": "settle_vip_renewal_stipend"
+    },
+    {
+      "path": "supabase/migrations/20261220151932_vip_prelaunch_receipts.sql",
+      "sha256": "bdfde0b16beafef28dd54d95e6e2d1483fab35ed7f82b70f9e44258d92c16242",
+      "installedVersion": "20261220151932",
+      "installedName": "vip_prelaunch_receipts"
     }
   ]
 }

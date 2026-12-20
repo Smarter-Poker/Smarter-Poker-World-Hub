@@ -1,12 +1,12 @@
 # VIP paid receipts, December 20, 2026
 
-## Historical audit before settlement
+## Historical settlement verified at 15:31 UTC
 
-**Both historical grants remain pending at 15:20 UTC. No Diamonds were granted, no chip balances were changed, and there are no resolved settlement alerts.** The original production probe rolled back. The restricted function has been installed and exercised only in disposable PostgreSQL. A verified service must still run the production simulation, verify rollback, and confirm both exact ledger deltas before committing.
+Both players received 500 promotional Diamonds each through the authorized service. The production dry run returned 500 Diamonds and zero new chips per person, and rollback left both balances unchanged. The commit returned the same totals. Readback confirmed exactly one signup mint with a transaction record per account, both original posted credits, unchanged VIP expirations and two resolved financial alerts. A second comparison against Stripe found nine fulfilled bundles and three full refunds, with no missing awards.
 
 The Stripe audit found twelve paid first-month invoices. Three had full refunds after payment-method reuse. Seven had active memberships and both exact grants. The owner extended the bundle to two older purchases, preserving their prior credits.
 
-Slimmons purchased on December 11. A November 5 tournament credit already used the welcome award. BLACKBET purchased on December 15 and received 25 promo chips from the cashier four minutes later. Each is owed exactly 500 promotional Diamonds. Neither is due another 25 chips or a second VIP month. The settlement verifies both subscription owners and posted chip credits and uses the existing signup mint key. Proof requires two independent mint records, two signup receipts referencing the original credits, and two resolved financial alerts.
+Slimmons purchased on December 11. A November 5 tournament credit already used the welcome award. BLACKBET purchased on December 15 and received 25 promo chips from the cashier four minutes later. Both signup receipts link to the original chip records. Neither account received a new chip grant or a second month. The settlement uses the existing signup mint key and rejects replay.
 
 ## Recurrence prevention
 
