@@ -7,7 +7,8 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * Auth: Bearer token required
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
@@ -55,6 +56,10 @@ export default async function handler(req, res) {
       const normalizedCode = code.trim().toUpperCase();
 
       try {
+          // Every attempt is counted per verified account in the database,
+          // hit or miss, BEFORE the code is looked up (2026-12-20).
+          if (!(await applyDurableRateLimit(getSupabase(), res, promoRedeemLimit(user.id)))) return;
+
           // ── CLAIM ONE USE, IN ONE TRANSACTION ──
           // fn_promo_code_claim locks the code row, refuses an inactive,
           // expired, used-up or already redeemed code, inserts the redemption

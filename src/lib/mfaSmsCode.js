@@ -70,6 +70,17 @@
    no allowance; every cap below is unchanged for a real send. Same rule as
    /api/sms/send-otp, from one function: recentCodeSend (phoneVerification.mjs).
 
+   ═══ BACKUP CODES ARE COUNTED TOO (2026-12-20) ═════════════════════════
+   The text code had the durable per-account counter above; the backup code,
+   checked by three routes (challenge, disable, authenticator remove), had
+   only each route's in-memory limiter, and fn_consume_mfa_backup_code keeps
+   no count of misses. Someone holding the password could keep guessing: a
+   new server instance, or a new address, started them at zero again.
+   consumeBackupCode below is the ONE door to that function: it counts the
+   attempt per account (10 per 15 minutes, hit or miss, its own key so a
+   locked text code still leaves the backup code usable) BEFORE the consume
+   call, and a counter that cannot be read is a refusal.
+
    ═══ THE FACTOR IS BOUND TO ITS NUMBER (2026-12-08, review F2.3) ═══════
    Codes used to go to whatever profiles.phone said at that moment, and a
    password-only session could change that column. The enrolled number is now
@@ -187,6 +198,84 @@ export async function durableAllow(supabase, key, limit, windowSeconds) {
         console.warn('[mfaSmsCode] Durable limit threw:', err?.message || err);
         return 'unavailable';
     }
+}
+
+/* ── Backup codes: one counted door to fn_consume_mfa_backup_code ───────── */
+
+export const MAX_BACKUP_CODE_CHECKS_PER_WINDOW = 10;
+export const BACKUP_CODE_CHECK_WINDOW_SECONDS = 15 * 60;
+
+/** A backup code is 8 hex characters. */
+export function looksLikeBackupCode(code) {
+    return /^[0-9a-fA-F]{8}$/.test(String(code || '').trim());
+}
+
+/** Backup codes are stored as the sha256 of their upper-case form. */
+export function hashBackupCode(code) {
+    return crypto.createHash('sha256').update(String(code).trim().toUpperCase()).digest('hex');
+}
+
+/**
+ * Count one backup-code attempt for `userId`, then consume the code.
+ * `userId` must be the id verified from the session, never a body value.
+ *
+ * @returns {ok:true, remaining}
+ *        | {ok:false, reason:'limited'|'unavailable', status, body}  counter refused: nothing was consumed
+ *        | {ok:false, reason:'error', error}                         the consume call failed
+ *        | {ok:false, reason:'invalid'}                              wrong or already-used code
+ */
+export async function consumeBackupCode(supabase, userId, rawCode) {
+    if (!supabase || !userId || !looksLikeBackupCode(rawCode)) {
+        return { ok: false, reason: 'invalid' };
+    }
+    const lock = await durableAllow(
+        supabase, `backup-code-check:mfa:${userId}`,
+        MAX_BACKUP_CODE_CHECKS_PER_WINDOW, BACKUP_CODE_CHECK_WINDOW_SECONDS,
+    );
+    if (lock === 'unavailable') {
+        return {
+            ok: false, reason: 'unavailable', status: 503,
+            body: { error: 'Unable to verify right now. Please try again.' },
+        };
+    }
+    if (lock !== 'ok') {
+        return {
+            ok: false, reason: 'limited', status: 429,
+            body: {
+                error: 'Too many attempts. Try again in 15 minutes.',
+                tooManyAttempts: true,
+                locked: true,
+                retryAfter: BACKUP_CODE_CHECK_WINDOW_SECONDS,
+            },
+        };
+    }
+    // The RPC holds SELECT ... FOR UPDATE, so two concurrent requests with
+    // the same code cannot both succeed.
+    const { data, error } = await supabase.rpc('fn_consume_mfa_backup_code', {
+        p_user_id: userId,
+        p_hashed_code: hashBackupCode(rawCode),
+    });
+    if (error) return { ok: false, reason: 'error', error };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row?.consumed) return { ok: false, reason: 'invalid' };
+    return { ok: true, remaining: row.remaining_count };
+}
+
+/**
+ * Answer for a counter refusal from consumeBackupCode. True when it answered.
+ * `titleCase` is for the routes whose copy is Title Case.
+ */
+export function sendBackupCodeRefusal(res, result, { titleCase = false } = {}) {
+    if (!result || result.ok || (result.reason !== 'limited' && result.reason !== 'unavailable')) return false;
+    const body = { ...result.body };
+    if (titleCase) {
+        body.error = result.reason === 'limited'
+            ? 'Too Many Attempts. Try Again In 15 Minutes.'
+            : 'Backup Code Could Not Be Checked. Try Again';
+    }
+    if (result.reason === 'limited') res.setHeader('Retry-After', String(BACKUP_CODE_CHECK_WINDOW_SECONDS));
+    res.status(result.status).json(body);
+    return true;
 }
 
 /**

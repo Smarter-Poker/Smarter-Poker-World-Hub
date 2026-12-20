@@ -15,8 +15,26 @@
 // cap follows; __tests__/messenger-autosave-is-never-throttled.law.test.mjs
 // fails if any client timer stops matching these numbers.
 
+// The fastest any surface saves. Club Arena's app carries its own copy of the
+// floating dock, which calls this server and still saves a draft 600 ms after
+// each pause and the reading position 400 ms after each scroll. Both World
+// Hub composers are slower (below), so the caps are computed from these two
+// until Club Arena's copy is changed; lower them only together with it.
 export const DRAFT_SAVE_DELAY_MS = 600;
 export const POSITION_SAVE_DELAY_MS = 400;
+
+// The full-page messenger and World Hub's floating dock (owner instruction,
+// 2026-12-20):
+//   - a draft is saved to the account 1.5 s after typing pauses, which cuts
+//     database writes by more than half against 600 ms; the draft is on the
+//     device from the first keystroke either way;
+//   - the reading position is saved when the person leaves the conversation,
+//     hides the tab or closes the page, never while they are still scrolling;
+//   - save notices from other tabs are answered with one re-read per
+//     conversation per PEER_REREAD_DELAY_MS, not one per notice.
+export const FULL_PAGE_DRAFT_SAVE_DELAY_MS = 1500;
+export const DOCK_DRAFT_SAVE_DELAY_MS = FULL_PAGE_DRAFT_SAVE_DELAY_MS;
+export const PEER_REREAD_DELAY_MS = 750;
 export const CONTINUITY_WINDOW_MS = 60_000;
 
 // The most automatic saves one composer can produce in a window: a save can
@@ -25,7 +43,8 @@ export const AUTOSAVE_CEILING = Math.ceil(CONTINUITY_WINDOW_MS / DRAFT_SAVE_DELA
     + Math.ceil(CONTINUITY_WINDOW_MS / POSITION_SAVE_DELAY_MS);
 
 // Saves a person makes by hand in the same window: pin, save a message,
-// cancel a reply, and the draft clear that follows each sent message.
+// cancel a reply, and the draft clear after a sent message when the send
+// could not clear the draft itself (src/lib/messenger/sentDraft.mjs).
 export const EXPLICIT_SAVE_ALLOWANCE = 30;
 
 // Reads a person causes directly: opening conversations, returning to the tab,

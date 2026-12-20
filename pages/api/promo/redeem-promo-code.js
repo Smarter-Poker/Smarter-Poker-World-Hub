@@ -2,7 +2,8 @@ import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/s
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 // Redeem a promo code after successful signup
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit, applyDurableRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { promoRedeemLimit } from '../../../src/lib/promo/promoGuessLimits.mjs';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { claimPromoCode, releasePromoCode, recordRewardApplied, promoRewardGrantsVip, VIP_IS_ONLY_BOUGHT_MESSAGE } from '../../../src/lib/promo/promoRedemption';
 
@@ -39,6 +40,11 @@ export default async function handler(req, res) {
       }
 
       try {
+          // Every attempt is counted per verified account in the database,
+          // hit or miss, BEFORE the code is looked up (2026-12-20). One
+          // counter with /api/promo/redeem.
+          if (!(await applyDurableRateLimit(getSupabase(), res, promoRedeemLimit(userId)))) return;
+
           // 1. Fetch the promo code
           const { data: promo, error: promoError } = await getSupabase()
               .from('promo_codes')
