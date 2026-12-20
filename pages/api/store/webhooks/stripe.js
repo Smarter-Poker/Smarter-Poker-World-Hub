@@ -25,7 +25,9 @@ import {
     deliverVipLifecycleNotice,
 } from '../../../../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalEmail.mjs';
-import { vipDiscountedAdmissionDecision } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
+import { refundedIntroSession, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
+import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
+import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
 import { applyVipPromoAward } from '../../../../src/lib/store/vipPromoAwards.mjs';
 import { sendMetaPurchase } from '../../../../src/lib/meta/conversionsApi.mjs';
 import {
@@ -1189,6 +1191,9 @@ async function compensateDeniedVipSubscription(subscription, paymentContext, {
         : await discoverInitialSubscriptionPayment(subscription);
     await refundDeniedVipSubscription(subscription.id, exactPaymentContext, { denialReason });
     await cancelDeniedVipSubscription(subscription.id);
+    if (denialReason === 'vip_intro_card_reused' && exactPaymentContext.checkoutSession?.metadata?.checkout_intent_hash) {
+        await releaseRefundedIntro(getSupabase(), exactPaymentContext.checkoutSession);
+    }
 }
 
 async function compensateVipReactivationConflict(subscription, triggerInvoice) {
@@ -2201,6 +2206,23 @@ async function handleRefund(charge) {
             }
             order = recovered.data;
         } else {
+            // A refused signup has no purchase or VIP ledger row by design.
+            // Re-read the exact compensation. An early refund event can arrive
+            // before cancellation, in which case Stripe must retry.
+            if (charge.id && chargeAmount === VIP_INTRO_OFFER.firstPeriodCents
+                && cumulativeRefund === chargeAmount && charge.currency === 'usd') {
+                const refunds = await stripe.refunds.list({ charge: charge.id, limit: 100 });
+                const reuse = refunds.data.find((refund) =>
+                    refund.metadata?.smarter_poker_reason === VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused
+                );
+                if (reuse) {
+                    const session = await refundedIntroSession(stripe, reuse.metadata.stripe_subscription_id, charge.id);
+                    if (session) {
+                        await releaseRefundedIntro(getSupabase(), session);
+                        return;
+                    }
+                }
+            }
             throw new Error('Stripe refund could not be correlated to a commerce record');
         }
     }

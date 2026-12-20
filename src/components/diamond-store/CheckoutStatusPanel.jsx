@@ -6,7 +6,15 @@ import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
 import { checkoutReceiptHref } from '../../lib/store/checkoutReconciliation';
 import { formatUsdCents } from '../../lib/store/formatStoreMoney.mjs';
 
+import { VIP_SIGNUP_PROMO_COPY } from '../../lib/store/vipSignupPromo.mjs';
+
 const COPY = {
+  refunded: {
+    eyebrow: 'VIP Signup Canceled',
+    title: '$1 Refunded',
+    body: VIP_SIGNUP_PROMO_COPY.reusedRefund,
+    mark: 'Refunded',
+  },
   verifying: {
     eyebrow: 'Transaction Seal',
     title: 'Verifying Your Purchase',

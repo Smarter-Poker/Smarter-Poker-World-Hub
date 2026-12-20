@@ -49,6 +49,8 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
   offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
   offerChipsNote: '25 Chips Available Once Per Account With Verified Phone.',
+  paymentLimit: 'One $1 Signup Per Account And Payment Method. If Your Payment Method Was Used Before, We Refund The $1 And Cancel The New Subscription.',
+  reusedRefund: 'This Payment Method Already Received The $1 Offer. We Refunded The Full $1 And Canceled This Signup. No New VIP Month, Chips Or Diamonds Were Added. Use A Different Eligible Payment Method.',
   offerCta: 'Join VIP For $1',
   // Phone verification only.
   phoneTitle: 'Verify Your Phone For 500 Free Diamonds',

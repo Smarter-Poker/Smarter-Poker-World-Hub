@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { verifiedIntroRefund } from '../../../src/lib/store/vipIntroRefund.mjs';
 
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -220,7 +221,9 @@ export default async function handler(req, res) {
     }
 
     const record = await lookupRecord(session, user.id);
-    const status = publicStatus(session, record?.status);
+    const status = !record && await verifiedIntroRefund(stripe, session)
+      ? 'refunded'
+      : publicStatus(session, record?.status);
 
     return res.status(200).json({
       success: true,
