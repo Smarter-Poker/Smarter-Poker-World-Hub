@@ -34,6 +34,7 @@ import {
     makeCallRoomName, parseCallRoomConversation, callReceiptContent, normalizeCallType, isConversationId,
     CALL_RING_TIMEOUT_MS,
 } from '../../lib/calls/callRoom.mjs';
+import { sendPaced } from '../../lib/messenger/pacedSend.mjs';
 const IncomingCallScreen = dynamic(() => import('./IncomingCallScreen'), { ssr: false, loading: () => null });
 const CallScreen = dynamic(() => import('./CallScreen'), { ssr: false, loading: () => null });
 
@@ -179,12 +180,17 @@ export default function CallProvider({ children }) {
     const writeReceipt = useCallback((c, status) => {
         if (!c || c.role !== 'caller' || !isConversationId(c.conversationId)) return;
         const durationSeconds = status === 'completed' && c.answeredAt ? (Date.now() - c.answeredAt) / 1000 : 0;
-        postJson('/api/messenger/send-message', {
+        // MSGR-PACED-SEND-1: the receipt goes through the paced sender, which
+        // keeps one requestId and retries after a refusal. It used to be sent
+        // once, so a call that ended while the send allowance was used up
+        // left no receipt in the thread.
+        sendPaced([{
+            key: c.id,
             conversationId: c.conversationId,
             requestId: uuid(),
             content: callReceiptContent({ callType: c.callType, status, durationSeconds }),
-        }).then(result => {
-            if (!result.ok) console.warn('[CallProvider] call receipt was not saved:', result.data?.error || result.status);
+        }], { fetch: authedFetch }).then(outcome => {
+            if (outcome.notSent.length) console.warn('[CallProvider] call receipt was not saved:', outcome.notSent[0].reason);
         }).catch(error => console.warn('[CallProvider] call receipt failed:', error?.message || error));
     }, []);
 
