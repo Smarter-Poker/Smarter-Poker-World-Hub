@@ -20,6 +20,7 @@ export async function verifyJoinOperations({ q, value, migration, club, host, ad
         '20261220224002_join_delivery_options','20261220224003_join_delivery_gate',
         '20261220224101_restore_dismissed_join','20261220224301_club_join_interactions',
         '20261220224302_retry_failed_club_join','20261220224303_club_join_operations',
+        '20261220224600_join_summary_members','20261220224601_join_alert_eligibility',
     ].map(migration);
     for (const sql of release) await q(sql);
     const claim = (player, id = null) => q('select * from claim_recent_club_join_pushes($1,$2)', [player,id]);

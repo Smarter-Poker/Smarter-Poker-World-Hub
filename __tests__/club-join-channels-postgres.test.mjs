@@ -15,7 +15,13 @@ CREATE ROLE anon;
 CREATE ROLE authenticated;
 CREATE ROLE service_role;
 CREATE SCHEMA smarter_private;
-CREATE TABLE public.club_members(user_id uuid,club_id uuid,status text);
+CREATE TABLE public.club_members(user_id uuid,club_id uuid,status text,is_active boolean DEFAULT true,role text DEFAULT 'member',
+  departed_at timestamptz,membership_lifecycle_status text);
+CREATE FUNCTION smarter_private.club_invite_join_notification_recipient(uuid,uuid) RETURNS uuid LANGUAGE sql AS
+ $$ SELECT '00000000-0000-4000-8000-000000000003'::uuid $$;
+CREATE FUNCTION smarter_private.club_invite_join_upline_recipients(uuid,uuid,uuid) RETURNS TABLE(recipient_user_id uuid,upline_role text)
+ LANGUAGE sql AS $$ SELECT NULL::uuid,NULL::text WHERE false $$;
+
 CREATE TABLE public.push_subscriptions(id uuid,user_id uuid,device_id text,is_active boolean);
 CREATE TABLE smarter_private.push_device_receipts(subscription_id uuid,recipient_user_id uuid,displayed_at timestamptz);
 GRANT SELECT ON public.club_members,public.push_subscriptions TO service_role;
@@ -77,13 +83,13 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         const { rows: prefs } = await a.query("SELECT preferences->'club_join' AS channels FROM notification_preferences");
         assert.deepEqual(prefs, [{ channels: { feed: false, push: false, sound: false, email: true } }]);
         await a.query('RESET ROLE');
-        const insert = async (who, metadata = {}, status = 'queued', age = '0 min') => {
+        const insert = async (who, metadata = {}, status = 'queued', age = '0 min', actor = member) => {
             const data = { club_id: club, membership_status: 'active', join_delivery: true, ...metadata };
             const { rows: [n] } = await a.query(`INSERT INTO notifications
                 VALUES (gen_random_uuid(),$1,$2,'club_invite_joined',$3,date_trunc('minute',now())-$4::interval)
-                RETURNING id`, [who, member, data, age]);
-            await a.query(`INSERT INTO public.club_join_deliveries(notification_id,recipient_user_id,member_user_id,club_id,state,admission_id,recipient_role,queued_at) VALUES($1,$2,$3,$4,$5,gen_random_uuid(),'inviter',CASE WHEN $5='queued' THEN now() END)`,
-                [n.id, who, member, club, status]);
+                RETURNING id`, [who, actor, data, age]);
+            await a.query(`INSERT INTO public.club_join_deliveries(notification_id,recipient_user_id,member_user_id,club_id,state,admission_id,recipient_role,queued_at) VALUES($1,$2,$3,$4,$5,gen_random_uuid(),$6,CASE WHEN $5='queued' THEN now() END)`,
+                [n.id, who, actor, club, status, metadata.recipient_role || 'inviter']);
             return n.id;
         };
         const claim = async conn => (await conn.query('SELECT * FROM claim_club_join_email()')).rows;
@@ -119,7 +125,7 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         // Exercise the installed function pins against the original definitions,
         // then use unchanged delivery receipts to test the new triggers.
         for (const file of ['20261220224001_join_delivery_preferences', '20261220224002_join_delivery_options',
-            '20261220224003_join_delivery_gate']) {
+            '20261220224003_join_delivery_gate','20261220224600_join_summary_members','20261220224601_join_alert_eligibility']) {
             await a.query(readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8'));
         }
         const option = (key, value, scope='global', id='') => b.query(
@@ -152,17 +158,30 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         await option('daily',true);
         await set(b,'email',true);
         await a.query("UPDATE notification_preferences SET quiet_hours_tz='America/Chicago' WHERE user_id=$1", [viewer]);
-        for(let i=0;i<2;i++) {
+        const notices = [];
+        await a.query("UPDATE club_members SET role='admin' WHERE user_id=$1",[viewer]);
+        for(const actor of [member, other]) {
             await ageReceipts();
-            const n = await notice(await insert(viewer,{recipient_role:'admin',referee_id:member}));
+            const id = await insert(viewer,{recipient_role:'admin',referee_id:actor},'queued','0 min',actor);
+            notices.push(id);
+            await a.query("INSERT INTO club_members(user_id,club_id,status) VALUES($1,$2,'active')",[actor,club]);
+            await a.query("INSERT INTO club_join_admissions(club_id,member_user_id,admission_id) SELECT club_id,member_user_id,admission_id FROM club_join_deliveries WHERE notification_id=$1",[id]);
+            const n = await notice(id);
             assert.equal(n.read,false);
             assert.equal(n.data.join_push_off,false);
         }
         const daily = (await a.query("SELECT summary_count,extract(hour from slot at time zone 'America/Chicago')::int AS hour FROM club_join_email_receipts WHERE summary_count IS NOT NULL")).rows;
         assert.deepEqual(daily,[{summary_count:2,hour:9}]);
         assert.deepEqual((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows,[]);
+        const eligible = async () => (await b.query('SELECT * FROM club_join_alert_eligible($1)',[notices])).rows;
+        assert.equal((await eligible()).length,2);
+        await a.query("UPDATE club_members SET role='member' WHERE user_id=$1",[viewer]);
+        assert.deepEqual(await eligible(),[]);
+        await a.query("UPDATE club_members SET role='admin' WHERE user_id=$1",[viewer]);
+        await a.query("UPDATE notifications SET read=true WHERE id=$1",[notices[0]]);
+        assert.deepEqual((await eligible()).map(n=>n.notification_id),[notices[1]]);
         await a.query('UPDATE club_join_email_receipts SET next_attempt=now(),slot=now() WHERE summary_count IS NOT NULL');
-        assert.equal((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows[0].summary_count,2);
+        assert.equal((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows[0].summary_count,1);
         assert.deepEqual(await claim(b),[]);
     } finally {
         await Promise.all(clients.map(c => c.end()));
