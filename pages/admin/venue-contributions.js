@@ -34,7 +34,7 @@ export default function VenueContributionReview() {
     try {
       const { response, tokenMissing } = await adminFetch(
         `/api/admin/venue-contributions?status=${encodeURIComponent(status)}&offset=${offset}${venueFilter ? `&venue_id=${venueFilter}` : ''}`,
-        { redirectOn401: false, cache: 'no-store' },
+        { redirectOn401: false, credentials: 'include', cache: 'no-store' },
       );
       if (tokenMissing || !response) {
         if (current === sequence.current) setError('Sign in with a staff account to read venue contributions.');
