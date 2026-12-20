@@ -2275,6 +2275,12 @@
       "sha256": "f5e7ba46380786c265f2ea740bc56e225b1b227a7cc990a8bdc9a24e6eae6f0b",
       "installedVersion": "20261220213033",
       "installedName": "kings_club_ad_offer_hardening_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261220224302_api_rate_limit_refusals.sql",
+      "sha256": "4798ebf1ee2cb41b5e4feb401adb8f095b4f1834639bd4310938612325e65838",
+      "installedVersion": "20261220224302",
+      "installedName": "api_rate_limit_refusals"
     }
   ]
 }

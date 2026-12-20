@@ -80,7 +80,10 @@ export async function loadRoute(routePath, { imports = {}, requires = {}, global
     const exports = imports[name]
       || (name === 'serviceRoleKey' ? keyDouble : undefined)
       || (name === 'decoyCredentials' ? decoyDouble : undefined)
-      || (name === 'webhookReplay' ? webhookReplayDouble : undefined);
+      || (name === 'webhookReplay' ? webhookReplayDouble : undefined)
+      // The limiter's refusal counter (src/lib/rateLimitRefusals.mjs) reports to the
+      // database; under test it counts nothing unless a suite supplies its own.
+      || (name === 'rateLimitRefusals' ? { noteRefusal: () => {} } : undefined);
     if (!exports) throw new Error(`Unexpected import in ${routePath}: ${specifier}`);
     return new vm.SyntheticModule(Object.keys(exports), function () {
       for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
