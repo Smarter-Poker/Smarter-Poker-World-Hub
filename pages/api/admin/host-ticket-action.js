@@ -37,11 +37,126 @@ const ALLOWED_ACTIONS = new Set([
     'mark_duplicate',
     'mark_declined',
     'send_reminder',
+    'batch_send_reminder',
     'reconcile_queue',
     'generate_prefill_link',
     'approve_and_payout',
 ]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function logTicketOperatorAudit(adm, { actorId, action, targetId = null, details = {} }) {
+    if (!adm || typeof adm.from !== 'function') return;
+    try {
+        await adm.from('admin_audit_log').insert({
+            admin_user_id: actorId || null,
+            actor_role: actorId ? 'admin' : 'admin_secret',
+            action: `host_ticket_${action}`,
+            target_type: 'club_invite_ticket_queue',
+            target_id: targetId || null,
+            details,
+        });
+    } catch {
+        /* non-blocking audit record */
+    }
+}
+
+async function deliverTicketReminder(adm, row, nowIso) {
+    if (row.ticket_status === 'duplicate' || row.ticket_status === 'declined') {
+        return { status: 409, ok: false, error: `Cannot send reminder for a ${row.ticket_status} ticket entry.` };
+    }
+    if (row.reminder_sent_at) {
+        return { status: 200, ok: true, alreadySent: true, row };
+    }
+
+    const [{ data: authLookup }, { data: prof }] = await Promise.all([
+        adm.auth.admin.getUserById(row.user_id).catch(() => ({ data: null })),
+        adm.from('profiles').select('username, phone, phone_verified').eq('id', row.user_id).maybeSingle(),
+    ]);
+
+    const playerEmail = authLookup?.user?.email || '';
+    const verifiedPhone = prof?.phone_verified === true && typeof prof?.phone === 'string' && /^\+[1-9]\d{7,14}$/.test(prof.phone.trim())
+        ? prof.phone.trim()
+        : '';
+    if (!playerEmail && !verifiedPhone) {
+        return { status: 422, ok: false, error: 'Player has neither an email address nor a verified phone number for reminder delivery.' };
+    }
+
+    // Atomically claim reminder_sent_at BEFORE calling external email/SMS APIs
+    // so concurrent clicks or double-taps cannot send duplicate Twilio SMS.
+    const { data: claimedRow, error: claimErr } = await adm
+        .from('club_invite_ticket_queue')
+        .update({ reminder_sent_at: nowIso, updated_at: nowIso })
+        .eq('id', row.id)
+        .is('reminder_sent_at', null)
+        .select('*')
+        .maybeSingle();
+    if (claimErr) {
+        return { status: 500, ok: false, error: claimErr.message || 'Could not claim reminder delivery slot.' };
+    }
+    if (!claimedRow) {
+        return { status: 200, ok: true, alreadySent: true, row };
+    }
+
+    const playerName = row.username || prof?.username || row.display_name || 'Player';
+    const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
+    let emailSent = false;
+    let smsSent = false;
+
+    if (playerEmail) {
+        const subject = 'Your Kings Club Tournament Ticket Is Ready On Smarter.Poker';
+        const text = [
+            `Hi ${playerName},`,
+            '',
+            'Your Kings Club host Dan (KingFish) has your tournament ticket ready on Smarter.Poker.',
+            'Open the Kings Club lobby now to take your seat before the next tournament starts:',
+            lobbyUrl,
+            '',
+            'Free to play social poker. No real-money gambling.',
+        ].join('\n');
+        const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;">
+          <p style="margin:0 0 8px;color:#38bdf8;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Smarter.Poker · Kings Club</p>
+          <h2 style="margin:0 0 12px;color:#ffffff;font-size:22px;">Your Tournament Ticket Is Ready, ${escapeHtml(playerName)}!</h2>
+          <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#d6e4f2;">Your host Dan (KingFish) has prepared your Kings Club tournament ticket. Jump straight into the Kings Club lobby to register before the next scheduled tournament starts.</p>
+          <p style="margin:0 0 18px;"><a href="${escapeHtml(lobbyUrl)}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
+          <p style="margin:0;font-size:12px;color:#94a3b8;">Smarter.Poker is a free-to-play social poker platform. No real-money gambling.</p>
+        </div>`;
+        const eRes = await sendTransactionalEmail({
+            to: playerEmail,
+            subject,
+            html,
+            text,
+            idempotencyKey: `kings-ticket-ready:${row.id}`,
+        });
+        emailSent = Boolean(eRes && eRes.ok === true);
+    }
+
+    if (verifiedPhone) {
+        const smsRes = await sendSms(
+            `Smarter.Poker Kings Club: ${playerName}, your host Dan has your tournament ticket ready! Open Kings Club: ${lobbyUrl}`,
+            { to: verifiedPhone, sb: adm }
+        );
+        smsSent = Boolean(smsRes?.ok);
+    }
+
+    if (!emailSent && !smsSent) {
+        // Roll back the atomic claim so an operator can cleanly retry.
+        const { error: updErr } = await adm
+            .from('club_invite_ticket_queue')
+            .update({ reminder_sent_at: null, updated_at: new Date().toISOString() })
+            .eq('id', row.id)
+            .eq('reminder_sent_at', nowIso);
+        if (updErr) console.warn('[host-ticket-action] reminder claim rollback failed:', updErr.message);
+        return {
+            status: 502,
+            ok: false,
+            error: 'Reminder delivery failed on all available channels. Ticket was not stamped so you can retry.',
+            emailSent: false,
+            smsSent: false,
+        };
+    }
+
+    return { status: 200, ok: true, emailSent, smsSent, row: claimedRow };
+}
 
 function escapeHtml(value) {
     return String(value || '')
@@ -107,7 +222,53 @@ async function handler(req, res) {
                 flushPendingMetaCapiReceipts(adm),
             ]);
             const health = await evaluateSilentFunnelHealth(adm);
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                details: { updated: reconcile?.updated || 0, backfilled: reconcile?.backfilled || 0, capiSent: capiFlush?.sent || 0 },
+            });
             return res.status(200).json({ ok: true, reconcile, capiFlush, health });
+        }
+
+        if (action === 'batch_send_reminder') {
+            const rawIds = Array.isArray(body.ids) ? body.ids : [];
+            const ids = [...new Set(rawIds.map((x) => (typeof x === 'string' ? x.trim() : '')).filter((x) => UUID_RE.test(x)))].slice(0, 25);
+            if (ids.length === 0) {
+                return res.status(400).json({ error: 'Provide at least one valid ticket ID for batch reminder delivery.' });
+            }
+            const { data: batchRows, error: batchErr } = await adm
+                .from('club_invite_ticket_queue')
+                .select('*')
+                // in-list: bounded to <= 25 validated UUIDs (.slice(0, 25))
+                .in('id', ids);
+            if (batchErr) {
+                return res.status(500).json({ error: batchErr.message || 'Failed to load ticket queue batch.' });
+            }
+            const nowIso = new Date().toISOString();
+            let sent = 0;
+            let alreadySent = 0;
+            let skipped = 0;
+            let failed = 0;
+            const updatedRows = [];
+            for (const item of batchRows || []) {
+                const r = await deliverTicketReminder(adm, item, nowIso);
+                if (r.ok && r.alreadySent) {
+                    alreadySent += 1;
+                } else if (r.ok) {
+                    sent += 1;
+                    if (r.row) updatedRows.push(r.row);
+                } else if (r.status === 409 || r.status === 422) {
+                    skipped += 1;
+                } else {
+                    failed += 1;
+                }
+            }
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                details: { requested: ids.length, sent, alreadySent, skipped, failed },
+            });
+            return res.status(200).json({ ok: true, sent, alreadySent, skipped, failed, updatedRows });
         }
 
         if (action === 'generate_prefill_link') {
@@ -200,103 +361,40 @@ async function handler(req, res) {
                 .select('*')
                 .maybeSingle();
             if (updErr) return res.status(500).json({ error: updErr.message || 'Update failed' });
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                targetId: id,
+                details: { username: row.username || row.display_name || null, nextStatus, hasNote: Boolean(notes) },
+            });
             return res.status(200).json({ ok: true, row: updated });
         }
 
         // action === 'send_reminder'
-        if (row.ticket_status === 'duplicate' || row.ticket_status === 'declined') {
-            return res.status(409).json({ error: `Cannot send reminder for a ${row.ticket_status} ticket entry.` });
-        }
-        if (row.reminder_sent_at) {
-            return res.status(200).json({ ok: true, alreadySent: true, row });
-        }
-
-        const [{ data: authLookup }, { data: prof }] = await Promise.all([
-            adm.auth.admin.getUserById(row.user_id).catch(() => ({ data: null })),
-            adm.from('profiles').select('username, phone, phone_verified').eq('id', row.user_id).maybeSingle(),
-        ]);
-
-        const playerEmail = authLookup?.user?.email || '';
-        const verifiedPhone = prof?.phone_verified === true && typeof prof?.phone === 'string' && /^\+[1-9]\d{7,14}$/.test(prof.phone.trim())
-            ? prof.phone.trim()
-            : '';
-        if (!playerEmail && !verifiedPhone) {
-            return res.status(422).json({ error: 'Player has neither an email address nor a verified phone number for reminder delivery.' });
-        }
-
-        // Atomically claim reminder_sent_at BEFORE calling external email/SMS APIs
-        // so concurrent clicks or double-taps cannot send duplicate Twilio SMS.
-        const { data: claimedRow, error: claimErr } = await adm
-            .from('club_invite_ticket_queue')
-            .update({ reminder_sent_at: nowIso, updated_at: nowIso })
-            .eq('id', id)
-            .is('reminder_sent_at', null)
-            .select('*')
-            .maybeSingle();
-        if (claimErr) {
-            return res.status(500).json({ error: claimErr.message || 'Could not claim reminder delivery slot.' });
-        }
-        if (!claimedRow) {
-            return res.status(200).json({ ok: true, alreadySent: true, row });
-        }
-
-        const playerName = row.username || prof?.username || row.display_name || 'Player';
-        const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
-        let emailSent = false;
-        let smsSent = false;
-
-        if (playerEmail) {
-            const subject = 'Your Kings Club Tournament Ticket Is Ready On Smarter.Poker';
-            const text = [
-                `Hi ${playerName},`,
-                '',
-                'Your Kings Club host Dan (KingFish) has your tournament ticket ready on Smarter.Poker.',
-                'Open the Kings Club lobby now to take your seat before the next tournament starts:',
-                lobbyUrl,
-                '',
-                'Free to play social poker. No real-money gambling.',
-            ].join('\n');
-            const html = `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;">
-              <p style="margin:0 0 8px;color:#38bdf8;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Smarter.Poker · Kings Club</p>
-              <h2 style="margin:0 0 12px;color:#ffffff;font-size:22px;">Your Tournament Ticket Is Ready, ${escapeHtml(playerName)}!</h2>
-              <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#d6e4f2;">Your host Dan (KingFish) has prepared your Kings Club tournament ticket. Jump straight into the Kings Club lobby to register before the next scheduled tournament starts.</p>
-              <p style="margin:0 0 18px;"><a href="${escapeHtml(lobbyUrl)}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
-              <p style="margin:0;font-size:12px;color:#94a3b8;">Smarter.Poker is a free-to-play social poker platform. No real-money gambling.</p>
-            </div>`;
-            const eRes = await sendTransactionalEmail({
-                to: playerEmail,
-                subject,
-                html,
-                text,
-                idempotencyKey: `kings-ticket-ready:${row.id}`,
-            });
-            emailSent = Boolean(eRes && eRes.ok === true);
-        }
-
-        if (verifiedPhone) {
-            const smsRes = await sendSms(
-                `Smarter.Poker Kings Club: ${playerName}, your host Dan has your tournament ticket ready! Open Kings Club: ${lobbyUrl}`,
-                { to: verifiedPhone, sb: adm }
-            );
-            smsSent = Boolean(smsRes?.ok);
-        }
-
-        if (!emailSent && !smsSent) {
-            // Roll back the atomic claim so an operator can cleanly retry.
-            const { error: updErr } = await adm
-                .from('club_invite_ticket_queue')
-                .update({ reminder_sent_at: null, updated_at: new Date().toISOString() })
-                .eq('id', id)
-                .eq('reminder_sent_at', nowIso);
-            if (updErr) console.warn('[host-ticket-action] reminder claim rollback failed:', updErr.message);
-            return res.status(502).json({
-                error: 'Reminder delivery failed on all available channels. Ticket was not stamped so you can retry.',
-                emailSent: false,
-                smsSent: false,
+        const reminderResult = await deliverTicketReminder(adm, row, nowIso);
+        if (!reminderResult.ok) {
+            return res.status(reminderResult.status || 500).json({
+                error: reminderResult.error,
+                ...(reminderResult.emailSent !== undefined ? { emailSent: reminderResult.emailSent, smsSent: reminderResult.smsSent } : {}),
             });
         }
-
-        return res.status(200).json({ ok: true, emailSent, smsSent, row: claimedRow });
+        if (!reminderResult.alreadySent) {
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                targetId: id,
+                details: {
+                    username: row.username || row.display_name || null,
+                    emailSent: Boolean(reminderResult.emailSent),
+                    smsSent: Boolean(reminderResult.smsSent),
+                },
+            });
+        }
+        return res.status(200).json({
+            ok: true,
+            ...(reminderResult.alreadySent ? { alreadySent: true } : { emailSent: reminderResult.emailSent, smsSent: reminderResult.smsSent }),
+            row: reminderResult.row,
+        });
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch { /* non-blocking */ }

@@ -2169,6 +2169,18 @@
       "installedName": "arena_onboarding_metrics"
     },
     {
+      "path": "supabase/migrations/20261220180316_wave4_real_humans_rpc.sql",
+      "sha256": "cbfcbd156d13984dca67c54da1319a60526263151ed6c9a128e01860512c1119",
+      "installedVersion": "20261220180316",
+      "installedName": "wave4_real_humans_rpc"
+    },
+    {
+      "path": "supabase/migrations/20261220180317_wave4_chip_offers_pending_index.sql",
+      "sha256": "67954fdbfe11bf05334cf835f9e399aaa21241d1ba6b87f411dba71a152bc08b",
+      "installedVersion": "20261220180317",
+      "installedName": "wave4_chip_offers_pending_index"
+    },
+    {
       "path": "supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql",
       "sha256": "c58d577354d34705ee0332c897425748cfa6da586df0c543f13d97a6702d1679",
       "installedVersion": "20261220181258",

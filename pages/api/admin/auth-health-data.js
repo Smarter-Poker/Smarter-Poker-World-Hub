@@ -245,6 +245,20 @@ async function handler(req, res) {
                 }
             };
 
+            const safeOperatorAuditQuery = () => {
+                try {
+                    const q = adm
+                        .from('admin_audit_log')
+                        .select('id, admin_user_id, actor_role, action, target_id, details, created_at')
+                        .eq('target_type', 'club_invite_ticket_queue')
+                        .order('created_at', { ascending: false })
+                        .limit(20);
+                    return safePromise(q, { data: [] });
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
+
             const realActivityPromise = loadSharedRealActivity(true);
 
             const corePromises = [
@@ -255,8 +269,9 @@ async function handler(req, res) {
                 safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
                 safeFunnelQuery(),
                 realActivityPromise,
+                safeOperatorAuditQuery(),
             ];
-            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity] = await Promise.all(corePromises);
+            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity, auditRes] = await Promise.all(corePromises);
             const slowBlock = section === 'all' ? await loadSlowBlock(realActivity) : null;
 
             const useCanonicalCounts = Boolean(
@@ -373,6 +388,8 @@ async function handler(req, res) {
                 generatedAt: new Date().toISOString(),
                 dataSources,
                 recentSignups,
+                providerCompletionMatrix: Array.isArray(realActivity?.providerCompletionMatrix) ? realActivity.providerCompletionMatrix : [],
+                recentOperatorActions: Array.isArray(auditRes?.data) ? auditRes.data : [],
                 signupTrend,
                 kingsClubInvites,
                 kingsClubTickets: ticketRows,

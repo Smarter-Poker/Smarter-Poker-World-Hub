@@ -401,13 +401,48 @@ export function recordFirstTouch(win = typeof window !== 'undefined' ? window : 
   }
 }
 
+function readMetaAttrCookieFallback(win, now) {
+  try {
+    const cookieStr = typeof win?.document?.cookie === 'string' ? win.document.cookie : '';
+    if (!cookieStr) return null;
+    const match = /(?:^|;\s*)sp_meta_attr=([^;]+)/.exec(cookieStr);
+    if (!match || !match[1]) return null;
+    const parsed = JSON.parse(decodeURIComponent(match[1]));
+    if (!parsed || typeof parsed !== 'object') return null;
+    const rec = {};
+    const utmSource = cleanTag(parsed.utmSource || parsed.utm_source);
+    const utmMedium = cleanTag(parsed.utmMedium || parsed.utm_medium);
+    const utmCampaign = cleanTag(parsed.utmCampaign || parsed.utm_campaign);
+    const utmContent = cleanTag(parsed.utmContent || parsed.utm_content);
+    const utmTerm = cleanTag(parsed.utmTerm || parsed.utm_term);
+    const fbclid = cleanClickId(parsed.fbclid);
+    if (utmSource) rec.utm_source = utmSource;
+    if (utmMedium) rec.utm_medium = utmMedium;
+    if (utmCampaign) rec.utm_campaign = utmCampaign;
+    if (utmContent) rec.utm_content = utmContent;
+    if (utmTerm) rec.utm_term = utmTerm;
+    if (fbclid) {
+      rec.fbclid = fbclid;
+      if (!rec.utm_source) rec.utm_source = 'facebook';
+      if (!rec.utm_medium) rec.utm_medium = 'social';
+    }
+    if (!hasTouchSignal(rec)) return null;
+    rec.landing_path = sanitizeLandingPath(win.location?.pathname || '/i');
+    rec.captured_at = parsed.ts ? new Date(Number(parsed.ts)).toISOString() : new Date(now).toISOString();
+    return rec;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** Metadata keys merged into supabase.auth.signUp options.data. */
 export function firstTouchMetadata(win = typeof window !== 'undefined' ? window : undefined, now = Date.now()) {
   try {
     if (!win || !win.localStorage) return {};
     const rec =
       readStored(win.localStorage, now) ||
-      parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer);
+      parseFirstTouch(win.location?.search, win.location?.pathname, now, win.document?.referrer) ||
+      readMetaAttrCookieFallback(win, now);
     const landing = readStoredLanding(win.localStorage, now);
     const unlock = readUnlockIntent(win, now);
     const out = {};

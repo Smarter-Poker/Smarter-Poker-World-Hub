@@ -39,6 +39,7 @@ import { getSessionToken } from '../../src/lib/authUtils';
 import { hasPrefillParams, searchWithoutPrefill, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 
 import { BridgeInviteHandoff } from '../../src/components/landing/BridgeAuthShell';
+import { recordFirstTouch } from '../../src/lib/acquisition/firstTouch.mjs';
 import styles from '../../styles/ClubInvite.module.css';
 
 const ORIGIN = 'https://smarter.poker';
@@ -180,6 +181,9 @@ export default function ClubInviteLanding({ invite, code, preview, signupHref, s
 
     useEffect(() => {
         if (!invite || preview) return;
+        // Record UTM / fbclid / referrer synchronously BEFORE replacing location so
+        // ad attribution never loses the async _app.js dynamic-import race.
+        try { recordFirstTouch(window); } catch { /* storage may be blocked */ }
         if (getSessionToken()) {
             rememberInvite(invite.code);
             window.location.replace(invite.joinPath);

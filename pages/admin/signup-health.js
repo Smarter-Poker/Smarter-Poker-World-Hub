@@ -473,6 +473,8 @@ export default function SignupHealthDashboard(props) {
                 generatedAt: json.generatedAt || new Date().toISOString(),
                 dataSources: json.dataSources || prev.dataSources || null,
                 recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
+                providerCompletionMatrix: Array.isArray(json.providerCompletionMatrix) ? json.providerCompletionMatrix : [],
+                recentOperatorActions: Array.isArray(json.recentOperatorActions) ? json.recentOperatorActions : [],
                 signupTrend: json.signupTrend !== undefined ? json.signupTrend : prev.signupTrend,
                 growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
@@ -654,7 +656,9 @@ export default function SignupHealthDashboard(props) {
     const quickJumpLinks = [
         { href: '#counts', label: 'Counts' },
         { href: '#latest-signups', label: 'Live Signups' },
+        { href: '#provider-completion', label: 'Auth Doors' },
         { href: '#kings-club-tickets', label: 'Tickets' },
+        { href: '#operator-actions', label: 'Audit' },
         { href: '#growth-scorecard', label: 'Growth' },
         { href: '#personal-invite-link-builder', label: 'Link Builder' },
         { href: '#kings-club-ad-funnel', label: 'Ad Funnel' },
@@ -754,12 +758,23 @@ export default function SignupHealthDashboard(props) {
 
             <SignupTrendCard trend={signupTrend} />
 
+            <ProviderCompletionMatrixCard
+                rows={state.providerCompletionMatrix || state.attribution?.providerCompletionMatrix || []}
+            />
+
             <LatestRealSignupsCard signups={recentSignups} nowMs={nowMs} />
 
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
                 nowMs={nowMs}
                 onReconciled={() => loadDashboard({ isRefresh: true })}
+                onRowsUpdated={(updatedRows) => {
+                    const byId = new Map((updatedRows || []).map((r) => [r.id, r]));
+                    setState((prev) => ({
+                        ...prev,
+                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => byId.get(r.id) || r),
+                    }));
+                }}
                 onRowUpdated={(updatedRow) => {
                     setState((prev) => ({
                         ...prev,
@@ -767,6 +782,8 @@ export default function SignupHealthDashboard(props) {
                     }));
                 }}
             />
+
+            <RecentOperatorActionsCard actions={state.recentOperatorActions || []} nowMs={nowMs} />
 
             <div id="growth-scorecard" style={{ scrollMarginTop: 76 }}>
                 {slowLoading && !state.growth ? (
@@ -1685,10 +1702,169 @@ function SignupTrendCard({ trend }) {
     );
 }
 
+function titleCaseProvider(raw) {
+    const clean = String(raw || 'email').trim().toLowerCase();
+    if (clean === 'google') return 'Google';
+    if (clean === 'facebook') return 'Facebook';
+    if (clean === 'email') return 'Email';
+    return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : 'Email';
+}
+
+function ProviderCompletionMatrixCard({ rows }) {
+    const list = Array.isArray(rows) ? rows : [];
+    const total = list.reduce((sum, r) => sum + Number(r?.signups || 0), 0);
+    if (total === 0) return null;
+
+    return (
+        <section
+            id="provider-completion"
+            aria-labelledby="provider-completion-title"
+            data-testid="provider-completion-matrix-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="provider-completion-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Completion Matrix By Auth Door (7 Days)
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Real Human Funnel From Signup Through Verified Email, Verified Phone, Club Join, And First Hand Played.
+                    </p>
+                </div>
+                <span style={S.attrBadge}>Total Humans: {total}</span>
+            </div>
+            <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Completion Matrix By Auth Door">
+                <table style={S.table}>
+                    <thead>
+                        <tr>
+                            <th style={S.th}>Auth Door</th>
+                            <th style={S.th}>Signups</th>
+                            <th style={S.th}>Email Verified</th>
+                            <th style={S.th}>Phone Verified</th>
+                            <th style={S.th}>Club Joined</th>
+                            <th style={S.th}>First Hand</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {list.map((r) => (
+                            <tr key={r.provider}>
+                                <td style={S.td}><strong>{titleCaseProvider(r.provider)}</strong></td>
+                                <td style={S.td}>{Number(r.signups || 0)}</td>
+                                <td style={S.td}>{Number(r.emailVerified || 0)} ({Number(r.emailVerifiedPct || 0)}%)</td>
+                                <td style={S.td}>{Number(r.phoneVerified || 0)} ({Number(r.phoneVerifiedPct || 0)}%)</td>
+                                <td style={S.td}>{Number(r.clubJoined || 0)} ({Number(r.clubJoinedPct || 0)}%)</td>
+                                <td style={S.td}>{Number(r.firstHandPlayed || 0)} ({Number(r.firstHandPct || 0)}%)</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    );
+}
+
+function RecentOperatorActionsCard({ actions, nowMs }) {
+    const list = Array.isArray(actions) ? actions : [];
+    const labelForAction = (act) => {
+        const clean = String(act || '').replace(/^host_ticket_/, '');
+        if (clean === 'mark_issued') return 'Marked Ticket Issued';
+        if (clean === 'mark_duplicate') return 'Marked Duplicate';
+        if (clean === 'mark_declined') return 'Marked Declined';
+        if (clean === 'send_reminder') return 'Sent Ticket Reminder';
+        if (clean === 'batch_send_reminder') return 'Sent Batch Reminders';
+        if (clean === 'reconcile_queue') return 'Synced Queue Statuses';
+        return clean || 'Operator Action';
+    };
+
+    return (
+        <section
+            id="operator-actions"
+            aria-labelledby="operator-actions-title"
+            data-testid="recent-operator-actions-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="operator-actions-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Recent Operator Actions
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Latest Audit Trail For Ticket Fulfillment, Reminders, And Queue Syncs.
+                    </p>
+                </div>
+                <span style={S.attrBadge}>Entries: {list.length}</span>
+            </div>
+            {list.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>No Ticket Operator Actions Recorded Yet.</p>
+            ) : (
+                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Recent Operator Actions">
+                    <table style={S.table}>
+                        <thead>
+                            <tr>
+                                <th style={S.th}>When</th>
+                                <th style={S.th}>Action</th>
+                                <th style={S.th}>Summary</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {list.map((item, idx) => {
+                                const d = item?.details && typeof item.details === 'object' ? item.details : {};
+                                const summaryParts = [];
+                                if (d.username) summaryParts.push(`Player: ${d.username}`);
+                                if (typeof d.sent === 'number') summaryParts.push(`Sent: ${d.sent}`);
+                                if (typeof d.updated === 'number') summaryParts.push(`Synced: ${d.updated}`);
+                                if (d.emailSent || d.smsSent) summaryParts.push(`Email: ${d.emailSent ? 'Yes' : 'No'} | SMS: ${d.smsSent ? 'Yes' : 'No'}`);
+                                return (
+                                    <tr key={item.id || idx}>
+                                        <td style={S.td}>{fmtAge(item.created_at, nowMs)}</td>
+                                        <td style={S.td}><strong>{labelForAction(item.action)}</strong></td>
+                                        <td style={S.td}>{summaryParts.join(' | ') || 'Recorded'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
 function LatestRealSignupsCard({ signups, nowMs }) {
     const [copiedId, setCopiedId] = useState(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [providerFilter, setProviderFilter] = useState('all');
     const copyTimerRef = useRef(null);
     const rows = Array.isArray(signups) ? signups : [];
+    const filteredRows = rows.filter((row) => {
+        if (providerFilter !== 'all') {
+            const p = String(row?.authProvider || 'email').toLowerCase();
+            if (p !== providerFilter) return false;
+        }
+        const q = searchTerm.trim().toLowerCase();
+        if (!q) return true;
+        return [row?.username, row?.displayName, row?.authProvider, row?.emailStatus]
+            .some((v) => String(v || '').toLowerCase().includes(q));
+    });
+
+    const handleExportCsv = () => {
+        downloadSafeCsv(
+            `real-signups-${new Date().toISOString().slice(0, 10)}.csv`,
+            ['Created At', 'Username', 'Display Name', 'Provider', 'Email Status', 'Phone Verified', 'Profile Completed', 'Hands Played'],
+            filteredRows.map((r) => [
+                r.createdAt || '',
+                r.username || '',
+                r.displayName || '',
+                r.authProvider || 'email',
+                r.emailStatus || (r.emailVerified ? 'verified' : 'unconfirmed'),
+                r.phoneVerified ? 'Yes' : 'No',
+                r.profileCompleted ? 'Yes' : 'No',
+                Number(r.totalHandsPlayed || 0),
+            ]),
+        );
+    };
 
     useEffect(() => () => {
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -1725,11 +1901,47 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                         Human Accounts Only (Excludes Horses And Synthetic Probes). Zero Private Profile Fields Exposed.
                     </p>
                 </div>
-                <span style={S.attrBadge}>Showing: {rows.length}</span>
+                <div style={S.badgeGroup}>
+                    <span style={S.attrBadge}>Showing: {filteredRows.length} / {rows.length}</span>
+                    {filteredRows.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleExportCsv}
+                            data-testid="export-signups-csv-btn"
+                            style={S.actionBtnSecondary}
+                        >
+                            Export CSV
+                        </button>
+                    )}
+                </div>
             </div>
 
-            {rows.length === 0 ? (
-                <p style={{ ...S.p, color: '#aabcc4' }}>No Recent Human Signups Loaded Yet.</p>
+            {rows.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+                    <input
+                        type="search"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Search Player, Provider, Or Status"
+                        aria-label="Search Real Signups"
+                        style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}
+                    />
+                    {['all', 'google', 'facebook', 'email'].map((prov) => (
+                        <button
+                            key={prov}
+                            type="button"
+                            aria-pressed={providerFilter === prov}
+                            onClick={() => setProviderFilter(prov)}
+                            style={providerFilter === prov ? S.actionBtnPrimary : S.actionBtnSecondary}
+                        >
+                            {prov === 'all' ? 'All Doors' : titleCaseProvider(prov)}
+                        </button>
+                    ))}
+                </div>
+            )}
+
+            {filteredRows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>{rows.length === 0 ? 'No Recent Human Signups Loaded Yet.' : 'No Signups Match The Current Filter.'}</p>
             ) : (
                 <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Latest Real Signups">
                     <table style={S.table}>
@@ -1744,7 +1956,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((row, idx) => {
+                            {filteredRows.map((row, idx) => {
                                 const rowKey = row.id || `${row.username || 'row'}-${idx}`;
                                 const hands = Number(row.totalHandsPlayed || 0);
                                 return (
@@ -1792,10 +2004,11 @@ function LatestRealSignupsCard({ signups, nowMs }) {
     );
 }
 
-function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }) {
+function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReconciled, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const [statusFilter, setStatusFilter] = useState('all');
+    const [ticketSearch, setTicketSearch] = useState('');
     const [noteDrafts, setNoteDrafts] = useState({});
     const [copiedUserId, setCopiedUserId] = useState(null);
     const copyTimerRef = useRef(null);
@@ -1803,12 +2016,88 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
     const pendingCount = rows.filter((r) => r.ticket_status === 'pending').length;
     const issuedCount = rows.filter((r) => r.ticket_status === 'issued').length;
     const flaggedCount = rows.filter((r) => r.risk_level === 'high' || r.risk_level === 'medium').length;
+    const unplayedCount = rows.filter((r) => r.ticket_status === 'pending' && r.club_joined === true && r.first_hand_played !== true).length;
+    const remindableRows = rows.filter((r) => r.ticket_status === 'pending' && !r.reminder_sent_at);
     const filteredRows = rows.filter((r) => {
-        if (statusFilter === 'pending') return r.ticket_status === 'pending';
-        if (statusFilter === 'issued') return r.ticket_status === 'issued';
-        if (statusFilter === 'flagged') return r.risk_level === 'high' || r.risk_level === 'medium';
-        return true;
+        if (statusFilter === 'pending' && r.ticket_status !== 'pending') return false;
+        if (statusFilter === 'issued' && r.ticket_status !== 'issued') return false;
+        if (statusFilter === 'flagged' && !(r.risk_level === 'high' || r.risk_level === 'medium')) return false;
+        if (statusFilter === 'unplayed' && !(r.ticket_status === 'pending' && r.club_joined === true && r.first_hand_played !== true)) return false;
+        const q = ticketSearch.trim().toLowerCase();
+        if (!q) return true;
+        return [r.username, r.display_name, r.utm_campaign, r.utm_source, r.auth_method, r.notes]
+            .some((v) => String(v || '').toLowerCase().includes(q));
     });
+
+    const handleExportTicketsCsv = () => {
+        downloadSafeCsv(
+            `kings-club-tickets-${new Date().toISOString().slice(0, 10)}.csv`,
+            ['Created At', 'Username', 'Display Name', 'Status', 'Auth Method', 'Club Joined', 'First Hand Played', 'Phone Verified', 'Reminder Sent', 'Risk Level', 'UTM Source', 'UTM Campaign', 'Notes'],
+            filteredRows.map((r) => [
+                r.created_at || '',
+                r.username || '',
+                r.display_name || '',
+                r.ticket_status || 'pending',
+                r.auth_method || '',
+                r.club_joined ? 'Yes' : 'No',
+                r.first_hand_played ? 'Yes' : 'No',
+                r.phone_verified ? 'Yes' : 'No',
+                r.reminder_sent_at || '',
+                r.risk_level || 'low',
+                r.utm_source || '',
+                r.utm_campaign || '',
+                r.notes || '',
+            ]),
+        );
+    };
+
+    const runBatchReminders = async () => {
+        const targetIds = remindableRows.slice(0, 25).map((r) => r.id).filter(Boolean);
+        if (targetIds.length === 0) return;
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+            if (!window.confirm(`Send Ticket Ready Reminders To ${targetIds.length} Unreminded Pending Player(s)?`)) return;
+        }
+        setBusyId('batch_reminder');
+        setFeedback(null);
+        try {
+            const token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                credentials: 'include',
+                body: JSON.stringify({ action: 'batch_send_reminder', ids: targetIds }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Batch Reminders.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || `Batch Reminder Failed (HTTP ${res.status})` });
+                return;
+            }
+            if (Array.isArray(json.updatedRows) && json.updatedRows.length > 0 && typeof onRowsUpdated === 'function') {
+                onRowsUpdated(json.updatedRows);
+            }
+            setFeedback({
+                type: 'ok',
+                text: `Batch Reminders Complete: Sent ${Number(json.sent || 0)}, Already Sent ${Number(json.alreadySent || 0)}, Skipped ${Number(json.skipped || 0)}, Failed ${Number(json.failed || 0)}.`,
+            });
+        } catch {
+            setFeedback({ type: 'error', text: 'Batch Reminder Request Failed.' });
+        } finally {
+            setBusyId(null);
+        }
+    };
 
     useEffect(() => () => {
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -1941,6 +2230,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
     const filterOptions = [
         { key: 'all', label: `All (${rows.length})` },
         { key: 'pending', label: `Pending (${pendingCount})` },
+        { key: 'unplayed', label: `Joined / 0 Hands (${unplayedCount})` },
         { key: 'issued', label: `Issued (${issuedCount})` },
         { key: 'flagged', label: `Flagged (${flaggedCount})` },
     ];
@@ -1975,13 +2265,42 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
                     >
                         {busyId === 'reconcile' ? 'Syncing...' : 'Sync Queue Statuses'}
                     </button>
+                    {remindableRows.length > 0 && (
+                        <button
+                            type="button"
+                            disabled={busyId !== null}
+                            onClick={runBatchReminders}
+                            data-testid="batch-send-reminders-btn"
+                            style={{ ...S.actionBtnPrimary, opacity: busyId !== null ? 0.6 : 1 }}
+                        >
+                            {busyId === 'batch_reminder' ? 'Sending...' : `Send Pending Reminders (${Math.min(remindableRows.length, 25)})`}
+                        </button>
+                    )}
+                    {filteredRows.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleExportTicketsCsv}
+                            data-testid="export-tickets-csv-btn"
+                            style={S.actionBtnSecondary}
+                        >
+                            Export CSV
+                        </button>
+                    )}
                     <a href="/hub/club-arena/clubs/kings-club" style={{ ...S.attrBadge, textDecoration: 'none', color: '#00D4FF' }}>
                         Open Kings Club
                     </a>
                 </div>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }} role="group" aria-label="Filter Ticket Queue">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14, alignItems: 'center' }} role="group" aria-label="Filter Ticket Queue">
+                <input
+                    type="search"
+                    value={ticketSearch}
+                    onChange={(e) => setTicketSearch(e.target.value)}
+                    placeholder="Search Ticket Queue By Player, Campaign, Or Note"
+                    aria-label="Search Ticket Queue"
+                    style={{ ...S.noteInput, minWidth: 220, flex: '1 1 220px' }}
+                />
                 {filterOptions.map((opt) => (
                     <button
                         key={opt.key}
@@ -2181,6 +2500,29 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
             )}
         </section>
     );
+}
+
+function csvSafeCell(value) {
+    const raw = String(value ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+function downloadSafeCsv(filename, headers, rows) {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const lines = [
+        headers.map(csvSafeCell).join(','),
+        ...rows.map((r) => r.map(csvSafeCell).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function fallbackCopyText(value) {
@@ -2568,6 +2910,8 @@ function KingsClubAdFunnelCard({ funnel }) {
                                         <th style={S.th}>Taps</th>
                                         <th style={S.th}>Step 2</th>
                                         <th style={S.th}>Finished</th>
+                                        <th style={S.th}>Club Joined</th>
+                                        <th style={S.th}>First Hand</th>
                                         <th style={S.th}>Finish Rate</th>
                                     </tr>
                                 </thead>
@@ -2578,6 +2922,8 @@ function KingsClubAdFunnelCard({ funnel }) {
                                             <td style={S.td}>{row.oauth_tap}</td>
                                             <td style={S.td}>{row.step2_reached}</td>
                                             <td style={S.td}>{row.signup_completed}</td>
+                                            <td style={S.td}>{Number(row.club_joined || 0)}</td>
+                                            <td style={S.td}>{Number(row.first_hand || 0)}</td>
                                             <td style={S.td}>{pctOf(row.signup_completed, row.oauth_tap || row.step2_reached)}</td>
                                         </tr>
                                     ))}

@@ -127,4 +127,15 @@ test.describe('PWA — Standalone Mobile Escape & Operator Console Chrome', () =
     await expect(page.getByRole('menuitem', { name: 'Auth Health' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'World Hub' })).toHaveAttribute('href', '/hub');
   });
+
+  test('/hub/admin/* offsets operator console bar cleanly below UniversalHeader', async ({ page }) => {
+    await page.addInitScript(() => {
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
+      const fakeJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ exp: futureExp, sub: 'e2e-admin' }))}.sig`;
+      window.localStorage.setItem('smarter-poker-auth', JSON.stringify({ access_token: fakeJwt }));
+    });
+    await page.goto('/hub/admin/home-game-operations', { waitUntil: 'domcontentloaded' });
+    const bar = page.locator('[data-has-hub-header="true"]').first();
+    await expect(bar).toBeVisible();
+  });
 });

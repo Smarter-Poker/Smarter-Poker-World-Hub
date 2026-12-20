@@ -1830,3 +1830,5 @@ import './signup-health-and-admin-pwa-hardening.law.test.mjs';
 import './kings-club-7bug-audit-hardening.law.test.mjs';
 // 2026-12-20: Kings Club conversion overhaul (Route B phone match prefill, unnested 24h/72h lead follow-ups with encrypted ?p= URLs, ticket-queue live sync + reconciler + silent-failure alerts, Google OAuth provider fix + host auto-welcome DM, typo autofix + alias pills + IAB Google demotion + retargeting events, cached club pulse, historical Player... nudge, Ad-ID ROI leaderboard).
 import './kings-club-conversion-overhaul-hardening.law.test.mjs';
+// 2026-12-20: Wave 4 single-RPC real-human signup health, ad-to-signup automation, CAPI receipts, admin auth standardization, PwaUpdatePill, and synthetic-account drift guard.
+import './wave4-ad-funnel-rpc-admin-hardening.law.test.mjs';

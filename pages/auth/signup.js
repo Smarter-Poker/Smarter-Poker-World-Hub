@@ -487,12 +487,19 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     outsideUs: false,
     country: '',
     pokerAlias: '',
-    avatarUrl: '',
+    avatarUrl: Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url
+      ? SIGNUP_AVATAR_OPTIONS[0].url
+      : '',
     promoCode: '',
   });
   const [oauthAvatarUrl, setOauthAvatarUrl] = useState('');
   const [locationExpanded, setLocationExpanded] = useState(
-    () => !(initialGeo && !initialGeo.outsideUs && initialGeo.city && initialGeo.state)
+    () => !(
+      initialGeo && (
+        (!initialGeo.outsideUs && initialGeo.city && initialGeo.state)
+        || (initialGeo.outsideUs && initialGeo.city && initialGeo.country)
+      )
+    )
   );
   const lastAutoSubmittedCodeRef = useRef('');
 
@@ -819,11 +826,22 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           ? sanitizeSignupAvatarUrl(meta.avatar_url || meta.picture || '')
           : null;
         if (safeOauthPhoto) setOauthAvatarUrl(safeOauthPhoto);
-        if (!aliasEditedRef.current) {
-          const seedName = meta.given_name || meta.first_name || String(meta.full_name || meta.name || '').split(/\s+/)[0] || 'Player';
-          const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
-          if (suggested) setFormData((prev) => (prev.pokerAlias ? prev : { ...prev, pokerAlias: suggested }));
-        }
+        const fullMetaName = String(meta.full_name || meta.name || '').trim();
+        const nameParts = fullMetaName ? fullMetaName.split(/\s+/) : [];
+        const metaFirst = String(meta.given_name || meta.first_name || nameParts[0] || '').trim();
+        const metaLast = String(meta.family_name || meta.last_name || nameParts.slice(1).join(' ') || '').trim();
+        const defaultAvatar = safeOauthPhoto
+          || (Array.isArray(SIGNUP_AVATAR_OPTIONS) && SIGNUP_AVATAR_OPTIONS[0]?.url)
+          || '';
+        const seedName = metaFirst || 'Player';
+        const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
+        setFormData((prev) => ({
+          ...prev,
+          firstName: prev.firstName || metaFirst,
+          lastName: prev.lastName || metaLast,
+          pokerAlias: (!aliasEditedRef.current && !prev.pokerAlias && suggested) ? suggested : prev.pokerAlias,
+          avatarUrl: prev.avatarUrl || defaultAvatar,
+        }));
         setSocialUserId(account.id);
       }
     }).catch(() => { if (current) setSocialLookupError(true); });
@@ -2047,9 +2065,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           </div>
         </div>
       </fieldset>
-      {!locationExpanded && !formData.outsideUs && formData.city.trim() && formData.state ? (
+      {!locationExpanded && formData.city.trim() && ((!formData.outsideUs && formData.state) || (formData.outsideUs && formData.country)) ? (
         <div className="step2-geo-chip" data-testid="step2-geo-chip">
-          <span>Location: <strong>{formData.city}, {formData.state}</strong> (US)</span>
+          <span>
+            Location: <strong>{formData.city}, {formData.outsideUs ? formData.country : formData.state}</strong>
+            {formData.outsideUs ? '' : ' (US)'}
+          </span>
           <button
             type="button"
             className="bridge-link"

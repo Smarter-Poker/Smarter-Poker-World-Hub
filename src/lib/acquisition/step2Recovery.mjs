@@ -112,10 +112,73 @@ export async function runStep2AbandonmentRecovery(
     log = () => {},
   } = {}
 ) {
-  if (!sb?.auth?.admin?.listUsers || typeof sendEmail !== 'function') {
+  if (!sb?.auth?.admin || typeof sendEmail !== 'function') {
     return { checked: 0, sent: 0, skipped: 0, errors: 0 };
   }
   const summary = { checked: 0, sent: 0, skipped: 0, errors: 0 };
+
+  const processUser = async (user) => {
+    summary.checked += 1;
+    if (!isEligibleForStep2Recovery(user, nowMs)) {
+      summary.skipped += 1;
+      return;
+    }
+
+    const email = cleanEmail(user.email);
+    const sentAt = new Date(nowMs).toISOString();
+    try {
+      // Stamp idempotency marker FIRST so concurrent or retried runs never double-email.
+      const { error: stampErr } = await sb.auth.admin.updateUserById(user.id, {
+        user_metadata: {
+          ...(user.user_metadata || {}),
+          step2_recovery_email_sent_at: sentAt,
+        },
+      });
+      if (stampErr) {
+        summary.errors += 1;
+        return;
+      }
+      const msg = buildStep2RecoveryEmail(user);
+      await sendEmail({ to: email, subject: msg.subject, text: msg.text, html: msg.html });
+      summary.sent += 1;
+      log(`[step2-recovery] sent to ${user.id} (${msg.clubName})`);
+    } catch (err) {
+      summary.errors += 1;
+      log(`[step2-recovery] error for ${user.id}: ${err?.message || err}`);
+    }
+  };
+
+  // Primary production path: query recently created incomplete profiles (last 48h,
+  // newest first) so recovery never stalls past GoTrue's ascending 500-user listUsers cliff.
+  if (typeof sb.from === 'function' && typeof sb.auth.admin.getUserById === 'function') {
+    const cutoffIso = new Date(nowMs - MAX_AGE_MS).toISOString();
+    const { data: candidates, error: candErr } = await sb
+      .from('profiles')
+      .select('id')
+      .gte('created_at', cutoffIso)
+      .or('birth_year.is.null,social_profile_completed.is.null,social_profile_completed.eq.false')
+      .order('created_at', { ascending: false })
+      .limit(150);
+
+    if (!candErr && Array.isArray(candidates)) {
+      for (const row of candidates) {
+        if (summary.sent >= cap || Date.now() >= deadline) break;
+        if (!row?.id) continue;
+        try {
+          const { data: userRes, error: uErr } = await sb.auth.admin.getUserById(row.id);
+          if (uErr || !userRes?.user) continue;
+          await processUser(userRes.user);
+        } catch (err) {
+          summary.errors += 1;
+          log(`[step2-recovery] lookup error for ${row.id}: ${err?.message || err}`);
+        }
+      }
+      return summary;
+    }
+  }
+
+  // Fallback for lightweight unit-test mocks that only stub auth.admin.listUsers.
+  if (typeof sb.auth.admin.listUsers !== 'function') return summary;
   let page = 1;
   const perPage = 100;
 
@@ -125,34 +188,7 @@ export async function runStep2AbandonmentRecovery(
 
     for (const user of data.users) {
       if (summary.sent >= cap || Date.now() >= deadline) break;
-      summary.checked += 1;
-      if (!isEligibleForStep2Recovery(user, nowMs)) {
-        summary.skipped += 1;
-        continue;
-      }
-
-      const email = cleanEmail(user.email);
-      const sentAt = new Date(nowMs).toISOString();
-      try {
-        // Stamp idempotency marker FIRST so concurrent or retried runs never double-email.
-        const { error: stampErr } = await sb.auth.admin.updateUserById(user.id, {
-          user_metadata: {
-            ...(user.user_metadata || {}),
-            step2_recovery_email_sent_at: sentAt,
-          },
-        });
-        if (stampErr) {
-          summary.errors += 1;
-          continue;
-        }
-        const msg = buildStep2RecoveryEmail(user);
-        await sendEmail({ to: email, subject: msg.subject, text: msg.text, html: msg.html });
-        summary.sent += 1;
-        log(`[step2-recovery] sent to ${user.id} (${msg.clubName})`);
-      } catch (err) {
-        summary.errors += 1;
-        log(`[step2-recovery] error for ${user.id}: ${err?.message || err}`);
-      }
+      await processUser(user);
     }
 
     if (data.users.length < perPage) break;
