@@ -589,17 +589,17 @@ export default function AuthCallback() {
                 // now and awaited before routing, so it runs beside the invite
                 // claim instead of in front of it (it never throws).
                 const bridgeSignup = user.app_metadata?.signup_profile_details_pending === true || (router.query.signup_profile === '1' && isNewSocialSignup(user));
-                const bridgeHasReferral = bridgeSignup && Boolean(router.query.signup_referral || user.app_metadata?.signup_referral?.code);
                 const redeemDone = session?.access_token
                     ? redeemPendingSignupCodes({
                         accessToken: session.access_token,
                         userId: user.id, skipReferral: bridgeSignup,
                     }).catch(() => null)
                     : Promise.resolve(null);
-                // When a bridge OAuth signup carries a club invite, let signup-details
-                // action:'begin' join the club WITH the inviter's referral code first so
-                // reddit-welcome's no-code ensurePromotionalClub never races ahead with invited_by=null.
-                const growthDone = session?.access_token && !bridgeHasReferral
+                // Gate redeemGrowthOffers behind !bridgeSignup (Dan, 2026-12-19):
+                // reddit-welcome's ensurePromotionalClub must never auto-join a
+                // placeholder Player... OAuth account into Kings Club before the
+                // player chooses their Poker Alias and Avatar on Step 2.
+                const growthDone = session?.access_token && !bridgeSignup
                     ? redeemGrowthOffers({ accessToken: session.access_token, skipArena: bridgeSignup }).catch(() => null)
                     : Promise.resolve(null);
                 let commanderInviteDone = Promise.resolve(null);

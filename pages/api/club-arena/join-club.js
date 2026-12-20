@@ -300,6 +300,28 @@ export default async function handler(req, res) {
             /* non-blocking ticket queue & funnel update */
           }
 
+          // Deduplicated server-side Meta CAPI KingsClubJoined conversion event
+          if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
+            try {
+              const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
+              const { readMetaCookiesFromRequest, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+              const metaCtx = readMetaCookiesFromRequest(req);
+              await sendMetaActivationEvent({
+                eventName: 'KingsClubJoined',
+                eventId: `kc_join_${user.id}_25450`,
+                userId: user.id,
+                email: user.email || '',
+                clientIp: extractClientIp(req),
+                userAgent: String(req.headers?.['user-agent'] || ''),
+                fbp: metaCtx?.fbp || '',
+                fbc: metaCtx?.fbc || '',
+                fbclid: metaCtx?.attr?.fbclid || '',
+                eventSourceUrl: 'https://smarter.poker/hub/club-arena/',
+                customData: { club_number: '25450' },
+              });
+            } catch { /* non-blocking CAPI signal */ }
+          }
+
           return res.status(200).json({
               success: true,
               club,

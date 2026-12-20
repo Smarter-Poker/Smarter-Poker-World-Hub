@@ -143,7 +143,7 @@ export default async function handler(req, res) {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, avatar_url, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
+              .select('id, username, full_name, email, avatar_url, birth_year, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -224,6 +224,27 @@ export default async function handler(req, res) {
               const createdTime = new Date(existingProfile.created_at).getTime();
               const now = Date.now();
               const isBrandNew = (now - createdTime) < 60000; // Created in last 60 seconds
+
+              // Idempotent self-healing club attribution for finished accounts (< 30d)
+              // whose club_invite_code is recorded in metadata but referred_by stayed null
+              // (e.g. interrupted signups or pre-PR-#4369 accounts). Never runs on
+              // placeholder Player... handles or before Step 2 birth_year is saved.
+              const withinAttributionWindow = Number.isFinite(createdTime) && (now - createdTime) < 30 * 24 * 60 * 60 * 1000;
+              if (withinAttributionWindow && !existingProfile.referred_by && existingProfile.birth_year != null) {
+                  try {
+                      const { isPlaceholderPlayerUsername } = await import('../../../src/lib/signupAvatars.mjs');
+                      const { claimInvite, normalizeInviteCode } = await import('../../../src/lib/clubInvite');
+                      const rawMetaCode = authUser?.user_metadata?.club_invite_code || authUser?.app_metadata?.signup_referral?.code || '';
+                      const healCode = normalizeInviteCode(rawMetaCode);
+                      if (healCode && !isPlaceholderPlayerUsername(existingProfile.username)) {
+                          const firstSeenMs = Date.parse(authUser?.user_metadata?.club_invite_first_seen || '') || createdTime || now;
+                          await claimInvite(token, { code: healCode, firstSeen: firstSeenMs });
+                          await getSupabase().rpc('fn_settle_signup_referral', { p_referee: user_id });
+                      }
+                  } catch {
+                      /* non-blocking idempotent self-heal */
+                  }
+              }
 
               // Owner new-signup push/bell/email alert (2026-12-19): the auth.users
               // trigger `handle_new_user()` creates `public.profiles` synchronously at

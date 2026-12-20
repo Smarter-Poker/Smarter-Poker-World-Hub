@@ -268,9 +268,15 @@ export default function HubPage() {
                 same corner and lifetime as DiamondToast, once per session. */}
             <HubErrorBoundary name="Welcome Package Nudge" fallback={<></>}>
                 <WelcomePackageNudge
-                    eligible={!redirectingToWelcome && (phonePromptEligible === true || pendingVipChipsNudge === true)}
+                    eligible={!redirectingToWelcome && (
+                        (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
+                        || phonePromptEligible === true
+                        || pendingVipChipsNudge === true
+                    )}
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
+                    step2Pending={user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true}
+                    step2ClubName={user?.app_metadata?.signup_referral?.clubName || ''}
                 />
                 {/* A pending club invite continues to its join page, once a
                     session, but never on top of the welcome-screen redirect. */}

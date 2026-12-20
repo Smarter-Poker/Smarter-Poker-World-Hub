@@ -27,7 +27,7 @@ const SNOOZE_KEY = 'sp_welcome_nudge_snoozed_until';
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const VISIBLE_MS = 8000;
 
-export default function WelcomePackageNudge({ eligible, userId, isVip = false }) {
+export default function WelcomePackageNudge({ eligible, userId, isVip = false, step2Pending = false, step2ClubName = '' }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
 
@@ -64,15 +64,27 @@ export default function WelcomePackageNudge({ eligible, userId, isVip = false })
 
     const go = () => {
         setOpen(false);
+        if (step2Pending) {
+            try { capture('step2_resume_nudge_tapped', { surface: 'hub' }); } catch (_e) { /* best-effort */ }
+            router.push('/auth/signup?profile=social');
+            return;
+        }
         try { capture('welcome_nudge_tapped', { surface: 'hub', pendingVipChips: isVip }); } catch (_e) { /* best-effort */ }
         router.push(isVip ? '/hub/verify-phone?choice=phone' : '/hub/verify-phone');
     };
 
-    const title = isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your 500 Free Diamonds';
-    const sub = isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For 500 Free Diamonds';
-    const aria = isVip
-        ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
-        : 'Claim Your 500 Free Diamonds: Verify Your Phone Number';
+    const clubLabel = step2ClubName ? String(step2ClubName).trim() : 'Your Club';
+    const title = step2Pending
+        ? 'Pick Your Poker Alias & Avatar'
+        : (isVip ? 'Claim Your 25 VIP Signup Chips' : 'Claim Your 500 Free Diamonds');
+    const sub = step2Pending
+        ? `Tap To Finish Joining ${clubLabel} & Claim Your Ticket`
+        : (isVip ? 'Verify Your Phone Number To Unlock Your 25 Chips' : 'Verify Your Phone For 500 Free Diamonds');
+    const aria = step2Pending
+        ? `Pick Your Poker Alias And Avatar To Finish Joining ${clubLabel}`
+        : (isVip
+            ? 'Claim Your 25 VIP Signup Chips: Verify Your Phone Number'
+            : 'Claim Your 500 Free Diamonds: Verify Your Phone Number');
 
     return (
         <div style={styles.wrap} role="status" aria-live="polite">

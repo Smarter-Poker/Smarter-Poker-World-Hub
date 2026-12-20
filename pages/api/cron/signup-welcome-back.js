@@ -44,6 +44,7 @@ import { runOrganicWelcomeDrip } from '../../../src/lib/seo/organicWelcomeDripRu
 import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
+import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -191,6 +192,21 @@ async function handler(req, res) {
             console.error('[kings-club-invites]', kingsClubInvites.error);
         }
 
+        // Step-2 abandonment recovery email (2026-12-19): one-time personal nudge
+        // for club-invited OAuth users who paused before picking Poker Alias + Avatar.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let step2Recovery = null;
+        try {
+            step2Recovery = await runStep2AbandonmentRecovery(sb, {
+                sendEmail: sendBulkEmail,
+                log: (m) => console.log(m),
+                deadline: startedAt + 297_000,
+            });
+        } catch (e) {
+            step2Recovery = { error: String(e?.message || e) };
+            console.error('[step2-recovery]', step2Recovery.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -199,9 +215,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

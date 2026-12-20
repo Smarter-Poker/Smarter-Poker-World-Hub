@@ -117,24 +117,9 @@ export default async function handler(req, res) {
                 });
                 if (error) throw new Error('Signup Could Not Be Resumed');
             }
-            // Attach club-invited social signups to the club immediately upon OAuth
-            // account creation so even if a lead pauses on Step 2 they are already
-            // an active club member under their inviter (and emit club_invite_joined).
-            if (referral?.kind === 'club' && referral?.code && typeof autoJoinInvitedClub === 'function') {
-                const token = (req.headers.authorization || '').replace(/^Bearer /i, '').trim();
-                const clubNum = referral.clubNumber ?? null;
-                if (token && clubNum != null) {
-                    try {
-                        await autoJoinInvitedClub(token, {
-                            clubNumber: clubNum,
-                            referralCode: referral.playerNumber || null,
-                            userId: caller.id,
-                        });
-                    } catch {
-                        /* non-blocking: Step 2 submit and club join page retry idempotently */
-                    }
-                }
-            }
+            // Do NOT auto-join the club during action:'begin' (Dan, 2026-12-19):
+            // players must pick their Poker Alias and Avatar on Step 2 before
+            // joining Kings Club so no placeholder Player... handle joins or alerts the host.
             if (cookie && referral?.code === cookie.code) clearSignupReferralBinding(res);
             return res.status(200).json({ success: true, referral, next });
         }
@@ -152,7 +137,7 @@ export default async function handler(req, res) {
         if (!saved) {
             const { data: prior, error: priorError } = await db.from('profiles').select(PROFILE_COLUMNS).eq('id', caller.id).maybeSingle();
             if (priorError || !prior) throw new Error('Profile Read Failed');
-            if (Object.keys(profile).some(key => profile[key] !== prior[key])) {
+            if (Object.keys(prior).some(key => key in profile && profile[key] !== prior[key])) {
                 return res.status(409).json({ error: 'Review The Details Already Saved For Your Account And Confirm Again.', prior });
             }
         }
@@ -197,6 +182,33 @@ export default async function handler(req, res) {
                     utm: attr || null,
                     phoneVerified: false,
                 });
+                // Fire deduplicated server-side Meta CAPI KingsClubJoined event once
+                // the player has chosen their Poker Alias + Avatar and joined Kings Club.
+                if (String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(String(referral.clubName || ''))) {
+                    try {
+                        const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
+                        const { readMetaCookiesFromRequest: readMetaReq, extractClientIp } = await import('../../../src/lib/meta/capiServer.mjs');
+                        const metaCtx = readMetaReq(req);
+                        await sendMetaActivationEvent({
+                            eventName: 'KingsClubJoined',
+                            eventId: `kc_join_${caller.id}_25450`,
+                            userId: caller.id,
+                            email: account.email || '',
+                            firstName: account.user_metadata?.first_name || parts[0] || '',
+                            lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
+                            city: profile?.city || '',
+                            state: profile?.state || '',
+                            country: profile?.country || '',
+                            clientIp: extractClientIp(req),
+                            userAgent: String(req.headers?.['user-agent'] || ''),
+                            fbp: metaCtx?.fbp || '',
+                            fbc: metaCtx?.fbc || '',
+                            fbclid: metaCtx?.attr?.fbclid || '',
+                            eventSourceUrl: 'https://smarter.poker/auth/signup',
+                            customData: { club_number: '25450', invite_code: referral.code, auth_method: membership.provider || 'oauth' },
+                        });
+                    } catch { /* non-blocking CAPI signal */ }
+                }
             } catch {
                 /* host alert never blocks signup completion */
             }

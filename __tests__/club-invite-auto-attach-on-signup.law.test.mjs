@@ -113,20 +113,25 @@ test('Law 2: resolveSignupClubPath claims the club invite AND immediately joins 
   }
 });
 
-test('Law 3: social OAuth signup-details attaches the club immediately on action:begin and Step 2, and callback defers owner alert + gates reddit-welcome race', () => {
+test('Law 3: social OAuth signup-details NEVER joins a placeholder Player handle on action:begin, attaches ONLY after Step 2 saves Poker Alias + Avatar, and callback defers owner alert + gates reddit-welcome race', () => {
   const details = read('pages/api/profile/signup-details.js');
   assert.match(details, /autoJoinInvitedClub/);
   const beginStart = details.indexOf("if (req.body.action === 'begin')");
   const beginEnd = details.indexOf("return res.status(200).json({ success: true, referral, next });", beginStart);
   assert.ok(beginStart > 0 && beginEnd > beginStart);
   const beginBlock = details.slice(beginStart, beginEnd);
-  assert.match(beginBlock, /autoJoinInvitedClub\(token,/, 'action:begin must auto-join club-invited OAuth users immediately');
-  assert.match(beginBlock, /referralCode: referral\.playerNumber \|\| null/);
+  assert.doesNotMatch(beginBlock, /autoJoinInvitedClub\(/, 'action:begin must NOT auto-join before Step 2 Poker Alias + Avatar are chosen');
+
+  const applyStart = details.indexOf('async function applySocialReferral');
+  const applyEnd = details.indexOf('export default async function handler', applyStart);
+  assert.ok(applyStart > 0 && applyEnd > applyStart);
+  const applyBlock = details.slice(applyStart, applyEnd);
+  assert.match(applyBlock, /autoJoinInvitedClub\(token,/, 'Step 2 applySocialReferral must auto-join after Poker Alias + Avatar are saved');
+  assert.match(applyBlock, /referralCode: referral\.playerNumber \|\| null/);
 
   const callback = read('pages/auth/callback.js');
   assert.match(callback, /defer_owner_alert: true/, 'callback Step 6.0 must defer owner alert until attribution & club join finish');
-  assert.match(callback, /const bridgeHasReferral = bridgeSignup && Boolean\(router\.query\.signup_referral \|\| user\.app_metadata\?\.signup_referral\?\.code\)/);
-  assert.match(callback, /session\?\.access_token && !bridgeHasReferral/);
+  assert.match(callback, /session\?\.access_token && !bridgeSignup/, 'callback must gate redeemGrowthOffers behind !bridgeSignup so no placeholder joins Kings Club early');
   assert.match(callback, /autoJoinInvitedClub\(session\.access_token,/);
 
   const ensureProfile = read('pages/api/auth/ensure-profile.js');

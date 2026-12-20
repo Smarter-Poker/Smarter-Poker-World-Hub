@@ -40,6 +40,8 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { trackMetaOnce } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
+import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
+import { buildEscapeSignupUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
   detectInAppBrowser,
@@ -465,8 +467,14 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     outsideUs: false,
     country: '',
     pokerAlias: '',
+    avatarUrl: '',
     promoCode: '',
   });
+  const [oauthAvatarUrl, setOauthAvatarUrl] = useState('');
+  const [locationExpanded, setLocationExpanded] = useState(
+    () => !(initialGeo && !initialGeo.outsideUs && initialGeo.city && initialGeo.state)
+  );
+  const lastAutoSubmittedCodeRef = useRef('');
 
   // Track whether the player manually interacted with location fields so smart
   // geo-defaulting never overrides an explicit choice.
@@ -577,7 +585,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const handleCopySignupLink = async () => {
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && typeof window !== 'undefined') {
-        await navigator.clipboard.writeText(window.location.href);
+        const escapeUrl = typeof buildEscapeSignupUrl === 'function'
+          ? buildEscapeSignupUrl(window.location.href, { inviteCode: clubReferral?.code || '' })
+          : window.location.href;
+        await navigator.clipboard.writeText(escapeUrl);
         setLinkCopied(true);
         setTimeout(() => setLinkCopied(false), 3500);
       }
@@ -713,8 +724,12 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         return;
       }
       if (current) {
+        const meta = account.user_metadata || {};
+        const safeOauthPhoto = typeof sanitizeSignupAvatarUrl === 'function'
+          ? sanitizeSignupAvatarUrl(meta.avatar_url || meta.picture || '')
+          : null;
+        if (safeOauthPhoto) setOauthAvatarUrl(safeOauthPhoto);
         if (!aliasEditedRef.current) {
-          const meta = account.user_metadata || {};
           const seedName = meta.given_name || meta.first_name || String(meta.full_name || meta.name || '').split(/\s+/)[0] || 'Player';
           const suggested = suggestSignupAlias(seedName) || suggestSignupAlias('Player');
           if (suggested) setFormData((prev) => (prev.pokerAlias ? prev : { ...prev, pokerAlias: suggested }));
@@ -725,11 +740,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     return () => { current = false; };
   }, [router.isReady, socialStep, socialNext, socialLookupAttempt]);
 
+  const avatarOptions = Array.isArray(SIGNUP_AVATAR_OPTIONS) ? SIGNUP_AVATAR_OPTIONS : [];
+  const requireAvatarChoice = avatarOptions.length > 0;
   const finishSocialProfile = async (event) => {
     event.preventDefault();
     if (loading || !socialUserId || aliasStatus !== 'available') return;
+    if (requireAvatarChoice && !formData.avatarUrl) {
+      setError('Please Choose Your Poker Avatar');
+      return;
+    }
     const details = { birthMonth: formData.birthMonth, birthYear: formData.birthYear, city: formData.city,
-      outsideUs: formData.outsideUs, state: formData.state, country: formData.country, pokerAlias, ageConfirmed };
+      outsideUs: formData.outsideUs, state: formData.state, country: formData.country, pokerAlias, avatarUrl: formData.avatarUrl, ageConfirmed };
     const { error: validationError } = socialProfileValues(details);
     if (validationError) { setError(validationError); return; }
     setLoading(true);
@@ -1268,6 +1289,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       setLoading(false);
       return;
     }
+    if (requireAvatarChoice && !formData.avatarUrl) {
+      setError('Please Choose Your Poker Avatar');
+      setLoading(false);
+      return;
+    }
 
     const emailCheck = validateSignupEmail(formData.email.trim());
     if (!emailCheck.valid || !isValidEmail(formData.email.trim())) {
@@ -1362,6 +1388,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             first_name: cleanFirstName,
             last_name: cleanLastName,
             poker_alias: formData.pokerAlias,
+            ...(formData.avatarUrl ? { avatar_url: formData.avatarUrl } : {}),
             signup_exact_alias: true,
             city: formData.city.trim(),
             state: formData.outsideUs ? null : formData.state,
@@ -1642,7 +1669,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   };
 
   const handleVerifyCode = async (e) => {
-    e.preventDefault();
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     setError('');
 
     if (!isEmailVerificationCode(verificationCode)) {
@@ -1728,6 +1755,18 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     }
   };
 
+  useEffect(() => {
+    if (step !== 'email_pending') {
+      lastAutoSubmittedCodeRef.current = '';
+      return;
+    }
+    if (!verifying && isEmailVerificationCode(verificationCode) && lastAutoSubmittedCodeRef.current !== verificationCode) {
+      lastAutoSubmittedCodeRef.current = verificationCode;
+      handleVerifyCode();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, verificationCode, verifying]);
+
   const promoPlayThroughTerms = 'Promo Winnings Require Qualifying Fees Equal To Twice The Original Promo Grant Before Cashout Or Agent Claim-Back. The Remaining Original Promo Chips Require Four Times The Original Grant. The Same Fees Count Toward Both Milestones. Your Own Deposits And Rakeback Stay Separate From These Promo Locks. Tickets Must Use Cashable Player Or Agent Wallet Chips; Promo Chips Can Fund Tournament Entry Directly.';
 
 
@@ -1744,6 +1783,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   if (!formData.city.trim()) profileMissing.push('City');
   if (formData.outsideUs ? !formData.country : !formData.state) profileMissing.push(formData.outsideUs ? 'Country' : 'State');
   if (aliasStatus !== 'available') profileMissing.push('Available Poker Alias');
+  if (requireAvatarChoice && !formData.avatarUrl) profileMissing.push('Poker Avatar');
   if (!ageConfirmed) profileMissing.push('18+ Confirmation');
 
   const firstFieldRef = useRef(null);
@@ -1864,47 +1904,63 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           </div>
         </div>
       </fieldset>
-      <fieldset className="bridge-signup-group">
-        <legend>Where Do You Live?</legend>
-        <div className="bridge-fields">
-          {[{ value: false, label: 'United States' }, { value: true, label: 'Outside The US' }].map(({ value, label }) => (
-            <label key={label} htmlFor={fid(value ? 'outside-us' : 'us')} className="bridge-signup-country">
-              <input id={fid(value ? 'outside-us' : 'us')} type="radio" name="region" checked={formData.outsideUs === value}
-                onChange={() => {
-                  locationTouchedRef.current = true;
-                  setFormData((prev) => ({ ...prev, outsideUs: value }));
-                }} />
-              {label}
-            </label>
-          ))}
+      {!locationExpanded && !formData.outsideUs && formData.city.trim() && formData.state ? (
+        <div className="step2-geo-chip" data-testid="step2-geo-chip">
+          <span>Location: <strong>{formData.city}, {formData.state}</strong> (US)</span>
+          <button
+            type="button"
+            className="bridge-link"
+            data-testid="step2-geo-change-btn"
+            onClick={() => { locationTouchedRef.current = true; setLocationExpanded(true); }}
+          >
+            Change
+          </button>
         </div>
-      </fieldset>
-      <div className="bridge-fields">
-        <div className="bridge-field">
-          <label htmlFor={fid('city')}>City</label>
-          <input id={fid('city')} name="city" autoComplete="address-level2" required
-            value={formData.city} onChange={changeField('city')} />
-        </div>
-        {formData.outsideUs ? (
-          <div className="bridge-field">
-            <label htmlFor={fid('country')}>Country</label>
-            <select id={fid('country')} name="country" autoComplete="country-name" required value={formData.country}
-              onChange={(event) => { locationTouchedRef.current = true; changeField('country')(event); }}>
-              <option value="" disabled>Select</option>
-              {NON_US_COUNTRIES.map((country) => <option key={country}>{country}</option>)}
-            </select>
+      ) : (
+        <>
+          <fieldset className="bridge-signup-group">
+            <legend>Where Do You Live?</legend>
+            <div className="bridge-fields">
+              {[{ value: false, label: 'United States' }, { value: true, label: 'Outside The US' }].map(({ value, label }) => (
+                <label key={label} htmlFor={fid(value ? 'outside-us' : 'us')} className="bridge-signup-country">
+                  <input id={fid(value ? 'outside-us' : 'us')} type="radio" name="region" checked={formData.outsideUs === value}
+                    onChange={() => {
+                      locationTouchedRef.current = true;
+                      setFormData((prev) => ({ ...prev, outsideUs: value }));
+                    }} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="bridge-fields">
+            <div className="bridge-field">
+              <label htmlFor={fid('city')}>City</label>
+              <input id={fid('city')} name="city" autoComplete="address-level2" required
+                value={formData.city} onChange={changeField('city')} />
+            </div>
+            {formData.outsideUs ? (
+              <div className="bridge-field">
+                <label htmlFor={fid('country')}>Country</label>
+                <select id={fid('country')} name="country" autoComplete="country-name" required value={formData.country}
+                  onChange={(event) => { locationTouchedRef.current = true; changeField('country')(event); }}>
+                  <option value="" disabled>Select</option>
+                  {NON_US_COUNTRIES.map((country) => <option key={country}>{country}</option>)}
+                </select>
+              </div>
+            ) : (
+              <div className="bridge-field">
+                <label htmlFor={fid('state')}>State</label>
+                <select id={fid('state')} name="state" autoComplete="address-level1" required value={formData.state}
+                  onChange={(event) => { locationTouchedRef.current = true; changeField('state')(event); }}>
+                  <option value="" disabled>Select</option>
+                  {US_STATES.map((state) => <option key={state}>{state}</option>)}
+                </select>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="bridge-field">
-            <label htmlFor={fid('state')}>State</label>
-            <select id={fid('state')} name="state" autoComplete="address-level1" required value={formData.state}
-              onChange={(event) => { locationTouchedRef.current = true; changeField('state')(event); }}>
-              <option value="" disabled>Select</option>
-              {US_STATES.map((state) => <option key={state}>{state}</option>)}
-            </select>
-          </div>
-        )}
-      </div>
+        </>
+      )}
       <div className="bridge-field">
         <label htmlFor={fid('alias')}>Poker Alias</label>
         <input id={fid('alias')} name="username" type="text" autoComplete="username" autoCapitalize="none"
@@ -1922,6 +1978,41 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 onClick={() => { setAliasResult(null); setAliasAttempt((attempt) => attempt + 1); }}>Try Again</button></> : SIGNUP_ALIAS_HINT}
         </small>
       </div>
+      <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
+        <legend>Choose Your Poker Avatar</legend>
+        <div className="signup-avatar-grid" role="radiogroup" aria-label="Choose Your Poker Avatar">
+          {oauthAvatarUrl && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={formData.avatarUrl === oauthAvatarUrl}
+              className={`signup-avatar-btn${formData.avatarUrl === oauthAvatarUrl ? ' is-selected' : ''}`}
+              data-testid="signup-avatar-oauth"
+              onClick={() => { setError(''); setFormData((prev) => ({ ...prev, avatarUrl: oauthAvatarUrl })); }}
+            >
+              <img src={oauthAvatarUrl} alt="Use My Photo" className="signup-avatar-img" />
+              <span>My Photo</span>
+            </button>
+          )}
+          {avatarOptions.map((opt) => {
+            const selected = formData.avatarUrl === opt.url;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`signup-avatar-btn${selected ? ' is-selected' : ''}`}
+                data-testid={`signup-avatar-${opt.id}`}
+                onClick={() => { setError(''); setFormData((prev) => ({ ...prev, avatarUrl: opt.url })); }}
+              >
+                <img src={opt.url} alt={opt.label} className="signup-avatar-img" loading="lazy" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       {!socialStep && Boolean(formData.promoCode) && <div className="bridge-field">
         <small role="status">{promoChecking ? 'Checking Your Offer…' : promoError || (promoValid ?
           `Promo Code Accepted${promoDetails?.description ? ` · ${promoDetails.description}` : ''}` : '')}</small>
@@ -2244,7 +2335,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 )}
               </div>
             )}
-            <button type="submit" className="bridge-primary" disabled={loading || continuing || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available'))}>
+            <button type="submit" className="bridge-primary" disabled={loading || continuing || Boolean(oauthLoading) || referralEntry.initializing || (formStep === 2 && (!ageConfirmed || aliasStatus !== 'available' || (requireAvatarChoice && !formData.avatarUrl)))}>
               {formStep === 1 ? (continuing ? 'Checking…' : 'Continue') : loading ? 'Saving…' : socialStep ? 'Complete Signup' : 'Create Free Account'}
             </button>
             {formStep === 1 && step1Attempted && accountMissing.length > 0 && !error && (
@@ -2340,12 +2431,37 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               color: #d8ebfa; font-size: 12.5px; line-height: 1.4;
             }
             @media (max-width: 520px) {
-              .club-invite-brand { gap: 8px; margin: 0 0 12px; padding: 11px 12px; }
-              .club-invite-logo { width: 42px; height: 42px; }
-              .club-invite-host { padding: 7px 10px; gap: 9px; }
-              .club-invite-host-avatar { width: 36px; height: 36px; }
-              .club-invite-promise { font-size: 13px; line-height: 1.32; }
-              .club-invite-step-note { font-size: 12px; padding-top: 6px; }
+              .club-invite-brand { gap: 7px; margin: 0 0 10px; padding: 10px 11px; }
+              .club-invite-logo { width: 40px; height: 40px; }
+              .club-invite-host { padding: 6px 9px; gap: 8px; }
+              .club-invite-host-avatar { width: 34px; height: 34px; }
+              .club-invite-promise { font-size: 12.5px; line-height: 1.3; }
+              .club-invite-figure-chip { font-size: 10.5px; padding: 3px 8px; line-height: 1.25; }
+              .club-invite-step-note { font-size: 11.5px; padding-top: 5px; }
+            }
+            .step2-geo-chip {
+              display: flex; align-items: center; justify-content: space-between; gap: 10px;
+              padding: 9px 12px; border-radius: 8px; font-size: 13.5px; color: #dcebf8;
+              background: rgba(17, 43, 61, 0.72); border: 1px solid rgba(79, 197, 255, 0.35);
+            }
+            .signup-avatar-grid {
+              display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+            }
+            @media (max-width: 360px) {
+              .signup-avatar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            }
+            .signup-avatar-btn {
+              display: flex; flex-direction: column; align-items: center; gap: 4px;
+              padding: 6px 4px; min-height: 44px; border-radius: 10px; cursor: pointer;
+              background: rgba(10, 22, 36, 0.78); border: 1.5px solid rgba(112, 146, 178, 0.32);
+              color: #d4e3f2; font-size: 11px; font-weight: 650; transition: border-color 120ms ease, background 120ms ease;
+            }
+            .signup-avatar-btn.is-selected {
+              border-color: #f6c95b; background: rgba(246, 201, 91, 0.16); color: #fff4d2;
+              box-shadow: 0 0 0 2px rgba(246, 201, 91, 0.32);
+            }
+            .signup-avatar-img {
+              width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #07131f;
             }
             .club-invite-info-notice {
               padding: 10px 12px; border-radius: 8px; background: rgba(79, 197, 255, 0.12);

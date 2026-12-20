@@ -292,6 +292,7 @@ export default function VerifyPhonePage() {
     const [channel, setChannel] = useState('sms'); // 'sms' | 'call' | 'whatsapp'
     const [whatsappEnabled, setWhatsappEnabled] = useState(false);
     const [phone, setPhone] = useState('');
+    const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
     const queryChoice = readWelcomeChoice(router.query.choice);
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
@@ -350,6 +351,7 @@ export default function VerifyPhonePage() {
             setCountryCode(split.countryCode);
             countryCodeRef.current = split.countryCode;
             setPhone((current) => current || split.localPhone);
+            setPrefilledFromLink(true);
         }
     }, [user?.id]);
 
@@ -700,6 +702,32 @@ export default function VerifyPhonePage() {
                         <span>
                             {' · Claim Your 500 Free Diamonds In 15 Seconds, Or Skip Straight There'}
                         </span>
+                    </div>
+                </div>
+            )}
+            {prefilledFromLink && !checking && !alreadyVerified && stage === 'phone' && (
+                <div
+                    role="status"
+                    data-testid="verify-phone-prefilled-note"
+                    style={{
+                        maxWidth: 460,
+                        margin: '12px auto 0',
+                        padding: '0 16px',
+                    }}
+                >
+                    <div
+                        style={{
+                            padding: '9px 12px',
+                            borderRadius: 9,
+                            background: 'rgba(18, 158, 210, 0.16)',
+                            border: '1px solid rgba(79, 197, 255, 0.4)',
+                            color: '#dff4ff',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            textAlign: 'center',
+                        }}
+                    >
+                        Phone Number Prefilled From Your Invite. Tap Send Code Below To Verify In One Tap.
                     </div>
                 </div>
             )}

@@ -1,0 +1,163 @@
+/**
+ * Bounded, Idempotent Step-2 Abandonment Recovery Email Runner (2026-12-19).
+ *
+ * When a club-invited Facebook/Google lead authorizes OAuth and then closes the
+ * tab before picking their Poker Alias + Avatar on Step 2 (`signup_profile_details_pending === true`),
+ * sends ONE short personal recovery email after 20 minutes (up to 48 hours) inviting
+ * them back to pick their Poker Name + Avatar and finish joining the club.
+ *
+ * Rides the existing governed `pages/api/cron/signup-welcome-back.js` hourly schedule
+ * (zero net-new cron routes). Stamps `user_metadata.step2_recovery_email_sent_at`
+ * BEFORE sending so it can never double-send.
+ */
+
+const MIN_AGE_MS = 20 * 60 * 1000;       // 20 minutes after OAuth account creation
+const MAX_AGE_MS = 48 * 60 * 60 * 1000;  // 48 hours max window
+const DEFAULT_CAP = 25;
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function cleanEmail(raw) {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+  if (
+    email.endsWith('@smarter.poker')
+    || email.endsWith('.smarter.poker')
+    || email.endsWith('.invalid')
+    || email.endsWith('.local')
+    || email.endsWith('@hydra.bot')
+    || email.includes('@example.')
+    || email.includes('postdeploy')
+    || email.includes('crest_cert')
+  ) {
+    return '';
+  }
+  return email;
+}
+
+export function isEligibleForStep2Recovery(user, nowMs = Date.now()) {
+  if (!user || typeof user !== 'object' || !user.id) return false;
+  const appMeta = user.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : {};
+  const userMeta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
+  if (appMeta.signup_profile_details_pending !== true) return false;
+  if (appMeta.signup_profile_details_completed === true) return false;
+  if (userMeta.step2_recovery_email_sent_at) return false;
+  if (userMeta.is_horse === true || userMeta.is_signup_probe === true || userMeta.synthetic_probe === true) return false;
+
+  const email = cleanEmail(user.email);
+  if (!email) return false;
+
+  const createdMs = Date.parse(user.created_at || '');
+  if (!Number.isFinite(createdMs)) return false;
+  const ageMs = nowMs - createdMs;
+  if (ageMs < MIN_AGE_MS || ageMs > MAX_AGE_MS) return false;
+
+  const referral = appMeta.signup_referral && typeof appMeta.signup_referral === 'object' ? appMeta.signup_referral : null;
+  const hasClubInvite = Boolean(
+    (referral?.kind === 'club' && referral?.code)
+    || (typeof userMeta.club_invite_code === 'string' && userMeta.club_invite_code.trim())
+  );
+  return hasClubInvite;
+}
+
+export function buildStep2RecoveryEmail(user) {
+  const appMeta = user?.app_metadata || {};
+  const userMeta = user?.user_metadata || {};
+  const referral = appMeta.signup_referral || {};
+  const clubName = String(referral.clubName || 'KINGS CLUB').trim();
+  const hostName = String(referral.inviterName || referral.alias || 'Your Host').trim();
+  const rawName = String(userMeta.first_name || userMeta.given_name || userMeta.full_name || userMeta.name || '').trim();
+  const firstName = rawName.split(/\s+/)[0] || '';
+  const inviteCode = String(referral.code || userMeta.club_invite_code || '').trim().toUpperCase();
+  const resumeParams = new URLSearchParams({ profile: 'social' });
+  if (inviteCode) resumeParams.set('signup_referral', inviteCode);
+  const resumeUrl = `https://smarter.poker/auth/signup?${resumeParams.toString()}`;
+  const isKings = String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(clubName);
+
+  const subject = isKings
+    ? `Finish Joining ${clubName} — Pick Your Poker Name & Avatar`
+    : `Finish Joining ${clubName} On Smarter.Poker`;
+  const greeting = firstName ? `Hey ${firstName},` : 'Hey there,';
+  const promise = isKings
+    ? `Your ${clubName} spot with ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to join ${clubName} and get your username for your tournament ticket.`
+    : `Your ${clubName} invite from ${hostName} is waiting. Pick your Poker Alias and Avatar in 15 seconds to finish joining the club.`;
+
+  const text = `${greeting}\n\n${promise}\n\nFinish your setup here:\n${resumeUrl}\n\n— Smarter.Poker`;
+  const html = [
+    '<div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;background:#0a1220;color:#eef6ff;border:1px solid #2b4663;border-radius:12px;">',
+    `<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f6c95b;">Smarter.Poker · ${escapeHtml(clubName)}</p>`,
+    `<h2 style="margin:0 0 12px;font-size:20px;color:#ffffff;">${escapeHtml(greeting)}</h2>`,
+    `<p style="margin:0 0 18px;font-size:15px;line-height:1.55;color:#dbe7f3;">${escapeHtml(promise)}</p>`,
+    `<p style="margin:0 0 18px;"><a href="${escapeHtml(resumeUrl)}" style="display:inline-block;padding:12px 22px;background:#f6c95b;color:#0a1220;font-weight:800;text-decoration:none;border-radius:8px;">Pick Poker Name &amp; Avatar</a></p>`,
+    '<p style="margin:0;font-size:12px;color:#8fa6bf;">Free to play · 18+ · No real-money gambling.</p>',
+    '</div>',
+  ].join('');
+
+  return { subject, text, html, resumeUrl, clubName };
+}
+
+export async function runStep2AbandonmentRecovery(
+  sb,
+  {
+    sendEmail,
+    cap = DEFAULT_CAP,
+    nowMs = Date.now(),
+    deadline = Date.now() + 15_000,
+    log = () => {},
+  } = {}
+) {
+  if (!sb?.auth?.admin?.listUsers || typeof sendEmail !== 'function') {
+    return { checked: 0, sent: 0, skipped: 0, errors: 0 };
+  }
+  const summary = { checked: 0, sent: 0, skipped: 0, errors: 0 };
+  let page = 1;
+  const perPage = 100;
+
+  while (summary.sent < cap && Date.now() < deadline && page <= 5) {
+    const { data, error } = await sb.auth.admin.listUsers({ page, perPage });
+    if (error || !Array.isArray(data?.users) || data.users.length === 0) break;
+
+    for (const user of data.users) {
+      if (summary.sent >= cap || Date.now() >= deadline) break;
+      summary.checked += 1;
+      if (!isEligibleForStep2Recovery(user, nowMs)) {
+        summary.skipped += 1;
+        continue;
+      }
+
+      const email = cleanEmail(user.email);
+      const sentAt = new Date(nowMs).toISOString();
+      try {
+        // Stamp idempotency marker FIRST so concurrent or retried runs never double-email.
+        const { error: stampErr } = await sb.auth.admin.updateUserById(user.id, {
+          user_metadata: {
+            ...(user.user_metadata || {}),
+            step2_recovery_email_sent_at: sentAt,
+          },
+        });
+        if (stampErr) {
+          summary.errors += 1;
+          continue;
+        }
+        const msg = buildStep2RecoveryEmail(user);
+        await sendEmail({ to: email, subject: msg.subject, text: msg.text, html: msg.html });
+        summary.sent += 1;
+        log(`[step2-recovery] sent to ${user.id} (${msg.clubName})`);
+      } catch (err) {
+        summary.errors += 1;
+        log(`[step2-recovery] error for ${user.id}: ${err?.message || err}`);
+      }
+    }
+
+    if (data.users.length < perPage) break;
+    page += 1;
+  }
+
+  return summary;
+}
