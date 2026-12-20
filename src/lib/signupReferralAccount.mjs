@@ -1,5 +1,9 @@
 import { refFromRedirect } from './pendingSignupCodes.mjs';
 import { safeClubArenaPath } from './clubInvite.js';
+const normalizeAdOffer = (raw) => {
+    const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    return v === 'chips25' || v === 'ticket35' ? v : null;
+};
 
 /** Only call with a server-resolved or already attested account binding. */
 export function signupReferralMetadata(referral) {
@@ -13,6 +17,10 @@ export function signupReferralMetadata(referral) {
         data.club_invite_code = referral.code;
         data.club_invite_first_seen = new Date(referral.firstSeen || Date.now()).toISOString();
         data.club_join_path = safeClubArenaPath(referral.joinPath);
+        const adOffer = normalizeAdOffer(referral.adOffer);
+        if (adOffer) data.club_invite_offer = adOffer;
+        if (typeof referral.adId === 'string' && referral.adId.trim()) data.club_invite_ad_id = referral.adId.trim().slice(0, 64);
+        if (typeof referral.formId === 'string' && referral.formId.trim()) data.club_invite_form_id = referral.formId.trim().slice(0, 64);
     }
     return data;
 }

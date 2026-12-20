@@ -5,6 +5,10 @@ import {
 } from './clubInvite.js';
 import { normalizeArenaInviteCode } from './growth/arenaReferral.mjs';
 import { isReferralInput } from './pendingSignupCodes.mjs';
+const normalizeAdOffer = (raw) => {
+    const v = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+    return v === 'chips25' || v === 'ticket35' ? v : null;
+};
 
 const COOKIE = 'sp_signup_referral';
 const VERSION = 'sp-signup-referral-v1';
@@ -154,6 +158,8 @@ export function signupHrefForBinding(referral) {
         if (referral.kind === 'club') query.set('ref', referral.playerNumber);
     } else query.set('ref', referral.code);
     if (referral.joinPath) query.set('redirect', referral.joinPath);
+    const offer = normalizeAdOffer(referral.adOffer);
+    if (offer) query.set('offer', offer);
     return `/auth/signup?${query.toString()}`;
 }
 
@@ -198,6 +204,28 @@ export async function bindSignupReferral(req, res, code, kind) {
     const previous = readSignupReferralBinding(req);
     if (previous) return previous;
     return bindResolvedSignupReferral(req, res, await resolveSignupReferralCode(code, kind));
+}
+
+/**
+ * Attach a first-touch ad offer (`chips25` | `ticket35`) to an existing signed
+ * club referral binding without replacing the inviter or overwriting an already
+ * bound offer (first offer wins).
+ */
+export function upgradeSignupReferralOffer(req, res, { adOffer = null, adId = null, formId = null } = {}) {
+    const cleanOffer = normalizeAdOffer(adOffer);
+    const existing = readSignupReferralBinding(req);
+    if (!existing || !cleanOffer || existing.kind !== 'club') return existing;
+    if (normalizeAdOffer(existing.adOffer)) return existing;
+    const updated = {
+        ...existing,
+        adOffer: cleanOffer,
+        ...(typeof adId === 'string' && adId.trim() ? { adId: adId.trim().slice(0, 64) } : {}),
+        ...(typeof formId === 'string' && formId.trim() ? { formId: formId.trim().slice(0, 64) } : {}),
+    };
+    const payload = Buffer.from(JSON.stringify(updated)).toString('base64url');
+    const remaining = Math.max(1, Math.ceil(((updated.firstSeen || Date.now()) + CLUB_INVITE_TTL_MS - Date.now()) / 1000));
+    appendCookie(res, payload + '.' + signature(payload), remaining);
+    return updated;
 }
 
 export function clearSignupReferralBinding(res) {

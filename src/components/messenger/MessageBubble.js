@@ -746,6 +746,7 @@ export function MessageBubble({
     isSaved = false,
     saving = false,
     currentUserId,
+    rewardCard,
     theme: C = defaultTheme 
 }) {
     const senderIsVip = sender?.is_vip || false;
@@ -1355,12 +1356,13 @@ export function MessageBubble({
                                 </div>}
                             </div>;
                         }
+                        if (!isOwn && rewardCard) return rewardCard;
                         return <MessageContent key="message-content" content={content} isOwn={isOwn} theme={C} />;
                     })()}
                     {(() => {
                         let content = message.content || message.text || '';
                         content = content.replace(/^\[REPLY:[^\]]+\]\s*/, '');
-                        if (message.is_deleted || isMediaMessage(content) || isCallReceipt(content) || isLiveInvite(content)) {
+                        if (rewardCard || message.is_deleted || isMediaMessage(content) || isCallReceipt(content) || isLiveInvite(content)) {
                             return null;
                         }
                         const urls = content.match(URL_REGEX);

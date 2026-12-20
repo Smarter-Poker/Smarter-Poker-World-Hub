@@ -268,6 +268,7 @@ test('invoice deep links select only the requested joined club and supported fol
  assert.equal(resolveMessengerClubEntry([],{clubId:'club-b',folder:'invoices'}),null);
  assert.equal(resolveMessengerClubEntry(clubs,{clubId:['club-a'],folder:'invoices'}),null);
  assert.equal(resolveMessengerClubEntry(clubs,{clubId:'club-a',conversation:'explicit-thread'}),null);
+ assert.equal(resolveMessengerClubEntry(clubs,{clubId:'club-a',c:'explicit-thread'}),null);
  assert.equal(resolveMessengerClubEntry(clubs,{forceIdentity:'page-a',folder:'unknown'}).folder,'messages');
 });
 

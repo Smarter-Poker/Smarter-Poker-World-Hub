@@ -25,6 +25,9 @@ import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from 'react';
 import Image from 'next/image';
+import { ArenaSupport } from '../../src/components/messenger/ArenaSupport';
+import { ArenaRewardMessage, useArenaRewards } from '../../src/components/messenger/ArenaRewardMessage';
+import { arenaCard, isSupportThread, SUPPORT_ID } from '../../src/lib/messenger/arenaRewards.mjs';
 import { supabase } from '../../src/lib/supabase';
 import { getAuthUser, getAccessToken, ensureAuthReady, authedFetch } from '../../src/lib/authUtils';
 import useMessengerConversationLink from '../../src/hooks/useMessengerConversationLink';
@@ -45,7 +48,7 @@ import useTrainingBus from '../../src/hooks/useTrainingBus';
 import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
 import MessengerChips from '../../src/components/messenger/dock/MessengerChips';
-import { AccountLabel, PokerAlias } from '../../src/components/messenger/dock/PokerAlias';
+import { AccountLabel, PokerAlias, SupportBadge } from '../../src/components/messenger/dock/PokerAlias';
 import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
@@ -403,6 +406,7 @@ function MessengerPage() {
     workspaceRef.current = workspaceKey;
     const [activeConversation, setActiveConversation] = useState(null);
     const [messages, setMessages] = useState([]);
+    const arenaRewards = useArenaRewards(supabase, user?.id, messages);
     const messagesRef = useRef(messages);
     messagesRef.current = messages;
     const sendOperationsRef = useRef(new Map());
@@ -985,7 +989,7 @@ function MessengerPage() {
         }
     };
     useMessengerConversationLink({
-        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation, draft: router.query.draft, invoiceId: router.query.askInvoice,
+        userId: user?.id, scope: workspaceKey, conversation: router.query.conversation ?? router.query.c, draft: router.query.draft, invoiceId: router.query.askInvoice,
         resolve: (...args) => resolveConversationRef.current(...args),
     });
     const lastHandledConvLink = useRef(null);
@@ -998,7 +1002,7 @@ function MessengerPage() {
     }, [router.query]);
     useEffect(() => {
         if (!user?.id) return;
-        const { conversation, recipientId } = router.query;
+        const { conversation = router.query.c, recipientId } = router.query;
         const key = `${user.id}:${recipientId || ''}`;
         if (conversation || !recipientId || lastHandledConvLink.current === key) return;
         lastHandledConvLink.current = key;
@@ -2958,7 +2962,7 @@ function MessengerPage() {
         if (handledClubEntry.current === key) return;
         handledClubEntry.current = key;
         enterClubWorkspace(entry.club, entry.folder);
-    }, [user?.id, joinedClubs, router.query.clubId, router.query.forceIdentity, router.query.folder, router.query.conversation]);
+    }, [user?.id, joinedClubs, router.query.clubId, router.query.forceIdentity, router.query.folder, router.query.conversation, router.query.c]);
 
     // Jarvis was removed from Messenger (owner, 2026-11-27): no sidebar row
     // and no ?chat=jarvis deep link. /hub/live-help now lands on the inbox.
@@ -3099,6 +3103,7 @@ function MessengerPage() {
     // Refresh account details on inbox updates, including after an alias change.
     const currentThread = conversations.find(row => row.id === activeConversation?.id) || activeConversation;
     const otherUser = currentThread?.otherUser;
+    const supportThread = !blockedUserIds.includes(SUPPORT_ID) && conversations.find(isSupportThread);
 
     // A group thread has no other user, so every header that read otherUser
     // rendered blank for one - including the union's weekly statement thread.
@@ -3337,6 +3342,8 @@ function MessengerPage() {
                         theme={C}
                     />
 
+                    {!clubDrawerOpen && !isClubMode && <ArenaSupport actorId={user.id} key={`support:${user.id}`}
+                        openThread={supportThread ? () => handleSelectConversation(supportThread) : null} />}
                     {questionChoices && questionChoices.actor === user?.id && questionChoices.invoiceId === router.query.askInvoice && <section aria-label="Choose Invoice Conversation" style={{ padding: 16 }}>
                         {questionChoices.error ? <p role="alert">{questionChoices.error}</p> : <strong>Who Would You Like To Ask?</strong>}
                         {questionChoices.choices?.map(choice => <a key={choice.id} href={invoiceQuestionHref(questionChoices.invoiceId, choice.id)}
@@ -3739,7 +3746,7 @@ function MessengerPage() {
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
+                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><SupportBadge thread={currentThread} /><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
                                         {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}><PokerAlias conversation={currentThread} account={account} /></div>}
                                         {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
@@ -4030,6 +4037,7 @@ function MessengerPage() {
                                         return (
                                         _validMessages.map((msg, i) => {
                                             const isOwn = msg.sender_id === user.id;
+                                            const card = arenaCard(msg, user.id, arenaRewards);
                                             const prevMsg = _validMessages[i - 1];
                                             const nextMsg = _validMessages[i + 1];
                                             const showAvatar = !prevMsg || prevMsg.sender_id !== msg.sender_id;
@@ -4067,6 +4075,7 @@ function MessengerPage() {
                                                     <div key="message-row" data-message-id={msg.id} data-client-request-id={msg.request_id || undefined} data-send-status={msg.status || undefined}>
                                                     <MessageBubble
                                                         message={msg}
+                                                        rewardCard={card && <ArenaRewardMessage key="arena-reward" card={card} messageId={msg.id} />}
                                                         isOwn={isOwn}
                                                         showAvatar={showAvatar}
                                                         sender={msg.profiles}
@@ -4161,6 +4170,10 @@ function MessengerPage() {
                                         <span style={{ fontWeight: 600 }}>{`Messaging As ${clubPage.name}`}</span>
                                     </div>
                                 )}
+                                {isMobile && isSupportThread(currentThread) && !isClubMode && !blockedUserIds.includes(SUPPORT_ID) &&
+                                    <div key={`support-actions:${user.id}`} style={{ maxHeight: '36dvh', overflowY: 'auto', flexShrink: 0 }}>
+                                        <ArenaSupport actorId={user.id} messageId={messages.slice().reverse().find(m => arenaRewards?.message_ids?.includes(m.id))?.id} />
+                                    </div>}
                                 {/* Message Input */}
                                 {/* Reply banner — shows when replying to a message */}
                                 {replyToMessage && (
