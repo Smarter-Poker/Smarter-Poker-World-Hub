@@ -2137,6 +2137,18 @@
       "sha256": "d3ab3a52045b6d5bc03aea9ce6cd98251c619fae9e43ba70a497daa9eecd6d44",
       "installedVersion": "20261220162950",
       "installedName": "vip_paid_terms_readback"
+    },
+    {
+      "path": "supabase/migrations/20261220180500_wave4_real_humans_rpc.sql",
+      "sha256": "cbfcbd156d13984dca67c54da1319a60526263151ed6c9a128e01860512c1119",
+      "installedVersion": "20261220180316",
+      "installedName": "wave4_real_humans_rpc"
+    },
+    {
+      "path": "supabase/migrations/20261220180501_wave4_chip_offers_pending_index.sql",
+      "sha256": "67954fdbfe11bf05334cf835f9e399aaa21241d1ba6b87f411dba71a152bc08b",
+      "installedVersion": "20261220180317",
+      "installedName": "wave4_chip_offers_pending_index"
     }
   ]
 }
