@@ -55,6 +55,38 @@ try:
  WHERE m.op_id=t.reference_id AND m.amount=t.amount AND m.amount=500 AND t.balance_after=510;
  SELECT sum(net)=fn_ca_mint_supply('diamonds') FROM smarter_private.diamond_supply_parts;
  '''))=='760\ntrue\n510\n1\nt'
+ # Exercise audited failed-verification recovery against the real Mint.
+ fixtures=root/'scripts/ci/fixtures'
+ queue=next((root/'supabase/migrations').glob('*_arena_onboarding_queue.sql')).read_text()
+ paid=next((root/'supabase/migrations').glob('*_my_arena_rewards.sql')).read_text()
+ binding=next((root/'supabase/migrations').glob('*_arena_onboarding_messages.sql')).read_text()
+ contracts=queue+paid[paid.index('CREATE FUNCTION smarter_private.arena_phone_paid'):paid.index('CREATE FUNCTION smarter_private.arena_message_locale')]
+ contracts+=binding[binding.index('CREATE FUNCTION smarter_private.enqueue_arena_message'):binding.index('CREATE OR REPLACE FUNCTION smarter_private.send_kings_phone_offer')]
+ ok(mint_sql((fixtures/'failed-phone-receipt.sql').read_text().replace('-- QUEUE AND PHONE CONTRACTS',contracts)))
+ settle=next((root/'supabase/migrations').glob('*_settle_failed_phone_reward.sql')).read_text()
+ ok(mint_sql(settle))
+ pay="SELECT fn_settle_failed_phone_reward(true)->>'committed';"
+ admit="SET ROLE service_role; "+pay+" RESET ROLE;"
+ for role in ('anon','authenticated'):
+  refused(mint_sql('SET ROLE '+role+'; '+pay),'permission denied')
+ refused(mint_sql(pay),'Verified service only')
+ for change,error in [
+  ("UPDATE arena_onboarding_deliveries SET reason='unknown'",'changed failed receipt'),
+  ("UPDATE profiles SET phone='+12025550124'",'balance changed'),
+  ("UPDATE profiles SET diamonds=200",'balance changed'),
+  ("INSERT INTO diamond_transactions(user_id,transaction_type) SELECT user_id,'signup_bonus' FROM arena_phone_bindings",'ambiguous Diamond'),
+  ("INSERT INTO ca_op_claims(op_id,fn_name) SELECT 'signup:'||user_id,'fn_ca_mint' FROM arena_phone_bindings",'ambiguous Diamond'),
+  ("INSERT INTO ca_payout_freeze(scope) VALUES('diamond_issuance')",'did not reconcile')]:
+  refused(mint_sql('BEGIN; '+change+'; '+admit),error)
+ check="""SELECT diamonds FROM profiles WHERE username='tom5274';
+ SELECT count(*) FROM financial_alerts WHERE resolved;
+ SELECT count(*) FROM ca_mint_ledger WHERE op_id LIKE 'signup:bbbb%';
+ SELECT status FROM arena_onboarding_deliveries WHERE kind='arena_phone_reward';"""
+ preview="SET ROLE service_role; SELECT fn_settle_failed_phone_reward()->>'committed'; RESET ROLE;"
+ assert ok(mint_sql(preview+check))=='false\n100\n0\n0\nfailed'
+ assert ok(mint_sql('BEGIN; '+admit+check+' ROLLBACK; '+check))=='true\n600\n1\n1\npending\n100\n0\n0\nfailed'
+ refused(mint_sql('BEGIN; '+admit+admit),'Existing settlement')
+ print('Phone settlement privileges, changed receipt, legacy, unresolved claim, freeze, rollback, credit and duplicate passed')
  ok(mint_sql("DELETE FROM smarter_private.diamond_supply_parts WHERE writer_pid=0;"))
  assert ok(mint_sql(measure.replace('signup:fixture','fallback')))=='1260\n1'
  rollback=target.split('-- ROLLBACK as a new migration')[1].splitlines()[1:]

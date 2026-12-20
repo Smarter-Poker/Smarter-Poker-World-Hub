@@ -2247,6 +2247,12 @@
       "installedName": "club_join_admission_capture"
     },
     {
+      "path": "supabase/migrations/20261220212100_settle_failed_phone_reward.sql",
+      "sha256": "0ff5b9190936e800ea6b3798c9b70ca871e3cbe205eee83eed217c9e947e6499",
+      "installedVersion": "20261220212206",
+      "installedName": "settle_failed_phone_reward"
+    },
+    {
       "path": "supabase/migrations/20261220212648_wave5_handle_new_user_birth_year_and_social_completed.sql",
       "sha256": "5c6088f080431bfcf9565821c24b9a185c865273cf241565eb317994b3a08218",
       "installedVersion": "20261220212648",
