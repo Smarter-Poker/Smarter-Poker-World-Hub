@@ -295,6 +295,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
     try {
       const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'POST',
+        credentials: 'include',
         redirectPath: '/admin/venue-integrity',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'refresh' }),
@@ -409,7 +410,12 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               {needsMfaAction && (
                 <>
                   {' '}
-                  <a href={buildAdminMfaHref(needsMfaEnroll, '/admin/venue-integrity')} style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
+                  <a
+                    href={needsMfaEnroll
+                      ? buildAdminMfaHref(true, '/admin/venue-integrity')
+                      : '/auth/mfa?next=%2Fadmin%2Fvenue-integrity&stepUp=1'}
+                    style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}
+                  >
                     {needsMfaEnroll ? 'Set Up Admin 2FA' : 'Complete Admin MFA Verification'}
                   </a>
                 </>

@@ -89,12 +89,14 @@ export default function HomeGameOperationsAdmin() {
         return;
       }
       const data = await response.json();
-      // Compare account sub (not raw rotated JWT string) so routine token refresh
-      // never wipes the loaded report while a true account switch still clears it.
-      const currentLocal = readLocalAccessToken();
+      // Only wipe the loaded report when the token actually changed AND the
+      // user signed out or switched accounts (comparing JWT sub so routine
+      // token refresh for the same admin never blanks the report).
+      const tokenChanged = token !== readLocalAccessToken();
+      const currentLocal = tokenChanged ? readLocalAccessToken() : token;
       const reqSub = decodeJwtSub(token);
       const localSub = currentLocal ? decodeJwtSub(currentLocal) : null;
-      if (!currentLocal || (reqSub && localSub && reqSub !== localSub)) {
+      if (tokenChanged && (!currentLocal || (reqSub && localSub && reqSub !== localSub))) {
         setState({ status: 401, loading: false, report: null, at: null, actionError: null });
         return;
       }
