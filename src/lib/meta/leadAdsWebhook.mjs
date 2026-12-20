@@ -113,7 +113,7 @@ export function parseLeadFieldData(fieldData) {
 
 export async function fetchLeadDetailsFromGraph(leadgenId, accessToken, fetchImpl = globalThis.fetch) {
   if (!LEADGEN_ID_RE.test(String(leadgenId || '')) || !accessToken) return null;
-  const url = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${encodeURIComponent(leadgenId)}?fields=field_data,ad_id,adgroup_id,form_id&access_token=${encodeURIComponent(accessToken)}`;
+  const url = `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${encodeURIComponent(leadgenId)}?fields=field_data,ad_id,ad_name,adgroup_id,form_id&access_token=${encodeURIComponent(accessToken)}`;
   try {
     const res = await fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
@@ -190,12 +190,14 @@ export function buildLeadRecoveryEmail({
   clubName = '',
   hostName = '',
   signupUrlOverride = '',
+  offerType = '',
 }) {
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
   const cleanClub = typeof clubName === 'string' ? clubName.replace(/[<>&"']/g, '').trim() : '';
   const cleanHost = typeof hostName === 'string' ? hostName.replace(/[<>&"']/g, '').trim() : '';
   const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
   const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
+  const cleanOffer = offerType === 'chips25' || offerType === 'ticket35' ? offerType : '';
   const signupUrl =
     typeof signupUrlOverride === 'string' && signupUrlOverride.startsWith('https://smarter.poker/')
       ? signupUrlOverride
@@ -210,44 +212,84 @@ export function buildLeadRecoveryEmail({
   const clubLabel = cleanClub || 'Kings Club';
   const hostLabel = cleanHost || 'Dan (KingFish)';
 
-  const subject = isClubInvite
+  const subject = cleanOffer === 'chips25'
     ? (greetingName
-      ? `${greetingName}, Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`
-      : `Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`)
-    : (greetingName
-      ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
-      : 'Finish Setting Up Your Free Smarter.Poker Account');
+      ? `${greetingName}, Claim Your 25 Free Bankroll Builder Chips In ${clubLabel}`
+      : `Claim Your 25 Free Bankroll Builder Chips In ${clubLabel}`)
+    : cleanOffer === 'ticket35'
+      ? (greetingName
+        ? `${greetingName}, Claim Your 35 Free ${clubLabel} Tournament Ticket`
+        : `Claim Your 35 Free ${clubLabel} Tournament Ticket`)
+      : isClubInvite
+        ? (greetingName
+          ? `${greetingName}, Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`
+          : `Finish Your Smarter.Poker Account For Your ${clubLabel} Ticket`)
+        : (greetingName
+          ? `${greetingName}, Finish Setting Up Your Free Smarter.Poker Account`
+          : 'Finish Setting Up Your Free Smarter.Poker Account');
 
-  const text = isClubInvite
+  const text = cleanOffer === 'chips25'
     ? [
       greetingName ? `Hi ${greetingName},` : 'Hi there,',
       '',
-      `Your host ${hostLabel} saved your invite to ${clubLabel} on Smarter.Poker.`,
-      'Finish creating your free account in one tap so we can send your tournament ticket right to your new username:',
+      `Your host ${hostLabel} reserved your 25 Free Bankroll Builder Chips in ${clubLabel} on Smarter.Poker.`,
+      'Finish your free account in one tap and verify your phone + email so your 25 free chips drop into your wallet automatically:',
       '',
       signupUrl,
       '',
       'Free to play social poker, no real-money gambling.',
       'Smarter.Poker',
     ].join('\n')
-    : [
-      greetingName ? `Hi ${greetingName},` : 'Hi there,',
-      '',
-      'Thanks for signing up on Facebook for Smarter.Poker.',
-      'Finish creating your free account in one tap to unlock GTO training drills, private poker clubs, live venue discovery, and bankroll tools:',
-      '',
-      signupUrl,
-      '',
-      'Free to play, no real-money gambling.',
-      'Smarter.Poker',
-    ].join('\n');
+    : cleanOffer === 'ticket35'
+      ? [
+        greetingName ? `Hi ${greetingName},` : 'Hi there,',
+        '',
+        `Your host ${hostLabel} reserved your 35 Free Tournament Ticket in ${clubLabel} on Smarter.Poker (valid for 30 days).`,
+        'Finish your free account in one tap and verify your phone + email so your 35 free tournament ticket drops into your Cashier automatically:',
+        '',
+        signupUrl,
+        '',
+        'Free to play social poker, no real-money gambling.',
+        'Smarter.Poker',
+      ].join('\n')
+      : isClubInvite
+        ? [
+          greetingName ? `Hi ${greetingName},` : 'Hi there,',
+          '',
+          `Your host ${hostLabel} saved your invite to ${clubLabel} on Smarter.Poker.`,
+          'Finish creating your free account in one tap so we can send your tournament ticket right to your new username:',
+          '',
+          signupUrl,
+          '',
+          'Free to play social poker, no real-money gambling.',
+          'Smarter.Poker',
+        ].join('\n')
+        : [
+          greetingName ? `Hi ${greetingName},` : 'Hi there,',
+          '',
+          'Thanks for signing up on Facebook for Smarter.Poker.',
+          'Finish creating your free account in one tap to unlock GTO training drills, private poker clubs, live venue discovery, and bankroll tools:',
+          '',
+          signupUrl,
+          '',
+          'Free to play, no real-money gambling.',
+          'Smarter.Poker',
+        ].join('\n');
 
-  const headline = isClubInvite
-    ? `Join ${escapeHtml(clubLabel)} On Smarter.Poker`
-    : 'Welcome To Smarter.Poker';
-  const bodyCopy = isClubInvite
-    ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} saved your spot in ${escapeHtml(clubLabel)} on Smarter.Poker. Finish your free account in one tap so we can send your tournament ticket right to your new username.`
-    : `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}Thanks for requesting your free Smarter.Poker account on Facebook. Finish in one tap to start GTO training drills, private poker clubs, live poker room discovery, and bankroll tracking.`;
+  const headline = cleanOffer === 'chips25'
+    ? `25 Free Bankroll Builder Chips In ${escapeHtml(clubLabel)}`
+    : cleanOffer === 'ticket35'
+      ? `35 Free Tournament Ticket In ${escapeHtml(clubLabel)}`
+      : isClubInvite
+        ? `Join ${escapeHtml(clubLabel)} On Smarter.Poker`
+        : 'Welcome To Smarter.Poker';
+  const bodyCopy = cleanOffer === 'chips25'
+    ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} reserved your <strong>25 Free Bankroll Builder Chips</strong> in ${escapeHtml(clubLabel)}. Finish your free account in one tap and verify your phone + email to auto-drop your 25 free chips.`
+    : cleanOffer === 'ticket35'
+      ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} reserved your <strong>35 Free Tournament Ticket</strong> (valid 30 days) in ${escapeHtml(clubLabel)}. Finish your free account in one tap and verify your phone + email to auto-drop your ticket into your Cashier.`
+      : isClubInvite
+        ? `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}your host ${escapeHtml(hostLabel)} saved your spot in ${escapeHtml(clubLabel)} on Smarter.Poker. Finish your free account in one tap so we can send your tournament ticket right to your new username.`
+        : `${greetingName ? `Hi ${escapeHtml(greetingName)}, ` : ''}Thanks for requesting your free Smarter.Poker account on Facebook. Finish in one tap to start GTO training drills, private poker clubs, live poker room discovery, and bankroll tracking.`;
   const html = `
     <div style="font-family:Inter,Arial,sans-serif;background:#0a1628;color:#ffffff;padding:32px 24px;border-radius:12px;max-width:560px;margin:0 auto;">
       <h1 style="font-size:22px;margin:0 0 12px;color:#00D4FF;">${headline}</h1>
@@ -285,6 +327,7 @@ export function buildLeadFollowupEmail({
   clubName = '',
   hostName = '',
   signupUrlOverride = '',
+  offerType = '',
 }) {
   const safeDay = day === 3 ? 3 : 1;
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
@@ -292,6 +335,7 @@ export function buildLeadFollowupEmail({
   const cleanHost = typeof hostName === 'string' ? hostName.replace(/[<>&"']/g, '').trim() : '';
   const normalizedCode = typeof inviteCode === 'string' ? inviteCode.trim().toUpperCase() : '';
   const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
+  const cleanOffer = offerType === 'chips25' || offerType === 'ticket35' ? offerType : '';
   const clubLabel = cleanClub || 'Kings Club';
   const hostLabel = cleanHost || 'Dan (KingFish)';
   const signupUrl =
@@ -308,20 +352,36 @@ export function buildLeadFollowupEmail({
         });
 
   const subject = safeDay === 1
-    ? (isClubInvite
-      ? `${greetingName ? `${greetingName}, ` : ''}Your ${clubLabel} Seat Is Still Waiting`
-      : `${greetingName ? `${greetingName}, ` : ''}Finish Your Free Smarter.Poker Account In 15 Seconds`)
-    : (isClubInvite
-      ? `Last Call For Your ${clubLabel} Tournament Ticket On Smarter.Poker`
-      : `Still Want Your Free Smarter.Poker Account?`);
+    ? (cleanOffer === 'chips25'
+      ? `${greetingName ? `${greetingName}, ` : ''}Your 25 Free Bankroll Builder Chips In ${clubLabel} Are Waiting`
+      : cleanOffer === 'ticket35'
+        ? `${greetingName ? `${greetingName}, ` : ''}Your 35 Free ${clubLabel} Tournament Ticket Is Still Waiting`
+        : isClubInvite
+          ? `${greetingName ? `${greetingName}, ` : ''}Your ${clubLabel} Seat Is Still Waiting`
+          : `${greetingName ? `${greetingName}, ` : ''}Finish Your Free Smarter.Poker Account In 15 Seconds`)
+    : (cleanOffer === 'chips25'
+      ? `Last Call For Your 25 Free Bankroll Builder Chips In ${clubLabel}`
+      : cleanOffer === 'ticket35'
+        ? `Last Call For Your 35 Free ${clubLabel} Tournament Ticket`
+        : isClubInvite
+          ? `Last Call For Your ${clubLabel} Tournament Ticket On Smarter.Poker`
+          : `Still Want Your Free Smarter.Poker Account?`);
 
   const intro = safeDay === 1
-    ? (isClubInvite
-      ? `Quick follow-up from ${hostLabel}: your invite to ${clubLabel} on Smarter.Poker is still active. Tap below with Google or Facebook and your account is ready in 15 seconds.`
-      : 'Quick reminder: your free Smarter.Poker account setup takes 15 seconds with Google or Facebook. Tap below to pick up where you left off.')
-    : (isClubInvite
-      ? `Final reminder from ${hostLabel}: we still have your ${clubLabel} tournament ticket reserved on Smarter.Poker. Finish your free account below so we can send your ticket before the next event.`
-      : 'Final reminder: your free Smarter.Poker account link is still open whenever you want to jump into GTO training and private clubs.');
+    ? (cleanOffer === 'chips25'
+      ? `Quick follow-up from ${hostLabel}: your 25 Free Bankroll Builder Chips in ${clubLabel} are still reserved. Tap below with Google or Facebook, verify your phone & email, and your 25 free chips drop right in automatically.`
+      : cleanOffer === 'ticket35'
+        ? `Quick follow-up from ${hostLabel}: your 35 Free Tournament Ticket (valid 30 days) in ${clubLabel} is still reserved. Tap below with Google or Facebook, verify your phone & email, and your ticket drops into your Cashier automatically.`
+        : isClubInvite
+          ? `Quick follow-up from ${hostLabel}: your invite to ${clubLabel} on Smarter.Poker is still active. Tap below with Google or Facebook and your account is ready in 15 seconds.`
+          : 'Quick reminder: your free Smarter.Poker account setup takes 15 seconds with Google or Facebook. Tap below to pick up where you left off.')
+    : (cleanOffer === 'chips25'
+      ? `Final reminder from ${hostLabel}: we still have your 25 Free Bankroll Builder Chips reserved in ${clubLabel}. Finish your free account and verify your phone & email below so they drop straight into your wallet.`
+      : cleanOffer === 'ticket35'
+        ? `Final reminder from ${hostLabel}: we still have your 35 Free Tournament Ticket (valid 30 days) reserved in ${clubLabel}. Finish your free account and verify your phone & email below so it drops right into your Cashier.`
+        : isClubInvite
+          ? `Final reminder from ${hostLabel}: we still have your ${clubLabel} tournament ticket reserved on Smarter.Poker. Finish your free account below so we can send your ticket before the next event.`
+          : 'Final reminder: your free Smarter.Poker account link is still open whenever you want to jump into GTO training and private clubs.');
 
   const text = [
     greetingName ? `Hi ${greetingName},` : 'Hi there,',

@@ -150,15 +150,24 @@ export default async function handler(req, res) {
           phoneVerified: profRow?.phone_verified === true,
         });
         try {
-          const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-          await seedKingsClubAdOffer(supabase, {
+          const { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+          const seededOffer = await seedKingsClubAdOffer(supabase, {
             userId: caller.userId,
             inviteCode,
             utmCampaign: attr?.utmCampaign || null,
             utmContent: attr?.utmContent || null,
             email: caller.email || '',
           });
-        } catch { /* non-blocking ad offer seed */ }
+          if (seededOffer?.seeded && profRow?.phone_verified === true) {
+            const { notify } = await import('../../../src/lib/notify.js');
+            await attemptKingsClubAdOfferAutoPayout(supabase, {
+              userId: caller.userId,
+              explicitOffer: seededOffer.offerType,
+              email: caller.email || '',
+              notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
+            });
+          }
+        } catch { /* non-blocking ad offer seed/payout */ }
         if (!resolvedClubId || String(resolvedClubId) === KINGS_CLUB_UUID) {
           try {
             const kcClaim = await claimMetaConversionReceipt(supabase, {

@@ -204,6 +204,7 @@ export default async function handler(req, res) {
         clubName: defaultClubName,
         hostName: defaultHostName,
         signupUrlOverride,
+        offerType: offerType || '',
       });
       const mailResult = await sendTransactionalEmail({
         to: email,
@@ -237,6 +238,7 @@ export default async function handler(req, res) {
           clubName: defaultClubName,
           hostName: defaultHostName,
           signupUrlOverride,
+          offerType: offerType || '',
         });
         const d1Res = await sendTransactionalEmail({
           to: email,
@@ -263,6 +265,7 @@ export default async function handler(req, res) {
           clubName: defaultClubName,
           hostName: defaultHostName,
           signupUrlOverride,
+          offerType: offerType || '',
         });
         const d3Res = await sendTransactionalEmail({
           to: email,

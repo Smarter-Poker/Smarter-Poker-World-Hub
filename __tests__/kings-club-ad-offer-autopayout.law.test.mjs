@@ -33,7 +33,9 @@ import {
 } from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 import { resolveClubInvitePromo } from '../src/lib/clubInvitePromo.mjs';
 import { sealPrefillToken, openPrefillToken } from '../src/lib/signupPrefillToken.js';
+import { writePrefillCookie, takePrefillCookie } from '../src/lib/signupPrefill.mjs';
 import { sendEmailVerification } from '../src/lib/email/sendEmailVerification.mjs';
+import { buildLeadRecoveryEmail, buildLeadFollowupEmail } from '../src/lib/meta/leadAdsWebhook.mjs';
 
 const ROOT = process.cwd();
 const readRepo = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -291,4 +293,79 @@ test('all signup, verification, join, cron, and admin routes are wired cleanly',
   assert.match(readRepo('pages/api/cron/signup-welcome-back.js'), /runKingsClubAdOfferSweep/);
   assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /approve_and_payout/);
   assert.match(readRepo('pages/admin/signup-health.js'), /Auto-Payout Offer/);
+});
+
+test('HARDENING: ticket cancel guard, escrow entity parity, Meta webhook ad_name, offer emails, prefill adId/formId, verify-phone banner, and admin decline lockstep', () => {
+  // 1 & 2. Hardening SQL migrations pin installed bodies, block unauthorized cancel,
+  // bind tournament_ticket_issue escrow_entity_id, and match installed-after-baseline.json.
+  const hardRpcs = readRepo('supabase/migrations/20261220213025_kings_club_ad_offer_hardening_rpcs.sql');
+  const hardTrgs = readRepo('supabase/migrations/20261220213033_kings_club_ad_offer_hardening_triggers.sql');
+  assert.match(hardRpcs, /md5\(pg_get_functiondef\(to_regprocedure\(v_row\.sig\)\)\)/);
+  assert.match(hardRpcs, /app\.ca_union_promo_ticket_expire/);
+  assert.match(hardRpcs, /ELSIF OLD\.status = 'issued' AND NEW\.status = 'cancelled' THEN/);
+  assert.match(hardRpcs, /'tournament_ticket_issue'/);
+  assert.match(hardRpcs, /'funding_source', 'union_promo_wallet'/);
+  assert.match(hardRpcs, /ORDER BY \(cl\.from_entity_id = NEW\.id\) DESC/);
+  assert.match(hardTrgs, /NEW\.status IN \('redeemed', 'cancelled'\)/);
+
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const byPath = new Map((installedHistory.files || []).map((f) => [f.path, f]));
+  for (const rel of [
+    'supabase/migrations/20261220213025_kings_club_ad_offer_hardening_rpcs.sql',
+    'supabase/migrations/20261220213033_kings_club_ad_offer_hardening_triggers.sql',
+  ]) {
+    const entry = byPath.get(rel);
+    assert.ok(entry, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+    assert.equal(entry.sha256, actualHash, `${rel} sha256 must match installed-after-baseline.json`);
+  }
+
+  // 3. Direct Meta Graph fetch requests ad_name & lead emails tailor for chips25/ticket35
+  const webhookLib = readRepo('src/lib/meta/leadAdsWebhook.mjs');
+  assert.match(webhookLib, /fields=field_data,ad_id,ad_name,adgroup_id,form_id/);
+  assert.match(readRepo('pages/api/webhooks/meta-leads.js'), /offerType: offerType \|\| ''/);
+  assert.match(readRepo('pages/api/internal/lead-prefill-link.js'), /offerType: offerType \|\| ''/);
+
+  const chipsRec = buildLeadRecoveryEmail({ firstName: 'Alex', email: 'a@example.com', leadgenId: '123456', inviteCode: 'ZG9YGMZ', offerType: 'chips25' });
+  assert.match(chipsRec.subject, /25 Free Bankroll Builder Chips/);
+  const ticketRec = buildLeadRecoveryEmail({ firstName: 'Alex', email: 'a@example.com', leadgenId: '123456', inviteCode: 'ZG9YGMZ', offerType: 'ticket35' });
+  assert.match(ticketRec.subject, /35 Free Kings Club Tournament Ticket/);
+  const chipsFu1 = buildLeadFollowupEmail({ day: 1, firstName: 'Alex', email: 'a@example.com', leadgenId: '123456', inviteCode: 'ZG9YGMZ', offerType: 'chips25' });
+  assert.match(chipsFu1.subject, /25 Free Bankroll Builder Chips/);
+  const ticketFu3 = buildLeadFollowupEmail({ day: 3, firstName: 'Alex', email: 'a@example.com', leadgenId: '123456', inviteCode: 'ZG9YGMZ', offerType: 'ticket35' });
+  assert.match(ticketFu3.subject, /35 Free Kings Club Tournament Ticket/);
+
+  // 4. Prefill cookie preserves offer, adId, and formId across /i -> /auth/signup hop
+  const headers = {};
+  const fakeRes = {
+    getHeader: (k) => headers[k],
+    setHeader: (k, v) => { headers[k] = v; },
+  };
+  const wrote = writePrefillCookie(fakeRes, {}, true, {
+    firstName: 'Sam',
+    email: 'sam@example.com',
+    offer: 'ticket35',
+    adId: '120249378908140539',
+    formId: '1175032342182015',
+  });
+  assert.equal(wrote, true);
+  const rawCookie = (Array.isArray(headers['Set-Cookie']) ? headers['Set-Cookie'][0] : headers['Set-Cookie']).split(';')[0];
+  const taken = takePrefillCookie({ headers: { cookie: rawCookie } }, fakeRes, true);
+  assert.equal(taken?.offer, 'ticket35');
+  assert.equal(taken?.adId, '120249378908140539');
+  assert.equal(taken?.formId, '1175032342182015');
+  assert.match(readRepo('pages/auth/signup.js'), /adId: initialPrefill\?\.adId \|\| null/);
+
+  // 5. verify-phone surfaces reserved Kings Club ad offer before player skips
+  assert.match(readRepo('pages/api/sms/send-otp.js'), /pendingAdOffer/);
+  assert.match(readRepo('pages/hub/verify-phone.js'), /verify-phone-ad-offer-banner/);
+
+  // 6. signup-details & complete-registration immediately trigger auto-payout if already verified
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /attemptKingsClubAdOfferAutoPayout/);
+  assert.match(readRepo('pages/api/meta/complete-registration.js'), /attemptKingsClubAdOfferAutoPayout/);
+
+  // 7. Admin mark_declined/mark_duplicate syncs club_invite_promo_offers to declined & logs approve_and_payout
+  const adminAction = readRepo('pages/api/admin/host-ticket-action.js');
+  assert.match(adminAction, /\.from\('club_invite_promo_offers'\)\s*\.update\(\{\s*status: 'declined'/);
+  assert.match(adminAction, /offerType: requestedOffer/);
 });

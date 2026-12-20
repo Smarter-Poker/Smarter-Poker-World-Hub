@@ -160,6 +160,7 @@ export default async function handler(req, res) {
           leadgenId: targetLeadRow.leadgen_id,
           inviteCode,
           signupUrlOverride: url,
+          offerType: offerType || '',
         });
         const d1Res = await sendTransactionalEmail({
           to: cleanEmail,
@@ -184,6 +185,7 @@ export default async function handler(req, res) {
           leadgenId: targetLeadRow.leadgen_id,
           inviteCode,
           signupUrlOverride: url,
+          offerType: offerType || '',
         });
         const d3Res = await sendTransactionalEmail({
           to: cleanEmail,
