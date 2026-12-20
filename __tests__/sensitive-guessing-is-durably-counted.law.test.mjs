@@ -115,7 +115,7 @@ async function leadRoute(db, { env = ENV, instance } = {}) {
 
 test('lead-phone-match: one address gets the hourly allowance and no more, across new instances and new tokens; a refused guess looks nothing up', async () => {
     const cap = leadPhoneMatch.LEAD_PHONE_LOOKUPS_PER_WINDOW;
-    assert.ok(cap >= 3 && cap <= 10, `a handful an hour, got ${cap}`);
+    assert.ok(cap >= 3 && cap <= 30, `small enough to stop harvesting, large enough for a shared address, got ${cap}`);
     assert.equal(leadPhoneMatch.LEAD_PHONE_LOOKUP_WINDOW_SECONDS, 3600);
     const db = leadWorld();
     const answers = [];
