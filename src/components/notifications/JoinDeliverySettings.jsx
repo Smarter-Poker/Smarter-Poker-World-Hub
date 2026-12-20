@@ -7,10 +7,10 @@ const select = 'block my-2 w-full rounded-lg border border-slate-500 bg-[#0B1120
 const panel = 'border-t border-slate-700 py-3';
 const summary = 'cursor-pointer text-sm font-semibold text-slate-100';
 const hint = 'mt-1 text-xs text-slate-300';
-const events = [['inviter','My invitations'], ['admin','Club administration'], ['agent','Agent joins'], ['super_agent','Super agent joins']];
-const channels = [['feed','In-app'], ['push','Push'], ['sound','Sound'], ['email','Email']];
-const pauses = [[15,'15 minutes'], [60,'1 hour'], [240,'4 hours'], [1440,'1 day'], [10080,'1 week']];
-const timestamp = value => value ? new Date(value).toLocaleString() : 'None recorded';
+const events = [['inviter','My Invitations'], ['admin','Club Administration'], ['agent','Agent Joins'], ['super_agent','Super Agent Joins']];
+const channels = [['feed','In-App'], ['push','Push'], ['sound','Sound'], ['email','Email']];
+const pauses = [[15,'15 Minutes'], [60,'1 Hour'], [240,'4 Hours'], [1440,'1 Day'], [10080,'1 Week']];
+const timestamp = value => value ? new Date(value).toLocaleString() : 'None Recorded';
 
 function Choice({ label, checked, onChange, disabled }) {
     return <div className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -54,7 +54,7 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                 setClub(data.clubs[0]?.id || '');
                 setPlayer(data.players[0]?.id || '');
             } catch {
-                if (alive) setError('Could not load your delivery settings.');
+                if (alive) setError('Could Not Load Your Delivery Settings.');
             }
         })();
         return () => { alive = false; };
@@ -91,7 +91,7 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
                 if (key === 'reset') onReset();
             }
         } catch {
-            setError('Change unconfirmed. Reload your settings to check before trying again.');
+            setError('Change Unconfirmed. Reload Your Settings To Check Before Trying Again.');
             setVolume(options.volume ?? 35);
         } finally {
             lock.current = false;
@@ -107,17 +107,17 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
             audio.current = sound;
             sound.volume = volume / 100;
             await sound.play();
-        } catch { setError('Sound playback unavailable. Check your browser settings.'); }
+        } catch { setError('Sound Playback Unavailable. Check Your Browser Settings.'); }
     }
     const status = error ? <div className={hint} role="alert">{error}{' '}
         <button type="button" className="underline" onClick={() => setRetry(n => n + 1)}>Reload</button>
     </div> : <span role="status" className={hint}>{saving ? 'Saving...' : ''}</span>;
-    if (!state) return error ? status : <p role="status" className={hint}>Loading delivery settings...</p>;
+    if (!state) return error ? status : <p role="status" className={hint}>Loading Delivery Settings...</p>;
     const active = state.devices.filter(d => d.active && d.deviceId);
     const primary = active.find(d => d.deviceId === options.primaryDevice);
     const muted = until > Date.now() && until !== expired;
     const overrides = (scope, id) => channels.map(([key, label]) => (
-        <Choice key={key} label={label + (masters[key] ? '' : ' (off for all joins)')}
+        <Choice key={key} label={label + (masters[key] ? '' : ' (Off For All Joins)')}
             checked={masters[key] && options[scope]?.[id]?.[key] !== false}
             disabled={saving || !masters[key]} onChange={v => save(key, v, scope, id)} />
     ));
@@ -126,44 +126,44 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
             {rows.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
     </label>;
-    return <section className="mt-2 min-w-0 text-sm" aria-label="Join delivery settings" aria-busy={saving}>
+    return <section className="mt-2 min-w-0 text-sm" aria-label="Join Delivery Settings" aria-busy={saving}>
         {status}
         <details className={panel}>
-            <summary className={summary}>Timing and summaries</summary>
+            <summary className={summary}>Timing And Summaries</summary>
             <div className="mt-3">
-                <label>Pause push, sound and email
+                <label>Pause Push, Sound And Email
                     <select className={select} disabled={saving} value="" onChange={e => save('mutedUntil', Number(e.target.value))}>
-                        <option value="" disabled>{muted ? 'Paused until ' + timestamp(until) : 'Choose duration'}</option>
-                        {muted && <option value="0">Resume now</option>}
+                        <option value="" disabled>{muted ? 'Paused Until ' + timestamp(until) : 'Choose Duration'}</option>
+                        {muted && <option value="0">Resume Now</option>}
                         {pauses.map(([v,text]) => <option key={v} value={v}>{text}</option>)}
                     </select>
                 </label>
-                <p className={hint}>In-app history stays available. Pause times use this device’s local clock.</p>
-                <Choice label="Daily email instead of individual emails" checked={options.daily === true}
+                <p className={hint}>In-App History Stays Available. Pause Times Use This Device’s Local Clock.</p>
+                <Choice label="Daily Email Instead Of Individual Emails" checked={options.daily === true}
                     disabled={saving || (!masters.email && !options.daily)} onChange={v => save('daily', v)} />
-                <p className={hint}>{masters.email ? 'One summary of eligible unread joins at 9 AM (' + (timeZone || 'UTC') + '). Set your time zone below.' : 'Turn on email above to receive summaries.'}</p>
+                <p className={hint}>{masters.email ? 'One Summary Of Eligible Unread Joins At 9 AM (' + (timeZone || 'UTC') + '). Set Your Time Zone Below.' : 'Turn On Email Above To Receive Summaries.'}</p>
             </div>
         </details>
         <details className={panel}>
-            <summary className={summary}>Clubs, players and events</summary>
-            <p className={hint}>Only channels enabled here and above can send alerts. Changes apply to new joins.</p>
-            <Choice label="Only alert me for favorite clubs or players" checked={options.favoritesOnly === true}
+            <summary className={summary}>Clubs, Players And Events</summary>
+            <p className={hint}>Only Channels Enabled Here And Above Can Send Alerts. Changes Apply To New Joins.</p>
+            <Choice label="Only Alert Me For Favorite Clubs Or Players" checked={options.favoritesOnly === true}
                 disabled={saving} onChange={v => save('favoritesOnly',v)} />
-            <p className={hint}>This filter applies to push, sound and email. Your in-app history is unchanged.</p>
+            <p className={hint}>This Filter Applies To Push, Sound And Email. Your In-App History Is Unchanged.</p>
             <div className="mt-3">
                 {club ? <>
                     {picker('Club', state.clubs, club, setClub)}
-                    <Choice label="Favorite club" checked={options.clubs?.[club]?.favorite === true}
+                    <Choice label="Favorite Club" checked={options.clubs?.[club]?.favorite === true}
                         disabled={saving} onChange={v => save('favorite',v,'clubs',club)} />
                     {overrides('clubs',club)}
-                </> : <p className={hint}>Your active clubs will appear here.</p>}
+                </> : <p className={hint}>Your Active Clubs Will Appear Here.</p>}
             </div>
             <div className={panel}>
                 {player ? <>
-                    {picker('Recent players', state.players, player, setPlayer)}
-                    <Choice label="Favorite player" checked={options.players?.[player] === true}
+                    {picker('Recent Players', state.players, player, setPlayer)}
+                    <Choice label="Favorite Player" checked={options.players?.[player] === true}
                         disabled={saving} onChange={v => save('favorite',v,'players',player)} />
-                </> : <p className={hint}>Choose favorite players after their first confirmed join.</p>}
+                </> : <p className={hint}>Choose Favorite Players After Their First Confirmed Join.</p>}
             </div>
             <div className={panel}>
                 {picker('Event', events.map(([id,name]) => ({ id,name })), event, setEvent)}
@@ -171,51 +171,51 @@ export default function JoinDeliverySettings({ authFetch, version, masters, onRe
             </div>
         </details>
         <details className={panel}>
-            <summary className={summary}>Sound and preview</summary>
-            <label className="mt-3 block">In-app volume ({volume}%)
+            <summary className={summary}>Sound And Preview</summary>
+            <label className="mt-3 block">In-App Volume ({volume}%)
                 <input type="range" min="0" max="100" step="5" className="my-3 block w-full" value={volume}
                     disabled={saving} onChange={e => setVolume(Number(e.target.value))} />
             </label>
             <div className="flex flex-wrap gap-2">
-                <button type="button" className={button} onClick={previewSound}>Preview alert</button>
+                <button type="button" className={button} onClick={previewSound}>Preview Alert</button>
                 <button type="button" className={button} disabled={saving || volume === (options.volume ?? 35)}
-                    onClick={() => save('volume',volume)}>Save volume</button>
+                    onClick={() => save('volume',volume)}>Save Volume</button>
             </div>
             {preview && <div role="status" className="mt-3 rounded-lg bg-slate-800 p-3">
-                <p className={hint}>Push preview</p>
+                <p className={hint}>Push Preview</p>
                 <strong>New Club Activity</strong><p>Open Smarter Poker To View Club Joins</p>
             </div>}
-            <p className={hint}>Preview plays at the selected volume. Your phone controls system alert volume. Zero silences join alerts.</p>
+            <p className={hint}>Preview Plays At The Selected Volume. Your Phone Controls System Alert Volume. Zero Silences Join Alerts.</p>
         </details>
         <details className={panel}>
             <summary className={summary}>Your Devices ({state.devices.length})</summary>
-            <label className="mt-3 block">Play join sounds on
+            <label className="mt-3 block">Play Join Sounds On
                 <select className={select} value={primary?.id || (options.primaryDevice ? 'offline' : 'all')}
                     disabled={saving} onChange={e => save('primaryDevice',e.target.value)}>
-                    <option value="all">All enabled devices</option>
-                    {!primary && options.primaryDevice && <option value="offline" disabled>Removed device (silent)</option>}
-                    {active.map(d => <option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}{localId === d.deviceId ? ' (this device)' : ''}</option>)}
+                    <option value="all">All Enabled Devices</option>
+                    {!primary && options.primaryDevice && <option value="offline" disabled>Removed Device (Silent)</option>}
+                    {active.map(d => <option key={d.id} value={d.id}>{d.label} · {d.id.slice(-6)}{localId === d.deviceId ? ' (This Device)' : ''}</option>)}
                 </select>
             </label>
-            <p className={hint}>Other devices still receive silent banners where supported. Browser and installed app registrations may look alike. Remove only devices you recognize.</p>
-            {!state.devices.length && <p className={hint}>No devices enrolled.</p>}
+            <p className={hint}>Other Devices Still Receive Silent Banners Where Supported. Browser And Installed App Registrations May Look Alike. Remove Only Devices You Recognize.</p>
+            {!state.devices.length && <p className={hint}>No Devices Enrolled.</p>}
             {state.devices.map(d => <div key={d.id} className="mt-2 break-words rounded-lg bg-slate-800 p-3">
-                <strong>{d.label} · {d.id.slice(-6)}</strong>{d.deviceId && d.deviceId === localId && ' (this device)'}
+                <strong>{d.label} · {d.id.slice(-6)}</strong>{d.deviceId && d.deviceId === localId && ' (This Device)'}
                 <p className={hint}>{d.active ? 'Active' : 'Off'} · {d.platform || d.transport} · Added {timestamp(d.enrolled)}</p>
-                {d.duplicate && <p className={hint}>Possible duplicate registration</p>}
-                <p className={hint}>Last display confirmed · {timestamp(d.displayed)}</p>
-                <p className={hint}>Last receipt · {timestamp(d.received)}</p>
-                <p className={hint}>Last provider acceptance · {timestamp(d.accepted)}</p>
+                {d.duplicate && <p className={hint}>Possible Duplicate Registration</p>}
+                <p className={hint}>Last Display Confirmed · {timestamp(d.displayed)}</p>
+                <p className={hint}>Last Receipt · {timestamp(d.received)}</p>
+                <p className={hint}>Last Provider Acceptance · {timestamp(d.accepted)}</p>
                 {d.active && <div className="mt-2 flex flex-wrap gap-2">
                     <button className={button} type="button" disabled={saving} onClick={() => confirm === d.id ?
-                        save('remove',true,'device',d.id) : setConfirm(d.id)}>{confirm === d.id ? 'Confirm removal' : 'Remove'}</button>
+                        save('remove',true,'device',d.id) : setConfirm(d.id)}>{confirm === d.id ? 'Confirm Removal' : 'Remove'}</button>
                     {confirm === d.id && <button className={button} type="button" onClick={() => setConfirm(null)}>Cancel</button>}
                 </div>}
             </div>)}
         </details>
         <button type="button" className={button} disabled={saving}
             onClick={() => confirm === 'reset' ? save('reset', true) : setConfirm('reset')}>
-            {confirm === 'reset' ? 'Confirm reset of all join settings' : 'Restore join defaults'}
+            {confirm === 'reset' ? 'Confirm Reset Of All Join Settings' : 'Restore Join Defaults'}
         </button>
         {confirm === 'reset' && <button type="button" className={button} onClick={() => setConfirm(null)}>Cancel</button>}
     </section>;

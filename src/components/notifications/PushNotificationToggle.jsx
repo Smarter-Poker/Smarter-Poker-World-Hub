@@ -463,11 +463,11 @@ export default function PushNotificationToggle({
                         </div>
 
                         <label className="mt-3 block text-xs text-slate-300">
-                            Time zone for quiet hours and summaries
+                            Time Zone For Quiet Hours And Summaries
                             <select className="mt-1 block w-full rounded-md border border-white/10 bg-[#0B1120] p-2 text-sm text-white"
                                 value={quietHours.tz || ''}
                                 onChange={e => saveQuietHours({ ...quietHours, tz: e.target.value })}>
-                                <option value="" disabled>Choose time zone (summaries default to UTC)</option>
+                                <option value="" disabled>Choose Time Zone (Summaries Default To UTC)</option>
                                 {[...new Set(['UTC', quietHours.tz, Intl.DateTimeFormat().resolvedOptions().timeZone,
                                     ...(Intl.supportedValuesOf?.('timeZone') || [])].filter(Boolean))].map(zone =>
                                     <option key={zone} value={zone}>{zone}</option>)}
