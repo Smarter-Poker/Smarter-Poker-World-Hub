@@ -45,6 +45,7 @@ import { notify } from '../../../src/lib/notify';
 import { runAcademyRetentionReminders } from '../../../src/lib/academy/retentionReminderRunner.mjs';
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
+import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -207,6 +208,22 @@ async function handler(req, res) {
             console.error('[step2-recovery]', step2Recovery.error);
         }
 
+        // Authoritative ticket-queue reconciliation + silent-failure funnel health
+        // alerts (2026-12-20): syncs club_joined/phone_verified/first_hand_played and
+        // pages owner once/day if CAPI delivery or 24h lead follow-ups stall.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let funnelReconcile = null;
+        try {
+            funnelReconcile = await runTicketQueueReconcileAndAlerts(sb, {
+                notifyFn: ({ userId, title, body, url, tag, data }) =>
+                    notify(sb, { userId, type: 'system', title, body, url, tag, data, withPush: true }),
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            funnelReconcile = { error: String(e?.message || e) };
+            console.error('[funnel-reconcile]', funnelReconcile.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -215,9 +232,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);

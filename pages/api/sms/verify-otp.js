@@ -629,6 +629,25 @@ export default async function handler(req, res) {
                       }
                   }
 
+                  // ── Sync Kings Club invite ticket queue + Route B phone lead match ──
+                  // Non-blocking: flips club_invite_ticket_queue.phone_verified = true
+                  // and matches meta_lead_ads_intake by phone_sha256 so unconverted
+                  // follow-up emails cancel even when the player used a different email.
+                  try {
+                      await supabase
+                          .from('club_invite_ticket_queue')
+                          .update({ phone_verified: true, updated_at: new Date().toISOString() })
+                          .eq('user_id', authedUserId);
+                  } catch { /* non-blocking queue sync */ }
+                  try {
+                      const { lookupAndMatchLeadId } = await import('../../../src/lib/meta/capiReceipts.mjs');
+                      await lookupAndMatchLeadId(supabase, {
+                          email: authedEmail || '',
+                          phone: cleanPhone || '',
+                          userId: authedUserId,
+                      });
+                  } catch { /* non-blocking lead phone match */ }
+
                   // ── The 25 signup chips of a paid $1 VIP signup ──────────────
                   // Only for a player whose $1 first month is already paid and
                   // who was waiting on a verified phone. Everyone else is

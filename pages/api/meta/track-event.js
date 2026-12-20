@@ -112,5 +112,29 @@ export default async function handler(req, res) {
       dedupeKey,
     });
   }
+
+  // Non-blocking ticket-queue & funnel status sync when an invited player plays their first hand.
+  if (supabase && eventName === 'FirstHandPlayed') {
+    try {
+      const { data: qRows } = await supabase
+        .from('club_invite_ticket_queue')
+        .update({ first_hand_played: true, updated_at: new Date().toISOString() })
+        .eq('user_id', caller.userId)
+        .eq('first_hand_played', false)
+        .select('invite_code, auth_method');
+      if (Array.isArray(qRows) && qRows.length > 0) {
+        for (const r of qRows) {
+          if (r?.invite_code) {
+            await supabase.from('club_invite_funnel_events').insert({
+              invite_code: r.invite_code,
+              step: 'first_hand',
+              provider: r.auth_method || null,
+            });
+          }
+        }
+      }
+    } catch { /* non-blocking first-hand sync */ }
+  }
+
   return res.status(200).json({ ok: true, sent: result.sent === true });
 }

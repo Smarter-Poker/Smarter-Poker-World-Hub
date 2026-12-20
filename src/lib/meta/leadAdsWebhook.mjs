@@ -284,6 +284,7 @@ export function buildLeadFollowupEmail({
   inviteCode = '',
   clubName = '',
   hostName = '',
+  signupUrlOverride = '',
 }) {
   const safeDay = day === 3 ? 3 : 1;
   const greetingName = firstName ? firstName.replace(/[<>&"']/g, '').trim() : '';
@@ -293,15 +294,18 @@ export function buildLeadFollowupEmail({
   const isClubInvite = Boolean(normalizedCode && INVITE_CODE_RE.test(normalizedCode));
   const clubLabel = cleanClub || 'Kings Club';
   const hostLabel = cleanHost || 'Dan (KingFish)';
-  const signupUrl = buildLeadRecoverySignupUrl({
-    leadgenId,
-    email,
-    firstName: greetingName,
-    lastName,
-    phone,
-    inviteCode: isClubInvite ? normalizedCode : '',
-    campaign: isClubInvite ? `kings_club_followup_d${safeDay}` : `facebook_lead_followup_d${safeDay}`,
-  });
+  const signupUrl =
+    typeof signupUrlOverride === 'string' && signupUrlOverride.startsWith('https://smarter.poker/')
+      ? signupUrlOverride
+      : buildLeadRecoverySignupUrl({
+          leadgenId,
+          email,
+          firstName: greetingName,
+          lastName,
+          phone,
+          inviteCode: isClubInvite ? normalizedCode : '',
+          campaign: isClubInvite ? `kings_club_followup_d${safeDay}` : `facebook_lead_followup_d${safeDay}`,
+        });
 
   const subject = safeDay === 1
     ? (isClubInvite

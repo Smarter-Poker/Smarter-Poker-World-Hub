@@ -33,6 +33,8 @@ function isAuthorizedAdminProfile(profile) {
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecard.mjs';
 import { loadVenueInquiryReceipts } from '../../../src/lib/acquisition/venueInquiryReceipts.mjs';
+import { evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { buildAdIdRoiLeaderboard } from '../../../src/lib/meta/adCreativeRoi.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
@@ -310,9 +312,11 @@ async function handler(req, res) {
             const byCampaign = {};
             const byProvider = {};
             const totals = { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
+            const diagnostics = { oauth_blocked_iab: 0, oauth_cancelled: 0, oauth_error: 0, email_error: 0, step2_error: 0, route_b_match: 0, route_b_miss: 0, typo_autofix: 0 };
             for (const ev of funnelRows) {
                 const st = ev?.step;
                 if (st in totals) totals[st] += 1;
+                if (st in diagnostics) diagnostics[st] += 1;
                 const cKey = `${ev?.utm_campaign || 'direct'}|${ev?.utm_content || 'default'}`;
                 if (!byCampaign[cKey]) {
                     byCampaign[cKey] = {
@@ -328,9 +332,20 @@ async function handler(req, res) {
                     if (st in byProvider[pKey]) byProvider[pKey][st] += 1;
                 }
             }
+            const [funnelHealth, adIdLeaderboard] = await Promise.all([
+                typeof evaluateSilentFunnelHealth === 'function'
+                    ? safePromise(evaluateSilentFunnelHealth(adm), null)
+                    : Promise.resolve(null),
+                typeof buildAdIdRoiLeaderboard === 'function'
+                    ? safePromise(buildAdIdRoiLeaderboard(adm, { windowDays: 14 }), [])
+                    : Promise.resolve([]),
+            ]);
             const kingsClubAdFunnel = {
                 windowDays: 7,
                 totals,
+                diagnostics,
+                health: funnelHealth,
+                adIdLeaderboard: Array.isArray(adIdLeaderboard) ? adIdLeaderboard : [],
                 campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
                 providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
             };

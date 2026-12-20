@@ -23,6 +23,14 @@ const ALLOWED_STEPS = new Set([
   'signup_completed',
   'club_joined',
   'first_hand',
+  'oauth_blocked_iab',
+  'oauth_cancelled',
+  'oauth_error',
+  'email_error',
+  'step2_error',
+  'route_b_match',
+  'route_b_miss',
+  'typo_autofix',
 ]);
 
 const ALLOWED_PROVIDERS = new Set(['google', 'facebook', 'email', 'apple', 'other']);
