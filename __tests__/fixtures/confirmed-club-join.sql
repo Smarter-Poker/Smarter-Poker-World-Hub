@@ -181,3 +181,11 @@ AS $function$
       OR EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id AND u.email LIKE '%.invalid')
     );
 $function$;
+
+-- Admission-scoped welcome and milestone read model.
+ALTER TABLE auth.users ADD COLUMN last_sign_in_at timestamptz;
+ALTER TABLE public.profiles ADD COLUMN player_number text, ADD COLUMN avatar_url text;
+ALTER TABLE public.club_members ADD COLUMN hands_played integer DEFAULT 0;
+CREATE TABLE public.tournament_players(user_id uuid,tournament_id uuid,status text);
+CREATE TABLE public.tournaments(id uuid PRIMARY KEY,club_id uuid,status text,started_at timestamptz);
+CREATE TABLE public.social_conversations(id uuid PRIMARY KEY,is_group boolean);

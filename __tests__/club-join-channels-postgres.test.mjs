@@ -15,14 +15,19 @@ CREATE ROLE anon;
 CREATE ROLE authenticated;
 CREATE ROLE service_role;
 CREATE SCHEMA smarter_private;
+CREATE TABLE public.club_members(user_id uuid,club_id uuid,status text);
+CREATE TABLE public.push_subscriptions(id uuid,user_id uuid,device_id text,is_active boolean);
+CREATE TABLE smarter_private.push_device_receipts(subscription_id uuid,recipient_user_id uuid,displayed_at timestamptz);
+GRANT SELECT ON public.club_members,public.push_subscriptions TO service_role;
 CREATE TABLE public.notification_preferences(
+ quiet_hours_start int,quiet_hours_end int,quiet_hours_tz text,
  user_id uuid PRIMARY KEY, preferences jsonb DEFAULT '{}', email_enabled boolean DEFAULT true,
  mute_all boolean DEFAULT false, push_type_prefs jsonb DEFAULT '{}', updated_at timestamptz);
 GRANT SELECT,INSERT,UPDATE ON public.notification_preferences TO service_role;
 CREATE TABLE public.user_notification_preferences(user_id uuid PRIMARY KEY,club_updates boolean);
 CREATE TABLE public.profiles(id uuid PRIMARY KEY,app_settings jsonb DEFAULT '{}');
 CREATE TABLE public.notifications(
- id uuid PRIMARY KEY,user_id uuid,actor_id uuid,type text,data jsonb,created_at timestamptz DEFAULT now());
+ id uuid PRIMARY KEY,user_id uuid,actor_id uuid,type text,data jsonb,created_at timestamptz DEFAULT now(),read boolean DEFAULT false,is_read boolean DEFAULT false);
 
 CREATE FUNCTION public.fn_notification_pref_off(jsonb,timestamptz DEFAULT now()) RETURNS boolean LANGUAGE sql AS
  $$ SELECT $1 IS NOT DISTINCT FROM 'false'::jsonb $$;
@@ -111,6 +116,54 @@ test('PostgreSQL merges independent switches, isolates recipients and claims con
         assert.deepEqual(await claim(b), []);
         const statuses = await a.query('SELECT status FROM public.club_join_email_receipts ORDER BY status');
         assert.deepEqual(statuses.rows, [{ status: 'sent' }, { status: 'skipped' }]);
+        // Exercise the installed function pins against the original definitions,
+        // then use unchanged delivery receipts to test the new triggers.
+        for (const file of ['20261220224001_join_delivery_preferences', '20261220224002_join_delivery_options',
+            '20261220224003_join_delivery_gate']) {
+            await a.query(readFileSync(new URL('../supabase/migrations/' + file + '.sql', import.meta.url), 'utf8'));
+        }
+        const option = (key, value, scope='global', id='') => b.query(
+            'SELECT set_join_delivery_option($1,$2,$3,$4,$5)', [viewer, scope, id, key, JSON.stringify(value)]);
+        await option('reset', true);
+        await assert.rejects(option('primaryDevice', id), /unknown enrollment/);
+        await assert.rejects(option('favorite', true, 'clubs', club), /unknown club/);
+        await a.query("INSERT INTO club_members VALUES ($1,$2,'active')", [viewer,club]);
+        await a.query("INSERT INTO push_subscriptions VALUES ($1,$2,'fixture-phone',true)", [id,viewer]);
+        await option('primaryDevice', id);
+        await option('volume', 58);
+        await option('favorite', true, 'clubs', club);
+        await option('feed', false, 'events', 'inviter');
+        await option('mutedUntil', 15);
+        const notice = async noticeId => (await a.query('SELECT read,data FROM notifications WHERE id=$1',[noticeId])).rows[0];
+        const repeat = await notice(await insert(viewer,{recipient_role:'inviter',referee_id:member}));
+        assert.equal(repeat.data.join_suppression,'rapid_rejoin');
+        assert.equal(repeat.read,true);
+        assert.equal(repeat.data.join_push_off,true);
+        const ageReceipts = () => a.query("UPDATE club_join_deliveries SET queued_at=now()-interval '1 hour' WHERE state='queued'");
+        await ageReceipts();
+        const muted = await notice(await insert(viewer,{recipient_role:'inviter',referee_id:member}));
+        assert.equal(muted.data.join_favorite,true);
+        assert.equal(muted.data.join_volume,58);
+        assert.equal(muted.data.join_primary_device,'fixture-phone');
+        assert.equal(muted.data.join_push_off,true);
+        assert.equal(muted.read,true);
+        await ageReceipts();
+        await option('mutedUntil', 0);
+        await option('daily',true);
+        await set(b,'email',true);
+        await a.query("UPDATE notification_preferences SET quiet_hours_tz='America/Chicago' WHERE user_id=$1", [viewer]);
+        for(let i=0;i<2;i++) {
+            await ageReceipts();
+            const n = await notice(await insert(viewer,{recipient_role:'admin',referee_id:member}));
+            assert.equal(n.read,false);
+            assert.equal(n.data.join_push_off,false);
+        }
+        const daily = (await a.query("SELECT summary_count,extract(hour from slot at time zone 'America/Chicago')::int AS hour FROM club_join_email_receipts WHERE summary_count IS NOT NULL")).rows;
+        assert.deepEqual(daily,[{summary_count:2,hour:9}]);
+        assert.deepEqual((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows,[]);
+        await a.query('UPDATE club_join_email_receipts SET next_attempt=now(),slot=now() WHERE summary_count IS NOT NULL');
+        assert.equal((await b.query('SELECT * FROM claim_join_delivery_mail()')).rows[0].summary_count,2);
+        assert.deepEqual(await claim(b),[]);
     } finally {
         await Promise.all(clients.map(c => c.end()));
         if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);
