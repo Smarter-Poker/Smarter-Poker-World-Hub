@@ -16,9 +16,10 @@ import ts from 'typescript';
 import { rateLimit, applyRateLimit, LIMITS } from '../src/lib/apiRateLimit.js';
 import {
     AUTOSAVE_CEILING, CONTINUITY_LIMITS, CONTINUITY_WINDOW_MS, DIRECT_READ_ALLOWANCE,
-    DRAFT_SAVE_DELAY_MS, EXPLICIT_SAVE_ALLOWANCE, POSITION_SAVE_DELAY_MS,
+    DRAFT_SAVE_DELAY_MS, EXPLICIT_SAVE_ALLOWANCE, FULL_PAGE_DRAFT_SAVE_DELAY_MS, PEER_REREAD_DELAY_MS, POSITION_SAVE_DELAY_MS,
 } from '../src/lib/messenger/continuityBudget.mjs';
 import { CONTINUITY_SYNC_CHANNEL, createContinuityRelay } from '../src/lib/messenger/continuityRelay.mjs';
+import { classifySave, deferralSeconds, isDeferredSave, MAX_QUIET_DEFERRALS, SAVE_DEFERRED } from '../src/lib/messenger/continuityDeferral.mjs';
 import { broadcastSync, listenBroadcast } from '../vendor/commander-shared/src/lib/broadcastSync.js';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -57,18 +58,21 @@ test('the continuity caps are derived from the save delays and cover the most a 
     assert.ok(CONTINUITY_LIMITS.write.max > LIMITS.write.max, 'the generic write cap is below what the composer sends by design');
 });
 
-test('every client save timer uses the delays the caps were computed from', () => {
+test('every client save timer is covered by the delays the caps were computed from', () => {
     const hook = read('src/hooks/useMessengerContinuity.js');
-    assert.match(hook, /field === 'draft' \? DRAFT_SAVE_DELAY_MS : POSITION_SAVE_DELAY_MS\)/);
-    assert.doesNotMatch(hook, /setTimeout\([^;]*,\s*(?:field === 'draft' \?\s*)?\d+/, 'no literal save delay in the full-page messenger');
+    // Full page: a named delay no faster than the one the cap assumes, and no
+    // timer at all for the reading position.
+    assert.match(hook, /schedule\(controller, conversationId, field, field === 'draft' \? FULL_PAGE_DRAFT_SAVE_DELAY_MS : null\)/);
+    assert.ok(FULL_PAGE_DRAFT_SAVE_DELAY_MS >= DRAFT_SAVE_DELAY_MS, 'a surface may save slower than the cap assumes, never faster');
+    assert.doesNotMatch(hook, /setTimeout\([^;]*,\s*\d+\s*\)/, 'no literal save delay in the full-page messenger');
     // The dock is byte-identical with Club Arena's copy, so it keeps literals;
-    // they must equal the shared delays.
+    // they must not be faster than the shared delays.
     const dock = read('src/components/messenger/dock/MessengerChat.jsx');
     const draft = [...dock.matchAll(/continuity\.write\(id, 'draft'\), (\d+)\)/g)].map(m => Number(m[1]));
     const position = [...dock.matchAll(/continuity\.write\(id, 'position'\), (\d+)\)/g)].map(m => Number(m[1]));
     assert.ok(draft.length >= 1 && position.length >= 1, 'dock save timers were not found; update this law with their new form');
-    for (const delay of draft) assert.equal(delay, DRAFT_SAVE_DELAY_MS, 'dock draft save delay');
-    for (const delay of position) assert.equal(delay, POSITION_SAVE_DELAY_MS, 'dock position save delay');
+    for (const delay of draft) assert.ok(delay >= DRAFT_SAVE_DELAY_MS, 'dock draft save delay');
+    for (const delay of position) assert.ok(delay >= POSITION_SAVE_DELAY_MS, 'dock position save delay');
 });
 
 function continuityRoute() {
@@ -145,8 +149,59 @@ test('the relay ignores its own saves and still hears every other surface of the
 
 test('the full-page messenger sends and hears continuity announcements only through the relay', () => {
     const hook = read('src/hooks/useMessengerContinuity.js');
-    assert.match(hook, /next\.relay = createContinuityRelay\(\{ actorId, workspace, broadcast: broadcastSync, listen: listenBroadcast \}\)/);
+    assert.match(hook, /next\.relay = createContinuityRelay\(\{ actorId, workspace, broadcast: broadcastSync, listen: listenBroadcast, rereadDelayMs: PEER_REREAD_DELAY_MS \}\)/);
     assert.match(hook, /committed: \(conversationId, receipt\) => next\.relay\.publish\(conversationId, receipt\)/);
     assert.match(hook, /activeOwner\.relay\.subscribe\(/);
     assert.doesNotMatch(hook, /smarter_poker_continuity_sync/, 'no direct channel use that would bring the self-echo back');
+});
+
+// ── Phase 1 (2026-12-20): the page is quiet, cheap and patient ──────────────
+test('a refused automatic save is deferred quietly, a refused hand-made change is not', () => {
+    const streaks = new Map();
+    const draft = { action: 'write', conversationId: 'c', field: 'draft' };
+    const first = classifySave(streaks, draft, 429, { error: 'Too many requests', retryAfter: 37 });
+    assert.deepEqual(first, { deferred: true, seconds: 37, body: { error: SAVE_DEFERRED, retryAfter: 37, success: false } });
+    assert.equal(isDeferredSave({ field: 'draft', message: first.body.error }), true);
+    assert.equal(classifySave(new Map(), { action: 'write', conversationId: 'c', field: 'pin' }, 429, {}).deferred, false, 'a pin is the person\'s own action');
+    assert.equal(classifySave(new Map(), { action: 'read', conversationId: 'c' }, 429, {}).deferred, false);
+    assert.equal(classifySave(new Map(), draft, 503, {}).deferred, false, 'only a refusal for volume is deferred');
+    assert.equal(isDeferredSave({ field: 'pin', message: SAVE_DEFERRED }), false);
+    assert.deepEqual([undefined, 0, 1, 9999, 'x'].map(retryAfter => deferralSeconds({ retryAfter })), [5, 2, 2, 60, 5]);
+});
+
+test('the quiet period is bounded and resets on the first accepted save', () => {
+    const streaks = new Map();
+    const draft = { action: 'write', conversationId: 'c', field: 'draft' };
+    for (let i = 0; i < MAX_QUIET_DEFERRALS; i++) assert.equal(classifySave(streaks, draft, 429, {}).deferred, true, `refusal ${i + 1}`);
+    assert.equal(classifySave(streaks, draft, 429, {}).deferred, false, 'a refusal that never ends is shown');
+    assert.equal(classifySave(streaks, draft, 200, {}).deferred, false);
+    assert.equal(classifySave(streaks, draft, 429, {}).deferred, true, 'an accepted save starts the count again');
+});
+
+test('the status strip and the full-page messenger both go through the deferral', () => {
+    assert.match(read('src/components/messenger/ContinuityStatus.js'), /errors\.filter\(error => !isDeferredSave\(error\) &&/);
+    const hook = read('src/hooks/useMessengerContinuity.js');
+    assert.match(hook, /const verdict = classifySave\(next\.deferrals, body, response\.status, data\);/);
+    assert.match(hook, /schedule\(next\.controller, body\.conversationId, body\.field, verdict\.seconds \* 1000\)/);
+    assert.match(hook, /document\.addEventListener\?\.\('visibilitychange', hidden\)/, 'hiding the tab saves the reading position');
+});
+
+test('ten quick saves in another tab cost this page one re-read, and a saved message is never delayed', () => {
+    const timers = [];
+    const listeners = [];
+    const relay = createContinuityRelay({ actorId: 'a', workspace: { workspace: 'social' }, origin: 'me', rereadDelayMs: PEER_REREAD_DELAY_MS,
+        broadcast: () => {}, listen: (_, handler) => { listeners.push(handler); return () => { listeners.length = 0; }; },
+        setTimer: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length - 1; }, clearTimer: id => { timers[id].live = false; } });
+    const heard = [];
+    const stop = relay.subscribe((id, receipt) => heard.push([id, receipt.field, receipt.revision]));
+    const say = (conversationId, field, revision) => listeners[0]({ actorId: 'a', origin: 'peer', conversationId, workspace: { workspace: 'social' }, receipt: { field, revision } });
+    for (let revision = 1; revision <= 10; revision++) say('one', 'draft', revision);
+    say('two', 'position', 3);
+    say('one', 'saved', 7);
+    assert.deepEqual(heard, [['one', 'saved', 7]], 'only the saved-message notice is delivered at once');
+    assert.deepEqual(timers.map(timer => timer.ms), [PEER_REREAD_DELAY_MS, PEER_REREAD_DELAY_MS], 'one timer per conversation');
+    timers.forEach(timer => timer.fn());
+    assert.deepEqual(heard, [['one', 'saved', 7], ['one', 'draft', 10], ['two', 'position', 3]], 'one re-read each, with the newest receipt');
+    say('one', 'draft', 11); stop();
+    assert.equal(timers.at(-1).live, false, 'leaving cancels a held re-read');
 });
