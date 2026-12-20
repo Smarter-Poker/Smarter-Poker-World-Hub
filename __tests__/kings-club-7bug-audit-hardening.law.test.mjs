@@ -89,28 +89,21 @@ test('LAW 1: email signup sends both avatar_url and arena_avatar_url, and ensure
 
 test('LAW 2: every OAuth and Magic-Link entry point passes signup_profile=1 so new users cannot bypass Step 2', () => {
   const loginSrc = readRepo('pages/auth/login.js');
-  const loginOAuthIdx = loginSrc.indexOf('supabase.auth.signInWithOAuth(');
-  assert.ok(loginOAuthIdx > 0, 'login.js must call supabase.auth.signInWithOAuth');
-  const loginOAuthSlice = loginSrc.slice(Math.max(0, loginOAuthIdx - 900), loginOAuthIdx + 400);
+  const cbIdx = loginSrc.indexOf('const callbackUrl = useCallback(');
+  assert.ok(cbIdx > 0, 'login.js must define callbackUrl');
+  const cbSlice = loginSrc.slice(cbIdx, cbIdx + 950);
   assert.match(
-    loginOAuthSlice,
-    /searchParams\.set\(['"]signup_profile['"],\s*['"]1['"]\)/,
-    'login.js handleOAuthSignIn must append signup_profile=1 to callback URL',
+    cbSlice,
+    /signup_profile=1/,
+    'login.js callbackUrl must append signup_profile=1 for both OAuth and Magic Link callbacks',
   );
   assert.match(
-    loginOAuthSlice,
-    /searchParams\.set\(['"]signup_referral['"],\s*loginInviteCode\)/,
-    'login.js handleOAuthSignIn must forward active invite code as signup_referral',
+    cbSlice,
+    /signup_referral=\$\{encodeURIComponent\(inviteCode\)\}/,
+    'login.js callbackUrl must forward active invite code as signup_referral',
   );
-
-  const loginOtpIdx = loginSrc.indexOf('signInWithOtp');
-  assert.ok(loginOtpIdx > 0, 'login.js must call signInWithOtp');
-  const loginOtpSlice = loginSrc.slice(Math.max(0, loginOtpIdx - 600), loginOtpIdx + 250);
-  assert.match(
-    loginOtpSlice,
-    /searchParams\.set\(['"]signup_profile['"],\s*['"]1['"]\)/,
-    'login.js Magic Link signInWithOtp must append signup_profile=1 to emailRedirectTo',
-  );
+  assert.match(loginSrc, /emailRedirectTo:\s*callbackUrl\(\)/, 'login.js Magic Link must use callbackUrl()');
+  assert.match(loginSrc, /redirectTo:\s*withAttributionNonce\(callbackUrl\(\),\s*attributionNonce\)/, 'login.js OAuth must use callbackUrl()');
 
   const quickSrc = readRepo('src/components/seo/SmarterQuickSignupSheet.jsx');
   const quickMatches = quickSrc.match(/cbParams\.set\(['"]signup_profile['"],\s*['"]1['"]\)/g) || [];

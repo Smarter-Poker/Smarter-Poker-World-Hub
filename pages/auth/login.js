@@ -237,16 +237,23 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
 
   // /auth/callback with ?next= when this page was given somewhere to return
   // to (a club invite join page, a protected page), so a magic link or OAuth
-  // sign-in lands there too. getRedirectUrl() only ever returns a same-origin
-  // relative path.
+  // sign-in lands there too. Always includes signup_profile=1 (and active
+  // signup_referral) so a brand-new user who accidentally signs up from
+  // /auth/login is routed to Step 2 (Poker Alias + Avatar + 18+ confirmation);
+  // returning users have isNewSocialSignup(user) === false and go straight in.
   const callbackUrl = useCallback(() => {
     const base = `${window.location.origin}/auth/callback`;
+    const rawInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    const inviteCode = normalizeInviteCode(rawInvite || initialClubReferral?.code);
+    const extra = inviteCode
+      ? `signup_profile=1&signup_referral=${encodeURIComponent(inviteCode)}`
+      : 'signup_profile=1';
     if (!router.query.redirect && !router.query.next && !router.query.returnTo && !router.query.callbackUrl) {
-      return base;
+      return `${base}?${extra}`;
     }
     const target = getRedirectUrl();
-    return `${base}?next=${encodeURIComponent(target)}`;
-  }, [getRedirectUrl, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
+    return `${base}?next=${encodeURIComponent(target)}&${extra}`;
+  }, [getRedirectUrl, initialClubReferral?.code, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl, router.query?.invite]);
 
   // ── [2026-08-04] Server-side error visibility ────────────────────────────
   // Local-only errors were invisible after the tab closed and looked
@@ -585,15 +592,10 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
     try {
       const door = await passFrontDoor('magic-link');
       if (!door.ok) throw new FrontDoorRefusal(door.message);
-      const magicCallback = new URL(callbackUrl());
-      magicCallback.searchParams.set('signup_profile', '1');
-      const rawMagicInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
-      const magicInviteCode = normalizeInviteCode(rawMagicInvite || initialClubReferral?.code);
-      if (magicInviteCode) magicCallback.searchParams.set('signup_referral', magicInviteCode);
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: safeEmail,
         options: {
-          emailRedirectTo: magicCallback.toString(),
+          emailRedirectTo: callbackUrl(),
         },
       });
 
@@ -707,20 +709,10 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
           .then((m) => m?.persistOAuthNextCookie?.(loginDeepNextStr))
           .catch(() => {});
       }
-      // Always pass signup_profile=1 on OAuth callbacks from /auth/login so that
-      // if a BRAND-NEW user accidentally creates an account from the Login page,
-      // /auth/callback routes them to Step 2 (Poker Alias + Avatar + 18+ confirmation)
-      // instead of dropping a placeholder Player... handle into Kings Club.
-      // Returning users have isNewSocialSignup(user) === false and go straight in.
-      const loginOAuthCallback = new URL(callbackUrl());
-      loginOAuthCallback.searchParams.set('signup_profile', '1');
-      const rawLoginInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
-      const loginInviteCode = normalizeInviteCode(rawLoginInvite || initialClubReferral?.code);
-      if (loginInviteCode) loginOAuthCallback.searchParams.set('signup_referral', loginInviteCode);
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: withAttributionNonce(loginOAuthCallback.toString(), attributionNonce),
+          redirectTo: withAttributionNonce(callbackUrl(), attributionNonce),
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // ASK FACEBOOK FOR A NAME AND A PICTURE, NOT JUST AN ADDRESS.
