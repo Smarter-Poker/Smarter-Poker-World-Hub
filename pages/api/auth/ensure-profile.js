@@ -277,7 +277,7 @@ export default async function handler(req, res) {
               // Defer when /auth/callback is still settling UTM attribution & club
               // invite membership, and never fire "Independent User" when the request
               // carries a signed club/owner invite cookie.
-              const deferOwnerAlert = body.defer_owner_alert === true;
+              const deferOwnerAlert = req.body?.defer_owner_alert === true;
               const withinOwnerAlertWindow = Number.isFinite(createdTime) && (now - createdTime) < 24 * 60 * 60 * 1000;
               if (withinOwnerAlertWindow && !deferOwnerAlert) {
                   await ensureFullAuthUser();
