@@ -76,7 +76,9 @@ test('native dock has no iframe bridge, polling, forced focus or alternate send 
  const panel=readFileSync(new URL('../src/components/messenger/dock/MessengerChat.jsx',import.meta.url),'utf8');
  assert.doesNotMatch(root+panel,/<iframe|postMessage|setInterval|autoFocus/);
  assert.match(root,/event === 'SIGNED_OUT'.*if \(!identity.current\) \+\+generation.current/);assert.match(root,/let firstRead = setTimeout\(\(\) => \{ firstRead = null; requestRefresh\(true\); \}, DOCK_FIRST_READ_FALLBACK_MS\);/);assert.match(root,/status === 'SUBSCRIBED' \|\| \(firstRead && \(status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT'\)\)\) subscribed\(\)/);assert.match(root,/workspace: 'resolve'/);assert.match(root,/generation\.current !== epoch/);assert.match(root,/table: 'social_messages'/);
- assert.match(panel,/onMinimize\(\); services.openMessenger\(id\)/);assert.match(panel,/performMessengerSend/);assert.match(panel,/visibleMessageBoundary/);assert.match(panel,/clearDraftIfUnchanged/);
+ assert.match(panel,/onMinimize\(\); services.openMessenger\(id\)/);assert.match(panel,/performMessengerSend/);assert.match(panel,/visibleMessageBoundary/);
+ // The draft is cleared by the send; the owner keeps the old clearing save only as the fallback.
+ assert.match(panel,/continuityOwner\.endSend\(continuity, id, ticket, capturedDraft/);assert.match(readFileSync(new URL('../src/components/messenger/dock/dockContinuityOwner.mjs',import.meta.url),'utf8'),/clearDraftIfUnchanged/);
  assert.match(panel,/nativeEvent\.isComposing/);assert.match(panel,/pending.*ops\.current/);
 });
 
