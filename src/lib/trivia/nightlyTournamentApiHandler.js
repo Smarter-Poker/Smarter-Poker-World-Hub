@@ -9,6 +9,7 @@
  */
 import { getServerUserWithFallback } from '../serverAuth';
 import { applyRateLimit, LIMITS } from '../apiRateLimit';
+import { NIGHTLY_PLAY_LIMIT } from './requestBudget.mjs';
 import { reportApiError } from '../apiErrorHandler';
 import {
     areTriviaTournamentsReleased,
@@ -211,7 +212,9 @@ export function createNightlyTournamentApi({ serviceClient, env = process.env } 
             if (!areTriviaTournamentsReleased(env)) {
                 return rejectUnavailableTriviaTournament(res);
             }
-            const limit = spec.limit === 'write' ? LIMITS.write : LIMITS.read;
+            const limit = spec.limit === 'play'
+                ? NIGHTLY_PLAY_LIMIT
+                : spec.limit === 'write' ? LIMITS.write : LIMITS.read;
             if (!applyRateLimit(req, res, { ...limit, scope: `trivia-nightly-${spec.limit}` })) return undefined;
             return await runNightlyAction(action, req, res, serviceClient());
         } catch (e) {

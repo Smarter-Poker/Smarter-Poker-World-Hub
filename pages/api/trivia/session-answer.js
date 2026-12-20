@@ -48,6 +48,7 @@ import {
     rejectUnavailableTriviaTournament,
 } from '../../../src/lib/trivia/tournamentReleaseControl.mjs';
 import { validateTriviaSessionAnswerReceipt } from '../../../src/lib/trivia/awardResponsePolicy.mjs';
+import { SOLO_ANSWER_LIMIT } from '../../../src/lib/trivia/requestBudget.mjs';
 import {
     CLIENT_TIMING_FIELDS,
     SELF_GRADED_FIELDS,
@@ -134,8 +135,11 @@ export default async function handler(req, res) {
             res.setHeader('Allow', 'POST');
             return res.status(405).json({ success: false, error: 'Method not allowed' });
         }
-        // Allow up to 60 answers per minute (a player tapping rapidly in Arcade mode)
-        if (!applyRateLimit(req, res, { max: 60, windowMs: 60 * 1000, scope: 'trivia-session-answer' })) return;
+        // The cap is the most answers the fastest solo page (Time Attack) can
+        // send in a minute, computed from that page's own pacing
+        // (src/lib/trivia/requestBudget.mjs). A fixed 60 refused answers in
+        // the second of two back-to-back 30-second games.
+        if (!applyRateLimit(req, res, { ...SOLO_ANSWER_LIMIT, scope: 'trivia-session-answer' })) return;
 
         const sb = getRouteServiceClient();
         if (!sb) {

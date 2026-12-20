@@ -16,6 +16,11 @@ import TriviaConsoleDialog from '../../../src/components/trivia/console/TriviaCo
 import ResponsiveModeArt from '../../../src/components/trivia/console/ResponsiveModeArt';
 import { TriviaGlassAction } from '../../../src/components/trivia/console/TriviaConsole';
 import useTriviaRealtimeSync, { computeJitteredPollDelay } from '../../../src/hooks/useTriviaRealtimeSync';
+import {
+    NIGHTLY_ANSWER_RETRY_DELAYS_MS,
+    NIGHTLY_LIVE_RELOAD_MIN_INTERVAL_MS,
+    createReloadGate,
+} from '../../../src/lib/trivia/requestBudget.mjs';
 import useTriviaKeyboardControls from '../../../src/hooks/useTriviaKeyboardControls';
 import NightlyReminderButton from '../../../src/components/trivia/NightlyReminderButton';
 import RoundOpenLiveToast from '../../../src/components/trivia/tournaments/RoundOpenLiveToast';
@@ -964,20 +969,46 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
         nowMs,
     });
 
-    const handleRealtimePush = useCallback((syncEvent) => {
+    // One gate for the timer poll and the server's pushes. Each used to
+    // reload on its own, so in a busy round every finished seat added a
+    // reload (up to three bracket reads) on top of the poll, and the bracket
+    // route's 120 reads a minute could run out. Through the gate two reloads
+    // are never closer than the fastest poll, however many pushes arrive.
+    const liveReloadGateRef = useRef(null);
+    if (liveReloadGateRef.current === null) {
+        liveReloadGateRef.current = createReloadGate({ minIntervalMs: NIGHTLY_LIVE_RELOAD_MIN_INTERVAL_MS });
+    }
+    useEffect(() => {
+        const gate = liveReloadGateRef.current;
+        return () => gate.cancel();
+    }, []);
+    const pushWantsFieldRef = useRef(false);
+
+    const runPushReload = useCallback(() => {
         if (!tournamentId || !online) return;
+        const wantsField = pushWantsFieldRef.current;
+        pushWantsFieldRef.current = false;
         void loadCore(tournamentId, { quiet: true });
         if (activeTab === 'bracket' || activeEvent) {
             void loadBracket(bracket?.offset || 0);
         }
-        if ((syncEvent?.event === 'tournament_update' || syncEvent?.source === 'reconnect')
-            && (activeTab === 'field' || field !== null)) {
+        if (wantsField && (activeTab === 'field' || field !== null)) {
             void loadField(field?.offset || 0, undefined, { quiet: true });
         }
         if (activeEvent || tournament?.state === 'settled') {
             void loadSpectatorMatchups();
         }
     }, [activeEvent, activeTab, bracket?.offset, field, loadBracket, loadCore, loadField, loadSpectatorMatchups, online, tournament?.state, tournamentId]);
+    // A reload the gate holds back runs later, with the page as it is then.
+    const runPushReloadRef = useRef(runPushReload);
+    runPushReloadRef.current = runPushReload;
+
+    const handleRealtimePush = useCallback((syncEvent) => {
+        if (syncEvent?.event === 'tournament_update' || syncEvent?.source === 'reconnect') {
+            pushWantsFieldRef.current = true;
+        }
+        liveReloadGateRef.current.request(() => runPushReloadRef.current());
+    }, []);
 
     const realtimeSync = useTriviaRealtimeSync({
         channelName: tournamentId ? `trivia:tournament:${tournamentId}` : null,
@@ -995,6 +1026,12 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
         const controller = new AbortController();
         const delay = realtimeSync.effectivePollMs;
         const poll = async () => {
+            // A push reload ran a moment ago: wait out the rest of the gap
+            // instead of reading the same state twice.
+            if (!liveReloadGateRef.current.claim()) {
+                timer = window.setTimeout(poll, Math.max(1, liveReloadGateRef.current.msUntilAllowed()));
+                return;
+            }
             await loadCore(tournamentId, { quiet: true, signal: controller.signal });
             if (!stopped && (activeTab === 'bracket' || activeEvent)) {
                 await loadBracket(bracket?.offset || 0, controller.signal);
@@ -1318,7 +1355,7 @@ function TournamentPageExperience({ user, authLoading, pvpEnabled = false }) {
         }
         try {
             let payload = null;
-            const retryDelays = [650, 1300];
+            const retryDelays = NIGHTLY_ANSWER_RETRY_DELAYS_MS;
             for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
                 try {
                     payload = await nightlyRequest('play', {

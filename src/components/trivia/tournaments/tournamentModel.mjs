@@ -8,6 +8,7 @@ import {
 } from './eventSlots.mjs';
 import { getRulesVersion, tournamentPrizes } from '../../../lib/trivia/rules/index.mjs';
 import { nightlyDisplayName } from '../../../lib/trivia/nightlyDisplayName.mjs';
+import { NIGHTLY_FASTEST_POLL_MS } from '../../../lib/trivia/requestBudget.mjs';
 
 export const TOURNAMENT_API_ACTIONS = Object.freeze([
     'schedule',
@@ -769,13 +770,15 @@ export function tournamentPollDelay({
     startsAt = null,
     nowMs = Date.now(),
 } = {}) {
-    if (activeRun) return 3_000;
+    // The fastest poll is also the smallest gap between two live reloads
+    // (requestBudget.mjs), which is what keeps the page under the read cap.
+    if (activeRun) return NIGHTLY_FASTEST_POLL_MS;
     const normalized = String(state || '').toLowerCase();
     if (['held', 'live', 'settling'].includes(normalized)) return 5_000;
     if (normalized === 'registration' && startsAt) {
         const startMs = asTime(startsAt);
         if (startMs !== null && Number.isFinite(nowMs) && (startMs - nowMs) <= TOURNAMENT_IMMINENT_START_WINDOW_MS) {
-            return 3_000;
+            return NIGHTLY_FASTEST_POLL_MS;
         }
     }
     return 45_000;
@@ -796,7 +799,7 @@ export function tournamentConnectedPollDelay({
     const base = tournamentPollDelay({ state, activeRun, startsAt, nowMs });
     if (activeRun) return 4_000;
     const normalized = String(state || '').toLowerCase();
-    if (normalized === 'registration' && base <= 3_000) return 4_000;
+    if (normalized === 'registration' && base <= NIGHTLY_FASTEST_POLL_MS) return 4_000;
     if (['held', 'live', 'settling'].includes(normalized)) return 8_000;
     return Math.max(base * 2, 15_000);
 }
