@@ -2119,6 +2119,24 @@
       "sha256": "4f5f7f2aa3773672d69b197e11db1930720b8db1ed6213d5ab3a21ff43530a80",
       "installedVersion": "20261220160803",
       "installedName": "arena_login_messages"
+    },
+    {
+      "path": "supabase/migrations/20261220151000_kings_club_route_b_prefill_and_funnel_diagnostics.sql",
+      "sha256": "3310f2214653cce1b2da92b9f1bd2d1a657264427f450c8d1ff4426e39551a24",
+      "installedVersion": "20261220150419",
+      "installedName": "kings_club_route_b_prefill_and_funnel_diagnostics"
+    },
+    {
+      "path": "supabase/migrations/20261220162300_vip_paid_invoice_terms.sql",
+      "sha256": "3a7e19ac287ec30d9aa004acc560e85f9e6a8148b17a45b880fdf8359bac4daf",
+      "installedVersion": "20261220162754",
+      "installedName": "vip_paid_invoice_terms"
+    },
+    {
+      "path": "supabase/migrations/20261220162920_vip_paid_terms_readback.sql",
+      "sha256": "d3ab3a52045b6d5bc03aea9ce6cd98251c619fae9e43ba70a497daa9eecd6d44",
+      "installedVersion": "20261220162950",
+      "installedName": "vip_paid_terms_readback"
     }
   ]
 }

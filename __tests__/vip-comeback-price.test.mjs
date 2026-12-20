@@ -239,3 +239,35 @@ test('status reports comebackOffer from the same decision; switch and stipend tr
   assert.match(cron, /stats\.comebackPeriodSkipped \+= 1;/);
   assert.match(cron, /if \(comebackError\) \{[\s\S]{0,140}return res\.status\(500\)/);
 });
+
+test('first-use checkout provisions only the pinned comeback discount and rechecks concurrent creation', async () => {
+  const start = checkoutSource.indexOf('async function ensureVipComebackCoupon()');
+  assert.ok(start >= 0);
+  const fn = checkoutSource.slice(start, checkoutSource.indexOf('\n}',start) + 2);
+  for (const scenario of ['new','race','wrong','timeout']) {
+    let reads = 0, writes = 0;
+    const correct = { ...vipComebackCouponParams(), valid: true };
+    const coupons = {
+      async retrieve(id) {
+        assert.equal(id, VIP_COMEBACK_OFFER.couponId);
+        reads++;
+        if (scenario === 'timeout') throw Error('timeout');
+        if (reads === 1) throw Object.assign(Error('missing'), { code: 'resource_missing', statusCode: 404 });
+        return correct;
+      },
+      async create(params) {
+        writes++;
+        assert.deepEqual(params, vipComebackCouponParams());
+        if (scenario === 'race') throw Object.assign(Error('duplicate'), { code: 'resource_already_exists' });
+        return scenario === 'wrong' ? { ...correct, amount_off: 900 } : correct;
+      },
+    };
+    const attempt = vm.runInNewContext(fn + '\nensureVipComebackCoupon()', {
+      stripe: {coupons}, VIP_COMEBACK_OFFER, vipComebackCouponParams, vipComebackCouponMismatch,
+    });
+    if (scenario === 'timeout') await assert.rejects(attempt,/timeout/);
+    else assert.equal(await attempt,scenario === 'wrong' ? null : correct);
+    assert.equal(writes, scenario === 'timeout' ? 0 : 1);
+    assert.equal(reads, scenario === 'race' ? 2 : 1);
+  }
+});

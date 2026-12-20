@@ -23,8 +23,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
-import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
+import { paidCharge, vipItem, vipLine } from './helpers/vip-payment-fixtures.mjs';
 
 import { vipPromoAwardFor, applyVipPromoAward } from '../src/lib/store/vipPromoAwards.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../src/lib/store/vipSignupPromo.mjs';
@@ -37,15 +37,15 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/
 const USER = '11111111-2222-4333-8444-555555555555';
 const SUB = 'sub_promo';
 const intro = (extra = {}) => ({
-  id: SUB, customer: 'cus_exact', latest_invoice: 'in_promo1',
-  items: { data: [{ price: { unit_amount: 2000 } }] },
+  id: SUB, livemode: false, current_period_start: 1_800_000_000, current_period_end: 1_802_592_000, customer: 'cus_exact', latest_invoice: 'in_promo1',
+  items: { data: [vipItem()] },
   status: 'active',
   metadata: { vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue },
   ...extra,
 });
 const outcome = (extra = {}) => ({ projected: true, userId: USER, tier: 'monthly', status: 'active', subscription: intro(), ...extra });
 const invoice = (extra = {}) => ({
-  id: 'in_promo1', customer: 'cus_exact', currency: 'usd', payment_intent: 'pi_exact',
+  id: 'in_promo1', livemode: false, lines: vipLine(SUB, extra.amount_paid === 20000 ? 20000 : 2000), customer: 'cus_exact', currency: 'usd', payment_intent: 'pi_exact',
   charge: paidCharge(extra.id || 'in_promo1', extra.amount_paid ?? 100),
   subscription: SUB,
   billing_reason: 'subscription_create',
@@ -74,7 +74,7 @@ test('the terms: $1 buys 500 Diamonds, 25 chips and a VIP month; the phone buys 
 test('the paid $1 first invoice earns the signup award', () => {
   const award = vipPromoAwardFor(outcome(), invoice());
   assert.equal(award.kind, 'signup');
-  assert.equal(award.rpc, 'fn_sp_vip_signup_promo_award');
+  assert.equal(award.rpc, 'fn_sp_settle_vip_paid_invoice');
   assert.equal(award.args.p_stripe_invoice_id, 'in_promo1');
   assert.equal(award.args.p_amount_paid_cents, 100);
 });
@@ -82,13 +82,13 @@ test('the paid $1 first invoice earns the signup award', () => {
 test('a paid monthly renewal earns the 20 promo chip award, once per invoice id', () => {
   const award = vipPromoAwardFor(outcome({ subscription: intro({ latest_invoice: 'in_renew1' }) }), invoice({ id: 'in_renew1', billing_reason: 'subscription_cycle', amount_paid: 2000 }));
   assert.equal(award.kind, 'renewal');
-  assert.equal(award.rpc, 'fn_sp_vip_renewal_promo_award');
+  assert.equal(award.rpc, 'fn_sp_settle_vip_paid_invoice');
   assert.equal(award.args.p_stripe_invoice_id, 'in_renew1');
 });
 
 test('a paid yearly renewal earns the same 20 promo chips the store promises', async () => {
-  const award = vipPromoAwardFor(outcome({ tier: 'yearly', subscription: intro({ items: { data: [{ price: { unit_amount: 20000 } }] } }) }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
-  assert.equal(award.rpc, 'fn_sp_vip_renewal_promo_award');
+  const award = vipPromoAwardFor(outcome({ tier: 'yearly', subscription: intro({ items: { data: [vipItem(20000)] } }) }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
+  assert.equal(award.rpc, 'fn_sp_settle_vip_paid_invoice');
   assert.match(await read('pages/hub/diamond-store.js'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
 

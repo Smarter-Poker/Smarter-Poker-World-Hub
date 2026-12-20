@@ -28,6 +28,7 @@ import {
   subscriptionCheckoutOfferConfirmation,
 } from '../../lib/store/verifiedCheckoutUrl.mjs';
 import { getVerifiedCheckoutAuthorization } from '../../lib/store/checkoutAuthorization';
+import { VIP_MONTHLY_VERSION } from '../../lib/store/vipSignupPromo.mjs';
 import { useVipIntroOffer } from '../../lib/store/useVipIntroOffer';
 import { VIP_INTRO_VERIFY_REASON } from '../../lib/store/vipIntroPrompt.mjs';
 import {
@@ -65,12 +66,17 @@ export default function PreflopVipUpsell({
   );
 
   // Handle VIP upgrade - initiate Stripe checkout for VIP subscription
+  const returnOffer = vipIntro.menuOffer?.state === 'comeback';
   const handleVipUpgrade = useCallback(async () => {
     if (!userId) {
       router.push('/auth/login?redirect=/hub/preflop-charts');
       return;
     }
     if (!requireOnline()) return;
+    if (returnOffer) {
+      router.push('/hub/vip-membership');
+      return;
+    }
 
     if (vipCheckoutRef.current) return;
     vipCheckoutRef.current = true;
@@ -115,6 +121,7 @@ export default function PreflopVipUpsell({
           headers: {
             'Content-Type': 'application/json',
             'X-Checkout-Request-ID': checkoutRequestId,
+            'X-VIP-Terms': VIP_MONTHLY_VERSION,
             Authorization: `Bearer ${authorization.accessToken}`,
           },
           signal: requestController.signal,
@@ -187,7 +194,7 @@ export default function PreflopVipUpsell({
         setVipCheckoutPending(false);
       }
     }
-  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible]);
+  }, [router, userId, requireOnline, setGameNotice, vipIntro.eligible, returnOffer]);
 
   return (
     <VipPhoneOfferGate accountId={userId || null} className="preflop-vip-upgrade">
@@ -211,13 +218,13 @@ export default function PreflopVipUpsell({
             server confirmed it (vipIntro.display); checkout decides again. */}
         <VipPricePlate
           compact
-          {...vipIntroPlateProps(
+          {...(returnOffer ? { amount: '$10', unit: 'First Month' } : vipIntroPlateProps(
             vipIntro.display
               ? 'intro'
               : vipIntro.reason === VIP_INTRO_VERIFY_REASON
                 ? 'verify'
                 : 'regular'
-          )}
+          ))}
         />
         <VipCta
           onClick={() => {
@@ -225,13 +232,13 @@ export default function PreflopVipUpsell({
             handleVipUpgrade();
           }}
           disabled={vipCheckoutPending}
-          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : 'Cancel Anytime.'}
+          sub={vipIntro.display ? 'Includes 500 Diamonds + 25 Chips. Then $20/Month, Cancel Anytime.' : returnOffer ? 'Then $20/Month. Cancel Anytime.' : 'Cancel Anytime.'}
         >
           {vipCheckoutPending
             ? 'Opening Checkout...'
             : vipIntro.display
               ? 'Go VIP - $1 First Month'
-              : 'Go VIP - $20/Month'}
+              : returnOffer ? 'Review Your Welcome Back Offer' : 'Go VIP - $20/Month'}
         </VipCta>
         {gameNotice?.context === 'checkout' && (
           <div className="preflop-vip-notice" role="status">

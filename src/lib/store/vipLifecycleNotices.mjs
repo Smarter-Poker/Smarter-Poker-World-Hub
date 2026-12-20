@@ -207,14 +207,25 @@ export function buildVipFirstRenewalReminderNotice({ subscription, upcomingInvoi
     if (!subscriptionId
         || subscription?.status !== 'active'
         || subscription?.cancel_at_period_end !== false
+        || subscription.cancel_at != null
+        || subscription.pause_collection != null
+        || subscription.metadata?.type !== 'subscription'
+        || subscription.metadata?.venue_id
         || tier !== VIP_INTRO_OFFER.plan
         || !isIntroSubscription(subscription)
         || !userId
         || subscription?.metadata?.user_id !== userId
         || objectId(upcomingInvoice?.subscription) !== subscriptionId
-        || objectId(upcomingInvoice?.customer) !== objectId(subscription?.customer)
+        || !objectId(subscription.customer)
+        || objectId(upcomingInvoice?.customer) !== objectId(subscription.customer)
+        || upcomingInvoice.currency !== 'usd'
         || !latestInvoice
         || typeof latestInvoice !== 'object'
+        || !objectId(latestInvoice)
+        || objectId(latestInvoice.subscription) !== subscriptionId
+        || objectId(latestInvoice.customer) !== objectId(subscription.customer)
+        || latestInvoice.status !== 'paid' || latestInvoice.paid !== true
+        || latestInvoice.currency !== 'usd'
         || latestInvoice.billing_reason !== 'subscription_create'
         || Number(latestInvoice.amount_paid) !== VIP_INTRO_OFFER.firstPeriodCents
         || !price
@@ -269,7 +280,7 @@ export function buildVipRenewalRewardNotice({ subscription, invoice, tier, statu
     const receipt = award.amount === 20
         ? '20 Promo Chips And 500 Diamonds Have Been Credited To Your Account.'
         : '500 Diamonds Posted. Promo Chips Were Not Added. Contact VIP Support For Help.';
-    const nextLine = subscription.cancel_at_period_end === true
+    const nextLine = subscription.cancel_at_period_end === true || subscription.cancel_at != null
         ? 'Your Card Subscription Is Scheduled To End And Will Not Renew.'
         : nextDate
           ? `Your Next Renewal Is Scheduled For ${nextDate}.`
@@ -308,6 +319,8 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
     if (!subscriptionId
         || !invoiceId
         || !['past_due', 'unpaid'].includes(status)
+        || (subscription.customer && objectId(invoice?.customer) !== objectId(subscription.customer))
+        || (invoice?.currency && invoice.currency !== 'usd')
         || objectId(invoice?.subscription) !== subscriptionId
         || invoice?.billing_reason !== 'subscription_cycle'
         || invoice?.paid === true

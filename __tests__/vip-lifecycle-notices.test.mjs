@@ -5,8 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
-import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
+import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 
 import {
@@ -23,7 +23,7 @@ import {
 } from '../src/lib/store/vipLifecycleNotices.mjs';
 import { sendTransactionalEmail } from '../src/lib/email/transactionalEmail.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
-import { applyVipPromoAward } from '../src/lib/store/vipPromoAwards.mjs';
+import { applyVipPromoAward, withVipInvoiceCharge } from '../src/lib/store/vipPromoAwards.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const webhookSource = await read('pages/api/store/webhooks/stripe.js');
@@ -40,7 +40,7 @@ const RENEWAL_DATE = formatNoticeDate(PERIOD_END);
 
 function introSubscription(overrides = {}) {
   return {
-    id: SUBSCRIPTION_ID,
+    id: SUBSCRIPTION_ID, livemode: false,
     customer: CUSTOMER_ID,
     status: 'active',
     cancel_at_period_end: false,
@@ -65,6 +65,7 @@ function introSubscription(overrides = {}) {
       }],
     },
     latest_invoice: {
+      subscription: SUBSCRIPTION_ID, customer: CUSTOMER_ID, paid: true, status: 'paid', currency: 'usd',
       id: 'in_first',
       billing_reason: 'subscription_create',
       amount_paid: 100,
@@ -75,6 +76,7 @@ function introSubscription(overrides = {}) {
 
 const signupGrant = { success: true, status: 'qualified', diamonds_status: 'granted', diamonds: 500, chips_status: 'granted', chips: 25 };
 const firstInvoice = (overrides = {}) => ({
+  livemode: false, lines: vipLine(SUBSCRIPTION_ID),
   currency: 'usd', payment_intent: 'pi_exact', charge: paidCharge(overrides.id || 'in_first', overrides.amount_paid ?? 100),
   id: 'in_first',
   subscription: SUBSCRIPTION_ID,
@@ -92,6 +94,7 @@ const upcomingInvoice = (overrides = {}) => ({
   subscription: SUBSCRIPTION_ID,
   customer: CUSTOMER_ID,
   billing_reason: 'upcoming',
+  currency: 'usd',
   amount_due: 2000,
   ...overrides,
 });
@@ -247,6 +250,12 @@ test('the reminder is sent only before the FIRST full-price invoice of a $1 subs
   });
   const refused = [
     { ...base, subscription: laterRenewal },
+    { ...base, subscription: introSubscription({ cancel_at: PERIOD_END }) },
+    { ...base, subscription: introSubscription({ pause_collection: { behavior: 'void' } }) },
+    { ...base, subscription: introSubscription({ latest_invoice: firstInvoice({ paid: false }) }) },
+    { ...base, subscription: introSubscription({ latest_invoice: firstInvoice({ customer: 'cus_other' }) }) },
+    { ...base, subscription: introSubscription({ latest_invoice: firstInvoice({ subscription: 'sub_other' }) }) },
+    { ...base, upcomingInvoice: upcomingInvoice({ currency: 'eur' }) },
     { ...base, subscription: introSubscription({ latest_invoice: 'in_first' }) },
     { ...base, subscription: introSubscription({ cancel_at_period_end: true }) },
     { ...base, subscription: introSubscription({ status: 'past_due' }) },
@@ -475,13 +484,13 @@ function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved =
       return 'sent';
     },
     sendTransactionalEmail: async () => ({ ok: true }),
-    applyVipPromoAward,
+    applyVipPromoAward, withVipInvoiceCharge,
     getSupabase: () => ({
       marker: 'supabase',
       async rpc(name, args) {
         calls.rpcs.push({ name, args });
         if (rpcAnswer) return rpcAnswer(name, args);
-        return { data: name === 'fn_sp_vip_signup_promo_award'
+        return { data: args.p_kind === 'signup'
           ? signupGrant : { success: true, status: 'awarded', diamonds: 500, amount: 20 }, error: null };
       },
       from(table) {
@@ -549,13 +558,17 @@ test('a paid $1 first invoice settles the membership first and then sends the co
   assert.equal(harness.calls.delivered[0].notice.type, 'vip_intro_confirmation');
   assert.equal(harness.calls.delivered[0].supabase.marker, 'supabase');
   // The paid $1 signup earns the 500 Diamonds + 25 chips award (Dan, 2026-12-14).
-  assert.deepEqual(harness.calls.rpcs.map((call) => call.name), ['fn_sp_vip_signup_promo_award']);
+  assert.deepEqual(harness.calls.rpcs.map((call) => call.name), ['fn_sp_settle_vip_paid_invoice']);
   assert.deepEqual(harness.calls.rpcs[0].args, {
     p_user_id: USER_ID,
     p_stripe_subscription_id: SUBSCRIPTION_ID,
     p_stripe_invoice_id: 'in_first',
     p_amount_paid_cents: 100,
     p_paid_at: new Date(PERIOD_START * 1000).toISOString(),
+    p_kind: 'signup', p_currency: 'usd', p_customer_id: CUSTOMER_ID,
+    p_charge_id: 'ch_captured', p_payment_intent_id: 'pi_exact',
+    p_period_start: new Date(PERIOD_START * 1000).toISOString(),
+    p_period_end: new Date(PERIOD_END * 1000).toISOString(),
   });
 });
 
@@ -564,8 +577,9 @@ test('a regular renewal, a full-price signup and an unprojected subscription sen
   await renewal.handleInvoicePaymentSucceeded(firstInvoice({ billing_reason: 'subscription_cycle', amount_paid: 2000 }));
   assert.equal(renewal.calls.delivered.length, 1);
   assert.equal(renewal.calls.delivered[0].notice.type, 'vip_renewal_reward');
+  assert.equal(renewal.calls.rpcs[0].args.p_kind, 'renewal');
   // ...but a paid renewal earns its 20 promo chips (Dan, 2026-12-14).
-  assert.deepEqual(renewal.calls.rpcs.map((call) => call.name), ['fn_sp_vip_renewal_promo_award']);
+  assert.deepEqual(renewal.calls.rpcs.map((call) => call.name), ['fn_sp_settle_vip_paid_invoice']);
 
   const fullPrice = loadWiring({
     outcome: projected({ subscription: introSubscription({ metadata: { user_id: USER_ID, vip_tier: 'monthly' } }) }),
@@ -585,7 +599,7 @@ test('a promo award database error fails the event before any notice, so Stripe 
     outcome: projected(),
     rpcAnswer: () => ({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }),
   });
-  await assert.rejects(harness.handleInvoicePaymentSucceeded(firstInvoice()), /fn_sp_vip_signup_promo_award failed/);
+  await assert.rejects(harness.handleInvoicePaymentSucceeded(firstInvoice()), /fn_sp_settle_vip_paid_invoice failed/);
   assert.equal(harness.calls.delivered.length, 0);
 });
 

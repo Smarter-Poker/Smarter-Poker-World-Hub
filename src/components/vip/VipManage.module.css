@@ -244,3 +244,29 @@ textarea.field {
     grid-template-columns: 12rem 1fr;
   }
 }
+
+.history summary,
+.history a:not([class]),
+.helpLink {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  color: #86daff;
+}
+.history summary {
+  display: list-item;
+  padding: 12px 0;
+}
+.history summary:focus-visible {
+  outline: 2px solid #86daff;
+  outline-offset: 3px;
+}
+.invoices {
+  padding: 0 12px;
+  border: 3px solid transparent;
+  border-image: url('/images/smarterdesign/chrome-stat.webp') 11 / 4px stretch;
+  background: linear-gradient(155deg, #182d43 0%, #0b1c2c 43%, #050e18 87%);
+}

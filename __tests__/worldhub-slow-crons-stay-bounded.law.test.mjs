@@ -18,7 +18,7 @@
 //        redemptions, enforces `DEADLINE_MS`, and preserves 100% idempotency
 //        and `$1` intro / `$10` comeback exclusions across 200+ VIP datasets.
 import test from 'node:test';
-import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
+import { paidCharge, paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -157,7 +157,7 @@ test('club-stats-maintenance overlaps independent Stage-2 RPCs across 50-club wo
   assert.equal(rpcOrder.length, 12, 'bounded 6 RPCs per run regardless of 50-club dataset size');
 });
 
-test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries, parallelizes Stripe intro reads, and skips 100% of already-paid RPCs on repeat runs', async () => {
+paymentTest('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries, parallelizes Stripe intro reads, and skips 100% of already-paid RPCs on repeat runs', async () => {
   const now = Date.now();
   const futureISO = new Date(now + 15 * 86_400_000).toISOString();
   const oldCreatedISO = new Date(now - 90 * 86_400_000).toISOString();
@@ -207,10 +207,10 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
         created_at: recentCreatedISO,
       });
       stripeSubsById.set(subId, {
-        id: subId, customer: 'cus_exact', status: 'active', metadata: {},
+        id: subId, livemode: false, customer: 'cus_exact', status: 'active', metadata: {},
         items: { data: [{ price: { unit_amount: 2000 } }] },
         latest_invoice: {
-          id: 'in_full', subscription: subId, billing_reason: 'subscription_create',
+          id: 'in_full', livemode: false, subscription: subId, billing_reason: 'subscription_create',
           paid: true, status: 'paid', customer: 'cus_exact', currency: 'usd',
           status_transitions: { paid_at: Math.floor(now / 1000) },
           amount_paid: 2000, charge: paidCharge('in_full', 2000), payment_intent: 'pi_exact',

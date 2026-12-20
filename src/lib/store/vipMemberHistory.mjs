@@ -113,6 +113,7 @@ export async function readVipMemberHistory(db, userId, now = new Date()) {
   return {
     partial,
     reference: orderId(subscriptions?.[0]?.id),
+    originalSignup: paidAt && events.some(row => row.kind === 'Signup') ? paidAt : null,
     signupAnniversary: paidAt && events.some(row => row.kind === 'Signup') ? anniversary(paidAt, now) : 0,
     usage: usage && usage
       .filter(row => usageLabels.has(row.feature) && Number.isSafeInteger(row.usage_count) && row.usage_count > 0)

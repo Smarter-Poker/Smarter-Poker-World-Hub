@@ -1,3 +1,4 @@
+import { verifiedRenewalInvoices } from '../src/lib/store/vipMemberBilling.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -143,6 +144,7 @@ async function loadHarness({
         if (updateBehavior) return updateBehavior(call);
         if (updateError) throw updateError;
         if (updated !== undefined) return structuredClone(updated);
+        if (params.cancel_at_period_end === false) return { ...live, cancel_at_period_end: false };
         const targetTier = params.metadata.vip_tier;
         return stripeSubscription(targetTier, { metadata: params.metadata });
       },
@@ -159,8 +161,8 @@ async function loadHarness({
         if (paidInvoicesError) throw paidInvoicesError;
         return structuredClone(paidInvoices);
       },
-      async retrieveUpcoming() {
-        return { total: 1500, next_payment_attempt: 1_800_000_000 };
+      async createPreview({ customer, subscription }) {
+        return { customer, subscription, currency: 'usd', amount_due: 1500, next_payment_attempt: 1_800_000_000 };
       },
     },
   };
@@ -193,6 +195,7 @@ async function loadHarness({
     '../../../src/lib/serverAuth': {
       getServerUserWithFallback: async () => ({ user: { id: USER_ID }, error: null }),
     },
+    '../../../src/lib/store/vipMemberBilling.mjs': { verifiedRenewalInvoices },
     '../../../src/lib/store/vipStripePrice.mjs': { vipStripePriceMismatch: () => null },
     '../../../src/lib/store/vipIntroOffer.mjs': { ...vipIntroOffer },
     '../../../src/lib/store/vipComebackOffer.mjs': { ...vipComebackOffer },
@@ -212,12 +215,13 @@ async function loadHarness({
   });
   await module.evaluate();
 
-  async function request(plan = 'monthly', key = 'switch-request-1') {
+  async function request(plan = 'monthly', key = 'switch-request-1', resume = false, periodEnd = null) {
     const req = {
-      body: { plan },
+      body: resume ? { plan, resume: true } : { plan },
       headers: {
         authorization: 'Bearer token',
         'x-idempotency-key': key,
+        'x-vip-period-end': periodEnd,
       },
       method: 'POST',
     };
@@ -277,13 +281,19 @@ test('an exact target scheduled for cancellation is resumed before success is re
     live: stripeSubscription('monthly', { cancel_at_period_end: true }),
   });
 
-  const response = await request('monthly', 'switch-request-resume');
+  const stale = await request('monthly', 'switch-request-stale');
+  assert.equal(stale.statusCode, 409);
+  assert.equal((await request('yearly', 'switch-request-stale-two')).statusCode, 409);
+  assert.equal((await request('yearly', 'switch-request-resume-bad', true)).statusCode, 409);
+  assert.equal(calls.updates.length, 0);
+  const response = await request('monthly', 'switch-request-resume', true);
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.success, true);
   assert.notEqual(response.body.idempotent, true);
   assert.equal(calls.updates.length, 1);
-  assert.equal(calls.updates[0].params.cancel_at_period_end, false);
+  assert.deepEqual(calls.updates[0].params, { cancel_at_period_end: false });
+  assert.equal(calls.updates[0].options.idempotencyKey, `vip-resume:${USER_ID}:switch-request-resume`);
 });
 
 test('a post-update target that remains scheduled for cancellation is never reported as switched', async () => {
@@ -444,7 +454,12 @@ function introSubscription() {
   return { ...base, metadata: { ...base.metadata, vip_intro_offer: 'first_month_1usd' } };
 }
 const paidInvoice = (total) => ({
-  status: 'paid', subscription: SUBSCRIPTION_ID, currency: 'usd', total,
+  status: 'paid', paid: true, subscription: SUBSCRIPTION_ID, currency: 'usd', total,
+  id: 'in_bill', customer: CUSTOMER_ID, amount_paid: total, billing_reason: 'subscription_cycle',
+  charge: {
+    customer: CUSTOMER_ID, invoice: 'in_bill', paid: true, captured: true, amount: total, currency: 'usd',
+    status: 'succeeded', refunded: false, disputed: false, amount_refunded: 0,
+  },
 });
 
 test('a member inside the one dollar month cannot switch plan, and Stripe is not changed', async () => {
@@ -458,7 +473,7 @@ test('a member inside the one dollar month cannot switch plan, and Stripe is not
   assert.equal(res.body.error, 'Plan Changes Open After Your First Full-Price Renewal.');
   assert.equal(harness.calls.updates.length, 0);
   assert.deepEqual(harness.calls.invoiceLists, [
-    { subscription: SUBSCRIPTION_ID, status: 'paid', limit: 100 },
+    { subscription: SUBSCRIPTION_ID, status: 'paid', limit: 100, expand: ['data.charge'] },
   ]);
 });
 
@@ -491,4 +506,32 @@ test('a regular-price subscription switches without any invoice lookup', async (
   const res = await harness.request('yearly');
   assert.equal(res.statusCode, 200);
   assert.equal(harness.calls.invoiceLists.length, 0);
+});
+
+test('an interval change preserves concurrent cancellation, refuses stale periods and rejects incomplete payments', async () => {
+  const { calls, request } = await loadHarness();
+  const stale = await request('yearly', 'switch-stale-end', false, '2026-01-01T00:00:00.000Z');
+  assert.equal(stale.statusCode, 409);
+  assert.equal(calls.updates.length, 0);
+  const result = await request('yearly');
+  assert.equal(result.body.nextInvoiceTotalCents, 1500);
+  assert.equal(calls.updates[0].params.cancel_at_period_end, undefined);
+  assert.equal(calls.updates[0].params.payment_behavior, 'error_if_incomplete');
+  const declined = await loadHarness({ updateError: { statusCode: 402 } });
+  const failed = await declined.request('yearly');
+  assert.equal(failed.statusCode, 402);
+  assert.equal(failed.body.code, 'VIP_SWITCH_PAYMENT_REQUIRED');
+  assert.equal(declined.calls.auditRows.length, 0);
+});
+
+test('a refunded or disputed full-price invoice does not unlock plan credits', async () => {
+  for (const change of [{ refunded: true }, { disputed: true }, { amount_refunded: 1 }, { customer: 'cus_other' }]) {
+    const row = paidInvoice(2000);
+    Object.assign(row.charge, change);
+    const { calls, request } = await loadHarness({
+      live: introSubscription(), paidInvoices: { data: [row], has_more: false },
+    });
+    assert.equal((await request('yearly')).statusCode, 409);
+    assert.equal(calls.updates.length, 0);
+  }
 });

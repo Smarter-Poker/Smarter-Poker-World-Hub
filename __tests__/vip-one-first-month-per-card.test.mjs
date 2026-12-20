@@ -1,12 +1,15 @@
+import { VIP_DISCOUNTED_ADMISSION_DENIALS } from '../src/lib/store/vipDiscountedAdmission.mjs';
 /**
  * ONE $1 MONTH PER CARD, ONE COMEBACK MONTH PER ACCOUNT, executed through the
  * real Stripe webhook subscription pipeline (pages/api/store/webhooks/stripe.js)
  * with the real admission guard (src/lib/store/vipDiscountedAdmission.mjs).
  */
+import { vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge } from '../src/lib/store/vipPromoAwards.mjs';
+import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 
 import { releaseRefundedIntro } from '../src/lib/store/vipIntroRefund.mjs';
@@ -37,7 +40,7 @@ const CUSTOMER = 'cus_new';
 function subscription({ userId = USER_A, offer = 'intro' } = {}) {
   return {
     id: SUB,
-    authority: 'vip',
+    livemode: false, authority: 'vip',
     customer: CUSTOMER,
     latest_invoice: INVOICE,
     status: 'active',
@@ -83,10 +86,14 @@ function harness({
   paymentDetails = null,
   paymentMethodId = 'pm_first',
   linkEmail = 'player@example.com',
+  invoiceOverrides = {},
+  previousRefunds = [],
+  subscriptionStatus = 'active',
   chargeFails = false,
   amountPaid = offer === 'comeback' ? 1000 : 100,
 }) {
   const sub = subscription({ userId, offer });
+  sub.status = subscriptionStatus;
   const state = {
     fingerprints: fingerprints.map((row) => ({ ...row })),
     redemptions: redemptions.map((row) => ({ ...row })),
@@ -98,7 +105,7 @@ function harness({
   const reads = [];
   const session = {
     id: SESSION,
-    mode: 'subscription',
+    livemode: false, mode: 'subscription',
     subscription: SUB,
     customer: CUSTOMER,
     invoice: INVOICE,
@@ -190,7 +197,9 @@ function harness({
         return {
           id: INVOICE, subscription: SUB, customer: CUSTOMER, status: 'paid', paid: true,
           billing_reason: 'subscription_create', amount_paid: amountPaid,
-          payment_intent: 'pi_first', charge: 'ch_first',
+          payment_intent: 'pi_first', charge: { ...paidCharge(INVOICE,amountPaid,CUSTOMER),id:'ch_first',payment_intent:'pi_first' },
+          livemode:false,currency:'usd',lines:vipLine(SUB),status_transitions:{paid_at:1_800_000_000},
+          ...invoiceOverrides,
           period_start: 1_800_000_000, period_end: 1_802_592_000,
         };
       },
@@ -212,9 +221,9 @@ function harness({
         return { id, type: 'link', link: { email: linkEmail } };
       },
     },
-    customers: { async retrieve() { return { id: CUSTOMER, metadata: { smarter_poker_id: userId } }; } },
+    customers: { async retrieve() { return { livemode: false, id: CUSTOMER, metadata: { smarter_poker_id: userId } }; } },
     refunds: {
-      async list() { return { data: [], has_more: false }; },
+      async list() { return { data: previousRefunds, has_more: false }; },
       async create(params, options) {
         mutations.push({ table: 'stripe', kind: 'refund', params, options });
         return { id: 're_1', amount: params.amount, status: 'succeeded' };
@@ -224,7 +233,7 @@ function harness({
 
   const AUTH = Object.freeze({ VIP: 'vip', COMMANDER: 'commander', UNKNOWN: 'unknown' });
   const context = {
-    createHash,
+    createHash, VIP_DISCOUNTED_ADMISSION_DENIALS, vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge,
     process: { env: { STRIPE_VIP_MONTHLY_PRICE_ID: 'price_monthly' } },
     console: { info() {}, warn() {}, error() {} },
     structuredClone,
@@ -508,4 +517,50 @@ test('only a proven, fully refunded $1 card reuse closes the signup and releases
     assert.equal(normalize(patch), null);
   }
   assert.equal(checkoutRequestReplacementRequired({ code: 'VIP_INTRO_REFUNDED' }), true);
+});
+
+
+test('underpaid, disputed, foreign and wrong-mode charges cannot start a VIP term or trigger compensation', async () => {
+  const trial = harness({ subscriptionStatus: 'trialing' });
+  await assert.rejects(trial.run(), /Trial status cannot start or extend paid access/);
+  assert.deepEqual(trial.rpcCalls, []);
+  assert.deepEqual(trial.mutations, []);
+  for (const invoiceOverrides of [
+    { livemode: true }, { currency: 'cad' }, { status: 'void' }, { paid: false },
+    { subscription_details: { metadata: { user_id: USER_B } } },
+    { subscription_details: { metadata: { vip_terms_version: 'unknown' } } },
+    { status_transitions: { paid_at: 1_802_592_000 } },
+    ...[{ amount_captured: 99 }, { disputed: true }, { amount_refunded: 1 }, { livemode: true }]
+      .map((diff) => ({ charge: { ...paidCharge(INVOICE,100,CUSTOMER),id:'ch_first',payment_intent:'pi_first', ...diff } })),
+  ]) {
+    const h = harness({ invoiceOverrides });
+    await assert.rejects(h.run(), /ownership or mode|lacks verified/);
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+  for (const amountPaid of [99,101,1000]) {
+    const h = harness({ amountPaid });
+    await assert.rejects(h.run(), /lacks verified/);
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+  for (const status of ['draft','open']) {
+    const h = harness({ invoiceOverrides: { status,paid:false } });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(h.mutations, []);
+  }
+});
+
+test('a crash after a confirmed overlap refund resumes only its cancellation and never refunds twice', async () => {
+  const invoiceOverrides = { charge: { ...paidCharge(INVOICE,100,CUSTOMER), id:'ch_first',
+    payment_intent:'pi_first', refunded:true,amount_refunded:100 } };
+  const refund = { status: 'succeeded', amount:100, charge:'ch_first',currency:'usd',
+    metadata:{ stripe_invoice_id:INVOICE, stripe_subscription_id:SUB, smarter_poker_reason:'vip_intro_card_reused' } };
+  for (const previousRefunds of [[], [{ ...refund, charge:'ch_other' }], [refund]]) {
+    const h = harness({ invoiceOverrides, previousRefunds });
+    await h.run();
+    assert.deepEqual(h.rpcCalls, []);
+    assert.deepEqual(stripeMutations(h), previousRefunds[0] === refund ? ['cancel'] : []);
+  }
 });

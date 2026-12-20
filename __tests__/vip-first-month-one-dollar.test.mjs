@@ -181,7 +181,7 @@ test('every surface that sells monthly VIP states the first month price', async 
   assert.match(store, /Subscribe With Card: \$1 First Month, Then \$/);
   assert.match(store, /introCents: VIP_INTRO_OFFER\.firstPeriodCents/);
   assert.match(store, /introOffer=\{vipIntro\.display\}/);
-  assert.match(cards, /\{intro \? '\$1' : regularPrice\}/);
+  assert.match(cards, /\{intro \? '\$1' : comeback \? '\$10' : regularPrice\}/);
   // The popup prints the account-aware readout and one-tap action from the VIP kit.
   assert.match(gate, /<VipIntroPrice accountId=\{userId\} enabled=\{sellVip\} \/>/);
   assert.match(gate, /<VipMonthlyCta accountId=\{userId\} enabled=\{sellVip\} \/>/);

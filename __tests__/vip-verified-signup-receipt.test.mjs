@@ -103,3 +103,111 @@ test('recovery requires authenticated explicit intent, normal return reads never
   const create = get('pages/api/store/create-checkout-session.js');
   assert.ok(create.indexOf('await hasUsedIntroCard(')>0 && create.indexOf('await hasUsedIntroCard(')<create.indexOf("'claim_vip_subscription_checkout'"));
 });
+
+import { exactVipSession, recentVipCheckout } from '../src/lib/store/vipCheckoutRecovery.mjs';
+import { subscriptionCheckoutOfferConfirmation } from '../src/lib/store/verifiedCheckoutUrl.mjs';
+import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO } from '../src/lib/store/vipSignupPromo.mjs';
+import { VIP_COMEBACK_OFFER } from '../src/lib/store/vipComebackOffer.mjs';
+import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
+import runtime from '../src/lib/store/stripeRuntimeMode.js';
+
+const now = Date.parse('2028-02-01T12:00:00Z');
+const open = { ...session, metadata: { ...session.metadata, vip_tier: 'monthly', checkout_request_id: 'req_1234567890',
+  checkout_intent_hash: 'b'.repeat(64), vip_terms_version: VIP_MONTHLY_VERSION },
+  status: 'open', payment_status: 'unpaid', created: now/1000-120, expires_at: now/1000+120, livemode: true,
+  url: 'https://checkout.stripe.com/private' };
+function discover(data = [open], reservation = {}, has_more = false) {
+  const db = { from(table) { this.table=table; return this; }, select(){return this;},
+    eq(field,value){assert.equal(value,accountId); return this;},
+    async maybeSingle(){return { data:this.table==='profiles'?{stripe_customer_id:'cus_A'}:{
+      session_id:sessionId, request_id: open.metadata.checkout_request_id, state:'open',
+      intent_hash:open.metadata.checkout_intent_hash, expires_at:new Date(now+120000).toISOString(),...reservation } };} };
+  const stripe = { checkout: { sessions: { list: async params => {
+    assert.equal(params.customer,'cus_A');
+    assert.equal(params.created.gte,now/1000 - 48*3600);
+    return {data,has_more};
+  } } } };
+  return recentVipCheckout({ stripe, db, userId: accountId, mode: 'live', now });
+}
+
+test('discovering an interrupted checkout never creates payment or returns a hosted URL', async () => {
+  const result = await discover();
+  assert.deepEqual(result,{state:'open', sessionId, requestId:'req_1234567890',plan:'monthly',due:100,comeback:false});
+  assert.deepEqual(await discover([{ ...open, status:'complete', payment_status:'paid'}]),
+    {state:'receipt', sessionId});
+  for (const patch of [{user_id:'other'}, {venue_id:'venue'}, {type:'diamonds'}])
+    assert.equal(await discover([{ ...open,metadata:{...open.metadata,...patch}}]),null);
+  for(const patch of [{customer:'cus_B'},{livemode:false},{status:'expired'},{created:0}])
+    assert.equal(await discover([{...open,...patch}]),null);
+  for (const patch of [{request_id:'wrong'},{intent_hash:'bad'},{state:'admitting'},{expires_at:'invalid'},{session_id:'other'}])
+    await assert.rejects(discover([open],patch));
+  for(const patch of [{amount_total:2000},{currency:'eur'},{payment_status:'paid'},{expires_at:0},
+    {metadata:{...open.metadata,vip_terms_version:'future'}}]) await assert.rejects(discover([{...open,...patch}]));
+  await assert.rejects(discover([open,open]));
+  await assert.rejects(discover([],{},true));
+});
+
+test('a confirmed return must belong to the requesting customer, checkout and provider environment', () => {
+  assert.equal(exactVipSession(open,sessionId,accountId,'live'),true);
+  for(const args of [[sessionId,'other','live'],[sessionId,accountId,'test'],['cs_live_different',accountId,'live']])
+    assert.equal(exactVipSession(open,...args),false);
+  assert.equal(exactVipSession({...open,livemode:false},sessionId,accountId,'live'),false);
+  const preview={VERCEL_ENV:'preview',STRIPE_SECRET_KEY:'sk_test_sample',NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:'pk_test_sample'};
+  assert.equal(runtime.inspectStripeRuntime(preview).ready,true);
+  for(const env of [{...preview,NEXT_PUBLIC_SUPABASE_URL:'https://kuklfnapbkmacvwxktbh.supabase.co'},
+    {...preview, SUPABASE_URL:'https://kuklfnapbkmacvwxktbh.supabase.co/'},
+    {...preview,VERCEL_ENV:'production'}]) {
+    assert.equal(runtime.inspectStripeRuntime(env).ready,false);
+    assert.equal(runtime.stripeEventModeAllowed({livemode:false},env),false);
+  }
+  assert.equal(runtime.stripeEventModeAllowed({livemode:true},preview),false);
+  assert.equal(runtime.inspectStripeRuntime({...preview,STRIPE_SECRET_KEY:'sk_live_sample',
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:'pk_live_sample'}).ready,false);
+});
+
+test('monthly v1 pins first month, expiration-independent recurring terms and distinct comeback consent', () => {
+  assert.equal(VIP_MONTHLY_VERSION,'monthly-usd-1-20-v1');
+  assert.deepEqual([VIP_INTRO_OFFER.firstPeriodCents,VIP_INTRO_OFFER.regularCents,VIP_SIGNUP_PROMO.chips,
+    VIP_SIGNUP_PROMO.diamonds,VIP_SIGNUP_PROMO.renewalChips,VIP_SIGNUP_PROMO.renewalDiamonds],[100,2000,25,500,20,500]);
+  const plan={id:'vip-monthly',interval:'month',price:20,comebackCents:VIP_COMEBACK_OFFER.firstPeriodCents};
+  const review=subscriptionCheckoutOfferConfirmation(accountId,plan);
+  assert.equal(review.totalCents,1000);
+  assert.equal(review.unitCents,2000);
+  assert.equal(review.comebackCents,1000);
+  for(const patch of [{introCents:100},{price:19.99},{interval:'year'},{comebackCents:100}])
+    assert.equal(subscriptionCheckoutOfferConfirmation(accountId,{...plan,...patch}),null);
+  const api=readFileSync('pages/api/store/create-checkout-session.js','utf8');
+  assert.match(api,/req.headers\['x-vip-terms'\] !== VIP_MONTHLY_VERSION/);
+  assert.match(api,/resume !== matchingSession.id/);
+  assert.match(api,/vip_terms_version: VIP_MONTHLY_VERSION/);
+  for (const file of ['pages/hub/diamond-store.js','src/components/memory-games/PreflopVipUpsell.jsx'])
+    assert.match(readFileSync(file,'utf8'),/'X-VIP-Terms': VIP_MONTHLY_VERSION/);
+});
+
+import { verifyVipBilling } from '../scripts/verify-vip-billing.mjs';
+import { WEBHOOK_URL, REQUIRED_EVENTS } from '../pages/api/store/webhooks/stripe-ensure.js';
+
+test('provider preflight refuses drift, missing renewals, mixed environments and truncated inventories', async () => {
+  const env = { VERCEL_ENV: 'production', STRIPE_SECRET_KEY: 'sk_live_fixture',
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_live_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_' + 'a'.repeat(24) };
+  const endpoint = { url: WEBHOOK_URL, status: 'enabled', livemode: true, enabled_events: REQUIRED_EVENTS };
+  const list = { data: [endpoint], has_more: false };
+  const stripe = {
+    webhookEndpoints: { list: async () => list },
+    coupons: { retrieve: async id => ({ id, livemode: true, duration: 'once', valid: true,
+      currency: 'usd', amount_off: id === VIP_INTRO_OFFER.couponId ? 1900 : 1000 }) },
+    prices: { retrieve: async id => ({ id, livemode: true, active: false }) },
+  };
+  assert.ok(REQUIRED_EVENTS.includes('invoice.upcoming'));
+  assert.ok(REQUIRED_EVENTS.includes('invoice.payment_succeeded'));
+  assert.equal((await verifyVipBilling(env, stripe)).ready, true);
+  assert.equal((await verifyVipBilling({...env, STRIPE_VIP_MONTHLY_PRICE_ID:'price_changed'},stripe)).reason,'monthly_price');
+  for (const change of [{status:'disabled'},{livemode:false},{url:WEBHOOK_URL+'-other'},
+    {enabled_events: REQUIRED_EVENTS.filter(event => event !== 'invoice.payment_succeeded')}]) {
+    list.data = [{...endpoint, ...change}];
+    assert.equal((await verifyVipBilling(env,stripe)).ready,false);
+  }
+  list.data = [endpoint];
+  list.has_more = true;
+  assert.equal((await verifyVipBilling(env,stripe)).ready,false);
+});

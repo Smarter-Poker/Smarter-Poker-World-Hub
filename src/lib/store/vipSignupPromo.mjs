@@ -30,6 +30,9 @@
  *     same invoice. The calendar stipend excludes these paid months.
  */
 
+// Immutable offer identifier. New economics require a new version. Historical
+// sessions without metadata predate the version and retain their original terms.
+export const VIP_MONTHLY_VERSION = 'monthly-usd-1-20-v1';
 export const VIP_SIGNUP_PROMO = Object.freeze({
   priceUsd: 1,
   vipDays: 30,

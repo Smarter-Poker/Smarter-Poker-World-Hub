@@ -148,7 +148,7 @@ test('the figures match what verify-otp actually pays', async () => {
 
 test('the membership status route publishes phoneOffer from the shared decision', async () => {
   const route = await read('pages/api/store/vip-membership-status.js');
-  assert.match(route, /select\('is_vip, vip_tier, vip_expires_at, phone_verified, created_at'\)/);
+  assert.match(route, /select\('is_vip, vip_tier, vip_expires_at, phone_verified, created_at, stripe_customer_id'\)/);
   assert.match(route, /resolvePhoneWelcomeOffer\(getSupabase\(\), user, profile\)/);
   assert.match(route, /phoneOffer = \{ eligible: false, reason: 'unknown' \}/);
   assert.match(route, /success: true,\s*phoneOffer,/);

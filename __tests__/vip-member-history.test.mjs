@@ -77,6 +77,8 @@ test('authenticated Manage alone requests bounded account history and hides prov
   assert.match(page, /'X-VIP-History': '1'/);
   assert.match(page, /<VipMemberHistory\s+accountId=\{committedAccountId\}\s+history=\{membership.history\}/);
   assert.match(page, /window.addEventListener\('pageshow', onReturn\)/);
+  assert.match(read('src/components/vip/VipMemberHistory.jsx'), /href="\/hub\/vip-membership#vip-checkout-recovery"/);
+  assert.match(read('pages/hub/diamond-store.js'), /id="vip-checkout-recovery"/);
   assert.match(page, /useState\('unspecified'\)/);
 });
 test('failed reads never mask remaining history or infer awards, including pending phone and club steps', async () => {
@@ -175,4 +177,96 @@ test('concurrent duplicate delivery uses the same notification primary key and o
   assert.equal(seen.size, 1);
   assert.equal(sends, 1);
   assert.doesNotMatch(JSON.stringify([...seen.values()]), /sub_private|in_private/);
+});
+
+import { readVipMemberBilling, vipInvoicePdf } from '../src/lib/store/vipMemberBilling.mjs';
+import { vipDeadline, vipHistoryCsv, vipReminder, withVerifiedBilling } from '../src/lib/store/vipMemberTools.mjs';
+
+const customer = 'cus_private';
+const subscription = 'sub_private';
+const second = Math.floor(now.getTime() / 1000);
+const period = 30 * 86400;
+const pdf = 'https://pay.stripe.com/invoice/acct_example/example/pdf?s=private';
+function paidRow(start, end, id) {
+  return {
+    id, subscription, customer, created: start, amount_paid: 2000, amount_remaining: 0,
+    status: 'paid', paid: true, invoice_pdf: pdf, currency: 'usd', billing_reason: 'subscription_cycle',
+    lines: { data: [{ type: 'subscription', subscription, period: { start, end } }] },
+    charge: {
+      paid: true, captured: true, status: 'succeeded', invoice: id, currency: 'usd', customer,
+      amount: 2000, refunded: false, amount_refunded: 0, disputed: false,
+    },
+  };
+}
+const card = {
+  id: subscription, customer, status: 'active', current_period_end: second + period,
+  start_date: second - 3 * period, cancel_at_period_end: false,
+  metadata: { user_id: 'member', type: 'subscription', vip_tier: 'monthly' },
+};
+const latest = paidRow(second - 100, second + period, 'in_latest');
+async function billing({ live = card, rows = [latest], preview, offline = false } = {}) {
+  const api = {
+    subscriptions: { retrieve: async () => live },
+    invoices: {
+      list: async (params, options) => {
+        if (offline) throw new Error('Offline');
+        assert.deepEqual(params, { customer, subscription, limit: 24, expand: ['data.charge'] });
+        assert.equal(options.maxNetworkRetries, 0);
+        return { data: rows };
+      },
+      createPreview: async () => preview || { customer, subscription, currency: 'usd', amount_due: 1995 },
+    },
+  };
+  return readVipMemberBilling(api, 'member', customer, subscription, now.getTime());
+}
+test('only the verified subscription owner can see invoices, including signed PDF downloads', async () => {
+  for (const live of [{ ...card, customer: 'cus_other' }, { ...card, id: 'sub_other' },
+    { ...card, metadata: { ...card.metadata, user_id: 'other' } }]) {
+    assert.equal(await billing({ live }), null);
+  }
+  assert.equal(await billing({ offline: true }), null);
+  const data = await billing({ rows: [latest, { ...latest, customer: 'cus_other' }] });
+  assert.equal(data.invoices.length, 1);
+  assert.equal(data.invoices[0].pdf, pdf);
+  assert.equal(data.partial, true);
+  assert.equal(data.nextAmountCents, 1995);
+  assert.doesNotMatch(JSON.stringify(data), /cus_private|sub_private|in_latest/);
+  assert.equal((await billing({ preview: { customer, subscription: 'sub_other', amount_due: 3, currency: 'usd' } })).nextAmountCents, null);
+  for (const url of ['http://pay.stripe.com/invoice/a/pdf','https://pay.stripe.com.attacker.test/invoice/a/pdf',
+    'https://pay.stripe.com:444/invoice/a/pdf', 'https://user@pay.stripe.com/invoice/a/pdf',
+    'https://pay.stripe.com/unrelated/pdf', 'javascript:alert(1)']) assert.equal(vipInvoicePdf(url), null);
+});
+test('verified coverage does not bridge a gap or include reversed charges', async () => {
+  const earlier = paidRow(second - period, second - 100, 'in_prior');
+  const old = paidRow(second - 3 * period, second - 2 * period, 'in_older');
+  const complete = await billing({ rows: [old, latest, earlier] });
+  assert.equal(complete.currentSince, new Date((second - period) * 1000).toISOString());
+  const reversed = await billing({ rows: [latest, { ...earlier, charge: { ...earlier.charge, refunded: true } }] });
+  assert.equal(reversed.currentSince, new Date((second - 100) * 1000).toISOString());
+  assert.equal(reversed.invoices.at(-1).status, 'Refunded');
+  const open = { ...latest, status: 'open', paid: false, amount_remaining: 2000, next_payment_attempt: second + 102 };
+  const failed = await billing({ live: { ...card, status: 'past_due', latest_invoice: open.id }, rows: [open] });
+  assert.equal(failed.currentSince, null);
+  assert.equal(failed.nextAttempt, new Date((second + 102) * 1000).toISOString());
+});
+test('calendar, billing state and exports never imply a payment after cancellation and omit private links', async () => {
+  const member = { isVip: true, recurring: true, history: { billing: await billing() } };
+  const current = withVerifiedBilling(member);
+  assert.equal(vipDeadline(current, +now).amount, 1995);
+  assert.match(vipReminder(current, +now), /TRIGGER:-P2D/);
+  const canceled = withVerifiedBilling({ ...member, history: {
+    billing: await billing({ live: { ...card, cancel_at_period_end: true } }),
+  } });
+  assert.equal(canceled.canResume, true);
+  assert.equal(canceled.canSwitch, false);
+  assert.equal(vipDeadline(canceled, +now).amount, null);
+  const ics = vipReminder(canceled, +now);
+  assert.match(ics, /Card Term Ends/);
+  assert.doesNotMatch(ics, /Renewal|private|invoice|1995/);
+  assert.equal(vipReminder({ ...current, paymentDue: true }, +now), null);
+  assert.equal(vipReminder({ ...current, currentPeriodEnd: now.toISOString() }, +now), null);
+  const csv = vipHistoryCsv({ ...member.history, events: [{ at: now.toISOString(), kind: '=BAD', diamonds: 500, chips: 25 }] });
+  assert.match(csv, /Paid,20.00/);
+  assert.match(csv, /25,500/);
+  assert.doesNotMatch(csv, /private|BAD|https:/);
 });
