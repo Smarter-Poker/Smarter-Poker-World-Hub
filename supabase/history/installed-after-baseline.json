@@ -2215,6 +2215,12 @@
       "sha256": "57953f9f2c2b6ccd0f27f66f8a387e25f7bbc3637372b9152c9eeb292cad828f",
       "installedVersion": "20261220202552",
       "installedName": "vip_invoice_stipend"
+    },
+    {
+      "path": "supabase/migrations/20261220212100_settle_failed_phone_reward.sql",
+      "sha256": "0ff5b9190936e800ea6b3798c9b70ca871e3cbe205eee83eed217c9e947e6499",
+      "installedVersion": "20261220212206",
+      "installedName": "settle_failed_phone_reward"
     }
   ]
 }
