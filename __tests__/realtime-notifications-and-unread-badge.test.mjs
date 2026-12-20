@@ -110,11 +110,27 @@ test('foreground join sound is scoped to the current account, one tab and one cu
         document: { visibilityState: 'visible' }, location: { pathname: '/hub/notifications' },
         navigator: { locks: { request: (_, fn) => lock = lock.then(fn) } },
         localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
-        Audio: class { play() { cues.push(true); } },
+        Audio: class { constructor(url) { this.url = url; } play() { cues.push(this.url); } },
     };
     const play = (r, t = now) => playJoinSound(r, () => 'a', browser, t);
     await Promise.all([play(row), play(row), play({ ...row, id: 'two' })]);
     assert.equal(cues.length, 1);
+    // A successful GET and a play() call both passed with a header-only file.
+    // Verify the exact deployed path selected by the playback code.
+    const wave = readFileSync(join(ROOT, 'public', cues[0]));
+    assert.ok(wave.length > 44, 'join cue must contain audio samples');
+    assert.equal(wave.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(wave.toString('ascii', 8, 16), 'WAVEfmt ');
+    assert.equal(wave.readUInt16LE(20), 1, 'linear PCM');
+    assert.equal(wave.readUInt16LE(22), 1, 'mono');
+    assert.equal(wave.readUInt16LE(34), 16);
+    assert.equal(wave.toString('ascii', 36, 40), 'data');
+    assert.equal(wave.readUInt32LE(40), wave.length - 44);
+    const duration = (wave.length - 44) / (2 * wave.readUInt32LE(24));
+    assert.ok(duration >= 0.1 && duration <= 0.6, 'brief audible cue');
+    let power = 0;
+    for (let i = 44; i < wave.length; i += 2) power += (wave.readInt16LE(i) / 32768) ** 2;
+    assert.ok(Math.sqrt(power * 2 / (wave.length - 44)) > 0.015, 'cue cannot be silent');
     assert.equal(await play(row, now + 5000), false);
     assert.equal(await play({ ...row, id: 'two' }, now + 5000), false);
     assert.equal(await play({ ...row, id: 'three' }, now + 5000), true);

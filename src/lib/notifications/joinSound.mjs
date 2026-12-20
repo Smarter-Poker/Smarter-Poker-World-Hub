@@ -20,7 +20,7 @@ export async function playJoinSound(row, currentUser, browser = window, now = Da
         recent.push({ id: row.id, at: now });
         store.setItem(key, JSON.stringify({ last: quiet ? record.last : now, recent: recent.slice(-128) }));
         if (quiet) return false;
-        const audio = new browser.Audio('/audio/chip-stack.mp3');
+        const audio = new browser.Audio('/audio/club-join.wav');
         audio.volume = 0.35;
         await audio.play();
         return true;
