@@ -172,6 +172,7 @@ test('each confirmed club admission has one receipt per recipient across callbac
         assert.equal(await value('SELECT user_id FROM notifications WHERE actor_id=$1',[namedLikeQA]),host);
         assert.equal((await health()).admissions,before.admissions+1);
         const welcome=migration('20261220224201_club_join_welcome');
+        await q(migration('20261220224200_club_join_welcome_ledger'));
         await q(welcome);
         assert.equal(await value('SELECT count(*)::int FROM club_join_deliveries WHERE welcome_sent_at IS NOT NULL'),1);
         const context = async (operator,notice) => (await q('SELECT * FROM club_join_card_context($1,ARRAY[$2::uuid])',[operator,notice])).rows[0];

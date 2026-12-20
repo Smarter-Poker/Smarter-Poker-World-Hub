@@ -16,7 +16,6 @@ BEGIN
   END IF;
 END $pre$;
 
-ALTER TABLE public.club_join_deliveries ADD COLUMN welcome_sent_at timestamptz;
 -- Only committed Messenger requests can certify an earlier welcome. If two
 -- operators already welcomed someone, keep the earliest successful receipt.
 WITH previous AS (
@@ -29,9 +28,6 @@ WITH previous AS (
 )
 UPDATE public.club_join_deliveries d SET welcome_sent_at=p.created_at FROM previous p
 WHERE d.notification_id=p.notification_id;
-CREATE UNIQUE INDEX club_join_one_welcome ON public.club_join_deliveries(club_id,member_user_id,admission_id)
-  WHERE welcome_sent_at IS NOT NULL;
-
 -- The caller supplies only notification IDs from the viewer's feed. Resolve
 -- player and club from the private receipt, never from editable display data.
 -- Do not expose login timestamps, user metadata, or another club's activity.
