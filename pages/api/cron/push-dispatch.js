@@ -155,6 +155,7 @@ const EVENT_TTL_SECONDS = {
 };
 
 function resolveEventTtlSeconds(row) {
+    if (row?.confirmedJoin) return Math.floor((row.joinDeadline - Date.now()) / 1000);
     if (row?.homeDeadline) return Math.floor((row.homeDeadline - Date.now()) / 1000);
     if (!row || typeof row.event !== 'string') return undefined;
     if (
@@ -802,8 +803,7 @@ async function processClaimedRows(supabase, claimedRows, {
             // three minutes; without this the push service holds it for a day
             // and delivers it to a phone that reconnects long after the seat
             // was given away.
-            const ttl = row.confirmedJoin
-                ? Math.floor((row.joinDeadline - Date.now()) / 1000) : resolveEventTtlSeconds(row);
+            const ttl = resolveEventTtlSeconds(row);
             if (row.confirmedJoin && ttl < 1) {
                 const { error } = await supabase.from('push_outbox').update({
                     status: 'skipped', failure_reason: 'join_expired',

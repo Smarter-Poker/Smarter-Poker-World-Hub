@@ -126,7 +126,7 @@ async function dispatch({ count = 1, channels = {}, mute = false, fail = false, 
         routeOperationalPushRows: async () => ({ remaining: rows, routed: 0, pending: 0 }),
         isAccountingPush: () => false, isTournamentReminder: () => false, mayDeliverNotification: () => true,
         SUBSCRIPTION_COLUMNS: 'id', isReceiptEvent: () => false, withDeviceReceipt: p => p,
-        notePushAccepted: async () => false, sendPush: async (_, p) => { sent.push(p); return { ok: true }; },
+        notePushAccepted: async () => false, sendPush: async (_, p, options) => { sent.push({ ...p, ttl: options?.ttl }); return { ok: true }; },
     }, fast ? 'dispatchClaimedJoins' : 'handler');
     const res = response();
     if (fast) res.body = await route(db, rows);
@@ -167,6 +167,10 @@ test('fast and scheduled sends enforce membership, cross-device reads, quiet fav
             assert.equal(result.sent.length, 0, JSON.stringify(options));
             assert.equal(result.rows[0].status, 'skipped');
         }
+        const delayed = await dispatch({ fast, age: 180000 });
+        assert.equal(delayed.sent.length,1);
+        assert.ok(delayed.sent[0].ttl > 0 && delayed.sent[0].ttl <= 120);
+        assert.equal(delayed.sent[0].data.expiresAt, Date.parse(delayed.rows[0].created_at) + 300000);
         const unknown = await dispatch({ fast, access: null });
         assert.equal(unknown.rows[0].status,'pending');
         assert.equal(unknown.sent.length,0);
