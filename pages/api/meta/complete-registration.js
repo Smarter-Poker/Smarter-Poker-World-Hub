@@ -150,6 +150,16 @@ export default async function handler(req, res) {
           deviceId: attrRow?.device_id || '',
           phoneVerified: profRow?.phone_verified === true,
         });
+        try {
+          const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+          await seedKingsClubAdOffer(supabase, {
+            userId: caller.userId,
+            inviteCode,
+            utmCampaign: attr?.utmCampaign || null,
+            utmContent: attr?.utmContent || null,
+            email: caller.email || '',
+          });
+        } catch { /* non-blocking ad offer seed */ }
         if (!resolvedClubId || String(resolvedClubId) === KINGS_CLUB_UUID) {
           try {
             const kcClaim = await claimMetaConversionReceipt(supabase, {

@@ -28,6 +28,9 @@ import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmai
 import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { normalizeKingsClubAdOffer } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
+import { attemptKingsClubAdOfferAutoPayout } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import { notify } from '../../../src/lib/notify.js';
 
 const ALLOWED_ACTIONS = new Set([
     'mark_issued',
@@ -37,6 +40,7 @@ const ALLOWED_ACTIONS = new Set([
     'batch_send_reminder',
     'reconcile_queue',
     'generate_prefill_link',
+    'approve_and_payout',
 ]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -274,15 +278,21 @@ async function handler(req, res) {
             const lastName = typeof body.lastName === 'string' ? body.lastName.trim().slice(0, 64) : '';
             const email = typeof body.email === 'string' ? body.email.trim().slice(0, 120) : '';
             const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
-            const token = sealPrefillToken({ firstName, lastName, email, phone });
+            const offerType = normalizeKingsClubAdOffer(body.offerType || body.offer);
+            const token = sealPrefillToken({ firstName, lastName, email, phone, offer: offerType || undefined });
             if (!token) {
-                return res.status(400).json({ error: 'Enter At Least A First Name, Email, Or Phone Number.' });
+                return res.status(400).json({ error: 'Enter At Least A First Name, Email, Phone Number, Or Offer.' });
             }
-            const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}`;
+            const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`;
+            const offerText = offerType === 'chips25'
+                ? 'verify your phone & email and your 25 free Bankroll Builder chips drop right in automatically!'
+                : offerType === 'ticket35'
+                    ? 'verify your phone & email and your 35 free tournament ticket (valid 30 days) drops right in automatically!'
+                    : 'send me your poker username once you finish and I will drop your tournament ticket right in!';
             const smsText = firstName
-                ? `Hey ${firstName}, here is your personal Kings Club link with your info already filled in so it takes 15 seconds: ${url} - send me your poker username once you finish and I will drop your tournament ticket right in!`
-                : `Here is your personal Kings Club link with your info ready so it takes 15 seconds: ${url} - send me your poker username once you finish and I will drop your tournament ticket right in!`;
-            return res.status(200).json({ ok: true, inviteCode, url, smsText });
+                ? `Hey ${firstName}, here is your personal Kings Club link with your info already filled in so it takes 15 seconds: ${url} - ${offerText}`
+                : `Here is your personal Kings Club link with your info ready so it takes 15 seconds: ${url} - ${offerText}`;
+            return res.status(200).json({ ok: true, inviteCode, offerType: offerType || null, url, smsText });
         }
 
         if (!UUID_RE.test(id)) {
@@ -302,6 +312,32 @@ async function handler(req, res) {
         }
 
         const nowIso = new Date().toISOString();
+
+        if (action === 'approve_and_payout') {
+            const requestedOffer = normalizeKingsClubAdOffer(body.offerType || row.offer_type);
+            if (!requestedOffer) {
+                return res.status(400).json({ error: 'Select Either 25 Free Chips (chips25) Or 35 Free Ticket (ticket35) To Auto-Pay.' });
+            }
+            const payoutRes = await attemptKingsClubAdOfferAutoPayout(adm, {
+                userId: row.user_id,
+                explicitOffer: requestedOffer,
+                adminOverride: true,
+                notifyOwner: (args) => notify(adm, { ...args, type: 'club_invite_joined', withPush: false }),
+            });
+            if (!payoutRes?.success) {
+                return res.status(422).json({
+                    ok: false,
+                    error: `Auto-Payout Not Released (${payoutRes?.status || 'refused'}${payoutRes?.reason ? `: ${payoutRes.reason}` : ''}). Both Verified Phone, Verified Email, And Active Kings Club Membership Are Required.`,
+                    payout: payoutRes,
+                });
+            }
+            const { data: refreshed } = await adm
+                .from('club_invite_ticket_queue')
+                .select('*')
+                .eq('id', id)
+                .maybeSingle();
+            return res.status(200).json({ ok: true, row: refreshed || row, payout: payoutRes });
+        }
 
         if (action === 'mark_issued' || action === 'mark_duplicate' || action === 'mark_declined') {
             const nextStatus =

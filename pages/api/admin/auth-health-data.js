@@ -266,7 +266,7 @@ async function handler(req, res) {
                 safePromise(adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20), { data: [] }),
                 safePromise(adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50), { data: [] }),
                 safeOffersQuery(),
-                safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
+                safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
                 safeFunnelQuery(),
                 realActivityPromise,
                 safeOperatorAuditQuery(),

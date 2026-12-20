@@ -19,6 +19,7 @@
  * silent-failure mode that bricked it from 2026-04-24 to 2026-05-03.
  */
 import * as signupAlias from '../src/lib/signupAlias.mjs';
+import * as kingsClubAdOffers from '../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -276,6 +277,7 @@ test('the verification screen passes the fresh six digits to Auth and renders re
             if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
             if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
             if (name.endsWith('/signupAlias.mjs')) return signupAlias;
+            if (name.endsWith('/kingsClubAdOffers.mjs')) return kingsClubAdOffers;
             if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext, suggestSignupAlias: () => '' };
             if (name.endsWith('/passwordStrength')) return passwordStrength;
             if (name.endsWith('/clubInvite')) return { resolveSignupClubPath: async () => invitedClub };
@@ -386,6 +388,7 @@ test('signup shows existing-account recovery for both Auth response shapes, keep
                 if (name.endsWith('/redeemGrowthOffers.mjs')) return { redeemGrowthOffers: async () => ({}) };
                 if (name.endsWith('/RedditWelcomeBanner') || name.endsWith('/ArenaInviteBanner')) return { default: () => null };
                 if (name.endsWith('/signupAlias.mjs')) return signupAlias;
+                if (name.endsWith('/kingsClubAdOffers.mjs')) return kingsClubAdOffers;
                 if (name.endsWith('/signupExperience.mjs')) return { isEmailVerificationCode, defaultSignupNext: signupNext, suggestSignupAlias };
                 if (name.endsWith('/signupProfileDetails.mjs')) return signupProfile;
                 if (name.endsWith('/clubInvite')) return { authSwitchHref, readPendingInvite: () => null, safeClubArenaPath: () => null };

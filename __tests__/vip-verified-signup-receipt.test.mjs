@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { vipSignupReceipt, paidVipIntro } from '../src/lib/store/vipSignupReceipt.mjs';
 import { hasUsedIntroCard, vipAcquisitionMetadata } from '../src/lib/store/vipCheckoutPreflight.mjs';
 import { normalizeVerifiedCheckoutStatus } from '../src/lib/store/verifiedCheckoutUrl.mjs';
@@ -41,6 +42,13 @@ test('receipt binds a paid USD signup to one owner, charge period and both exact
     assert.equal(normalize({ ...full, ...patch }), null);
   for (const patch of [{ amountTotal: 2000 }, { type: 'diamonds' }, { accountId: 'other' }, { status: 'refunded' }])
     assert.equal(normalize(full, patch), null);
+});
+
+test('a signed balance after prior reversals does not invalidate a delivered VIP signup', () => {
+  assert.equal(normalize(project(), { walletBalance: -25 })?.walletBalance, -25);
+  assert.equal(normalize(project(), { walletBalance: -2147483649 }), null);
+  assert.equal(normalize(project(), { walletBalance: -1.5 }), null);
+  assert.equal(normalize(undefined, { walletBalance: -25 }), null);
 });
 
 test('existing VIP, unrelated receipts and reversals never imply full payment fulfillment', () => {
@@ -210,4 +218,55 @@ test('provider preflight refuses drift, missing renewals, mixed environments and
   list.data = [endpoint];
   list.has_more = true;
   assert.equal((await verifyVipBilling(env,stripe)).ready,false);
+});
+
+test('a superseded return stays retired and dismissal stops outstanding receipt work', async () => {
+  const store = readFileSync('pages/hub/diamond-store.js', 'utf8');
+  const start = store.indexOf('useEffect(() => {', store.indexOf('A Stripe return URL'));
+  const end = store.indexOf('  }, [', start);
+  assert.ok(start > 0 && end > start);
+  const requests = [];
+  const states = [];
+  let finish;
+  const scope = {
+    AbortController, stopVerification: { current: null }, recoverVipRef: { current: null },
+    useEffect: run => run(), router: { isReady: true, query: { success: 'true', session_id: sessionId } },
+    returnSession: sessionId, lookupOwnsReturn: true, recoveredVipId: null,
+    STRIPE_CHECKOUT_SESSION_ID_RE: /^cs_live_/, CHECKOUT_STATUS_RETRY_DELAYS: [0], CHECKOUT_STATUS_REQUEST_TIMEOUT_MS: 50,
+    vipProduct: null, activeTab: 'vip', TAB_ROUTES: { vip: '/hub/vip-membership' },
+    window: { history: { replaceState() {} } }, getAccessToken: () => 'fixture',
+    getAuthUser: () => ({ id: accountId }), user: { id: accountId },
+    setCheckoutReturn: state => states.push(state), captureStoreEvent() {},
+    boundedCommerceFetch: (url, opts) => {
+      requests.push({ url, ...opts });
+      return new Promise(resolve => { finish = resolve; });
+    },
+  };
+  const run = () => vm.runInNewContext(store.slice(start,end) + '})',scope);
+  run();
+  assert.equal(requests.length,0, 'loading the latest receipt must not recheck the old URL');
+  scope.recoveredVipId = 'cs_live_NewReceipt';
+  const cleanup = run();
+  assert.equal(requests.length,1);
+  assert.match(requests[0].url,/cs_live_NewReceipt$/);
+  assert.equal(requests[0].method,'GET');
+  assert.match(store,/onDismiss=\{\(\) => \{\s+stopVerification\.current\?\.\(\)/);
+  scope.stopVerification.current();
+  assert.equal(requests[0].signal.aborted,true);
+  finish({ ok:false, json: async () => ({ error:'Late response' }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(states.map(state => state.status),['verifying']);
+  cleanup();
+  assert.equal(scope.stopVerification.current,null);
+});
+
+test('a bounded pending check gives a support path and alternate checkout routes preserve consent', () => {
+  const store = readFileSync('pages/hub/diamond-store.js','utf8');
+  const panel = readFileSync('src/components/diamond-store/CheckoutStatusPanel.jsx','utf8');
+  const upsell = readFileSync('src/components/memory-games/PreflopVipUpsell.jsx','utf8');
+  assert.match(store,/const needsHelp = receipt.vipSignup\?\.action === 'verify' &&\s+attempt === CHECKOUT_STATUS_RETRY_DELAYS.length - 1/);
+  assert.match(panel,/state.needsHelp \? vipHelp.support/);
+  assert.match(panel,/refundReason === 'overlap'/);
+  assert.match(upsell,/'VIP_INTRO_CHANGE_PAYMENT'[\s\S]{1,260}router.push\('\/hub\/vip-membership'\)/);
+  assert.doesNotMatch(upsell,/X-VIP-Change-Card/);
 });

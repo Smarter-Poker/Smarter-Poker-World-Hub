@@ -20,6 +20,13 @@ try:
  r=call([pg/'initdb','-D',cluster/'data','-U','postgres','--auth-local=trust','--auth-host=trust','--no-locale','--encoding=UTF8']);assert r.returncode==0,r.stderr
  with (cluster/'data/postgresql.conf').open('a') as f:f.write(f"\nlisten_addresses='127.0.0.1'\nunix_socket_directories=''\nport={port}\nshared_buffers='16MB'\n")
  r=call([pg/'pg_ctl','-D',cluster/'data','-l',cluster/'server.log','-w','start']);assert r.returncode==0,r.stderr+(cluster/'server.log').read_text()
+ # Qualify the measurement contract with legacy and current receipt shapes.
+ fixture=(root/'scripts/ci/fixtures/arena-measurement.sql').read_text()
+ clicks=next((root/'supabase/migrations').glob('*_arena_onboarding_clicks.sql')).read_text()
+ report=next((root/'supabase/migrations').glob('*_arena_onboarding_metrics.sql')).read_text()
+ ok("CREATE DATABASE arena_measurement;")
+ ok("\\connect arena_measurement\n"+fixture.replace('-- METRICS MIGRATION',clicks+report))
+ ok("DROP DATABASE arena_measurement; DROP ROLE anon,authenticated,service_role;")
  ok((root/'scripts/ci/fixtures/club-messenger-welcome.sql').read_text())
  migration=(root/'supabase/migrations/20261016033645_club_messenger_welcome_and_verified_relationships.sql').read_text()
  ok(migration)
@@ -52,6 +59,18 @@ try:
  refused(login,'dependencies changed')
  refused('SET ROLE authenticated; SELECT fn_messenger_dispatch_scheduled(1);','permission denied')
  ok((fixtures/'arena-login-messages.sql').read_text())
+ ok((fixtures/'arena-onboarding-setup.sql').read_text())
+ for name in ('arena_onboarding_queue','my_arena_rewards','arena_onboarding_messages'):
+  onboarding=next((root/'supabase/migrations').glob('*_'+name+'.sql')).read_text()
+  ok(onboarding)
+ refused(onboarding,'dependencies changed')
+ refused('SET ROLE authenticated; SELECT * FROM public.arena_onboarding_deliveries;','permission denied')
+ refused('SET ROLE authenticated; SELECT fn_prepare_phone_diamond_receipt(gen_random_uuid());','permission denied')
+ refused('SET ROLE anon; SELECT fn_my_arena_rewards();','permission denied')
+ ok((fixtures/'arena-onboarding-cases.sql').read_text())
+ # Verify the real OTP handler that starts a phone receipt as well as the SQL consumer.
+ r=call(['node','--experimental-vm-modules','--test',root/'__tests__/second-factor-phone-change-needs-the-current-factor.test.mjs'])
+ assert r.returncode==0,r.stdout+r.stderr
  # Leave a real service transaction open while a second worker claims rows.
  actor=ok("SELECT gen_random_uuid()")
  ok(f"""INSERT INTO profiles(id,username) VALUES('{actor}','Concurrent');

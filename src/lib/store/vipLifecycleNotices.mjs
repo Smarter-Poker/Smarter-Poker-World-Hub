@@ -21,7 +21,7 @@
  * settles the membership.
  */
 import { createHash } from 'node:crypto';
-import { isSettledVipAward } from './vipPromoAwards.mjs';
+import { isSettledVipAward, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
 export const VIP_NOTICE_TYPES = Object.freeze({
@@ -319,11 +319,15 @@ export function buildVipPaymentFailedNotice({ subscription, invoice, status } = 
     if (!subscriptionId
         || !invoiceId
         || !['past_due', 'unpaid'].includes(status)
-        || (subscription.customer && objectId(invoice?.customer) !== objectId(subscription.customer))
-        || (invoice?.currency && invoice.currency !== 'usd')
+        // Failed attempts can arrive after a later invoice is past due.
+        // The member can act only on the current, still-open invoice.
+        || objectId(subscription.latest_invoice) !== invoiceId
+        || !vipPaymentModeMatches(subscription, invoice)
+        || !objectId(subscription.customer) || objectId(invoice?.customer) !== objectId(subscription.customer)
+        || invoice?.currency !== 'usd' || invoice.status !== 'open'
         || objectId(invoice?.subscription) !== subscriptionId
         || invoice?.billing_reason !== 'subscription_cycle'
-        || invoice?.paid === true
+        || invoice?.paid !== false
         || !amount) {
         return null;
     }

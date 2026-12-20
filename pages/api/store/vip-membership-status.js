@@ -99,7 +99,7 @@ export default async function handler(req, res) {
          its card instead of to a checkout that refuses it (2026-12-17). */
       getSupabase()
         .from('vip_subscriptions')
-        .select('status, stripe_subscription_id, stripe_customer_id, created_at')
+        .select('status, stripe_subscription_id, stripe_customer_id, current_period_end, cancel_at_period_end, created_at')
         .eq('user_id', user.id)
         .in('status', ['past_due', 'unpaid', 'incomplete', 'paused'])
         .order('created_at', { ascending: false })
@@ -148,7 +148,6 @@ export default async function handler(req, res) {
       entitlementIsActive(profile) && !isCardSubscription && !isLifetime
     ));
     const tier = isLifetime ? 'lifetime' : subscription?.tier || profile?.vip_tier || null;
-    const cancelAtPeriodEnd = Boolean(subscription?.cancel_at_period_end);
 
     /* The $1 first month, for THIS account, from the same decision Checkout
        charges from (resolveVipIntroOffer: off switch, first Card subscription,
@@ -197,6 +196,10 @@ export default async function handler(req, res) {
     const settlingCardStatus = String(settlingRow?.stripe_subscription_id || '').startsWith('sub_')
       ? settlingRow.status
       : null;
+    // Failed and paused Card terms still block checkout and can be canceled.
+    // Their billing deadline is distinct from any remaining profile access.
+    const settlingCard = !isCardSubscription && settlingCardStatus ? settlingRow : null;
+    const cancelAtPeriodEnd = Boolean((settlingCard || subscription)?.cancel_at_period_end);
     const menuOffer = resolveVipMenuOffer({
           isLifetime,
           activeCardStatus: isCardSubscription ? subscription?.status || null : null,
@@ -242,11 +245,13 @@ export default async function handler(req, res) {
                 ? 'diamonds'
                 : 'none',
         subscriptionStatus: subscription?.status || null,
-        currentPeriodEnd: subscription?.current_period_end || profile?.vip_expires_at || null,
+        currentPeriodEnd: settlingCard
+          ? settlingCard.current_period_end || null
+          : subscription?.current_period_end || profile?.vip_expires_at || null,
         cancelAtPeriodEnd,
         recurring: !isLifetime && isCardSubscription,
         canSwitch: !isLifetime && isCardSubscription && !cancelAtPeriodEnd && ['monthly', 'yearly'].includes(tier),
-        canCancel: !isLifetime && isCardSubscription && !cancelAtPeriodEnd,
+        canCancel: !isLifetime && (isCardSubscription || Boolean(settlingCard)) && !cancelAtPeriodEnd,
         partial: Boolean(subscriptionResult.error || settlingResult.error),
         ...(history ? { history } : {}),
         billingPending: ['incomplete', 'paused'].includes(settlingCardStatus),

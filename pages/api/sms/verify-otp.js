@@ -483,6 +483,7 @@ export default async function handler(req, res) {
           let promoChipsGranted = 0;
           let promoChipsStatus  = null;
           let emailVerificationSent = false;
+          let adOffer = null;
           // What the verification did, for an honest success screen:
           //   'granted'             the 500 Diamonds were minted now
           //   'already_claimed'     this account was paid before (replayed)
@@ -511,6 +512,7 @@ export default async function handler(req, res) {
                   });
               }
 
+              const firstVerification = profile.phone_verified !== true;
               // Always update phone + phone_verified
               const updateFields = {
                   phone: cleanPhone,
@@ -572,7 +574,6 @@ export default async function handler(req, res) {
                   // src/lib/welcomePackage.js answers "already paid" for the
                   // older paths fn_ca_mint's replay check cannot see. Fail
                   // closed: a read error pays nothing.
-                  const firstVerification = profile.phone_verified !== true;
                   if (!isDisposable && firstVerification) {
                       let alreadyPaid = { paid: false };
                       try {
@@ -586,26 +587,39 @@ export default async function handler(req, res) {
                           packageStatus = 'mint_refused';
                           console.warn('[verify-otp] phone-diamonds paid check failed; not minting:', alreadyPaid.error);
                       } else try {
-                          const { data: minted, error: mintErr } = await supabase.rpc('fn_ca_mint', {
-                              p_asset: 'diamonds',
-                              p_destination: 'player',
-                              p_target_id: authedUserId,
-                              p_amount: PHONE_VERIFY_DIAMONDS,
-                              p_reason: 'Phone verification: 500 Diamonds',
-                              p_op_id: `signup:${authedUserId}`,
-                              p_class: 'promotional',
-                          });
-                          if (mintErr) {
+                          // Keep the active-number check above for MFA and number changes.
+                          // Only a first grant needs the permanent verified-number check.
+                          // The worker reads the paired ledger entry before confirming a credit.
+                          const { data: eligible, error: bindingError } = await supabase.rpc(
+                              'fn_prepare_phone_diamond_receipt', { p_user_id: authedUserId }
+                          );
+                          if (bindingError || typeof eligible !== 'boolean') {
                               packageStatus = 'mint_refused';
-                              console.warn('[verify-otp] phone-diamonds mint failed:', mintErr.message);
-                          } else if (minted?.ok && !minted?.replayed) {
-                              welcomeDiamonds = PHONE_VERIFY_DIAMONDS;
-                              packageStatus = 'granted';
-                          } else if (minted?.replayed) {
+                              console.warn('[verify-otp] Unable to confirm reward eligibility', bindingError?.code);
+                          } else if (!eligible) {
                               packageStatus = 'already_claimed';
                           } else {
-                              packageStatus = 'mint_refused';
-                              console.warn('[verify-otp] The Mint did not issue the phone Diamonds:', minted?.reason);
+                              const { data: minted, error: mintErr } = await supabase.rpc('fn_ca_mint', {
+                                  p_asset: 'diamonds',
+                                  p_destination: 'player',
+                                  p_target_id: authedUserId,
+                                  p_amount: PHONE_VERIFY_DIAMONDS,
+                                  p_reason: 'Phone verification: 500 Diamonds',
+                                  p_op_id: `signup:${authedUserId}`,
+                                  p_class: 'promotional',
+                              });
+                              if (mintErr) {
+                                  packageStatus = 'mint_refused';
+                                  console.warn('[verify-otp] phone-diamonds mint failed:', mintErr.message);
+                              } else if (minted?.ok && !minted?.replayed) {
+                                  welcomeDiamonds = PHONE_VERIFY_DIAMONDS;
+                                  packageStatus = 'granted';
+                              } else if (minted?.replayed) {
+                                  packageStatus = 'already_claimed';
+                              } else {
+                                  packageStatus = 'mint_refused';
+                                  console.warn('[verify-otp] The Mint did not issue the phone Diamonds:', minted?.reason);
+                              }
                           }
                       } catch (mintThrow) {
                           packageStatus = 'mint_refused';
@@ -613,26 +627,10 @@ export default async function handler(req, res) {
                       }
                   }
 
-                  // ── Email verification link (Dan 2026-12-02) ──
-                  // "they have to verify there phone number and email to
-                  // qualify." A verified phone is half of it; the signed link
-                  // sent here is the other half. /api/email/verify stamps
-                  // profiles.email_verified and asks the KingFish signup bonus
-                  // door. Never blocks the phone verification.
-                  if (!isDisposable && authedEmail && profile.email_verified !== true) {
-                      try {
-                          const sentEmail = await sendEmailVerification({ userId: authedUserId, email: authedEmail });
-                          emailVerificationSent = sentEmail.ok === true;
-                          if (!sentEmail.ok) console.warn('[verify-otp] email verification not sent:', sentEmail.error);
-                      } catch (emailThrow) {
-                          console.warn('[verify-otp] email verification threw (non-blocking):', emailThrow?.message || emailThrow);
-                      }
-                  }
-
-                  // ── Sync Kings Club invite ticket queue + Route B phone lead match ──
-                  // Non-blocking: flips club_invite_ticket_queue.phone_verified = true
-                  // and matches meta_lead_ads_intake by phone_sha256 so unconverted
-                  // follow-up emails cancel even when the player used a different email.
+                  // ── Resolve any bound Kings Club ad offer (25 Chips / 35 Ticket) ──
+                  // Sync lead intake first so Route B / Instant Form leads who landed
+                  // via Meta's stripped Thank You button still bind to their exact ad offer.
+                  let resolvedAdOfferType = null;
                   try {
                       await supabase
                           .from('club_invite_ticket_queue')
@@ -647,6 +645,60 @@ export default async function handler(req, res) {
                           userId: authedUserId,
                       });
                   } catch { /* non-blocking lead phone match */ }
+                  if (!isDisposable) {
+                      try {
+                          const {
+                              resolveUserKingsClubAdOffer,
+                              seedKingsClubAdOffer,
+                              attemptKingsClubAdOfferAutoPayout,
+                          } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                          const resolvedOffer = await resolveUserKingsClubAdOffer(supabase, {
+                              userId: authedUserId,
+                              email: authedEmail || '',
+                              phone: cleanPhone || '',
+                          });
+                          resolvedAdOfferType = resolvedOffer?.offerType || null;
+                          if (resolvedAdOfferType) {
+                              await seedKingsClubAdOffer(supabase, {
+                                  userId: authedUserId,
+                                  offerType: resolvedAdOfferType,
+                                  inviteCode: resolvedOffer?.inviteCode || 'ZG9YGMZ',
+                                  adId: resolvedOffer?.adId || null,
+                                  formId: resolvedOffer?.formId || null,
+                                  utmCampaign: resolvedOffer?.utmCampaign || null,
+                                  offerSource: resolvedOffer?.offerSource || null,
+                                  email: authedEmail || '',
+                                  phone: cleanPhone || '',
+                              });
+                              const { notify } = await import('../../../src/lib/notify.js');
+                              adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
+                                  userId: authedUserId,
+                                  explicitOffer: resolvedAdOfferType,
+                                  email: authedEmail || '',
+                                  phone: cleanPhone || '',
+                                  notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
+                              });
+                          }
+                      } catch (adOfferThrow) {
+                          console.warn('[verify-otp] Kings Club ad offer auto-payout threw (non-blocking):', adOfferThrow?.message || adOfferThrow);
+                      }
+                  }
+
+                  // ── Email verification link (Dan 2026-12-02 & 2026-12-20) ──
+                  // Both verified phone AND verified email are required before a
+                  // Kings Club ad offer auto-pays. Tailors the 1-click email copy
+                  // when an ad offer (`chips25` | `ticket35`) is waiting on email.
+                  if (!isDisposable && authedEmail && profile.email_verified !== true) {
+                      try {
+                          const sentEmail = resolvedAdOfferType
+                              ? await sendEmailVerification({ userId: authedUserId, email: authedEmail, adOffer: resolvedAdOfferType })
+                              : await sendEmailVerification({ userId: authedUserId, email: authedEmail });
+                          emailVerificationSent = sentEmail.ok === true;
+                          if (!sentEmail.ok) console.warn('[verify-otp] email verification not sent:', sentEmail.error);
+                      } catch (emailThrow) {
+                          console.warn('[verify-otp] email verification threw (non-blocking):', emailThrow?.message || emailThrow);
+                      }
+                  }
 
                   // ── The 25 signup chips of a paid $1 VIP signup ──────────────
                   // Only for a player whose $1 first month is already paid and
@@ -678,6 +730,7 @@ export default async function handler(req, res) {
               promoChipsGranted,
               promoChipsStatus,
               emailVerificationSent,
+              ...(adOffer ? { adOffer } : {}),
               vipDays: 0,
               packageStatus,
           });

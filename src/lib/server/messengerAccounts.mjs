@@ -1,5 +1,8 @@
 import { selectInBatches } from '../inBatches.mjs';
 
+// Same identity as the Arena router's kings-club slug.
+const KINGS_CLUB_ID = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+
 const clean = value => typeof value === 'string' ? value.trim() : '';
 
 // Only project peers from the authorized workspace. Never put private names
@@ -17,6 +20,9 @@ export async function messengerAccounts(db, caller, viewerId, workspace) {
     const { data, error } = await selectInBatches(direct.map(row => row.otherUser.id),
         ids => db.from('profiles').select(columns).in('id', ids));
     if (error) throw new Error('Messenger Profile Lookup Unavailable');
+    // This is the authenticated viewer's active membership list from
+    // getMessengerClubs. Platform name visibility does not grant club access.
+    const managesKings = workspace.clubs?.some(club => club.id === KINGS_CLUB_ID && club.canManage === true);
     const profiles = new Map(data.map(p => [p.id, p]));
     for (const row of direct) {
         const profile = profiles.get(row.otherUser.id);
@@ -24,6 +30,7 @@ export async function messengerAccounts(db, caller, viewerId, workspace) {
         const username = clean(profile.username);
         row.otherUser = { ...row.otherUser, username: username || null };
         row.pokerAlias = username || clean(profile.alias) || null;
+        if (managesKings && row.pokerAlias) row.kingsManager = { viewerId, playerId: profile.id };
         if (staff) {
             const realName = clean(profile.full_name) ||
                 [clean(profile.first_name), clean(profile.last_name)].filter(Boolean).join(' ');

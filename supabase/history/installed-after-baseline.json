@@ -2121,6 +2121,24 @@
       "installedName": "arena_login_messages"
     },
     {
+      "path": "supabase/migrations/20261220180000_arena_onboarding_queue.sql",
+      "sha256": "9e6e76e6c086234f4e7c9c0ff70db2bd2a12d9db8dc1a5f91523311abb2a8082",
+      "installedVersion": "20261220180855",
+      "installedName": "arena_onboarding_queue"
+    },
+    {
+      "path": "supabase/migrations/20261220180001_my_arena_rewards.sql",
+      "sha256": "949b9949439d8a598827652a29699bddfe22e17a7086f15e438ae178f8ed590b",
+      "installedVersion": "20261220180904",
+      "installedName": "my_arena_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261220180002_arena_onboarding_messages.sql",
+      "sha256": "76c08bed17faa0957a0839151fa1e261dcbc89b7c6db7dc9f46e9c44bc8e9f41",
+      "installedVersion": "20261220180912",
+      "installedName": "arena_onboarding_messages"
+    },
+    {
       "path": "supabase/migrations/20261220151000_kings_club_route_b_prefill_and_funnel_diagnostics.sql",
       "sha256": "3310f2214653cce1b2da92b9f1bd2d1a657264427f450c8d1ff4426e39551a24",
       "installedVersion": "20261220150419",
@@ -2139,13 +2157,43 @@
       "installedName": "vip_paid_terms_readback"
     },
     {
-      "path": "supabase/migrations/20261220180500_wave4_real_humans_rpc.sql",
+      "path": "supabase/migrations/20261220180119_arena_onboarding_clicks.sql",
+      "sha256": "9ca339e21775f4cfec850f97c391a9333dc2cf09f6ce4614705e49cc210a07a1",
+      "installedVersion": "20261220180541",
+      "installedName": "arena_onboarding_clicks"
+    },
+    {
+      "path": "supabase/migrations/20261220180120_arena_onboarding_metrics.sql",
+      "sha256": "18ba7f2bac04c1e902a8c88a6e2beb6b9b76da93250980853fa8831e53c41b84",
+      "installedVersion": "20261220180548",
+      "installedName": "arena_onboarding_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql",
+      "sha256": "c58d577354d34705ee0332c897425748cfa6da586df0c543f13d97a6702d1679",
+      "installedVersion": "20261220181258",
+      "installedName": "kings_club_ad_offer_autopayout_schema"
+    },
+    {
+      "path": "supabase/migrations/20261220180501_kings_club_ad_offer_autopayout_rpcs.sql",
+      "sha256": "96669236fa1ccf0c263f2cdc403dd955c1e4fefc020939102996e1d88187c097",
+      "installedVersion": "20261220181554",
+      "installedName": "kings_club_ad_offer_autopayout_rpcs"
+    },
+    {
+      "path": "supabase/migrations/20261220180502_kings_club_ad_offer_autopayout_triggers.sql",
+      "sha256": "06469eddce0598343fed7231d2fe09bd616d0ec48025952d67a3c64db1cd7405",
+      "installedVersion": "20261220181607",
+      "installedName": "kings_club_ad_offer_autopayout_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261220180316_wave4_real_humans_rpc.sql",
       "sha256": "cbfcbd156d13984dca67c54da1319a60526263151ed6c9a128e01860512c1119",
       "installedVersion": "20261220180316",
       "installedName": "wave4_real_humans_rpc"
     },
     {
-      "path": "supabase/migrations/20261220180501_wave4_chip_offers_pending_index.sql",
+      "path": "supabase/migrations/20261220180317_wave4_chip_offers_pending_index.sql",
       "sha256": "67954fdbfe11bf05334cf835f9e399aaa21241d1ba6b87f411dba71a152bc08b",
       "installedVersion": "20261220180317",
       "installedName": "wave4_chip_offers_pending_index"

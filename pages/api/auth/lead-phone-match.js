@@ -14,6 +14,7 @@ import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashPhoneForLeadMatch, lookupLeadPrefillByPhone } from '../../../src/lib/meta/leadPhoneMatch.mjs';
 import { writePrefillCookie } from '../../../src/lib/signupPrefill.mjs';
 import { openPrefillToken } from '../../../src/lib/signupPrefillToken.js';
+import { upgradeSignupReferralOffer } from '../../../src/lib/signupReferralBinding';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -63,6 +64,15 @@ export default async function handler(req, res) {
     email: result.email,
     phone: result.phone,
   });
+  if (result.offerType && typeof upgradeSignupReferralOffer === 'function') {
+    try {
+      upgradeSignupReferralOffer(req, res, {
+        adOffer: result.offerType,
+        adId: result.adId || null,
+        formId: result.formId || null,
+      });
+    } catch { /* non-blocking offer binding upgrade */ }
+  }
 
   return res.status(200).json({
     matched: true,
@@ -70,5 +80,6 @@ export default async function handler(req, res) {
     lastName: result.lastName,
     email: result.email,
     phone: result.phone,
+    ...(result.offerType ? { offerType: result.offerType } : {}),
   });
 }

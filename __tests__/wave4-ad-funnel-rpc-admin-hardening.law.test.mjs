@@ -151,14 +151,14 @@ test('Wave 4 Law 1: loadRealHumanSignupActivity uses single-RPC fast path when s
   assert.equal(matrix.email.emailVerified, 0);
   assert.equal(matrix.email.firstHandPlayed, 1);
 
-  const mig = read('supabase/migrations/20261220180500_wave4_real_humans_rpc.sql');
+  const mig = read('supabase/migrations/20261220180316_wave4_real_humans_rpc.sql');
   assert.match(mig, /CREATE OR REPLACE FUNCTION public\.fn_real_human_signup_activity/);
   assert.match(mig, /SECURITY DEFINER/);
   assert.match(mig, /JOIN smarter_private\.sp_real_humans/);
   assert.match(mig, /REVOKE ALL ON FUNCTION public\.fn_real_human_signup_activity/);
   assert.match(mig, /GRANT EXECUTE ON FUNCTION public\.fn_real_human_signup_activity.*TO service_role/);
 
-  const idxMig = read('supabase/migrations/20261220180501_wave4_chip_offers_pending_index.sql');
+  const idxMig = read('supabase/migrations/20261220180317_wave4_chip_offers_pending_index.sql');
   assert.match(idxMig, /idx_club_invite_chip_offers_pending_created/);
 });
 

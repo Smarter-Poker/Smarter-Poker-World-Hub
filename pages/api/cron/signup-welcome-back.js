@@ -46,6 +46,7 @@ import { runAcademyRetentionReminders } from '../../../src/lib/academy/retention
 import { runKingsClubInviteOffers } from '../../../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { runStep2AbandonmentRecovery } from '../../../src/lib/acquisition/step2Recovery.mjs';
 import { runTicketQueueReconcileAndAlerts } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { runKingsClubAdOfferSweep } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
 
 export const config = { maxDuration: 300 };
 
@@ -224,6 +225,22 @@ async function handler(req, res) {
             console.error('[funnel-reconcile]', funnelReconcile.error);
         }
 
+        // Kings Club paid ad offer auto-payout sweep (2026-12-20):
+        //   1. Expires unused 35-chip promo tickets past 30 days (returns 35 chips to Midway Union promo wallet).
+        //   2. Retries pending verified (phone + email) ad offers that waited on club join or freeze.
+        // Rides this existing hourly schedule (zero net-new crons). Isolated try/catch.
+        let kingsClubAdOffers = null;
+        try {
+            kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
+                sendEmail: sendBulkEmail,
+                notifyOwner: (args) => notify(sb, { ...args, type: 'club_invite_joined', withPush: true }),
+                log: (m) => console.log(m),
+            });
+        } catch (e) {
+            kingsClubAdOffers = { error: String(e?.message || e) };
+            console.error('[kings-club-ad-offers]', kingsClubAdOffers.error);
+        }
+
         // A player the promotion could not pay is an incident, not a success:
         // non-200 lets the dispatcher count it and page after three failed
         // hours. It pages for an empty promo wallet (nobody can be paid) and
@@ -232,9 +249,9 @@ async function handler(req, res) {
         // the pager does not become a permanent alarm anyone learns to mute.
         if (summary.wallet_empty || summary.failed_new > 0) {
             const why = summary.wallet_empty ? 'Midway Union promo wallet cannot fund the chips' : `${summary.failed_new} player(s) could not be paid`;
-            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile });
+            return res.status(503).json({ success: false, error: why, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
         }
-        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile });
+        return res.status(200).json({ success: true, ...summary, relaunch, announcements, lifecycle, organicDrip, academyReminders, kingsClubInvites, step2Recovery, funnelReconcile, kingsClubAdOffers });
     } catch (err) {
         reportApiError(err, req);
         console.error('[signup-welcome-back]', err?.message || err);
