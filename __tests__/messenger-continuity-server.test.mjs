@@ -38,7 +38,7 @@ function fixture(options={}){
   }
  });
  const route=moduleAt('pages/api/messenger/continuity.js',{
-  ...helper,createClient:()=>db,getServerUserWithFallback:async()=>({user:options.unauthenticated?null:{id:user}}),applyRateLimit:()=>true,LIMITS:{read:{},write:{}}
+  ...helper,createClient:()=>db,getServerUserWithFallback:async()=>({user:options.unauthenticated?null:{id:user}}),applyRateLimit:()=>true,LIMITS:{read:{},write:{}},CONTINUITY_LIMITS:{read:{},write:{}}
  }).default;
  const history=moduleAt('pages/api/messenger/get-messages.js',{
   ...helper,verifyAccountingMessage,readMessengerMessages(){throw new Error('Navigation must not fall back');},

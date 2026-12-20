@@ -1,6 +1,7 @@
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { CONTINUITY_LIMITS } from '../../../src/lib/messenger/continuityBudget.mjs';
 import { readMessengerContinuity, writeMessengerContinuity } from '../../../src/lib/messengerContinuityServer.mjs';
 
 let client;
@@ -17,7 +18,9 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
     const body = req.body || {};
     if (!['read', 'write'].includes(body.action)) return res.status(400).json({ success: false, error: 'Invalid Messenger Action' });
-    if (!applyRateLimit(req, res, body.action === 'write' ? LIMITS.write : LIMITS.read)) return;
+    // Sized from the composer's own save delays, not the generic write cap:
+    // see src/lib/messenger/continuityBudget.mjs (2026-12-20 root cause).
+    if (!applyRateLimit(req, res, body.action === 'write' ? CONTINUITY_LIMITS.write : CONTINUITY_LIMITS.read)) return;
     if (!req.headers.authorization?.startsWith('Bearer ')) return res.status(401).json({ success: false, error: 'Sign In Required' });
     try {
         const db = getSupabase();
