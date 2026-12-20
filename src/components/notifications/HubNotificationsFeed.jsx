@@ -53,9 +53,10 @@ import { persistNotificationReads, persistMarkAllNotificationsRead } from '../..
 import {
     LONG_PRESS_MS,
     LONG_PRESS_MOVE_PX,
-    listMutedNotificationTargets,
+    listTurnedOffNotificationTargets,
     resolveNotificationMuteTarget,
-    fetchMutedNotificationTypes,
+    isNotificationTypeTurnedOff,
+    fetchTurnedOffNotificationTypes,
     setNotificationTypeEnabled,
 } from '../../lib/notificationTypeMute.mjs';
 import SEOHead from '../../components/seo/SEOHead';
@@ -206,7 +207,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             try {
                 const token = await getAccessToken();
                 if (!token || cancelled) return;
-                const muted = await fetchMutedNotificationTypes(token);
+                const muted = await fetchTurnedOffNotificationTypes(token);
                 if (!cancelled) setMutedTypeKeys(muted);
             } catch (_) {
                 /* default-on fallback; explicit toggle still persists authoritatively */
@@ -950,11 +951,16 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         }
     };
 
-    const unreadCount = notifications.filter(n => !n.read).length;
+    // A type the player turned off is not received (Dan, 2026-12-17): its rows
+    // are left out of the list and the unread count, never painted "Muted".
+    // The feed API already leaves them out; this covers a row that arrived over
+    // Realtime or sat in a page before the switch.
+    const shownNotifications = notifications.filter(n => !isNotificationTypeTurnedOff(n, mutedTypeKeys));
+    const unreadCount = shownNotifications.filter(n => !n.read).length;
     // Sections are presentation-only. Keep every source row intact so the
     // existing per-notification read/delete/routing rules remain unchanged.
     const visibleNotificationGroups = groupNotificationsByDate(
-        notifications.filter(n => isVisibleNotification(n, user?.id) && user?.id === getAuthUser()?.id)
+        shownNotifications.filter(n => isVisibleNotification(n, user?.id) && user?.id === getAuthUser()?.id)
     );
 
     if (loading) {
@@ -1037,12 +1043,12 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         {(() => {
-                            const visibleMutedCount = listMutedNotificationTargets(mutedTypeKeys).length;
-                            if (visibleMutedCount === 0) return null;
+                            const turnedOffCount = listTurnedOffNotificationTargets(mutedTypeKeys).length;
+                            if (turnedOffCount === 0) return null;
                             return (
                                 <button
                                     type="button"
-                                    data-testid="notif-muted-manager-trigger"
+                                    data-testid="notif-turned-off-manager-trigger"
                                     onClick={() => setShowMutedManager(true)}
                                     style={{
                                         display: 'inline-flex',
@@ -1059,7 +1065,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     }}
                                 >
                                     <BellOff size={14} color={C.textSec} />
-                                    {`Muted (${visibleMutedCount})`}
+                                    {`Turned Off (${turnedOffCount})`}
                                 </button>
                             );
                         })()}
@@ -1437,28 +1443,6 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                             </div>
                                             <div style={{ fontSize: 12, color: n.read ? C.textSec : C.blue, marginTop: 4, fontWeight: n.read ? 400 : 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                                 <span>{timeAgo(n.created_at)}</span>
-                                                {(() => {
-                                                    const rowMuteTarget = resolveNotificationMuteTarget(n);
-                                                    if (!rowMuteTarget || !mutedTypeKeys.has(rowMuteTarget.key)) return null;
-                                                    return (
-                                                        <span
-                                                            data-testid="notif-row-muted-pill"
-                                                            style={{
-                                                                display: 'inline-flex',
-                                                                alignItems: 'center',
-                                                                gap: 3,
-                                                                padding: '1px 7px',
-                                                                borderRadius: 999,
-                                                                fontSize: 11,
-                                                                fontWeight: 600,
-                                                                color: C.textSec,
-                                                                background: '#E4E6EB',
-                                                            }}
-                                                        >
-                                                            Muted
-                                                        </span>
-                                                    );
-                                                })()}
                                             </div>
 
                                             {n.operationalResolution && n.operationalResolution.status !== 'resolved' && (
@@ -1755,13 +1739,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     );
                 })()}
                 {showMutedManager && (() => {
-                    const mutedTargets = listMutedNotificationTargets(mutedTypeKeys);
+                    const mutedTargets = listTurnedOffNotificationTargets(mutedTypeKeys);
                     return (
                         <div
                             role="dialog"
                             aria-modal="true"
-                            aria-label="Muted Notifications"
-                            data-testid="notif-muted-manager-sheet"
+                            aria-label="Turned Off Notifications"
+                            data-testid="notif-turned-off-manager-sheet"
                             onClick={() => setShowMutedManager(false)}
                             style={{
                                 position: 'fixed',
@@ -1796,14 +1780,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     marginBottom: 10,
                                 }}>
                                     <div>
-                                        <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Muted Notifications</div>
+                                        <div style={{ fontSize: 16, fontWeight: 700, color: C.text }}>Turned Off Notifications</div>
                                         <div style={{ fontSize: 12, color: C.textSec, marginTop: 2 }}>
-                                            Turn Any Category Back On At Any Time.
+                                            You Do Not Receive These. Turn Any Back On At Any Time.
                                         </div>
                                     </div>
                                     <button
                                         type="button"
-                                        aria-label="Close Muted Notifications"
+                                        aria-label="Close Turned Off Notifications"
                                         onClick={() => setShowMutedManager(false)}
                                         style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, display: 'flex' }}
                                     >
@@ -1813,7 +1797,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
                                 {mutedTargets.length === 0 ? (
                                     <div style={{ padding: '18px 8px', textAlign: 'center', color: C.textSec, fontSize: 14 }}>
-                                        No Notification Types Are Muted.
+                                        No Notification Types Are Turned Off.
                                     </div>
                                 ) : (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

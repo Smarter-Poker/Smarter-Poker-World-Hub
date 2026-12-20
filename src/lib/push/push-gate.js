@@ -19,7 +19,7 @@
  */
 
 import {
-    eventToTypeKey, pushTypeAllowed,
+    eventToTypeKey, pushTypeAllowed, phonePushOff,
     legacyPrefAllowed, LEGACY_PREF_COLUMNS,
     isWithinQuietHours, isUrgentType, isDiagnosticEvent,
 } from './push-prefs.js';
@@ -70,7 +70,10 @@ export async function loadGateContext(supabase, userIds, { strict = false } = {}
  * @returns {{ allowed: boolean, reason: string }}
  */
 export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
-    const key = eventToTypeKey(event);
+    // opts.prefKey: the switch a specific notification row answers to when it
+    // is not its type's (owner operations alerts use ops_<kind>; see
+    // notificationRowPrefKey in push-prefs.js). Urgency stays the type's.
+    const key = typeof opts.prefKey === 'string' && opts.prefKey ? opts.prefKey : eventToTypeKey(event);
     // Diagnostics count as urgent for courtesy limits: a "Send Test" swallowed
     // by quiet hours reports a broken subscription that is perfectly healthy.
     const urgent = isUrgentType(key) || isDiagnosticEvent(event);
@@ -83,7 +86,11 @@ export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
 
     if (prefs.mute_all === true) return { allowed: false, reason: 'mute_all' };
     if (prefs.push_enabled === false) return { allowed: false, reason: 'push_disabled' };
-    if (!pushTypeAllowed(prefs.push_type_prefs, key)) return { allowed: false, reason: `type_disabled:${key}` };
+    // Off now (false or a live snooze), or its phone switch is off
+    // (phone:<key> = false keeps the bell row and drops only the push).
+    if (!pushTypeAllowed(prefs.push_type_prefs, key, opts.now ?? Date.now())) {
+        return { allowed: false, reason: phonePushOff(prefs.push_type_prefs, key) ? `phone_disabled:${key}` : `type_disabled:${key}` };
+    }
     if (!legacyPrefAllowed(legacy, key)) return { allowed: false, reason: `legacy_disabled:${key}` };
 
     if (!urgent && isWithinQuietHours(prefs, opts.now)) {

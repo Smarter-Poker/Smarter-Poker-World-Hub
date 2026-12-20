@@ -62,6 +62,8 @@ async function apiFixture(file = 'pages/api/notifications/feed.js') {
     // The real join-notice enricher: with no join notice in the rows it reads nothing.
     enrichClubJoinNotices: (await import('../src/lib/notifications/clubJoinNotice.mjs')).enrichClubJoinNotices, resolveNotificationRoute: () => '/fixture',
         applyRateLimit: () => true, LIMITS: { read: {} }, getMessengerUnreadSummary: async () => ({ total: 0, social: 0, clubs: {} }), FEED_VISIBLE_TYPE_OR_FILTER,
+        // 2026-12-17: turned-off notification types are left out in SQL (src/lib/notifications/turnedOff.mjs).
+        ...(await import('../src/lib/notifications/turnedOff.mjs')),
         // 2026-12-11 (security wave 2): the server-key resolver, as a configured server.
         ...serviceRoleKeyDoubleFor(() => ({ SUPABASE_SERVICE_ROLE_KEY: 'fixture-not-a-credential' })) };
     await module.link(() => new vm.SyntheticModule(Object.keys(exports), function () {

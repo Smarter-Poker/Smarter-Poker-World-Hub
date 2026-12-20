@@ -6,6 +6,7 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { FEED_VISIBLE_TYPE_OR_FILTER } from '../../../src/lib/notificationVisibility.mjs';
+import { loadTurnedOffKeys, withTurnedOffFilters } from '../../../src/lib/notifications/turnedOff.mjs';
 import { callerSupabase } from '../../../src/lib/server/callerSupabase';
 
 // NOTE: Removed edge runtime — this handler uses Node.js Pages Router API (req.query/res.status/etc)
@@ -64,17 +65,15 @@ export default async function handler(req, res) {
           // Fetch notifications through callerSupabase so list matches mark-read/delete RLS.
           // Fold blockedTypes into a null-safe OR filter so rows with type IS NULL are not
           // dropped by SQL `type NOT IN (...)` evaluating to UNKNOWN.
-          const baseHiddenTypes = FEED_VISIBLE_TYPE_OR_FILTER.match(/type\.not\.in\.\(([^)]+)\)/)?.[1]?.split(',') || [];
-          const combinedExcluded = [...new Set([...baseHiddenTypes, ...blockedTypes])];
-          const typeVisibilityOr = combinedExcluded.length > 0
-              ? `type.is.null,type.not.in.(${combinedExcluded.join(',')})`
-              : FEED_VISIBLE_TYPE_OR_FILTER;
+          // A type the player turned off is never listed (data.turned_off rows
+          // and older rows of that type), filtered in SQL so the limit is not
+          // spent on hidden rows. type IS NULL rows stay visible.
+          const turnedOffKeys = await loadTurnedOffKeys(supabase, userId);
 
-          const { data, error } = await callerSupabase(req)
+          const { data, error } = await withTurnedOffFilters(callerSupabase(req)
               .from('personal_notifications')
               .select('*')
-              .eq('user_id', userId)
-              .or(typeVisibilityOr)
+              .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys, blockedTypes)
               .order('created_at', { ascending: false })
               .limit(limit);
 

@@ -85,7 +85,7 @@ export const PUSH_TYPES = [
     { key: 'diamond_received', group: 'Rewards and Account', label: 'Diamonds Received', desc: 'Someone sent you diamonds' },
     { key: 'bonus', group: 'Rewards and Account', label: 'Bonuses', desc: 'A bonus lands in your account' },
     { key: 'achievement', group: 'Rewards and Account', label: 'Achievements', desc: 'You unlock a badge or milestone' },
-    { key: 'daily_challenge', group: 'Rewards and Account', label: 'Daily Challenges', desc: 'A fresh set of daily challenges drops' },
+    { key: 'daily_challenge', group: 'Rewards and Account', label: 'Daily Missions', desc: 'Your daily missions reset and new ones are ready' },
     // Poker Academy reminders (registered 2026-12-05). One evening reminder a
     // day at most, sent by src/lib/academy/retentionReminderRunner.mjs when a
     // streak ends tonight or Mistake Vault cards are due. Its own key so the
@@ -418,6 +418,37 @@ export function eventToTypeKey(event) {
     return null;
 }
 
+/**
+ * Every raw notification.type string that resolves to one of `keys`: the key
+ * itself plus each alias that maps to it. Used to leave a turned-off type out
+ * of the bell and the feed in the database query itself, so a page of results
+ * is never spent on rows that will not be shown. Ungated events never appear.
+ * @param {Iterable<string>} keys canonical PushTypeKeys
+ * @returns {string[]} sorted, de-duplicated raw types
+ */
+export function notificationTypesForKeys(keys) {
+    const wanted = new Set();
+    for (const k of keys || []) if (PUSH_TYPE_KEYS.has(k)) wanted.add(k);
+    if (wanted.size === 0) return [];
+    const out = new Set(wanted);
+    for (const [alias, key] of Object.entries(EVENT_ALIASES)) {
+        if (wanted.has(key)) out.add(alias);
+    }
+    return [...out].sort();
+}
+
+/**
+ * The whole raw type -> preference key map (keys and aliases). Pinned against
+ * the shared database function public.fn_notification_type_pref_key by
+ * __tests__/turned-off-notification-types-never-show.law.test.mjs.
+ */
+export function notificationTypePrefKeyMap() {
+    const out = {};
+    for (const t of PUSH_TYPES) out[t.key] = t.key;
+    for (const [alias, key] of Object.entries(EVENT_ALIASES)) if (!(alias in out)) out[alias] = key;
+    return out;
+}
+
 const PUSH_TYPE_BY_KEY = new Map(PUSH_TYPES.map((t) => [t.key, t]));
 
 /**
@@ -431,14 +462,69 @@ export function getPushTypeInfo(rawType) {
 }
 
 /**
- * THE GATE. Returns true unless prefs explicitly stores `false` for this key.
- * @param {Record<string, boolean>|null|undefined} prefs push_type_prefs jsonb
- * @param {string|null} key canonical PushTypeKey
+ * ONE RULE FOR "IS THIS SWITCH OFF RIGHT NOW" (2026-12-18), the JavaScript twin
+ * of the shared database's public.fn_notification_pref_off(value) (Club Arena
+ * migration 20261218051241):
+ *   - `false`                          off;
+ *   - a JSON string holding an ISO-8601 instant matching SNOOZE_UNTIL_RE
+ *                                      snoozed: off until that instant, on after;
+ *   - anything else (missing, true, a malformed string, a number)  on.
+ * Default-on is preserved: only an explicit false or a live snooze silences.
  */
-export function pushTypeAllowed(prefs, key) {
+export const SNOOZE_UNTIL_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+/** Milliseconds of a snooze instant, or NaN when it is not one. */
+export function snoozeUntilMs(value) {
+    if (typeof value !== 'string' || !SNOOZE_UNTIL_RE.test(value)) return NaN;
+    // Normalise to the subset every JS engine parses: 'T' separator, at most
+    // millisecond precision, and a +HH:MM offset.
+    let v = value.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1');
+    v = v.replace(/([+-]\d{2})(\d{2})$/, '$1:$2').replace(/([+-]\d{2})$/, '$1:00');
+    return Date.parse(v);
+}
+
+export function prefIsOff(value, now = Date.now()) {
+    if (value === false) return true;
+    const until = snoozeUntilMs(value);
+    return Number.isFinite(until) && until > (now instanceof Date ? now.getTime() : now);
+}
+
+/** The phone-only switch for a key: `phone:<key>` = false keeps the bell, drops the push. */
+export const PHONE_PREF_PREFIX = 'phone:';
+export function phonePushOff(prefs, key) {
+    if (!key || !prefs || typeof prefs !== 'object') return false;
+    return prefs[`${PHONE_PREF_PREFIX}${key}`] === false;
+}
+
+/**
+ * Owner operations alerts carry their own switch per alert kind
+ * (data.source 'owner-real-alert' and data.kind ^[a-z0-9_]{1,40}$ -> key
+ * `ops_<kind>`, whatever the row's type; in practice the type is 'system').
+ * The twin of public.fn_notification_row_pref_key, which checks only the
+ * source and the kind.
+ */
+export const OPS_ALERT_SOURCE = 'owner-real-alert';
+export const OPS_KIND_RE = /^[a-z0-9_]{1,40}$/;
+export const OPS_PREF_KEY_RE = /^ops_[a-z0-9_]{1,40}$/;
+
+export function notificationRowPrefKey(type, data) {
+    if (data && typeof data === 'object'
+        && data.source === OPS_ALERT_SOURCE && typeof data.kind === 'string' && OPS_KIND_RE.test(data.kind)) {
+        return `ops_${data.kind}`;
+    }
+    return eventToTypeKey(type);
+}
+
+/**
+ * THE GATE. True unless the key's switch is off now (false or a live snooze)
+ * or its phone switch is off. Unknown / ungated keys are allowed.
+ * @param {Record<string, unknown>|null|undefined} prefs push_type_prefs jsonb
+ * @param {string|null} key canonical PushTypeKey (or ops_<kind>)
+ */
+export function pushTypeAllowed(prefs, key, now = Date.now()) {
     if (!key) return true; // ungated / unknown type
     if (!prefs || typeof prefs !== 'object') return true;
-    return prefs[key] !== false;
+    return !prefIsOff(prefs[key], now) && !phonePushOff(prefs, key);
 }
 
 /** Group PUSH_TYPES for rendering. Returns [{ group, types: [...] }]. */

@@ -47,9 +47,19 @@ export function isChatMessageNotification(row) {
 // identically-typed row (there is no such thing today, but this must not
 // silently start hiding a normal customer's own financial_incident-shaped
 // row if one is ever added) is never affected.
+// A type the player turned off is never shown (Dan, 2026-12-17). The shared
+// database stores such a row already read with data.turned_off = true (Club
+// Arena migration 20261218015640) instead of dropping it, because producers
+// read their row back. Realtime payloads and cached lists carry the marker, so
+// this predicate keeps every client surface from painting the row.
+export function isStoredTurnedOff(row) {
+    const v = row?.data && typeof row.data === 'object' ? row.data.turned_off : undefined;
+    return v === true || v === 'true';
+}
+
 export function isVisibleNotification(row, userId) {
     const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
-    return !!row && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
+    return !!row && !isStoredTurnedOff(row) && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
 }
 
 export function notificationCache(rows, userId, now = Date.now()) {
