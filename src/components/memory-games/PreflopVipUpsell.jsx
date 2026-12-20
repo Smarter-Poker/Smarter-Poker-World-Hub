@@ -181,6 +181,15 @@ export default function PreflopVipUpsell({
           error = replacementError;
         }
       }
+      // The VIP page owns the explicit change-card confirmation and the
+      // latest server-priced offer. Never silently opt into another charge.
+      if (!requestController.signal.aborted && [
+        'VIP_INTRO_CHANGE_PAYMENT', 'VIP_COMEBACK_OFFER_AVAILABLE',
+        'VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE',
+      ].includes(error?.code)) {
+        router.push('/hub/vip-membership');
+        return;
+      }
       console.warn('[MemoryGames] VIP upgrade error:', error);
       setGameNotice({
         type: 'warning',
