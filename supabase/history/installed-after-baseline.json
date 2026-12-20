@@ -2107,6 +2107,18 @@
       "sha256": "bdfde0b16beafef28dd54d95e6e2d1483fab35ed7f82b70f9e44258d92c16242",
       "installedVersion": "20261220151932",
       "installedName": "vip_prelaunch_receipts"
+    },
+    {
+      "path": "supabase/migrations/20261220155659_arena_login_welcome_queue.sql",
+      "sha256": "f71b1892e3ed5883c81360906f38afe65187f5dc952088a989b25939a6a966a8",
+      "installedVersion": "20261220160631",
+      "installedName": "arena_login_welcome_queue"
+    },
+    {
+      "path": "supabase/migrations/20261220155700_arena_login_messages.sql",
+      "sha256": "4f5f7f2aa3773672d69b197e11db1930720b8db1ed6213d5ab3a21ff43530a80",
+      "installedVersion": "20261220160803",
+      "installedName": "arena_login_messages"
     }
   ]
 }

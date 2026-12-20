@@ -38,6 +38,36 @@ try:
  refused("SET ROLE authenticated; SELECT fn_dispatch_club_owner_welcomes(1);",'permission denied')
  refused("SET ROLE authenticated; SELECT * FROM club_messenger_owner_followups;",'permission denied')
  refused(sequence,'already installed')
+ # The platform welcome uses a separate login clock, never club admission.
+ fixtures=root/'scripts/ci/fixtures'
+ ok('CREATE SCHEMA smarter_private;')
+ ok((fixtures/'arena-login-before.sql').read_text())
+ ok((fixtures/'arena-login-setup.sql').read_text())
+ login=next((root/'supabase/migrations').glob('*_arena_login_messages.sql')).read_text()
+ domains=(root/'src/lib/antiAbuse.js').read_text().split('const DISPOSABLE_DOMAINS = new Set([')[1].split(']);')[0].strip().rstrip(',')
+ assert domains in login, 'Phone reminder and award disposable domains drifted'
+ ok(next((root/'supabase/migrations').glob('*_arena_login_welcome_queue.sql')).read_text())
+ refused('SET ROLE authenticated; SELECT * FROM public.arena_login_welcomes;','permission denied')
+ ok(login)
+ refused(login,'dependencies changed')
+ refused('SET ROLE authenticated; SELECT fn_messenger_dispatch_scheduled(1);','permission denied')
+ ok((fixtures/'arena-login-messages.sql').read_text())
+ # Leave a real service transaction open while a second worker claims rows.
+ actor=ok("SELECT gen_random_uuid()")
+ ok(f"""INSERT INTO profiles(id,username) VALUES('{actor}','Concurrent');
+ INSERT INTO auth.users(id,email,last_sign_in_at) VALUES('{actor}','anonymous@player.invalid',now()-interval '11 minutes');""")
+ first=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=env)
+ dispatch="SET ROLE service_role; SELECT fn_messenger_dispatch_scheduled(10)->'arena_welcomes'->>'sent';"
+ try:
+  first.stdin.write('BEGIN; '+dispatch+'\n');first.stdin.flush()
+  assert first.stdout.readline().strip()=='1','First worker failed'
+  assert ok('SET statement_timeout=2000; '+dispatch)=='0','Second worker raced'
+  out,err=first.communicate('COMMIT;\n',timeout=10)
+  assert first.returncode==0,err
+ finally:
+  if first.poll() is None: first.kill();first.wait()
+ assert ok("SELECT count(*) FROM social_messages WHERE media_metadata->>'kind'='arena_support_welcome'")=='1'
+ print('Arena login message PostgreSQL cases passed')
  print(json.dumps({'passed':True,'cases':['no-historical-blast','five-role-settings','own-template-cas-and-replay','final-assignment-at-commit','pending-sends-nothing','owner-fallback','duplicate-update-no-resend','assignment-introduction','rejoin-new-admission','disabled-no-retroactive-send','rollback-no-message','blocked-no-bypass','authoritative-upline-labels','cross-club-isolation','direct-table-and-private-rpc-denied','player-cannot-configure','replay-refused','two-owner-slots','owner-slot-owner-only','first-agent-then-ten-minute-owner','early-dispatch-refused','delayed-send-exact-once','delayed-block-respected','five-promotion-roles-enrolled','demotion-removes-access','player-cannot-forge-participant','no-persisted-sequence-fixture']}))
 finally:
  if (cluster/'data/postmaster.pid').exists():
