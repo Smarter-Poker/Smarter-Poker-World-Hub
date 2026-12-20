@@ -104,7 +104,7 @@ export default function HubPage() {
             try {
                 const { data: profile, error } = await supabase
                     .from('profiles')
-                    .select('phone_verified, is_vip, vip_tier, username, birth_year')
+                    .select('phone_verified, is_vip, vip_tier, username')
                     .eq('id', authUser.id)
                     .maybeSingle();
                 if (error) throw error;
@@ -115,7 +115,7 @@ export default function HubPage() {
                 setPlaceholderAliasNudge(
                     typeof profile.username === 'string'
                     && /^Player[0-9a-f]{8,}$/i.test(profile.username.trim())
-                    && profile.birth_year == null
+                    && authUser?.app_metadata?.signup_profile_details_completed !== true
                 );
                 if (!eligible) return;
                 const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
