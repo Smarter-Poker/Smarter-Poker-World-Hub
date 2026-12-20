@@ -46,16 +46,6 @@ BEGIN
   END IF;
 END;
 $pre$;
-ALTER TABLE public.vip_signup_promo_awards ADD COLUMN reversed_at timestamptz;
-ALTER TABLE public.vip_renewal_promo_awards
-  ADD COLUMN reversed_at timestamptz,
-  ADD COLUMN diamonds smallint NOT NULL DEFAULT 0,
-  ADD COLUMN stipend_reference_id text,
-  ADD CONSTRAINT vip_renewal_stipend_receipt CHECK (
-    (diamonds = 0 AND stipend_reference_id IS NULL AND status <> 'awarded')
-    OR (diamonds = 500 AND stipend_reference_id IS NOT NULL
-       AND stipend_reference_id = 'vip_stipend_' || user_id::text || '_' || to_char(paid_at AT TIME ZONE 'America/Chicago','YYYY-MM')));
-
 -- Preserve all shared award machinery and every unrelated action byte for byte.
 DO $stipend$
 DECLARE
@@ -473,31 +463,6 @@ $function$;
 REVOKE ALL ON FUNCTION public.fn_sp_vip_promo_payment_reversed(text,text,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_sp_vip_promo_payment_reversed(text,text,text,text) TO service_role;
 
--- The phone and club membership triggers call the welcome producer
--- directly. Persist the grant on the paid receipt in the SAME transaction.
-CREATE FUNCTION smarter_private.vip_note_welcome_chips()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
-AS $function$
-BEGIN
-  IF NEW.amount = 25 AND NEW.union_id = 'fade0000-0000-0000-0000-000000000001'::uuid
-     AND NEW.op_id IN (md5('kingfish-signup-bonus:' || NEW.user_id::text)::uuid,
-                       md5('signup-welcome-back:' || NEW.user_id::text)::uuid)
-     AND EXISTS (SELECT 1 FROM public.vip_signup_promo_awards a
-                  WHERE a.user_id = NEW.user_id AND a.chips_status <> 'granted'
-                    AND a.amount_paid_cents = 100 AND a.reversed_at IS NULL
-                    AND a.paid_at <= NEW.awarded_at) THEN
-    PERFORM smarter_private.vip_signup_promo_note_chips(NEW.user_id,
-      jsonb_build_object('success',true,'status','granted','amount',NEW.amount,
-        'club_id',NEW.club_id,'op_id',NEW.op_id,'transaction_id',NEW.transaction_id));
-  END IF;
-  RETURN NULL;
-END;
-$function$;
-REVOKE ALL ON FUNCTION smarter_private.vip_note_welcome_chips() FROM PUBLIC, anon, authenticated, service_role;
-CREATE TRIGGER vip_note_welcome_chips
-AFTER INSERT OR UPDATE OF status ON public.sp_signup_welcome_back_awards
-FOR EACH ROW WHEN (NEW.status = 'awarded') EXECUTE FUNCTION smarter_private.vip_note_welcome_chips();
-
 DO $check$
 BEGIN
   IF md5(pg_get_functiondef('public.fn_sp_vip_signup_promo_award(uuid,text,text,integer,timestamptz)'::regprocedure))
@@ -593,8 +558,6 @@ COMMIT;
 --   END IF;
 -- END;
 -- $protect$;
--- DROP TRIGGER vip_note_welcome_chips ON public.sp_signup_welcome_back_awards;
--- DROP FUNCTION smarter_private.vip_note_welcome_chips();
 -- DROP FUNCTION public.fn_sp_vip_promo_payment_reversed(text,text,text,text);
 -- CREATE OR REPLACE FUNCTION public.fn_sp_vip_signup_promo_award(p_user_id uuid, p_stripe_subscription_id text, p_stripe_invoice_id text, p_amount_paid_cents integer, p_paid_at timestamp with time zone)
 --  RETURNS jsonb
@@ -860,9 +823,6 @@ COMMIT;
 --     $new$IF p_action_key = 'daily_v1_mission'$new$);
 -- END;
 -- $stipend$;
--- ALTER TABLE public.vip_signup_promo_awards DROP COLUMN reversed_at;
--- ALTER TABLE public.vip_renewal_promo_awards DROP CONSTRAINT vip_renewal_stipend_receipt,
---   DROP COLUMN reversed_at, DROP COLUMN diamonds, DROP COLUMN stipend_reference_id;
 -- DO $check$
 -- BEGIN
 --   IF md5(pg_get_functiondef('public.fn_sp_vip_signup_promo_award(uuid,text,text,integer,timestamptz)'::regprocedure))

@@ -13,8 +13,11 @@ import { postgresEnv } from './helpers/postgres-scratch.mjs';
 const migrations = new URL('../supabase/migrations/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, migrations), 'utf8');
 const file = readdirSync(migrations).find((name) => /^\d{14}_settle_vip_renewal_stipend\.sql$/.test(name));
-const [install, reverse] = read(file).split(/^-- ROLLBACK:.*\n/m);
-const rollback = reverse.replace(/^-- ?/gm, '');
+const fields = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_receipt_fields\.sql$/.test(name));
+const [base, undo] = read(fields).split(/^-- ROLLBACK:.*\n/m);
+const [functions, reverse] = read(file).split(/^-- ROLLBACK:.*\n/m);
+const install = base + functions;
+const rollback = (reverse + undo).replace(/^-- ?/gm, '');
 const oldAwards = rollback.slice(rollback.indexOf('CREATE OR REPLACE FUNCTION'), rollback.indexOf('DO $stipend$'));
 const previous = read('20261212030623_academy_no_diamond_multiplier.sql');
 const stipend = previous.slice(previous.indexOf('CREATE OR REPLACE FUNCTION'), previous.indexOf('$function$;') + '$function$;'.length);
@@ -106,7 +109,7 @@ GRANT EXECUTE ON FUNCTION public.fn_sp_vip_signup_promo_award(uuid,text,text,int
 test('VIP settlement serializes replays, preserves past chips, and verifies one fixed stipend', async (t) => {
   const bin = [process.env.PG_BINDIR, process.env.PG17_BINDIR, '/opt/homebrew/opt/postgresql@17/bin',
     '/usr/local/opt/postgresql@17/bin', '/usr/lib/postgresql/17/bin'].find((path) => path && existsSync(join(path, 'initdb')));
-  if (!bin || process.getuid?.() === 0) { t.skip('PostgreSQL 17 initdb needs an installed, non-root server'); return; }
+  assert.ok(bin && process.getuid?.() !== 0, 'PostgreSQL 17 initdb needs an installed, non-root server');
   const dir = mkdtempSync(join(tmpdir(), 'vp-'));
   const { Client } = createRequire(import.meta.url)('pg');
   const clients = [];
