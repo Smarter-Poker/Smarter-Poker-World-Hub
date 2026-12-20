@@ -243,3 +243,18 @@ test('account projection follows workspace authorization and uses the request to
     assert.match(route, /await getMessengerWorkspace[^;]+;\s*try \{\s*await messengerAccounts\(getSupabase\(\), callerSupabase\(req\), userId, workspace\)/);
     assert.match(route, /private, no-store/);
 });
+
+test('the alias opens the exact Hub account, never a display name or fallback alias', async () => {
+    const { dockProfilePath } = await import('../src/components/messenger/dock/dockState.mjs');
+    const { workspace: { conversation } } = await account(true);
+    assert.equal(dockProfilePath(conversation), '/hub/user/RiverAce');
+    const peer = username => ({ pokerAlias: username, otherUser: { username } });
+    assert.equal(dockProfilePath(peer('Ace + 5')), '/hub/user/Ace%20%2B%205');
+    for (const invalid of [null, '', '.', '..', 'a/b', 'a?b', 'a#b', 'a'.repeat(65)]) {
+        assert.equal(dockProfilePath(peer(invalid)), null);
+    }
+    for (const overrides of [{ is_group: true }, { isAccounting: true }, { otherUser: {} },
+        { pokerAlias: 'Stale' }, { otherUser: { username: 'RiverAce', is_club_identity: true } }]) {
+        assert.equal(dockProfilePath({ ...conversation, ...overrides }), null);
+    }
+});
