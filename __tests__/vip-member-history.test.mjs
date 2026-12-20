@@ -270,3 +270,34 @@ test('calendar, billing state and exports never imply a payment after cancellati
   assert.match(csv, /25,500/);
   assert.doesNotMatch(csv, /private|BAD|https:/);
 });
+
+test('failed or settling Card terms can be canceled without claiming paid access or enabling changes', async () => {
+  for (const status of ['past_due', 'unpaid', 'paused', 'incomplete']) {
+    for (const recurring of [true, false]) {
+      const projected = { isVip: false, recurring, canSwitch: recurring, paymentDue: !recurring };
+      for (const ending of [false, true]) {
+        const verified = await billing({ live: { ...card, status, cancel_at_period_end: ending } });
+        const member = withVerifiedBilling({ ...projected, history: { billing: verified } });
+        assert.equal(member.canCancel, !ending, status);
+        assert.equal(member.cancelAtPeriodEnd, ending);
+        assert.equal(member.currentPeriodEnd, verified.periodEnd);
+        assert.equal(member.isVip, false);
+        assert.equal(member.recurring, false);
+        assert.equal(member.canSwitch, false);
+        assert.equal(member.canResume, false);
+        assert.equal(vipDeadline(member, +now), null);
+      }
+    }
+  }
+  const terminal = await billing({ live: { ...card, status: 'canceled' } });
+  assert.equal(withVerifiedBilling({ recurring: true, history: { billing: terminal } }).canCancel, false);
+  const page = readFileSync(new URL('../pages/hub/vip-membership/manage.js', import.meta.url), 'utf8');
+  assert.ok(page.includes('membership.recurring || (billingProblem && membership.canCancel)'));
+  assert.match(page, /billingProblem \? 'Schedule End Of Card Subscription' : 'Schedule End Of Membership'/);
+  assert.match(page, /Existing Invoices May Still Be Collected/);
+  const history = readFileSync('src/components/vip/VipMemberHistory.jsx', 'utf8');
+  assert.ok(history.includes('const invoicesAvailable = Array.isArray(billing?.invoices)'));
+  assert.match(history, /invoicesAvailable && \(\s+<details/);
+  assert.ok(history.includes('billing && !invoicesAvailable'));
+  assert.ok(history.includes('billing: invoicesAvailable ? billing : null'));
+});

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -125,11 +126,12 @@ test('VIP visual polish: Promo Chips badge, guest bar single-line desktop & no V
     assert.match(bar, /\.sd-guest-bar__inner\s*\{\s*flex-wrap:\s*nowrap;/);
 });
 
-test('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
+paymentTest('buildVipPaymentFailedNotice reminds members of their 20 Promo Chips and 500 Diamonds', () => {
     const notice = buildVipPaymentFailedNotice({
-        subscription: { id: 'sub_fail_1' },
+        subscription: { id: 'sub_fail_1', latest_invoice: 'in_fail_1', customer: 'cus_fail_1', livemode: false },
         invoice: {
             id: 'in_fail_1',
+            customer: 'cus_fail_1', livemode: false, currency: 'usd', status: 'open',
             subscription: 'sub_fail_1',
             billing_reason: 'subscription_cycle',
             paid: false,

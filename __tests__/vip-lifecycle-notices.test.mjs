@@ -100,6 +100,7 @@ const upcomingInvoice = (overrides = {}) => ({
 });
 
 const failedInvoice = (overrides = {}) => ({
+  currency: 'usd', livemode: false, status: 'open',
   id: 'in_renewal',
   subscription: SUBSCRIPTION_ID,
   customer: CUSTOMER_ID,
@@ -258,7 +259,7 @@ test('the reminder is sent only before the FIRST full-price invoice of a $1 subs
     { ...base, upcomingInvoice: upcomingInvoice({ currency: 'eur' }) },
     { ...base, subscription: introSubscription({ latest_invoice: 'in_first' }) },
     { ...base, subscription: introSubscription({ cancel_at_period_end: true }) },
-    { ...base, subscription: introSubscription({ status: 'past_due' }) },
+    { ...base, subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }) },
     { ...base, subscription: introSubscription({ metadata: { user_id: USER_ID } }) },
     { ...base, tier: 'yearly' },
     { ...base, userId: '22222222-2222-4222-8222-222222222222' },
@@ -272,7 +273,7 @@ test('the reminder is sent only before the FIRST full-price invoice of a $1 subs
 
 test('a failed renewal is one notice per invoice with the retry date Stripe gave', () => {
   const notice = buildVipPaymentFailedNotice({
-    subscription: introSubscription({ status: 'past_due' }),
+    subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }),
     invoice: failedInvoice(),
     status: 'past_due',
   });
@@ -283,7 +284,7 @@ test('a failed renewal is one notice per invoice with the retry date Stripe gave
   assert.ok(notice.email.text.includes('Update Payment Card'));
 
   const final = buildVipPaymentFailedNotice({
-    subscription: introSubscription({ status: 'unpaid' }),
+    subscription: introSubscription({ status: 'unpaid', latest_invoice: { id: 'in_renewal' } }),
     invoice: failedInvoice({ next_payment_attempt: null }),
     status: 'unpaid',
   });
@@ -291,7 +292,7 @@ test('a failed renewal is one notice per invoice with the retry date Stripe gave
 });
 
 test('a failed FIRST payment, a paid invoice or an active subscription sends no failure notice', () => {
-  const subscription = introSubscription({ status: 'past_due' });
+  const subscription = introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' });
   assert.equal(buildVipPaymentFailedNotice({
     subscription, invoice: failedInvoice({ billing_reason: 'subscription_create' }), status: 'incomplete',
   }), null);
@@ -348,7 +349,7 @@ test('a notice already recorded is never sent again', async () => {
   const supabase = fakeSupabase({ existing: [{ id: 'earlier' }] });
   let sends = 0;
   const notice = buildVipPaymentFailedNotice({
-    subscription: introSubscription({ status: 'past_due' }), invoice: failedInvoice(), status: 'past_due',
+    subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }), invoice: failedInvoice(), status: 'past_due',
   });
   const result = await deliverVipLifecycleNotice({
     supabase, userId: USER_ID, notice, sendEmail: async () => { sends += 1; return { ok: true }; },
@@ -630,7 +631,7 @@ test('a notice that throws can never fail the settled event', async () => {
 
 test('a failed renewal projects past_due and then tells the member', async () => {
   const harness = loadWiring({
-    outcome: projected({ status: 'past_due', subscription: introSubscription({ status: 'past_due' }) }),
+    outcome: projected({ status: 'past_due', subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }) }),
   });
   await harness.handleInvoicePaymentFailed(failedInvoice());
   assert.deepEqual(harness.calls.subscriptionEvents[0].options, undefined);
@@ -658,9 +659,22 @@ test('a clover-shaped $1 invoice event still settles the membership and confirms
   assert.equal(harness.calls.delivered[0].notice.type, 'vip_intro_confirmation');
 });
 
+test('a delayed or voided failed renewal cannot send stale billing instructions', async () => {
+  for (const invoice of [
+    failedInvoice({ id: 'in_old' }), failedInvoice({ status: 'void' }), failedInvoice({ paid: null }),
+    failedInvoice({ currency: 'cad' }), failedInvoice({ customer: 'cus_else' }), failedInvoice({ livemode: true }),
+  ]) {
+    const harness = loadWiring({
+      outcome: projected({ status: 'past_due', subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }) }),
+    });
+    await harness.handleInvoicePaymentFailed(invoice);
+    assert.equal(harness.calls.delivered.length, 0);
+  }
+});
+
 test('a clover-shaped failed renewal still projects past_due and tells the member', async () => {
   const harness = loadWiring({
-    outcome: projected({ status: 'past_due', subscription: introSubscription({ status: 'past_due' }) }),
+    outcome: projected({ status: 'past_due', subscription: introSubscription({ status: 'past_due', latest_invoice: 'in_renewal' }) }),
     pinnedInvoices: { in_renewal: failedInvoice() },
   });
   await harness.handleInvoicePaymentFailed(cloverShape(failedInvoice()));

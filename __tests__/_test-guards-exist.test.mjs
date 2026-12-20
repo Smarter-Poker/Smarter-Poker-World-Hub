@@ -1823,6 +1823,7 @@ import './anti-cheat-reads-real-hand-history.law.test.mjs';
 // 2026-12-19: Phase 4 Kings Club conversion, host ticket automation, Meta CAPI EMQ/auth fix, canary event_key fix, mobile /auth/* speed diet & hardening laws.
 import './kings-club-conversion-suite.law.test.mjs';
 // 2026-12-19: Hardening laws for /admin/signup-health, OperatorConsoleShell, PWA route resume, overlay/scroll-lock isolation, and host/owner signup alerts.
+import './arena-onboarding-measurement.test.mjs';
 import './signup-health-and-admin-pwa-hardening.law.test.mjs';
 // 2026-12-20: Live-data audit 7-bug root-cause hardening (arena_avatar_url sync, all OAuth/OTP Step-2 enforcement, deferred email conversion + CAPI KingsClubJoined, club_joined accuracy, non-owner invite owner-alert suppression, birth_year backfill, Step-2 recovery invite forwarding).
 import './kings-club-7bug-audit-hardening.law.test.mjs';

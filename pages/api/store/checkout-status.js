@@ -3,7 +3,7 @@ import { exactVipSession, recentVipCheckout } from '../../../src/lib/store/vipCh
 import { VIP_INTRO_OFFER } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { paidVipIntro, vipSignupReceipt } from '../../../src/lib/store/vipSignupReceipt.mjs';
 import { recoverPaidVipInvoice } from '../../../src/lib/store/vipPromoAwards.mjs';
-import { verifiedIntroRefund } from '../../../src/lib/store/vipIntroRefund.mjs';
+import { verifiedIntroRefundReason } from '../../../src/lib/store/vipIntroRefund.mjs';
 
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createClient } from '../../../src/lib/supabaseServerClient';
@@ -265,9 +265,8 @@ export default async function handler(req, res) {
     }
 
     const record = await lookupRecord(session, user.id, recover);
-    const status = !record && await verifiedIntroRefund(stripe, session)
-      ? 'refunded'
-      : publicStatus(session, record?.status);
+    const refundReason = !record ? await verifiedIntroRefundReason(stripe, session) : null;
+    const status = refundReason ? 'refunded' : publicStatus(session, record?.status);
 
     const vipSignup = record?.vipSignup || (status === 'pending' && paidVipIntro(session)
       ? vipSignupReceipt(session, null, null, null) : null);
@@ -275,6 +274,7 @@ export default async function handler(req, res) {
       success: true,
       data: {
         status,
+        ...(refundReason ? { refundReason } : {}),
         ...(vipSignup ? { vipSignup } : {}),
         sessionId: session.id,
         accountId: user.id,

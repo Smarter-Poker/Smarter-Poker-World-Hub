@@ -512,6 +512,26 @@ test('only a proven, fully refunded $1 card reuse closes the signup and releases
     label: null, purchaseKind: null, itemId: null, redemptionStatus: null, redemptionError: null };
   const normalize = (fields) => normalizeVerifiedCheckoutStatus({ success: true, data: { ...receipt, ...fields } }, expected);
   assert.equal(normalize({})?.status, 'refunded');
+  const { verifiedIntroRefundReason } = await import('../src/lib/store/vipIntroRefund.mjs');
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'card_reused');
+  refund.metadata.smarter_poker_reason = 'vip_acquisition_overlap';
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'overlap');
+  assert.equal(await verifiedIntroRefund(stripe, session), false);
+  assert.equal(await refundedIntroSession(stripe, sub.id), null, 'overlap cannot release a card-reuse claim');
+  assert.equal(normalize({ refundReason: 'overlap' }).refundReason, 'overlap');
+  assert.equal(normalize({ refundReason: 'unknown' }), null);
+  assert.equal(normalize({ status: 'pending', refundReason: 'overlap' }), null);
+  Object.assign(invoice, { livemode: false, charge: null, payment_intent: 'pi_exact' });
+  const charge = { ...paidCharge(INVOICE, 100, CUSTOMER), id: 'ch_exact', refunded: true, amount_refunded: 100 };
+  stripe.paymentIntents = { retrieve: async () => ({
+    id: 'pi_exact', invoice: INVOICE, livemode: false, latest_charge: charge,
+  }) };
+  Object.assign(session, { livemode: false, id: 'cs_test_ABCDEF123456' });
+  assert.equal(await verifiedIntroRefundReason(stripe, session), 'overlap');
+  refund.metadata.smarter_poker_reason = 'vip_intro_card_reused';
+  assert.equal(await verifiedIntroRefund(stripe, session), true);
+  charge.customer = 'other';
+  await assert.rejects(verifiedIntroRefund(stripe, session), /intent does not match/);
   for (const patch of [{ accountId: USER_B }, { type: 'diamonds' }, { amountTotal: 2000 },
     { paymentStatus: 'unpaid' }, { sessionStatus: 'open' }, { walletBalance: 500 }, { orderId: 'wrong' }]) {
     assert.equal(normalize(patch), null);
