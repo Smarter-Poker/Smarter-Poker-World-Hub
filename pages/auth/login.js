@@ -36,7 +36,17 @@ import {
   reportAuthError,
   takeAuthErrorDetail,
 } from '../../src/lib/authErrors';
-import { authSwitchHref, isSafeRelativePath, rememberInvite, safeClubArenaPath } from '../../src/lib/clubInvite';
+import {
+  authSwitchHref,
+  autoJoinInvitedClub,
+  claimInvite,
+  clearPendingInvite,
+  isSafeRelativePath,
+  normalizeInviteCode,
+  readPendingInvite,
+  rememberInvite,
+  safeClubArenaPath,
+} from '../../src/lib/clubInvite';
 import {
   claimPendingCommanderInvite,
   readPendingCommanderInvite,
@@ -127,6 +137,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   const [existingUser, setExistingUser] = useState(null); // Track if already signed in
   const [oauthLoading, setOauthLoading] = useState(''); // Google OAuth loading state
   const commanderClaimDestRef = useRef(null);
+  const clubInviteDestRef = useRef(null);
 
   // The provider's own words, carried here in sessionStorage by /auth/callback.
   // Rendered under the headline message; never comes from the URL, so it cannot
@@ -220,7 +231,7 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
     // Only allow internal redirects (prevent open redirect attacks).
     // '//evil.com' is protocol-relative and WOULD leave the site — block it.
     if (r && typeof r === 'string' && isSafeRelativePath(r)) return r;
-    const fallback = commanderClaimDestRef.current || '/hub';
+    const fallback = clubInviteDestRef.current || commanderClaimDestRef.current || '/hub';
     return typeof safeRedirectPath === 'function' ? safeRedirectPath(r, fallback) : fallback;
   }, [router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
 
@@ -401,6 +412,9 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
       if (typeof commanderClaimDestRef !== 'undefined' && commanderClaimDestRef) {
         commanderClaimDestRef.current = null;
       }
+      if (typeof clubInviteDestRef !== 'undefined' && clubInviteDestRef) {
+        clubInviteDestRef.current = null;
+      }
 
       // ── Step 2: second factor, if this browser isn't already trusted ──
       // Must run BEFORE claiming any pending Club Commander invite so an
@@ -429,6 +443,38 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
             }
           }
         } catch (_inviteErr) {
+          /* non-blocking */
+        }
+      }
+
+      // ── Step 2.6: Claim & join any active club invite on email/password sign-in ──
+      // Never auto-join if the account still has Step 2 (Poker Alias + Avatar) pending.
+      if (!requireMfaRedirect && data?.user?.app_metadata?.signup_profile_details_pending !== true) {
+        try {
+          const accessToken = data?.session?.access_token;
+          const rawInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+          const queryCode = normalizeInviteCode(rawInvite || initialClubReferral?.code);
+          const pending = queryCode ? { code: queryCode, firstSeen: Date.now() } : (typeof readPendingInvite === 'function' ? readPendingInvite() : null);
+          if (accessToken && pending?.code && typeof claimInvite === 'function') {
+            const claimed = await claimInvite(accessToken, pending);
+            if (claimed?.success && claimed?.status !== 'blocked') {
+              if (typeof autoJoinInvitedClub === 'function' && (claimed.club?.club_id != null || claimed.club?.id)) {
+                try {
+                  await autoJoinInvitedClub(accessToken, {
+                    clubId: claimed.club.id,
+                    clubNumber: claimed.club.club_id,
+                    userId: data.user.id,
+                  });
+                } catch { /* non-blocking: club join page retries idempotently */ }
+              }
+              const safeJoin = safeClubArenaPath(claimed.join_path);
+              if (safeJoin && typeof clubInviteDestRef !== 'undefined' && clubInviteDestRef) {
+                clubInviteDestRef.current = safeJoin;
+              }
+              if (typeof clearPendingInvite === 'function') clearPendingInvite();
+            }
+          }
+        } catch (_clubInviteErr) {
           /* non-blocking */
         }
       }

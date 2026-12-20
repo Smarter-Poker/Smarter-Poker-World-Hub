@@ -29,6 +29,7 @@ const LEAD_ID_RE = /^[0-9]{6,32}$/;
 
 export const META_ACTIVATION_EVENTS = new Set([
   'PhoneVerified',
+  'KingsClubJoined',
   'FirstHandPlayed',
   'FirstDrillCompleted',
   'FirstTriviaCompleted',

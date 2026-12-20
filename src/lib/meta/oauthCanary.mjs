@@ -222,6 +222,10 @@ export async function runMetaOAuthCanary({
         } else {
           checks.inviteClubName = resolvedReferral.clubName;
           checks.inviteHostName = resolvedReferral.inviterName;
+          checks.inviteClubNumber = resolvedReferral.clubNumber || null;
+          if (cleanInviteCode === 'ZG9YGMZ' && resolvedReferral.clubNumber != null && String(resolvedReferral.clubNumber) !== '25450') {
+            failures.push(`invite_resolve_wrong_club_number:${resolvedReferral.clubNumber}`);
+          }
         }
       }
     } catch (err) {

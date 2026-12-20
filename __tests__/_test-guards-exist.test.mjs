@@ -1698,6 +1698,8 @@ import './auth-cancel-banner-and-asset-url-hardening.law.test.mjs';
 import './invite-signup-funnel-polish.law.test.mjs';
 // 2026-12-19: club-invited signups attach to the invited club immediately on signup (OAuth begin, Step 2, email OTP) and never fire false Independent User alerts.
 import './club-invite-auto-attach-on-signup.law.test.mjs';
+// 2026-12-19: require Poker Alias + Avatar before joining Kings Club, Step-2 geo chip, OTP auto-submit, IAB escape URL, login auto-join, verify-phone prefill cue, Step-2 recovery, CAPI KingsClubJoined, and safe self-heal.
+import './kings-club-alias-avatar-and-conversion-hardening.law.test.mjs';
 
 test('every guard in __tests__ is reachable by CI', () => {
     const here = fs.readFileSync(path.join(REPO, '__tests__', '_test-guards-exist.test.mjs'), 'utf8');
