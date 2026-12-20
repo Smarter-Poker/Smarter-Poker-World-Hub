@@ -33,7 +33,7 @@ function isAuthorizedAdminProfile(profile) {
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecard.mjs';
 import { loadVenueInquiryReceipts } from '../../../src/lib/acquisition/venueInquiryReceipts.mjs';
-import { loadRecentSignupAttribution } from '../../../src/lib/acquisition/attributionSummary.mjs';
+import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -130,19 +130,33 @@ async function handler(req, res) {
             const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
             const dataSources = buildDataSourcesStatus(process.env);
 
-            const loadSlowBlock = async () => {
+            const loadSlowBlock = async (existingActivity = null) => {
                 const nowMs = Date.now();
                 if (!forceRefresh && slowSignupCache.data && nowMs < slowSignupCache.expiresAt) {
                     return { ...slowSignupCache.data, slowCached: true, slowCachedAt: slowSignupCache.cachedAt };
                 }
-                const growthProviders = typeof loadVenueInquiryReceipts === 'function'
-                    ? { venueInquiries: (opts) => loadVenueInquiryReceipts({ ...opts, deadlineMs: 4500 }) }
-                    : {};
+                const activityPromise = existingActivity
+                    ? Promise.resolve(existingActivity)
+                    : (typeof loadRealHumanSignupActivity === 'function'
+                        ? safePromise(loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: false }), null)
+                        : Promise.resolve(null));
+                const activity = await activityPromise;
+                const realNewAccounts = activity?.available === true && activity?.truncated === false && Number.isSafeInteger(activity?.realCounts?.new_users_7d)
+                    ? activity.realCounts.new_users_7d
+                    : null;
+                const growthProviders = {
+                    ...(typeof loadVenueInquiryReceipts === 'function'
+                        ? { venueInquiries: (opts) => loadVenueInquiryReceipts({ ...opts, deadlineMs: 4500 }) }
+                        : {}),
+                    ...(realNewAccounts !== null ? { newAccounts: realNewAccounts } : {}),
+                };
                 const [growth, attribution, seoFunnel] = await Promise.all([
                     safePromise(loadGrowthScorecard(adm, new Date(), growthProviders), null),
-                    typeof loadRecentSignupAttribution === 'function'
-                        ? safePromise(loadRecentSignupAttribution(adm, { timeoutMs: 4500 }), { available: false, truncated: false, window_days: 7 })
-                        : Promise.resolve(null),
+                    activity?.attribution
+                        ? Promise.resolve(activity.attribution)
+                        : (typeof loadRecentSignupAttribution === 'function'
+                            ? safePromise(loadRecentSignupAttribution(adm, { timeoutMs: 4500 }), { available: false, truncated: false, window_days: 7 })
+                            : Promise.resolve(null)),
                     typeof loadSeoFunnelRollup === 'function'
                         ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500 }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
                         : Promise.resolve(null),
@@ -187,18 +201,22 @@ async function handler(req, res) {
                     return Promise.resolve({ data: [] });
                 }
             };
-            const safeRecentSignupsQuery = () => {
+            const safeRecentSignupsQuery = async () => {
                 try {
-                    let q = adm
+                    let fq = adm
                         .from('profiles')
-                        .select('id, username, display_name, phone_verified, email_verified, is_horse, onboarding_complete, created_at');
-                    if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
-                    if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
-                    return safePromise(q.limit(40), { data: [] });
+                        .select('id, username, display_name, phone_verified, email_verified, is_horse, social_profile_completed, total_hands_played, created_at');
+                    if (typeof fq?.eq === 'function') fq = fq.eq('is_horse', false);
+                    if (typeof fq?.order === 'function') fq = fq.order('created_at', { ascending: false });
+                    return await safePromise(fq.limit(40), { data: [] });
                 } catch {
-                    return Promise.resolve({ data: [] });
+                    return { data: [] };
                 }
             };
+
+            const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
+                ? safePromise(loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true }), null)
+                : Promise.resolve(null);
 
             const corePromises = [
                 safePromise(adm.from('signup_health_view').select('*').maybeSingle(), { data: null, error: { message: 'Signup health view unavailable' } }),
@@ -207,13 +225,48 @@ async function handler(req, res) {
                 safeOffersQuery(),
                 safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
                 safeFunnelQuery(),
-                safeRecentSignupsQuery(),
+                realActivityPromise,
             ];
-            const slowPromise = section === 'all' ? loadSlowBlock() : Promise.resolve(null);
-            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, recentProfilesRes, slowBlock] = await Promise.all([
-                ...corePromises,
-                slowPromise,
-            ]);
+            const [healthRes, heartbeatsRes, errorsRes, offersRes, ticketsRes, funnelRes, realActivity] = await Promise.all(corePromises);
+            const slowBlock = section === 'all' ? await loadSlowBlock(realActivity) : null;
+
+            const useCanonicalCounts = Boolean(
+                realActivity?.available === true &&
+                realActivity?.truncated === false &&
+                realActivity?.realCounts
+            );
+            const mergedHealth = healthRes?.data
+                ? {
+                    ...healthRes.data,
+                    ...(useCanonicalCounts ? {
+                        new_users_15m: realActivity.realCounts.new_users_15m,
+                        new_users_1h: realActivity.realCounts.new_users_1h,
+                        new_users_24h: realActivity.realCounts.new_users_24h,
+                        last_signup_at: realActivity.realCounts.last_signup_at || healthRes.data.last_signup_at || null,
+                    } : {}),
+                }
+                : null;
+
+            let recentSignups = Array.isArray(realActivity?.recentSignups) && realActivity.available
+                ? realActivity.recentSignups
+                : null;
+            if (!recentSignups) {
+                const fallbackProfilesRes = await safeRecentSignupsQuery();
+                recentSignups = (Array.isArray(fallbackProfilesRes?.data) ? fallbackProfilesRes.data : [])
+                    .filter((row) => !isSyntheticProfileRow(row))
+                    .slice(0, 15)
+                    .map((row) => ({
+                        id: row.id || null,
+                        username: row.username || null,
+                        displayName: row.display_name || null,
+                        authProvider: row.auth_provider || 'email',
+                        phoneVerified: row.phone_verified === true,
+                        emailVerified: row.email_verified === true,
+                        profileCompleted: row.profile_completed === true || row.social_profile_completed === true,
+                        totalHandsPlayed: Number(row.total_hands_played || 0),
+                        createdAt: row.created_at || null,
+                    }));
+            }
 
             const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
             const kingsClubInvites = {
@@ -225,18 +278,6 @@ async function handler(req, res) {
                 sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
             };
             const ticketRows = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
-            const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
-                .filter((row) => !isSyntheticProfileRow(row))
-                .slice(0, 15)
-                .map((row) => ({
-                    id: row.id || null,
-                    username: row.username || null,
-                    displayName: row.display_name || null,
-                    phoneVerified: row.phone_verified === true,
-                    emailVerified: row.email_verified === true,
-                    onboardingComplete: row.onboarding_complete === true,
-                    createdAt: row.created_at || null,
-                }));
             const funnelRows = Array.isArray(funnelRes?.data) ? funnelRes.data : [];
             const byCampaign = {};
             const byProvider = {};
@@ -267,7 +308,7 @@ async function handler(req, res) {
             };
             const basePayload = {
                 section,
-                health: healthRes?.data || null,
+                health: mergedHealth,
                 heartbeats: Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [],
                 errors: Array.isArray(errorsRes?.data) ? errorsRes.data : [],
                 error: healthRes?.error?.message || null,

@@ -24,7 +24,7 @@ import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import GrowthScorecard from '../../src/components/admin/GrowthScorecard';
 import { loadGrowthScorecard } from '../../src/lib/acquisition/growthScorecard.mjs';
-import { loadRecentSignupAttribution } from '../../src/lib/acquisition/attributionSummary.mjs';
+import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../src/lib/acquisition/seoFunnelRollup.mjs';
 import {
     computeVariantSignificance,
@@ -92,22 +92,24 @@ export async function getServerSideProps({ req, res }) {
             return Promise.resolve({ data: [] });
         }
     };
-    const safeRecentProfilesQuery = () => {
+    const safeRecentProfilesQuery = async () => {
         try {
-            let q = adm.from('profiles').select('id, username, display_name, phone_verified, email_verified, is_horse, onboarding_complete, created_at');
-            if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
-            if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
-            return Promise.resolve(q.limit(40)).catch(() => ({ data: [] }));
+            let fq = adm.from('profiles').select('id, username, display_name, phone_verified, email_verified, is_horse, social_profile_completed, total_hands_played, created_at');
+            if (typeof fq?.eq === 'function') fq = fq.eq('is_horse', false);
+            if (typeof fq?.order === 'function') fq = fq.order('created_at', { ascending: false });
+            return await Promise.resolve(fq.limit(40)).catch(() => ({ data: [] }));
         } catch {
-            return Promise.resolve({ data: [] });
+            return { data: [] };
         }
     };
-    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes, recentProfilesRes] = await Promise.all([
+    const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
+        ? Promise.resolve().then(() => loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true })).catch(() => null)
+        : Promise.resolve(null);
+    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
-        loadGrowthScorecard(adm),
-        loadRecentSignupAttribution(adm),
+        realActivityPromise,
         (typeof loadSeoFunnelRollup === 'function'
             ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 6500 }))
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
@@ -115,8 +117,28 @@ export async function getServerSideProps({ req, res }) {
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
         Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
-        safeRecentProfilesQuery(),
     ]);
+    const useCanonicalCounts = Boolean(realActivity?.available === true && realActivity?.truncated === false && realActivity?.realCounts);
+    const realNewAccounts = useCanonicalCounts && Number.isSafeInteger(realActivity.realCounts.new_users_7d)
+        ? realActivity.realCounts.new_users_7d
+        : null;
+    const [growth, attribution] = await Promise.all([
+        realNewAccounts !== null
+            ? loadGrowthScorecard(adm, new Date(), { newAccounts: realNewAccounts })
+            : loadGrowthScorecard(adm),
+        realActivity?.attribution ? Promise.resolve(realActivity.attribution) : loadRecentSignupAttribution(adm),
+    ]);
+    const mergedHealth = healthRes.data
+        ? {
+            ...healthRes.data,
+            ...(useCanonicalCounts ? {
+                new_users_15m: realActivity.realCounts.new_users_15m,
+                new_users_1h: realActivity.realCounts.new_users_1h,
+                new_users_24h: realActivity.realCounts.new_users_24h,
+                last_signup_at: realActivity.realCounts.last_signup_at || healthRes.data.last_signup_at || null,
+            } : {}),
+        }
+        : null;
 
     const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
     const kingsClubInvites = {
@@ -129,22 +151,30 @@ export async function getServerSideProps({ req, res }) {
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const kingsClubAdFunnel = aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []);
-    const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
-        .filter((row) => !isSyntheticProfileRow(row))
-        .slice(0, 15)
-        .map((row) => ({
-            id: row.id || null,
-            username: row.username || null,
-            displayName: row.display_name || null,
-            phoneVerified: row.phone_verified === true,
-            emailVerified: row.email_verified === true,
-            onboardingComplete: row.onboarding_complete === true,
-            createdAt: row.created_at || null,
-        }));
+    let recentSignups = Array.isArray(realActivity?.recentSignups) && realActivity.available
+        ? realActivity.recentSignups
+        : null;
+    if (!recentSignups) {
+        const recentProfilesRes = await safeRecentProfilesQuery();
+        recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
+            .filter((row) => !isSyntheticProfileRow(row))
+            .slice(0, 15)
+            .map((row) => ({
+                id: row.id || null,
+                username: row.username || null,
+                displayName: row.display_name || null,
+                authProvider: row.auth_provider || 'email',
+                phoneVerified: row.phone_verified === true,
+                emailVerified: row.email_verified === true,
+                profileCompleted: row.profile_completed === true || row.social_profile_completed === true,
+                totalHandsPlayed: Number(row.total_hands_played || 0),
+                createdAt: row.created_at || null,
+            }));
+    }
 
     return {
         props: {
-            health: healthRes.data || null,
+            health: mergedHealth,
             heartbeats: heartbeatsRes.data || [],
             errors: errorsRes.data || [],
             error: healthRes.error?.message || null,
@@ -1376,7 +1406,9 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
                                             <span style={S.funnelStepRate}>
                                                 {idx === 0
                                                     ? stage.stepContext
-                                                    : `${formatFunnelRate(stage.stepRate)} Conversion (${stage.stepContext})`}
+                                                    : (typeof stage.stepRate === 'number' && stage.stepRate > 100
+                                                        ? `Cross-Surface Ratio (${formatFunnelRate(stage.stepRate)}, Includes Direct Entries)`
+                                                        : `${formatFunnelRate(stage.stepRate)} Conversion (${stage.stepContext})`)}
                                             </span>
                                         </div>
                                     </div>
@@ -1405,7 +1437,11 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
                         <div className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: '3px solid #38bdf8' }}>
                             <div style={S.attrLabel}>Engaged To Sheet Opened</div>
                             <div style={S.attrValue}>{formatFunnelRate(rates.engagedToSheetPct)}</div>
-                            <div style={S.attrMeta}>Stage 1 To Stage 2 Rate</div>
+                            <div style={S.attrMeta}>
+                                {typeof rates.engagedToSheetPct === 'number' && rates.engagedToSheetPct > 100
+                                    ? 'Cross-Surface Ratio (Direct Sheet Opens Included)'
+                                    : 'Stage 1 To Stage 2 Rate'}
+                            </div>
                         </div>
                         <div className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: '3px solid #0ea5e9' }}>
                             <div style={S.attrLabel}>Sheet Opened To Auth Click</div>
@@ -1415,7 +1451,11 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
                         <div className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: '3px solid #86daff' }}>
                             <div style={S.attrLabel}>Auth Click To Activated</div>
                             <div style={S.attrValue}>{formatFunnelRate(rates.authIntentToActivatedPct)}</div>
-                            <div style={S.attrMeta}>Stage 3 To Stage 4 Rate</div>
+                            <div style={S.attrMeta}>
+                                {typeof rates.authIntentToActivatedPct === 'number' && rates.authIntentToActivatedPct > 100
+                                    ? 'Cross-Surface Ratio (All-Route Signups Included)'
+                                    : 'Stage 3 To Stage 4 Rate'}
+                            </div>
                         </div>
                         <div
                             className={consoleStyles.metric}
@@ -1584,14 +1624,16 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                             <tr>
                                 <th style={S.th}>When</th>
                                 <th style={S.th}>Player</th>
+                                <th style={S.th}>Provider</th>
                                 <th style={S.th}>Verification</th>
-                                <th style={S.th}>Onboarding</th>
+                                <th style={S.th}>Activity</th>
                                 <th style={S.th}>Copy</th>
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((row, idx) => {
                                 const rowKey = row.id || `${row.username || 'row'}-${idx}`;
+                                const hands = Number(row.totalHandsPlayed || 0);
                                 return (
                                     <tr key={rowKey}>
                                         <td style={S.td}>{fmtAge(row.createdAt, nowMs)}</td>
@@ -1599,6 +1641,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                                             <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
                                             {row.displayName && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.displayName}</div>}
                                         </td>
+                                        <td style={S.td}><code>{row.authProvider || 'email'}</code></td>
                                         <td style={S.td}>
                                             <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
                                                 Email: {row.emailVerified ? 'Verified' : 'Unverified'}
@@ -1608,8 +1651,8 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                                             </div>
                                         </td>
                                         <td style={S.td}>
-                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: row.onboardingComplete ? '#166534' : '#1e3a5f', color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
-                                                {row.onboardingComplete ? 'Complete' : 'In Progress'}
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: hands > 0 ? '#166534' : (row.profileCompleted ? '#1d4ed8' : '#1e3a5f'), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                {hands > 0 ? `${hands} Hands` : (row.profileCompleted ? 'Profile Done' : 'New Signup')}
                                             </span>
                                         </td>
                                         <td style={S.td}>
@@ -2204,7 +2247,11 @@ function KingsClubAdFunnelCard({ funnel }) {
             <div style={S.attrProviderGrid}>
                 {stages.map((st, idx) => {
                     const prevCount = idx > 0 ? stages[idx - 1].count : 0;
-                    const rateLabel = idx === 0 ? 'Entry Stage' : `${pctOf(st.count, prevCount)} Of Prev Step`;
+                    const rateLabel = idx === 0
+                        ? 'Entry Stage'
+                        : (prevCount > 0 && st.count > prevCount
+                            ? 'Direct + Click Entry'
+                            : `${pctOf(st.count, prevCount)} Of Prev Step`);
                     return (
                         <div key={st.key} className={consoleStyles.metric} style={{ ...S.attrCard, borderLeft: `3px solid ${st.accent}` }}>
                             <div style={S.attrLabel}>{st.label}</div>

@@ -77,7 +77,7 @@ export default async function handler(req, res) {
         const start = Date.now();
         const [viewRes, attributionRes, seoFunnelRes] = await Promise.all([
             sb.from('signup_health_view').select('*').maybeSingle(),
-            loadRecentSignupAttribution(sb, { windowDays: 7, maxPages: 5, timeoutMs: 1800 })
+            loadRecentSignupAttribution(sb, { windowDays: 7, maxPages: 10, timeoutMs: 2500 })
                 .catch(() => ({ available: false, truncated: false, window_days: 7, ...summarizeSignupAttribution([]) })),
             (typeof loadSeoFunnelRollup === 'function'
                 ? Promise.resolve().then(() => loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 3000 }))
@@ -96,9 +96,22 @@ export default async function handler(req, res) {
         }
 
         // ── Decide status from the row ─────────────────────────────────────
-        const new24h = Number(data?.new_users_24h ?? 0);
-        const new1h = Number(data?.new_users_1h ?? 0);
-        const new15m = Number(data?.new_users_15m ?? 0);
+        // Prefer canonical real-human counts (excludes soft-deleted PostDeploy/
+        // crest_cert test users, horses, and @probe.smarter.* accounts) whenever
+        // the complete Auth scan succeeded; fall back to signup_health_view.
+        const useRealCounts = Boolean(
+            attributionRes?.available === true &&
+            attributionRes?.truncated === false &&
+            attributionRes?.realCounts &&
+            Number(attributionRes.realCounts.excludedSyntheticCount || 0) > 0 &&
+            Number.isFinite(attributionRes.realCounts.new_users_24h)
+        );
+        const new24h = useRealCounts ? Number(attributionRes.realCounts.new_users_24h) : Number(data?.new_users_24h ?? 0);
+        const new1h = useRealCounts ? Number(attributionRes.realCounts.new_users_1h) : Number(data?.new_users_1h ?? 0);
+        const new15m = useRealCounts ? Number(attributionRes.realCounts.new_users_15m) : Number(data?.new_users_15m ?? 0);
+        const lastSignupAt = useRealCounts
+            ? (attributionRes.realCounts.last_signup_at || data?.last_signup_at || null)
+            : (data?.last_signup_at || null);
         const errors1h = Number(data?.errors_1h ?? 0);
         const errors24h = Number(data?.errors_24h ?? 0);
 
@@ -131,7 +144,7 @@ export default async function handler(req, res) {
                 trigger_errors_24h: errors24h,
             },
             timestamps: {
-                last_signup_at: data?.last_signup_at || null,
+                last_signup_at: lastSignupAt,
                 last_error_at: data?.last_error_at || null,
                 checked_at: new Date().toISOString(),
             },

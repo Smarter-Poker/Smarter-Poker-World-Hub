@@ -14,7 +14,7 @@ import {
   installLastRouteRecorder,
 } from '../src/lib/resumeRoute.js';
 import { installPromptDelay } from '../src/lib/signupExperience.mjs';
-import { loadRecentSignupAttribution } from '../src/lib/acquisition/attributionSummary.mjs';
+import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../src/lib/acquisition/attributionSummary.mjs';
 import { recordAndNotifyHostClubInviteSignup } from '../src/lib/acquisition/hostInviteTicketAlert.mjs';
 import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewUserAlert.mjs';
 import { runKingsClubInviteOffers } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
@@ -395,4 +395,74 @@ test('OperatorConsoleShell exposes 1-tap Console Switcher and 2FA status pill, a
   assert.match(pwaSpec, /Standalone Mobile Escape/);
   assert.match(pwaSpec, /sp:last-route/);
   assert.match(pwaSpec, /\/admin\/signup-health/);
+});
+
+test('real-human signup counts exclude soft-deleted users, horses, probe.smarter.poker, PostDeploy, and crest_cert across activity, scorecard, and health API', async () => {
+  const now = Date.now();
+  const min5Ago = new Date(now - 5 * 60_000).toISOString();
+  const hr2Ago = new Date(now - 2 * 3600_000).toISOString();
+  const day3Ago = new Date(now - 3 * 86400_000).toISOString();
+  const mockSb = {
+    auth: {
+      admin: {
+        listUsers: async () => ({
+          data: {
+            users: [
+              { id: 'real-1', email: 'player1@gmail.com', email_confirmed_at: min5Ago, created_at: min5Ago, app_metadata: { provider: 'google' }, user_metadata: {} },
+              { id: 'real-2', email: 'player2@yahoo.com', email_confirmed_at: hr2Ago, created_at: hr2Ago, app_metadata: { provider: 'facebook' }, user_metadata: {} },
+              { id: 'real-3', email: 'player3@gmail.com', email_confirmed_at: day3Ago, created_at: day3Ago, app_metadata: { provider: 'email' }, user_metadata: {} },
+              { id: 'horse-1', email: 'horse1@gmail.com', created_at: min5Ago, app_metadata: { provider: 'email' }, user_metadata: {} },
+              { id: 'deleted-1', email: 'player4@gmail.com', deleted_at: min5Ago, created_at: min5Ago, app_metadata: { provider: 'email' }, user_metadata: {} },
+              { id: 'scrambled-1', email: '_4KG0Dlyh4tdO5zpahKXIviEs', created_at: min5Ago, app_metadata: {}, user_metadata: {} },
+              { id: 'probe-1', email: 'home-games-host@probe.smarter.poker', created_at: min5Ago, app_metadata: { provider: 'email' }, user_metadata: {} },
+              { id: 'cert-1', email: 'ca-customization-cert@example.invalid', created_at: min5Ago, app_metadata: { provider: 'email' }, user_metadata: { username: 'PostDeploy123' } },
+              { id: 'crest-1', email: 'someone@gmail.com', created_at: min5Ago, app_metadata: { provider: 'email' }, user_metadata: { username: 'crest_cert_999' } },
+            ],
+          },
+          error: null,
+        }),
+      },
+    },
+    from: (table) => ({
+      select: () => ({
+        in: async () => ({
+          data: table === 'profiles' ? [
+            { id: 'real-1', username: 'AceKing', display_name: 'Ace', is_horse: false, phone_verified: true, email_verified: false, social_profile_completed: true, total_hands_played: 12 },
+            { id: 'real-2', username: 'RiverQueen', display_name: null, is_horse: false, phone_verified: false, email_verified: true, social_profile_completed: false, total_hands_played: 0 },
+            { id: 'real-3', username: 'TurnJack', display_name: null, is_horse: false, phone_verified: false, email_verified: false, social_profile_completed: false, total_hands_played: 5 },
+            { id: 'horse-1', username: 'StableBot', display_name: null, is_horse: true, phone_verified: false, email_verified: false, social_profile_completed: false, total_hands_played: 99 },
+          ] : [],
+          error: null,
+        }),
+      }),
+    }),
+  };
+  const act = await loadRealHumanSignupActivity(mockSb, { now, timeoutMs: 2000, maxPages: 1, perPage: 100, includeRecent: true });
+  assert.equal(act.available, true);
+  assert.equal(act.realCounts.new_users_15m, 1);
+  assert.equal(act.realCounts.new_users_1h, 1);
+  assert.equal(act.realCounts.new_users_24h, 2);
+  assert.equal(act.realCounts.new_users_7d, 3);
+  assert.equal(act.attribution.totalSignups, 3);
+  assert.equal(act.attribution.last_24h.totalSignups, 2);
+  assert.equal(act.recentSignups.length, 3);
+  assert.equal(act.recentSignups[0].username, 'AceKing');
+  assert.equal(act.recentSignups[0].emailVerified, true, 'Auth email_confirmed_at counts as emailVerified');
+  assert.equal(act.recentSignups[0].totalHandsPlayed, 12);
+
+  const scorecard = read('src/lib/acquisition/growthScorecard.mjs');
+  assert.match(scorecard, /providers\.newAccounts/);
+  assert.match(scorecard, /not\('is_horse', 'is', true\)/);
+
+  const healthApi = read('pages/api/health/signup.js');
+  assert.match(healthApi, /attributionRes\?\.realCounts/);
+
+  const apiSrc = read('pages/api/admin/auth-health-data.js');
+  assert.match(apiSrc, /loadRealHumanSignupActivity/);
+  assert.match(apiSrc, /newAccounts:\s*realNewAccounts/);
+
+  const uiSrc = read('pages/admin/signup-health.js');
+  assert.match(uiSrc, /loadRealHumanSignupActivity/);
+  assert.match(uiSrc, /Cross-Surface Ratio/);
+  assert.match(uiSrc, /Direct \+ Click Entry/);
 });
