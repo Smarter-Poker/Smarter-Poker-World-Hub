@@ -1,0 +1,65 @@
+.reward, .choices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.reward .action, .choices button, .choices > a, .support summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid #5885ad;
+  border-radius: 10px;
+  background: #102842;
+  color: #d8f1ff;
+  font: 600 14px/1.35 system-ui, sans-serif;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.reward .action:first-of-type, .choices button[aria-pressed="true"], .choices button[type="submit"] {
+  background: #0955b5;
+  color: white;
+  border-color: #80caff;
+}
+.reward a:focus-visible, .support :focus-visible {
+  outline: 2px solid #8bdcff;
+  outline-offset: 1px;
+}
+.support {
+  margin: 8px 12px;
+  color: #ecf6ff;
+  font: 14px/1.45 system-ui, sans-serif;
+}
+.support summary {
+  justify-content: space-between;
+}
+.support summary::after { content: '+'; }
+.support[open] > summary::after, .choices details[open] summary::after { content: '−'; }
+.choices {
+  padding: 10px;
+  margin-top: 6px;
+  background: #08192b;
+  border-radius: 12px;
+}
+.choices p { margin: 4px; }
+.choices a { color: #a3e1ff; }
+.choices form { margin-top: 10px; }
+.choices textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: white;
+  background: #0b2136;
+  border: 1px solid #749bbb;
+  border-radius: 8px;
+  margin: 6px 0;
+  padding: 8px;
+}
+.choices button:disabled { opacity: 0.65; cursor: default; }

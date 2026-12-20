@@ -24,6 +24,7 @@ function getSupabase() {
 
 const DONE = '/hub/club-arena/?emailVerified=1';
 const DONE_WITH_CHIPS = '/hub/club-arena/?emailVerified=1&welcome=chips';
+const DONE_WITH_TICKET = '/hub/club-arena/clubs/a41434bb-8d0c-400a-8f0d-e8b3d65afed4/cashier?tab=tickets&emailVerified=1&welcome=ticket';
 const FAILED = '/hub?emailVerify=expired';
 
 export default async function handler(req, res) {
@@ -69,14 +70,32 @@ export default async function handler(req, res) {
         }
 
         let granted = false;
+        let grantedTicket = false;
         try {
-            const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });
-            if (bonusErr) console.warn('[email-verify] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
-            else granted = bonus?.success === true && bonus?.status === 'granted';
-        } catch (bonusThrow) {
-            console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
+            const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+            const { notify } = await import('../../../src/lib/notify.js');
+            const adOfferRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
+                userId: check.userId,
+                email,
+                notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
+            });
+            if (adOfferRes?.success && (adOfferRes?.status === 'auto_issued' || adOfferRes?.status === 'already_issued')) {
+                if (adOfferRes.offerType === 'ticket35') grantedTicket = true;
+                else if (adOfferRes.offerType === 'chips25') granted = true;
+            }
+        } catch (adOfferThrow) {
+            console.warn('[email-verify] Kings Club ad offer auto-payout threw:', adOfferThrow?.message || adOfferThrow);
         }
-        return res.redirect(302, granted ? DONE_WITH_CHIPS : DONE);
+        if (!granted && !grantedTicket) {
+            try {
+                const { data: bonus, error: bonusErr } = await supabase.rpc('fn_ca_kingfish_signup_bonus', { p_user_id: check.userId });
+                if (bonusErr) console.warn('[email-verify] fn_ca_kingfish_signup_bonus failed:', bonusErr.message);
+                else granted = bonus?.success === true && bonus?.status === 'granted';
+            } catch (bonusThrow) {
+                console.warn('[email-verify] fn_ca_kingfish_signup_bonus threw:', bonusThrow?.message || bonusThrow);
+            }
+        }
+        return res.redirect(302, grantedTicket ? DONE_WITH_TICKET : granted ? DONE_WITH_CHIPS : DONE);
     } catch (err) {
         if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch (_e) { console.warn('[App] Handled exception:', _e?.message || _e); }

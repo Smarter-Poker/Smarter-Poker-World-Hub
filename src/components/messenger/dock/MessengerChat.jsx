@@ -1,4 +1,6 @@
-import { PokerAlias } from './PokerAlias';
+import { ArenaRewardMessage, useArenaRewards } from '../ArenaRewardMessage';
+import { arenaCard } from '../../../lib/messenger/arenaRewards.mjs';
+import { PokerAlias, SupportBadge } from './PokerAlias';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
@@ -96,6 +98,7 @@ function DockMediaView({ media, dimensions = null, replyQuote }) {
 export default function MessengerChat({ actorId, identity, conversation, services, continuityOwner, onMinimize, onClose, onRead }) {
     const id = conversation.id;
     const [messages, setMessages] = useState([]);
+    const arenaRewards = useArenaRewards(services.supabase, actorId, messages);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [typing, setTyping] = useState(false);
@@ -460,7 +463,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <img className="dock-chat-avatar" src={chatAvatarSrc} alt="" />
             <div className="dock-chat-person">
               <button type="button" className="dock-open-chat" title={dockAccountLabel(conversation, actorId)} aria-label={`Open Conversation With ${account.name}`} onClick={openFull} />
-              <strong data-user-content>{account.alias ? account.name : <PokerAlias conversation={conversation} account={account} />}</strong>
+              <strong data-user-content><SupportBadge thread={conversation} />{account.alias ? account.name : <PokerAlias conversation={conversation} account={account} />}</strong>
               <small data-user-content>{account.alias ? <PokerAlias conversation={conversation} account={account} /> : <span key={typing ? 'typing' : 'idle'}>{typing ? 'Typing...' : 'Messenger'}</span>}</small>
             </div>
             {canCall && <button type="button" className="dock-call" aria-label={`Voice Call ${name}`} title="Voice Call" onClick={() => call('audio')}><Phone size={19} /></button>}
@@ -487,6 +490,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             {!loading && !messages.length && !error && <p key="dock-empty" className="dock-empty"><span>{`Start A Conversation With ${name}`}</span></p>}
             {messages.map(message => {
                 const own = message.sender_id === actorId;
+                const rewardCard = arenaCard(message, actorId, arenaRewards);
                 const { replyQuote, body } = extractReplyPrefix(message.content || '');
                 const media = !message.is_deleted && message.message_type !== 'invoice' && safeMedia(message.content);
                 const visualMedia = Boolean(media && isVisualMediaKind(media.kind));
@@ -498,6 +502,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
                             : visualMedia ? <DockMedia key="dock-visual-media" media={media} dimensions={extractMediaDimensions(message.media_metadata || message.metadata)} replyQuote={replyQuote} />
                             : media?.kind === 'audio' ? <Fragment key="dock-audio-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<DockAudio url={media.url} /></Fragment>
                             : String(body || '').startsWith('[CALL_RECEIPT]') ? <span className="dock-call-receipt">{messengerPreviewText(body, 0)}</span>
+                            : rewardCard ? <ArenaRewardMessage key="dock-reward" card={rewardCard} messageId={message.id} />
                             : <Fragment key="dock-text-body">{replyQuote && <div className="dock-reply-quote">{replyQuote}</div>}<span>{body}</span></Fragment>}
                     </div>
                     {own && <small className="dock-message-status">{message.status === 'sending' ? <span key="status-sending">Sending...</span> : message.status === 'failed' ? <button key="status-failed" type="button" onClick={() => { const operation = ops.current.get(message.request_id); if (operation) void attempt(operation); }}>Not Sent. Retry</button> : message.is_read || message.status === 'read' ? <span key="status-read">Seen</span> : <span key="status-sent">Sent</span>}</small>}

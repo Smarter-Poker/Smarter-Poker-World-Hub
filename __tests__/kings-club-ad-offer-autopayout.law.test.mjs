@@ -1,0 +1,294 @@
+/**
+ * LAW: Kings Club Paid Ad Offer Auto-Payout (25-Chip Bankroll Builder & 35-Chip Tournament Ticket)
+ *
+ * Enforces owner requirements (Dan, 2026-12-20):
+ *   1. Both Verified Phone (Twilio SMS) AND Verified Email (profiles.email_verified)
+ *      plus chosen real Poker Alias & active Kings Club (#25450) membership required.
+ *   2. 35-chip tournament tickets expire after 30 days (enforced by DB trigger guard
+ *      AND hourly expiry sweep that refunds 35 chips back to Midway Union promo_wallet).
+ *   3. Daily auto-payout safety cap of 50/day pauses excess signups into manual review.
+ *   4. Zero edits to hash-pinned Club Arena cashier RPCs; full balanced ledger invariant.
+ *   5. Offer attribution flows cleanly through /i/<code>, ?p= tokens, Route B phone match,
+ *      signup branding, verify-otp, email/verify, join-club, cron sweep, and /admin/signup-health.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  KINGS_CLUB_AD_OFFERS,
+  KINGS_CLUB_AD_OFFER_DAILY_CAP,
+  describeKingsClubAdOffer,
+  inferKingsClubAdOfferFromCampaign,
+  normalizeKingsClubAdOffer,
+} from '../src/lib/acquisition/kingsClubAdOffers.mjs';
+import {
+  attemptKingsClubAdOfferAutoPayout,
+  buildAutoPayoutConfirmationEmail,
+  resolveUserKingsClubAdOffer,
+  runKingsClubAdOfferSweep,
+  seedKingsClubAdOffer,
+} from '../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
+import { resolveClubInvitePromo } from '../src/lib/clubInvitePromo.mjs';
+import { sealPrefillToken, openPrefillToken } from '../src/lib/signupPrefillToken.js';
+import { sendEmailVerification } from '../src/lib/email/sendEmailVerification.mjs';
+
+const ROOT = process.cwd();
+const readRepo = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+test('offer classifier normalizes explicit tags and matches live Meta ad names accurately', () => {
+  assert.equal(KINGS_CLUB_AD_OFFER_DAILY_CAP, 50);
+  assert.equal(KINGS_CLUB_AD_OFFERS.chips25.amount, 25);
+  assert.equal(KINGS_CLUB_AD_OFFERS.chips25.expiryDays, null);
+  assert.equal(KINGS_CLUB_AD_OFFERS.ticket35.amount, 35);
+  assert.equal(KINGS_CLUB_AD_OFFERS.ticket35.expiryDays, 30);
+
+  assert.equal(normalizeKingsClubAdOffer('chips25'), 'chips25');
+  assert.equal(normalizeKingsClubAdOffer('25'), 'chips25');
+  assert.equal(normalizeKingsClubAdOffer('bankroll_builder'), 'chips25');
+  assert.equal(normalizeKingsClubAdOffer('ticket35'), 'ticket35');
+  assert.equal(normalizeKingsClubAdOffer('35'), 'ticket35');
+  assert.equal(normalizeKingsClubAdOffer('nightly_35k'), 'ticket35');
+  assert.equal(normalizeKingsClubAdOffer('1000_free_chips'), null);
+  assert.equal(normalizeKingsClubAdOffer(''), null);
+
+  // Live Meta ads from Dan's account
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Bankroll Ad 3 v10' }),
+    'chips25',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Nightly 35K Free Ticket 4C' }),
+    'ticket35',
+  );
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Nightly 35K Trailer v6' }),
+    'ticket35',
+  );
+  // Generic ads without an explicit offer tag fail closed to null
+  assert.equal(
+    inferKingsClubAdOfferFromCampaign({ adName: 'New Leads Ad - Lightning Ad 1 v10' }),
+    null,
+  );
+  assert.equal(describeKingsClubAdOffer('ticket35')?.expiryDays, 30);
+});
+
+test('encrypted ?p= prefill token round-trips offer, adId, and formId securely', () => {
+  const secret = 'test-signing-secret-for-kings-club-ad-offer-unit-test';
+  const token = sealPrefillToken(
+    {
+      firstName: 'Mike',
+      lastName: 'K',
+      email: 'mike@example.com',
+      phone: '5125550199',
+      offer: 'ticket35',
+      adId: '120249378908140539',
+      formId: '1175032342182015',
+    },
+    { secret },
+  );
+  assert.ok(token);
+  const opened = openPrefillToken(token, { secret });
+  assert.equal(opened?.firstName, 'Mike');
+  assert.equal(opened?.offer, 'ticket35');
+  assert.equal(opened?.adId, '120249378908140539');
+  assert.equal(opened?.formId, '1175032342182015');
+});
+
+test('resolveClubInvitePromo dynamically tailors Kings Club copy for chips25, ticket35, and default invites', () => {
+  const base = {
+    kind: 'club',
+    code: 'ZG9YGMZ',
+    clubNumber: '25450',
+    clubName: 'KINGS CLUB',
+    inviterName: 'Dan Bekavac',
+    alias: 'KingFish',
+  };
+  const chips = resolveClubInvitePromo({ ...base, adOffer: 'chips25' });
+  assert.equal(chips.adOffer, 'chips25');
+  assert.match(chips.step1Promise, /25 Free Bankroll Builder Chips/);
+  assert.match(chips.step1Promise, /Verify Your Phone & Email/);
+
+  const ticket = resolveClubInvitePromo({ ...base, adOffer: 'ticket35' });
+  assert.equal(ticket.adOffer, 'ticket35');
+  assert.match(ticket.step1Promise, /35 Free Tournament Ticket/);
+  assert.match(ticket.step2Subline, /Valid 30 Days/);
+
+  const plain = resolveClubInvitePromo(base);
+  assert.equal(plain.adOffer, null);
+  assert.match(plain.completionTicketLine, /Send This Username To Your Host/);
+});
+
+test('sendEmailVerification tailors email subject and CTA for chips25 and ticket35 offers', async () => {
+  const sent = [];
+  const mockSend = async (msg) => {
+    sent.push(msg);
+    return { ok: true, id: 'email_1' };
+  };
+  await sendEmailVerification({
+    userId: '11111111-1111-4111-8111-111111111111',
+    email: 'player@example.com',
+    adOffer: 'chips25',
+    send: mockSend,
+    secret: 'test-verify-secret-key-123456',
+  });
+  await sendEmailVerification({
+    userId: '22222222-2222-4222-8222-222222222222',
+    email: 'player2@example.com',
+    adOffer: 'ticket35',
+    send: mockSend,
+    secret: 'test-verify-secret-key-123456',
+  });
+  assert.equal(sent.length, 2);
+  assert.match(sent[0].subject, /25 Free KINGS CLUB Chips/);
+  assert.match(sent[1].subject, /35 KINGS CLUB Tournament Ticket/);
+  assert.match(sent[1].html, /valid for 30 days/i);
+});
+
+test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, and notifies owner', async () => {
+  const rpcCalls = [];
+  const emails = [];
+  const ownerNotices = [];
+  const fakeDb = {
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        is() { return this; },
+        order() { return this; },
+        limit() { return this; },
+        maybeSingle: async () => {
+          if (table === 'club_invite_promo_offers') {
+            return { data: { offer_type: 'ticket35', invite_code: 'ZG9YGMZ', status: 'pending' } };
+          }
+          if (table === 'profiles') {
+            return { data: { username: 'AceHigh77' } };
+          }
+          return { data: null };
+        },
+        upsert: async () => ({ error: null }),
+        update() { return this; },
+      };
+    },
+    rpc: async (name, args) => {
+      rpcCalls.push({ name, args });
+      if (name === 'fn_claim_kings_club_ad_offer') {
+        return {
+          data: {
+            success: true,
+            replayed: false,
+            status: 'auto_issued',
+            offer_type: 'ticket35',
+            amount: 35,
+            ticket_id: '33333333-3333-4333-8333-333333333333',
+            transaction_id: '44444444-4444-4444-8444-444444444444',
+            expires_at: '2027-01-19T18:00:00.000Z',
+            today_count: 1,
+            daily_cap: 50,
+          },
+          error: null,
+        };
+      }
+      if (name === 'fn_expire_kings_club_ad_promo_tickets') {
+        return { data: { success: true, expired_count: 2, failed_count: 0 }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  };
+
+  const resolved = await resolveUserKingsClubAdOffer(fakeDb, { userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' });
+  assert.equal(resolved?.offerType, 'ticket35');
+
+  const seeded = await seedKingsClubAdOffer(fakeDb, {
+    userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    offerType: 'ticket35',
+  });
+  assert.equal(seeded.seeded, true);
+
+  const res = await attemptKingsClubAdOfferAutoPayout(fakeDb, {
+    userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    email: 'ace@example.com',
+    sendEmail: async (m) => { emails.push(m); return { ok: true }; },
+    notifyOwner: async (n) => { ownerNotices.push(n); },
+  });
+  assert.equal(res.success, true);
+  assert.equal(res.status, 'auto_issued');
+  assert.equal(res.amount, 35);
+  assert.equal(rpcCalls[0].name, 'fn_claim_kings_club_ad_offer');
+  assert.equal(emails.length, 1);
+  assert.match(emails[0].subject, /35 Free KINGS CLUB Tournament Ticket/);
+  assert.equal(ownerNotices.length, 1);
+  assert.match(ownerNotices[0].title, /Auto-Issued 35 Ticket To AceHigh77/);
+
+  const sweep = await runKingsClubAdOfferSweep(fakeDb, { limit: 25 });
+  assert.equal(sweep.expiredCount, 2);
+
+  const chipsEmail = buildAutoPayoutConfirmationEmail({ offerType: 'chips25', username: 'Grinder99' });
+  assert.match(chipsEmail.subject, /25 Free Bankroll Builder Chips/);
+});
+
+test('SQL migration enforces dual verification, 30-day expiry, 50/day cap, and balanced ledger without altering pinned cashier RPCs', () => {
+  const sql = [
+    readRepo('supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql'),
+    readRepo('supabase/migrations/20261220180501_kings_club_ad_offer_autopayout_rpcs.sql'),
+    readRepo('supabase/migrations/20261220180502_kings_club_ad_offer_autopayout_triggers.sql'),
+  ].join('\n');
+  // Dual verification (phone AND email)
+  assert.match(sql, /v_profile\.phone_verified IS DISTINCT FROM true/);
+  assert.match(sql, /v_profile\.email_verified IS DISTINCT FROM true/);
+  // 30-day expiration (trigger guard + hourly sweep refunding to Midway Union promo_wallet)
+  assert.match(sql, /interval '30 days'/);
+  assert.match(sql, /trg_ca_union_promo_ticket_expiry_guard/);
+  assert.match(sql, /fn_expire_kings_club_ad_promo_tickets/);
+  assert.match(sql, /set_config\('app\.ledger_category', 'refund', true\)/);
+  assert.doesNotMatch(sql, /'escrow_release'/);
+  // Promo play-through trigger on ticket redemption
+  assert.match(sql, /trg_ca_union_promo_ticket_play_through/);
+  assert.match(sql, /fn_ca_promo_play_through_record_grant/);
+  // Daily cap of 50/day
+  assert.match(sql, /kings_club_ad_offer_daily_cap', 50/);
+  // Exact Midway Union promo wallet debit -> escrow with club_id declaration
+  assert.match(sql, /fade0000-0000-0000-0000-000000000001/);
+  assert.match(sql, /set_config\('app\.ledger_category', 'ticket_issue', true\)/);
+  assert.match(sql, /set_config\('app\.ledger_autoledger_club_id', v_offer\.club_id::text, true\)/);
+  // Must NEVER redefine hash-pinned Club Arena cashier RPCs
+  assert.doesNotMatch(sql, /FUNCTION\s+public\.fn_redeem_tournament_ticket/i);
+  assert.doesNotMatch(sql, /FUNCTION\s+public\.fn_cancel_tournament_ticket/i);
+  assert.doesNotMatch(sql, /FUNCTION\s+public\.fn_ca_use_cashier_entry_ticket/i);
+  assert.doesNotMatch(sql, /FUNCTION\s+public\.fn_cashier_promo_ticket_send/i);
+  // Service-role only ACL
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_claim_kings_club_ad_offer/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_expire_kings_club_ad_promo_tickets/);
+  // Brand-new functions must use plain CREATE FUNCTION (never unpinned CREATE OR REPLACE)
+  assert.doesNotMatch(sql, /CREATE\s+OR\s+REPLACE\s+FUNCTION/i);
+  // All 3 installed migrations must match supabase/history/installed-after-baseline.json byte-for-byte
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const byPath = new Map((installedHistory.files || []).map((f) => [f.path, f]));
+  for (const rel of [
+    'supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql',
+    'supabase/migrations/20261220180501_kings_club_ad_offer_autopayout_rpcs.sql',
+    'supabase/migrations/20261220180502_kings_club_ad_offer_autopayout_triggers.sql',
+  ]) {
+    const entry = byPath.get(rel);
+    assert.ok(entry, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+    assert.equal(entry.sha256, actualHash, `${rel} sha256 must match installed-after-baseline.json`);
+    assert.match(String(entry.installedVersion || ''), /^\d{14}$/);
+  }
+});
+
+test('all signup, verification, join, cron, and admin routes are wired cleanly', () => {
+  assert.match(readRepo('pages/i/[code].js'), /inferKingsClubAdOfferFromCampaign/);
+  assert.match(readRepo('pages/auth/signup.js'), /club-invite-offer-badge/);
+  assert.match(readRepo('pages/api/auth/lead-phone-match.js'), /upgradeSignupReferralOffer/);
+  assert.match(readRepo('pages/api/profile/signup-details.js'), /seedKingsClubAdOffer/);
+  assert.match(readRepo('pages/api/meta/complete-registration.js'), /seedKingsClubAdOffer/);
+  assert.match(readRepo('pages/api/sms/verify-otp.js'), /attemptKingsClubAdOfferAutoPayout/);
+  assert.match(readRepo('pages/api/email/verify.js'), /attemptKingsClubAdOfferAutoPayout/);
+  assert.match(readRepo('pages/api/club-arena/join-club.js'), /attemptKingsClubAdOfferAutoPayout/);
+  assert.match(readRepo('pages/api/cron/signup-welcome-back.js'), /runKingsClubAdOfferSweep/);
+  assert.match(readRepo('pages/api/admin/host-ticket-action.js'), /approve_and_payout/);
+  assert.match(readRepo('pages/admin/signup-health.js'), /Auto-Payout Offer/);
+});
