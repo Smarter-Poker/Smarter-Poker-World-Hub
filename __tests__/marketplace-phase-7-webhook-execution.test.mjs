@@ -4,7 +4,7 @@ import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 import { vipDiscountedAdmissionDecision } from '../src/lib/store/vipDiscountedAdmission.mjs';
 

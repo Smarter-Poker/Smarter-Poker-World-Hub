@@ -9,7 +9,7 @@ import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 
 import { releaseRefundedIntro } from '../src/lib/store/vipIntroRefund.mjs';
@@ -522,7 +522,7 @@ test('only a proven, fully refunded $1 card reuse closes the signup and releases
 
 test('underpaid, disputed, foreign and wrong-mode charges cannot start a VIP term or trigger compensation', async () => {
   const trial = harness({ subscriptionStatus: 'trialing' });
-  await assert.rejects(trial.run(), /trial cannot create/);
+  await assert.rejects(trial.run(), /Trial status cannot start or extend paid access/);
   assert.deepEqual(trial.rpcCalls, []);
   assert.deepEqual(trial.mutations, []);
   for (const invoiceOverrides of [

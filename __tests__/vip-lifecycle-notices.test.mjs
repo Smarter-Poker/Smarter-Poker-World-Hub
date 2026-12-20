@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 

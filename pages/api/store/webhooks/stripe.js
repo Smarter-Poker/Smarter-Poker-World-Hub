@@ -1486,7 +1486,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     if (status === 'trialing' && (existingSubscription?.status !== 'trialing'
         || Date.parse(existingSubscription.current_period_start) !== Date.parse(currentPeriodStart)
         || Date.parse(existingSubscription.current_period_end) !== Date.parse(currentPeriodEnd))) {
-        throw new Error('VIP trial cannot create or extend paid access');
+        throw new Error('Trial status cannot start or extend paid access');
     }
     // The subscription can advance before Stripe collects a renewal. For an
     // acquired or extended term, require the exact paid line before writing

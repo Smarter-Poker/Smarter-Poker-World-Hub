@@ -6,7 +6,7 @@
  * the webhook told Stripe 200, and nothing ever paid it; and the daily digest
  * counted only the status 'failed', so a refusal never showed up.
  */
-import test from 'node:test';
+import { paymentTest as test } from './helpers/vip-payment-fixtures.mjs';
 import { paidCharge, vipItem, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 
