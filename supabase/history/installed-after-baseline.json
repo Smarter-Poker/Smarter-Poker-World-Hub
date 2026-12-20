@@ -2269,6 +2269,78 @@
       "sha256": "f5e7ba46380786c265f2ea740bc56e225b1b227a7cc990a8bdc9a24e6eae6f0b",
       "installedVersion": "20261220213033",
       "installedName": "kings_club_ad_offer_hardening_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261220223600_claim_recent_club_join_pushes.sql",
+      "sha256": "310103c1370eab68949aa9cab64ce5bc8afcbc301e8c61a069404a4d12b50ab3",
+      "installedVersion": "20261220224304",
+      "installedName": "claim_recent_club_join_pushes"
+    },
+    {
+      "path": "supabase/migrations/20261220224001_join_delivery_preferences.sql",
+      "sha256": "25725b4c21645d635420bc62111abd1737725697384a4528d7acd7e29c226c81",
+      "installedVersion": "20261220224311",
+      "installedName": "join_delivery_preferences"
+    },
+    {
+      "path": "supabase/migrations/20261220224002_join_delivery_options.sql",
+      "sha256": "93ea3babab018d73d9785e44bf4ffd02764ce3dbe30966fa72aa42ecdb2fafd5",
+      "installedVersion": "20261220224321",
+      "installedName": "join_delivery_options"
+    },
+    {
+      "path": "supabase/migrations/20261220224003_join_delivery_gate.sql",
+      "sha256": "8fcc3663ad2c73f8477171065f4519d10f6aa771e165981e1e6c2e5a9385b702",
+      "installedVersion": "20261220224327",
+      "installedName": "join_delivery_gate"
+    },
+    {
+      "path": "supabase/migrations/20261220224101_restore_dismissed_join.sql",
+      "sha256": "7b870b83f607af74ae63d72fcddf9403b540f39778dde184565a159cd2b53a9e",
+      "installedVersion": "20261220224331",
+      "installedName": "restore_dismissed_join"
+    },
+    {
+      "path": "supabase/migrations/20261220224200_club_join_welcome_ledger.sql",
+      "sha256": "b066aa3d670ebcb8c2c419e5dc74463108d53d77ac9a9f46487e09ed76a67320",
+      "installedVersion": "20261220224439",
+      "installedName": "club_join_welcome_ledger"
+    },
+    {
+      "path": "supabase/migrations/20261220224201_club_join_welcome.sql",
+      "sha256": "f84ddf1ecbffb9153a330c85cab0da1a6c1599d01260c358086a8ee4126ad293",
+      "installedVersion": "20261220224445",
+      "installedName": "club_join_welcome"
+    },
+    {
+      "path": "supabase/migrations/20261220224301_club_join_interactions.sql",
+      "sha256": "5754261f2979d63ef3ac38faa04737388e73ed22a7b82517fb7587debfc3be67",
+      "installedVersion": "20261220224449",
+      "installedName": "club_join_interactions"
+    },
+    {
+      "path": "supabase/migrations/20261220224302_retry_failed_club_join.sql",
+      "sha256": "10cca0879d94e42cb2fe82786b63a92eaae70fe1fb4c2f51615927b2b241f8fc",
+      "installedVersion": "20261220224455",
+      "installedName": "retry_failed_club_join"
+    },
+    {
+      "path": "supabase/migrations/20261220224303_club_join_operations.sql",
+      "sha256": "7366c92f037353d77a426ae3b9e90278ac2510bba64ee3374e2e3898ae1b03b8",
+      "installedVersion": "20261220224500",
+      "installedName": "club_join_operations"
+    },
+    {
+      "path": "supabase/migrations/20261220224600_join_summary_members.sql",
+      "sha256": "833dfc2115962569152539e2a1e75869defb900b954304b0a7c97a49b56e2c10",
+      "installedVersion": "20261220224619",
+      "installedName": "join_summary_members"
+    },
+    {
+      "path": "supabase/migrations/20261220224601_join_alert_eligibility.sql",
+      "sha256": "ee6f1a5dd0a89f6ce8ac37eecc58ec55d8e40b733e25f1fdb407b49e2fb34874",
+      "installedVersion": "20261220224625",
+      "installedName": "join_alert_eligibility"
     }
   ]
 }
