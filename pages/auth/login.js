@@ -270,8 +270,10 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
         // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
         // AND has a verified non-expired access token.
         if (router.query.redirect || router.query.next || router.query.returnTo || router.query.callbackUrl) {
-          const freshToken = await getFreshAccessToken().catch(() => null);
-          if (!freshToken) return;
+          if (typeof getFreshAccessToken === 'function') {
+            const freshToken = await getFreshAccessToken().catch(() => null);
+            if (!freshToken) return;
+          }
           sessionStorage.setItem('just_authenticated', 'true');
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {

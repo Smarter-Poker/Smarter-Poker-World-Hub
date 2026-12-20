@@ -9,11 +9,10 @@
  *     email (and optional SMS if verified phone exists) with a direct link into
  *     Kings Club, idempotently stamped on `club_invite_ticket_queue.reminder_sent_at`.
  */
-import * as adminSecondFactorMod from '../../../src/lib/adminSecondFactor.js';
-const { withAdminSecondFactor } = adminSecondFactorMod;
+import { withAdminSecondFactor, isPlatformAdminProfile } from '../../../src/lib/adminSecondFactor.js';
 function isAuthorizedAdminProfile(profile) {
-    if (typeof adminSecondFactorMod.isPlatformAdminProfile === 'function') {
-        return adminSecondFactorMod.isPlatformAdminProfile(profile);
+    if (typeof isPlatformAdminProfile === 'function') {
+        return isPlatformAdminProfile(profile);
     }
     if (!profile || typeof profile !== 'object') return false;
     if (profile.is_admin === true) return true;

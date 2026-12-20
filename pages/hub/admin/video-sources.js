@@ -1,14 +1,10 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
+import { adminFetch } from '../../../src/lib/admin/adminClientFetch';
 
 const COLORS = { bg: '#02070d', panel: '#071520', edge: '#1e6687', cyan: '#31d7ff',
   text: '#eaf8ff', dim: '#8fa9b7', green: '#55f5a2', gold: '#ffc857', red: '#ff647c' };
-
-function token() {
-  try { return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null; }
-  catch (_error) { return null; }
-}
 
 function age(value) {
   if (!value) return 'Never';
@@ -57,10 +53,9 @@ export default function VideoSourceOperations() {
 
   const load = useCallback(async () => {
     setBusy(true); setError('');
-    const access = token();
-    if (!access) { setError('Sign in with an admin account to manage sources.'); setBusy(false); return; }
     try {
-      const response = await fetch('/api/admin/video-sources', { headers: { Authorization: `Bearer ${access}` } });
+      const { response, tokenMissing } = await adminFetch('/api/admin/video-sources', { redirectOn401: false });
+      if (tokenMissing || !response) { setError('Sign in with an admin account to manage sources.'); return; }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
       setData(body);
@@ -71,13 +66,14 @@ export default function VideoSourceOperations() {
   useEffect(() => { load(); }, [load]);
 
   const patchSource = useCallback(async (source, changes) => {
-    const access = token();
-    if (!access) return;
     setError('');
-    const response = await fetch('/api/admin/video-sources', {
-      method: 'PATCH', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+    const { response, tokenMissing } = await adminFetch('/api/admin/video-sources', {
+      method: 'PATCH',
+      redirectOn401: false,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: source.id, ...changes }),
     });
+    if (tokenMissing || !response) return;
     const body = await response.json().catch(() => ({}));
     if (!response.ok) { setError(body.error || 'Source update failed'); return; }
     setData((current) => ({ ...current, sources: current.sources.map((item) => item.id === source.id ? body.source : item) }));
@@ -85,15 +81,16 @@ export default function VideoSourceOperations() {
 
   const createSource = useCallback(async (event) => {
     event.preventDefault();
-    const access = token();
-    if (!access) return;
     setError('');
-    const response = await fetch('/api/admin/video-sources', {
-      method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
+    const { response, tokenMissing } = await adminFetch('/api/admin/video-sources', {
+      method: 'POST',
+      redirectOn401: false,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...draft, ingestion_mode: 'creator_uploads', lifecycle_status: 'active',
         cadence_minutes: 720, max_candidates_per_run: 75, expected_daily_candidates: 8,
         attribution_url: `https://www.youtube.com/${draft.handle}` }),
     });
+    if (tokenMissing || !response) return;
     const body = await response.json().catch(() => ({}));
     if (!response.ok) { setError(body.error || 'Source creation failed'); return; }
     setData((current) => ({ ...current, sources: [...current.sources, body.source] }));

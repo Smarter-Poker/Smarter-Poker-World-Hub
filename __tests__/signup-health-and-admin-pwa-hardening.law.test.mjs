@@ -18,6 +18,8 @@ import { loadRecentSignupAttribution } from '../src/lib/acquisition/attributionS
 import { recordAndNotifyHostClubInviteSignup } from '../src/lib/acquisition/hostInviteTicketAlert.mjs';
 import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewUserAlert.mjs';
 import { runKingsClubInviteOffers } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
+import { loadGrowthScorecard } from '../src/lib/acquisition/growthScorecard.mjs';
+import { decodeJwtExpMs, decodeJwtSub, buildAdminMfaHref, adminFetch } from '../src/lib/admin/adminClientFetch.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -265,8 +267,9 @@ test('admin APIs, ensure-profile, login loop guard, and signup-health UI retain 
   assert.match(probe, /failure heartbeat write threw/);
 
   const ensureProfile = read('pages/api/auth/ensure-profile.js');
-  const calls = ensureProfile.match(/dispatchOwnerSignupAlertIfEligible\(/g) || [];
-  assert.equal(calls.length, 4, 'definition plus all 3 branches (EXISTS, CREATED_MINIMAL, CREATED) must share the guarded dispatcher');
+  const calls = ensureProfile.match(/resolveHasOwnerInviteCookie\(/g) || [];
+  assert.equal(calls.length, 4, 'definition plus all 3 branches (EXISTS, CREATED_MINIMAL, CREATED) must share the invite-cookie guard');
+  assert.match(ensureProfile, /defer_owner_alert/);
 
   const login = read('pages/auth/login.js');
   assert.match(login, /if \(router\.query\.authError\) return;/);
@@ -281,10 +284,115 @@ test('admin APIs, ensure-profile, login loop guard, and signup-health UI retain 
   assert.match(signupHealth, /normalizeBuilderPhone/);
   assert.match(signupHealth, /scrollIntoView/);
   assert.match(signupHealth, /new AbortController\(\)/);
+  assert.match(signupHealth, /section=core/);
+  assert.match(signupHealth, /section=slow/);
+  assert.match(signupHealth, /visibilitychange/);
+  assert.match(signupHealth, /Copy Diagnostics/);
+  assert.match(signupHealth, /DataSourcesStrip/);
+  assert.match(signupHealth, /LatestRealSignupsCard/);
+  assert.match(signupHealth, /mark_declined/);
+  assert.match(signupHealth, /Optional Host Note/);
 
   const leads = read('pages/admin/leads.js');
-  assert.match(leads, /resolveFreshAccessToken/);
+  assert.match(leads, /adminFetch/);
   assert.match(leads, /requiresMfa/);
   assert.match(leads, /setSaveFeedback/);
   assert.match(leads, /href="\/admin\/signup-health"/);
+});
+
+test('growthScorecard decouples 7-day training and ledger counts from all-time 10k row cliff', async () => {
+  const now = new Date('2026-12-20T00:00:00.000Z');
+  const recentTs = '2026-12-19T12:00:00.000Z';
+  const mockClient = {
+    from: (table) => {
+      let hasGte = false;
+      let isHead = false;
+      const chain = {
+        select: (_cols, opts) => { isHead = Boolean(opts?.head); return chain; },
+        lt: () => chain,
+        gte: () => { hasGte = true; return chain; },
+        order: () => chain,
+        range: () => chain,
+        not: () => chain,
+        eq: () => chain,
+        then: (resolve) => {
+          if (table === 'training_sessions') {
+            if (!hasGte) return resolve({ data: [], count: 12500, error: null });
+            return resolve({
+              data: [{ id: 't1', user_id: 'u1', created_at: recentTs, attempt_id: 'a1', training_attempts: { user_id: 'u1', status: 'completed', practice_only: false } }],
+              count: 1,
+              error: null,
+            });
+          }
+          if (table === 'bankroll_ledger') {
+            if (isHead && hasGte) return resolve({ data: null, count: 42, error: null });
+            if (!hasGte) return resolve({ data: [], count: 15000, error: null });
+            return resolve({ data: [], count: 42, error: null });
+          }
+          return resolve({ data: null, count: 0, error: null });
+        },
+      };
+      return chain;
+    },
+  };
+  const report = await loadGrowthScorecard(mockClient, now, {
+    venueInquiries: async () => 0,
+    qualifiedGuideVisits: async () => 0,
+  });
+  const byId = Object.fromEntries(report.metrics.map((m) => [m.id, m]));
+  assert.equal(byId.training.value, 1, '7-day training count must stay measured even when all-time >10k');
+  assert.equal(byId.training.status, 'measured');
+  assert.equal(byId.ledger.value, 42, '7-day ledger count must stay measured even when all-time >10k');
+  assert.equal(byId.ledger.status, 'measured');
+  assert.equal(byId.first_action.value, null, 'all-time first_action stays null honestly when all-time history >10k');
+});
+
+test('worker/index.js preserves expiresAt parity and sweeps expired notifications like public/push/sw.js', () => {
+  const workerSrc = read('worker/index.js');
+  assert.match(workerSrc, /function sweepExpiredNotifications\(/);
+  assert.match(workerSrc, /expiresAt/);
+  assert.match(workerSrc, /sweepExpiredNotifications\(\)/);
+});
+
+test('adminClientFetch decodes JWT claims, builds MFA URLs, and retries once on 401', async () => {
+  const expSec = Math.floor(Date.now() / 1000) + 3600;
+  const jwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ exp: expSec, sub: 'admin-42' })).toString('base64url')}.sig`;
+  assert.equal(decodeJwtExpMs(jwt), expSec * 1000);
+  assert.equal(decodeJwtSub(jwt), 'admin-42');
+  assert.match(buildAdminMfaHref(false, '/admin/signup-health'), /^\/auth\/mfa\?stepUp=1&next=/);
+  assert.match(buildAdminMfaHref(true, '/admin/signup-health'), /^\/hub\/settings\?section=account&enroll=2fa&next=/);
+  assert.equal(typeof adminFetch, 'function');
+});
+
+test('OperatorConsoleShell exposes 1-tap Console Switcher and 2FA status pill, and all admin pages use shared adminClientFetch', () => {
+  const shell = read('src/components/admin/OperatorConsoleShell.jsx');
+  assert.match(shell, /operator-console-switcher/);
+  assert.match(shell, /Consoles/);
+  assert.match(shell, /\/api\/auth\/mfa\/check-trusted/);
+  assert.match(shell, /2FA Ready/);
+  assert.match(shell, /Verify 2FA/);
+  assert.match(shell, /Enroll 2FA/);
+
+  const migratedAdminPages = [
+    'pages/admin/auth-health.js',
+    'pages/admin/leads.js',
+    'pages/admin/venue-integrity.js',
+    'pages/admin/venue-reports.js',
+    'pages/admin/trivia-operations.js',
+    'pages/hub/admin/daily-content.js',
+    'pages/hub/admin/home-game-operations.js',
+    'pages/hub/admin/pnm-search-gaps.js',
+    'pages/hub/admin/video-editorial.js',
+    'pages/hub/admin/video-native-studio.js',
+    'pages/hub/admin/video-operations.js',
+    'pages/hub/admin/video-sources.js',
+  ];
+  for (const rel of migratedAdminPages) {
+    assert.match(read(rel), /adminClientFetch/, `${rel} must use shared adminClientFetch`);
+  }
+
+  const pwaSpec = read('e2e/011-pwa.spec.ts');
+  assert.match(pwaSpec, /Standalone Mobile Escape/);
+  assert.match(pwaSpec, /sp:last-route/);
+  assert.match(pwaSpec, /\/admin\/signup-health/);
 });

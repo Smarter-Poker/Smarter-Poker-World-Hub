@@ -19,6 +19,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
+import { adminFetch, copyTextWithFallback } from '../../src/lib/admin/adminClientFetch';
 
 /**
  * [2026-07-25] REACHABILITY FIX. The old getServerSideProps demanded an
@@ -61,71 +62,6 @@ export async function getServerSideProps({ req }) {
     };
 }
 
-function decodeJwtExpMs(token) {
-    try {
-        const parts = String(token || '').split('.');
-        if (parts.length < 2) return null;
-        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-        const json = typeof atob === 'function' ? atob(base64) : '';
-        const payload = JSON.parse(json || '{}');
-        return Number.isFinite(payload?.exp) ? payload.exp * 1000 : null;
-    } catch (_e) {
-        return null;
-    }
-}
-
-function readLocalAccessToken() {
-    try {
-        return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-    } catch (_e) {
-        return null;
-    }
-}
-
-async function resolveFreshAccessToken(forceRefresh = false) {
-    const localToken = readLocalAccessToken();
-    const expMs = localToken ? decodeJwtExpMs(localToken) : null;
-    const isFresh = Boolean(localToken && (!expMs || expMs - Date.now() > 60_000));
-    if (!forceRefresh && isFresh) return localToken;
-    try {
-        const mod = await import('../../src/lib/supabase');
-        const sb = mod?.supabase;
-        if (sb?.auth) {
-            if (forceRefresh && typeof sb.auth.refreshSession === 'function') {
-                const { data } = await sb.auth.refreshSession();
-                if (data?.session?.access_token) return data.session.access_token;
-            }
-            if (typeof sb.auth.getSession === 'function') {
-                const { data } = await sb.auth.getSession();
-                const tok = data?.session?.access_token || null;
-                const tokExp = tok ? decodeJwtExpMs(tok) : null;
-                if (tok && (!tokExp || tokExp - Date.now() > 30_000)) return tok;
-            }
-            if (typeof sb.auth.refreshSession === 'function') {
-                const { data } = await sb.auth.refreshSession();
-                if (data?.session?.access_token) return data.session.access_token;
-            }
-        }
-    } catch (_e) {
-        /* fallback */
-    }
-    return forceRefresh ? null : localToken;
-}
-
-async function clearStaleAuthAndRedirect() {
-    try {
-        const mod = await import('../../src/lib/supabase');
-        if (mod?.supabase?.auth?.signOut) {
-            await mod.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-        }
-    } catch (_e) { /* non-blocking */ }
-    try {
-        localStorage.removeItem('smarter-poker-auth');
-        localStorage.removeItem('sp-cached-header-user');
-    } catch (_e) { /* non-blocking */ }
-    window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent('/admin/auth-health'));
-}
-
 const fmtAge = (iso, nowMs = null) => {
     if (!iso) return '-';
     const ts = new Date(iso).getTime();
@@ -165,18 +101,26 @@ export default function AuthHealthDashboard(props) {
         : null;
     const [nowMs, setNowMs] = useState(initialNowMs);
     const [refreshing, setRefreshing] = useState(false);
+    const [diagCopyStatus, setDiagCopyStatus] = useState(null);
     const [state, setState] = useState({
         loading: !!props.clientMode,
         health: props.health || null,
         heartbeats: props.heartbeats || [],
+        dataSources: props.dataSources || null,
         error: props.error || null,
         generatedAt: props.generatedAt || null,
     });
     const abortRef = useRef(null);
+    const lastLoadedAtRef = useRef(props.clientMode ? 0 : Date.now());
+    const diagTimerRef = useRef(null);
 
     useEffect(() => {
         setNowMs(Date.now());
     }, [state.generatedAt]);
+
+    useEffect(() => () => {
+        if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+    }, []);
 
     const loadAuthHealth = useCallback(async ({ isRefresh = false } = {}) => {
         if (!props.clientMode) {
@@ -197,37 +141,22 @@ export default function AuthHealthDashboard(props) {
         }
 
         try {
-            let token = await resolveFreshAccessToken(false);
-            if (!token) {
-                await clearStaleAuthAndRedirect();
-                return;
-            }
-            const fetchData = (bearer) => fetch('/api/admin/auth-health-data?view=auth', {
-                headers: { Authorization: `Bearer ${bearer}` },
-                credentials: 'include',
-                ...(controller ? { signal: controller.signal } : {}),
+            const { response: res, redirected } = await adminFetch('/api/admin/auth-health-data?view=auth', {
+                redirectPath: '/admin/auth-health',
+                signal: controller?.signal,
             });
-            let res = await fetchData(token);
-            if (res.status === 401) {
-                const refreshed = await resolveFreshAccessToken(true);
-                if (refreshed && refreshed !== token) {
-                    token = refreshed;
-                    res = await fetchData(token);
-                }
-            }
-            if (res.status === 401) {
-                await clearStaleAuthAndRedirect();
-                return;
-            }
+            if (redirected || !res) return;
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
                 setState((s) => ({ ...s, loading: false, error: json.error || `HTTP ${res.status}` }));
                 return;
             }
+            lastLoadedAtRef.current = Date.now();
             setState({
                 loading: false,
                 health: json.health || null,
                 heartbeats: Array.isArray(json.heartbeats) ? json.heartbeats : [],
+                dataSources: json.dataSources || null,
                 error: json.error || null,
                 generatedAt: json.generatedAt || new Date().toISOString(),
             });
@@ -252,7 +181,18 @@ export default function AuthHealthDashboard(props) {
         };
     }, [props.clientMode, loadAuthHealth]);
 
-    const { loading, health, heartbeats, error, generatedAt } = state;
+    useEffect(() => {
+        if (!props.clientMode || typeof document === 'undefined') return undefined;
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && lastLoadedAtRef.current > 0 && Date.now() - lastLoadedAtRef.current > 120_000) {
+                void loadAuthHealth({ isRefresh: true });
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, [props.clientMode, loadAuthHealth]);
+
+    const { loading, health, heartbeats, dataSources, error, generatedAt } = state;
     if (loading && !health) return <main className={consoleStyles.surface} style={S.page}><div className={consoleStyles.state} style={S.info} role="status">Loading Auth Health...</div></main>;
     if (error && !health) return (
         <main className={consoleStyles.surface} style={S.page}>
@@ -271,6 +211,21 @@ export default function AuthHealthDashboard(props) {
         </main>
     );
 
+    const copyDiagnostics = () => {
+        const snapshot = {
+            page: '/admin/auth-health',
+            generatedAt: generatedAt || null,
+            health,
+            dataSources: dataSources || null,
+            recentHeartbeatsCount: heartbeats.length,
+        };
+        copyTextWithFallback(JSON.stringify(snapshot, null, 2)).then((ok) => {
+            if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+            setDiagCopyStatus({ ok, text: ok ? 'Diagnostics Copied' : 'Copy Failed' });
+            diagTimerRef.current = setTimeout(() => setDiagCopyStatus(null), 2800);
+        });
+    };
+
     return (
         <main className={consoleStyles.surface} style={S.page}>
             <header style={S.header}>
@@ -281,10 +236,28 @@ export default function AuthHealthDashboard(props) {
                         <button type="button" onClick={() => loadAuthHealth({ isRefresh: true })} disabled={refreshing} style={S.inlineRefreshBtn}>
                             {refreshing ? 'Refreshing...' : 'Refresh'}
                         </button>
+                        {' · '}
+                        <button type="button" onClick={copyDiagnostics} style={S.inlineRefreshBtn}>
+                            Copy Diagnostics
+                        </button>
                         {' · '}<a href="/admin/signup-health" style={S.link}>Signup-Only View</a>
                         {' · '}<a href="/admin/leads" style={S.link}>Facebook Leads CRM</a>
                     </p>
                 </div>
+                {diagCopyStatus && (
+                    <span
+                        role={diagCopyStatus.ok ? 'status' : 'alert'}
+                        style={{
+                            padding: '4px 10px',
+                            border: `1px solid ${diagCopyStatus.ok ? '#65e8aa' : '#991b1b'}`,
+                            color: diagCopyStatus.ok ? '#65e8aa' : '#fca5a5',
+                            fontSize: 12,
+                            fontWeight: 600,
+                        }}
+                    >
+                        {diagCopyStatus.text}
+                    </span>
+                )}
             </header>
 
             <section className={consoleStyles.panel} style={S.section}>

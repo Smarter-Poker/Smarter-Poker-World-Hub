@@ -61,3 +61,64 @@ test.describe('PWA — Security Headers (Vercel only)', () => {
     expect(cacheControl).toContain('no-store');
   });
 });
+
+test.describe('PWA — Standalone Mobile Escape & Operator Console Chrome', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('standalone launch clears trapped /admin/signup-health sp:last-route instead of hijacking /hub', async ({ page }) => {
+    await page.addInitScript(() => {
+      try {
+        window.localStorage.setItem(
+          'sp:last-route',
+          JSON.stringify({ path: '/admin/signup-health#kings-club-tickets', at: Date.now() })
+        );
+        window.sessionStorage.removeItem('sp:session-alive');
+        Object.defineProperty(window.navigator, 'standalone', { configurable: true, get: () => true });
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+
+    await page.goto('/hub', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+
+    const pathname = await page.evaluate(() => window.location.pathname);
+    expect(pathname).not.toMatch(/^\/admin(\/|$)/i);
+    const saved = await page.evaluate(() => window.localStorage.getItem('sp:last-route'));
+    expect(saved).toBeNull();
+  });
+
+  test('/admin/signup-health renders sticky Back, Hub, and Consoles navigation on mobile', async ({ page }) => {
+    // Prevent client-mode redirect to /auth/login when unauthenticated so shell chrome is inspectable
+    await page.route('**/api/admin/auth-health-data**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          section: 'core',
+          health: { new_users_15m: 1, new_users_1h: 2, new_users_24h: 10, errors_1h: 0, errors_24h: 0, last_probe_at: new Date().toISOString() },
+          heartbeats: [],
+          errors: [],
+          dataSources: { supabase: true, posthog: true, guidePosthog: true, imap: true, resend: true, twilio: true },
+          recentSignups: [],
+          kingsClubTickets: [],
+          generatedAt: new Date().toISOString(),
+        }),
+      })
+    );
+    await page.addInitScript(() => {
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
+      const fakeJwt = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ exp: futureExp, sub: 'e2e-admin' }))}.sig`;
+      window.localStorage.setItem('smarter-poker-auth', JSON.stringify({ access_token: fakeJwt }));
+    });
+
+    await page.goto('/admin/signup-health', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Go Back' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Hub', exact: true })).toHaveAttribute('href', '/hub');
+    const consolesBtn = page.getByRole('button', { name: 'Consoles' });
+    await expect(consolesBtn).toBeVisible();
+    await consolesBtn.click();
+    await expect(page.getByRole('menuitem', { name: 'Auth Health' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'World Hub' })).toHaveAttribute('href', '/hub');
+  });
+});

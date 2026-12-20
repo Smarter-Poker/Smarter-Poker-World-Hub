@@ -2,15 +2,12 @@ import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import UniversalHeader from '../../../src/components/ui/UniversalHeader';
 import { supabase } from '../../../src/lib/supabase';
+import { adminFetch, decodeJwtSub, readLocalAccessToken as token } from '../../../src/lib/admin/adminClientFetch';
 const { formatVideoOperationsMetric } = require('../../../lib/videoOperationsContract');
 
 const windows = [24, 72, 168];
 const adjustableControls = new Set(['video_library_discovery', 'video_library_enrichment', 'video_library_reel_creation', 'video_library_reel_publication', 'video_library_editorial_gate']);
 const windowLabel = (hours) => hours === 168 ? '7 days' : `${hours} hours`;
-function token() {
-  try { return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null; }
-  catch { return null; }
-}
 function newOperationId() {
   const cryptoApi = globalThis.crypto;
   if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
@@ -47,11 +44,21 @@ export default function VideoOperations() {
     requestController.current = controller;
     setBusy(true); setError('');
     const access = token();
-    if (!access) { setData(null); setError('Sign in with an admin account to view pipeline operations.'); setBusy(false); return; }
+    const sameAdminSession = () => {
+      const cur = token();
+      if (!cur) return false;
+      const startSub = decodeJwtSub(access);
+      const curSub = decodeJwtSub(cur);
+      if (startSub && curSub) return startSub === curSub;
+      return !(access && token() !== access);
+    };
     try {
-      const response = await fetch(`/api/admin/video-operations?windowHours=${windowHours}`, {
-        headers: { Authorization: `Bearer ${access}` }, cache: 'no-store', signal: controller.signal,
+      const { response, tokenMissing } = await adminFetch(`/api/admin/video-operations?windowHours=${windowHours}`, {
+        redirectOn401: false,
+        cache: 'no-store',
+        signal: controller.signal,
       });
+      if (tokenMissing || !response) { setData(null); setError('Sign in with an admin account to view pipeline operations.'); return; }
       const body = await response.json();
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
@@ -61,11 +68,11 @@ export default function VideoOperations() {
         throw new Error(body.error || 'Operations snapshot failed');
       }
       if (requestId !== requestSequence.current) return;
-      if (token() !== access) { setData(null); setError('Admin session changed. Sign in again to view pipeline operations.'); return; }
+      if (!sameAdminSession()) { setData(null); setError('Admin session changed. Sign in again to view pipeline operations.'); return; }
       setData(body);
     } catch (cause) {
       if (cause.name !== 'AbortError' && requestId === requestSequence.current) {
-        if (token() !== access) { setData(null); setError('Admin session changed. Sign in again to view pipeline operations.'); }
+        if (!sameAdminSession()) { setData(null); setError('Admin session changed. Sign in again to view pipeline operations.'); }
         else setError(cause.message || 'Operations snapshot failed');
       }
     } finally { if (requestId === requestSequence.current) setBusy(false); }
@@ -110,7 +117,14 @@ export default function VideoOperations() {
     const reason = String(controlReason[control.control_key] || '').trim();
     if (!reason) { setError('Enter a short reason before changing a pipeline switch.'); return; }
     const access = token();
-    if (!access) { setError('Admin session expired. Sign in and retry.'); return; }
+    const sameAdminSession = () => {
+      const cur = token();
+      if (!cur) return false;
+      const startSub = decodeJwtSub(access);
+      const curSub = decodeJwtSub(cur);
+      if (startSub && curSub) return startSub === curSub;
+      return !(access && token() !== access);
+    };
     const operation = pendingControlOperations.current.get(control.control_key) || {
       control_key: control.control_key, enabled: !control.enabled,
       expected_updated_at: control.updated_at, reason,
@@ -123,12 +137,16 @@ export default function VideoOperations() {
     controlController.current = controller;
     setSavingControl(control.control_key); setError('');
     try {
-      const response = await fetch('/api/admin/video-operations', {
-        method: 'PATCH', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(operation), signal: controller.signal,
+      const { response, tokenMissing } = await adminFetch('/api/admin/video-operations', {
+        method: 'PATCH',
+        redirectOn401: false,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(operation),
+        signal: controller.signal,
       });
+      if (tokenMissing || !response) { setError('Admin session expired. Sign in and retry.'); return; }
       const body = await response.json();
-      if (token() !== access) return;
+      if (!sameAdminSession()) return;
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           setData(null);
@@ -141,9 +159,9 @@ export default function VideoOperations() {
       setControlReason((current) => ({ ...current, [control.control_key]: '' }));
       await load();
     } catch (cause) {
-      if (cause.name !== 'AbortError' && token() === access) setError(cause.message || 'Pipeline switch update failed');
+      if (cause.name !== 'AbortError' && sameAdminSession()) setError(cause.message || 'Pipeline switch update failed');
     }
-    finally { if (token() === access) setSavingControl(''); }
+    finally { if (sameAdminSession()) setSavingControl(''); }
   }, [controlReason, load, savingControl]);
 
   const snapshot = data?.snapshot;

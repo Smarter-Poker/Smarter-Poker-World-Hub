@@ -39,6 +39,33 @@ import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
  * curl path keeps SSR data; browsers get a client-mode shell that calls
  * /api/admin/auth-health-data?view=signup with the localStorage token.
  */
+function buildSignupDataSources(env = process.env) {
+    const trim = (v) => (typeof v === 'string' ? v.trim() : '');
+    const posthogKey = trim(env?.POSTHOG_REPORTING_API_KEY);
+    const posthogProj = trim(env?.POSTHOG_REPORTING_PROJECT_ID);
+    return {
+        supabase: Boolean(trim(env?.NEXT_PUBLIC_SUPABASE_URL) && trim(env?.NEXT_PUBLIC_SUPABASE_ANON_KEY) && trim(env?.SUPABASE_SERVICE_ROLE_KEY)),
+        posthog: Boolean(posthogKey && /^\d+$/.test(posthogProj)),
+        guidePosthog: Boolean(trim(env?.NEXT_PUBLIC_GUIDE_POSTHOG_KEY)),
+        imap: Boolean(trim(env?.SUPPORT_REPORTING_IMAP_PASSWORD)),
+        resend: Boolean(trim(env?.RESEND_BULK_API_KEY) || trim(env?.RESEND_API_KEY)),
+        twilio: Boolean(trim(env?.TWILIO_ACCOUNT_SID) && trim(env?.TWILIO_AUTH_TOKEN) && trim(env?.TWILIO_PHONE_NUMBER)),
+    };
+}
+
+const SYNTHETIC_PROFILE_EMAIL_RE = /(@example\.(invalid|com|org|net)$|^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)|\+probe@)/i;
+const SYNTHETIC_PROFILE_USER_RE = /^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)/i;
+
+function isSyntheticProfileRow(row) {
+    if (!row || typeof row !== 'object') return true;
+    if (row.is_horse === true) return true;
+    const email = typeof row.email === 'string' ? row.email.trim() : '';
+    const username = typeof row.username === 'string' ? row.username.trim() : '';
+    if (email && SYNTHETIC_PROFILE_EMAIL_RE.test(email)) return true;
+    if (username && SYNTHETIC_PROFILE_USER_RE.test(username)) return true;
+    return false;
+}
+
 export async function getServerSideProps({ req, res }) {
     const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
     const googleOneTapConfigured = Boolean(
@@ -68,7 +95,17 @@ export async function getServerSideProps({ req, res }) {
             return Promise.resolve({ data: [] });
         }
     };
-    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
+    const safeRecentProfilesQuery = () => {
+        try {
+            let q = adm.from('profiles').select('id, username, full_name, display_name, email, phone_verified, email_verified, is_horse, onboarding_complete, referred_by, created_at');
+            if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
+            if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
+            return Promise.resolve(q.limit(40)).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
+    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes, recentProfilesRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -79,8 +116,9 @@ export async function getServerSideProps({ req, res }) {
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
-        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
+        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
+        safeRecentProfilesQuery(),
     ]);
 
     const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
@@ -94,6 +132,24 @@ export async function getServerSideProps({ req, res }) {
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const kingsClubAdFunnel = aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []);
+    const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
+        .filter((row) => !isSyntheticProfileRow(row))
+        .slice(0, 15)
+        .map((row) => {
+            const rawEmail = typeof row.email === 'string' ? row.email.trim() : '';
+            const atIdx = rawEmail.lastIndexOf('@');
+            return {
+                id: row.id || null,
+                username: row.username || null,
+                displayName: row.display_name || row.full_name || null,
+                emailDomain: atIdx > 0 ? rawEmail.slice(atIdx + 1).toLowerCase() : null,
+                phoneVerified: row.phone_verified === true,
+                emailVerified: row.email_verified === true,
+                onboardingComplete: row.onboarding_complete === true,
+                referredBy: row.referred_by || null,
+                createdAt: row.created_at || null,
+            };
+        });
 
     return {
         props: {
@@ -102,6 +158,8 @@ export async function getServerSideProps({ req, res }) {
             errors: errorsRes.data || [],
             error: healthRes.error?.message || null,
             generatedAt: new Date().toISOString(),
+            dataSources: buildSignupDataSources(process.env),
+            recentSignups,
             growth,
             attribution,
             seoFunnel,
@@ -255,14 +313,19 @@ export default function SignupHealthDashboard(props) {
         : null;
     const [nowMs, setNowMs] = useState(initialNowMs);
     const [refreshing, setRefreshing] = useState(false);
+    const [diagCopyStatus, setDiagCopyStatus] = useState(null);
     const [state, setState] = useState({
         loading: !!props.clientMode,
+        slowLoading: !!props.clientMode,
+        slowCached: false,
         health: props.health || null,
         heartbeats: props.heartbeats || [],
         errors: props.errors || [],
         error: null,
         viewWarning: props.error || null,
         generatedAt: props.generatedAt || null,
+        dataSources: props.dataSources || null,
+        recentSignups: Array.isArray(props.recentSignups) ? props.recentSignups : [],
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
         kingsClubTickets: Array.isArray(props.kingsClubTickets) ? props.kingsClubTickets : [],
@@ -272,11 +335,18 @@ export default function SignupHealthDashboard(props) {
         hasPayload: !props.clientMode,
     });
     const abortRef = useRef(null);
+    const slowAbortRef = useRef(null);
     const scrolledHashRef = useRef(false);
+    const lastLoadedAtRef = useRef(props.clientMode ? 0 : Date.now());
+    const diagTimerRef = useRef(null);
 
     useEffect(() => {
         setNowMs(Date.now());
     }, [state.generatedAt]);
+
+    useEffect(() => () => {
+        if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+    }, []);
 
     const loadDashboard = useCallback(async ({ isRefresh = false } = {}) => {
         if (!props.clientMode) {
@@ -286,14 +356,19 @@ export default function SignupHealthDashboard(props) {
         if (abortRef.current) {
             try { abortRef.current.abort(); } catch (_e) {}
         }
+        if (slowAbortRef.current) {
+            try { slowAbortRef.current.abort(); } catch (_e) {}
+        }
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         abortRef.current = controller;
         const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
+        const refreshParam = isRefresh ? '&refresh=1' : '';
 
         if (isRefresh) {
             setRefreshing(true);
+            setState((s) => ({ ...s, slowLoading: true }));
         } else {
-            setState((s) => ({ ...s, loading: true, error: null }));
+            setState((s) => ({ ...s, loading: true, slowLoading: true, error: null }));
         }
 
         try {
@@ -302,17 +377,17 @@ export default function SignupHealthDashboard(props) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            const fetchData = (bearer) => fetch('/api/admin/auth-health-data?view=signup', {
+            const fetchCore = (bearer) => fetch(`/api/admin/auth-health-data?view=signup&section=core${refreshParam}`, {
                 headers: { Authorization: `Bearer ${bearer}` },
                 credentials: 'include',
                 ...(controller ? { signal: controller.signal } : {}),
             });
-            let res = await fetchData(token);
+            let res = await fetchCore(token);
             if (res.status === 401) {
                 const refreshed = await resolveFreshAccessToken(true);
                 if (refreshed && refreshed !== token) {
                     token = refreshed;
-                    res = await fetchData(token);
+                    res = await fetchCore(token);
                 }
             }
             if (res.status === 401) {
@@ -324,40 +399,69 @@ export default function SignupHealthDashboard(props) {
                 setState((s) => ({
                     ...s,
                     loading: false,
+                    slowLoading: false,
                     error: json.error || `HTTP ${res.status}`,
                 }));
                 return;
             }
-            let attribution = json.attribution || null;
-            let seoFunnel = json.seoFunnel || null;
-            if (!attribution || !seoFunnel) {
-                const healthProbe = await fetch('/api/health/signup')
-                    .then((probeRes) => probeRes.json().catch(() => null))
-                    .catch(() => null);
-                attribution = attribution || healthProbe?.attribution || null;
-                seoFunnel = seoFunnel || healthProbe?.seoFunnel || null;
-            }
-            setState({
+            lastLoadedAtRef.current = Date.now();
+            setState((prev) => ({
+                ...prev,
                 loading: false,
+                slowLoading: true,
                 health: json.health || null,
                 heartbeats: Array.isArray(json.heartbeats) ? json.heartbeats : [],
                 errors: Array.isArray(json.errors) ? json.errors : [],
                 error: null,
                 viewWarning: json.error || null,
                 generatedAt: json.generatedAt || new Date().toISOString(),
-                growth: json.growth || null,
-                attribution,
-                seoFunnel,
+                dataSources: json.dataSources || prev.dataSources || null,
+                recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
                 kingsClubInvites: json.kingsClubInvites || null,
                 kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
                 kingsClubAdFunnel: json.kingsClubAdFunnel || null,
                 hasPayload: true,
-            });
+            }));
+
+            // Stage 2: Load slower analytics providers (PostHog, IMAP, attribution) in background
+            const slowController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            slowAbortRef.current = slowController;
+            const slowTimer = slowController ? setTimeout(() => slowController.abort(), 25_000) : null;
+            try {
+                const slowRes = await fetch(`/api/admin/auth-health-data?view=signup&section=slow${refreshParam}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                    credentials: 'include',
+                    ...(slowController ? { signal: slowController.signal } : {}),
+                });
+                const slowJson = slowRes.ok ? await slowRes.json().catch(() => ({})) : {};
+                let attribution = slowJson.attribution || null;
+                let seoFunnel = slowJson.seoFunnel || null;
+                if (!attribution || !seoFunnel) {
+                    const healthProbe = await fetch('/api/health/signup')
+                        .then((probeRes) => probeRes.json().catch(() => null))
+                        .catch(() => null);
+                    attribution = attribution || healthProbe?.attribution || null;
+                    seoFunnel = seoFunnel || healthProbe?.seoFunnel || null;
+                }
+                setState((prev) => ({
+                    ...prev,
+                    slowLoading: false,
+                    slowCached: Boolean(slowJson.slowCached),
+                    dataSources: slowJson.dataSources || prev.dataSources,
+                    growth: slowJson.growth !== undefined ? slowJson.growth : prev.growth,
+                    attribution: attribution || prev.attribution,
+                    seoFunnel: seoFunnel || prev.seoFunnel,
+                }));
+            } catch (_slowErr) {
+                setState((prev) => ({ ...prev, slowLoading: false }));
+            } finally {
+                if (slowTimer) clearTimeout(slowTimer);
+            }
         } catch (e) {
             const msg = e?.name === 'AbortError'
                 ? 'Request Timed Out After 20s. Tap Retry To Reload.'
                 : (e?.message || 'Failed To Load Health Data');
-            setState((s) => ({ ...s, loading: false, error: msg }));
+            setState((s) => ({ ...s, loading: false, slowLoading: false, error: msg }));
         } finally {
             if (timer) clearTimeout(timer);
             setRefreshing(false);
@@ -371,7 +475,21 @@ export default function SignupHealthDashboard(props) {
             if (abortRef.current) {
                 try { abortRef.current.abort(); } catch (_e) {}
             }
+            if (slowAbortRef.current) {
+                try { slowAbortRef.current.abort(); } catch (_e) {}
+            }
         };
+    }, [props.clientMode, loadDashboard]);
+
+    useEffect(() => {
+        if (!props.clientMode || typeof document === 'undefined') return undefined;
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && lastLoadedAtRef.current > 0 && Date.now() - lastLoadedAtRef.current > 120_000) {
+                void loadDashboard({ isRefresh: true });
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
     }, [props.clientMode, loadDashboard]);
 
     useEffect(() => {
@@ -388,7 +506,7 @@ export default function SignupHealthDashboard(props) {
         }
     }, [state.loading, state.hasPayload]);
 
-    const { loading, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload } = state;
+    const { loading, slowLoading, slowCached, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload, dataSources, recentSignups } = state;
     if (loading && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
@@ -429,6 +547,57 @@ export default function SignupHealthDashboard(props) {
         return 'ok';
     })();
 
+    const copyDiagnostics = () => {
+        const snapshot = {
+            page: '/admin/signup-health',
+            status: dashboardStatus,
+            generatedAt: generatedAt || null,
+            counts: health ? {
+                new_users_15m: Number(health.new_users_15m || 0),
+                new_users_1h: Number(health.new_users_1h || 0),
+                new_users_24h: Number(health.new_users_24h || 0),
+                errors_1h: Number(health.errors_1h || 0),
+                errors_24h: Number(health.errors_24h || 0),
+                last_signup_at: health.last_signup_at || null,
+                last_probe_at: health.last_probe_at || null,
+                last_error_at: health.last_error_at || null,
+                probe_stale: probeStale,
+            } : null,
+            dataSources: dataSources || null,
+            recentSignupsCount: recentSignups.length,
+            pendingTicketsCount: (state.kingsClubTickets || []).filter((r) => r.ticket_status === 'pending').length,
+            recentErrorsCount: errors.length,
+            growthMetrics: Array.isArray(state.growth?.metrics)
+                ? state.growth.metrics.map((m) => ({ id: m.id, value: m.value, status: m.status }))
+                : null,
+        };
+        const text = JSON.stringify(snapshot, null, 2);
+        const notify = (ok, label) => {
+            if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+            setDiagCopyStatus({ ok, text: label });
+            diagTimerRef.current = setTimeout(() => setDiagCopyStatus(null), 2800);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(() => notify(true, 'Diagnostics Copied')).catch(() => {
+                const ok = fallbackCopyText(text);
+                notify(ok, ok ? 'Diagnostics Copied' : 'Copy Failed');
+            });
+            return;
+        }
+        const ok = fallbackCopyText(text);
+        notify(ok, ok ? 'Diagnostics Copied' : 'Copy Failed');
+    };
+
+    const quickJumpLinks = [
+        { href: '#counts', label: 'Counts' },
+        { href: '#latest-signups', label: 'Live Signups' },
+        { href: '#kings-club-tickets', label: 'Tickets' },
+        { href: '#growth-scorecard', label: 'Growth' },
+        { href: '#personal-invite-link-builder', label: 'Link Builder' },
+        { href: '#kings-club-ad-funnel', label: 'Ad Funnel' },
+        { href: '#signup-errors', label: 'Errors' },
+    ];
+
     return (
         <main className={consoleStyles.surface} style={S.page}>
             <header style={S.header}>
@@ -446,13 +615,45 @@ export default function SignupHealthDashboard(props) {
                             {refreshing ? 'Refreshing...' : 'Refresh'}
                         </button>
                         {' · '}
+                        <button
+                            type="button"
+                            onClick={copyDiagnostics}
+                            style={S.inlineRefreshBtn}
+                        >
+                            Copy Diagnostics
+                        </button>
+                        {' · '}
                         <a href="/admin/auth-health" style={S.link}>Auth Health</a>
                         {' · '}
                         <a href="/admin/leads" style={S.link}>Facebook Leads CRM</a>
                     </p>
                 </div>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{statusBadge(dashboardStatus)}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {diagCopyStatus && (
+                        <span
+                            role={diagCopyStatus.ok ? 'status' : 'alert'}
+                            style={{
+                                ...S.attrBadge,
+                                borderColor: diagCopyStatus.ok ? '#65e8aa' : '#991b1b',
+                                color: diagCopyStatus.ok ? '#65e8aa' : '#fca5a5',
+                            }}
+                        >
+                            {diagCopyStatus.text}
+                        </span>
+                    )}
+                    <div style={{ fontSize: 24, fontWeight: 600 }}>{statusBadge(dashboardStatus)}</div>
+                </div>
             </header>
+
+            <DataSourcesStrip dataSources={dataSources} slowLoading={slowLoading} slowCached={slowCached} />
+
+            <nav aria-label="Section Quick Jump" style={S.quickJumpBar}>
+                {quickJumpLinks.map((item) => (
+                    <a key={item.href} href={item.href} style={S.quickJumpPill}>
+                        {item.label}
+                    </a>
+                ))}
+            </nav>
 
             {(error || viewWarning) && (
                 <div className={consoleStyles.state} style={{ ...S.errBox, marginBottom: 20 }} role="alert">
@@ -460,7 +661,50 @@ export default function SignupHealthDashboard(props) {
                 </div>
             )}
 
-            <GrowthScorecard report={state.growth} />
+            {health && (
+                <section id="counts" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
+                    <h2 style={S.h2}>Counts</h2>
+                    <div style={S.grid}>
+                        <Stat label="Real Signups (15m)" value={health.new_users_15m} hint="Excludes Probes" />
+                        <Stat label="Real Signups (1h)" value={health.new_users_1h} />
+                        <Stat label="Real Signups (24h)" value={health.new_users_24h} alert={Number(health.new_users_24h) === 0} />
+                        <Stat label="Last Daily Probe" value={fmtAge(health.last_probe_at, nowMs)} alert={probeStale} hint="Runs Daily (Alerts If > 26h)" />
+                        <Stat label="Trigger Errors (1h)" value={health.errors_1h} alert={Number(health.errors_1h) > 0} />
+                        <Stat label="Trigger Errors (24h)" value={health.errors_24h} />
+                    </div>
+                    <p style={{ ...S.p, marginTop: 16 }}>
+                        Last Real Signup: <strong>{fmtAge(health.last_signup_at, nowMs)}</strong>
+                        {' · '}
+                        Last Probe: <strong>{fmtAge(health.last_probe_at, nowMs)}</strong>
+                        {' · '}
+                        Last Error: <strong>{fmtAge(health.last_error_at, nowMs)}</strong>
+                    </p>
+                </section>
+            )}
+
+            <LatestRealSignupsCard signups={recentSignups} nowMs={nowMs} />
+
+            <KingsClubTicketQueueCard
+                tickets={state.kingsClubTickets}
+                nowMs={nowMs}
+                onRowUpdated={(updatedRow) => {
+                    setState((prev) => ({
+                        ...prev,
+                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => (r.id === updatedRow.id ? updatedRow : r)),
+                    }));
+                }}
+            />
+
+            <div id="growth-scorecard" style={{ scrollMarginTop: 76 }}>
+                {slowLoading && !state.growth ? (
+                    <section className={consoleStyles.panel} style={S.section} aria-busy="true">
+                        <h2 style={S.h2}>Growth Scorecard</h2>
+                        <p style={S.p}>Loading 7-Day Analytics In Background...</p>
+                    </section>
+                ) : (
+                    <GrowthScorecard report={state.growth} />
+                )}
+            </div>
 
             {state.kingsClubInvites ? (
                 <section
@@ -490,17 +734,6 @@ export default function SignupHealthDashboard(props) {
                 </section>
             ) : null}
 
-            <KingsClubTicketQueueCard
-                tickets={state.kingsClubTickets}
-                nowMs={nowMs}
-                onRowUpdated={(updatedRow) => {
-                    setState((prev) => ({
-                        ...prev,
-                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => (r.id === updatedRow.id ? updatedRow : r)),
-                    }));
-                }}
-            />
-
             <PersonalInviteLinkBuilderCard />
 
             <KingsClubAdFunnelCard funnel={state.kingsClubAdFunnel} />
@@ -512,27 +745,6 @@ export default function SignupHealthDashboard(props) {
             />
 
             <LiveOrganicFunnelScorecard seoFunnel={state.seoFunnel} />
-
-            {health && (
-                <section className={consoleStyles.panel} style={S.section}>
-                    <h2 style={S.h2}>Counts</h2>
-                    <div style={S.grid}>
-                        <Stat label="Real signups (15m)" value={health.new_users_15m} hint="excludes probes" />
-                        <Stat label="Real signups (1h)" value={health.new_users_1h} />
-                        <Stat label="Real signups (24h)" value={health.new_users_24h} alert={Number(health.new_users_24h) === 0} />
-                        <Stat label="Last daily probe" value={fmtAge(health.last_probe_at, nowMs)} alert={probeStale} hint="runs daily (alerts if > 26h)" />
-                        <Stat label="Trigger errors (1h)" value={health.errors_1h} alert={Number(health.errors_1h) > 0} />
-                        <Stat label="Trigger errors (24h)" value={health.errors_24h} />
-                    </div>
-                    <p style={{ ...S.p, marginTop: 16 }}>
-                        Last Real Signup: <strong>{fmtAge(health.last_signup_at, nowMs)}</strong>
-                        {' · '}
-                        Last Probe: <strong>{fmtAge(health.last_probe_at, nowMs)}</strong>
-                        {' · '}
-                        Last Error: <strong>{fmtAge(health.last_error_at, nowMs)}</strong>
-                    </p>
-                </section>
-            )}
 
             <section className={consoleStyles.panel} style={S.section}>
                 <h2 style={S.h2}>Recent Probe Heartbeats (Last 20)</h2>
@@ -564,7 +776,7 @@ export default function SignupHealthDashboard(props) {
                 )}
             </section>
 
-            <section className={consoleStyles.panel} style={S.section}>
+            <section id="signup-errors" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
                 <h2 style={S.h2}>Recent Signup_Errors (Last 50)</h2>
                 {errors.length === 0 ? (
                     <p style={{ ...S.p, color: '#65e8aa' }}>No Trigger Errors Logged. Signups Are Flowing Cleanly Through All 3 Triggers.</p>
@@ -1283,13 +1495,192 @@ function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone
     return `https://smarter.poker/i/${cleanCode}${qs ? `?${qs}` : ''}`;
 }
 
+function DataSourcesStrip({ dataSources, slowLoading, slowCached }) {
+    if (!dataSources && !slowLoading) return null;
+    const items = dataSources ? [
+        { key: 'supabase', label: 'Supabase', ok: Boolean(dataSources.supabase) },
+        { key: 'posthog', label: 'PostHog', ok: Boolean(dataSources.posthog) },
+        { key: 'guidePosthog', label: 'Guide Key', ok: Boolean(dataSources.guidePosthog) },
+        { key: 'imap', label: 'IMAP', ok: Boolean(dataSources.imap) },
+        { key: 'resend', label: 'Resend', ok: Boolean(dataSources.resend) },
+        { key: 'twilio', label: 'Twilio', ok: Boolean(dataSources.twilio) },
+    ] : [];
+
+    return (
+        <section
+            aria-label="Data Sources Status"
+            data-testid="data-sources-strip"
+            style={S.sourcesStrip}
+        >
+            <span style={S.sourcesTitle}>Data Sources</span>
+            <div style={S.sourcesPills}>
+                {items.map((item) => (
+                    <span
+                        key={item.key}
+                        style={{
+                            ...S.sourcePill,
+                            borderColor: item.ok ? '#166534' : '#2b4663',
+                            color: item.ok ? '#65e8aa' : '#94a3b8',
+                        }}
+                    >
+                        {item.label}: {item.ok ? 'Connected' : 'Not Configured'}
+                    </span>
+                ))}
+                {slowLoading ? (
+                    <span style={{ ...S.sourcePill, borderColor: '#38bdf8', color: '#86daff' }}>
+                        Analytics: Loading...
+                    </span>
+                ) : slowCached ? (
+                    <span style={{ ...S.sourcePill, borderColor: '#2b4663', color: '#86daff' }}>
+                        Analytics: Cached (2m)
+                    </span>
+                ) : null}
+            </div>
+        </section>
+    );
+}
+
+function LatestRealSignupsCard({ signups, nowMs }) {
+    const [copiedId, setCopiedId] = useState(null);
+    const copyTimerRef = useRef(null);
+    const rows = Array.isArray(signups) ? signups : [];
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const copyUsername = (id, username) => {
+        if (!username) return;
+        const done = (ok) => {
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+            setCopiedId(ok ? id : null);
+            copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(username).then(() => done(true)).catch(() => done(fallbackCopyText(username)));
+            return;
+        }
+        done(fallbackCopyText(username));
+    };
+
+    return (
+        <section
+            id="latest-signups"
+            aria-labelledby="latest-signups-title"
+            data-testid="latest-real-signups-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="latest-signups-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Latest Real Signups (Last 15)
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Human Accounts Only (Excludes Horses And Synthetic Probes). Domain Only, Zero Raw Email Exposure.
+                    </p>
+                </div>
+                <span style={S.attrBadge}>Showing: {rows.length}</span>
+            </div>
+
+            {rows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>No Recent Human Signups Loaded Yet.</p>
+            ) : (
+                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Latest Real Signups">
+                    <table style={S.table}>
+                        <thead>
+                            <tr>
+                                <th style={S.th}>When</th>
+                                <th style={S.th}>Player</th>
+                                <th style={S.th}>Domain</th>
+                                <th style={S.th}>Verification</th>
+                                <th style={S.th}>Onboarding</th>
+                                <th style={S.th}>Copy</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row, idx) => {
+                                const rowKey = row.id || `${row.username || 'row'}-${idx}`;
+                                return (
+                                    <tr key={rowKey}>
+                                        <td style={S.td}>{fmtAge(row.createdAt, nowMs)}</td>
+                                        <td style={S.td}>
+                                            <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
+                                            {row.displayName && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.displayName}</div>}
+                                        </td>
+                                        <td style={S.td}><code>{row.emailDomain || 'Unknown'}</code></td>
+                                        <td style={S.td}>
+                                            <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
+                                                Email: {row.emailVerified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                            <div style={{ fontSize: 12, color: row.phoneVerified ? '#65e8aa' : '#aabcc4' }}>
+                                                Phone: {row.phoneVerified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                        </td>
+                                        <td style={S.td}>
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: row.onboardingComplete ? '#166534' : '#1e3a5f', color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                {row.onboardingComplete ? 'Complete' : 'In Progress'}
+                                            </span>
+                                        </td>
+                                        <td style={S.td}>
+                                            {row.username ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyUsername(rowKey, row.username)}
+                                                    style={S.actionBtnSecondary}
+                                                >
+                                                    {copiedId === rowKey ? 'Copied' : 'Copy Username'}
+                                                </button>
+                                            ) : (
+                                                <span style={{ fontSize: 12, color: '#94a3b8' }}>-</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
 function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [noteDrafts, setNoteDrafts] = useState({});
+    const [copiedUserId, setCopiedUserId] = useState(null);
+    const copyTimerRef = useRef(null);
     const rows = Array.isArray(tickets) ? tickets : [];
     const pendingCount = rows.filter((r) => r.ticket_status === 'pending').length;
     const issuedCount = rows.filter((r) => r.ticket_status === 'issued').length;
     const flaggedCount = rows.filter((r) => r.risk_level === 'high' || r.risk_level === 'medium').length;
+    const filteredRows = rows.filter((r) => {
+        if (statusFilter === 'pending') return r.ticket_status === 'pending';
+        if (statusFilter === 'issued') return r.ticket_status === 'issued';
+        if (statusFilter === 'flagged') return r.risk_level === 'high' || r.risk_level === 'medium';
+        return true;
+    });
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const copyTicketUsername = (rowId, username) => {
+        if (!username) return;
+        const finish = (ok) => {
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+            setCopiedUserId(ok ? rowId : null);
+            copyTimerRef.current = setTimeout(() => setCopiedUserId(null), 2000);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(username).then(() => finish(true)).catch(() => finish(fallbackCopyText(username)));
+            return;
+        }
+        finish(fallbackCopyText(username));
+    };
 
     const runAction = async (id, action) => {
         setBusyId(`${id}:${action}`);
@@ -1300,6 +1691,10 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
+            const noteText = Object.prototype.hasOwnProperty.call(noteDrafts, id)
+                ? String(noteDrafts[id] || '').trim()
+                : undefined;
+            const payload = noteText !== undefined ? { id, action, notes: noteText } : { id, action };
             const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
                 headers: {
@@ -1307,7 +1702,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                     Authorization: `Bearer ${bearer}`,
                 },
                 credentials: 'include',
-                body: JSON.stringify({ id, action }),
+                body: JSON.stringify(payload),
             });
             let res = await sendReq(token);
             if (res.status === 401) {
@@ -1356,6 +1751,12 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
 
     const riskBg = (level) => (level === 'high' ? '#991b1b' : level === 'medium' ? '#713f12' : '#166534');
     const statusBg = (st) => (st === 'issued' ? '#166534' : st === 'duplicate' || st === 'declined' ? '#991b1b' : '#1d4ed8');
+    const filterOptions = [
+        { key: 'all', label: `All (${rows.length})` },
+        { key: 'pending', label: `Pending (${pendingCount})` },
+        { key: 'issued', label: `Issued (${issuedCount})` },
+        { key: 'flagged', label: `Flagged (${flaggedCount})` },
+    ];
 
     return (
         <section
@@ -1384,6 +1785,20 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                 </div>
             </div>
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }} role="group" aria-label="Filter Ticket Queue">
+                {filterOptions.map((opt) => (
+                    <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={statusFilter === opt.key}
+                        onClick={() => setStatusFilter(opt.key)}
+                        style={statusFilter === opt.key ? S.actionBtnPrimary : S.actionBtnSecondary}
+                    >
+                        {opt.label}
+                    </button>
+                ))}
+            </div>
+
             {feedback && (
                 <div
                     role={feedback.type === 'error' ? 'alert' : 'status'}
@@ -1410,8 +1825,12 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                 </div>
             )}
 
-            {rows.length === 0 ? (
-                <p style={{ ...S.p, color: '#aabcc4' }}>No Kings Club Ticket Queue Signups Recorded Yet.</p>
+            {filteredRows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>
+                    {rows.length === 0
+                        ? 'No Kings Club Ticket Queue Signups Recorded Yet.'
+                        : 'No Ticket Entries Match The Selected Filter.'}
+                </p>
             ) : (
                 <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Pending Kings Club Tickets">
                     <table style={S.table}>
@@ -1424,23 +1843,36 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                                 <th style={S.th}>Risk</th>
                                 <th style={S.th}>Campaign</th>
                                 <th style={S.th}>Status</th>
-                                <th style={S.th}>Actions</th>
+                                <th style={S.th}>Notes &amp; Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((row) => {
+                            {filteredRows.map((row) => {
                                 const flags = Array.isArray(row.risk_flags) ? row.risk_flags : [];
                                 const isRejected = row.ticket_status === 'duplicate' || row.ticket_status === 'declined';
                                 const isIssuing = busyId === `${row.id}:mark_issued`;
                                 const isSending = busyId === `${row.id}:send_reminder`;
                                 const isMarkingDup = busyId === `${row.id}:mark_duplicate`;
+                                const isDeclining = busyId === `${row.id}:mark_declined`;
                                 const reminderDisabled = busyId !== null || Boolean(row.reminder_sent_at) || isRejected;
+                                const noteVal = Object.prototype.hasOwnProperty.call(noteDrafts, row.id)
+                                    ? noteDrafts[row.id]
+                                    : (row.notes || '');
                                 return (
                                     <tr key={row.id}>
                                         <td style={S.td}>{fmtAge(row.created_at, nowMs)}</td>
                                         <td style={S.td}>
                                             <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
                                             {row.display_name && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.display_name}</div>}
+                                            {row.username && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyTicketUsername(row.id, row.username)}
+                                                    style={{ ...S.inlineRefreshBtn, fontSize: 12, marginTop: 4 }}
+                                                >
+                                                    {copiedUserId === row.id ? 'Copied' : 'Copy Username'}
+                                                </button>
+                                            )}
                                         </td>
                                         <td style={S.td}><code>{row.auth_method || 'unknown'}</code></td>
                                         <td style={S.td}>
@@ -1469,6 +1901,15 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                                             </span>
                                         </td>
                                         <td style={S.td}>
+                                            <input
+                                                type="text"
+                                                aria-label={`Notes For ${row.username || 'Player'}`}
+                                                placeholder="Optional Host Note"
+                                                maxLength={240}
+                                                value={noteVal}
+                                                onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                                                style={{ ...S.builderInput, padding: '6px 10px', marginBottom: 8, minWidth: 160 }}
+                                            />
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                                                 {row.ticket_status !== 'issued' && (
                                                     <button
@@ -1498,6 +1939,16 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                                                         style={{ ...S.actionBtnDanger, opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
                                                         {isMarkingDup ? 'Saving...' : 'Duplicate'}
+                                                    </button>
+                                                )}
+                                                {row.ticket_status === 'pending' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'mark_declined')}
+                                                        style={{ ...S.actionBtnDanger, opacity: busyId !== null ? 0.6 : 1 }}
+                                                    >
+                                                        {isDeclining ? 'Saving...' : 'Decline'}
                                                     </button>
                                                 )}
                                             </div>
@@ -1914,4 +2365,10 @@ const S = {
     actionBtnPrimary: { minHeight: 36, padding: '8px 12px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' },
     actionBtnSecondary: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
     actionBtnDanger: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
+    sourcesStrip: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 14px', marginBottom: 16, background: '#071321', border: '1px solid #2b4663' },
+    sourcesTitle: { fontSize: 12, fontWeight: 700, color: '#bdd0e2', textTransform: 'uppercase', letterSpacing: 0.5 },
+    sourcesPills: { display: 'flex', flexWrap: 'wrap', gap: 8 },
+    sourcePill: { display: 'inline-block', padding: '4px 10px', border: '1px solid #2b4663', background: '#0a1a2b', fontSize: 12, fontWeight: 600 },
+    quickJumpBar: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+    quickJumpPill: { display: 'inline-flex', alignItems: 'center', minHeight: 36, padding: '6px 12px', border: '1px solid #2b4663', background: '#0d1f35', color: '#86daff', fontSize: 12, fontWeight: 600, textDecoration: 'none' },
 };

@@ -9,73 +9,9 @@
 import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
+import { adminFetch, buildAdminMfaHref } from '../../src/lib/admin/adminClientFetch';
 
 const STATUS_OPTIONS = ['new', 'contacted', 'joined', 'bad_number', 'archived'];
-
-function decodeJwtExpMs(token) {
-  try {
-    const parts = String(token || '').split('.');
-    if (parts.length < 2) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const json = typeof atob === 'function' ? atob(base64) : '';
-    const payload = JSON.parse(json || '{}');
-    return Number.isFinite(payload?.exp) ? payload.exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch {
-    return null;
-  }
-}
-
-async function resolveFreshAccessToken(forceRefresh = false) {
-  const localToken = readLocalAccessToken();
-  const expMs = localToken ? decodeJwtExpMs(localToken) : null;
-  const isFresh = Boolean(localToken && (!expMs || expMs - Date.now() > 60_000));
-  if (!forceRefresh && isFresh) return localToken;
-  try {
-    const mod = await import('../../src/lib/supabase');
-    const sb = mod?.supabase;
-    if (sb?.auth) {
-      if (forceRefresh && typeof sb.auth.refreshSession === 'function') {
-        const { data } = await sb.auth.refreshSession();
-        if (data?.session?.access_token) return data.session.access_token;
-      }
-      if (typeof sb.auth.getSession === 'function') {
-        const { data } = await sb.auth.getSession();
-        const tok = data?.session?.access_token || null;
-        const tokExp = tok ? decodeJwtExpMs(tok) : null;
-        if (tok && (!tokExp || tokExp - Date.now() > 30_000)) return tok;
-      }
-      if (typeof sb.auth.refreshSession === 'function') {
-        const { data } = await sb.auth.refreshSession();
-        if (data?.session?.access_token) return data.session.access_token;
-      }
-    }
-  } catch {
-    /* fallback */
-  }
-  return forceRefresh ? null : localToken;
-}
-
-async function clearStaleAuthAndRedirect() {
-  try {
-    const mod = await import('../../src/lib/supabase');
-    if (mod?.supabase?.auth?.signOut) {
-      await mod.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
-    }
-  } catch { /* non-blocking */ }
-  try {
-    localStorage.removeItem('smarter-poker-auth');
-    localStorage.removeItem('sp-cached-header-user');
-  } catch { /* non-blocking */ }
-  window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent('/admin/leads'));
-}
 
 function fmtTime(iso) {
   if (!iso) return '-';
@@ -117,31 +53,12 @@ export default function AdminLeadsDashboard() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
     try {
-      let token = await resolveFreshAccessToken(false);
-      if (!token) {
-        await clearStaleAuthAndRedirect();
-        return;
-      }
-      const fetchLeads = (bearer) => fetch('/api/admin/leads?limit=500', {
-        headers: { Authorization: `Bearer ${bearer}` },
-        credentials: 'include',
-        ...(controller ? { signal: controller.signal } : {}),
+      const { response: res, redirected } = await adminFetch('/api/admin/leads?limit=500', {
+        redirectPath: '/admin/leads',
+        timeoutMs: 20_000,
       });
-      let res = await fetchLeads(token);
-      if (res.status === 401) {
-        const refreshed = await resolveFreshAccessToken(true);
-        if (refreshed && refreshed !== token) {
-          token = refreshed;
-          res = await fetchLeads(token);
-        }
-      }
-      if (res.status === 401) {
-        await clearStaleAuthAndRedirect();
-        return;
-      }
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
@@ -159,8 +76,6 @@ export default function AdminLeadsDashboard() {
     } catch (e) {
       setError(e?.name === 'AbortError' ? 'Request Timed Out After 20s. Tap Retry.' : (e?.message || 'Failed To Load Leads'));
       setLoading(false);
-    } finally {
-      if (timer) clearTimeout(timer);
     }
   }, []);
 
@@ -187,41 +102,19 @@ export default function AdminLeadsDashboard() {
     setSavingId(leadId);
     setSaveFeedback(null);
     try {
-      let token = await resolveFreshAccessToken(false);
-      if (!token) {
-        await clearStaleAuthAndRedirect();
-        return;
-      }
-      const sendPatch = (bearer) => fetch('/api/admin/leads', {
+      const { response: res, redirected } = await adminFetch('/api/admin/leads', {
         method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${bearer}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
+        redirectPath: '/admin/leads',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lead_id: leadId, ...patch }),
       });
-      let res = await sendPatch(token);
-      if (res.status === 401) {
-        const refreshed = await resolveFreshAccessToken(true);
-        if (refreshed && refreshed !== token) {
-          token = refreshed;
-          res = await sendPatch(token);
-        }
-      }
-      if (res.status === 401) {
-        await clearStaleAuthAndRedirect();
-        return;
-      }
+      if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json?.requiresMfa) {
-        const nextEncoded = encodeURIComponent('/admin/leads');
         setSaveFeedback({
           type: 'error',
           text: json.error || 'Second-Factor Verification Required To Save Lead Changes.',
-          actionHref: json.requiresEnrollment
-            ? `/hub/settings?section=account&enroll=2fa&next=${nextEncoded}`
-            : `/auth/mfa?stepUp=1&next=${nextEncoded}`,
+          actionHref: buildAdminMfaHref(Boolean(json.requiresEnrollment), '/admin/leads'),
           actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
         });
         return;

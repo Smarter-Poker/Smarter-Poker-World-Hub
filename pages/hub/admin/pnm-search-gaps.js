@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { adminFetch, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 
 const C = {
   bg: '#000000',
@@ -22,14 +23,6 @@ const C = {
 };
 const WINDOWS = [7, 30, 90];
 const SURFACE_LABELS = { 'global-search': 'Search', 'daily-schedule': 'Daily Schedule', 'trip-planner': 'Trip Planner' };
-
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch (_e) {
-    return null;
-  }
-}
 
 const fmtTime = (iso) => {
   try {
@@ -58,24 +51,31 @@ export default function PnmSearchGapsAdmin() {
   async function report(resolve=null) {
     if (resolve && !window.confirm('Mark This Report Resolved After Follow-Up?')) return;
     showOperations(null);
-    const token = readLocalAccessToken();
-    if (!token) return;
+    const startToken = readLocalAccessToken();
     try {
-      const response = await fetch('/api/admin/pnm-search-gaps?home=1', { ...(resolve?{method:'POST',body:JSON.stringify({resolve})}:{}), headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, cache: 'no-store' });
-      if (!response.ok) throw new Error();
+      const { response, tokenMissing } = await adminFetch('/api/admin/pnm-search-gaps?home=1', {
+        redirectOn401: false,
+        ...(resolve ? { method: 'POST', body: JSON.stringify({ resolve }) } : {}),
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+      });
+      if (tokenMissing || !response || !response.ok) throw new Error();
       const data = await response.json();
-      if (!document.hidden && token === readLocalAccessToken()) showOperations(data.home);
+      const currentToken = readLocalAccessToken();
+      if (!document.hidden && (!startToken || currentToken)) showOperations(data.home);
     } catch { showOperations({ error: true }); }
   }
   const [days, setDays] = useState(30);
   const [state, setState] = useState({ loading: true, error: '', gaps: [], status: 0 });
 
   const load = useCallback(async (windowDays) => {
-    const token = readLocalAccessToken();
-    if (!token) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
     setState((prev) => ({ ...prev, loading: true, error: '' }));
     try {
-      const res = await fetch(`/api/admin/pnm-search-gaps?days=${windowDays}&limit=200`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const { response: res, tokenMissing } = await adminFetch(`/api/admin/pnm-search-gaps?days=${windowDays}&limit=200`, {
+        redirectOn401: false,
+        cache: 'no-store',
+      });
+      if (tokenMissing || !res) { setState({ loading: false, error: '', gaps: [], status: 401 }); return; }
       const json = await res.json().catch(() => ({}));
       if (!res.ok) { setState({ loading: false, error: json.error || `HTTP ${res.status}`, gaps: [], status: res.status }); return; }
       setState({ loading: false, error: '', gaps: json.gaps || [], status: 200 });
