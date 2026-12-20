@@ -8,7 +8,7 @@ export async function persistNotificationReads(ids, token, request = fetch) {
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     const save = async (url, method, body, batch) => {
         try {
-            const response = await request(url, { method, headers, body: JSON.stringify(body) });
+            const response = await request(url, { method, headers, body: JSON.stringify(body), keepalive: true });
             const receipt = await response.json();
             if (!response.ok || receipt?.success !== true) throw new Error('Read Status Could Not Be Saved');
             savedIds.push(...batch);

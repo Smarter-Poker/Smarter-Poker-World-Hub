@@ -75,7 +75,11 @@ export default function GlobalPageOverlay() {
     if (overlayPage !== 'notifications') return;
     const revealDestination = () => closeOverlay();
     router.events.on('routeChangeComplete', revealDestination);
-    return () => router.events.off('routeChangeComplete', revealDestination);
+    router.events.on('hashChangeComplete', revealDestination);
+    return () => {
+      router.events.off('routeChangeComplete', revealDestination);
+      router.events.off('hashChangeComplete', revealDestination);
+    };
   }, [overlayPage, router.events, closeOverlay]);
 
   /**

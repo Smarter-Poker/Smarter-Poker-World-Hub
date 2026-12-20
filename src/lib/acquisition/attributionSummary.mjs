@@ -491,16 +491,40 @@ export async function loadRecentSignupAttribution(sb, options = {}) {
     const users7d = [];
     const users24h = [];
     let truncated = false;
+    let pagesFetched = 0;
 
     for (let page = 1; page <= maxPages; page += 1) {
-      if (Date.now() - startedAt >= timeoutMs) {
+      const remainingMs = timeoutMs - (Date.now() - startedAt);
+      if (remainingMs <= 0) {
         truncated = true;
         break;
       }
-      const { data, error } = await sb.auth.admin.listUsers({ page, perPage });
-      if (error) {
-        return fallback(false, false);
+      let pageTimer = null;
+      const pageResult = await Promise.race([
+        Promise.resolve().then(() => sb.auth.admin.listUsers({ page, perPage })),
+        new Promise((resolve) => {
+          pageTimer = setTimeout(() => resolve({ timedOut: true }), remainingMs);
+        }),
+      ]).finally(() => {
+        if (pageTimer !== null) clearTimeout(pageTimer);
+      });
+      if (pageResult?.timedOut) {
+        if (pagesFetched === 0) return fallback(false, true);
+        truncated = true;
+        break;
       }
+      const { data, error } = pageResult || {};
+      if (error) {
+        return pagesFetched > 0 ? {
+          available: true,
+          truncated: true,
+          window_days: windowDays,
+          ...summarizeSignupAttribution(users7d),
+          last_24h: summarizeSignupAttribution(users24h),
+          last_7d: summarizeSignupAttribution(users7d),
+        } : fallback(false, false);
+      }
+      pagesFetched += 1;
       const pageUsers = Array.isArray(data?.users) ? data.users : [];
       for (const user of pageUsers) {
         if (!user || isSyntheticProbeUser(user)) continue;
@@ -539,15 +563,9 @@ export async function loadRecentSignupAttribution(sb, options = {}) {
     };
   };
 
-  let timerId = null;
   try {
-    const timeoutPromise = new Promise((resolve) => {
-      timerId = setTimeout(() => resolve(fallback(false, true)), timeoutMs);
-    });
-    return await Promise.race([runFetch(), timeoutPromise]);
+    return await runFetch();
   } catch {
     return fallback(false, false);
-  } finally {
-    if (timerId !== null) clearTimeout(timerId);
   }
 }

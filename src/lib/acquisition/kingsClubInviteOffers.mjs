@@ -265,14 +265,17 @@ export async function runKingsClubInviteOffers(
       if (claimedRows.length > 0 && typeof notifyOwner === 'function') {
         for (const row of claimedRows.slice(0, 10)) {
           try {
-            await notifyOwner({
+            const notifyRes = await notifyOwner({
               userId: OWNER_USER_ID,
               title: 'Invited Player Joined KINGS CLUB (+25 Chips)',
               body: `An invited independent player just joined KINGS CLUB (#25450) and automatically claimed ${row.amount || KINGS_CLUB_BONUS_CHIPS} free promo chips.`,
               url: '/admin/signup-health',
+              tag: `kings-club-invite-claimed:${row.user_id || 'unknown'}`,
               data: { source: 'kings_club_invite_claimed', claimedUserId: row.user_id, amount: row.amount || KINGS_CLUB_BONUS_CHIPS },
             });
-            summary.owner_alerts_sent += 1;
+            if (notifyRes === undefined || notifyRes?.ok === true || notifyRes?.push?.sent === true) {
+              summary.owner_alerts_sent += 1;
+            }
           } catch (_) {
             /* non-fatal */
           }
@@ -286,11 +289,21 @@ export async function runKingsClubInviteOffers(
   if (Date.now() >= deadline) return summary;
 
   // 2. Dispatch one-time branded email, 72h reminder, & SMS invites for pending offers
-  const { data: offers, error: offerErr } = await sb
+  // Filter in SQL to rows with remaining outbound channel work so unjoined offers
+  // past row #50 never starve newly seeded players.
+  let offersQuery = sb
     .from('club_invite_chip_offers')
     .select('id, user_id, club_id, invite_code, amount, note, email_sent_at, email_error, sms_sent_at, sms_error')
-    .eq('status', 'pending')
-    .limit(50);
+    .eq('status', 'pending');
+  if (typeof offersQuery?.or === 'function') {
+    offersQuery = offersQuery.or(
+      'and(email_sent_at.is.null,email_error.is.null),and(sms_sent_at.is.null,sms_error.is.null),and(email_sent_at.not.is.null,note.is.null),and(email_sent_at.not.is.null,note.not.ilike.%[reminder_72h_sent]%)'
+    );
+  }
+  if (typeof offersQuery?.order === 'function') {
+    offersQuery = offersQuery.order('created_at', { ascending: true });
+  }
+  const { data: offers, error: offerErr } = await offersQuery.limit(50);
 
   if (offerErr) {
     summary.errors.push(`offers_query: ${offerErr.message}`);

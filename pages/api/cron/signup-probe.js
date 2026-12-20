@@ -216,14 +216,18 @@ async function handler(req, res) {
         // Same thenable-not-a-Promise bug as above. This one sits in the error
         // path, so it converted a probe FAILURE into a TypeError and lost the
         // original error entirely.
-        const { error: failHeartbeatErr } = await admin.from('probe_heartbeats').insert({
-            probe_name: 'signup-probe',
-            status: 'failed',
-            duration_ms,
-            details: { error: err?.message || String(err), checks },
-        });
-        if (failHeartbeatErr) {
-            console.warn('[signup-probe] failure heartbeat write failed:', failHeartbeatErr.message);
+        try {
+            const { error: failHeartbeatErr } = await admin.from('probe_heartbeats').insert({
+                probe_name: 'signup-probe',
+                status: 'failed',
+                duration_ms,
+                details: { error: err?.message || String(err), checks },
+            });
+            if (failHeartbeatErr) {
+                console.warn('[signup-probe] failure heartbeat write failed:', failHeartbeatErr.message);
+            }
+        } catch (hbErr) {
+            console.warn('[signup-probe] failure heartbeat write threw:', hbErr?.message || hbErr);
         }
 
         return res.status(503).json({

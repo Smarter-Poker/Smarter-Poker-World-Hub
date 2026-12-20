@@ -91,7 +91,7 @@ export function suggestSignupAlias(firstName, digitCount) {
 
 export const INSTALL_ACCOUNT_DELAY_MS = 180_000;
 export function installPromptDelay(user, pathname, now = Date.now()) {
-    if (!user?.id || /^\/(?:auth|i)(?:\/|$)/.test(pathname || '')) return null;
+    if (!user?.id || /^\/(?:auth|i|admin|hub\/admin|horses)(?:\/|$)/i.test(pathname || '')) return null;
     if (/^\/hub\/training\/arena(?:\/|$)/.test(pathname || '')) return null;
     const created = Date.parse(user.created_at);
     if (!Number.isFinite(created)) return null;

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { resolveFreshAccessToken, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
 import { SAFETY_KINDS } from '../../../src/lib/home-games/safety.mjs';
 import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
@@ -29,14 +30,6 @@ const C = {
 
 const reviewButton = (edge) => ({ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 8, border: `1px solid ${edge}`, background: C.panelSoft, color: C.text, cursor: 'pointer' });
 
-function readLocalAccessToken() {
-  try {
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-  } catch (_e) {
-    return null;
-  }
-}
-
 const fmtTime = (iso) => {
   try {
     return new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -49,15 +42,29 @@ export default function HomeGameOperationsAdmin() {
   const [state, setState] = useState({ status: 0, loading: true, report: null, at: null });
 
   const load = useCallback(async (post = null) => {
-    const token = readLocalAccessToken();
+    let token = await resolveFreshAccessToken(false);
     if (!token) { setState({ status: 401, loading: false, report: null, at: null }); return; }
     setState((prev) => ({ ...prev, loading: true }));
     try {
-      const response = await fetch('/api/admin/pnm-search-gaps?home=1', {
+      const exec = (t) => fetch('/api/admin/pnm-search-gaps?home=1', {
         ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        credentials: 'include',
         cache: 'no-store',
       });
+      let response = await fetch('/api/admin/pnm-search-gaps?home=1', {
+        ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (response.status === 401) {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          response = await exec(token);
+        }
+      }
       if (!response.ok) { setState({ status: response.status, loading: false, report: null, at: null }); return; }
       const data = await response.json();
       // A sign-out or account switch while the request was in flight must not

@@ -181,8 +181,8 @@ async function handler(req, res) {
             kingsClubInvites = await runKingsClubInviteOffers(sb, {
                 sendEmail: sendBulkEmail,
                 sendSms,
-                notifyOwner: ({ userId, title, body, url, data }) =>
-                    notify(sb, { userId, type: 'club_invite_joined', title, body, url, data }),
+                notifyOwner: ({ userId, title, body, url, tag, data }) =>
+                    notify(sb, { userId, type: 'club_invite_joined', title, body, url, tag, data }),
                 log: (m) => console.log(m),
                 deadline: startedAt + 295_000,
             });

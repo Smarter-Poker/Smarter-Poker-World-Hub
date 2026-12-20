@@ -39,7 +39,7 @@ import { pushAskMaySettle } from '../../lib/push/pushAskGate.mjs';
  * Routes that belong to staff tooling rather than the product. Prefix match,
  * so /horses covers /horses/sql-console, /horses/hg-moderation and the rest.
  */
-const STAFF_ROUTE_PREFIXES = ['/horses', '/commander', '/admin'];
+const STAFF_ROUTE_PREFIXES = ['/horses', '/commander', '/admin', '/hub/admin'];
 
 function isStaffRoute(pathname) {
     if (!pathname) return false;

@@ -96,8 +96,11 @@ test('isRecordable remembers every real page, the Hub included (Dan 2026-10-24)'
         assert.equal(isRecordable(p), true, `${p} must be recordable`);
     }
     for (const p of [
-        '/', '/auth/login', '/admin', '/admin/signup-health', '/admin/signup-health#kings-club-tickets',
-        '/hub/admin', '/hub/admin/video-operations', '/404', '/hub/x?authError=no_session', '//evil.example/hub', null,
+        '/', '/auth/login', '/AUTH/login', '/admin', '/ADMIN/signup-health',
+        '/admin/signup-health', '/admin/signup-health#kings-club-tickets',
+        '/hub/admin', '/hub//admin/video-operations', '/hub/admin/video-operations',
+        '/horses', '/horses/sql-console', '/HORSES',
+        '/404', '/hub/x?authError=no_session', '//evil.example/hub', '/\\evil.example/hub', null,
     ]) {
         assert.equal(isRecordable(p), false, `${String(p)} must not be recordable`);
     }
@@ -260,11 +263,23 @@ test('LAST_ROUTE_RESTORE_SCRIPT refuses and clears trapped /admin routes on stan
         return { replacedWith, remaining: localStorage.getItem(LAST_ROUTE_KEY) };
     };
 
-    for (const trapped of ['/admin/signup-health', '/admin/signup-health#kings-club-tickets', '/admin', '/hub/admin/video-operations']) {
+    for (const trapped of [
+        '/admin/signup-health',
+        '/ADMIN/signup-health',
+        '/admin/signup-health#kings-club-tickets',
+        '/admin',
+        '/hub/admin/video-operations',
+        '/hub//admin/video-operations',
+        '/horses',
+        '/horses/sql-console',
+    ]) {
         const out = runRestore(trapped);
         assert.equal(out.replacedWith, null, `${trapped} must not hijack /hub launch`);
         assert.equal(out.remaining, null, `stale ${trapped} must be cleared from sp:last-route`);
     }
+
+    const slashBypass = runRestore('/\\evil.example/hub');
+    assert.equal(slashBypass.replacedWith, null, 'backslash path must never redirect');
 
     const valid = runRestore('/hub/club-arena/table/t1');
     assert.equal(valid.replacedWith, '/hub/club-arena/table/t1', 'player routes still restore normally');

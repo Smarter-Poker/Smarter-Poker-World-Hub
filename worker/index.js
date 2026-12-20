@@ -251,6 +251,25 @@ function pickActionUrls(value) {
     return Object.keys(out).length ? out : null;
 }
 
+function sweepExpiredNotifications() {
+    return self.registration
+        .getNotifications()
+        .then((list) => {
+            const now = Date.now();
+            for (const n of list || []) {
+                const expiresAt = n && n.data && n.data.expiresAt;
+                if (typeof expiresAt === 'number' && expiresAt > 0 && expiresAt <= now) {
+                    try {
+                        n.close();
+                    } catch (e) {
+                        /* one stubborn banner must not stop the rest */
+                    }
+                }
+            }
+        })
+        .catch(() => {});
+}
+
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -296,6 +315,9 @@ self.addEventListener('push', (event) => {
         // WHERE CLICK NAVIGATION COMES FROM. notificationclick reads this back.
         data: { url, event: data.event ?? details.event ?? null, outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
+            expiresAt: typeof data.expiresAt === 'number'
+                ? data.expiresAt
+                : (typeof details.expiresAt === 'number' ? details.expiresAt : null),
             actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls) },
         vibrate: data.vibrate || [120, 60, 120],
         requireInteraction: data.requireInteraction === true,
@@ -309,8 +331,8 @@ self.addEventListener('push', (event) => {
     };
 
     event.waitUntil(
-        self.registration
-            .showNotification(title, options)
+        sweepExpiredNotifications()
+            .then(() => self.registration.showNotification(title, options))
             .then(() => {
                 displayed = true;
                 // App-icon badge (installed PWA). Best-effort: unsupported on
@@ -412,6 +434,7 @@ function sendReceipt() {
 // ---------------------------------------------------------------------------
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    event.waitUntil(sweepExpiredNotifications());
 
     // Opening a notification means the user has seen it -- clear the app badge.
     try {

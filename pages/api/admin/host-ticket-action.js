@@ -9,7 +9,16 @@
  *     email (and optional SMS if verified phone exists) with a direct link into
  *     Kings Club, idempotently stamped on `club_invite_ticket_queue.reminder_sent_at`.
  */
-import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import { withAdminSecondFactor, isPlatformAdminProfile } from '../../../src/lib/adminSecondFactor.js';
+function isAuthorizedAdminProfile(profile) {
+    if (typeof isPlatformAdminProfile === 'function') {
+        return isPlatformAdminProfile(profile);
+    }
+    if (!profile || typeof profile !== 'object') return false;
+    if (profile.is_admin === true) return true;
+    const role = typeof profile.role === 'string' ? profile.role.trim().toLowerCase() : '';
+    return role === 'admin' || role === 'superadmin' || role === 'god';
+}
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
@@ -47,9 +56,9 @@ async function handler(req, res) {
 
         const adm = createClient(url, srKey, { auth: { persistSession: false } });
         const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
-        let actorId = null;
+        let actorId = req.adminSecondFactor?.userId || null;
 
-        if (!hasAdminSecret) {
+        if (!hasAdminSecret && !actorId) {
             const auth = req.headers.authorization;
             if (!auth?.startsWith('Bearer ')) {
                 return res.status(401).json({ error: 'Auth token required' });
@@ -61,10 +70,10 @@ async function handler(req, res) {
             }
             const { data: profile } = await adm
                 .from('profiles')
-                .select('is_admin')
+                .select('is_admin, role')
                 .eq('id', userData.user.id)
                 .maybeSingle();
-            if (profile?.is_admin !== true) {
+            if (!isAuthorizedAdminProfile(profile)) {
                 return res.status(403).json({ error: 'Forbidden - admin only' });
             }
             actorId = userData.user.id;
@@ -113,6 +122,9 @@ async function handler(req, res) {
         }
 
         // action === 'send_reminder'
+        if (row.ticket_status === 'duplicate' || row.ticket_status === 'declined') {
+            return res.status(409).json({ error: `Cannot send reminder for a ${row.ticket_status} ticket entry.` });
+        }
         if (row.reminder_sent_at) {
             return res.status(200).json({ ok: true, alreadySent: true, row });
         }
@@ -123,6 +135,13 @@ async function handler(req, res) {
         ]);
 
         const playerEmail = authLookup?.user?.email || '';
+        const verifiedPhone = prof?.phone_verified === true && typeof prof?.phone === 'string' && /^\+[1-9]\d{7,14}$/.test(prof.phone.trim())
+            ? prof.phone.trim()
+            : '';
+        if (!playerEmail && !verifiedPhone) {
+            return res.status(422).json({ error: 'Player has neither an email address nor a verified phone number for reminder delivery.' });
+        }
+
         const playerName = row.username || prof?.username || row.display_name || 'Player';
         const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
         let emailSent = false;
@@ -156,22 +175,33 @@ async function handler(req, res) {
             emailSent = Boolean(eRes && eRes.ok !== false);
         }
 
-        if (prof?.phone_verified === true && typeof prof?.phone === 'string' && /^\+[1-9]\d{7,14}$/.test(prof.phone.trim())) {
+        if (verifiedPhone) {
             const smsRes = await sendSms(
                 `Smarter.Poker Kings Club: ${playerName}, your host Dan has your tournament ticket ready! Open Kings Club: ${lobbyUrl}`,
-                { to: prof.phone.trim(), sb: adm }
+                { to: verifiedPhone, sb: adm }
             );
             smsSent = Boolean(smsRes?.ok);
         }
 
-        const { data: updated } = await adm
+        if (!emailSent && !smsSent) {
+            return res.status(502).json({
+                error: 'Reminder delivery failed on all available channels. Ticket was not stamped so you can retry.',
+                emailSent: false,
+                smsSent: false,
+            });
+        }
+
+        const { data: updated, error: updErr } = await adm
             .from('club_invite_ticket_queue')
             .update({ reminder_sent_at: nowIso, updated_at: nowIso })
             .eq('id', id)
             .select('*')
             .maybeSingle();
+        if (updErr) {
+            return res.status(500).json({ error: updErr.message || 'Reminder delivered but failed to record reminder_sent_at', emailSent, smsSent });
+        }
 
-        return res.status(200).json({ ok: true, emailSent, smsSent, row: updated || row });
+        return res.status(200).json({ ok: true, emailSent, smsSent, row: updated || { ...row, reminder_sent_at: nowIso } });
     } catch (err) {
         try { reportApiError(err, req); } catch { /* non-blocking */ }
         if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });

@@ -79,16 +79,16 @@ const LAST_ROUTE_RESTORE_SCRIPT = `
                                     var rec = JSON.parse(raw);
                                     if (!rec || typeof rec.path !== 'string') return;
                                     var path = rec.path;
-                                    if (path.charAt(0) !== '/' || path.charAt(1) === '/') return;
+                                    if (path.charAt(0) !== '/' || path.charAt(1) === '/' || path.indexOf('\\\\') !== -1) return;
                                     if (path.indexOf('authError=') !== -1) return;
-                                    var pathname = path.split(/[?#]/)[0].replace(/\\/+$/, '') || '/';
+                                    var pathname = path.split(/[?#]/)[0].replace(/\\/{2,}/g, '/').replace(/\\/+$/, '').toLowerCase() || '/';
                                     if (pathname === '/' || pathname === '/hub') return;
-                                    if (/^\\/auth(\\/|$)/.test(pathname)) return;
-                                    if (/^\\/(?:admin|hub\\/admin)(\\/|$)/.test(pathname)) {
+                                    if (/^\\/auth(\\/|$)/i.test(pathname)) return;
+                                    if (/^\\/(?:admin|hub\\/admin|horses)(\\/|$)/i.test(pathname)) {
                                         try { localStorage.removeItem(LAST_ROUTE_KEY); } catch (_e) {}
                                         return;
                                     }
-                                    if (/^\\/(404|500|_error)(\\/|$)/.test(pathname)) return;
+                                    if (/^\\/(404|500|_error)(\\/|$)/i.test(pathname)) return;
                                     sessionStorage.setItem(SESSION_ALIVE_KEY, '1');
                                     location.replace(path);
                                 } catch (err) { /* storage unavailable or refused: show /hub */ }

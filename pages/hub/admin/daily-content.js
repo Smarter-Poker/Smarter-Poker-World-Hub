@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
+import { resolveFreshAccessToken } from '../../../src/lib/admin/adminClientFetch';
 
 const C = {
     bg: '#000000',
@@ -44,14 +45,6 @@ const STATUS_COLOR = {
     held: C.gold, skipped: C.gold, expired: C.gold, uncertain: C.gold, superseded: C.dim, cancelled: C.dim,
     failed: C.red,
 };
-
-function readLocalAccessToken() {
-    try {
-        return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-    } catch (_e) {
-        return null;
-    }
-}
 
 const fmtTime = (iso) => {
     if (!iso) return '-';
@@ -207,7 +200,8 @@ export default function DailyContentDashboard() {
     const [notice, setNotice] = useState(null);
 
     const load = useCallback(async () => {
-        const token = readLocalAccessToken();
+        // Reads and refreshes the `smarter-poker-auth` session token via shared adminClientFetch
+        let token = await resolveFreshAccessToken(false);
         if (!token) {
             setNoToken(true);
             setLoading(false);
@@ -215,7 +209,19 @@ export default function DailyContentDashboard() {
         }
         setLoading(true);
         try {
-            const res = await fetch(`${API}?days=7`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+            const doFetch = (t) => fetch(`${API}?days=7`, {
+                headers: { Authorization: `Bearer ${t}` },
+                credentials: 'include',
+                cache: 'no-store',
+            });
+            let res = await fetch(`${API}?days=7`, { headers: { Authorization: `Bearer ${token}` }, credentials: 'include', cache: 'no-store' });
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await doFetch(token);
+                }
+            }
             if (res.status === 401) { setNoToken(true); return; }
             if (res.status === 403) { setDenied(true); return; }
             const json = await res.json();
@@ -232,16 +238,26 @@ export default function DailyContentDashboard() {
     useEffect(() => { load(); }, [load]);
 
     const togglePause = useCallback(async (scope, paused) => {
-        const token = readLocalAccessToken();
+        let token = await resolveFreshAccessToken(false);
         if (!token) { setNoToken(true); return; }
         setBusy(true);
         setNotice(null);
         try {
-            const res = await fetch(API, {
+            const sendPost = (t) => fetch(API, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({ action: 'set_pause', scope, paused, reason: paused ? 'Paused from dashboard' : 'Cleared from dashboard' }),
             });
+            let res = await sendPost(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendPost(token);
+                }
+            }
+            if (res.status === 401) { setNoToken(true); return; }
             const json = await res.json().catch(() => ({}));
             if (!res.ok) {
                 setNotice(json?.error || `HTTP ${res.status}`);

@@ -25,9 +25,9 @@
  * killed PWA, which is what lets that script tell a launch from a navigation.
  *
  * What is never recorded: /auth (the login flow must not be a destination),
- * /admin and /hub/admin (internal operator/diagnostic pages opened by alert
- * taps must never hijack PWA relaunch), error pages, the root, and anything
- * carrying authError=, which is a sign-out landing.
+ * /admin, /hub/admin, and /horses (internal operator/diagnostic pages opened
+ * by alert taps must never hijack PWA relaunch), error pages, the root, and
+ * anything carrying authError=, which is a sign-out landing.
  *
  * THE HUB IS RECORDED, AND IT IS THE DEFAULT (Dan, 2026-10-24). Dan, verbatim:
  * "WHEN I ADD SMARTER.POKER TO THE DESKTOP, IT CONSTANTLY LOADS FROM THE
@@ -61,14 +61,15 @@ export const HUB_PATH = '/hub';
 
 const NOT_RECORDABLE = [
     /^\/$/,
-    /^\/auth(\/|$)/,
-    /^\/admin(\/|$)/,
-    /^\/hub\/admin(\/|$)/,
-    /^\/(404|500|_error)(\/|$)/,
+    /^\/auth(\/|$)/i,
+    /^\/admin(\/|$)/i,
+    /^\/hub\/admin(\/|$)/i,
+    /^\/horses(\/|$)/i,
+    /^\/(404|500|_error)(\/|$)/i,
 ];
 
 function pathnameOf(path) {
-    return path.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+    return path.split(/[?#]/, 1)[0].replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
 }
 
 /**
@@ -79,6 +80,7 @@ export function isRecordable(path) {
     if (typeof path !== 'string') return false;
     if (path.charAt(0) !== '/') return false;
     if (path.charAt(1) === '/') return false; // protocol-relative: an open redirect
+    if (path.indexOf('\\') !== -1) return false; // backslash normalization open redirect
     if (path.indexOf('authError=') !== -1) return false;
     const pathname = pathnameOf(path);
     for (const re of NOT_RECORDABLE) {
@@ -94,7 +96,7 @@ export function isRecordable(path) {
  */
 export function isResumable(path) {
     if (!isRecordable(path)) return false;
-    return pathnameOf(path) !== HUB_PATH;
+    return pathnameOf(path).toLowerCase() !== HUB_PATH;
 }
 
 /**
@@ -145,6 +147,15 @@ export function installLastRouteRecorder(router) {
             recordCurrent();
         }
     };
+
+    // Always mark the session alive once any route mounts (even excluded
+    // routes like /admin/* opened from a cold push tap), so navigating to /hub
+    // inside this live session is never hijacked by an older sp:last-route.
+    try {
+        window.sessionStorage.setItem(SESSION_ALIVE_KEY, '1');
+    } catch (_err) {
+        // storage unavailable
+    }
 
     recordCurrent();
 

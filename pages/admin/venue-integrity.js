@@ -2,6 +2,7 @@ import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../../styles/VenueIntegrityConsole.module.css';
 import { getSessionToken } from '../../src/lib/authUtils';
+import { adminFetch, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
 
 export async function getServerSideProps() {
   // A fixture-backed render path for local visual regression. It is impossible
@@ -52,7 +53,7 @@ function readAccessToken() {
   try {
     const sharedToken = typeof getSessionToken === 'function' ? getSessionToken() : null;
     if (sharedToken) return sharedToken;
-    return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
+    return readLocalAccessToken();
   } catch (_error) {
     return null;
   }
@@ -105,24 +106,15 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   const [needsMfaAction, setNeedsMfaAction] = useState(false);
 
   const loadQueue = useCallback(async ({ preserveSelection = false, page = 1 } = {}) => {
-    const token = readAccessToken();
-    if (!token) {
-      window.location.replace(`/auth/login?redirect=${encodeURIComponent('/admin/venue-integrity')}`);
-      return;
-    }
     setState((current) => ({ ...current, loading: true, error: '' }));
     try {
       const params = new URLSearchParams({ pageSize: '100', page: String(page), status });
       if (search.trim()) params.set('search', search.trim());
-      const response = await fetch(`/api/admin/venue-integrity?${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: 'include',
+      const { response, redirected } = await adminFetch(`/api/admin/venue-integrity?${params}`, {
+        redirectPath: '/admin/venue-integrity',
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
-      if (response.status === 401) {
-        window.location.replace(`/auth/login?redirect=${encodeURIComponent('/admin/venue-integrity')}`);
-        return;
-      }
       if (!response.ok) throw new Error(payload.error || `Queue request failed (${response.status})`);
       const nextIssues = payload.issues || [];
       setState({
@@ -193,21 +185,20 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   async function submitCorrection(event) {
     event.preventDefault();
     if (!selected || selected.issue_type === 'duplicate') return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: selected.id,
           expected_revision: selected.revision,
           ...form,
         }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -229,17 +220,16 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   async function submitEnrichment(event) {
     event.preventDefault();
     if (!selected) return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: selected.id, expected_revision: selected.revision, ...form }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
@@ -260,21 +250,20 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
 
   async function retireDuplicate() {
     if (!selected) return;
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'retire_duplicate', id: selected.id,
           canonical_venue_id: form.canonical_venue_id,
           expected_revision: selected.revision, reason: form.reason,
         }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {

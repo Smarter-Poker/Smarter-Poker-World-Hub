@@ -1274,9 +1274,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     if (path.startsWith('http://') || path.startsWith('https://')) {
                                         try {
                                             const urlObj = new URL(path);
-                                            // Only use pathname+search if it's our domain, else redirect fully
+                                            // Only use pathname+search+hash if it's our domain, else redirect fully
                                             if (urlObj.hostname === window.location.hostname || urlObj.hostname === 'smarter.poker') {
-                                                localPath = urlObj.pathname + urlObj.search;
+                                                localPath = urlObj.pathname + urlObj.search + urlObj.hash;
                                             } else {
                                                 window.open(path, '_blank');
                                                 return;

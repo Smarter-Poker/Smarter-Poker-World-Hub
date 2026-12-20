@@ -11,20 +11,15 @@ import { useEffect, useRef, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import NightlyShowUpPanel from '../../src/components/trivia/admin/NightlyShowUpPanel';
 import AdminRumSloAndIntegrityPanel from '../../src/components/trivia/admin/AdminRumSloAndIntegrityPanel';
+import { resolveFreshAccessToken, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
 
 export async function getServerSideProps() {
     return { props: {} };
 }
 
-function readLocalAccessToken() {
-    try {
-        return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
-    } catch (_error) {
-        return null;
-    }
-}
-
 async function refreshOperatorAccessToken() {
+    const shared = await resolveFreshAccessToken(true);
+    if (shared) return shared;
     try {
         const { supabase } = await import('../../src/lib/supabase');
         const { data } = await supabase.auth.refreshSession();
@@ -35,7 +30,7 @@ async function refreshOperatorAccessToken() {
 }
 
 async function fetchWithTokenRefresh(urlOrRequest, init = {}, initialToken = null) {
-    let token = initialToken || readLocalAccessToken();
+    let token = initialToken || await resolveFreshAccessToken(false) || readLocalAccessToken();
     if (!token) {
         token = await refreshOperatorAccessToken();
     }
@@ -46,6 +41,7 @@ async function fetchWithTokenRefresh(urlOrRequest, init = {}, initialToken = nul
         ? urlOrRequest
         : (activeToken) => fetch(urlOrRequest, {
             ...init,
+            credentials: 'include',
             headers: {
                 ...(init.headers || {}),
                 Authorization: `Bearer ${activeToken}`,

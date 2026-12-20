@@ -19,7 +19,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import GrowthScorecard from '../../src/components/admin/GrowthScorecard';
@@ -39,6 +39,30 @@ import { authorizedAlert } from '../../src/lib/operationalAlerts.mjs';
  * curl path keeps SSR data; browsers get a client-mode shell that calls
  * /api/admin/auth-health-data?view=signup with the localStorage token.
  */
+function buildSignupDataSources(env = process.env) {
+    const trim = (v) => (typeof v === 'string' ? v.trim() : '');
+    const posthogKey = trim(env?.POSTHOG_REPORTING_API_KEY);
+    const posthogProj = trim(env?.POSTHOG_REPORTING_PROJECT_ID);
+    return {
+        supabase: Boolean(trim(env?.NEXT_PUBLIC_SUPABASE_URL) && trim(env?.NEXT_PUBLIC_SUPABASE_ANON_KEY) && trim(env?.SUPABASE_SERVICE_ROLE_KEY)),
+        posthog: Boolean(posthogKey && /^\d+$/.test(posthogProj)),
+        guidePosthog: Boolean(trim(env?.NEXT_PUBLIC_GUIDE_POSTHOG_KEY)),
+        imap: Boolean(trim(env?.SUPPORT_REPORTING_IMAP_PASSWORD)),
+        resend: Boolean(trim(env?.RESEND_BULK_API_KEY) || trim(env?.RESEND_API_KEY)),
+        twilio: Boolean(trim(env?.TWILIO_ACCOUNT_SID) && trim(env?.TWILIO_AUTH_TOKEN) && trim(env?.TWILIO_PHONE_NUMBER)),
+    };
+}
+
+const SYNTHETIC_PROFILE_USER_RE = /^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)/i;
+
+function isSyntheticProfileRow(row) {
+    if (!row || typeof row !== 'object') return true;
+    if (row.is_horse === true) return true;
+    const username = typeof row.username === 'string' ? row.username.trim() : '';
+    if (username && SYNTHETIC_PROFILE_USER_RE.test(username)) return true;
+    return false;
+}
+
 export async function getServerSideProps({ req, res }) {
     const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
     const googleOneTapConfigured = Boolean(
@@ -68,7 +92,17 @@ export async function getServerSideProps({ req, res }) {
             return Promise.resolve({ data: [] });
         }
     };
-    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
+    const safeRecentProfilesQuery = () => {
+        try {
+            let q = adm.from('profiles').select('id, username, display_name, phone_verified, email_verified, is_horse, onboarding_complete, created_at');
+            if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
+            if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
+            return Promise.resolve(q.limit(40)).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
+    const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes, recentProfilesRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -79,8 +113,9 @@ export async function getServerSideProps({ req, res }) {
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
-        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
+        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
+        safeRecentProfilesQuery(),
     ]);
 
     const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
@@ -94,6 +129,18 @@ export async function getServerSideProps({ req, res }) {
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const kingsClubAdFunnel = aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []);
+    const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
+        .filter((row) => !isSyntheticProfileRow(row))
+        .slice(0, 15)
+        .map((row) => ({
+            id: row.id || null,
+            username: row.username || null,
+            displayName: row.display_name || null,
+            phoneVerified: row.phone_verified === true,
+            emailVerified: row.email_verified === true,
+            onboardingComplete: row.onboarding_complete === true,
+            createdAt: row.created_at || null,
+        }));
 
     return {
         props: {
@@ -102,6 +149,8 @@ export async function getServerSideProps({ req, res }) {
             errors: errorsRes.data || [],
             error: healthRes.error?.message || null,
             generatedAt: new Date().toISOString(),
+            dataSources: buildSignupDataSources(process.env),
+            recentSignups,
             growth,
             attribution,
             seoFunnel,
@@ -161,14 +210,30 @@ function statusBadge(status) {
     );
 }
 
-function fmtAge(iso) {
+function fmtAge(iso, nowMs = null) {
     if (!iso) return '-';
-    const ms = Date.now() - new Date(iso).getTime();
-    if (ms < 0) return '0s';
+    const ts = new Date(iso).getTime();
+    if (!Number.isFinite(ts)) return '-';
+    const refMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const ms = refMs - ts;
+    if (ms < 0) return '0s ago';
     if (ms < 60_000) return Math.round(ms / 1000) + 's ago';
     if (ms < 3600_000) return Math.round(ms / 60_000) + 'm ago';
     if (ms < 86400_000) return Math.round(ms / 3600_000) + 'h ago';
     return Math.round(ms / 86400_000) + 'd ago';
+}
+
+function decodeJwtExpMs(token) {
+    try {
+        const parts = String(token || '').split('.');
+        if (parts.length < 2) return null;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json = typeof atob === 'function' ? atob(base64) : '';
+        const payload = JSON.parse(json || '{}');
+        return Number.isFinite(payload?.exp) ? payload.exp * 1000 : null;
+    } catch (_e) {
+        return null;
+    }
 }
 
 function readLocalAccessToken() {
@@ -179,98 +244,351 @@ function readLocalAccessToken() {
     }
 }
 
+async function resolveFreshAccessToken(forceRefresh = false) {
+    const localToken = readLocalAccessToken();
+    const expMs = localToken ? decodeJwtExpMs(localToken) : null;
+    const isFresh = Boolean(localToken && (!expMs || expMs - Date.now() > 60_000));
+    if (!forceRefresh && isFresh) return localToken;
+    try {
+        const mod = await import('../../src/lib/supabase');
+        const sb = mod?.supabase;
+        if (sb?.auth) {
+            if (forceRefresh && typeof sb.auth.refreshSession === 'function') {
+                const { data } = await sb.auth.refreshSession();
+                if (data?.session?.access_token) return data.session.access_token;
+            }
+            if (typeof sb.auth.getSession === 'function') {
+                const { data } = await sb.auth.getSession();
+                const tok = data?.session?.access_token || null;
+                const tokExp = tok ? decodeJwtExpMs(tok) : null;
+                if (tok && (!tokExp || tokExp - Date.now() > 30_000)) return tok;
+            }
+            if (typeof sb.auth.refreshSession === 'function') {
+                const { data } = await sb.auth.refreshSession();
+                if (data?.session?.access_token) return data.session.access_token;
+            }
+        }
+    } catch (_e) {
+        /* fallback to null on refresh error */
+    }
+    return forceRefresh ? null : localToken;
+}
+
+async function clearStaleAuthAndRedirect(targetPath) {
+    try {
+        const mod = await import('../../src/lib/supabase');
+        if (mod?.supabase?.auth?.signOut) {
+            await mod.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        }
+    } catch (_e) { /* non-blocking */ }
+    try {
+        localStorage.removeItem('smarter-poker-auth');
+        localStorage.removeItem('sp-cached-header-user');
+    } catch (_e) { /* non-blocking */ }
+    const hash = typeof window !== 'undefined' && window.location?.hash ? window.location.hash : '';
+    const fullTarget = `${targetPath}${hash}`;
+    window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent(fullTarget));
+}
+
+function buildMfaActionHref(requiresEnrollment, nextPath) {
+    const encoded = encodeURIComponent(nextPath);
+    if (requiresEnrollment) {
+        return `/hub/settings?section=account&enroll=2fa&next=${encoded}`;
+    }
+    return `/auth/mfa?stepUp=1&next=${encoded}`;
+}
+
 export default function SignupHealthDashboard(props) {
+    const initialNowMs = props.generatedAt && Number.isFinite(Date.parse(props.generatedAt))
+        ? Date.parse(props.generatedAt)
+        : null;
+    const [nowMs, setNowMs] = useState(initialNowMs);
+    const [refreshing, setRefreshing] = useState(false);
+    const [diagCopyStatus, setDiagCopyStatus] = useState(null);
     const [state, setState] = useState({
         loading: !!props.clientMode,
+        slowLoading: !!props.clientMode,
+        slowCached: false,
         health: props.health || null,
         heartbeats: props.heartbeats || [],
         errors: props.errors || [],
-        error: props.error || null,
+        error: null,
+        viewWarning: props.error || null,
         generatedAt: props.generatedAt || null,
+        dataSources: props.dataSources || null,
+        recentSignups: Array.isArray(props.recentSignups) ? props.recentSignups : [],
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
         kingsClubTickets: Array.isArray(props.kingsClubTickets) ? props.kingsClubTickets : [],
         kingsClubAdFunnel: props.kingsClubAdFunnel || null,
         attribution: props.attribution || props.data?.attribution || null,
         seoFunnel: props.seoFunnel || props.data?.seoFunnel || null,
+        hasPayload: !props.clientMode,
     });
+    const abortRef = useRef(null);
+    const slowAbortRef = useRef(null);
+    const scrolledHashRef = useRef(false);
+    const lastLoadedAtRef = useRef(props.clientMode ? 0 : Date.now());
+    const diagTimerRef = useRef(null);
 
     useEffect(() => {
-        if (!props.clientMode) return;
-        let cancelled = false;
-        (async () => {
-            const token = readLocalAccessToken();
+        setNowMs(Date.now());
+    }, [state.generatedAt]);
+
+    useEffect(() => () => {
+        if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+    }, []);
+
+    const loadDashboard = useCallback(async ({ isRefresh = false } = {}) => {
+        if (!props.clientMode) {
+            if (isRefresh && typeof window !== 'undefined') window.location.reload();
+            return;
+        }
+        if (abortRef.current) {
+            try { abortRef.current.abort(); } catch (_e) {}
+        }
+        if (slowAbortRef.current) {
+            try { slowAbortRef.current.abort(); } catch (_e) {}
+        }
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        abortRef.current = controller;
+        const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
+        const refreshParam = isRefresh ? '&refresh=1' : '';
+
+        if (isRefresh) {
+            setRefreshing(true);
+            setState((s) => ({ ...s, slowLoading: true }));
+        } else {
+            setState((s) => ({ ...s, loading: true, slowLoading: true, error: null }));
+        }
+
+        try {
+            let token = await resolveFreshAccessToken(false);
             if (!token) {
-                window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/signup-health'));
+                await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            try {
-                const [res, healthProbe] = await Promise.all([
-                    fetch('/api/admin/auth-health-data?view=signup', {
-                        headers: { Authorization: `Bearer ${token}` },
-                    }),
-                    fetch('/api/health/signup')
-                        .then((probeRes) => probeRes.json().catch(() => null))
-                        .catch(() => null),
-                ]);
-                if (res.status === 401) {
-                    window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/signup-health'));
-                    return;
+            const fetchCore = (bearer) => fetch(`/api/admin/auth-health-data?view=signup&section=core${refreshParam}`, {
+                headers: { Authorization: `Bearer ${bearer}` },
+                credentials: 'include',
+                ...(controller ? { signal: controller.signal } : {}),
+            });
+            let res = await fetchCore(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await fetchCore(token);
                 }
-                const json = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    if (!cancelled) setState((s) => ({ ...s, loading: false, error: json.error || `HTTP ${res.status}` }));
-                    return;
-                }
-                if (!cancelled) {
-                    setState({
-                        loading: false,
-                        health: json.health,
-                        heartbeats: json.heartbeats || [],
-                        errors: json.errors || [],
-                        error: json.error || null,
-                        generatedAt: json.generatedAt,
-                        growth: json.growth,
-                        attribution: json.attribution || healthProbe?.attribution || null,
-                        seoFunnel: json.seoFunnel || healthProbe?.seoFunnel || null,
-                        kingsClubInvites: json.kingsClubInvites || null,
-                        kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
-                        kingsClubAdFunnel: json.kingsClubAdFunnel || null,
-                    });
-                }
-            } catch (e) {
-                if (!cancelled) setState((s) => ({ ...s, loading: false, error: e?.message || 'Failed to load health data' }));
             }
-        })();
-        return () => { cancelled = true; };
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setState((s) => ({
+                    ...s,
+                    loading: false,
+                    slowLoading: false,
+                    error: json.error || `HTTP ${res.status}`,
+                }));
+                return;
+            }
+            lastLoadedAtRef.current = Date.now();
+            setState((prev) => ({
+                ...prev,
+                loading: false,
+                slowLoading: true,
+                health: json.health || null,
+                heartbeats: Array.isArray(json.heartbeats) ? json.heartbeats : [],
+                errors: Array.isArray(json.errors) ? json.errors : [],
+                error: null,
+                viewWarning: json.error || null,
+                generatedAt: json.generatedAt || new Date().toISOString(),
+                dataSources: json.dataSources || prev.dataSources || null,
+                recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
+                growth: json.growth || prev.growth || null,
+                kingsClubInvites: json.kingsClubInvites || null,
+                kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
+                kingsClubAdFunnel: json.kingsClubAdFunnel || null,
+                hasPayload: true,
+            }));
+
+            // Stage 2: Load slower analytics providers (PostHog, IMAP, attribution) in background
+            const slowController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            slowAbortRef.current = slowController;
+            const slowTimer = slowController ? setTimeout(() => slowController.abort(), 25_000) : null;
+            try {
+                const slowRes = await fetch(`/api/admin/auth-health-data?view=signup&section=slow${refreshParam}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                    credentials: 'include',
+                    ...(slowController ? { signal: slowController.signal } : {}),
+                });
+                const slowJson = slowRes.ok ? await slowRes.json().catch(() => ({})) : {};
+                let attribution = slowJson.attribution || null;
+                let seoFunnel = slowJson.seoFunnel || null;
+                if (!attribution || !seoFunnel) {
+                    const healthProbe = await fetch('/api/health/signup')
+                        .then((probeRes) => probeRes.json().catch(() => null))
+                        .catch(() => null);
+                    attribution = attribution || healthProbe?.attribution || null;
+                    seoFunnel = seoFunnel || healthProbe?.seoFunnel || null;
+                }
+                setState((prev) => ({
+                    ...prev,
+                    slowLoading: false,
+                    slowCached: Boolean(slowJson.slowCached),
+                    dataSources: slowJson.dataSources || prev.dataSources,
+                    growth: slowJson.growth !== undefined ? slowJson.growth : prev.growth,
+                    attribution: attribution || prev.attribution,
+                    seoFunnel: seoFunnel || prev.seoFunnel,
+                }));
+            } catch (_slowErr) {
+                setState((prev) => ({ ...prev, slowLoading: false }));
+            } finally {
+                if (slowTimer) clearTimeout(slowTimer);
+            }
+        } catch (e) {
+            const msg = e?.name === 'AbortError'
+                ? 'Request Timed Out After 20s. Tap Retry To Reload.'
+                : (e?.message || 'Failed To Load Health Data');
+            setState((s) => ({ ...s, loading: false, slowLoading: false, error: msg }));
+        } finally {
+            if (timer) clearTimeout(timer);
+            setRefreshing(false);
+        }
     }, [props.clientMode]);
 
-    const { loading, health, heartbeats, errors, error, generatedAt } = state;
-    if (loading) {
+    useEffect(() => {
+        if (!props.clientMode) return undefined;
+        void loadDashboard({ isRefresh: false });
+        return () => {
+            if (abortRef.current) {
+                try { abortRef.current.abort(); } catch (_e) {}
+            }
+            if (slowAbortRef.current) {
+                try { slowAbortRef.current.abort(); } catch (_e) {}
+            }
+        };
+    }, [props.clientMode, loadDashboard]);
+
+    useEffect(() => {
+        if (!props.clientMode || typeof document === 'undefined') return undefined;
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible' && lastLoadedAtRef.current > 0 && Date.now() - lastLoadedAtRef.current > 120_000) {
+                void loadDashboard({ isRefresh: true });
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, [props.clientMode, loadDashboard]);
+
+    useEffect(() => {
+        if (state.loading || !state.hasPayload || scrolledHashRef.current) return;
+        if (typeof window === 'undefined' || !window.location?.hash) return;
+        const targetId = window.location.hash.replace(/^#/, '');
+        if (!targetId) return;
+        const targetEl = document.getElementById(targetId);
+        if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            scrolledHashRef.current = true;
+            requestAnimationFrame(() => {
+                targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+            });
+        }
+    }, [state.loading, state.hasPayload]);
+
+    const { loading, slowLoading, slowCached, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload, dataSources, recentSignups } = state;
+    if (loading && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
                 <h1 style={S.h1}>Signup Health</h1>
-                <div className={consoleStyles.state} style={S.errBox} role="status">Loading...</div>
+                <div className={consoleStyles.state} style={S.infoBox} role="status">Loading Signup Health...</div>
             </main>
         );
     }
-    if (error) {
+    if (error && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
                 <h1 style={S.h1}>Signup Health</h1>
-                <div className={consoleStyles.state} style={S.errBox} role="alert">{error}</div>
+                <div className={consoleStyles.state} style={S.errBox} role="alert">
+                    <div style={{ marginBottom: 12 }}>{error}</div>
+                    <button
+                        type="button"
+                        onClick={() => loadDashboard({ isRefresh: false })}
+                        style={S.actionBtnPrimary}
+                    >
+                        Retry
+                    </button>
+                </div>
             </main>
         );
     }
+
+    const lastProbeAgeMs = health?.last_probe_at && Number.isFinite(Date.parse(health.last_probe_at))
+        ? (Number.isFinite(nowMs) ? nowMs : Date.now()) - Date.parse(health.last_probe_at)
+        : null;
+    const probeStale = lastProbeAgeMs === null || lastProbeAgeMs > 26 * 3600_000;
 
     const dashboardStatus = (() => {
         if (!health) return 'degraded';
         if (Number(health.errors_1h) > 0) return 'degraded';
         if (Number(health.new_users_24h) === 0) return 'degraded';
         if (Number(health.new_users_1h) === 0) return 'warn';
-        if (Number(health.probe_runs_15m) === 0) return 'warn';
+        if (probeStale) return 'warn';
         return 'ok';
     })();
+
+    const copyDiagnostics = () => {
+        const snapshot = {
+            page: '/admin/signup-health',
+            status: dashboardStatus,
+            generatedAt: generatedAt || null,
+            counts: health ? {
+                new_users_15m: Number(health.new_users_15m || 0),
+                new_users_1h: Number(health.new_users_1h || 0),
+                new_users_24h: Number(health.new_users_24h || 0),
+                errors_1h: Number(health.errors_1h || 0),
+                errors_24h: Number(health.errors_24h || 0),
+                last_signup_at: health.last_signup_at || null,
+                last_probe_at: health.last_probe_at || null,
+                last_error_at: health.last_error_at || null,
+                probe_stale: probeStale,
+            } : null,
+            dataSources: dataSources || null,
+            recentSignupsCount: recentSignups.length,
+            pendingTicketsCount: (state.kingsClubTickets || []).filter((r) => r.ticket_status === 'pending').length,
+            recentErrorsCount: errors.length,
+            growthMetrics: Array.isArray(state.growth?.metrics)
+                ? state.growth.metrics.map((m) => ({ id: m.id, value: m.value, status: m.status }))
+                : null,
+        };
+        const text = JSON.stringify(snapshot, null, 2);
+        const notify = (ok, label) => {
+            if (diagTimerRef.current) clearTimeout(diagTimerRef.current);
+            setDiagCopyStatus({ ok, text: label });
+            diagTimerRef.current = setTimeout(() => setDiagCopyStatus(null), 2800);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(() => notify(true, 'Diagnostics Copied')).catch(() => {
+                const ok = fallbackCopyText(text);
+                notify(ok, ok ? 'Diagnostics Copied' : 'Copy Failed');
+            });
+            return;
+        }
+        const ok = fallbackCopyText(text);
+        notify(ok, ok ? 'Diagnostics Copied' : 'Copy Failed');
+    };
+
+    const quickJumpLinks = [
+        { href: '#counts', label: 'Counts' },
+        { href: '#latest-signups', label: 'Live Signups' },
+        { href: '#kings-club-tickets', label: 'Tickets' },
+        { href: '#growth-scorecard', label: 'Growth' },
+        { href: '#personal-invite-link-builder', label: 'Link Builder' },
+        { href: '#kings-club-ad-funnel', label: 'Ad Funnel' },
+        { href: '#signup-errors', label: 'Errors' },
+    ];
 
     return (
         <main className={consoleStyles.surface} style={S.page}>
@@ -278,14 +596,107 @@ export default function SignupHealthDashboard(props) {
                 <div>
                     <h1 style={S.h1}>Signup Health</h1>
                     <p style={S.p}>
-                        Generated {fmtAge(generatedAt)}. Reload To Refresh.
-                        {' '}<a href="/admin/signup-health" style={S.link}>Refresh</a>
+                        Generated {fmtAge(generatedAt, nowMs)}.
+                        {' '}
+                        <button
+                            type="button"
+                            onClick={() => loadDashboard({ isRefresh: true })}
+                            disabled={refreshing}
+                            style={S.inlineRefreshBtn}
+                        >
+                            {refreshing ? 'Refreshing...' : 'Refresh'}
+                        </button>
+                        {' · '}
+                        <button
+                            type="button"
+                            onClick={copyDiagnostics}
+                            style={S.inlineRefreshBtn}
+                        >
+                            Copy Diagnostics
+                        </button>
+                        {' · '}
+                        <a href="/admin/auth-health" style={S.link}>Auth Health</a>
+                        {' · '}
+                        <a href="/admin/leads" style={S.link}>Facebook Leads CRM</a>
                     </p>
                 </div>
-                <div style={{ fontSize: 24, fontWeight: 600 }}>{statusBadge(dashboardStatus)}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    {diagCopyStatus && (
+                        <span
+                            role={diagCopyStatus.ok ? 'status' : 'alert'}
+                            style={{
+                                ...S.attrBadge,
+                                borderColor: diagCopyStatus.ok ? '#65e8aa' : '#991b1b',
+                                color: diagCopyStatus.ok ? '#65e8aa' : '#fca5a5',
+                            }}
+                        >
+                            {diagCopyStatus.text}
+                        </span>
+                    )}
+                    <div style={{ fontSize: 24, fontWeight: 600 }}>{statusBadge(dashboardStatus)}</div>
+                </div>
             </header>
 
-            <GrowthScorecard report={state.growth} />
+            <DataSourcesStrip dataSources={dataSources} slowLoading={slowLoading} slowCached={slowCached} />
+
+            <nav aria-label="Section Quick Jump" style={S.quickJumpBar}>
+                {quickJumpLinks.map((item) => (
+                    <a key={item.href} href={item.href} style={S.quickJumpPill}>
+                        {item.label}
+                    </a>
+                ))}
+            </nav>
+
+            {(error || viewWarning) && (
+                <div className={consoleStyles.state} style={{ ...S.errBox, marginBottom: 20 }} role="alert">
+                    {error || viewWarning}
+                </div>
+            )}
+
+            {health && (
+                <section id="counts" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
+                    <h2 style={S.h2}>Counts</h2>
+                    <div style={S.grid}>
+                        <Stat label="Real Signups (15m)" value={health.new_users_15m} hint="Excludes Probes" />
+                        <Stat label="Real Signups (1h)" value={health.new_users_1h} />
+                        <Stat label="Real Signups (24h)" value={health.new_users_24h} alert={Number(health.new_users_24h) === 0} />
+                        <Stat label="Last Daily Probe" value={fmtAge(health.last_probe_at, nowMs)} alert={probeStale} hint="Runs Daily (Alerts If > 26h)" />
+                        <Stat label="Trigger Errors (1h)" value={health.errors_1h} alert={Number(health.errors_1h) > 0} />
+                        <Stat label="Trigger Errors (24h)" value={health.errors_24h} />
+                    </div>
+                    <p style={{ ...S.p, marginTop: 16 }}>
+                        Last Real Signup: <strong>{fmtAge(health.last_signup_at, nowMs)}</strong>
+                        {' · '}
+                        Last Probe: <strong>{fmtAge(health.last_probe_at, nowMs)}</strong>
+                        {' · '}
+                        Last Error: <strong>{fmtAge(health.last_error_at, nowMs)}</strong>
+                    </p>
+                </section>
+            )}
+
+            <LatestRealSignupsCard signups={recentSignups} nowMs={nowMs} />
+
+            <KingsClubTicketQueueCard
+                tickets={state.kingsClubTickets}
+                nowMs={nowMs}
+                onRowUpdated={(updatedRow) => {
+                    setState((prev) => ({
+                        ...prev,
+                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => (r.id === updatedRow.id ? updatedRow : r)),
+                    }));
+                }}
+            />
+
+            <div id="growth-scorecard" style={{ scrollMarginTop: 76 }}>
+                {slowLoading && !state.growth ? (
+                    <section className={consoleStyles.panel} style={S.section} aria-busy="true">
+                        <h2 style={S.h2}>Growth Scorecard</h2>
+                        <p style={S.p}>Loading 7-Day Analytics In Background...</p>
+                    </section>
+                ) : (
+                    <GrowthScorecard report={state.growth} />
+                )}
+            </div>
 
             {state.kingsClubInvites ? (
                 <section
@@ -315,16 +726,6 @@ export default function SignupHealthDashboard(props) {
                 </section>
             ) : null}
 
-            <KingsClubTicketQueueCard
-                tickets={state.kingsClubTickets}
-                onRowUpdated={(updatedRow) => {
-                    setState((prev) => ({
-                        ...prev,
-                        kingsClubTickets: (prev.kingsClubTickets || []).map((r) => (r.id === updatedRow.id ? updatedRow : r)),
-                    }));
-                }}
-            />
-
             <PersonalInviteLinkBuilderCard />
 
             <KingsClubAdFunnelCard funnel={state.kingsClubAdFunnel} />
@@ -336,27 +737,6 @@ export default function SignupHealthDashboard(props) {
             />
 
             <LiveOrganicFunnelScorecard seoFunnel={state.seoFunnel} />
-
-            {health && (
-                <section className={consoleStyles.panel} style={S.section}>
-                    <h2 style={S.h2}>Counts</h2>
-                    <div style={S.grid}>
-                        <Stat label="Real signups (15m)" value={health.new_users_15m} hint="excludes probes" />
-                        <Stat label="Real signups (1h)" value={health.new_users_1h} />
-                        <Stat label="Real signups (24h)" value={health.new_users_24h} alert={Number(health.new_users_24h) === 0} />
-                        <Stat label="Probe runs (15m)" value={health.probe_runs_15m} alert={Number(health.probe_runs_15m) === 0} hint="should be ≥ 1 if cron is wired" />
-                        <Stat label="Trigger errors (1h)" value={health.errors_1h} alert={Number(health.errors_1h) > 0} />
-                        <Stat label="Trigger errors (24h)" value={health.errors_24h} />
-                    </div>
-                    <p style={{ ...S.p, marginTop: 16 }}>
-                        Last Real Signup: <strong>{fmtAge(health.last_signup_at)}</strong>
-                        {' · '}
-                        Last Probe: <strong>{fmtAge(health.last_probe_at)}</strong>
-                        {' · '}
-                        Last Error: <strong>{fmtAge(health.last_error_at)}</strong>
-                    </p>
-                </section>
-            )}
 
             <section className={consoleStyles.panel} style={S.section}>
                 <h2 style={S.h2}>Recent Probe Heartbeats (Last 20)</h2>
@@ -376,7 +756,7 @@ export default function SignupHealthDashboard(props) {
                         <tbody>
                             {heartbeats.map((h) => (
                                 <tr key={h.id}>
-                                    <td style={S.td}>{fmtAge(h.occurred_at)}</td>
+                                    <td style={S.td}>{fmtAge(h.occurred_at, nowMs)}</td>
                                     <td style={S.td}><code>{h.probe_name}</code></td>
                                     <td style={S.td}>{statusBadge(h.status)}</td>
                                     <td style={S.td}>{h.duration_ms ? `${h.duration_ms}ms` : '-'}</td>
@@ -388,7 +768,7 @@ export default function SignupHealthDashboard(props) {
                 )}
             </section>
 
-            <section className={consoleStyles.panel} style={S.section}>
+            <section id="signup-errors" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
                 <h2 style={S.h2}>Recent Signup_Errors (Last 50)</h2>
                 {errors.length === 0 ? (
                     <p style={{ ...S.p, color: '#65e8aa' }}>No Trigger Errors Logged. Signups Are Flowing Cleanly Through All 3 Triggers.</p>
@@ -406,7 +786,7 @@ export default function SignupHealthDashboard(props) {
                         <tbody>
                             {errors.map((e) => (
                                 <tr key={e.id}>
-                                    <td style={S.td}>{fmtAge(e.occurred_at)}</td>
+                                    <td style={S.td}>{fmtAge(e.occurred_at, nowMs)}</td>
                                     <td style={S.td}><code>{e.trigger_name}</code></td>
                                     <td style={S.td}><code>{e.error_code}</code></td>
                                     <td style={{ ...S.td, fontSize: 12, maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.error_msg?.slice(0, 200)}</td>
@@ -1072,6 +1452,19 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
     );
 }
 
+function normalizeBuilderPhone(rawPhone) {
+    const raw = String(rawPhone || '').trim();
+    if (!raw) return '';
+    const digits = raw.replace(/\D/g, '');
+    if (raw.startsWith('+')) {
+        if (digits.length >= 8 && digits.length <= 15) return `+${digits}`;
+        return '';
+    }
+    if (digits.length === 10) return digits;
+    if (digits.length === 11 && digits.startsWith('1')) return digits.slice(1);
+    return '';
+}
+
 function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign }) {
     const cleanCode = String(inviteCode || 'ZG9YGMZ').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'ZG9YGMZ';
     const pairs = [];
@@ -1081,13 +1474,12 @@ function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone
     const fn = String(firstName || '').trim().slice(0, 60);
     const ln = String(lastName || '').trim().slice(0, 60);
     const em = String(email || '').trim().slice(0, 120);
-    const phDigits = String(phone || '').replace(/\D/g, '');
-    const ph = phDigits.length === 11 && phDigits.startsWith('1') ? phDigits.slice(1) : phDigits.slice(0, 15);
+    const ph = normalizeBuilderPhone(phone);
     const cmp = String(campaign || '').trim().slice(0, 80);
     pushParam('fn', fn);
     pushParam('ln', ln);
     pushParam('email', em);
-    if (ph.length >= 7) pushParam('phone', ph);
+    if (ph) pushParam('phone', ph);
     pushParam('utm_source', 'host_sms');
     pushParam('utm_medium', 'direct');
     pushParam('utm_campaign', cmp);
@@ -1095,27 +1487,235 @@ function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone
     return `https://smarter.poker/i/${cleanCode}${qs ? `?${qs}` : ''}`;
 }
 
-function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
+function DataSourcesStrip({ dataSources, slowLoading, slowCached }) {
+    if (!dataSources && !slowLoading) return null;
+    const items = dataSources ? [
+        { key: 'supabase', label: 'Supabase', ok: Boolean(dataSources.supabase) },
+        { key: 'posthog', label: 'PostHog', ok: Boolean(dataSources.posthog) },
+        { key: 'guidePosthog', label: 'Guide Key', ok: Boolean(dataSources.guidePosthog) },
+        { key: 'imap', label: 'IMAP', ok: Boolean(dataSources.imap) },
+        { key: 'resend', label: 'Resend', ok: Boolean(dataSources.resend) },
+        { key: 'twilio', label: 'Twilio', ok: Boolean(dataSources.twilio) },
+    ] : [];
+
+    return (
+        <section
+            aria-label="Data Sources Status"
+            data-testid="data-sources-strip"
+            style={S.sourcesStrip}
+        >
+            <span style={S.sourcesTitle}>Data Sources</span>
+            <div style={S.sourcesPills}>
+                {items.map((item) => (
+                    <span
+                        key={item.key}
+                        style={{
+                            ...S.sourcePill,
+                            borderColor: item.ok ? '#166534' : '#2b4663',
+                            color: item.ok ? '#65e8aa' : '#94a3b8',
+                        }}
+                    >
+                        {item.label}: {item.ok ? 'Connected' : 'Not Configured'}
+                    </span>
+                ))}
+                {slowLoading ? (
+                    <span style={{ ...S.sourcePill, borderColor: '#38bdf8', color: '#86daff' }}>
+                        Analytics: Loading...
+                    </span>
+                ) : slowCached ? (
+                    <span style={{ ...S.sourcePill, borderColor: '#2b4663', color: '#86daff' }}>
+                        Analytics: Cached (2m)
+                    </span>
+                ) : null}
+            </div>
+        </section>
+    );
+}
+
+function LatestRealSignupsCard({ signups, nowMs }) {
+    const [copiedId, setCopiedId] = useState(null);
+    const copyTimerRef = useRef(null);
+    const rows = Array.isArray(signups) ? signups : [];
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const copyUsername = (id, username) => {
+        if (!username) return;
+        const done = (ok) => {
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+            setCopiedId(ok ? id : null);
+            copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(username).then(() => done(true)).catch(() => done(fallbackCopyText(username)));
+            return;
+        }
+        done(fallbackCopyText(username));
+    };
+
+    return (
+        <section
+            id="latest-signups"
+            aria-labelledby="latest-signups-title"
+            data-testid="latest-real-signups-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="latest-signups-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        Latest Real Signups (Last 15)
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Human Accounts Only (Excludes Horses And Synthetic Probes). Zero Private Profile Fields Exposed.
+                    </p>
+                </div>
+                <span style={S.attrBadge}>Showing: {rows.length}</span>
+            </div>
+
+            {rows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>No Recent Human Signups Loaded Yet.</p>
+            ) : (
+                <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Latest Real Signups">
+                    <table style={S.table}>
+                        <thead>
+                            <tr>
+                                <th style={S.th}>When</th>
+                                <th style={S.th}>Player</th>
+                                <th style={S.th}>Verification</th>
+                                <th style={S.th}>Onboarding</th>
+                                <th style={S.th}>Copy</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row, idx) => {
+                                const rowKey = row.id || `${row.username || 'row'}-${idx}`;
+                                return (
+                                    <tr key={rowKey}>
+                                        <td style={S.td}>{fmtAge(row.createdAt, nowMs)}</td>
+                                        <td style={S.td}>
+                                            <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
+                                            {row.displayName && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.displayName}</div>}
+                                        </td>
+                                        <td style={S.td}>
+                                            <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
+                                                Email: {row.emailVerified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                            <div style={{ fontSize: 12, color: row.phoneVerified ? '#65e8aa' : '#aabcc4' }}>
+                                                Phone: {row.phoneVerified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                        </td>
+                                        <td style={S.td}>
+                                            <span style={{ display: 'inline-block', padding: '2px 8px', background: row.onboardingComplete ? '#166534' : '#1e3a5f', color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+                                                {row.onboardingComplete ? 'Complete' : 'In Progress'}
+                                            </span>
+                                        </td>
+                                        <td style={S.td}>
+                                            {row.username ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyUsername(rowKey, row.username)}
+                                                    style={S.actionBtnSecondary}
+                                                >
+                                                    {copiedId === rowKey ? 'Copied' : 'Copy Username'}
+                                                </button>
+                                            ) : (
+                                                <span style={{ fontSize: 12, color: '#94a3b8' }}>-</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [noteDrafts, setNoteDrafts] = useState({});
+    const [copiedUserId, setCopiedUserId] = useState(null);
+    const copyTimerRef = useRef(null);
     const rows = Array.isArray(tickets) ? tickets : [];
     const pendingCount = rows.filter((r) => r.ticket_status === 'pending').length;
     const issuedCount = rows.filter((r) => r.ticket_status === 'issued').length;
     const flaggedCount = rows.filter((r) => r.risk_level === 'high' || r.risk_level === 'medium').length;
+    const filteredRows = rows.filter((r) => {
+        if (statusFilter === 'pending') return r.ticket_status === 'pending';
+        if (statusFilter === 'issued') return r.ticket_status === 'issued';
+        if (statusFilter === 'flagged') return r.risk_level === 'high' || r.risk_level === 'medium';
+        return true;
+    });
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const copyTicketUsername = (rowId, username) => {
+        if (!username) return;
+        const finish = (ok) => {
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+            setCopiedUserId(ok ? rowId : null);
+            copyTimerRef.current = setTimeout(() => setCopiedUserId(null), 2000);
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(username).then(() => finish(true)).catch(() => finish(fallbackCopyText(username)));
+            return;
+        }
+        finish(fallbackCopyText(username));
+    };
 
     const runAction = async (id, action) => {
         setBusyId(`${id}:${action}`);
         setFeedback(null);
         try {
-            const token = readLocalAccessToken();
-            const headers = { 'Content-Type': 'application/json' };
-            if (token) headers.Authorization = `Bearer ${token}`;
-            const res = await fetch('/api/admin/host-ticket-action', {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const noteText = Object.prototype.hasOwnProperty.call(noteDrafts, id)
+                ? String(noteDrafts[id] || '').trim()
+                : undefined;
+            const payload = noteText !== undefined ? { id, action, notes: noteText } : { id, action };
+            const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
-                headers,
-                body: JSON.stringify({ id, action }),
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${bearer}`,
+                },
+                credentials: 'include',
+                body: JSON.stringify(payload),
             });
+            let res = await sendReq(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReq(token);
+                }
+            }
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
             const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Ticket Actions.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
             if (!res.ok) {
                 setFeedback({ type: 'error', text: json.error || `Request Failed (HTTP ${res.status})` });
                 return;
@@ -1141,6 +1741,12 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
 
     const riskBg = (level) => (level === 'high' ? '#991b1b' : level === 'medium' ? '#713f12' : '#166534');
     const statusBg = (st) => (st === 'issued' ? '#166534' : st === 'duplicate' || st === 'declined' ? '#991b1b' : '#1d4ed8');
+    const filterOptions = [
+        { key: 'all', label: `All (${rows.length})` },
+        { key: 'pending', label: `Pending (${pendingCount})` },
+        { key: 'issued', label: `Issued (${issuedCount})` },
+        { key: 'flagged', label: `Flagged (${flaggedCount})` },
+    ];
 
     return (
         <section
@@ -1148,7 +1754,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
             aria-labelledby="kings-club-tickets-title"
             data-testid="kings-club-ticket-queue-card"
             className={consoleStyles.panel}
-            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
         >
             <div style={S.attrHeader}>
                 <div>
@@ -1169,6 +1775,20 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                 </div>
             </div>
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }} role="group" aria-label="Filter Ticket Queue">
+                {filterOptions.map((opt) => (
+                    <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={statusFilter === opt.key}
+                        onClick={() => setStatusFilter(opt.key)}
+                        style={statusFilter === opt.key ? S.actionBtnPrimary : S.actionBtnSecondary}
+                    >
+                        {opt.label}
+                    </button>
+                ))}
+            </div>
+
             {feedback && (
                 <div
                     role={feedback.type === 'error' ? 'alert' : 'status'}
@@ -1179,14 +1799,28 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                         background: feedback.type === 'error' ? 'rgba(153,27,27,0.22)' : 'rgba(22,101,52,0.22)',
                         color: '#f2f7ff',
                         fontSize: 13,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
                     }}
                 >
-                    {feedback.text}
+                    <span>{feedback.text}</span>
+                    {feedback.actionHref && (
+                        <a href={feedback.actionHref} style={{ ...S.actionBtnPrimary, textDecoration: 'none' }}>
+                            {feedback.actionLabel || 'Continue'}
+                        </a>
+                    )}
                 </div>
             )}
 
-            {rows.length === 0 ? (
-                <p style={{ ...S.p, color: '#aabcc4' }}>No Kings Club Ticket Queue Signups Recorded Yet.</p>
+            {filteredRows.length === 0 ? (
+                <p style={{ ...S.p, color: '#aabcc4' }}>
+                    {rows.length === 0
+                        ? 'No Kings Club Ticket Queue Signups Recorded Yet.'
+                        : 'No Ticket Entries Match The Selected Filter.'}
+                </p>
             ) : (
                 <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Pending Kings Club Tickets">
                     <table style={S.table}>
@@ -1199,18 +1833,36 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                                 <th style={S.th}>Risk</th>
                                 <th style={S.th}>Campaign</th>
                                 <th style={S.th}>Status</th>
-                                <th style={S.th}>Actions</th>
+                                <th style={S.th}>Notes &amp; Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((row) => {
+                            {filteredRows.map((row) => {
                                 const flags = Array.isArray(row.risk_flags) ? row.risk_flags : [];
+                                const isRejected = row.ticket_status === 'duplicate' || row.ticket_status === 'declined';
+                                const isIssuing = busyId === `${row.id}:mark_issued`;
+                                const isSending = busyId === `${row.id}:send_reminder`;
+                                const isMarkingDup = busyId === `${row.id}:mark_duplicate`;
+                                const isDeclining = busyId === `${row.id}:mark_declined`;
+                                const reminderDisabled = busyId !== null || Boolean(row.reminder_sent_at) || isRejected;
+                                const noteVal = Object.prototype.hasOwnProperty.call(noteDrafts, row.id)
+                                    ? noteDrafts[row.id]
+                                    : (row.notes || '');
                                 return (
                                     <tr key={row.id}>
-                                        <td style={S.td}>{fmtAge(row.created_at)}</td>
+                                        <td style={S.td}>{fmtAge(row.created_at, nowMs)}</td>
                                         <td style={S.td}>
                                             <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
                                             {row.display_name && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.display_name}</div>}
+                                            {row.username && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyTicketUsername(row.id, row.username)}
+                                                    style={{ ...S.inlineRefreshBtn, fontSize: 12, marginTop: 4 }}
+                                                >
+                                                    {copiedUserId === row.id ? 'Copied' : 'Copy Username'}
+                                                </button>
+                                            )}
                                         </td>
                                         <td style={S.td}><code>{row.auth_method || 'unknown'}</code></td>
                                         <td style={S.td}>
@@ -1239,33 +1891,54 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                                             </span>
                                         </td>
                                         <td style={S.td}>
+                                            <input
+                                                type="text"
+                                                aria-label={`Notes For ${row.username || 'Player'}`}
+                                                placeholder="Optional Host Note"
+                                                maxLength={240}
+                                                value={noteVal}
+                                                onChange={(e) => setNoteDrafts((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                                                style={{ ...S.builderInput, padding: '6px 10px', marginBottom: 8, minWidth: 160 }}
+                                            />
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                                                 {row.ticket_status !== 'issued' && (
                                                     <button
                                                         type="button"
                                                         disabled={busyId !== null}
                                                         onClick={() => runAction(row.id, 'mark_issued')}
-                                                        style={S.actionBtnPrimary}
+                                                        style={{ ...S.actionBtnPrimary, opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
-                                                        Mark Ticket Sent
+                                                        {isIssuing ? 'Saving...' : 'Mark Ticket Sent'}
                                                     </button>
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    disabled={busyId !== null || Boolean(row.reminder_sent_at)}
-                                                    onClick={() => runAction(row.id, 'send_reminder')}
-                                                    style={S.actionBtnSecondary}
-                                                >
-                                                    {row.reminder_sent_at ? 'Reminder Sent' : 'Send Reminder'}
-                                                </button>
+                                                {!isRejected && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={reminderDisabled}
+                                                        onClick={() => runAction(row.id, 'send_reminder')}
+                                                        style={{ ...S.actionBtnSecondary, opacity: reminderDisabled ? 0.55 : 1 }}
+                                                    >
+                                                        {isSending ? 'Sending...' : row.reminder_sent_at ? 'Reminder Sent' : 'Send Reminder'}
+                                                    </button>
+                                                )}
                                                 {row.ticket_status === 'pending' && (
                                                     <button
                                                         type="button"
                                                         disabled={busyId !== null}
                                                         onClick={() => runAction(row.id, 'mark_duplicate')}
-                                                        style={S.actionBtnDanger}
+                                                        style={{ ...S.actionBtnDanger, opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
-                                                        Duplicate
+                                                        {isMarkingDup ? 'Saving...' : 'Duplicate'}
+                                                    </button>
+                                                )}
+                                                {row.ticket_status === 'pending' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'mark_declined')}
+                                                        style={{ ...S.actionBtnDanger, opacity: busyId !== null ? 0.6 : 1 }}
+                                                    >
+                                                        {isDeclining ? 'Saving...' : 'Decline'}
                                                     </button>
                                                 )}
                                             </div>
@@ -1281,6 +1954,30 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
     );
 }
 
+function fallbackCopyText(value) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const ta = document.createElement('textarea');
+    ta.value = String(value || '');
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let copied = false;
+    try {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+    } catch (_e) {
+        copied = false;
+    } finally {
+        ta.remove();
+    }
+    return copied;
+}
+
 function PersonalInviteLinkBuilderCard() {
     const [inviteCode, setInviteCode] = useState('ZG9YGMZ');
     const [firstName, setFirstName] = useState('');
@@ -1289,7 +1986,18 @@ function PersonalInviteLinkBuilderCard() {
     const [phone, setPhone] = useState('');
     const [campaign, setCampaign] = useState('kings_club_host_sms');
     const [bulkCsv, setBulkCsv] = useState('');
-    const [copiedLabel, setCopiedLabel] = useState('');
+    const [copyStatus, setCopyStatus] = useState(null);
+    const copyTimerRef = useRef(null);
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const showCopyStatus = (ok, text) => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        setCopyStatus({ ok, text });
+        copyTimerRef.current = setTimeout(() => setCopyStatus(null), 2800);
+    };
 
     const personalUrl = buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign });
     const greeting = firstName.trim() || 'there';
@@ -1297,14 +2005,22 @@ function PersonalInviteLinkBuilderCard() {
     const textStep2 = `Awesome ${greeting}, here is your personal Kings Club invite link (your info is already filled in, just tap Continue with Google or Facebook and text me your username when done): ${personalUrl}`;
 
     const copyText = (value, label) => {
-        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        const tryFallback = () => {
+            if (fallbackCopyText(value)) {
+                showCopyStatus(true, `Copied: ${label}`);
+            } else {
+                showCopyStatus(false, `Copy Failed (${label})`);
+            }
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText(value).then(() => {
-                setCopiedLabel(label);
-                setTimeout(() => setCopiedLabel(''), 2500);
+                showCopyStatus(true, `Copied: ${label}`);
             }).catch(() => {
-                setCopiedLabel('Copy Failed');
+                tryFallback();
             });
+            return;
         }
+        tryFallback();
     };
 
     const bulkRows = bulkCsv
@@ -1351,9 +2067,16 @@ function PersonalInviteLinkBuilderCard() {
                         Build Pre-Filled Route A Links And Two-Step Texts That Convert Cold Leads Into Players.
                     </p>
                 </div>
-                {copiedLabel && (
-                    <span role="status" style={{ ...S.attrBadge, borderColor: '#65e8aa', color: '#65e8aa' }}>
-                        Copied: {copiedLabel}
+                {copyStatus && (
+                    <span
+                        role={copyStatus.ok ? 'status' : 'alert'}
+                        style={{
+                            ...S.attrBadge,
+                            borderColor: copyStatus.ok ? '#65e8aa' : '#991b1b',
+                            color: copyStatus.ok ? '#65e8aa' : '#fca5a5',
+                        }}
+                    >
+                        {copyStatus.text}
                     </span>
                 )}
             </div>
@@ -1581,7 +2304,7 @@ function Stat({ label, value, alert, hint }) {
 
 const S = {
     page: { minHeight: '100vh', padding: 32, background: '#0a1628', color: '#e5e7eb', fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: 1200, margin: '0 auto' },
-    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32 },
+    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 32 },
     h1: { fontSize: 28, fontWeight: 600, margin: '0 0 4px' },
     h2: { fontSize: 18, fontWeight: 600, margin: '0 0 16px' },
     p: { fontSize: 13, color: '#9ca3af', margin: 0 },
@@ -1591,6 +2314,8 @@ const S = {
     th: { textAlign: 'left', padding: '8px 12px', borderBottom: '1px solid #2a3a4a', color: '#9ca3af', fontWeight: 500, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
     td: { padding: '8px 12px', borderBottom: '1px solid #1e293b' },
     link: { color: '#00D4FF', textDecoration: 'none' },
+    inlineRefreshBtn: { background: 'transparent', border: 'none', padding: 0, color: '#00D4FF', fontSize: 13, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' },
+    infoBox: { padding: 16, background: 'rgba(13,31,53,0.9)', border: '1px solid #2b4663', borderRadius: 8, color: '#bdd0e2' },
     errBox: { padding: 16, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, color: '#fca5a5' },
     attrHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
     attrBadge: { display: 'inline-block', padding: '4px 10px', borderRadius: 0, border: '1px solid #2b4663', background: '#071321', color: '#86daff', fontSize: 12, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase' },
@@ -1626,8 +2351,14 @@ const S = {
     readinessNote: { fontSize: 12, color: '#bdd0e2', margin: '12px 0 0' },
     builderGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 },
     builderField: { display: 'flex', flexDirection: 'column', gap: 6 },
-    builderInput: { width: '100%', boxSizing: 'border-box', background: '#071321', border: '1px solid #2b4663', color: '#f2f7ff', padding: '8px 10px', fontSize: 13 },
-    actionBtnPrimary: { padding: '6px 10px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer' },
-    actionBtnSecondary: { padding: '6px 10px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
-    actionBtnDanger: { padding: '6px 10px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+    builderInput: { width: '100%', boxSizing: 'border-box', background: '#071321', border: '1px solid #2b4663', color: '#f2f7ff', padding: '10px 12px', fontSize: 16 },
+    actionBtnPrimary: { minHeight: 36, padding: '8px 12px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' },
+    actionBtnSecondary: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
+    actionBtnDanger: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
+    sourcesStrip: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 14px', marginBottom: 16, background: '#071321', border: '1px solid #2b4663' },
+    sourcesTitle: { fontSize: 12, fontWeight: 700, color: '#bdd0e2', textTransform: 'uppercase', letterSpacing: 0.5 },
+    sourcesPills: { display: 'flex', flexWrap: 'wrap', gap: 8 },
+    sourcePill: { display: 'inline-block', padding: '4px 10px', border: '1px solid #2b4663', background: '#0a1a2b', fontSize: 12, fontWeight: 600 },
+    quickJumpBar: { display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
+    quickJumpPill: { display: 'inline-flex', alignItems: 'center', minHeight: 36, padding: '6px 12px', border: '1px solid #2b4663', background: '#0d1f35', color: '#86daff', fontSize: 12, fontWeight: 600, textDecoration: 'none' },
 };

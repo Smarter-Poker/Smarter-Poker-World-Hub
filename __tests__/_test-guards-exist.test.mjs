@@ -1820,3 +1820,5 @@ import './digest-house-figures-plans-with-known-dates.law.test.mjs';
 import './anti-cheat-reads-real-hand-history.law.test.mjs';
 // 2026-12-19: Phase 4 Kings Club conversion, host ticket automation, Meta CAPI EMQ/auth fix, canary event_key fix, mobile /auth/* speed diet & hardening laws.
 import './kings-club-conversion-suite.law.test.mjs';
+// 2026-12-19: Hardening laws for /admin/signup-health, OperatorConsoleShell, PWA route resume, overlay/scroll-lock isolation, and host/owner signup alerts.
+import './signup-health-and-admin-pwa-hardening.law.test.mjs';

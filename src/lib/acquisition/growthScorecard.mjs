@@ -5,13 +5,14 @@ const PAGE = 1000;
 const MAX_ROWS = 10000;
 const ATTEMPT = 'training_attempts!training_sessions_attempt_fk!inner(user_id,status,practice_only)';
 
-async function rows(client, table, end) {
+async function rows(client, table, end, start = null) {
   let result = [];
   let expected;
   for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
     let query = client.from(table).select(table === 'training_sessions'
       ? `id,user_id,created_at,attempt_id,${ATTEMPT}` : 'id,user_id,created_at', { count: 'exact' })
       .lt('created_at', end).order('id').range(offset, offset + PAGE - 1);
+    if (start) query = query.gte('created_at', start);
     if (table === 'training_sessions') query = query.not('attempt_id', 'is', null)
       .eq('training_attempts.status', 'completed').eq('training_attempts.practice_only', false);
     const response = await query;
@@ -23,6 +24,14 @@ async function rows(client, table, end) {
     if (response.data.length !== PAGE) throw new Error('Incomplete Data');
   }
   throw new Error('Incomplete Data');
+}
+
+async function countLedgerInWindow(client, start, end) {
+  try {
+    const r = await client.from('bankroll_ledger').select('id', { count: 'exact', head: true })
+      .gte('created_at', start).lt('created_at', end);
+    return !r.error && Number.isSafeInteger(r.count) && r.count >= 0 ? r.count : null;
+  } catch { return null; }
 }
 
 function activity(rows, table) {
@@ -65,12 +74,22 @@ export async function loadGrowthScorecard(client, now = new Date(), providers = 
     Promise.resolve().then(() => (providers.qualifiedVisits || loadQualifiedGuideVisits)(start, end)).catch(() => null),
   ]);
   const inWindow = data => data === null ? null : data.filter(row => Date.parse(row.created_at) >= Date.parse(start) && Date.parse(row.created_at) < Date.parse(end)).length;
+  // Decouple 7-day window counts from the all-time 10,000-row cliff so verified
+  // training & ledger volume stay measured even after lifetime history exceeds 10k.
+  const [trainingWindowCount, ledgerWindowCount] = await Promise.all([
+    trainingResult !== null
+      ? Promise.resolve(inWindow(trainingResult))
+      : rows(client, 'training_sessions', end, start).then(data => inWindow(activity(data, 'training_sessions'))).catch(() => null),
+    ledgerResult !== null
+      ? Promise.resolve(inWindow(ledgerResult))
+      : countLedgerInWindow(client, start, end),
+  ]);
   add('qualified_visits', 'Qualified Guide Visits', Number.isSafeInteger(qualifiedVisits) && qualifiedVisits >= 0 ? qualifiedVisits : null, 'Distinct Consented PostHog Sessions With A Guide Goal Selection Or Destination Click In This Window. Deduplicated Across Both Events. Starts With This Release; Prior Traffic Is Not Backfilled. Not People, Customers Or Agent Conversations.');
   add('accounts', 'Accounts Created', newAccounts, 'Profile Records Created In This Window, Including All Account Types. Not An Attributed Customer Conversion Count.');
   add('first_action', 'First Recorded Product Actions', trainingResult && ledgerResult ? summarizeFirstActions(trainingResult, ledgerResult, start, end) : null, 'Distinct Accounts Whose Earliest Saved Verified Training Session Or Ledger Record Falls In This Window. Other Product Actions Are Not Included.');
   add('existing_active', 'Existing Accounts Active', existingActive, 'Accounts Created Before This Window With Their Latest Profile Activity Inside It. A Current Activity Snapshot, Not A Retention Cohort.');
-  add('training', 'Verified Training Sessions Saved', inWindow(trainingResult), 'Persisted Sessions Linked To Completed, Non-Practice Attempts Owned By The Same Account. Counts Sessions, Not People.');
-  add('ledger', 'Ledger Records Saved', inWindow(ledgerResult), 'User-Entered Ledger Records Created In This Window. Counts Records, Not Money Or Confirmed Financial Transactions.');
+  add('training', 'Verified Training Sessions Saved', trainingWindowCount, 'Persisted Sessions Linked To Completed, Non-Practice Attempts Owned By The Same Account. Counts Sessions, Not People.');
+  add('ledger', 'Ledger Records Saved', ledgerWindowCount, 'User-Entered Ledger Records Created In This Window. Counts Records, Not Money Or Confirmed Financial Transactions.');
   add('venue_inquiries', 'Venue Inquiries In Inbox', Number.isSafeInteger(venueInquiries) && venueInquiries >= 0 ? venueInquiries : null, VENUE_INQUIRY_DEFINITION);
   return { start, end, metrics, attribution: 'All Sources. These Database Counts Do Not Establish Business Hub Attribution.', completeness: 'Activity Metrics Are Unavailable If Either History Exceeds 10,000 Rows, Changes During Reading Or Cannot Be Read Completely.' };
 }
