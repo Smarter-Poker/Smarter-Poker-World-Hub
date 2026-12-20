@@ -7,7 +7,10 @@ import css from '../../src/components/admin/VipOperations.module.css';
 const money = cents => Number.isFinite(cents)
   ? (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : 'Unknown';
 const date = value => value ? new Date(value).toLocaleDateString('en-US') : 'Unknown';
-const fraction = ([a, b]) => b ? `${Math.round(100 * a / b)}% (${a}/${b})` : 'N/A';
+const units = value => Number.isFinite(value) ? Number(value.toFixed(2)) : 'Unknown';
+const fraction = ([a, b]) => b ? `${Math.round(100 * a / b)}% (${units(a)}/${units(b)})` : 'N/A';
+const elapsed = minutes => minutes === null ? 'Unknown' : minutes < 60 ? minutes + 'm' :
+  minutes < 1440 ? Math.floor(minutes / 60) + 'h' : Math.floor(minutes / 1440) + 'd';
 
 function Metrics({ items }) {
   return <dl className={css.grid}>{Object.entries(items).map(([label, value]) =>
@@ -43,7 +46,9 @@ function Support({ report }) {
     <p>VIP Access {player.vip === null ? 'Unknown' : player.vip ? 'Enabled' : 'Off'} · Expires {date(player.expires)}</p>
     {player.subscriptions.map((sub, i) => <p key={i}>Card Subscription {sub.status} · Term Ends {date(sub.end)}
       {sub.cancel && ' · Cancellation Scheduled'}</p>)}
-    <Payments title="VIP Payments" rows={player.payments}/>
+    <Table title="Account Timeline" headers={['Local Time', 'Event', 'Reference']}
+      rows={report.review.timeline.map(row => [new Date(row.at).toLocaleString(), row.label, row.reference || 'N/A'])}/>
+    <Payments title="VIP Payments"  rows={player.payments}/>
     <Table title="Checkout Attempts" headers={['Reference', 'Date', 'Session', 'Payment At Checkout']}
       rows={player.sessions.map(row => [row.reference, date(row.date), row.status, row.payment])}/>
     <p>Checkout Shows The Initial Payment. Check The Invoice For Later Refunds Or Disputes.</p>
@@ -72,15 +77,44 @@ function CostModel({ report }) {
   </section>;
 }
 
-function Dashboard({ report: r }) {
+function Review({ review, lookup }) {
+  const [filter, setFilter] = useState('');
+  const [visible, setVisible] = useState(12);
+  const items = review.queue.filter(item =>
+    [item.reference, item.reason, item.severity].some(value => value?.toLowerCase().includes(filter.trim().toLowerCase())));
+  return <section className={styles.panel}>
+    <h2>Priority Review</h2>
+    <Metrics items={{
+      'High Priority': review.queue.filter(item => item.severity === 'High').length,
+      'Records Over 24 Hours Old': review.overDay,
+      'Unmatched Award Records': review.orphans,
+      'Duplicate Award Flags': review.duplicates
+    }}/>
+    <p>Read Only. Age Starts At The Original Record. Confirm The Payment, Account And Ledger Before Taking Action.</p>
+    {review.queue.length > 0 && <label>Filter By Reference, Priority Or Reason
+      <input value={filter} onChange={event => { setFilter(event.target.value); setVisible(12); }}/>
+    </label>}
+    <Table title="Review Items" headers={['Priority', 'Age', 'Reference', 'Reason', 'Next Step']}
+      rows={items.slice(0, visible).map(row => [row.severity, elapsed(row.ageMinutes),
+        row.reference ? <button onClick={() => lookup(row.reference)}>{row.reference}</button> : 'Unavailable',
+        row.reason, row.action])}/>
+    {items.length > visible && <button onClick={() => setVisible(visible + 12)}>Show More</button>}
+  </section>;
+}
+
+function Dashboard({ report: r, lookup }) {
+  const v = r.review;
   return <>
+    <Review review={v} lookup={lookup}/>
     <section className={styles.panel}>
       <h2>Card Memberships</h2>
       <Metrics items={{
         'Active': r.statuses.Active || 0, 'Past Due': r.statuses['Past Due'] || 0,
         'Expired': r.statuses.Expired || 0, 'Canceled': r.statuses.Canceled || 0,
         'Ending This Term': r.canceling, 'Review Status': r.statuses.Review || 0,
-        'Monthly Recurring Revenue': money(r.mrr), 'First Renewal': fraction(r.renewal)
+        'Monthly Recurring Revenue': money(r.mrr), 'First Renewal': fraction(r.renewal),
+        'Renewing In 7 Days': v.renewalDue, 'Active Past Term': v.overdue,
+        'Open Unpaid Balance': money(v.outstanding), 'Uncollectible Invoices': v.uncollectible
       }}/>
       <p>Recurring Revenue Uses Current Plan Prices For Active Renewing Orders. First Renewal Counts Paid $20 Cycles After A $1 Term Came Due.</p>
       <h3>Cancellation Reasons</h3>
@@ -93,24 +127,46 @@ function Dashboard({ report: r }) {
       <Metrics items={{
         'Checkout Attempts': r.attempts, 'Open': r.open, 'Expired Checkouts': r.expired,
         'Paid Before Refunds': r.intro, 'Verified Delivery': r.delivered,
-        'Intro Refunds': r.introRefunds, 'Confirmed Reuse Refunds': r.reused
+        'Intro Refunds': r.introRefunds, 'Confirmed Reuse Refunds': r.reused,
+        'Accounts With Reuse Refunds': v.reuses, 'Multiple Paid Intros': v.duplicateIntros,
+        'Accounts Starting Checkout': v.distinctStarters, 'Paid After Expiry': v.recoveredCheckouts,
+        'Attempt To Payment': fraction([v.verifiedCheckouts, r.attempts]),
+        'Expired Without Checkout': fraction([r.expired, r.attempts])
       }}/>
       {r.refundReviewLimited && <p>Reuse Checks Cover The Latest Ten Refunded Intro Charges.</p>}
+      <p>Each Checkout Counts Once. Payment Counts Include Later Refunds. Paid After Expiry Counts Accounts With A Later Paid Checkout. Reuse Signals Require Review And Do Not Prove Fraud.</p>
+      <Table title="Reported Checkout Source" headers={['Source', 'Attempts', 'Open', 'Expired', 'Paid', 'Delivered']}
+        rows={v.funnel.map(row => [row.source, row.attempts, row.open, row.expired, row.paid, row.fulfilled])}/>
       <h3>Last 30 Days</h3>
       <Metrics items={{
         'Reported Checkout Errors': r.failures, 'Active VIP Profiles': r.vipActive,
-        'Active Non-VIP Profiles': r.otherActive
+        'Active Non-VIP Profiles': r.otherActive,
+        'Unpaid After Attempt': v.failedAttempts, 'Paid After Multiple Attempts': v.recovered,
+        'VIP Subject Tickets': v.support, 'Still Open': v.supportOpen
       }}/>
-      <p>Errors Come From Store Events. Activity Counts Recently Seen Profiles Across All Payment Methods.</p>
+      <p>Invoice Counts Use Creation Date And Current Status. Tickets Match VIP In The Subject Only. Activity Counts Recently Seen Profiles Across All Payment Methods.</p>
+      <h3>Store Checkout Sessions</h3>
+      {r.signals ? <Metrics items={{
+        'Started': r.signals.started,
+        'Started And Redirect Created': fraction([r.signals.created, r.signals.started]),
+        'Started And Complete': fraction([r.signals.completed, r.signals.started]),
+        'Reported Errors': r.signals.failed, 'Reported Cancellations': r.signals.canceled,
+      }}/> : <p>Store Signals Unavailable</p>}
+      <p>These Are Browser Reports Across The VIP Store. Session IDs Can Change Or Repeat. Use Verified Invoices For Billing.</p>
     </section>
     <section className={styles.panel}>
       <h2>Fulfillment Review</h2>
       <Metrics items={{
         'Invoices To Check': r.alerts.length, 'Open VIP Financial Alerts': r.unresolved,
         'Unverified Charges': r.unverifiable, 'Promo Chips Granted': r.chips,
-        'Diamonds Granted': r.diamonds, 'Linked Chips Used': fraction([r.used, r.linked])
+        'Diamonds Granted': r.diamonds, 'Linked Chips Used': fraction([r.used, r.linked]),
+        'Utilization Coverage': fraction([r.linked, r.chips]), 'Members Using Chips': fraction([r.usage.membersUsing, r.usage.members]),
+        'Linked Chips Remaining': units(r.usage.remaining),
+        'Expiring Within 7 Days': units(r.usage.closing),
+        'Timed Award Records': v.timedRecords,
+        '95th Percentile Record Delay': v.p95RecordSeconds === null ? 'Unknown' : v.p95RecordSeconds + 's'
       }}/>
-      <p>Usage Covers Matched Play-Through Grants. Historical Gaps Need Review Before Any Credit. Search An Invoice Reference Above To Inspect Its History.</p>
+      <p>Usage Covers Matched Play-Through Grants. Unlinked Grants Do Not Imply Missing Wallet Credits. Delay Measures Payment To Award Record Creation. Final Wallet Delivery May Occur Later. Historical Gaps Need Review Before Any Credit. Search An Invoice Reference Above To Inspect Its History.</p>
       {r.unmatched.length > 0 && <p role="alert">Paid Checkouts Without Verified Invoices · {r.unmatched.join(', ')}</p>}
       <Payments title="Invoices For Review"  rows={r.alerts}/>
     </section>
@@ -121,7 +177,9 @@ function Dashboard({ report: r }) {
         'Charge Fees': money(r.fees), 'After Fees And Refunds': money(r.net),
         'Refund Rate': fraction([r.refunded, r.invoices]), 'Dispute Rate': fraction([r.disputed, r.invoices])
       }}/>
-      <p>Rates Count Invoices. Missing Fees Or Disputes Prevent A Verified Net Total.</p>
+      <Table title="Payments By Month (UTC)" headers={['Month', 'Paid', 'Collected', 'Refunds', 'Fees', 'Net']}
+        rows={v.cash.map(row => [row.month, row.payments, money(row.gross), money(row.refunds), money(row.fees), money(row.net)])}/>
+      <p>Refunds Are Grouped By Original Charge Month. Rates Count Invoices. Missing Fees Or Disputes Prevent A Verified Net Total.</p>
     </section>
     <section className={styles.panel}>
       <h2>Paid Retention</h2>
@@ -141,20 +199,37 @@ export default function VipOperations() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState({ loading: true });
   const request = useRef(0);
-  async function load(search) {
+  const exportUrl = useRef(null);
+  async function load(search, format = 'report') {
     const current = ++request.current;
-    setState({ loading: true });
+    setState(format === 'csv' ? { ...state, loading: true, download: false } : { loading: true });
     try {
       const { response, redirected } = await adminFetch('/api/admin/vip-operations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: search }), timeoutMs: 30000
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: search, format }), timeoutMs: 30000
       });
       if (redirected) return;
+      if (format === 'csv' && response.ok) {
+        if (!response.headers.get('content-type')?.startsWith('text/csv')) throw new Error('Invalid Export');
+        const csv = await response.blob();
+        if (current !== request.current) return;
+        const link = document.createElement('a');
+        // Browsers may resolve the blob asynchronously after click. Keep
+        // one aggregate export alive until replacement or page teardown.
+        if (exportUrl.current) URL.revokeObjectURL(exportUrl.current);
+        exportUrl.current = URL.createObjectURL(csv);
+        link.href = exportUrl.current;
+        link.download = 'vip-summary.csv';
+        link.click();
+        setState({ ...state, download: true });
+        return;
+      }
       const body = await response.json();
       if (current !== request.current) return;
       if (response.status === 403 && body.requiresMfa) {
         setState({ mfa: buildAdminMfaHref(body.requiresEnrollment, '/admin/vip-operations') });
       } else if (!response.ok) {
         setState({ error: response.status === 403 ? 'Administrator Access Required' :
+          body.code === 'audit_unavailable' ? 'Access Log Unavailable. Try Again Later.' :
           response.status === 429 ? 'Too Many Requests. Try Again In One Minute.' : 'VIP Records Could Not Be Verified.' });
       } else setState({ report: body, search });
     } catch {
@@ -163,7 +238,10 @@ export default function VipOperations() {
   }
   useEffect(() => {
     load('');
-    return () => { request.current++ };
+    return () => {
+      request.current++;
+      if (exportUrl.current) URL.revokeObjectURL(exportUrl.current);
+    };
   }, []);
   const { report, loading, error, mfa, search } = state;
   return <div className={styles.surface}>
@@ -172,6 +250,7 @@ export default function VipOperations() {
       <h1>VIP Operations</h1>
       <section className={styles.panel}>
         <h2>Purchase Support</h2>
+        <p>Administrator Access With MFA. Lookups And Summary Exports Are Logged.</p>
         <form onSubmit={event => { event.preventDefault(); load(query.trim()) }}>
           <label>Screen Name, VIP Order ID Or Receipt Reference
             <input maxLength={128} autoComplete="off" spellCheck={false} value={query} disabled={loading}
@@ -180,14 +259,21 @@ export default function VipOperations() {
           <button disabled={loading || !query.trim()}>Search</button>
           <button type="button" disabled={loading} onClick={() => { setQuery(''); load('') }}>Refresh Overview</button>
         </form>
+        {report && <button className={css.export} disabled={loading} onClick={() => load('', 'csv')}>Export Fresh Totals (CSV)</button>}
+        {state.download && <p role="status">Summary Download Requested. No Player Details Included.</p>}
         {loading && <p role="status">Verifying Card Payments And Rewards...</p>}
         {error && <p role="alert">{error}</p>}
         {mfa && <p><a href={mfa}>Verify Administrator Access</a></p>}
         {report && <p>{report.mode === 'live' ? 'Live' : 'Test'} · {new Date(report.now).toLocaleString()} · USD Card Subscriptions</p>}
         {(report?.capped || report?.unverifiable > 0) && <p role="alert">Partial History. Some Records Are Outside The Report Or Unverified. Totals, Review Flags And Search Results May Be Incomplete.</p>}
-        {report && search && <Support report={report}/>}
+        {report?.capped && <p>Limited Or Unavailable Sources · {Object.keys(report.partial).filter(key => report.partial[key]).join(', ')} · Up To {report.limit} Recent Records Per Source</p>}
+        {report && search && search === query.trim() && <Support report={report}/>}
       </section>
-      {report && <Dashboard report={report}/>}
+      {report && !loading && <Dashboard report={report} lookup={ref => {
+        setQuery(ref);
+        window.scrollTo(0, 0);
+        load(ref);
+      }}/>}
     </div>
   </div>;
 }

@@ -1,21 +1,38 @@
 import { VipClubClaim } from './VipClubClaim';
+import { vipHistoryCsv } from '../../lib/store/vipMemberTools.mjs';
 import Link from 'next/link';
 import { VipGhost, vipKitStyles as k } from './VipKit';
 import m from './VipManage.module.css';
 
-export function vipHelpLink(reference) {
+export function vipHelpLink(reference, item, benefit) {
   const subject = reference ? 'VIP Membership Help - ' + reference : 'VIP Membership Help';
-  return 'mailto:support@smarter.poker?subject=' + encodeURIComponent(subject);
+  const context = item && benefit ? ' - ' + benefit + ' - ' + item.kind + ' ' + item.at.slice(0, 10) : '';
+  return 'mailto:support@smarter.poker?subject=' + encodeURIComponent(subject + context);
 }
 
 export function VipMemberHistory({ accountId, history, formatDate, refresh, busy }) {
   const reference = history?.reference;
   const events = history?.events || [];
+  const billing = history?.billing;
+  const csv = vipHistoryCsv(history);
+  const days = billing?.currentSince ? Math.floor((Date.now() - Date.parse(billing.currentSince)) / 86400000) : null;
   const receipts = events.filter(row => row.kind === 'Signup' || row.kind === 'Renewal');
   const total = key => receipts.reduce((sum, row) => sum + row[key], 0);
   return (
     <section className={[k.kit, k.frame, m.panel, m.history].join(' ')} aria-labelledby="vip-history">
       <h2 id="vip-history" className={m.panelTitle}>Your VIP Benefits</h2>
+      {(history?.originalSignup || billing?.subscriptionStart || billing?.currentSince) && (
+        <dl className={m.readouts}>
+          {history.originalSignup && <div><dt>First $1 Signup</dt><dd>{formatDate(history.originalSignup)}</dd></div>}
+          {billing?.subscriptionStart && <div><dt>Card Plan Started</dt><dd>{formatDate(billing.subscriptionStart)}</dd></div>}
+          {days !== null && (
+            <div><dt>Continuous Paid Coverage</dt>
+              <dd>{days < 1 ? 'Started Today' : 'At Least ' + days + (days === 1 ? ' Day' : ' Days')}</dd>
+              <p className={m.finePrint}>Verified Since {formatDate(billing.currentSince)}</p>
+            </div>
+          )}
+        </dl>
+      )}
       {history?.signupAnniversary > 0 && (
         <p className={m.notice}>
           Happy VIP Anniversary! You First Signed Up {history.signupAnniversary}{' '}
@@ -45,6 +62,32 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
           </p>
         </div>
       )}
+      {history?.billingUnavailable && (
+        <p className={m.notice} role="status">Stripe Invoices Are Temporarily Unavailable. Refresh To Try Again.</p>
+      )}
+      {billing && (
+        <details className={m.invoices}>
+          <summary className={m.activityTitle}>Recent Card Invoices ({billing.invoices.length})</summary>
+          <p className={m.copy}>Most Recent Card Subscription. Amounts Before Refunds Unless Marked Due.</p>
+          {billing.partial && <p className={m.copy}>Only A Partial History Is Available Here.</p>}
+          {billing.invoices.length === 0 && <p className={m.copy}>No Invoices To Display.</p>}
+          <ol className={m.timeline}>
+            {billing.invoices.map((item, index) => (
+              <li key={item.date + index}>
+                <time dateTime={item.date}>{formatDate(item.date)}</time>
+                <div>
+                  <strong>{item.status} · ${(item.cents / 100).toFixed(2)}{item.status === 'Open' ? ' Due' : ''}</strong>
+                  {item.pdf && <a href={item.pdf} target="_blank" rel="noreferrer noopener"
+                    aria-label={'Open Invoice PDF For ' + formatDate(item.date) + ' In A New Tab'}>Open Invoice PDF</a>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {csv && <a download="vip-history.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csv)}>
+        Download Displayed History (CSV)
+      </a>}
       <h3 className={m.activityTitle}>Recent Membership Activity</h3>
       {history && !history.partial && events.length === 0 && (
         <p className={m.copy}>No Membership Activity Recorded Yet.</p>
@@ -78,13 +121,27 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
               {row.kind.endsWith('Payment Reversed') && (
                 <a href={vipHelpLink(reference)}>Ask Support About This Reversal</a>
               )}
-              {row.chips !== undefined && (!row.diamonds || (!row.chips && !row.followUp)) && (
-                <a href={vipHelpLink(reference)}>Ask Support To Check This Reward</a>
+              {row.chips !== undefined && (
+                <>
+                  {!row.diamonds && <a href={vipHelpLink(reference, row, 'Diamonds')}>Report Missing Diamonds</a>}
+                  {!row.chips && <a href={vipHelpLink(reference, row, 'Chips')}>Report Missing Chips</a>}
+                  <details>
+                    <summary>Question About This Receipt?</summary>
+                    <a href={vipHelpLink(reference, row, 'VIP Access')}>Report Missing VIP Access</a>
+                    {row.diamonds > 0 && <a href={vipHelpLink(reference, row, 'Diamonds')}>Check Posted Diamonds</a>}
+                    {row.chips > 0 && <a href={vipHelpLink(reference, row, 'Chips')}>Check Posted Chips</a>}
+                  </details>
+                </>
               )}
             </div>
           </li>
         ))}
       </ol>
+      <p className={m.finePrint}>
+        Missing A Payment From The Last 48 Hours?{' '}
+        <Link href="/hub/vip-membership#vip-checkout-recovery">Find My VIP Checkout</Link>{' '}
+        For Older Purchases, Check Your Order History Or Contact VIP Support.
+      </p>
       <div className={m.actions}>
         <VipGhost onClick={refresh} disabled={busy}>Refresh Membership</VipGhost>
         <VipGhost href={reference ? '/hub/diamond-store/orders/' + reference + '?source=vip'

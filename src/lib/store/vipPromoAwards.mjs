@@ -21,7 +21,10 @@
  * invoice. Both awards are idempotent on the Stripe ids, so a replayed event
  * pays nothing twice.
  */
-import { isVipIntroSubscription } from './vipIntroOffer.mjs';
+import stripeRuntimeMode from './stripeRuntimeMode.js';
+import { isVipComebackSubscription, VIP_COMEBACK_OFFER } from './vipComebackOffer.mjs';
+import { VIP_MONTHLY_VERSION } from './vipSignupPromo.mjs';
+import { isVipIntroSubscription, VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 
 const RENEWING_TIERS = new Set(['monthly', 'yearly']);
 
@@ -36,13 +39,64 @@ function paidAtIso(invoice) {
   return new Date(seconds * 1000).toISOString();
 }
 
+// A signed event can be delivered after another subscription or billing
+// period has taken over. Only the current, non-prorated recurring line
+// proves the paid term. Invoice.period_* describes the preceding cycle.
+export function vipPaymentModeMatches(...objects) {
+  const mode = objects[0]?.livemode;
+  return typeof mode === 'boolean' && objects.every((entry) => entry?.livemode === mode
+    && stripeRuntimeMode.stripeEventModeAllowed(entry));
+}
+
+export function vipInvoiceTermMatches(subscription, invoice, userId, tier) {
+  const item = subscription?.items?.data?.[0];
+  const line = invoice?.lines?.data?.[0];
+  const start = subscription?.current_period_start;
+  const end = subscription?.current_period_end;
+  const paid = invoice?.status_transitions?.paid_at;
+  const price = item?.price;
+  const metadata = invoice?.subscription_details?.metadata;
+  const interval = tier === 'monthly' ? 'month' : 'year';
+  return Boolean(userId && RENEWING_TIERS.has(tier)
+    && (!subscription?.metadata?.user_id || subscription.metadata.user_id === userId)
+    && (!metadata?.user_id || metadata.user_id === userId)
+    && (!subscription?.metadata?.vip_terms_version || subscription.metadata.vip_terms_version === VIP_MONTHLY_VERSION)
+    && (!metadata?.vip_terms_version || metadata.vip_terms_version === VIP_MONTHLY_VERSION)
+    && Number.isSafeInteger(start) && Number.isSafeInteger(end)
+    && start > 0 && end <= 8640000000000 && Number.isSafeInteger(paid)
+    && start <= paid && paid < end
+    && subscription.items?.data?.length === 1 && item?.quantity === 1
+    && price?.id && price.currency === 'usd' && price.recurring?.interval === interval && price.recurring.interval_count === 1
+    && invoice.lines?.has_more === false && invoice.lines?.data?.length === 1
+    && line?.type === 'subscription' && line.proration === false && line.quantity === 1
+    && objectId(line.subscription) === subscription.id
+    && line.period?.start === start && line.period?.end === end
+    && line.price?.id === price.id && line.price.currency === 'usd'
+    && line.price.recurring?.interval === interval && line.price.recurring.interval_count === 1
+    && line.price.unit_amount === price.unit_amount && line.amount === price.unit_amount
+    && fullVipPrice(tier, subscription, line.amount));
+}
+
+// Some payment methods populate the intent before invoice.charge. Retrieve
+// the exact intent, then subject the latest charge to the same checks.
+export async function withVipInvoiceCharge(stripe, invoice) {
+  const intentId = objectId(invoice?.payment_intent);
+  if (!invoice?.paid || !intentId || invoice.charge) return invoice;
+  const intent = await stripe.paymentIntents.retrieve(intentId, { expand: ['latest_charge'] });
+  if (intent?.id !== intentId || objectId(intent.invoice) !== invoice.id
+      || !vipPaymentModeMatches(invoice, intent) || typeof intent.latest_charge !== 'object') {
+    throw new Error('VIP invoice payment intent does not match');
+  }
+  return { ...invoice, charge: intent.latest_charge };
+}
+
 // The invoice remains 'paid' even after a refund or a dispute. Check the
 // pinned, expanded charge, including ownership and the actual captured cents.
 export function hasCapturedVipPayment(subscription, invoice) {
   const charge = invoice?.charge;
   const customer = objectId(subscription?.customer);
   const intent = objectId(invoice?.payment_intent);
-  return Boolean(customer && intent && objectId(charge)
+  return Boolean(customer && intent && objectId(charge) && vipPaymentModeMatches(subscription, invoice, charge)
     && objectId(invoice.subscription) === subscription?.id && objectId(subscription.latest_invoice) === invoice.id
     && objectId(invoice.customer) === customer && objectId(charge.customer) === customer
     && objectId(charge.invoice) === invoice.id && objectId(charge.payment_intent) === intent
@@ -50,6 +104,57 @@ export function hasCapturedVipPayment(subscription, invoice) {
     && charge.status === 'succeeded' && charge.paid === true && charge.captured === true
     && charge.amount === invoice.amount_paid && charge.amount_captured === invoice.amount_paid
     && charge.refunded === false && charge.amount_refunded === 0 && charge.disputed === false);
+}
+
+// Stripe can report an active subscription while its next invoice is still
+// open. Never extend access or consume an introductory payment on that signal.
+export function vipMembershipPaymentMatches(subscription, invoice, userId, tier) {
+  if (!invoice?.paid || invoice.status !== 'paid' || !hasCapturedVipPayment(subscription, invoice)
+      || !vipInvoiceTermMatches(subscription, invoice, userId, tier)) return false;
+  if (invoice.billing_reason === 'subscription_create') {
+    if (isVipIntroSubscription(subscription)) {
+      return tier === VIP_INTRO_OFFER.plan && invoice.amount_paid === VIP_INTRO_OFFER.firstPeriodCents;
+    }
+    if (isVipComebackSubscription(subscription)) {
+      return tier === VIP_COMEBACK_OFFER.plan && invoice.amount_paid === VIP_COMEBACK_OFFER.firstPeriodCents;
+    }
+  } else if (invoice.billing_reason !== 'subscription_cycle') return false;
+  return fullVipPrice(tier, subscription, invoice.amount_paid);
+}
+
+// switch-vip-plan updates the existing Stripe item in place. Its invoice
+// may combine the new recurring line with a credit for the prior plan;
+// an unused balance can also pay part or all of subsequent billing cycles.
+// This authorizes access only, never a signup or full-price renewal reward.
+export function vipSwitchPaymentMatches(subscription, invoice, userId, tier) {
+  const meta = subscription?.metadata;
+  const oldTier = tier === 'monthly' ? 'yearly' : 'monthly';
+  const cents = invoice?.amount_paid;
+  const lines = invoice?.lines?.data;
+  if (!meta?.plan_switch_request_id || meta.plan_switched_from !== oldTier
+      || meta.user_id !== userId || meta.vip_tier !== tier
+      || !vipPaymentModeMatches(subscription, invoice) || invoice.status !== 'paid' || invoice.paid !== true
+      || objectId(subscription.latest_invoice) !== invoice.id || invoice.currency !== 'usd'
+      || !objectId(subscription.customer) || objectId(invoice.customer) !== objectId(subscription.customer)
+      || objectId(invoice.subscription) !== subscription.id || invoice.paid_out_of_band
+      || invoice.lines?.has_more !== false || !Array.isArray(lines) || !lines.length || lines.length > 3
+      || ![cents, invoice.starting_balance, invoice.ending_balance, invoice.total].every(Number.isSafeInteger)
+      || cents < 0 || invoice.amount_remaining !== 0 || invoice.amount_due !== cents
+      || invoice.starting_balance > 0 || invoice.ending_balance > 0
+      || invoice.starting_balance + invoice.total !== cents + invoice.ending_balance
+      || (cents > 0 ? !hasCapturedVipPayment(subscription, invoice) : invoice.charge || invoice.payment_intent)) return false;
+  const current = lines.filter((line) => line.price?.id === subscription.items?.data?.[0]?.price?.id);
+  if (current.length !== 1 || !vipInvoiceTermMatches(subscription,
+    { ...invoice, lines: { has_more: false, data: current } }, userId, tier)) return false;
+  if (invoice.billing_reason === 'subscription_cycle') {
+    return lines.length === 1 && invoice.starting_balance < 0 && invoice.total === current[0].amount
+      && cents < invoice.total;
+  }
+  return invoice.billing_reason === 'subscription_update' && lines.every((line) => line === current[0]
+    || (line.proration === true && line.currency === 'usd' && Number.isSafeInteger(line.amount)
+      && line.amount <= 0 && objectId(line.subscription) === subscription.id
+      && line.price?.recurring?.interval === (oldTier === 'yearly' ? 'year' : 'month')))
+    && lines.reduce((sum, line) => sum + line.amount, 0) === invoice.total;
 }
 
 export function fullVipPrice(tier, subscription, cents) {
@@ -74,7 +179,7 @@ export function vipPromoAwardFor(outcome, invoice) {
   if (invoice?.status !== 'paid' || invoice?.paid !== true) return null;
   if (!Number.isInteger(amountPaid) || amountPaid <= 0 || !paidAt) return null;
   if (!RENEWING_TIERS.has(outcome.tier) || outcome.status !== 'active' || subscription.status !== 'active') return null;
-  if (!hasCapturedVipPayment(subscription, invoice)) return null;
+  if (!vipMembershipPaymentMatches(subscription, invoice, outcome.userId, outcome.tier)) return null;
 
   const args = {
     p_user_id: outcome.userId,
@@ -82,12 +187,18 @@ export function vipPromoAwardFor(outcome, invoice) {
     p_stripe_invoice_id: invoiceId,
     p_amount_paid_cents: amountPaid,
     p_paid_at: paidAt,
+    p_customer_id: objectId(invoice.customer),
+    p_currency: invoice.currency,
+    p_charge_id: objectId(invoice.charge),
+    p_payment_intent_id: objectId(invoice.payment_intent),
+    p_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
+    p_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
   };
-  if (amountPaid === 100 && outcome.tier === 'monthly' && invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
-    return { kind: 'signup', rpc: 'fn_sp_vip_signup_promo_award', args };
+  if (amountPaid === VIP_INTRO_OFFER.firstPeriodCents && outcome.tier === 'monthly' && invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(subscription)) {
+    return { kind: 'signup', rpc: 'fn_sp_settle_vip_paid_invoice', args: { ...args, p_kind: 'signup' } };
   }
   if (invoice.billing_reason === 'subscription_cycle' && fullVipPrice(outcome.tier, subscription, amountPaid)) {
-    return { kind: 'renewal', rpc: 'fn_sp_vip_renewal_promo_award', args };
+    return { kind: 'renewal', rpc: 'fn_sp_settle_vip_paid_invoice', args: { ...args, p_kind: 'renewal' } };
   }
   return null;
 }
@@ -112,7 +223,9 @@ export async function applyVipPromoAward(supabase, outcome, invoice, log = conso
     const expected = outcome?.projected && outcome.status === 'active' && invoice?.paid === true
       && (invoice.billing_reason === 'subscription_cycle'
         || (invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(outcome.subscription)));
-    if (expected && invoice.amount_paid > 0 && !invoice.charge?.refunded
+    if (expected && invoice.amount_paid > 0
+        && !vipSwitchPaymentMatches(outcome.subscription, invoice, outcome.userId, outcome.tier)
+        && !invoice.charge?.refunded
         && !invoice.charge?.disputed && !(invoice.charge?.amount_refunded > 0)) {
       throw new Error('[vip-promo] paid invoice lacks exact payment authority');
     }
@@ -145,10 +258,11 @@ export async function recoverPaidVipInvoice({ supabase, stripe, userId, subscrip
   if (error) throw error;
   if (!data || data.user_id !== userId || data.stripe_subscription_id !== subscriptionId
       || data.status !== 'active' || data.tier !== 'monthly' || !data.stripe_customer_id) return denied;
-  const [subscription, invoice] = await Promise.all([
+  const [subscription, rawInvoice] = await Promise.all([
     stripe.subscriptions.retrieve(subscriptionId),
     stripe.invoices.retrieve(invoiceId, { expand: ['charge'] }),
   ]);
+  const invoice = await withVipInvoiceCharge(stripe, rawInvoice);
   if (subscription?.id !== subscriptionId || invoice?.id !== invoiceId
       || subscription.metadata?.user_id !== userId || objectId(subscription.customer) !== data.stripe_customer_id
       || invoice.billing_reason !== 'subscription_create' || !isVipIntroSubscription(subscription)) return denied;
@@ -166,7 +280,13 @@ export async function recordVipPromoReversal(supabase, stripe, chargeRef, event)
   if (charge?.id !== chargeId) throw new Error('Stripe returned a different charge');
   const invoice = charge.invoice;
   if (!invoice) return false;
-  if (!invoice.id || objectId(invoice.charge) !== chargeId) throw new Error('Cannot verify reversed invoice charge');
+  if (!invoice.id || objectId(invoice.charge) !== chargeId || !vipPaymentModeMatches(charge, invoice)
+      || !objectId(invoice.customer) || objectId(invoice.customer) !== objectId(charge.customer)
+      || !objectId(invoice.payment_intent) || objectId(invoice.payment_intent) !== objectId(charge.payment_intent)
+      || invoice.currency !== 'usd' || charge.currency !== invoice.currency
+      || (event === 'charge.refunded' && !(charge.amount_refunded > 0))) {
+    throw new Error('Cannot verify reversed invoice charge');
+  }
   const subscriptionId = objectId(invoice.subscription);
   if (!subscriptionId) return false;
   const { data, error } = await supabase.rpc('fn_sp_vip_promo_payment_reversed', {

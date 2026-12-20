@@ -16,6 +16,13 @@ const file = readdirSync(migrations).find((name) => /^\d{14}_settle_vip_renewal_
 const fields = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_receipt_fields\.sql$/.test(name));
 const [base, undo] = read(fields).split(/^-- ROLLBACK:.*\n/m);
 const [functions, reverse] = read(file).split(/^-- ROLLBACK:.*\n/m);
+const terms = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_invoice_terms\.sql$/.test(name));
+const [installTerms, undoTerms] = read(terms).split(/^-- ROLLBACK:.*\n/m);
+const readback = readdirSync(migrations).find((name) => /^\d{14}_vip_paid_terms_readback\.sql$/.test(name));
+const [installRead, undoRead] = read(readback).split(/^-- ROLLBACK:.*\n/m);
+const oldProjection = read('20261127171926_vip_failed_renewal_revokes_card_vip.sql');
+const projectionStart = oldProjection.indexOf('CREATE OR REPLACE FUNCTION public.apply_vip_subscription_projection');
+const projection = oldProjection.slice(projectionStart).match(/^[\s\S]*?AS (\$[a-z_]*\$)[\s\S]*?\1;/i)[0];
 const install = base + functions;
 const rollback = (reverse + undo).replace(/^-- ?/gm, '');
 const oldAwards = rollback.slice(rollback.indexOf('CREATE OR REPLACE FUNCTION'), rollback.indexOf('DO $stipend$'));
@@ -28,7 +35,12 @@ CREATE ROLE service_role;
 CREATE SCHEMA smarter_private;
 CREATE SCHEMA extensions;
 CREATE TABLE public.vip_subscriptions(user_id uuid, stripe_subscription_id text, tier text, status text, price_usd numeric);
-CREATE TABLE public.profiles(id uuid primary key, diamonds integer default 0, diamond_balance integer default 0, diamond_multiplier numeric default 2, is_vip boolean default true, vip_tier text default 'monthly', vip_expires_at timestamptz default now()+'1 month',updated_at timestamptz);
+CREATE TABLE public.vip_subscription_checkout_claims(user_id uuid,request_id text,intent_hash text,state text);
+ALTER TABLE public.vip_subscriptions ADD COLUMN id uuid default gen_random_uuid(),
+  ADD COLUMN current_period_start timestamptz, ADD COLUMN current_period_end timestamptz,
+  ADD COLUMN stripe_customer_id text, ADD COLUMN cancel_at_period_end boolean, ADD COLUMN canceled_at timestamptz,
+  ADD COLUMN updated_at timestamptz, ADD CONSTRAINT vip_sub_unique UNIQUE(stripe_subscription_id);
+CREATE TABLE public.profiles(id uuid primary key, stripe_customer_id text, diamonds integer default 0, diamond_balance integer default 0, diamond_multiplier numeric default 2, is_vip boolean default true, vip_tier text default 'monthly', vip_expires_at timestamptz default now()+'1 month',updated_at timestamptz);
 CREATE TABLE public.vip_renewal_promo_awards(stripe_invoice_id text primary key, user_id uuid, stripe_subscription_id text, amount_paid_cents integer, paid_at timestamptz, chips numeric default 20, status text default 'pending', op_id uuid unique, club_id uuid, transaction_id uuid, last_error text, awarded_at timestamptz, updated_at timestamptz);
 CREATE TABLE public.vip_signup_promo_awards(stripe_invoice_id text unique, user_id uuid primary key, stripe_subscription_id text, amount_paid_cents integer,paid_at timestamptz,diamonds_status text default 'pending',diamonds_detail jsonb,chips_status text default 'pending',chips_detail jsonb,updated_at timestamptz);
 CREATE TABLE public.club_members(user_id uuid, club_id uuid,role text default 'member',is_active boolean,status text,membership_lifecycle_status text,joined_at timestamptz,created_at timestamptz);
@@ -54,6 +66,7 @@ CREATE TABLE public.sp_signup_welcome_back_awards(user_id uuid primary key,statu
 CREATE TABLE public.chip_ledger(id uuid default gen_random_uuid(),from_type text,to_type text,to_entity_id uuid,from_entity_id uuid,category text,status text,amount numeric,created_at timestamptz,correlation_id uuid,club_id uuid);
 CREATE FUNCTION public.fn_club_membership_lock(uuid) RETURNS void LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(hashtextextended('membership:'||$1::text,0)) $$;
 ${oldAwards}
+${projection}
 ${stipend}
 CREATE OR REPLACE FUNCTION smarter_private.vip_signup_promo_note_chips(p_user_id uuid, p_result jsonb)
  RETURNS void
@@ -151,14 +164,53 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     await admin.query(install);
     await admin.query(rollback);
     await admin.query(install);
+    await admin.query(installTerms);
+    for (const role of ['anon','authenticated','service_role']) {
+      await replay.query(`SET ROLE ${role}`);
+      await assert.rejects(replay.query('SELECT * FROM public.vip_paid_invoice_terms'), { code: '42501' });
+      await assert.rejects(replay.query('DELETE FROM public.vip_paid_invoice_terms'), { code: '42501' });
+    }
+    await admin.query(installRead);
+    await admin.query(undoRead.replace(/^-- ?/gm, ''));
+    await assert.rejects(replay.query('SELECT * FROM public.vip_paid_invoice_terms'), { code: '42501' });
+    await admin.query(undoTerms.replace(/^-- ?/gm, ''));
+    await admin.query(installTerms);
+    await admin.query(installRead);
+    for (const role of ['anon','authenticated','service_role']) {
+      await replay.query(`SET ROLE ${role}`);
+      if (role !== 'service_role') {
+        await assert.rejects(replay.query('SELECT * FROM public.vip_paid_invoice_terms'), { code: '42501' });
+      }
+      for (const mutation of ['DELETE FROM', 'TRUNCATE', 'UPDATE']) {
+        const suffix = mutation === 'UPDATE' ? ' SET paid_at = now()' : '';
+        await assert.rejects(replay.query(`${mutation} public.vip_paid_invoice_terms${suffix}`), { code: '42501' });
+      }
+      await assert.rejects(replay.query('INSERT INTO public.vip_paid_invoice_terms DEFAULT VALUES'), { code: '42501' });
+    }
+    await admin.query("UPDATE vip_subscriptions SET current_period_start='2027-01-31 23:30:00+00', current_period_end='2027-02-28 23:30:00+00',stripe_customer_id='cus_exact'");
+    const settle = (kind, id, cents, paid, start, end) => `SELECT fn_sp_settle_vip_paid_invoice(
+      '${user}', 'sub_exact','in_${id}',${cents},'${paid}','${kind}','cus_exact','ch_${id}','pi_${id}','${start}','${end}','usd') AS value`;
+    const start = '2027-01-31 23:30:00+00';
+    const renew = '2027-02-28 23:30:00+00';
+    const end = '2027-03-31 23:30:00+00';
+    const paidSignup = settle('signup', 'signup', 100, start, start, renew);
+    const paidRenewal = settle('renewal', 'renew', 2000, '2027-03-01 00:30:00+00', renew, end);
     await replay.query('SET ROLE authenticated');
+    await assert.rejects(sql(paidSignup, replay), { code: '42501' });
+    await assert.rejects(sql(paidRenewal, replay), { code: '42501' });
     await assert.rejects(sql(signup, replay), { code: '42501' });
     await assert.rejects(sql(renewal, replay), { code: '42501' });
     await replay.query('SET ROLE service_role');
     assert.equal((await sql(signup.replace(',100,', ',99,'), worker)).status, 'invalid_request');
     assert.equal((await sql(renewal.replace(',2000,', ',1999,'), worker)).status, 'subscription_mismatch');
     assert.equal(await count('diamond_transactions'), 0);
-    const [one, two] = await Promise.all([sql(signup, worker), sql(signup, replay)]);
+    await assert.rejects(sql(paidSignup.replace('usd','cad'), worker), /identity/);
+    await assert.rejects(sql(paidSignup.replace('cus_exact','cus_other'), worker), /owner changed/);
+    await assert.rejects(sql(paidSignup.replace('02-28','02-27'), worker), /period or owner/);
+    const [one, two] = await Promise.all([sql(paidSignup, worker), sql(paidSignup, replay)]);
+    await assert.rejects(sql(paidSignup.replace('ch_signup','ch_replaced'), worker), /recorded payment/);
+    await assert.rejects(sql(settle('renewal','overlap',2000,start,start,renew), worker), /conflicts with signup/);
+    await assert.rejects(sql(settle('renewal','late',2000,renew,start,renew), worker), /identity/);
     assert.equal(one.diamonds, 500);
     assert.equal(two.chips_status, 'waiting_for_club_join');
     assert.equal(await count('diamond_transactions'), 1);
@@ -166,12 +218,30 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
       VALUES ('${user}','awarded',25,md5('kingfish-signup-bonus:${user}')::uuid,NULL,'${club}','${union}','2027-02-01')`;
     await admin.query(welcome);
     assert.equal((await sql(signup, worker)).chips, 25, 'direct club grant settled the waiting receipt');
+    const project = (from, until, state = 'active') => sql(`SELECT apply_vip_subscription_projection(
+      '${user}','sub_exact','cus_exact','checkout',repeat('a',64),'monthly','${state}',20,
+      '${from}','${until}',false,NULL) AS value`);
+    await admin.query(`UPDATE profiles SET vip_expires_at='2032-01-01',vip_tier='yearly' WHERE id='${user}'`);
+    assert.equal((await project(renew, end)).state, 'projected');
+    assert.equal((await project(start, renew, 'past_due')).state, 'stale_period');
+    await admin.query(`INSERT INTO vip_subscription_checkout_claims VALUES ('${user}','checkout',repeat('a',64),'admitting')`);
+    assert.equal((await project(start, renew)).state, 'stale_period', 'even an exact admitting claim cannot regress a projected period');
+    await admin.query('DELETE FROM vip_subscription_checkout_claims');
+    assert.equal(await sql("SELECT vip_tier AS value FROM profiles"), 'yearly');
+    await assert.rejects(sql(paidSignup, worker), /period or owner/);
+    await assert.rejects(sql(paidRenewal.replace('ch_renew','ch_signup'), worker), /unique/);
+    await assert.rejects(sql(paidRenewal.replace('pi_renew','pi_signup'), worker), /unique/);
+    assert.equal(await count('disbursements'), 0, 'payment conflicts roll back grants atomically');
     await admin.query("INSERT INTO ca_payout_freeze(scope) VALUES ('diamond_issuance')");
-    assert.match((await sql(renewal, worker)).status, /^stipend_error:/);
+    assert.match((await sql(paidRenewal, worker)).status, /^stipend_error:/);
     assert.equal(await count('disbursements'), 0);
     assert.equal(await count('financial_alerts'), 1);
     await admin.query('DELETE FROM ca_payout_freeze');
-    const answers = await Promise.all([sql(renewal, worker), sql(renewal, replay)]);
+    const answers = await Promise.all([sql(paidRenewal, worker), sql(paidRenewal, replay)]);
+    await assert.rejects(sql(paidRenewal.replaceAll('_renew', '_other'), worker), /unique/);
+    await assert.rejects(sql(renewal.replace('in_renew','in_other'), worker), /unique/);
+    assert.equal(await count('public.vip_paid_invoice_terms'), 2);
+    assert.equal(await sql('SELECT count(*)::int AS value FROM public.vip_paid_invoice_terms',worker), 2);
     assert.deepEqual(answers.map((r) => r.status).sort(), ['already_awarded', 'awarded']);
     for (const r of answers) { assert.equal(r.amount, 20); assert.equal(r.diamonds, 500); }
     assert.equal(await count('disbursements'), 1);
@@ -182,8 +252,10 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     assert.equal((await issue('vip_stipend', key)).awarded, 0);
     assert.equal((await issue('other', 'unrelated')).awarded, 200, 'other actions retain their multiplier');
     assert.equal((await sql(renewal.replace('03-01', '03-02'), worker)).status, 'invoice_mismatch');
-    const reverse = (invoice, conn) => sql(`SELECT fn_sp_vip_promo_payment_reversed(
-      '${invoice}','sub_exact','charge.refunded','ch_exact') AS value`, conn);
+    const reverse = (invoice, conn, charge = invoice.replace('in_', 'ch_')) => sql(`SELECT fn_sp_vip_promo_payment_reversed(
+      '${invoice}','sub_exact','charge.refunded','${charge}') AS value`, conn);
+    await assert.rejects(reverse('in_signup', worker, 'ch_other'), /Reversal conflicts/);
+    assert.equal(await count('financial_alerts WHERE NOT resolved'), 0);
     await Promise.all([reverse('in_signup', worker), reverse('in_signup', replay)]);
     assert.equal(await count('financial_alerts WHERE NOT resolved'), 1);
     assert.equal((await sql(signup, worker)).status, 'payment_reversed');
@@ -198,6 +270,7 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     await admin.query(`
       INSERT INTO profiles(id) VALUES ('${prior}');
       INSERT INTO vip_subscriptions VALUES ('${prior}', 'sub_prior', 'monthly', 'active', 20);
+      UPDATE vip_subscriptions SET current_period_start='${start}',current_period_end='${renew}' WHERE user_id='${prior}';
       ${welcome.replaceAll(user, prior).replace('2027-02-01', '2026-11-05')};
       INSERT INTO chip_ledger (from_type,to_type,from_entity_id,to_entity_id,club_id,category,status,amount,created_at)
         VALUES ('union_wallet','player_wallet','${union}','${prior}','${club}','promo','posted',25,'2026-11-05');
@@ -212,9 +285,7 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
       CREATE SCHEMA auth;
       CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT current_setting('role') $$;
       ALTER TABLE public.financial_alerts ADD COLUMN id bigint GENERATED ALWAYS AS IDENTITY;
-      ALTER TABLE public.vip_subscriptions ADD COLUMN stripe_customer_id text,
-        ADD COLUMN current_period_start timestamptz, ADD COLUMN current_period_end timestamptz;
-      ALTER TABLE public.profiles ADD COLUMN username text, ADD COLUMN stripe_customer_id text;
+      ALTER TABLE public.profiles ADD COLUMN username text;
       CREATE VIEW public.ca_mint_ledger AS SELECT user_id holder_id, reference_id op_id, amount,
         'diamonds' AS asset, 'mint' AS action FROM public.diamond_transactions;
       CREATE OR REPLACE FUNCTION public.fn_ca_mint(text,text,uuid,integer,text,text,text)
@@ -234,7 +305,7 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     for (const row of cases) {
       await admin.query("INSERT INTO profiles(id,username,stripe_customer_id,vip_expires_at) VALUES ($1,$2,$3,now()+'40 days')",
         [row.uid,row.username,row.customer]);
-      await admin.query("INSERT INTO vip_subscriptions VALUES ($1,$2,'monthly','active',20,$3,$4,now()+'30 days')",
+      await admin.query("INSERT INTO vip_subscriptions(user_id,stripe_subscription_id,tier,status,price_usd,stripe_customer_id,current_period_start,current_period_end) VALUES ($1,$2,'monthly','active',20,$3,$4,now()+'30 days')",
         [row.uid,row.sub,row.customer,row.start]);
       await admin.query("INSERT INTO chip_ledger(to_type,to_entity_id,amount,category,status,created_at) VALUES ('player_wallet',$1,25,$2,'posted',$3)",
         [row.uid,row.category,row.chip_at]);

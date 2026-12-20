@@ -28,7 +28,7 @@ import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalE
 import { refundedIntroSession, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
-import { applyVipPromoAward, recordVipPromoReversal } from '../../../../src/lib/store/vipPromoAwards.mjs';
+import { applyVipPromoAward, recordVipPromoReversal, vipMembershipPaymentMatches, vipSwitchPaymentMatches, vipPaymentModeMatches, withVipInvoiceCharge } from '../../../../src/lib/store/vipPromoAwards.mjs';
 import { sendMetaPurchase } from '../../../../src/lib/meta/conversionsApi.mjs';
 import {
     claimMetaConversionReceipt,
@@ -88,6 +88,11 @@ const VIP_SUBSCRIPTION_METADATA_KEYS = Object.freeze([
     'checkout_request_id',
     'checkout_intent_hash',
     'checkout_session_id',
+    'vip_intro_offer',
+    'vip_comeback_offer',
+    'vip_terms_version',
+    'plan_switched_from',
+    'plan_switch_request_id',
 ]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STRIPE_EVENT_ID_PATTERN = /^evt_[A-Za-z0-9_]{6,255}$/;
@@ -985,7 +990,7 @@ async function discoverInitialSubscriptionPayment(subscription, preferredSession
 
         const invoiceId = stripeObjectId(checkoutSession.invoice);
         if (!invoiceId) throw new Error('Stripe VIP Checkout Session has no initial invoice');
-        invoice = await stripe.invoices.retrieve(invoiceId);
+        invoice = await stripe.invoices.retrieve(invoiceId, { expand: ['charge'] });
         if (invoice?.id !== invoiceId
             || stripeObjectId(invoice.subscription) !== subscriptionId
             || invoice.billing_reason !== 'subscription_create') {
@@ -1260,7 +1265,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
 
     const { data: existingSubscription, error: existingSubscriptionError } = await getSupabase()
         .from('vip_subscriptions')
-        .select('id, user_id, stripe_subscription_id, stripe_customer_id, tier, status')
+        .select('id, user_id, stripe_subscription_id, stripe_customer_id, tier, status, current_period_start, current_period_end')
         .eq('stripe_subscription_id', subscriptionId)
         .maybeSingle();
     if (existingSubscriptionError) throw existingSubscriptionError;
@@ -1348,7 +1353,7 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
         subscription.current_period_end,
         'current_period_end'
     );
-    if (!currentPeriodStart || !currentPeriodEnd) {
+    if (!currentPeriodStart || !currentPeriodEnd || currentPeriodStart >= currentPeriodEnd) {
         throw new Error('Stripe VIP subscription has an incomplete current period');
     }
     if (typeof subscription.cancel_at_period_end !== 'boolean') {
@@ -1364,6 +1369,15 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     ]);
     if (!customerId) throw new Error('Stripe VIP subscription has no customer identity');
     const stripeCustomer = await stripe.customers.retrieve(customerId);
+    // A deleted customer has only an id. A signed terminal event for
+    // the recorded owner must still be able to end that subscription.
+    const deletedTerminal = stripeCustomer?.deleted === true && VIP_FIRST_SEEN_TERMINAL_STATUSES.has(status)
+        && existingSubscription?.stripe_customer_id === customerId;
+    if (stripeCustomer?.id !== customerId || (stripeCustomer.deleted && !deletedTerminal)
+        || !vipPaymentModeMatches(subscription, ...(deletedTerminal ? [] : [stripeCustomer]),
+            ...(checkoutSession ? [checkoutSession] : []))) {
+        throw new Error('Stripe VIP customer identity or mode mismatch');
+    }
 
     const { data: customerProfile, error: customerProfileError } = await getSupabase()
         .from('profiles')
@@ -1457,7 +1471,82 @@ async function handleStripeSubscriptionEvent(subscriptionReference, {
     // retrieved subscription's current invoice and period. Validate this before
     // admission so a delayed historical event cannot alter a claim or provider.
     if (triggerInvoice) {
+        const line = triggerInvoice.lines?.data?.[0];
+        if (existingSubscription?.user_id === userId && existingSubscription.stripe_customer_id === customerId
+            && stripeObjectId(triggerInvoice.customer) === customerId && vipPaymentModeMatches(subscription, triggerInvoice)
+            && triggerInvoice.id !== stripeObjectId(subscription.latest_invoice)
+            && triggerInvoice.lines?.has_more === false && triggerInvoice.lines.data.length === 1
+            && stripeObjectId(line.subscription) === subscriptionId && Number.isSafeInteger(line.period?.end)
+            && line.period.end <= subscription.current_period_start) return;
         triggerInvoicePaymentContext(triggerInvoice, subscription);
+    }
+
+    // The current checkout never creates free trials. A historical trial
+    // may change its cancellation flag but cannot acquire extra time.
+    if (status === 'trialing' && (existingSubscription?.status !== 'trialing'
+        || Date.parse(existingSubscription.current_period_start) !== Date.parse(currentPeriodStart)
+        || Date.parse(existingSubscription.current_period_end) !== Date.parse(currentPeriodEnd))) {
+        throw new Error('VIP trial cannot create or extend paid access');
+    }
+    // The subscription can advance before Stripe collects a renewal. For an
+    // acquired or extended term, require the exact paid line before writing
+    // a claim, profile, membership, card fingerprint or refund.
+    if (status === 'active') {
+        const latest = stripeObjectId(subscription.latest_invoice);
+        if (!latest) throw new Error('Active VIP subscription has no invoice');
+        const candidate = triggerInvoice || (paymentContext.invoice?.id === latest
+            ? paymentContext.invoice
+            : await stripe.invoices.retrieve(latest, { expand: ['charge'] }));
+        if (candidate?.id !== latest || stripeObjectId(candidate.subscription) !== subscriptionId
+            || stripeObjectId(candidate.customer) !== customerId || !vipPaymentModeMatches(subscription, candidate)) {
+            throw new Error('Stripe VIP invoice ownership or mode mismatch');
+        }
+        // A pending provider update must not promote the next month early.
+        // The signed success event will project it once the charge settles.
+        if (!triggerInvoice && ['open', 'draft'].includes(candidate.status)) return;
+        const sameTerm = existingSubscription?.status === 'active'
+            && Date.parse(existingSubscription.current_period_start) === Date.parse(currentPeriodStart)
+            && Date.parse(existingSubscription.current_period_end) === Date.parse(currentPeriodEnd);
+        if (!(sameTerm && existingSubscription.tier === tier && candidate.billing_reason === 'subscription_update')) {
+            const paid = await withVipInvoiceCharge(stripe, candidate);
+            if (!vipMembershipPaymentMatches(subscription, paid, userId, tier)
+                && !(existingSubscription?.status === 'active'
+                    && vipSwitchPaymentMatches(subscription, paid, userId, tier))) {
+                // A worker may die after refund but before cancellation.
+                // Resume only a proven platform denial, never issue another
+                // refund or cancel an unrelated, later paid subscription.
+                if (paid.charge?.refunded === true && paid.charge.amount_refunded === paid.amount_paid
+                    && paid.amount_paid > 0 && paid.currency === 'usd' && paid.charge.currency === 'usd'
+                    && stripeObjectId(paid.charge.invoice) === paid.id && stripeObjectId(paid.charge.customer) === customerId
+                    && vipPaymentModeMatches(paid, paid.charge)) {
+                    const refunds = await stripe.refunds.list({ charge: paid.charge.id, limit: 100 });
+                    const exact = refunds.has_more === false && refunds.data?.find((refund) =>
+                        refund.status === 'succeeded' && refund.amount === paid.amount_paid
+                        && refund.currency === 'usd' && stripeObjectId(refund.charge) === paid.charge.id
+                        && refund.metadata?.stripe_invoice_id === paid.id
+                        && refund.metadata?.stripe_subscription_id === subscriptionId
+                        && (existingSubscription
+                            ? refund.metadata.smarter_poker_reason === 'vip_reactivation_overlap'
+                            : paid.billing_reason === 'subscription_create' && paymentContext.invoice?.id === paid.id
+                              && ['vip_acquisition_overlap', ...Object.values(VIP_DISCOUNTED_ADMISSION_DENIALS)]
+                                  .includes(refund.metadata.smarter_poker_reason)));
+                    if (exact) {
+                        const fresh = await stripe.subscriptions.retrieve(subscriptionId);
+                        if (fresh?.id !== subscriptionId || stripeObjectId(fresh.latest_invoice) !== paid.id
+                            || stripeObjectId(fresh.customer) !== customerId || !vipPaymentModeMatches(paid, fresh)) {
+                            throw new Error('VIP compensation changed before cancellation');
+                        }
+                        if (fresh.status !== 'canceled') await cancelDeniedVipSubscription(subscriptionId);
+                        if (exact.metadata.smarter_poker_reason === VIP_DISCOUNTED_ADMISSION_DENIALS.cardReused
+                            && checkoutSession?.metadata?.checkout_intent_hash) {
+                            await releaseRefundedIntro(getSupabase(), checkoutSession);
+                        }
+                    }
+                    return;
+                }
+                throw new Error('Stripe VIP membership lacks verified current payment');
+            }
+        }
     }
 
     if (!profile || profile.id !== userId) {
@@ -1754,7 +1843,7 @@ async function pinnedEventInvoice(invoice) {
     if (!pinned || pinned.id !== invoiceId) {
         throw new Error('Stripe did not return the exact event invoice');
     }
-    return pinned;
+    return withVipInvoiceCharge(stripe, pinned);
 }
 
 // -------------------------------------------------------------------------

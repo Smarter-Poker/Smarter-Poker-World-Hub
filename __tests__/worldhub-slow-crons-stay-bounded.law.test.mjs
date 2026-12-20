@@ -207,10 +207,10 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
         created_at: recentCreatedISO,
       });
       stripeSubsById.set(subId, {
-        id: subId, customer: 'cus_exact', status: 'active', metadata: {},
+        id: subId, livemode: false, customer: 'cus_exact', status: 'active', metadata: {},
         items: { data: [{ price: { unit_amount: 2000 } }] },
         latest_invoice: {
-          id: 'in_full', subscription: subId, billing_reason: 'subscription_create',
+          id: 'in_full', livemode: false, subscription: subId, billing_reason: 'subscription_create',
           paid: true, status: 'paid', customer: 'cus_exact', currency: 'usd',
           status_transitions: { paid_at: Math.floor(now / 1000) },
           amount_paid: 2000, charge: paidCharge('in_full', 2000), payment_intent: 'pi_exact',

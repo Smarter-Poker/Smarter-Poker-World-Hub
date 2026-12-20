@@ -42,8 +42,8 @@ const COPY = {
   },
   canceled: {
     eyebrow: 'Checkout Closed',
-    title: 'No Payment Was Made',
-    body: 'The Checkout Was Canceled Before Payment. Your Balance And Membership Were Not Changed.',
+    title: 'You Left Checkout',
+    body: 'If You Saw A Charge, Check Your Order History Before Trying Again.',
     mark: 'Closed',
   },
   failed: {
@@ -91,6 +91,9 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
       vip.action === 'verify' ? 'Checking VIP Benefits' : 'Review VIP Benefits',
     body: vipHelp[vip.action],
     mark: vip.action === 'none' ? 'Verified' : 'Review',
+  } : state.status === 'pending' && receipt?.paymentStatus !== 'paid' ? {
+    eyebrow: 'Payment Unconfirmed', title: 'Check Payment Status',
+    body: 'We Have Not Confirmed This Payment. Check Again Before Paying.', mark: 'Review',
   } : COPY[state.status] || COPY.failed;
   const reference = receipt?.sessionId ? receipt.sessionId.slice(-12) : null;
   const amount = amountLabel(receipt);

@@ -330,6 +330,14 @@ export default async function handler(req, res) {
             });
         }
 
+        const expectedEnd = req.headers['x-vip-period-end'];
+        if (expectedEnd && Date.parse(expectedEnd) !== live.current_period_end * 1000) {
+            return res.status(409).json({
+                success: false,
+                code: 'VIP_BILLING_STATE_CHANGED',
+                error: 'The Billing Period Changed. Refresh Membership And Review The New Date.',
+            });
+        }
         let confirmed = live;
         const idempotent = live.cancel_at_period_end === true;
         if (!idempotent) {

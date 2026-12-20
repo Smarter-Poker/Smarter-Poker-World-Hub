@@ -23,6 +23,21 @@ import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOff
 import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
 import { readVipMemberHistory } from '../../../src/lib/store/vipMemberHistory.mjs';
 
+import Stripe from 'stripe';
+import { readVipMemberBilling } from '../../../src/lib/store/vipMemberBilling.mjs';
+const { inspectStripeRuntime } = require('../../../src/lib/store/stripeRuntimeMode');
+
+async function getBilling(userId, profile, row) {
+  try {
+    if (!row?.stripe_customer_id || row.stripe_customer_id !== profile?.stripe_customer_id ||
+        !inspectStripeRuntime(process.env, { requirePublishable: false, requireWebhook: false }).ready) return null;
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+      apiVersion: '2023-10-16', telemetry: false, timeout: 3500, maxNetworkRetries: 0,
+    });
+    return await readVipMemberBilling(stripe, userId, row.stripe_customer_id, row.stripe_subscription_id);
+  } catch { return null; }
+}
+
 let _supabase = null;
 function getSupabase() {
   if (!_supabase) {
@@ -64,15 +79,15 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Authorization required' });
     }
 
-    const [profileResult, subscriptionResult, settlingResult, history] = await Promise.all([
+    const [profileResult, subscriptionResult, settlingResult, history, past] = await Promise.all([
       getSupabase()
         .from('profiles')
-        .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
+        .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at, stripe_customer_id')
         .eq('id', user.id)
         .maybeSingle(),
       getSupabase()
         .from('vip_subscriptions')
-        .select('tier, status, current_period_end, cancel_at_period_end, stripe_subscription_id, created_at')
+        .select('tier, status, current_period_end, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, created_at')
         .eq('user_id', user.id)
         .in('status', ['active', 'trialing'])
         .order('created_at', { ascending: false })
@@ -84,7 +99,7 @@ export default async function handler(req, res) {
          its card instead of to a checkout that refuses it (2026-12-17). */
       getSupabase()
         .from('vip_subscriptions')
-        .select('status, stripe_subscription_id, created_at')
+        .select('status, stripe_subscription_id, stripe_customer_id, created_at')
         .eq('user_id', user.id)
         .in('status', ['past_due', 'unpaid', 'incomplete', 'paused'])
         .order('created_at', { ascending: false })
@@ -92,6 +107,10 @@ export default async function handler(req, res) {
         .maybeSingle(),
       // The menus and storefront do not need the member's private history.
       req.headers['x-vip-history'] === '1' ? readVipMemberHistory(getSupabase(), user.id) : undefined,
+      req.headers['x-vip-history'] === '1' ? getSupabase().from('vip_subscriptions')
+        .select('stripe_subscription_id, stripe_customer_id')
+        .eq('user_id', user.id).eq('status', 'canceled').order('created_at', { ascending: false })
+        .limit(1).maybeSingle() : undefined,
     ]);
 
     if (profileResult.error) {
@@ -103,6 +122,9 @@ export default async function handler(req, res) {
     const subscription = subscriptionResult.error ? null : subscriptionResult.data;
     const subscriptionRef = String(subscription?.stripe_subscription_id || '');
     const isCardSubscription = subscriptionRef.startsWith('sub_');
+    const billingRow = [subscription, settlingResult.data, past?.data]
+      .find(row => row?.stripe_subscription_id?.startsWith('sub_'));
+    const billingRead = history && billingRow ? getBilling(user.id, profile, billingRow) : null;
     const isLifetime = profile?.vip_tier === 'lifetime';
     /* Whether Card checkout would refuse because a term is running: the
        database function checkout itself calls
@@ -186,6 +208,10 @@ export default async function handler(req, res) {
           comebackDecision,
         });
 
+    if (history && billingRow) {
+      history.billing = await billingRead;
+      history.billingUnavailable = !history.billing;
+    }
     return res.status(200).json({
       success: true,
       phoneOffer,

@@ -7,10 +7,10 @@
  * counted only the status 'failed', so a refusal never showed up.
  */
 import test from 'node:test';
-import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
+import { paidCharge, vipItem, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 
-import { applyVipPromoAward, vipPromoAwardFor, recoverPaidVipInvoice, recordVipPromoReversal } from '../src/lib/store/vipPromoAwards.mjs';
+import { applyVipPromoAward, vipSwitchPaymentMatches, vipPromoAwardFor, recoverPaidVipInvoice, recordVipPromoReversal } from '../src/lib/store/vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { summarizeFailedVipPromoAwards } from '../src/lib/store/vipPromoReconciliation.mjs';
 
@@ -20,10 +20,10 @@ const outcome = {
   userId: '11111111-2222-4333-8444-555555555555',
   tier: 'monthly',
   status: 'active',
-  subscription: { id: SUB, customer: 'cus_exact', latest_invoice: 'in_paid1', items: { data: [{ price: { unit_amount: 2000 } }] }, status: 'active', metadata: { user_id: '11111111-2222-4333-8444-555555555555', vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue } },
+  subscription: { id: SUB, livemode: false, current_period_start: 1_800_000_000, current_period_end: 1_802_592_000, customer: 'cus_exact', latest_invoice: 'in_paid1', items: { data: [vipItem()] }, status: 'active', metadata: { user_id: '11111111-2222-4333-8444-555555555555', vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue } },
 };
 const invoice = (billing_reason) => ({
-  id: 'in_paid1', subscription: SUB, billing_reason, status: 'paid', paid: true,
+  id: 'in_paid1', livemode: false, lines: vipLine(SUB), subscription: SUB, billing_reason, status: 'paid', paid: true,
   customer: 'cus_exact', currency: 'usd', payment_intent: 'pi_exact',
   charge: paidCharge('in_paid1', billing_reason === 'subscription_create' ? 100 : 2000),
   amount_paid: billing_reason === 'subscription_create' ? 100 : 2000,
@@ -115,7 +115,7 @@ test('explicit verification recovers only its already admitted owner and exact c
       } };
     },
     async rpc(name, args) {
-      assert.equal(name, 'fn_sp_vip_signup_promo_award');
+      assert.equal(name, 'fn_sp_settle_vip_paid_invoice');
       assert.equal(args.p_user_id, owner);
       grants++;
       return { data: { success: true, status: 'qualified', chips_status: 'granted',
@@ -140,7 +140,7 @@ test('explicit verification recovers only its already admitted owner and exact c
 
 test('refund and dispute handling correlates pinned charges and retries failed alerts', async () => {
   const paid = invoice('subscription_create');
-  const stripe = { charges: { retrieve: async () => ({ id: 'ch_captured', invoice: paid }) } };
+  const stripe = { charges: { retrieve: async () => ({ ...paid.charge, invoice: paid, amount_refunded: 100 }) } };
   let count = 0;
   for (const event of ['charge.refunded', 'charge.dispute.created', 'charge.dispute.funds_withdrawn', 'charge.dispute.closed']) {
     assert.equal(await recordVipPromoReversal({ rpc: async (name, args) => {
@@ -153,4 +153,33 @@ test('refund and dispute handling correlates pinned charges and retries failed a
   assert.equal(count, 4);
   await assert.rejects(recordVipPromoReversal({ rpc: async () => ({ error: new Error('ledger unavailable') }) },
     stripe, paid.charge, 'charge.refunded'), /ledger unavailable/);
+});
+
+
+test('only one recurring line for the exact customer, current paid interval and price is authority', () => {
+  const one = invoice('subscription_create');
+  const line = one.lines.data[0];
+  for (const change of [
+    { livemode: true }, { lines: { ...one.lines, has_more:true } }, { lines: { has_more:false, data:[line,line] } },
+    { status_transitions:{paid_at:line.period.start-1} }, { status_transitions:{paid_at:line.period.end} },
+    { subscription_details: { metadata: { user_id: 'other' } } },
+    ...[{ type:'invoiceitem' }, { subscription:'sub_else' }, { quantity:2 }, { proration:true },
+      { period:{ ...line.period, start:line.period.start+1 } }, { period:{ ...line.period, end:line.period.end+1 } },
+      { price:{ ...line.price, id:'price_other' } }, { amount:100 }]
+      .map((diff) => ({ lines:{ has_more:false,data:[{...line,...diff}] } })),
+  ]) assert.equal(vipPromoAwardFor(outcome,{ ...one,...change }),null);
+  assert.equal(vipPromoAwardFor(outcome,{ ...one,status_transitions:{paid_at:line.period.end-1} }).kind,'signup');
+});
+
+test('unused switch credit may fund membership, but never a full-price reward', async () => {
+  const subscription = { ...outcome.subscription, metadata:{ ...outcome.subscription.metadata,
+    plan_switch_request_id:'switch-id', plan_switched_from:'yearly' } };
+  for (const cents of [0,1000]) {
+    const cycle = { ...invoice('subscription_cycle'), amount_paid:cents, amount_due:cents, amount_remaining:0,
+      total:2000, starting_balance:cents-2000, ending_balance:0,
+      charge:cents ? paidCharge('in_paid1',cents) : null, payment_intent:cents ? 'pi_exact' : null };
+    assert.equal(vipSwitchPaymentMatches(subscription,cycle,outcome.userId,'monthly'),true);
+    assert.equal(vipSwitchPaymentMatches(subscription,{ ...cycle,starting_balance:0 },outcome.userId,'monthly'),false);
+    assert.equal((await applyVipPromoAward(null,{ ...outcome,subscription },cycle)).kind,null);
+  }
 });

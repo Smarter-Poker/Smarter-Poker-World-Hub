@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import vm from 'node:vm';
+import { vipSummaryCsv } from '../src/lib/admin/vipOperationsReview.mjs';
 import { vipReport, validVipLookup, loadVipOperations } from '../src/lib/admin/vipOperations.mjs';
 
 const user = '11111111-1111-4111-8111-111111111111';
@@ -22,7 +24,7 @@ function purchase(first) {
     payment_intent: 'pi_PRIVATE', billing_reason: first ? 'subscription_create' : 'subscription_cycle',
     lines: { data: [{ type: 'subscription', period }] },
     subscription: { id: sub, customer, metadata: { ...metadata }, items: { data: [{ price: { unit_amount: 2000 } }] } },
-    charge: { id: 'ch_PRIVATE', status: 'succeeded', currency: 'usd', paid: true, captured: true, customer,
+    charge: { id: first ? 'ch_PRIVATE1' : 'ch_PRIVATE2', status: 'succeeded', currency: 'usd', paid: true, captured: true, customer,
       invoice: id, payment_intent: 'pi_PRIVATE', amount, amount_captured: amount, amount_refunded: 0,
       disputed: false, balance_transaction: { currency: 'usd', fee: first ? 33 : 88 } }
   };
@@ -32,7 +34,7 @@ function fixture() {
   const first = purchase(true);
   const second = purchase(false);
   const activeUntil = new Date(march * 1000).toISOString();
-  const award = { user_id: user, stripe_subscription_id: sub, reversed_at: null };
+  const award = { user_id: user, stripe_subscription_id: sub, reversed_at: null, postedChips: 1, postedDiamonds: 1 };
   return {
     now: Date.UTC(2026, 1, 4), invoices: [second, first, first],
     subscriptions: [{ id: order, user_id: user, stripe_subscription_id: sub, stripe_customer_id: customer,
@@ -150,7 +152,9 @@ test('read-only provider loading uses verified refunds, linked grants and fails 
   const rows = {
     vip_subscriptions: input.subscriptions, profiles: input.profiles, vip_signup_promo_awards: [],
     vip_renewal_promo_awards: [{ ...input.renewal[0], op_id: 'op' }],
-    chip_ledger: [{ id: 'ledger', status: 'posted', category: 'promo', correlation_id: 'op' }],
+    chip_ledger: [{ id: 'ledger', status: 'posted', category: 'promo', correlation_id: 'op',
+      to_type: 'player_wallet', to_entity_id: user, amount: '20' }],
+    diamond_transactions: [{ user_id: user, reference_id: 'PRIVATE', amount: 500, transaction_type: 'vip_stipend' }],
     ca_promo_play_through_grants: [{ source_ledger_id: 'ledger', user_id: user, amount: '20', remaining: '8' }]
   };
   const db = { from: table => ({
@@ -166,6 +170,24 @@ test('read-only provider loading uses verified refunds, linked grants and fails 
   };
   const report = await loadVipOperations({ db, stripe, now: input.now });
   assert.deepEqual([report.reused, report.refunded, report.used, report.linked], [1, 1, 12, 20]);
+  assert.equal(report.diamonds, 500);
+  assert.equal(report.signals, null);
+  assert.equal(report.review.support, null);
+  assert.equal(report.capped, true);
+  rows.marketplace_funnel_events = [
+    { session_id: 'PRIVATE', event_name: 'store_checkout_started' },
+    { session_id: 'PRIVATE', event_name: 'store_checkout_started' },
+    { session_id: 'PRIVATE', event_name: 'store_checkout_session_created' },
+    { session_id: 'different', event_name: 'store_checkout_complete' }
+  ];
+  rows.live_help_tickets = [];
+  rows.diamond_transactions.push({ ...rows.diamond_transactions[0] });
+  rows.chip_ledger[0].to_entity_id = 'wrong-owner';
+  const rejected = await loadVipOperations({ db, stripe, now: input.now });
+  assert.equal(rejected.capped, false);
+  assert.deepEqual(rejected.signals, { started: 1, created: 1, completed: 0, canceled: 0, failed: 0 });
+  assert.deepEqual([rejected.diamonds, rejected.chips, rejected.linked], [0, 0, 0]);
+  assert.ok(rejected.alerts.some(row => row.issues.includes('Duplicate Wallet Credits')));
   rows.vip_subscriptions = null;
   await assert.rejects(loadVipOperations({ db, stripe }), /Unavailable/);
 });
@@ -178,4 +200,138 @@ test('operator shell reaches a rate limited MFA-only non-cacheable endpoint', ()
   assert.match(api, /private, no-store/);
   assert.match(api, /applyRateLimit\(req/);
   assert.match(read('pages/admin/vip-operations.js'), /adminFetch\('\/api\/admin\/vip-operations'/);
+});
+
+test('independent journals reveal orphaned, duplicate and shared award evidence without inventing credits', () => {
+  const input = fixture();
+  const orphan = { ...input.renewal[0], stripe_invoice_id: 'in_PRIVATE000000000003', stipend_reference_id: 'other-month', created_at: '2026-01-15' };
+  input.renewal.push(orphan);
+  input.signup.push({ ...input.signup[0] });
+  const result = vipReport({ ...input, query: '000000000003' });
+  assert.equal(result.review.orphans, 1);
+  assert.equal(result.review.duplicates, 1);
+  assert.equal(result.results.name, 'SamplePlayer');
+  assert.equal(result.delivered, 0);
+  assert.equal(result.chips, 20);
+  assert.equal(result.diamonds, 500);
+  assert.deepEqual(result.review.queue.map(issue => issue.reason),
+    ['Award Without Verified Payment', 'Duplicate Award Evidence']);
+  const partial = vipReport({ ...input, partial: { invoices: true } });
+  assert.equal(partial.review.orphans, null);
+  assert.ok(partial.review.queue.some(row => row.reason === 'Invoice Outside Verified History'));
+  input.signup.pop();
+  input.renewal[0].op_id = orphan.op_id = 'shared';
+  const shared = vipReport(input);
+  assert.equal(shared.review.duplicates, 2);
+  assert.equal(shared.chips, 25);
+});
+
+test('review sorts severity then source age, scopes events to one account and gives no false receipts', () => {
+  const input = fixture();
+  input.signup[0].chips_status = 'phone_not_verified';
+  input.renewal = [];
+  input.sessions[0].customer = 'unrelated';
+  input.support = [
+    { user_id: user, created_at: '2026-01-16', status: 'open', subject: 'PRIVATE' },
+    { user_id: 'someone', created_at: '2026-01-20', status: 'resolved', resolved_at: '2026-01-22' }
+  ];
+  const overview = vipReport(input);
+  assert.deepEqual(overview.review.timeline, []);
+  assert.equal(overview.review.verifiedCheckouts, 0);
+  assert.equal(overview.review.queue[0].reason, 'Checkout Without Verified Invoice');
+  assert.equal(overview.review.queue[1].reason, 'Missing Award');
+  assert.equal(overview.review.queue[2].severity, 'Player Step');
+  assert.equal(overview.review.supportOpen, 1);
+  const lookup = vipReport({ ...input, query: 'sampleplayer' });
+  assert.equal(lookup.review.timeline.filter(item => item.label.includes('Support')).length, 1);
+  assert.doesNotMatch(JSON.stringify(lookup), /PRIVATE|someone/);
+});
+
+test('open invoices and retries are measured separately from verified charges and cash by month', () => {
+  const input = fixture();
+  input.invoices[0].attempt_count = 2;
+  const unpaid = { ...input.invoices[0], status: 'open', paid: false, id: 'in_PRIVATE000000000003',
+    attempted: true, amount_paid: 0, amount_remaining: 1500 };
+  input.invoices.push(unpaid, { ...unpaid, id: 'in_WRITEOFF', status: 'uncollectible' });
+  input.renewal[0].created_at = '2026-02-01T00:00:07Z';
+  const { review } = vipReport(input);
+  assert.equal(review.outstanding, 1500);
+  assert.equal(review.failedAttempts, 2);
+  assert.equal(review.uncollectible, 1);
+  assert.equal(review.recovered, 1);
+  assert.equal(review.p95RecordSeconds, 7);
+  assert.deepEqual(review.cash.map(row => [row.month, row.net]), [['2026-02', 1912], ['2026-01', 67]]);
+  assert.equal(vipReport({ ...input, now: Date.UTC(2026, 1, 27) }).review.renewalDue, 1);
+  assert.equal(vipReport({ ...input, now: Date.UTC(2026, 2, 1) }).review.overdue, 1);
+});
+
+test('expired and later paid attempts are joined by account, never credited to an arbitrary campaign', () => {
+  const input = fixture();
+  const expired = { ...input.sessions[0], id: 'cs_expired', expires_at: january - 60,
+    status: 'expired', payment_status: 'unpaid', metadata: { ...metadata, vip_acquisition_source: '=PRIVATE' } };
+  input.sessions.push(expired, expired);
+  const report = vipReport(input);
+  assert.equal(report.review.recoveredCheckouts, 1);
+  assert.equal(report.attempts, 2);
+  assert.equal(report.review.distinctStarters, 1);
+  assert.deepEqual(report.review.funnel.map(row => [row.source, row.paid, row.expired]), [['reddit', 1, 0], ['Unknown', 0, 1]]);
+  assert.doesNotMatch(JSON.stringify(report), /PRIVATE/);
+});
+
+test('aggregate CSV never serializes search results, references or executable spreadsheet cells', () => {
+  const report = vipReport({ ...fixture(), query: 'sampleplayer' });
+  report.mode = 'test';
+  report.net = '=HYPERLINK("unsafe")';
+  report.chips = '\r\n+99';
+  const csv = vipSummaryCsv(report);
+  assert.match(csv, /net_cents,unknown\r\n/);
+  assert.match(csv, /collected_cents,2100\r\n/);
+  assert.doesNotMatch(csv, /PRIVATE|SamplePlayer|ABC|HYPERLINK|\+99|11111111/);
+  for (const line of csv.trim().split('\r\n').slice(1)) assert.match(line, /^[a-z_]+,(?:-?\d+(?:\.\d+)?|unknown)$/);
+});
+
+test('VIP lookup and aggregate export require verified MFA and successful audit before disclosure', async () => {
+  const code = readFileSync(new URL('../pages/api/admin/vip-operations.js', import.meta.url), 'utf8');
+  let allowed = false;
+  const logs = [];
+  const handler = vm.runInNewContext(code.slice(code.indexOf('async function handler'), code.indexOf('export default')) + '\nhandler', {
+    process: { env: {} }, Stripe: class {}, validVipLookup, vipSummaryCsv,
+    applyRateLimit: () => true, inspectStripeRuntime: () => ({ ready: true, keyMode: 'test' }),
+    getServiceSupabase: () => ({}), loadVipOperations: async ({ query }) => vipReport({ ...fixture(), query }),
+    auditOperatorAction: async (actor, req, spec) => { logs.push({ actor, spec }); return { ok: allowed }; }
+  });
+  const run = async (body, kind = 'mfa') => {
+    const res = {
+      headers: {}, setHeader(key, value) { this.headers[key] = value; },
+      status(status) { this.code = status; return this; }, json(data) { this.body = data; }, send(data) { this.body = data; }
+    };
+    await handler({ method: 'POST', body, adminSecondFactor: { kind, userId: 'operator' } }, res);
+    return res;
+  };
+  assert.equal((await run({ query: 'sampleplayer' }, 'machine')).code, 403);
+  assert.equal((await run({ query: 'sampleplayer', format: 'csv' })).code, 400);
+  assert.equal((await run({ query: '' })).code, 200);
+  assert.equal(logs.length, 0);
+  assert.equal((await run({ query: 'sampleplayer' })).code, 503);
+  assert.equal((await run({ query: '', format: 'csv' })).code, 503);
+  allowed = true;
+  assert.equal((await run({ query: 'sampleplayer' })).body.results.name, 'SamplePlayer');
+  const csv = await run({ query: '', format: 'csv' });
+  assert.equal(csv.headers['Content-Type'], 'text/csv; charset=utf-8');
+  assert.equal(csv.code, 200);
+  assert.doesNotMatch(JSON.stringify(logs), /sampleplayer|PRIVATE|11111111/i);
+  assert.equal(logs[2].actor.user.id, 'operator');
+  assert.equal(logs[3].spec.action, 'vip.export_summary');
+});
+
+test('award statuses alone cannot stand in for posted wallet evidence', () => {
+  const input = fixture();
+  delete input.signup[0].postedChips;
+  delete input.signup[0].postedDiamonds;
+  const report = vipReport(input);
+  assert.equal(report.delivered, 0);
+  assert.deepEqual(report.alerts[0].issues, [
+    'Chip Ledger Match Missing', 'Diamond Ledger Match Missing', 'Check Chips', 'Check Diamonds'
+  ]);
+  assert.deepEqual([report.chips, report.diamonds], [20, 500]);
 });

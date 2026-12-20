@@ -1,6 +1,6 @@
 import { hasUsedIntroCard, vipAcquisitionMetadata } from '../../../src/lib/store/vipCheckoutPreflight.mjs';
 import { refundedIntroSession, releaseRefundedIntro } from '../../../src/lib/store/vipIntroRefund.mjs';
-import { VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
+import { VIP_MONTHLY_VERSION, VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createHash } from 'node:crypto';
 /**
@@ -1964,6 +1964,20 @@ export default async function handler(req, res) {
          disagree. An answer that could not be read is unknown, and unknown
          stops the checkout - it never falls through to either price. */
       if (type === 'subscription' && vipIntroOfferAppliesToPlan(preparedCheckout.plan)) {
+        // Club Arena still submits the exact, undiscounted v1 offer without
+        // this header. The server checks every field below and refuses to
+        // charge full price if either discount applies.
+        const explicitTerms = req.headers['x-vip-terms'] !== undefined ||
+          req.headers['x-vip-resume-session'] !== undefined ||
+          rawOfferConfirmation?.introCents !== undefined ||
+          rawOfferConfirmation?.comebackCents !== undefined;
+        if (explicitTerms && req.headers['x-vip-terms'] !== VIP_MONTHLY_VERSION) {
+          return res.status(409).json({
+            success: false,
+            error: { code: 'OFFER_CONFIRMATION_MISMATCH',
+              message: 'Refresh This Page To Review The Current VIP Terms Before Paying.' },
+          });
+        }
         const introDecision = await resolveVipIntroOffer(getSupabase(), user);
         const confirmedIntro = Boolean(
           rawOfferConfirmation &&
@@ -2480,6 +2494,17 @@ export default async function handler(req, res) {
           });
         }
 
+        // A request from the recovery panel can only reopen that same
+        // provider session. A concurrent expiry or payment never creates another.
+        const resume = req.headers['x-vip-resume-session'];
+        if ((resume !== undefined && (!resume || !matchingSession?.url || resume !== matchingSession.id)) ||
+            (matchingSession?.metadata?.vip_terms_version &&
+             matchingSession.metadata.vip_terms_version !== VIP_MONTHLY_VERSION)) {
+          return res.status(409).json({ success: false, error: {
+            code: 'VIP_CHECKOUT_CHANGED',
+            message: 'This Checkout Changed. Check Your Latest VIP Receipt Before Paying Again.',
+          } });
+        }
         // Before claiming a new session, warn about saved cards. The member
         // can still choose a different card. Acknowledgement never grants eligibility.
         if (preparedCheckout.intro && !matchingSession && profile?.stripe_customer_id &&
@@ -2931,6 +2956,8 @@ export default async function handler(req, res) {
         }
 
         sessionConfig.metadata.vip_tier = vipTier;
+        const terms = plan.interval === 'month' ? { vip_terms_version: VIP_MONTHLY_VERSION } : {};
+        Object.assign(sessionConfig.metadata, terms, vipAcquisitionMetadata(user));
         // Propagate metadata onto the subscription object itself so renewal
         // webhooks (customer.subscription.updated) can see the tier: session
         // metadata is NOT copied to the subscription automatically.
@@ -2939,6 +2966,7 @@ export default async function handler(req, res) {
             user_id: user.id,
             type: 'subscription',
             vip_tier: vipTier,
+            ...terms,
             ...vipAcquisitionMetadata(user),
             checkout_request_id: checkoutRequestId,
             checkout_intent_hash: checkoutIntentHash,

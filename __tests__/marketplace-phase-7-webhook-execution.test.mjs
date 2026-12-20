@@ -1,3 +1,6 @@
+import { VIP_DISCOUNTED_ADMISSION_DENIALS } from '../src/lib/store/vipDiscountedAdmission.mjs';
+import { vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge } from '../src/lib/store/vipPromoAwards.mjs';
+import { paidCharge, vipLine } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -27,7 +30,7 @@ const INTENT_HASH = 'a'.repeat(64);
 function vipSubscription(status) {
   return {
     id: SUBSCRIPTION_ID,
-    authority: 'vip',
+    livemode: false, authority: 'vip',
     customer: CUSTOMER_ID,
     latest_invoice: INVOICE_ID,
     status,
@@ -84,7 +87,7 @@ function unknownSubscription() {
 function checkoutSession() {
   return {
     id: SESSION_ID,
-    mode: 'subscription',
+    livemode: false, mode: 'subscription',
     subscription: SUBSCRIPTION_ID,
     customer: CUSTOMER_ID,
     invoice: INVOICE_ID,
@@ -107,7 +110,8 @@ function paidTriggerInvoice(overrides = {}) {
     paid: true,
     amount_paid: 1999,
     payment_intent: 'pi_exact',
-    charge: 'ch_exact',
+    charge: { ...paidCharge(INVOICE_ID,1999,CUSTOMER_ID),id:'ch_exact' },
+    livemode:false,currency:'usd',lines:vipLine(SUBSCRIPTION_ID,1999),status_transitions:{paid_at:1_800_000_000},
     billing_reason: 'subscription_cycle',
     period_start: 1_800_000_000,
     period_end: 1_802_592_000,
@@ -266,6 +270,13 @@ function makeHarness({
         },
       },
     },
+    paymentIntents: {
+      async retrieve(id) {
+        assert.equal(id, 'pi_renewal');
+        return { id, livemode:false, invoice:INVOICE_ID, latest_charge: {
+          ...paidCharge(INVOICE_ID,1999,CUSTOMER_ID),payment_intent:'pi_renewal' } };
+      },
+    },
     invoices: {
       async retrieve(invoiceId) {
         assert.equal(invoiceId, INVOICE_ID);
@@ -278,7 +289,8 @@ function makeHarness({
           billing_reason: 'subscription_create',
           amount_paid: 1999,
           payment_intent: 'pi_exact',
-          charge: 'ch_exact',
+          charge: { ...paidCharge(INVOICE_ID,1999,CUSTOMER_ID),id:'ch_exact' },
+    livemode:false,currency:'usd',lines:vipLine(SUBSCRIPTION_ID,1999),status_transitions:{paid_at:1_800_000_000},
           period_start: 1_800_000_000,
           period_end: 1_802_592_000,
         };
@@ -287,7 +299,7 @@ function makeHarness({
     customers: {
       async retrieve(customerId) {
         assert.equal(customerId, CUSTOMER_ID);
-        return { id: CUSTOMER_ID, metadata: { smarter_poker_id: USER_ID } };
+        return { livemode: false, id: CUSTOMER_ID, metadata: { smarter_poker_id: USER_ID } };
       },
     },
     refunds: {
@@ -308,7 +320,7 @@ function makeHarness({
     UNKNOWN: 'unknown',
   });
   const context = {
-    createHash,
+    createHash, VIP_DISCOUNTED_ADMISSION_DENIALS, vipPaymentModeMatches, vipMembershipPaymentMatches, vipSwitchPaymentMatches, withVipInvoiceCharge,
     process: { env: { STRIPE_VIP_MONTHLY_PRICE_ID: 'price_monthly' } },
     console: { info() {}, warn() {}, error() {} },
     structuredClone,
@@ -626,6 +638,8 @@ test('a paid renewal extends an admitted VIP whatever paid it (card, Link, Cash 
     amount_paid: 1999,
     charge: null,
     payment_intent: 'pi_renewal',
+    lines: vipLine(SUBSCRIPTION_ID,1999,renewed.current_period_start,renewed.current_period_end),
+    status_transitions: { paid_at: renewed.current_period_start },
     billing_reason: 'subscription_cycle',
     // Stripe dates a cycle invoice by the period that just ended.
     period_start: 1_800_000_000,
@@ -668,4 +682,40 @@ test('a paid renewal extends an admitted VIP whatever paid it (card, Link, Cash 
   assert.ok(!harness.providerReads.some(({ kind }) => /charge|payment-method/.test(kind)));
   assert.deepEqual(harness.providerMutations, []);
   assert.deepEqual(harness.databaseMutations, []);
+});
+
+
+test('a superseded signed invoice for this customer and an earlier term is acknowledged without any write', async () => {
+  const active = vipSubscription('active');
+  const h = makeHarness({
+    snapshots: [active], withAdmittingClaim:false, withPaymentContext:false,
+    initialSubscription: { id:'ledger-row-exact', user_id:USER_ID, stripe_subscription_id:SUBSCRIPTION_ID,
+      stripe_customer_id:CUSTOMER_ID, tier:'monthly', status:'active' },
+  });
+  const triggerInvoice = paidTriggerInvoice({ id:'in_old',
+    lines:vipLine(SUBSCRIPTION_ID,1999,active.current_period_start - 2_592_000,active.current_period_start) });
+  assert.equal(await h.handleStripeSubscriptionEvent(SUBSCRIPTION_ID, { triggerInvoice }), undefined);
+  assert.deepEqual(h.rpcCalls, []);
+  assert.deepEqual(h.providerMutations, []);
+  assert.deepEqual(h.databaseMutations, []);
+});
+
+test('an exact paid prorated switch projects the new period without compensating the previous payment', async () => {
+  const active = vipSubscription('active');
+  active.metadata.plan_switched_from = 'yearly';
+  active.metadata.plan_switch_request_id = 'switch-request';
+  const h = makeHarness({
+    snapshots:[active,active], withAdmittingClaim:false, withPaymentContext:false,
+    initialSubscription:{ id:'ledger-row-exact',user_id:USER_ID, stripe_subscription_id:SUBSCRIPTION_ID,
+      stripe_customer_id:CUSTOMER_ID, tier:'yearly', status:'active' },
+  });
+  const triggerInvoice = paidTriggerInvoice({ billing_reason:'subscription_update', amount_paid:999,
+    starting_balance:0,ending_balance:0,amount_due:999,amount_remaining:0,total:999,
+    charge:paidCharge(INVOICE_ID,999,CUSTOMER_ID) });
+  triggerInvoice.lines.data.push({ proration:true, amount:-1000, currency:'usd',
+    subscription:SUBSCRIPTION_ID,price:{ id:'price_yearly', recurring:{ interval:'year' } } });
+  const result = await h.handleStripeSubscriptionEvent(SUBSCRIPTION_ID,{triggerInvoice});
+  assert.equal(result.projected,true);
+  assert.equal(result.tier,'monthly');
+  assert.deepEqual(h.providerMutations,[]);
 });

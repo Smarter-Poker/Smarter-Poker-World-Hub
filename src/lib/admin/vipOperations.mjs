@@ -2,11 +2,12 @@ import { VIP_INTRO_OFFER, isVipIntroSubscription } from '../store/vipIntroOffer.
 import { VIP_SIGNUP_PROMO } from '../store/vipSignupPromo.mjs';
 import { fullVipPrice } from '../store/vipPromoAwards.mjs';
 import { vipAcquisitionSource } from '../store/vipCheckoutPreflight.mjs';
+import { indexAwards, reference, buildVipReview } from './vipOperationsReview.mjs';
 import { verifiedIntroRefund } from '../store/vipIntroRefund.mjs';
 
 const DAY = 86400000;
 const LIMIT = 400;
-const reference = (value) => value?.slice(-12);
+
 const id = (value) => typeof value === 'string' ? value : value?.id;
 const sum = (rows, field) => rows.reduce((n, row) => n + row[field], 0);
 const by = (rows, key) => new Map(rows.map(row => [row[key], row]));
@@ -48,21 +49,24 @@ function cohorts(purchases, key, now) {
 // Report paid periods independently of the current subscription row. That row
 // can be reused on a comeback and a profile can have a pre-existing VIP term.
 export function vipReport({ invoices, sessions, subscriptions, profiles, signup, renewal, grants,
-  reused = new Set(), query = '', now = Date.now() }) {
+  reused = new Set(), support = null, partial = {}, query = '', now = Date.now() }) {
   const orders = by(subscriptions, 'stripe_subscription_id');
   const players = by(profiles, 'id');
-  const awards = by([...signup, ...renewal], 'stripe_invoice_id');
-  const initial = by(sessions.filter(row => row.subscription && vipOwner(row)), 'subscription');
+  const awards = indexAwards(signup, renewal);
+  const provider = [...by(invoices.filter(row => vipOwner(row.subscription)), 'id').values()];
+  const vipSessions = [...by(sessions.filter(vipOwner), 'id').values()];
+  const initial = by(vipSessions.filter(row => row.subscription), 'subscription');
   const paid = [];
   const history = new Map();
   let unverifiable = 0;
-  for (const invoice of [...by(invoices, 'id').values()].sort((a, b) => a.created - b.created)) {
+  for (const invoice of provider.sort((a, b) => a.created - b.created)) {
     const sub = invoice.subscription;
     if (!vipOwner(sub) || invoice.status !== 'paid' || !invoice.amount_paid) continue;
     const user = sub.metadata.user_id;
     const charge = invoice.charge;
     const gross = invoice.amount_paid;
-    if (!id(charge) || !invoice.paid || invoice.paid_out_of_band || !Number.isSafeInteger(gross) ||
+    if ((invoice.subscription_details?.metadata?.user_id && invoice.subscription_details.metadata.user_id !== user) ||
+      !id(charge) || !invoice.paid || invoice.paid_out_of_band || !Number.isSafeInteger(gross) ||
       charge.status !== 'succeeded' || !charge.paid || !charge.captured || charge.amount !== gross ||
       charge.amount_captured !== gross || id(charge.invoice) !== invoice.id ||
       !id(invoice.payment_intent) || id(charge.payment_intent) !== id(invoice.payment_intent) ||
@@ -78,20 +82,25 @@ export function vipReport({ invoices, sessions, subscriptions, profiles, signup,
     const fee = balance?.currency === 'usd' && Number.isInteger(balance.fee) ? balance.fee : null;
     const intro = invoice.billing_reason === 'subscription_create' && isVipIntroSubscription(sub) &&
       gross === VIP_INTRO_OFFER.firstPeriodCents;
-    const cycle = invoice.billing_reason === 'subscription_cycle' &&
-      fullVipPrice(sub.metadata.vip_tier, sub, gross);
-    const period = invoice.lines?.data?.find(line => line.type === 'subscription' && !line.proration)?.period;
+    // The current plan can have changed since the billed period.
+    const lines = invoice.lines?.data?.filter(line => line.type === 'subscription' && !line.proration) || [];
+    const line = lines.length === 1 && !invoice.lines?.has_more ? lines[0] : null;
+    const period = line?.period;
+    const interval = line?.price?.recurring?.interval;
+    const tier = interval === 'year' ? 'yearly' : interval === 'month' ? 'monthly' : sub.metadata.vip_tier;
+    const billedSubscription = line?.price ? { items: { data: [{ price: line.price }] } } : sub;
+    const cycle = invoice.billing_reason === 'subscription_cycle' && fullVipPrice(tier, billedSubscription, gross);
     const start = period?.start * 1000;
     const end = period?.end * 1000;
     const order = orders.get(sub.id);
-    const award = awards.get(invoice.id);
-    const match = award && award.user_id === user && award.stripe_subscription_id === sub.id &&
+    const award = awards.byInvoice.get(invoice.id);
+    const match = award && !awards.duplicate.has(invoice.id) && awards.signups.has(award) === intro && award.user_id === user && award.stripe_subscription_id === sub.id &&
       Number(award.amount_paid_cents) === gross;
     const eligible = match && !refund && !disputed && award.reversed_at === null;
-    const chips = eligible && (intro ? award.chips_status === 'granted' && award.chips_detail?.success === true :
+    const chips = eligible && award.postedChips === 1 && (intro ? award.chips_status === 'granted' && award.chips_detail?.success === true :
       cycle && ['granted', 'awarded', 'already_awarded'].includes(award.status))
       ? Number(intro ? award.chips_detail?.amount : award.chips) : 0;
-    const diamonds = eligible && (intro ? award.diamonds_status === 'granted' : cycle && award.stipend_reference_id)
+    const diamonds = eligible && award.postedDiamonds === 1 && (intro ? award.diamonds_status === 'granted' : cycle && award.stipend_reference_id)
       ? Number(award.diamonds) : 0;
     const issues = [];
     if (refund || disputed) {
@@ -103,9 +112,15 @@ export function vipReport({ invoices, sessions, subscriptions, profiles, signup,
         !players.get(user)?.is_vip || (players.get(user)?.vip_tier !== 'lifetime' &&
           !(Date.parse(players.get(user)?.vip_expires_at) >= end)))) issues.push('Check VIP Access');
       if (intro || cycle) {
-        if (!match) issues.push(award ? 'Award Mismatch' : 'Missing Award');
+        if (awards.duplicate.has(invoice.id)) issues.push('Duplicate Award Evidence');
+        else if (!match) issues.push(award ? 'Award Mismatch' : 'Missing Award');
         else if (award.reversed_at) issues.push('Reversed Award');
         else {
+          if (award.postedChips > 1 || award.postedDiamonds > 1) issues.push('Duplicate Wallet Credits');
+          if ((award.chips_status === 'granted' || award.status === 'awarded') && !award.postedChips)
+            issues.push('Chip Ledger Match Missing');
+          if ((award.diamonds_status === 'granted' || award.stipend_reference_id) && !award.postedDiamonds)
+            issues.push('Diamond Ledger Match Missing');
           if (chips !== (intro ? VIP_SIGNUP_PROMO.chips : VIP_SIGNUP_PROMO.renewalChips)) issues.push(
             award.chips_status === 'phone_not_verified' ? 'Verify Phone' :
             award.chips_status === 'waiting_for_club_join' ? 'Join Club' : 'Check Chips');
@@ -113,11 +128,13 @@ export function vipReport({ invoices, sessions, subscriptions, profiles, signup,
         }
       }
     }
+    if (!cycle && invoice.billing_reason === 'subscription_cycle') issues.push('Review Renewal Price');
+    if (award && !intro && !cycle) issues.push('Award On Unrecognized Invoice');
     const row = {
-      user, sub: sub.id, invoice: invoice.id, charge: charge.id, session: initial.get(sub.id)?.id,
+      user, sub: sub.id, invoice: invoice.id, charge: charge.id, intent: id(invoice.payment_intent), customer: id(invoice.customer), session: initial.get(sub.id)?.id,
       paidAt: (invoice.status_transitions?.paid_at || invoice.created) * 1000, start, end,
       source: sub.metadata.vip_acquisition_source ? (vipAcquisitionSource(sub.metadata.vip_acquisition_source) || 'Other') : 'Unknown',
-      type: intro ? '$1 Intro' : cycle ? (sub.metadata.vip_tier === 'monthly' ? 'Monthly Renewal' : 'Yearly Renewal') : 'Other VIP',
+      type: intro ? '$1 Intro' : cycle ? (tier === 'monthly' ? 'Monthly Renewal' : 'Yearly Renewal') : 'Other VIP',
       gross, fee, refund, disputed, net: fee === null || disputed ? null : gross - refund - fee,
       outcome: disputed ? 'Disputed' : refund === gross && reused.has(invoice.id) ? 'Reuse Refunded' :
         refund === gross ? 'Refunded' : refund ? 'Partial Refund' : 'Paid',
@@ -150,9 +167,15 @@ export function vipReport({ invoices, sessions, subscriptions, profiles, signup,
 
   const refs = new Set();
   if (query) {
-    for (const order of subscriptions) if (query === order.id || query === order.stripe_subscription_id) refs.add(order.user_id);
-    for (const row of paid) if ([row.invoice, row.charge, row.session].some(value => value === query || reference(value) === query)) refs.add(row.user);
-    for (const session of sessions) if (vipOwner(session) && [session.id, reference(session.id)].includes(query)) refs.add(session.metadata.user_id);
+    for (const order of subscriptions) if ([order.id, order.stripe_subscription_id, reference(order.stripe_subscription_id)].includes(query)) refs.add(order.user_id);
+    for (const row of [...signup, ...renewal]) {
+      if ([row.stripe_invoice_id, reference(row.stripe_invoice_id)].includes(query)) refs.add(row.user_id);
+    }
+    for (const invoice of provider) {
+      if ([invoice.id, reference(invoice.id)].includes(query)) refs.add(vipOwner(invoice.subscription));
+    }
+    for (const row of paid) if ([row.invoice, row.charge, row.intent, row.session].some(value => value === query || reference(value) === query)) refs.add(row.user);
+    for (const session of vipSessions) if ([session.id, reference(session.id)].includes(query)) refs.add(session.metadata.user_id);
     for (const player of profiles) if (player.username?.toLowerCase() === query.toLowerCase()) refs.add(player.id);
   }
   const describe = row => ({
@@ -175,27 +198,40 @@ export function vipReport({ invoices, sessions, subscriptions, profiles, signup,
       }))
     };
   }
-  const checkouts = sessions.filter(row => vipOwner(row) && row.metadata.vip_intro_offer === VIP_INTRO_OFFER.metadataValue);
+  const checkouts = vipSessions.filter(row => row.metadata.vip_intro_offer === VIP_INTRO_OFFER.metadataValue);
   // A checkout can say paid even when the invoice could not be verified.
   // Keep these separate from charged sales until the ownership chain matches.
   const verified = by(paid, 'invoice');
   const unmatched = checkouts.filter(session => {
     if (session.payment_status !== 'paid') return false;
     const row = verified.get(id(session.invoice));
-    return !row || row.user !== vipOwner(session) || row.sub !== id(session.subscription);
+    return !row || row.user !== vipOwner(session) || row.sub !== id(session.subscription) ||
+      row.customer !== id(session.customer) || session.mode !== 'subscription' || session.status !== 'complete' ||
+      session.currency !== 'usd' || session.amount_total !== row.gross || row.type !== '$1 Intro';
   });
   const granted = new Set(paid.filter(row => row.chips > 0).map(row => row.invoice));
   const linked = grants.filter(row => granted.has(row.invoice));
   const alerts = paid.filter(row => row.issues.length);
+  const review = buildVipReview({
+    now, invoices: provider, subscriptions, awards, paid, sessions: checkouts, unmatched,
+    checkoutUsers: new Set(checkouts.map(vipOwner)), support, partial, owner: results ? [...refs][0] : null,
+  });
+  const activeLinked = linked.filter(row => row.remaining > 0);
+  const grantUsers = new Set(linked.map(row => row.user).filter(Boolean));
+  const usage = {
+    members: grantUsers.size, membersUsing: new Set(linked.filter(row => row.user && row.used > 0).map(row => row.user)).size,
+    remaining: sum(activeLinked, 'remaining'),
+    closing: sum(activeLinked.filter(row => row.expires > now && row.expires <= now + 7 * DAY), 'remaining')
+  };
   return {
-    now, statuses, cancellations, mrr: Number.isFinite(mrr) ? Math.round(mrr) : null,
+    now, review, usage, statuses, cancellations, mrr: Number.isFinite(mrr) ? Math.round(mrr) : null,
     canceling: subscriptions.filter(row => row.cancel_at_period_end && paidStatus(row, now) === 'Active').length,
     invoices: paid.length, gross: sum(paid, 'gross'), refunds: sum(paid, 'refund'),
-    fees: paid.some(row => row.fee === null) ? null : sum(paid, 'fee'),
-    net: paid.some(row => row.net === null) ? null : sum(paid, 'net'),
+    fees: unverifiable || paid.some(row => row.fee === null) ? null : sum(paid, 'fee'),
+    net: unverifiable || paid.some(row => row.net === null) ? null : sum(paid, 'net'),
     refunded: paid.filter(row => row.refund > 0).length, disputed: paid.filter(row => row.disputed).length,
     chips: sum(paid, 'chips'), diamonds: sum(paid, 'diamonds'),
-    linked: sum(linked, 'amount'), used: sum(linked, 'used'),
+    linked: Math.round(sum(linked, 'amount') * 100) / 100, used: Math.round(sum(linked, 'used') * 100) / 100,
     intro: intro.length, introRefunds: intro.filter(row => row.refund > 0).length, delivered: intro.filter(row => row.outcome === 'Paid' && !row.issues.length).length,
     unmatched: unmatched.map(session => reference(session.id)),
     reused: intro.filter(row => row.outcome === 'Reuse Refunded').length, attempts: checkouts.length, expired: checkouts.filter(row => row.status === 'expired').length,
@@ -228,21 +264,77 @@ async function matching(db, table, fields, column, values, signal) {
   return rows;
 }
 
+// An award journal is a receipt, not proof a wallet entry was posted. Match
+// both historic direct ledger IDs and newer operation IDs. A play-through
+// record is optional and is never used to establish a credit.
 async function readUsage(db, awards, signal) {
   const op = award => award.op_id || award.chips_detail?.op_id;
-  const ledger = await matching(db, 'chip_ledger', 'id,correlation_id,status,category', 'correlation_id',
-    awards.map(op), signal);
-  const ids = by(ledger.filter(row => row.status === 'posted' && row.category === 'promo'), 'correlation_id');
-  const owners = new Map(awards.map(row => [row.chips_detail?.chip_ledger_id || ids.get(op(row))?.id, row]));
-  const grants = await matching(db, 'ca_promo_play_through_grants', 'source_ledger_id,user_id,amount,remaining,close_reason',
+  const direct = award => award.chips_detail?.chip_ledger_id;
+  const diamondRef = award => award.diamond_op || award.stipend_reference_id;
+  const chipFields = 'id,correlation_id,status,category,amount,to_type,to_entity_id';
+  const [operations, originals, diamonds] = await Promise.all([
+    matching(db, 'chip_ledger', chipFields, 'correlation_id', awards.map(op), signal),
+    matching(db, 'chip_ledger', chipFields, 'id', awards.map(direct), signal),
+    matching(db, 'diamond_transactions', 'user_id,reference_id,transaction_type,amount',
+      'reference_id', awards.map(diamondRef), signal)
+  ]);
+  const ledger = [...by([...operations, ...originals], 'id').values()];
+  const owners = new Map();
+  for (const award of awards) {
+    const posted = ledger.filter(entry => (direct(award) ? entry.id === direct(award) :
+      op(award) && entry.correlation_id === op(award)) && entry.status === 'posted' &&
+      ['promo', 'promo_send'].includes(entry.category) && entry.to_type === 'player_wallet' &&
+      entry.to_entity_id === award.user_id && Number(entry.amount) === Number(award.chips_detail?.amount ?? award.chips));
+    const credits = diamonds.filter(entry => diamondRef(award) && entry.reference_id === diamondRef(award) &&
+      entry.user_id === award.user_id && Number(entry.amount) === Number(award.diamonds) &&
+      entry.transaction_type === (award.diamond_op ? 'mint' : 'vip_stipend'));
+    award.postedChips = posted.length;
+    award.postedDiamonds = credits.length;
+    if (posted.length === 1) owners.set(posted[0].id, award);
+  }
+  const grants = await matching(db, 'ca_promo_play_through_grants', 'source_ledger_id,user_id,amount,remaining,close_reason,expires_at',
     'source_ledger_id', [...owners.keys()], signal);
   return grants.filter(row => owners.get(row.source_ledger_id)?.user_id === row.user_id)
-    .map(row => ({ invoice: owners.get(row.source_ledger_id).stripe_invoice_id, amount: Number(row.amount), used: !row.close_reason || row.close_reason === 'spent' ?
-      Number(row.amount) - Number(row.remaining) : 0 }));
+    .map(row => ({
+      invoice: owners.get(row.source_ledger_id).stripe_invoice_id, user: row.user_id,
+      amount: Number(row.amount), expires: Date.parse(row.expires_at),
+      remaining: row.close_reason ? 0 : Number(row.remaining),
+      used: !row.close_reason || row.close_reason === 'spent' ? Number(row.amount) - Number(row.remaining) : 0,
+    }));
 }
 
-// Explicit bounded snapshots. Never mutate a payment or replay fulfillment from
-// a support lookup. A cap is visible to the operator, as are missing fee records.
+// Report a failed optional data source as unknown. It must not erase payment
+// history or make zero events look verified.
+async function optionalRead(request) {
+  try { return await records(request); } catch { return null; }
+}
+
+function storeSignals(events) {
+  if (!events) return null;
+  const sessionIds = name => new Set(events.filter(row => row.event_name === 'store_checkout_' + name)
+    .map(row => row.session_id).filter(Boolean));
+  const started = sessionIds('started');
+  const created = sessionIds('session_created');
+  const completed = sessionIds('complete');
+  return {
+    started: started.size,
+    created: [...started].filter(key => created.has(key)).length,
+    completed: [...started].filter(key => completed.has(key)).length,
+    canceled: sessionIds('canceled').size,
+    failed: sessionIds('failed').size,
+  };
+}
+
+// Read the award journals independently. An invoice-filtered query alone can
+// never find orphan awards. If the independent window is full, also fetch
+// exact matches for observed invoices outside that window.
+async function awardJournal(db, table, fields, data, ids, signal) {
+  if (data.length <= LIMIT) return data;
+  const seen = new Set(data.map(row => row.stripe_invoice_id));
+  const missing = ids.filter(invoice => !seen.has(invoice));
+  return data.concat(await matching(db, table, fields, 'stripe_invoice_id', missing, signal));
+}
+
 export async function loadVipOperations({ db, stripe, query = '', now = Date.now() }) {
   const signal = AbortSignal.timeout(20000);
   const list = request => request.autoPagingToArray({ limit: LIMIT + 1 });
@@ -250,30 +342,41 @@ export async function loadVipOperations({ db, stripe, query = '', now = Date.now
   const head = table => db.from(table).select('*', { count: 'exact', head: true });
   const since = new Date(now - 30 * DAY).toISOString();
   const activity = vip => count(head('profiles').eq('is_vip', vip).gte('last_active', since).abortSignal(signal));
-  const [invoices, sessions, subscriptions, unresolved, vipActive, otherActive, failures] = await Promise.all([
-    list(stripe.invoices.list({ limit: 100, status: 'paid', expand: ['data.subscription', 'data.charge.balance_transaction'] })),
+  const fields = 'user_id,stripe_invoice_id,stripe_subscription_id,amount_paid_cents,reversed_at,created_at';
+  const signupFields = fields + ',chips_detail,chips_status,diamonds,diamonds_status,diamond_op:diamonds_detail->>op_id';
+  const renewalFields = fields + ',op_id,status,chips,diamonds,stipend_reference_id,awarded_at';
+  const [invoices, sessions, subscriptions, unresolved, vipActive, otherActive, failures,
+    signups, renewals, tickets, events] = await Promise.all([
+    list(stripe.invoices.list({ limit: 100, expand: ['data.subscription', 'data.charge.balance_transaction'] })),
     list(stripe.checkout.sessions.list({ limit: 100 })),
-    records(read('vip_subscriptions', 'id,user_id,stripe_subscription_id,stripe_customer_id,status,current_period_end,tier,price_usd,cancel_reason,cancel_at_period_end')
+    records(read('vip_subscriptions', 'id,user_id,stripe_subscription_id,stripe_customer_id,status,current_period_end,tier,price_usd,cancel_reason,cancel_at_period_end,created_at,canceled_at')
       .like('stripe_subscription_id', 'sub_%').abortSignal(signal)),
     count(head('financial_alerts').eq('resolved', false).ilike('source', '%vip%').abortSignal(signal)),
     activity(true), activity(false),
     count(head('marketplace_funnel_events').eq('route', 'vip').eq('event_name', 'store_checkout_failed')
-      .gte('created_at', since).abortSignal(signal))
+      .gte('created_at', since).abortSignal(signal)),
+    records(read('vip_signup_promo_awards', signupFields).abortSignal(signal)),
+    records(read('vip_renewal_promo_awards', renewalFields).abortSignal(signal)),
+    optionalRead(read('live_help_tickets', 'created_at,resolved_at,user_id,status')
+      .ilike('subject', '%vip%').gte('created_at', since).abortSignal(signal)),
+    optionalRead(read('marketplace_funnel_events', 'session_id,event_name').eq('route', 'vip')
+      .in('event_name', ['store_checkout_started', 'store_checkout_session_created', 'store_checkout_complete',
+        'store_checkout_canceled', 'store_checkout_failed']).gte('created_at', since).abortSignal(signal))
   ]);
-  const capped = [invoices, sessions, subscriptions].some(rows => rows.length > LIMIT);
+  const partial = Object.fromEntries(Object.entries({ invoices, sessions, subscriptions, signups, renewals, tickets, events })
+    .map(([name, rows]) => [name, rows === null || rows.length > LIMIT]));
   const payments = invoices.filter(row => vipOwner(row.subscription));
   const ids = payments.map(row => row.id);
   const refunded = payments.filter(row => row.charge?.amount_refunded === VIP_INTRO_OFFER.firstPeriodCents &&
     row.billing_reason === 'subscription_create' && isVipIntroSubscription(row.subscription));
   const attempts = by(sessions.filter(vipOwner), 'subscription');
   const users = [...subscriptions.map(row => row.user_id), ...payments.map(row => vipOwner(row.subscription)),
-    ...sessions.map(vipOwner)].filter(user => typeof user === 'string' &&
-    /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(user));
-  const fields = 'user_id,stripe_invoice_id,stripe_subscription_id,amount_paid_cents,reversed_at';
+    ...sessions.map(vipOwner), ...signups.map(row => row.user_id), ...renewals.map(row => row.user_id)]
+    .filter(user => typeof user === 'string' && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(user));
   const [profiles, signup, renewal, reasonsVerified] = await Promise.all([
     matching(db, 'profiles', 'id,username,is_vip,vip_expires_at,vip_tier', 'id', users, signal),
-    matching(db, 'vip_signup_promo_awards', fields + ',chips_detail,chips_status,diamonds,diamonds_status', 'stripe_invoice_id', ids, signal),
-    matching(db, 'vip_renewal_promo_awards', fields + ',op_id,status,chips,diamonds,stipend_reference_id', 'stripe_invoice_id', ids, signal),
+    awardJournal(db, 'vip_signup_promo_awards', signupFields, signups, ids, signal),
+    awardJournal(db, 'vip_renewal_promo_awards', renewalFields, renewals, ids, signal),
     Promise.all(refunded.slice(0, 10).map(async row => {
       const session = attempts.get(row.subscription.id);
       return session?.invoice === row.id && await verifiedIntroRefund(stripe, session, row.charge.id) ? row.id : null;
@@ -281,6 +384,10 @@ export async function loadVipOperations({ db, stripe, query = '', now = Date.now
   ]);
   const grants = await readUsage(db, [...signup, ...renewal], signal);
   const report = vipReport({ invoices: payments, sessions, subscriptions, profiles, signup, renewal, grants,
-    reused: new Set(reasonsVerified.filter(Boolean)), query: query.trim(), now });
-  return { ...report, capped, unresolved, vipActive, otherActive, failures, refundReviewLimited: refunded.length > 10 };
+    reused: new Set(reasonsVerified.filter(Boolean)), query: query.trim(), now, support: tickets, partial });
+  return {
+    ...report, partial, capped: Object.values(partial).some(Boolean), limit: LIMIT + 1,
+    signals: storeSignals(events), unresolved, vipActive, otherActive, failures,
+    refundReviewLimited: refunded.length > 10
+  };
 }

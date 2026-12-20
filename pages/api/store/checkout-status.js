@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { exactVipSession, recentVipCheckout } from '../../../src/lib/store/vipCheckoutRecovery.mjs';
 import { VIP_INTRO_OFFER } from '../../../src/lib/store/vipIntroOffer.mjs';
 import { paidVipIntro, vipSignupReceipt } from '../../../src/lib/store/vipSignupReceipt.mjs';
 import { recoverPaidVipInvoice } from '../../../src/lib/store/vipPromoAwards.mjs';
@@ -240,7 +241,8 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Sign in to verify this purchase' });
     }
     const sessionId = typeof req.query.session_id === 'string' ? req.query.session_id.trim() : '';
-    if (!/^cs_(?:test|live)_[A-Za-z0-9]{6,255}$/.test(sessionId)) {
+    const discover = req.method === 'GET' && req.query.latest_vip === '1' && !sessionId;
+    if (!discover && !/^cs_(?:test|live)_[A-Za-z0-9]{6,255}$/.test(sessionId)) {
       return res.status(400).json({ success: false, error: 'Invalid checkout reference' });
     }
     const stripeRuntime = inspectStripeRuntime(process.env, { requirePublishable: false });
@@ -250,7 +252,14 @@ export default async function handler(req, res) {
         .json({ success: false, error: 'Payment status is temporarily unavailable' });
     }
 
+    if (discover) {
+      const result = await recentVipCheckout({ stripe, db: getSupabase(), userId: user.id, mode: stripeRuntime.keyMode });
+      return res.status(200).json({ success: true, accountId: user.id, result });
+    }
     const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!exactVipSession(session, sessionId, user.id, stripeRuntime.keyMode)) {
+      return res.status(404).json({ success: false, error: 'Checkout reference not found' });
+    }
     if (session.metadata?.user_id !== user.id) {
       return res.status(404).json({ success: false, error: 'Checkout reference not found' });
     }

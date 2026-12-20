@@ -210,6 +210,9 @@ function checkoutHarness({ signedIn = true, responseOkay = true, vipProduct = nu
   const processingRef = { current: false };
   const dependencies = {
     processingRef,
+    vipIntro: { eligible: false },
+    comebackAvailable: false,
+    VIP_MONTHLY_VERSION: 'monthly-usd-1-20-v1',
     getAuthUser: () => signedIn ? { id: accountId } : null,
     committedStoreAccountId: accountId,
     activeStoreAccountRef: { current: accountId },
@@ -261,10 +264,12 @@ test('the Sign Up For VIP surface a checkout came from rides on its started even
 test('each selected card plan reaches checkout with the correct server-owned plan and payment type', async () => {
   for (const [id, oneTime] of [['vip-monthly', false], ['vip-yearly', false], ['vip-lifetime', true]]) {
     const h = checkoutHarness();
-    await Promise.all([h.handler({ id, oneTime }), h.handler({ id, oneTime })]);
+    const plan = { id, oneTime, interval: id === 'vip-monthly' ? 'month' : 'year' };
+    await Promise.all([h.handler(plan), h.handler(plan)]);
     assert.equal(h.requests.length, 1, 'double-tap must create only one request');
     assert.equal(h.requests[0].url, '/api/store/create-checkout-session');
     assert.equal(h.requests[0].headers['X-Checkout-Request-ID'], 'fixed-protected-request');
+    assert.equal(h.requests[0].headers['X-VIP-Terms'], id === 'vip-monthly' ? 'monthly-usd-1-20-v1' : undefined);
     assert.deepEqual(h.requests[0].body.items, [{ plan: id }]);
     assert.equal(h.requests[0].body.type, oneTime ? 'vip_lifetime' : 'subscription');
     assert.equal(h.destinations.length, 1);
