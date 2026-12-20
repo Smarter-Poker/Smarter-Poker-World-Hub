@@ -192,6 +192,14 @@ export function UnreadProvider({ children }) {
     const [notificationCount, setNotificationCount] = useState(0);
     const [userId, setUserId] = useState(null);
     const notifDebounceRef = useRef(null);
+    // The overlay and full page consume the badge's authenticated channel.
+    // Independent listeners can detach without disconnecting each other.
+    const feedListeners = useRef(new Set());
+    const subscribeToNotifications = useCallback(listener => {
+        const listeners = feedListeners.current;
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    }, []);
     const [messengerUnread, setMessengerUnread] = useState(null);
     const identityRef = useRef(userId);
     identityRef.current = userId;
@@ -288,7 +296,9 @@ export function UnreadProvider({ children }) {
             // receive the same update event in real time.
             //
             const scheduleNotifRefresh = () => {
-                if (notifDebounceRef.current) clearTimeout(notifDebounceRef.current);
+                // A busy club can receive events continuously. Coalesce into
+                // bounded windows without postponing the badge indefinitely.
+                if (notifDebounceRef.current) return;
                 notifDebounceRef.current = setTimeout(() => {
                     notifDebounceRef.current = null;
                     refreshCounts({ force: true, invalidate: true });
@@ -297,6 +307,10 @@ export function UnreadProvider({ children }) {
 
             let notifChannel = null;
             let cancelled = false;
+            const publish = (event, payload) => {
+                if (cancelled || identityRef.current !== userId) return;
+                for (const listener of feedListeners.current) listener(event, payload, userId);
+            };
             let everSubscribed = false;
             let sawDisconnect = false;
             const openNotificationChannel = () => {
@@ -312,6 +326,12 @@ export function UnreadProvider({ children }) {
                             filter: `user_id=eq.${userId}`,
                         }, (payload) => {
                             scheduleNotifRefresh();
+                            publish('INSERT', payload);
+                            if (payload.new?.data?.join_delivery === true && payload.new.user_id === userId) {
+                                void import('../lib/notifications/joinSound.mjs')
+                                    .then(({ playJoinSound }) => playJoinSound(payload.new, () => identityRef.current))
+                                    .catch(error => console.warn('[UnreadProvider] Join sound unavailable:', error?.name));
+                            }
                             // A received message is the moment an alert is most
                             // obviously useful. The shared policy decides whether
                             // an ask may actually appear (never when push is on,
@@ -345,7 +365,8 @@ export function UnreadProvider({ children }) {
                             schema: 'public',
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
-                        }, () => {
+                        }, (payload) => {
+                            publish('UPDATE', payload);
                             // Mark-as-read updates — recalculate the count, since UPDATE
                             // payloads don't tell us whether `read` flipped.
                             // PERF (header-audit #9): Supabase emits ONE event per row, so a
@@ -358,7 +379,8 @@ export function UnreadProvider({ children }) {
                             schema: 'public',
                             table: 'notifications',
                             filter: `user_id=eq.${userId}`,
-                        }, () => {
+                        }, (payload) => {
+                            publish('DELETE', payload);
                             scheduleNotifRefresh();
                         })
                         .on('postgres_changes', {
@@ -380,7 +402,10 @@ export function UnreadProvider({ children }) {
                                 const shouldRefresh = sawDisconnect || (everSubscribed && Date.now() - mountedAt >= 2500);
                                 everSubscribed = true;
                                 sawDisconnect = false;
-                                if (shouldRefresh) scheduleNotifRefresh();
+                                if (shouldRefresh) {
+                                    scheduleNotifRefresh();
+                                    publish('RECONNECT');
+                                }
                             }
                         });
                 } catch (realtimeErr) {
@@ -406,8 +431,8 @@ export function UnreadProvider({ children }) {
             });
 
             const cleanupNotificationSync = listenBroadcast('smarter_poker_notif_sync', msg => {
-                if (msg?.tabId === BROADCAST_TAB_ID) return;
-                refreshCounts({ force: true, invalidate: true });
+                if (msg?.tabId === BROADCAST_TAB_ID || (msg?.userId && msg.userId !== userId)) return;
+                scheduleNotifRefresh();
             });
 
             // CHANGE-DRIVEN BADGES (2026-12-05). This was a forced full
@@ -539,6 +564,8 @@ export function UnreadProvider({ children }) {
             refreshUnread,
             refreshNotifications,
             setNotificationCount: syncNotificationCount,
+            subscribeToNotifications,
+            notificationUserId: userId,
             setUnreadCount: setAndBroadcastUnreadCount,
         }}>
             {children}

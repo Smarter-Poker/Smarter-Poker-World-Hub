@@ -204,7 +204,7 @@ test('root-cause hardening: delete and mark-read refuse silent 0-row outcomes an
     assert.match(markReadApi, /if \(updatedCount === 0\)[\s\S]*?status\(404\)[\s\S]*?success:\s*false/);
 
     const feed = read('src/components/notifications/HubNotificationsFeed.jsx');
-    assert.match(feed, /typeof data\?\.deleted === 'number' && data\.deleted === 0/);
+    assert.match(feed, /data\?\.success !== true \|\| data\.deleted !== 1/, 'dismissal requires exactly one acknowledged row');
     assert.match(feed, /toast\.error\('Notification Could Not Be Dismissed\. Please Try Again\.'\)/);
 });
 
@@ -361,7 +361,8 @@ test('mega-hardening: UI badge sync, Escape isolation, Social Media visibility, 
     const feedUi = read('src/components/notifications/HubNotificationsFeed.jsx');
     assert.match(feedUi, /window\.addEventListener\('keydown', onKeyDown, true\)/);
     assert.match(feedUi, /e\.stopImmediatePropagation\(\)/);
-    assert.match(feedUi, /deleteTimersRef/);
+    assert.doesNotMatch(feedUi, /deleteTimersRef/, 'an old timer cannot race a newer authoritative response');
+    assert.match(feedUi, /if \(deleteRefused\) throw[\s\S]*?action: 'delete'[\s\S]*?persisted: true/, 'peer removal must follow a persisted dismissal');
     assert.doesNotMatch(feedUi, /swipedId|confirmDeleteId/);
 
     const social = read('pages/hub/social-media/index.js');

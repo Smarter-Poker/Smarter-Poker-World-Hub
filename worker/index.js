@@ -17,7 +17,7 @@
  *
  * BUMP THIS when changing push behaviour so devices pick up the new worker.
  */
-const SP_SW_VERSION = 'sp-push-v6-public-api-cache-only';
+const SP_SW_VERSION = 'sp-push-v7-club-joins';
 
 // ---------------------------------------------------------------------------
 // Activation. Claim clients so a fresh worker takes over without a reload.
@@ -270,6 +270,34 @@ function sweepExpiredNotifications() {
         .catch(() => {});
 }
 
+// Both registration scopes share this origin. Remember only successfully
+// displayed outbox IDs in a bounded ledger so retries and duplicate scopes
+// cannot sound again, including after the first banner was dismissed.
+async function showClubJoinOnce(title, options) {
+    const show = async () => {
+        let ledger;
+        let recent = [];
+        const key = '/push/club-join-receipts';
+        try {
+            ledger = await self.caches.open('sp-join-display-v1');
+            const state = await ledger.match(key);
+            if (state) recent = (await state.json()).filter(r => Date.now() - r.at < 86400000);
+        } catch { ledger = null; }
+        if (recent.some(r => r.id === options.data.outboxId)) return;
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => []);
+        const foreground = options.data.url !== '/hub/club-arena/' && windows.some(c => c.visibilityState === 'visible' && c.url?.startsWith(self.location.origin + '/hub'));
+        if (foreground || recent.some(r => Date.now() - r.at < 3000)) options.silent = true;
+        if (options.silent) delete options.vibrate;
+        await self.registration.showNotification(title, options);
+        if (ledger) {
+            recent.push({ id: options.data.outboxId, at: Date.now() });
+            try { await ledger.put(key, new Response(JSON.stringify(recent.slice(-256)))); }
+            catch { /* The stable tag also replaces any visible copy silently. */ }
+        }
+    };
+    return self.navigator?.locks?.request ? self.navigator.locks.request('sp-join-display', show) : show();
+}
+
 self.addEventListener('push', (event) => {
     let data = {};
     try {
@@ -302,6 +330,17 @@ self.addEventListener('push', (event) => {
         details = {};
     }
 
+    const join = !accounting && details.confirmedJoin === true &&
+        ['club_invite_joined', 'member_joined'].includes(details.event) && /^[0-9a-f-]{36}$/i.test(details.outboxId);
+    if (join) {
+        data = {
+            title: 'New Club Activity', body: 'Open Smarter Poker To View Club Joins',
+            url: data.url === '/hub/club-arena/' ? '/hub/club-arena/' : '/hub/notifications',
+            tag: 'club-join:' + details.outboxId,
+            renotify: false, silent: data.silent === true,
+        };
+        details = { event: details.event, outboxId: details.outboxId };
+    }
     const title = toTitleCase(data.title || 'Smarter Poker');
     const url = data.url || '/hub';
 
@@ -324,7 +363,7 @@ self.addEventListener('push', (event) => {
                 : (typeof details.expiresAt === 'number' ? details.expiresAt : null),
             actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls),
         },
-        vibrate: data.vibrate || [120, 60, 120],
+        ...(join && data.silent ? { silent: true } : { vibrate: data.vibrate || [120, 60, 120] }),
         requireInteraction: data.requireInteraction === true,
         // CHROME TRAP: showNotification throws TypeError and displays NOTHING
         // when renotify is true without a tag. Never set renotify unconditionally.
@@ -337,13 +376,14 @@ self.addEventListener('push', (event) => {
 
     event.waitUntil(
         sweepExpiredNotifications()
-            .then(() => self.registration.showNotification(title, options))
+            .then(() => join ? showClubJoinOnce(title, options) : self.registration.showNotification(title, options))
             .catch(() => {
                 // An older OS may reject an option it does not understand
                 // (actions, renotify, timestamp). Degrade rather than show nothing,
                 // then still badge the icon and notify open tabs below.
                 return self.registration.showNotification(title, {
                     body: options.body, data: options.data, tag: options.tag, renotify: false,
+                    ...(join && options.silent ? { silent: true } : {}),
                 });
             })
             .then(() => {

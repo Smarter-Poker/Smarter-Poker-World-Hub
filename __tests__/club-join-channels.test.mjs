@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import * as prefs from '../src/lib/push/push-prefs.js';
+import * as gate from '../src/lib/push/push-gate.js';
+import * as digest from '../src/lib/push/push-digest.mjs';
+import { deliverClubJoinEmails } from '../src/lib/push/clubJoinEmail.mjs';
+import { buildWebPushPayload } from '../src/lib/push/web-push.js';
+import { buildFcmMessage } from '../src/lib/push/fcm.js';
+import { loadNotificationPushFacts } from '../src/lib/notifications/turnedOff.mjs';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const recipient = id(50);
+
+// Execute actual routes with only their external dependencies substituted.
+function handler(path, dependencies) {
+    const source = read(path).replace(/^import[^\n]+;\s*$/gm, '')
+        .replace(/^export default withCronHealth[^\n]+;\s*$/gm, '')
+        .replace(/^export default /gm, '').replace(/^export /gm, '');
+    delete dependencies.default;
+    return new Function(...Object.keys(dependencies), source + '\nreturn handler;')(...Object.values(dependencies));
+}
+const response = () => ({ setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; } });
+
+test('authenticated preferences default to email off and require a matching database acknowledgement', async () => {
+    const calls = [];
+    const db = {
+        from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: null }) }),
+        rpc: async (name, args) => {
+            calls.push([name, args]);
+            return { data: { email: true } };
+        },
+    };
+    const route = handler('pages/api/notifications/push-types.js', {
+        ...prefs, createClient: () => db, applyRateLimit: () => true,
+        getServerUserWithFallback: async req => ({ user: req.signedIn ? { id: recipient } : null }),
+    });
+    const request = async (body, signedIn = true) => {
+        const res = response();
+        await route({ method: body ? 'PATCH' : 'GET', body, signedIn }, res);
+        return res;
+    };
+    assert.equal((await request(null, false)).code, 401);
+    assert.deepEqual((await request()).body.joinChannels, { feed: true, sound: true, push: true, email: false });
+    for (const body of [{ joinChannel: 'email', enabled: 'true' }, { joinChannel: 'sms', enabled: true },
+        { joinChannel: 'email', enabled: true, userId: id(51) }]) {
+        assert.equal((await request(body)).code, 400);
+    }
+    assert.equal(calls.length, 0);
+    assert.equal((await request({ joinChannel: 'email', enabled: true })).body.joinChannels.email, true);
+    assert.deepEqual(calls[0], ['set_club_join_channel', { p_user_id: recipient, p_channel: 'email', p_enabled: true }]);
+    assert.equal((await request({ joinChannel: 'push', enabled: false })).code, 503);
+});
+
+test('email retries use the immutable receipt key, never echo private fields or report an unconfirmed send', async () => {
+    const mail = [], outcomes = [];
+    const db = { rpc: async (name, args) => {
+        if (name === 'claim_club_join_email') return { data: [
+            { notification_id: id(1), address: 'a@example.test', claim: id(4), body: 'PRIVATE' },
+        ] };
+        assert.equal(name, 'finish_club_join_email');
+        outcomes.push(args);
+        return { data: outcomes.length > 2 };
+    } };
+    const send = async args => {
+        mail.push(args);
+        if (mail.length === 1) throw new Error('timeout');
+        return { ok: true, id: 'accepted' };
+    };
+    for (const sent of [0, 0, 1]) assert.equal((await deliverClubJoinEmails(db, send)).sent, sent);
+    assert.equal(outcomes[0].p_provider_id, null);
+    assert.equal(outcomes[1].p_provider_id, 'accepted');
+    assert.deepEqual([...new Set(mail.map(x => x.idempotencyKey))], ['club-join/' + id(1)]);
+    assert.doesNotMatch(JSON.stringify(mail), /PRIVATE/);
+});
+
+async function dispatch({ count = 1, channels = {}, mute = false, fail = false, dismissed = false } = {}) {
+    const rows = Array.from({ length: count }, (_, i) => ({
+        id: id(i), event: i % 2 ? 'member_joined' : 'club_invite_joined', related_entity_id: id(i),
+        recipient_user_id: recipient, title: 'PRIVATE', body: 'PRIVATE', status: 'processing', claimed_at: 'now',
+        created_at: new Date(Date.now() - i * 1000).toISOString(), attempts: 1,
+    }));
+    const tables = {
+        push_outbox: rows, push_dispatch_runs: [{ id: 'run' }],
+        notifications: rows.map(r => ({ id: r.id, type: r.event,
+            data: { join_delivery: true, join_dismissed: dismissed, in_app_disabled: channels.feed === false } })),
+        notification_preferences: [{ user_id: recipient, mute_all: mute, preferences: { club_join: channels } }],
+        user_notification_preferences: [], push_subscriptions: [{ id: id(40), user_id: recipient, is_active: true }],
+    };
+    const db = {
+        rpc: async name => ({ data: name === 'claim_push_outbox_batch' ? rows : { ok: true } }),
+        from(name) {
+            let list = tables[name];
+            let patch;
+            const q = {
+                insert: () => q, select: () => q, update(value) { patch = value; return q; }, limit: () => q,
+                eq(k, v) { list = list.filter(row => row[k] === v); return q; },
+                in(k, v) { list = list.filter(row => v.includes(row[k])); return q; },
+                maybeSingle: async () => ({ data: list[0] }),
+                then(resolve) {
+                    if (fail && name === 'notification_preferences') return resolve({ error: { message: 'failed' } });
+                    if (patch) for (const item of list) Object.assign(item, patch);
+                    return resolve({ data: list });
+                },
+            };
+            return q;
+        },
+    };
+    const sent = [];
+    const noop = async () => ({ sent: 0, unconfirmed: 0 });
+    const route = handler('pages/api/cron/push-dispatch.js', {
+        ...gate, ...digest, loadNotificationPushFacts,
+        createClient: () => db, validateCronAuth: () => true, deliverClubJoinEmails: noop,
+        deliverHomeGameAlertEmails: noop, deliverWeeklyRakebackEmails: noop,
+        dispatchSatelliteAwardMessages: noop, dispatchNoticeSmsBackups: noop, isPushConfigured: () => true,
+        routeOperationalPushRows: async () => ({ remaining: rows, routed: 0, pending: 0 }),
+        isAccountingPush: () => false, isTournamentReminder: () => false, mayDeliverNotification: () => true,
+        SUBSCRIPTION_COLUMNS: 'id', isReceiptEvent: () => false, withDeviceReceipt: p => p,
+        notePushAccepted: async () => false, sendPush: async (_, p) => { sent.push(p); return { ok: true }; },
+    });
+    const res = response();
+    await route({}, res);
+    return { sent, rows, res };
+}
+
+test('real dispatcher honors independent feed, phone, sound, dismissal, retry and burst decisions', async () => {
+    const batch = await dispatch({ count: 5, channels: { feed: false, sound: false } });
+    assert.equal(batch.res.code, 200);
+    assert.equal(batch.res.body.digested, 4);
+    assert.equal(batch.sent.length, 1);
+    assert.equal(batch.sent[0].silent, true);
+    assert.equal(batch.sent[0].url, '/hub/club-arena/');
+    assert.doesNotMatch(JSON.stringify(batch.sent), /PRIVATE/);
+    for (const opts of [{ mute: true }, { channels: { push: false } }, { dismissed: true }]) {
+        const blocked = await dispatch(opts);
+        assert.equal(blocked.rows[0].status, 'skipped');
+        assert.equal(blocked.sent.length, 0);
+    }
+    const refused = await dispatch({ fail: true });
+    assert.equal(refused.res.code, 503);
+    assert.equal(refused.rows[0].status, 'pending');
+    assert.equal(refused.sent.length, 0);
+    assert.equal((await dispatch()).sent.length, 1);
+});
+
+const raw = { title: 'PRIVATE', body: 'PRIVATE', image: '/PRIVATE', tag: 'PRIVATE', url: '/PRIVATE', silent: true,
+    data: { event: 'member_joined', outboxId: id(1), risk: 'PRIVATE', confirmedJoin: true, invite: 'PRIVATE' } };
+
+test('native and browser payloads exclude private content and disable sound and vibration', () => {
+    const web = buildWebPushPayload(raw);
+    const native = buildFcmMessage('test', raw).message;
+    assert.doesNotMatch(JSON.stringify([web, native]), /PRIVATE/);
+    assert.equal(native.apns.payload.aps.sound, undefined);
+    assert.equal(native.android.notification.default_sound, false);
+    assert.equal(native.android.notification.tag, web.tag);
+    assert.equal(web.silent, true);
+    assert.equal(web.vibrate, undefined);
+    assert.equal(web.renotify, false);
+});
+
+test('two real worker scopes share a display receipt, suppress retries, and leave foreground audio to the app', async () => {
+    let state, lock = Promise.resolve();
+    const displayed = [], windows = [];
+    function worker(path) {
+        const listeners = {};
+        const self = {
+            location: { origin: 'https://smarter.poker' },
+            navigator: { locks: { request: (_, show) => (lock = lock.then(show)) } },
+            addEventListener: (k, f) => { listeners[k] = f; },
+            caches: { open: async () => ({ match: async () => state?.clone(), put: async (_, r) => { state = r; } }) },
+            registration: { showNotification: async (title, options) => displayed.push({ title, options }),
+                getNotifications: async () => [], pushManager: { getSubscription: async () => null } },
+            clients: { matchAll: async () => windows },
+        };
+        vm.runInNewContext(read(path), { self, Response, URL, console });
+        return payload => new Promise(resolve => listeners.push({ data: { json: () => payload }, waitUntil: resolve }));
+    }
+    const first = worker('public/push/sw.js'), second = worker('worker/index.js');
+    windows.push({ url: 'https://smarter.poker/hub', visibilityState: 'visible' });
+    const loud = { ...raw, silent: false };
+    await Promise.all([first(loud), second(loud)]);
+    await second(loud);
+    assert.equal(displayed.length, 1);
+    assert.equal(displayed[0].options.silent, true);
+    assert.doesNotMatch(JSON.stringify(displayed), /PRIVATE/);
+    windows.length = 0;
+    await second({ ...raw, data: { ...raw.data, outboxId: id(2) } });
+    assert.equal(displayed.length, 2);
+    assert.equal(displayed[1].options.vibrate, undefined);
+    assert.notEqual(displayed[0].options.tag, displayed[1].options.tag);
+});

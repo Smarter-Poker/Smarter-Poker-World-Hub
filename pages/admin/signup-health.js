@@ -336,6 +336,11 @@ async function resolveFreshAccessToken(forceRefresh = false) {
     return forceRefresh ? null : localToken;
 }
 
+function ticketQueryParam() {
+    const params = new URLSearchParams(window.location.search);
+    return params.has('ticket') ? '?ticket=' + encodeURIComponent(params.get('ticket')) : '';
+}
+
 async function clearStaleAuthAndRedirect(targetPath) {
     try {
         const mod = await import('../../src/lib/supabase');
@@ -348,7 +353,7 @@ async function clearStaleAuthAndRedirect(targetPath) {
         localStorage.removeItem('sp-cached-header-user');
     } catch (_e) { /* non-blocking */ }
     const hash = typeof window !== 'undefined' && window.location?.hash ? window.location.hash : '';
-    const fullTarget = `${targetPath}${hash}`;
+    const fullTarget = `${targetPath}${ticketQueryParam()}${hash}`;
     window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent(fullTarget));
 }
 
@@ -431,7 +436,8 @@ export default function SignupHealthDashboard(props) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            const fetchCore = (bearer) => fetch(`/api/admin/auth-health-data?view=signup&section=core${refreshParam}`, {
+            const ticketParam = ticketQueryParam().replace('?', '&');
+            const fetchCore = (bearer) => fetch(`/api/admin/auth-health-data?view=signup&section=core${refreshParam}${ticketParam}`, {
                 headers: { Authorization: `Bearer ${bearer}` },
                 credentials: 'include',
                 ...(controller ? { signal: controller.signal } : {}),
@@ -478,6 +484,7 @@ export default function SignupHealthDashboard(props) {
                 signupTrend: json.signupTrend !== undefined ? json.signupTrend : prev.signupTrend,
                 growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
+                selectedTicket: json.selectedTicket || null,
                 kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
                 kingsClubAdFunnel: json.kingsClubAdFunnel || null,
                 hasPayload: true,
@@ -509,6 +516,7 @@ export default function SignupHealthDashboard(props) {
                     ...prev,
                     slowLoading: false,
                     slowCached: Boolean(slowJson.slowCached),
+                    joinDelivery: slowJson.joinDelivery || null,
                     dataSources: slowJson.dataSources || prev.dataSources,
                     growth: slowJson.growth !== undefined ? slowJson.growth : prev.growth,
                     attribution: attribution || prev.attribution,
@@ -766,6 +774,7 @@ export default function SignupHealthDashboard(props) {
 
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
+                selectedTicket={state.selectedTicket}
                 nowMs={nowMs}
                 onReconciled={() => loadDashboard({ isRefresh: true })}
                 onRowsUpdated={(updatedRows) => {
@@ -783,6 +792,22 @@ export default function SignupHealthDashboard(props) {
                 }}
             />
 
+            <section className={consoleStyles.panel} style={S.section} aria-label="Club Join Delivery">
+                <h2 style={S.h2}>Club Join Delivery · Last 7 Days</h2>
+                {state.joinDelivery ? (
+                    <div style={S.grid}>
+                        {Object.entries({
+                            admissions: 'Confirmed Joins', attributed: 'Matched Invites', queued: 'Recipient Receipts',
+                            noInvite: 'No Invite', blocked: 'Blocked Attribution', hidden: 'Muted In Feed',
+                            dismissed: 'Dismissed', missing: 'Missing', duplicates: 'Duplicates',
+                            mismatched: 'Attribution Conflicts', failed: 'Delivery Failures',
+                        }).map(([key,label]) => (
+                            <Stat key={key} label={label} value={state.joinDelivery[key]}
+                                alert={['missing','duplicates','mismatched','failed'].includes(key) && state.joinDelivery[key] > 0} />
+                        ))}
+                    </div>
+                ) : <p role="status">{slowLoading ? 'Checking Delivery...' : 'Delivery Data Unavailable'}</p>}
+            </section>
             <RecentOperatorActionsCard actions={state.recentOperatorActions || []} nowMs={nowMs} />
 
             <div id="growth-scorecard" style={{ scrollMarginTop: 76 }}>
@@ -2004,7 +2029,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
     );
 }
 
-function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReconciled, nowMs }) {
+function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRowsUpdated, onReconciled, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const [statusFilter, setStatusFilter] = useState('all');
@@ -2076,7 +2101,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReco
                 setFeedback({
                     type: 'error',
                     text: json.error || 'Second-Factor Verification Required For Batch Reminders.',
-                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health' + ticketQueryParam() + '#kings-club-tickets'),
                     actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
                 });
                 return;
@@ -2189,7 +2214,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReco
                 setFeedback({
                     type: 'error',
                     text: json.error || 'Second-Factor Verification Required For Ticket Actions.',
-                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health' + ticketQueryParam() + '#kings-club-tickets'),
                     actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
                 });
                 return;
@@ -2246,10 +2271,12 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReco
             <div style={S.attrHeader}>
                 <div>
                     <h2 id="kings-club-tickets-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
-                        Pending Kings Club Tickets
+                        {selectedTicket ? 'Selected Kings Club Ticket' : 'Pending Kings Club Tickets'}
                     </h2>
                     <p style={{ ...S.p, color: '#bdd0e2' }}>
-                        Live Invite Signups Ready For Host Ticket Fulfillment And Duplicate Review.
+                        {selectedTicket
+                            ? <a href="/admin/signup-health#kings-club-tickets" style={{ color: '#bfdbfe' }}>View Recent Tickets</a>
+                            : 'Live Invite Signups Ready For Host Ticket Fulfillment And Duplicate Review.'}
                     </p>
                 </div>
                 <div style={S.badgeGroup}>
@@ -2265,7 +2292,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReco
                     >
                         {busyId === 'reconcile' ? 'Syncing...' : 'Sync Queue Statuses'}
                     </button>
-                    {remindableRows.length > 0 && (
+                    {!selectedTicket && remindableRows.length > 0 && (
                         <button
                             type="button"
                             disabled={busyId !== null}
@@ -2343,7 +2370,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onRowsUpdated, onReco
             {filteredRows.length === 0 ? (
                 <p style={{ ...S.p, color: '#aabcc4' }}>
                     {rows.length === 0
-                        ? 'No Kings Club Ticket Queue Signups Recorded Yet.'
+                        ? (selectedTicket ? 'This Ticket Is No Longer Available.' : 'No Kings Club Ticket Queue Signups Recorded Yet.')
                         : 'No Ticket Entries Match The Selected Filter.'}
                 </p>
             ) : (

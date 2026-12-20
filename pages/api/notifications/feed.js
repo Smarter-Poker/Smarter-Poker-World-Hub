@@ -131,8 +131,19 @@ export default async function handler(req, res) {
             return res.status(401).json({ success: false, error: 'Auth required' });
         }
         const userId = serverUser.id;
+        // Realtime detail changes (including rows below page one) use the same
+        // authenticated view, switches and enrichment as a normal page.
+        let ids = null;
+        if (req.query.ids !== undefined) {
+            const raw = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
+            if (req.query.cursor || !raw.length || raw.length > 30 ||
+                raw.some(id => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+                return res.status(400).json({ success: false, error: 'Invalid Notification IDs' });
+            }
+            ids = [...new Set(raw)];
+        }
         const requestedLimit = Number.parseInt(req.query.limit || '50', 10);
-        const limit = Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 50, 1), 100);
+        const limit = ids?.length || Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 50, 1), 100);
         let cursor;
         try { cursor = decodeCursor(req.query.cursor); } catch (error) {
             if (sendServiceKeyMissing(res, error)) return;
@@ -148,16 +159,18 @@ export default async function handler(req, res) {
         // ── Phase 1: Fetch social notifications + page_followers in parallel ──
         // Read personal_notifications as the caller (security_invoker=true) so the
         // feed obeys the exact same RLS visibility boundary as mark-read/delete/unread-count.
+        const personal = withTurnedOffFilters(callerSupabase(req)
+            .from('personal_notifications')
+            .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
+            .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys);
         const [socialResult, followsResult] = await Promise.all([
-            afterCursor(withTurnedOffFilters(callerSupabase(req)
-                .from('personal_notifications')
-                .select('id, type, title, message, data, read, is_read, created_at, user_id, actor_id, action_url, link')
-                .eq('user_id', userId), FEED_VISIBLE_TYPE_OR_FILTER, turnedOffKeys), 'social', cursor)
+            // in-list: bounded by 30 validated notification UUIDs
+            afterCursor(ids ? personal.in('id', ids) : personal, 'social', cursor)
                 .order('created_at', { ascending: false })
                 .order('id', { ascending: false })
                 .limit(limit + 1),
 
-            supabase
+            ids ? { data: [] } : supabase
                 .from('page_followers')
                 .select('page_type, page_id')
                 .eq('user_id', userId)
@@ -381,7 +394,10 @@ export default async function handler(req, res) {
                 || 'Someone';
             
 
-            const displayName = enforceTitleCase(displayNameRaw);
+            // A poker alias is case-sensitive. Do not substitute an old signup
+            // display name or title-case a player's chosen spelling.
+            const isJoin = (n.type === 'club_invite_joined' || n.type === 'member_joined') && n.data?.club_id;
+            const displayName = isJoin && profile?.username ? profile.username : enforceTitleCase(displayNameRaw);
 
             // BUG-28 FIX: Rewrite home_group message with real group name
             // BUG-36 FIX: Handle groups with null name (dev/test groups) and deleted groups.

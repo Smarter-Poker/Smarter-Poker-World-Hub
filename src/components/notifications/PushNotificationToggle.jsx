@@ -50,6 +50,10 @@ export default function PushNotificationToggle({
     const [quietHours, setQuietHours] = useState({ start: null, end: null, tz: null });
     const [devices, setDevices] = useState(null); // null = not loaded yet
     const [dailyCap, setDailyCap] = useState(0);
+    const [joinChannels, setJoinChannels] = useState(null);
+    const [savingChannel, setSavingChannel] = useState('');
+    const [channelError, setChannelError] = useState('');
+    const channelBusy = useRef(false);
     const [loadingPrefs, setLoadingPrefs] = useState(true);
     const mounted = useRef(true);
 
@@ -119,6 +123,7 @@ export default function PushNotificationToggle({
             if (!res.ok) return;
             const json = await res.json();
             if (!mounted.current) return;
+            setJoinChannels(json.joinChannels || null);
             setPrefs(json.prefs || {});
             setMuteAll(json.muteAll === true);
             if (json.quietHours) setQuietHours(json.quietHours);
@@ -129,6 +134,28 @@ export default function PushNotificationToggle({
     }, []);
 
     useEffect(() => { loadPrefs(); }, [loadPrefs]);
+
+    const saveJoinChannel = async (joinChannel, enabled) => {
+        if (channelBusy.current) return;
+        channelBusy.current = true;
+        setSavingChannel(joinChannel);
+        setChannelError('');
+        try {
+            const res = await authFetch('/api/notifications/push-types', {
+                method: 'PATCH', body: JSON.stringify({ joinChannel, enabled }),
+            });
+            const json = await res.json();
+            if (!res.ok || json.ok !== true || json.joinChannels?.[joinChannel] !== enabled) {
+                throw new Error('Unconfirmed channel change');
+            }
+            if (mounted.current) setJoinChannels(json.joinChannels);
+        } catch {
+            if (mounted.current) setChannelError('Could Not Confirm This Change. Reload To Check Your Settings.');
+        } finally {
+            channelBusy.current = false;
+            if (mounted.current) setSavingChannel('');
+        }
+    };
 
     // ---- master switch ----------------------------------------------------
     const handleMaster = async (next) => {
@@ -387,6 +414,33 @@ export default function PushNotificationToggle({
                     />
                 )}
             </div>
+
+            <section className="mt-5 border-t border-white/10 pt-4" aria-label="Confirmed Club Joins">
+                <h4 className="text-sm font-semibold">Confirmed Club Joins</h4>
+                <p className="mt-1 text-xs text-gray-400">
+                    Choose How To Hear About New Members Across Your Account. Club Updates,
+                    Global Settings And Device Permissions Still Apply.
+                </p>
+                {joinChannels ? [
+                    ['feed', 'In-App Notifications'],
+                    ['push', 'Push Notifications'],
+                    ['sound', 'Notification Sound'],
+                    ['email', 'Email To My Verified Address'],
+                ].map(([key, label]) => (
+                    <div key={key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span>{label}</span>
+                        <Switch label={'Club Joins, ' + label} checked={joinChannels[key] === true}
+                            disabled={!!savingChannel} onChange={(enabled) => saveJoinChannel(key, enabled)} />
+                    </div>
+                )) : !loadingPrefs && (
+                    <button type="button" className="mt-2 text-sm underline" onClick={loadPrefs}>
+                        Could Not Load Club Alerts. Try Again
+                    </button>
+                )}
+                <div role="status" className="text-xs text-gray-300">
+                    {savingChannel ? 'Saving...' : channelError}
+                </div>
+            </section>
 
             {needsIosInstall && (
                 <div className="mt-4 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">

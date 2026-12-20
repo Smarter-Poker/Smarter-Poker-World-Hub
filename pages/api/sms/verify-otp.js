@@ -670,13 +670,11 @@ export default async function handler(req, res) {
                                   email: authedEmail || '',
                                   phone: cleanPhone || '',
                               });
-                              const { notify } = await import('../../../src/lib/notify.js');
                               adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
                                   userId: authedUserId,
                                   explicitOffer: resolvedAdOfferType,
                                   email: authedEmail || '',
                                   phone: cleanPhone || '',
-                                  notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
                               });
                           }
                       } catch (adOfferThrow) {

@@ -57,18 +57,10 @@ export default async function handler(req, res) {
             return res.status(400).json({ success: false, error: 'Too many IDs (max 100)' });
         }
 
-        // Delete only notifications belonging to this user
-        // .select() so the response can report what was ACTUALLY deleted.
-        // `deleted: deleteIds.length` below reported the count the caller ASKED
-        // for -- so passing ids belonging to another user (which the
-        // .eq('user_id') filter correctly refuses to touch) still came back as
-        // "deleted: N". The number was never a fact, just an echo of the input.
+        // One atomic, caller-scoped operation. Join receipts stay dismissed
+        // across updates and retries. Other notifications keep hard deletion.
         const { data: deletedRows, error } = await callerSupabase(req)
-            .from('notifications')
-            .delete()
-            .eq('user_id', userId)
-            .in('id', deleteIds)
-            .select('id');
+            .rpc('dismiss_personal_notifications', { p_ids: deleteIds });
 
         if (error) {
             console.warn('[Notifications Delete] Error:', error);

@@ -15,10 +15,10 @@ export function notificationMessageText(notification) {
   const text = String(message);
   // The feed already prints the current player name in bold. A receipt
   // also has the alias at join time, which can now be a different name.
-  if (notification.type === 'club_invite_joined' && notification.actor_name &&
+  if ((notification.type === 'club_invite_joined' || notification.type === 'member_joined') && notification.actor_name &&
       notification.actor_name !== notification.title && notification.data?.referee_id &&
       notification.data?.club_id) {
-    return text.replace(/^.+? (?=Joined .+ From Your Invite\.)/i, '');
+    return text.replace(/^.+? (?=Joined (?!On )|Requested To Join )/i, '');
   }
   if (notification?.type !== 'financial_digest') return text;
   return text.replace(BARE_FIGURE, (_m, lead, sign, whole, cents = '') => {

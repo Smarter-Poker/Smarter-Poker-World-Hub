@@ -40,7 +40,7 @@ export async function loadGateContext(supabase, userIds, { strict = false } = {}
     const [prefsRes, legacyRes] = await Promise.all([
         supabase
             .from('notification_preferences')
-            .select('user_id, push_enabled, mute_all, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz, daily_push_cap')
+            .select('user_id, push_enabled, mute_all, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz, daily_push_cap, preferences')
             .in('user_id', ids),
         supabase
             .from('user_notification_preferences')
@@ -48,7 +48,8 @@ export async function loadGateContext(supabase, userIds, { strict = false } = {}
             .in('user_id', ids),
     ]);
 
-    if (strict && (prefsRes?.error || legacyRes?.error || !Array.isArray(prefsRes?.data) || !Array.isArray(legacyRes?.data))) {
+    const unavailable = !!(prefsRes?.error || legacyRes?.error || !Array.isArray(prefsRes?.data) || !Array.isArray(legacyRes?.data));
+    if (strict && unavailable) {
         throw new Error('Push preference lookup failed');
     }
 
@@ -57,7 +58,7 @@ export async function loadGateContext(supabase, userIds, { strict = false } = {}
     const prefsById = new Map((prefsRes?.data || []).map((r) => [r.user_id, r]));
     const legacyById = new Map((legacyRes?.data || []).map((r) => [r.user_id, r]));
     for (const id of ids) {
-        ctx.set(id, { prefs: prefsById.get(id) || null, legacy: legacyById.get(id) || null });
+        ctx.set(id, { prefs: prefsById.get(id) || null, legacy: legacyById.get(id) || null, ...(unavailable ? { unavailable } : {}) });
     }
     return ctx;
 }
@@ -85,6 +86,7 @@ export function gateDecision({ prefs, legacy } = {}, event, opts = {}) {
     }
 
     if (prefs.mute_all === true) return { allowed: false, reason: 'mute_all' };
+    if (opts.confirmedJoin && prefs.preferences?.club_join?.push === false) return { allowed: false, reason: 'club_join_push_disabled' };
     if (prefs.push_enabled === false) return { allowed: false, reason: 'push_disabled' };
     // Off now (false or a live snooze), or its phone switch is off
     // (phone:<key> = false keeps the bell row and drops only the push).
