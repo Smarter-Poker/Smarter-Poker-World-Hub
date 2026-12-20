@@ -20,6 +20,13 @@ try:
  r=call([pg/'initdb','-D',cluster/'data','-U','postgres','--auth-local=trust','--auth-host=trust','--no-locale','--encoding=UTF8']);assert r.returncode==0,r.stderr
  with (cluster/'data/postgresql.conf').open('a') as f:f.write(f"\nlisten_addresses='127.0.0.1'\nunix_socket_directories=''\nport={port}\nshared_buffers='16MB'\n")
  r=call([pg/'pg_ctl','-D',cluster/'data','-l',cluster/'server.log','-w','start']);assert r.returncode==0,r.stderr+(cluster/'server.log').read_text()
+ # Qualify the measurement contract with legacy and current receipt shapes.
+ fixture=(root/'scripts/ci/fixtures/arena-measurement.sql').read_text()
+ clicks=next((root/'supabase/migrations').glob('*_arena_onboarding_clicks.sql')).read_text()
+ report=next((root/'supabase/migrations').glob('*_arena_onboarding_metrics.sql')).read_text()
+ ok("CREATE DATABASE arena_measurement;")
+ ok("\\connect arena_measurement\n"+fixture.replace('-- METRICS MIGRATION',clicks+report))
+ ok("DROP DATABASE arena_measurement; DROP ROLE anon,authenticated,service_role;")
  ok((root/'scripts/ci/fixtures/club-messenger-welcome.sql').read_text())
  migration=(root/'supabase/migrations/20261016033645_club_messenger_welcome_and_verified_relationships.sql').read_text()
  ok(migration)
