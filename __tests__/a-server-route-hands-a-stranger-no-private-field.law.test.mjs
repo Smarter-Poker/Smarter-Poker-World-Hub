@@ -43,6 +43,7 @@ const PRIVATE = new Set([...OWNER_ONLY_PROFILE_COLUMNS, ...SENSITIVE_PROFILE_COL
 
 // Reviewed 2026-10-06. Each entry says why the read never reaches a stranger.
 const REVIEWED = {
+  'src/lib/server/messengerAccounts.mjs': 'STAFF: caller-token fn_is_platform_admin must return true before reading real names of authorized direct conversation peers',
   'pages/api/admin/check-auth-uuid.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-notification-actors.js': 'STAFF: 404 in production before any read',
   'pages/api/admin/check-profiles-avatars.js': 'STAFF: 404 in production before any read',

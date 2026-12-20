@@ -44,6 +44,7 @@ import { eventBus, EventType, busEmit } from '../../src/engine/EventBus';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
 import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
+import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
     mergeMessengerPendingMessages, reconcileMessengerMessage, acknowledgeMessengerSend,
@@ -2743,6 +2744,7 @@ function MessengerPage() {
             const newConv = {
                 id: convId,
                 otherUser,
+                pokerAlias: otherUser.username,
                 last_message_preview: null,
                 last_message_at: new Date().toISOString(),
                 unreadCount: 0,
@@ -3092,7 +3094,9 @@ function MessengerPage() {
     };
 
     const continuityButtonStyle = { minHeight: 44, border: `1px solid ${C.border}`, borderRadius: 8, background: C.card, color: C.blue, padding: '8px 12px', cursor: 'pointer', fontSize: 13, fontWeight: 600 };
-    const otherUser = activeConversation?.otherUser;
+    // Refresh account details on inbox updates, including after an alias change.
+    const currentThread = conversations.find(row => row.id === activeConversation?.id) || activeConversation;
+    const otherUser = currentThread?.otherUser;
 
     // A group thread has no other user, so every header that read otherUser
     // rendered blank for one - including the union's weekly statement thread.
@@ -3103,6 +3107,8 @@ function MessengerPage() {
         || activeConversation?.title
         || activeConversation?.group_name
         || (activeConversation?.is_group ? 'Group' : '');
+    const account = dockAccount(currentThread, user?.id, activeTitle);
+    const accountLabel = dockAccountLabel(currentThread, user?.id, activeTitle);
 
     return (
         <Fragment key="messenger-authenticated">
@@ -3422,6 +3428,7 @@ function MessengerPage() {
                         ) : (
                             <Fragment key="inbox-list">                                {/* Regular Conversations */}
                                 {organizeConversations(conversations, {
+                                    viewerId: user.id,
                                     pinnedIds: pinnedConvoIds,
                                     unreadOnly: router.query.filter === 'unread',
                                     query: searchQuery,
@@ -3726,11 +3733,12 @@ function MessengerPage() {
 
                                     {activeConversation.isAccounting || !otherUser?.username
                                         ? <div key="header-avatar-plain" style={{ flexShrink: 0 }}><Avatar name={activeTitle} size={isMobile ? 36 : 40} showOnline={false} /></div>
-                                        : <Link key="header-avatar-link" href={`/hub/user/${otherUser.username}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
+                                        : <Link key="header-avatar-link" href={`/hub/user/${encodeURIComponent(otherUser.username)}`} style={{ flexShrink: 0 }}><Avatar src={otherUser.avatar_url} name={activeTitle} size={isMobile ? 36 : 40} online={isActiveOtherOnline} /></Link>}
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div style={{ color: C.text, fontWeight: 600, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{activeTitle}</span></div>
+                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{account.name}</span></div>
+                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}>{account.alias}</div>}
                                         {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
                                         </div>}
@@ -3974,7 +3982,7 @@ function MessengerPage() {
                                         <Avatar src={otherUser?.avatar_url} name={activeTitle} size={80} showOnline={false} />
                                         <div style={{ marginTop: 12, fontWeight: 600, fontSize: 17 }}><span>{activeTitle}</span></div>
                                         <div style={{ color: C.textSec, fontSize: 13 }}><span>Smarter.Poker Member</span></div>
-                                        {otherUser?.username && <Link href={`/hub/user/${otherUser.username}`} style={{
+                                        {otherUser?.username && <Link href={`/hub/user/${encodeURIComponent(otherUser.username)}`} style={{
                                             display: 'inline-block',
                                             marginTop: 12,
                                             padding: '8px 16px',
@@ -4244,7 +4252,7 @@ function MessengerPage() {
                                             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
                                                 <div style={{ textAlign: 'center', marginBottom: 20 }}>
                                                     <Avatar src={otherUser?.avatar_url} name={activeTitle} size={64} online={!activeConversation.is_group && isActiveOtherOnline} theme={C} />
-                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }}>{activeTitle}</div>
+                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }} data-user-content>{accountLabel}</div>
                                                     {!activeConversation.isAccounting && !activeConversation.is_group && otherUser?.username && (
                                                         <Link
                                                             href={`/hub/user/${encodeURIComponent(otherUser.username)}`}

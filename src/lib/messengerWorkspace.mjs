@@ -834,14 +834,18 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
         cachedAccountingMap(db, ids, userId, readCache),
     ]);
     const clubBrands = new Map();
-    if (ids.length && !internal.countsOnly && !authorizeOne) {
+    // Rendered feed/dock scopes also need brand protection before account
+    // lookup. Groups, invoices and count/authorization probes need no read.
+    if (!authorizeOne && (!internal.countsOnly || internal.feed || internal.recentLimit)) {
+        const directIds = unique.filter(c => !c.is_group && c.other_user_id)
+            .map(c => c.conversation_id || c.id).filter(id => !accounting.has(id));
         // Bounded batches. One unbatched IN list of every inbox id exceeded the
         // database gateway's URL limit once an agent's inbox passed ~650
         // threads (2026-11-06: 673 ids = 26.7KB -> plain 400 Bad Request), and
         // because every resolve runs this, opening, reading and sending in ANY
         // conversation failed with "Read Status Could Not Be Saved".
         const branded = [];
-        for (const batch of idBatches(ids)) {
+        for (const batch of idBatches(directIds)) {
             branded.push(...await rows(db.from('social_messages').select('conversation_id,media_metadata,created_at')
                 .in('conversation_id', batch).neq('sender_id', userId).contains('media_metadata', { is_club_identity: true })
                 .order('created_at', { ascending: false }).limit(500), 'club identity messages'));
@@ -865,8 +869,7 @@ async function loadSingleMessengerScope(db, userId, request, internal = {}) {
             unreadCount: Number(c.unread_count || 0), last_read_at: c.last_read_at || null,
             isRequest: !!m.is_request, requestSenderId: m.request_sender_id,
             otherUser: !c.is_group && c.other_user_id ? {
-                id: c.other_user_id, username: name,
-                display_name: name, full_name: name,
+                id: c.other_user_id, display_name: name,
                 avatar_url: brand?.club_avatar || c.other_user_avatar,
                 is_club_identity: !!brand, club_id: brand?.club_id || null,
             } : null,

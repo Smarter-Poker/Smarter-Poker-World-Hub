@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/dockState.mjs';
+import { dockAccount, dockAccountLabel, dockCapacity, dockLayout, dockNotificationLayout, dockHasSurface, dockPreviewLayout, isDockResolutionCurrent, updateDockPreviews, restoreDock, updateDock, DOCK_MAX_CHATS } from '../src/components/messenger/dock/dockState.mjs';
+import { messengerAccounts } from '../src/lib/server/messengerAccounts.mjs';
+import { organizeConversations } from '../src/lib/messengerOrganization.mjs';
+
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const open = (rows,n,options={}) => updateDock(rows,{type:'open',conversation:{id:id(n),title:`Player ${n}`},...options});
 test('idle has no launcher; a new authorized notice is dismissible without opening or marking read',()=>{
@@ -177,4 +180,66 @@ test('MessengerChat, messengerSendOperation and messenger.js normalize raw timeo
  const page = readFileSync(new URL('../pages/hub/messenger.js', import.meta.url), 'utf8');
  assert.ok(page.includes('setInboxError(dockFailureText(error));'));
  assert.ok(!page.includes("setInboxError(error.message || 'Inbox Unavailable. Please Retry.')"));
+});
+
+const peer = { id: 'peer', display_name: 'Cody' };
+async function account(allowed, error = null) {
+    const conversation = { id: 'chat', otherUser: peer };
+    const excluded = [{ is_group: true }, { isAccounting: true }, { club: true }].map(row =>
+        ({ ...row, otherUser: { ...peer, is_club_identity: !!row.club } }));
+    const workspace = { conversation, conversations: [conversation, ...excluded] };
+    let fields;
+    const caller = { rpc(name) {
+        assert.equal(name, 'fn_is_platform_admin');
+        return { data: allowed, error };
+    } };
+    const db = { from(table) {
+        assert.equal(table, 'profiles');
+        return { select(columns) {
+            fields = columns;
+            return { in(key, ids) {
+                assert.equal(key, 'id');
+                assert.deepEqual(ids, ['peer']);
+                return { data: [{ id: 'peer', username: 'RiverAce', full_name: 'Cody Example', email: 'private' }] };
+            } };
+        } };
+    } };
+    await messengerAccounts(db, caller, 'viewer', workspace);
+    for (const row of excluded) {
+        assert.equal(row.pokerAlias, undefined);
+        assert.equal(row.staffName, undefined);
+    }
+    assert.equal(conversation.otherUser.username, 'RiverAce');
+    assert.equal(conversation.pokerAlias, 'RiverAce');
+    assert.equal(JSON.stringify(conversation.otherUser).includes('Example'), false);
+    assert.equal(JSON.stringify(workspace).includes('private'), false);
+    return { workspace, fields };
+}
+
+test('players, club roles and uncertain permission never query or receive real names', async () => {
+    for (const [allowed, error] of [[false], [null], ['true'], [true, { code: '42501' }]]) {
+        const { workspace, fields } = await account(allowed, error);
+        assert.equal(fields, 'id,username,alias');
+        assert.equal(JSON.stringify(workspace).includes('Example'), false);
+        assert.equal(organizeConversations(workspace.conversations, { query: 'Example' }).length, 0);
+    }
+});
+
+test('only the verified staff viewer gets the real name for lookup alongside the poker alias', async () => {
+    const { workspace, fields } = await account(true);
+    assert.match(fields, /full_name/);
+    assert.equal(dockAccountLabel(workspace.conversation, 'viewer'), 'Cody Example @RiverAce');
+    assert.equal(dockAccountLabel(workspace.conversation, 'other'), 'Cody @RiverAce');
+    assert.equal(dockAccount({ ...workspace.conversation, pokerAlias: 'CODY' }, 'other').alias, null);
+    assert.deepEqual(workspace.conversation.staffName, { viewerId: 'viewer', realName: 'Cody Example' });
+    for (const query of ['example', '@riverace', 'RIVERACE']) {
+        assert.deepEqual(organizeConversations(workspace.conversations, { query, viewerId: 'viewer' }), [workspace.conversation]);
+    }
+    assert.deepEqual(organizeConversations(workspace.conversations, { query: 'example', viewerId: 'another' }), []);
+});
+
+test('account projection follows workspace authorization and uses the request token', () => {
+    const route = readFileSync(new URL('../pages/api/messenger/get-conversations.js', import.meta.url), 'utf8');
+    assert.match(route, /await getMessengerWorkspace[^;]+;\s*try \{\s*await messengerAccounts\(getSupabase\(\), callerSupabase\(req\), userId, workspace\)/);
+    assert.match(route, /private, no-store/);
 });
