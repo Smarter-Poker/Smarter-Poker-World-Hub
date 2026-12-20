@@ -65,11 +65,14 @@ export async function resolveAuthenticatedCapiCaller(req, { authResolver = getSe
   const meta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {};
   const fullName = meta.full_name || meta.name || '';
   const split = splitFullName(fullName);
+  const appMeta = user.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : {};
+  const clubInviteCode = String(meta.club_invite_code || appMeta.signup_referral?.code || '').trim().toUpperCase();
   return {
     userId: user.id,
     email: typeof user.email === 'string' ? user.email : '',
     firstName: (typeof meta.first_name === 'string' && meta.first_name.trim()) || split.firstName || '',
     lastName: (typeof meta.last_name === 'string' && meta.last_name.trim()) || split.lastName || '',
+    ...(clubInviteCode ? { clubInviteCode } : {}),
   };
 }
 // Conversion receipts (`meta_conversion_receipts`) & Lead Ads matching (`meta_lead_ads_intake`)

@@ -143,7 +143,7 @@ export default async function handler(req, res) {
           // Step 1: Check if profile exists by user_id
           const { data: existingProfile, error: checkError } = await getSupabase()
               .from('profiles')
-              .select('id, username, full_name, email, avatar_url, birth_year, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
+              .select('id, username, full_name, email, avatar_url, arena_avatar_url, birth_year, created_at, last_active, is_online, diamonds, phone_verified, referred_by, is_horse')
               .eq('id', user_id)
               .maybeSingle();
 
@@ -183,7 +183,26 @@ export default async function handler(req, res) {
                   isExpiringMetaAvatarUrl(existingProfile.avatar_url) &&
                   birthAvatarUrl &&
                   !isExpiringMetaAvatarUrl(birthAvatarUrl);
-              if (!presenceFresh || needsAvatarHeal) {
+              const chosenFreeAvatar = typeof existingProfile.avatar_url === 'string'
+                  && /^\/avatars\/free\/[A-Za-z0-9._-]+\.(?:webp|png|jpg|jpeg)$/i.test(existingProfile.avatar_url.trim())
+                  ? existingProfile.avatar_url.trim()
+                  : null;
+              const needsArenaAvatarSync = Boolean(
+                  chosenFreeAvatar && (
+                      !existingProfile.arena_avatar_url
+                      || existingProfile.arena_avatar_url === DEFAULT_POKER_AVATAR_PERSISTED
+                  )
+              );
+              const metaBirthYear = Number(authUser?.user_metadata?.birth_year);
+              const maxAdultYear = new Date().getFullYear() - 18;
+              const backfillBirthYear = (
+                  existingProfile.birth_year == null
+                  && authUser?.user_metadata?.age_18_confirmed === true
+                  && Number.isInteger(metaBirthYear)
+                  && metaBirthYear >= 1900
+                  && metaBirthYear <= maxAdultYear
+              ) ? metaBirthYear : null;
+              if (!presenceFresh || needsAvatarHeal || needsArenaAvatarSync || backfillBirthYear != null) {
                   const { error: err_profiles_rzlwk } = await getSupabase()
                     .from('profiles')
                     .update({
@@ -191,9 +210,17 @@ export default async function handler(req, res) {
                           last_active: new Date().toISOString(),
                           is_online: true,
                           ...(needsAvatarHeal ? { avatar_url: birthAvatarUrl } : {}),
+                          ...(needsArenaAvatarSync ? { arena_avatar_url: chosenFreeAvatar } : {}),
+                          ...(backfillBirthYear != null ? { birth_year: backfillBirthYear } : {}),
                       })
                       .eq('id', user_id);
                   if (err_profiles_rzlwk) console.warn('[Supabase] Silent mutation failed in profiles:', err_profiles_rzlwk.message);
+                  if (!err_profiles_rzlwk && backfillBirthYear != null) {
+                      existingProfile.birth_year = backfillBirthYear;
+                  }
+                  if (!err_profiles_rzlwk && needsArenaAvatarSync) {
+                      existingProfile.arena_avatar_url = chosenFreeAvatar;
+                  }
 
                   // A player's PLAYER wallet is created by a trigger at signup
                   // (handle_new_user_v2_create_wallet). During the hourly
