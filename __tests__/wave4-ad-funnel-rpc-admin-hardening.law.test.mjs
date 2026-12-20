@@ -585,7 +585,8 @@ test('Wave 6 Law 9: server-verified alias suggestions, zero-stall Step 2, WebOTP
 test('Wave 6 Law 10: KingsClubOfferBanner clearance/session parity, verify-otp chip claim, and seoFunnel 100% cap', () => {
   const bannerSrc = read('src/components/seo/KingsClubOfferBanner.jsx');
   assert.match(bannerSrc, /var\(--sp-bottom-nav-height,\s*0px\)/, 'banner must clear mobile BottomNavBar');
-  assert.match(bannerSrc, /credentials:\s*'include'/, 'banner must work for cookie-authenticated sessions');
+  assert.match(bannerSrc, /if \(!token\) return;/, 'banner must not fire 401 requests for anonymous visitors');
+  assert.match(bannerSrc, /credentials:\s*'include'/, 'banner must send session credentials alongside bearer token');
   assert.match(bannerSrc, /router\?\.asPath/, 'banner must re-check on navigation');
   assert.match(bannerSrc, /setOffer\(null\)/, 'banner must clear once offer is claimed');
 
