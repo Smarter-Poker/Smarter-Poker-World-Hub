@@ -2245,6 +2245,12 @@
       "sha256": "dedaa41c151340bc4e8d57bef4df730604a3644f68730937fc34780a58fb9f51",
       "installedVersion": "20261220210528",
       "installedName": "club_join_admission_capture"
+    },
+    {
+      "path": "supabase/migrations/20261220212200_isolate_club_join_certification.sql",
+      "sha256": "37f4d8adff63351e0f5a2fdb4c6684be545df2f45668bc9c5ce5a74e17891ef9",
+      "installedVersion": "20261220212220",
+      "installedName": "isolate_club_join_certification"
     }
   ]
 }
