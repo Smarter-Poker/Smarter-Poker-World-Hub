@@ -27,6 +27,14 @@ alter table public.api_rate_limit_refusals enable row level security;
 revoke all on public.api_rate_limit_refusals from public, anon, authenticated, service_role;
 grant select on public.api_rate_limit_refusals to service_role;
 
+-- New function, not a replacement: abort rather than overwrite a body someone
+-- else installed under this name (Club Arena migrates this database too).
+do $$ begin
+  if to_regprocedure('public.fn_record_rate_limit_refusals(jsonb)') is not null then
+    raise exception 'fn_record_rate_limit_refusals(jsonb) already exists; read the installed body before replacing it';
+  end if;
+end $$;
+
 create or replace function public.fn_record_rate_limit_refusals(p_rows jsonb)
 returns integer
 language plpgsql
