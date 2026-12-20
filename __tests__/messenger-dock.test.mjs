@@ -258,3 +258,18 @@ test('the alias opens the exact Hub account, never a display name or fallback al
         assert.equal(dockProfilePath({ ...conversation, ...overrides }), null);
     }
 });
+
+test('the rendered alias is an independent profile link, even when it doubles as the name', async () => {
+    const { default: { AccountLabel } } = await import('./helpers/messengerAlias.mjs');
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const render = conversation => renderToStaticMarkup(createElement(AccountLabel, {
+        conversation, account: dockAccount(conversation, 'viewer'),
+    }));
+    const dm = { pokerAlias: 'RiverAce', otherUser: { username: 'RiverAce' } };
+    const html = render(dm);
+    assert.match(html, /<a href="\/hub\/user\/RiverAce" target="_blank" rel="noopener noreferrer"[^>]*>RiverAce<\/a>/);
+    assert.match(render({ ...dm, title: 'Jamie' }), /Jamie .*<a [^>]*>@RiverAce<\/a>/);
+    assert.doesNotMatch(render({ ...dm, is_group: true }), /<a /);
+    assert.doesNotMatch(render({ ...dm, pokerAlias: 'Stale' }), /<a /);
+});

@@ -6,6 +6,7 @@
 //   2. the dock and feed asked fn_club_notice_unread_counts once per club;
 //   3. the badge polled get-header-stats every 30 s and the dock re-read the
 //      whole inbox for every incoming message, hidden tabs included.
+import aliasComponents from './helpers/messengerAlias.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -315,6 +316,7 @@ test('P0-B: MessengerDock skips workspace=resolve when popups/notifications are 
             if (spec === 'react') return React;
             if (spec === './DockIcons') return { MessageCircle: () => null, X: () => null, ExternalLink: () => null, Settings: () => null, Check: () => null };
             if (spec === './dockState.mjs') return dockStateMod;
+            if (spec === './PokerAlias') return aliasComponents;
             if (spec === './MessengerChat') return { __esModule: true, default: () => null };
             if (spec === './dockContinuityOwner.mjs') return continuityOwnerMod;
             if (spec.endsWith('messengerPreview.mjs')) return previewMod;
