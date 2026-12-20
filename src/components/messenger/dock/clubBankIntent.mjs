@@ -1,18 +1,46 @@
-// Hub's Club Bank subset of Club Arena services/AgentWalletIntent.ts.
+// Hub's Cashier subset of Club Arena services/AgentWalletIntent.ts.
 // Storage name, digest, lock and acknowledgement must work across both clients.
 // Only a hash and an operation UUID are saved. Unknown outcomes keep that ID.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const submissions = new Map();
 
+const sendRoutes = {
+    club_bank: { kind: 'club_bank_send', rpc: 'fn_club_bank_send', after: 'bank_after' },
+    agent_wallet: { kind: 'agent_send', rpc: 'fn_agent_wallet_send', after: 'agent_wallet_after' },
+    player_wallet: { kind: 'player_send', rpc: 'fn_cashier_player_wallet_send', after: 'player_wallet_after' },
+    promo_wallet: { kind: 'promo_send', rpc: 'fn_promo_wallet_send', after: 'sender_promo_after' },
+    club_promo_wallet: { kind: 'club_promo_send', rpc: 'fn_club_promo_wallet_send', after: 'pot_after' },
+};
+
+// Promo RPCs interpret legacy 'agent_wallet' as a promo credit. Use the
+// explicit Cashier destinations for both the request and its receipt.
+function wireDestination(kind, destination) {
+    if (kind === 'promo_send' || kind === 'club_promo_send') {
+        if (destination === 'agent_wallet') return 'cashier_agent_wallet';
+        if (destination === 'promo_wallet') return 'cashier_promo_wallet';
+    }
+    return destination;
+}
+
+export function cashierSendRoute(source, destination) {
+    if (!Object.prototype.hasOwnProperty.call(sendRoutes, source) ||
+        !['agent_wallet', 'player_wallet', 'promo_wallet'].includes(destination))
+        throw new Error('Invalid Cashier Wallet');
+    const route = sendRoutes[source];
+    return { kind: route.kind, rpc: route.rpc, destination: wireDestination(route.kind, destination) };
+}
+
 export function confirmedAgentWalletReceipt(row, amount, kind, destination) {
-    return kind === 'club_bank_send' && row?.success === true &&
-        UUID.test(row.transaction_id) && row.amount === amount && row.destination === destination &&
-        Number.isFinite(row.bank_after) && row.bank_after >= 0 &&
+    const route = Object.values(sendRoutes).find(entry => entry.kind === kind);
+    return !!route && row?.success === true && typeof row.transaction_id === 'string' &&
+        (kind !== 'player_send' || row.source === 'player_wallet') &&
+        UUID.test(row.transaction_id) && row.amount === amount && row.destination === wireDestination(kind, destination) &&
+        Number.isFinite(row[route.after]) && row[route.after] >= 0 &&
         Number.isFinite(row.recipient_balance_after) && row.recipient_balance_after >= 0;
 }
 
 export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination }, submit) {
-    if (!['club_bank_send', 'club_bank_claim'].includes(kind) || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
+    if ((kind !== 'club_bank_claim' && !Object.values(sendRoutes).some(entry => entry.kind === kind)) || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
         Math.round(amount * 100) / 100 !== amount) throw new Error('Invalid Club Bank Transfer');
     const scope = JSON.stringify([
         userId.toLowerCase(), clubId.toLowerCase(), targetId.toLowerCase(),
