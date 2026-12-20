@@ -849,7 +849,7 @@ test('Wave 3A + 3B source-contract hardening: SW, telemetry, admin consoles, MFA
   assert.match(loginJs, /hadAuthErrorRef/);
 
   const overlay = read('src/components/ui/GlobalPageOverlay.jsx');
-  assert.match(overlay, /if \(!overlayPage\) return;/);
+  assert.match(overlay, /if \(overlayPage !== 'notifications'\) return;/);
 
   const fullOverlay = read('src/components/ui/FullScreenPageOverlay.js');
   assert.match(fullOverlay, /if \(isOpen && !isNative\)/);

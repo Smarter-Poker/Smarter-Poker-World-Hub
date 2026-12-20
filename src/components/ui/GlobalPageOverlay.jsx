@@ -68,12 +68,11 @@ export default function GlobalPageOverlay() {
   const closeOverlay = usePageOverlayStore((s) => s.closeOverlay);
   const setNotifClearedCount = usePageOverlayStore((s) => s.setNotifClearedCount);
 
-  // Opening any overlay preserves the current page. Following a link or
-  // pressing browser Back/Forward must reveal the destination once navigation
-  // succeeds, including hash links within the same page. Failed navigation
-  // keeps the overlay open.
+  // Opening the feed preserves the current page. Following a notification
+  // must reveal its destination once navigation succeeds, including invoice
+  // links within the same Messenger page. Failed navigation keeps the feed.
   useEffect(() => {
-    if (!overlayPage) return;
+    if (overlayPage !== 'notifications') return;
     const revealDestination = () => closeOverlay();
     router.events.on('routeChangeComplete', revealDestination);
     router.events.on('hashChangeComplete', revealDestination);
