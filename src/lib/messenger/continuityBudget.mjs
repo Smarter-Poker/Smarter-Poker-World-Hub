@@ -15,8 +15,21 @@
 // cap follows; __tests__/messenger-autosave-is-never-throttled.law.test.mjs
 // fails if any client timer stops matching these numbers.
 
+// The fastest any surface saves. The floating dock uses these two delays (its
+// files are byte-identical with Club Arena's copy and keep them as literals).
 export const DRAFT_SAVE_DELAY_MS = 600;
 export const POSITION_SAVE_DELAY_MS = 400;
+
+// The full-page messenger (owner instruction, 2026-12-20):
+//   - a draft is saved to the account 1.5 s after typing pauses, which cuts
+//     database writes by more than half against 600 ms; the draft is on the
+//     device from the first keystroke either way;
+//   - the reading position is saved when the person leaves the conversation,
+//     hides the tab or closes the page, never while they are still scrolling;
+//   - save notices from other tabs are answered with one re-read per
+//     conversation per PEER_REREAD_DELAY_MS, not one per notice.
+export const FULL_PAGE_DRAFT_SAVE_DELAY_MS = 1500;
+export const PEER_REREAD_DELAY_MS = 750;
 export const CONTINUITY_WINDOW_MS = 60_000;
 
 // The most automatic saves one composer can produce in a window: a save can
