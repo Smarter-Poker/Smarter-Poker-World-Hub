@@ -16,6 +16,8 @@ import './pnm-intent-landing-pages.law.test.mjs';
 import './training-header-seals-are-emblems.test.mjs';
 import './training-counts-agree-with-their-number.test.mjs';
 import './training-components-smarterdesign-palette.law.test.mjs';
+// 2026-12-20: training answers, Leak Finder progress and Flashcards match their limits.
+import './training-assistant-request-caps.law.test.mjs';
 import './image-header-scene-is-sized-for-the-device.test.mjs';
 import './video-library-breadcrumbs.test.mjs';
 import './video-library-mobile-phase8-delivery.test.mjs';
