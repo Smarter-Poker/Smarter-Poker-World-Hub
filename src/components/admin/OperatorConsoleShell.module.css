@@ -105,7 +105,7 @@
 .liveState { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; color: #9fb1b8; }
 .liveState i { width: 6px; height: 6px; border-radius: 50%; background: var(--console-nickel); box-shadow: 0 0 7px rgba(138,161,172,.58); }
 .stage { position: relative; min-height: calc(100vh - 62px); isolation: isolate; }
-.stage::before, .stage::after { position: fixed; z-index: 240; top: calc(62px + env(safe-area-inset-top, 0px)); bottom: 0; width: 4px; pointer-events: none; content: ''; background: linear-gradient(90deg, #8aa1ac, #14242c 38%, #020507); box-shadow: 0 0 12px rgba(0,0,0,.8); }
+.stage::before, .stage::after { position: fixed; z-index: 240; top: 0; bottom: 0; width: 4px; pointer-events: none; content: ''; background: linear-gradient(90deg, #8aa1ac, #14242c 38%, #020507); box-shadow: 0 0 12px rgba(0,0,0,.8); }
 .stage::before { left: 0; }
 .stage::after { right: 0; transform: scaleX(-1); }
 
