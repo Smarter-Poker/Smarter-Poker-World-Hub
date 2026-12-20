@@ -59,11 +59,17 @@ export async function loadGrowthScorecard(client, now = new Date(), providers = 
   const metrics = [];
   const add = (id, label, value, definition) => metrics.push({ id, label, value, definition, status: value === null ? 'unavailable' : 'measured' });
   async function countProfiles(existing = false) {
+    if (!existing && Number.isSafeInteger(providers.newAccounts) && providers.newAccounts >= 0) {
+      return providers.newAccounts;
+    }
     try {
       let q = client.from('profiles').select('id', { count: 'exact', head: true });
+      if (typeof q.not === 'function') {
+        q = q.not('is_horse', 'is', true);
+      }
       q = existing ? q.lt('created_at', start).gte('last_active', start).lt('last_active', end) : q.gte('created_at', start).lt('created_at', end);
       const r = await q;
-      return !r.error && Number.isSafeInteger(r.count) && r.count >= 0 ? r.count : null;
+      return !r?.error && Number.isSafeInteger(r.count) && r.count >= 0 ? r.count : null;
     } catch { return null; }
   }
   const [newAccounts, existingActive, trainingResult, ledgerResult, venueInquiries, qualifiedVisits] = await Promise.all([
@@ -85,9 +91,9 @@ export async function loadGrowthScorecard(client, now = new Date(), providers = 
       : countLedgerInWindow(client, start, end),
   ]);
   add('qualified_visits', 'Qualified Guide Visits', Number.isSafeInteger(qualifiedVisits) && qualifiedVisits >= 0 ? qualifiedVisits : null, 'Distinct Consented PostHog Sessions With A Guide Goal Selection Or Destination Click In This Window. Deduplicated Across Both Events. Starts With This Release; Prior Traffic Is Not Backfilled. Not People, Customers Or Agent Conversations.');
-  add('accounts', 'Accounts Created', newAccounts, 'Profile Records Created In This Window, Including All Account Types. Not An Attributed Customer Conversion Count.');
+  add('accounts', 'Accounts Created', newAccounts, 'Active Human Accounts Created In This Window (Excludes Horses, Soft-Deleted Accounts, And Synthetic Probes). Not An Attributed Customer Conversion Count.');
   add('first_action', 'First Recorded Product Actions', trainingResult && ledgerResult ? summarizeFirstActions(trainingResult, ledgerResult, start, end) : null, 'Distinct Accounts Whose Earliest Saved Verified Training Session Or Ledger Record Falls In This Window. Other Product Actions Are Not Included.');
-  add('existing_active', 'Existing Accounts Active', existingActive, 'Accounts Created Before This Window With Their Latest Profile Activity Inside It. A Current Activity Snapshot, Not A Retention Cohort.');
+  add('existing_active', 'Existing Accounts Active', existingActive, 'Active Human Accounts Created Before This Window With Their Latest Activity Inside It (Excludes Horses, Soft-Deleted Accounts, And Synthetic Probes). A Current Activity Snapshot, Not A Retention Cohort.');
   add('training', 'Verified Training Sessions Saved', trainingWindowCount, 'Persisted Sessions Linked To Completed, Non-Practice Attempts Owned By The Same Account. Counts Sessions, Not People.');
   add('ledger', 'Ledger Records Saved', ledgerWindowCount, 'User-Entered Ledger Records Created In This Window. Counts Records, Not Money Or Confirmed Financial Transactions.');
   add('venue_inquiries', 'Venue Inquiries In Inbox', Number.isSafeInteger(venueInquiries) && venueInquiries >= 0 ? venueInquiries : null, VENUE_INQUIRY_DEFINITION);

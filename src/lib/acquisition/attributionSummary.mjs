@@ -425,6 +425,9 @@ export function summarizeSignupAttribution(users, options = {}) {
 }
 
 function isSyntheticProbeUser(user) {
+  if (!user || user.deleted_at) {
+    return true;
+  }
   const email = cleanLower(user?.email || '');
   // Tombstoned/anonymized PostDeploy & crest_cert probe accounts store a raw
   // base64 hash in auth.users.email with no "@" sign. Exclude them cleanly.
@@ -437,8 +440,11 @@ function isSyntheticProbeUser(user) {
     email.endsWith('.test') ||
     email.endsWith('@hydra.bot') ||
     email.endsWith('@smarter.poker') ||
+    email.endsWith('.smarter.poker') ||
+    email.includes('@probe.') ||
     email.endsWith('@mail.tm') ||
-    email.startsWith('signup_probe')
+    email.startsWith('signup_probe') ||
+    email.startsWith('probe-')
   ) {
     return true;
   }
@@ -447,49 +453,139 @@ function isSyntheticProbeUser(user) {
     return true;
   }
   const uname = cleanLower(meta.username || meta.poker_alias || meta.display_name || user?.username || '');
-  if (uname.startsWith('postdeploy') || uname.startsWith('crest_cert_') || uname.startsWith('certpost')) {
+  if (
+    uname.startsWith('postdeploy') ||
+    uname.startsWith('crest_cert_') ||
+    uname.startsWith('certpost') ||
+    uname.startsWith('probe_') ||
+    uname.startsWith('synthetic_')
+  ) {
     return true;
   }
   return false;
 }
 
+const SYNTHETIC_PROFILE_UNAME_RE = /^(postdeploy|crest_cert_|certpost|probe_|synthetic_)/i;
+
+function isNonHumanProfile(profile) {
+  if (!profile || typeof profile !== 'object') return false;
+  if (profile.is_horse === true) return true;
+  const uname = typeof profile.username === 'string' ? profile.username.trim() : '';
+  return Boolean(uname && SYNTHETIC_PROFILE_UNAME_RE.test(uname));
+}
+
+async function fetchPublicProfileMap(sb, userIds) {
+  const map = new Map();
+  if (!sb || typeof sb.from !== 'function' || !Array.isArray(userIds) || userIds.length === 0) {
+    return map;
+  }
+  try {
+    let q = sb
+      .from('profiles')
+      .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
+    if (typeof q?.in === 'function') {
+      q = q.in('id', userIds.slice(0, 500));
+      const res = await q;
+      if (!res?.error && Array.isArray(res?.data)) {
+        for (const row of res.data) {
+          if (row?.id) map.set(row.id, row);
+        }
+      }
+    }
+  } catch {
+    /* non-blocking: fall back to Auth metadata filtering only */
+  }
+  return map;
+}
+
 /**
- * Bounded, read-only loader for recent 24h and 7d signup attribution via
- * Supabase Auth Admin API. Wrapped in strict timeout + try/catch so it can
- * never slow down or break /api/health/signup or /admin/signup-health.
+ * Bounded, read-only loader for recent 24h and 7d real-human signup counts,
+ * attribution, and (for admin-only callers) the 15 latest real human signups.
+ *
+ * Uses Supabase Auth Admin `listUsers` (which excludes soft-deleted accounts
+ * with `deleted_at IS NOT NULL`), filters synthetic/probe/cert/internal emails,
+ * and cross-checks recent IDs against public `profiles` columns to exclude any
+ * horses or synthetic usernames. Never emits raw emails or private PII.
  */
-export async function loadRecentSignupAttribution(sb, options = {}) {
+export async function loadRealHumanSignupActivity(sb, options = {}) {
   const windowDays =
     Number.isInteger(options.windowDays) && options.windowDays > 0 ? options.windowDays : 7;
   const maxPages =
-    Number.isInteger(options.maxPages) && options.maxPages > 0 ? options.maxPages : 5;
+    Number.isInteger(options.maxPages) && options.maxPages > 0 ? options.maxPages : 10;
   const perPage =
     Number.isInteger(options.perPage) && options.perPage > 0 ? options.perPage : 1000;
   const timeoutMs =
-    Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 1800;
+    Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 2500;
   const now = Number.isFinite(options.now) ? options.now : Date.now();
+  const recentLimit =
+    Number.isInteger(options.recentLimit) && options.recentLimit > 0 ? options.recentLimit : 15;
 
   const empty = summarizeSignupAttribution([]);
-  const fallback = (available = false, truncated = false) => ({
-    available,
-    truncated,
-    window_days: windowDays,
-    ...empty,
-    last_24h: empty,
-    last_7d: empty,
-  });
+  const emptyCounts = {
+    new_users_15m: 0,
+    new_users_1h: 0,
+    new_users_24h: 0,
+    new_users_7d: 0,
+    last_signup_at: null,
+  };
+  const buildResult = (available, truncated, users7d, latestRealMs, recentSignups = [], excludedSyntheticCount = 0) => {
+    const cutoff24h = now - 24 * 60 * 60 * 1000;
+    const cutoff1h = now - 60 * 60 * 1000;
+    const cutoff15m = now - 15 * 60 * 1000;
+    const users24h = [];
+    let c1h = 0;
+    let c15m = 0;
+    for (const user of users7d) {
+      const ms = Date.parse(user.created_at || '');
+      if (!Number.isFinite(ms)) continue;
+      if (ms >= cutoff24h) {
+        users24h.push(user);
+        if (ms >= cutoff1h) {
+          c1h += 1;
+          if (ms >= cutoff15m) c15m += 1;
+        }
+      }
+    }
+    const summary7d = summarizeSignupAttribution(users7d);
+    const summary24h = summarizeSignupAttribution(users24h);
+    const realCounts = available ? {
+      new_users_15m: c15m,
+      new_users_1h: c1h,
+      new_users_24h: users24h.length,
+      new_users_7d: users7d.length,
+      last_signup_at: Number.isFinite(latestRealMs) ? new Date(latestRealMs).toISOString() : null,
+      excludedSyntheticCount,
+    } : emptyCounts;
+    const attribution = {
+      available,
+      truncated,
+      window_days: windowDays,
+      ...summary7d,
+      last_24h: summary24h,
+      last_7d: summary7d,
+      realCounts: available ? realCounts : null,
+    };
+    return {
+      available,
+      truncated,
+      attribution,
+      realCounts: available ? realCounts : null,
+      recentSignups,
+    };
+  };
 
   if (!sb?.auth?.admin?.listUsers) {
-    return fallback(false, false);
+    return buildResult(false, false, [], NaN, []);
   }
 
   const cutoff7d = now - windowDays * 24 * 60 * 60 * 1000;
-  const cutoff24h = now - 24 * 60 * 60 * 1000;
   const startedAt = Date.now();
 
-  const runFetch = async () => {
-    const users7d = [];
-    const users24h = [];
+  try {
+    const candidates7d = [];
+    const allCleanCandidates = [];
+    let latestRealMs = NaN;
+    let excludedSyntheticCount = 0;
     let truncated = false;
     let pagesFetched = 0;
 
@@ -509,38 +605,39 @@ export async function loadRecentSignupAttribution(sb, options = {}) {
         if (pageTimer !== null) clearTimeout(pageTimer);
       });
       if (pageResult?.timedOut) {
-        if (pagesFetched === 0) return fallback(false, true);
+        if (pagesFetched === 0) return buildResult(false, true, [], NaN, []);
         truncated = true;
         break;
       }
       const { data, error } = pageResult || {};
       if (error) {
-        return pagesFetched > 0 ? {
-          available: true,
-          truncated: true,
-          window_days: windowDays,
-          ...summarizeSignupAttribution(users7d),
-          last_24h: summarizeSignupAttribution(users24h),
-          last_7d: summarizeSignupAttribution(users7d),
-        } : fallback(false, false);
+        if (pagesFetched === 0) return buildResult(false, false, [], NaN, []);
+        truncated = true;
+        break;
       }
       pagesFetched += 1;
       const pageUsers = Array.isArray(data?.users) ? data.users : [];
       for (const user of pageUsers) {
-        if (!user || isSyntheticProbeUser(user)) continue;
+        if (!user) continue;
+        if (isSyntheticProbeUser(user)) {
+          excludedSyntheticCount += 1;
+          continue;
+        }
         const createdMs = Date.parse(user.created_at || '');
-        if (!Number.isFinite(createdMs)) continue;
-        if (createdMs >= cutoff7d && createdMs <= now + 60_000) {
-          users7d.push(user);
-          if (createdMs >= cutoff24h) {
-            users24h.push(user);
-          }
+        if (!Number.isFinite(createdMs) || createdMs > now + 60_000) continue;
+        if (!Number.isFinite(latestRealMs) || createdMs > latestRealMs) {
+          latestRealMs = createdMs;
+        }
+        if (createdMs >= cutoff7d) {
+          candidates7d.push(user);
+        }
+        if (options.includeRecent) {
+          allCleanCandidates.push({ user, createdMs });
         }
       }
       if (pageUsers.length < perPage) {
         break;
       }
-      // If GoTrue returns newest-first (DESC) and we've already crossed the 7-day cutoff, stop early.
       const firstMs = Date.parse(pageUsers[0]?.created_at || '');
       const lastMs = Date.parse(pageUsers[pageUsers.length - 1]?.created_at || '');
       if (Number.isFinite(firstMs) && Number.isFinite(lastMs) && firstMs >= lastMs && lastMs < cutoff7d) {
@@ -551,21 +648,63 @@ export async function loadRecentSignupAttribution(sb, options = {}) {
       }
     }
 
-    const summary7d = summarizeSignupAttribution(users7d);
-    const summary24h = summarizeSignupAttribution(users24h);
-    return {
-      available: true,
-      truncated,
-      window_days: windowDays,
-      ...summary7d,
-      last_24h: summary24h,
-      last_7d: summary7d,
-    };
-  };
+    // Cross-check recent 7d users (+ top recent fallback) against public profiles
+    // columns to exclude horses and synthetic usernames cleanly.
+    const recentPool = options.includeRecent
+      ? allCleanCandidates.sort((a, b) => b.createdMs - a.createdMs).slice(0, Math.max(recentLimit * 3, 45)).map((x) => x.user)
+      : [];
+    const lookupIds = [...new Set([...candidates7d.map((u) => u.id), ...recentPool.map((u) => u.id)].filter(Boolean))];
+    const profileMap = await fetchPublicProfileMap(sb, lookupIds);
 
-  try {
-    return await runFetch();
+    const verified7d = [];
+    for (const u of candidates7d) {
+      if (isNonHumanProfile(profileMap.get(u.id))) {
+        excludedSyntheticCount += 1;
+      } else {
+        verified7d.push(u);
+      }
+    }
+    let verifiedLatestMs = latestRealMs;
+    if (verified7d.length > 0) {
+      verifiedLatestMs = verified7d.reduce((max, u) => {
+        const ms = Date.parse(u.created_at || '');
+        return Number.isFinite(ms) && (!Number.isFinite(max) || ms > max) ? ms : max;
+      }, NaN);
+    }
+
+    const recentSignups = options.includeRecent
+      ? recentPool
+        .filter((u) => !isNonHumanProfile(profileMap.get(u.id)))
+        .slice(0, recentLimit)
+        .map((u) => {
+          const p = profileMap.get(u.id) || {};
+          const meta = extractUserMeta(u);
+          return {
+            id: u.id || null,
+            username: p.username || meta.username || null,
+            displayName: p.display_name || null,
+            authProvider: resolveAuthProvider(u),
+            emailVerified: Boolean(u.email_confirmed_at || p.email_verified === true),
+            phoneVerified: p.phone_verified === true,
+            profileCompleted: p.social_profile_completed === true,
+            totalHandsPlayed: Number(p.total_hands_played || 0),
+            createdAt: u.created_at || null,
+          };
+        })
+      : [];
+
+    return buildResult(true, truncated, verified7d, verifiedLatestMs, recentSignups, excludedSyntheticCount);
   } catch {
-    return fallback(false, false);
+    return buildResult(false, false, [], NaN, []);
   }
+}
+
+/**
+ * Bounded, read-only loader for recent 24h and 7d signup attribution via
+ * Supabase Auth Admin API. Wrapped in strict timeout + try/catch so it can
+ * never slow down or break /api/health/signup or /admin/signup-health.
+ */
+export async function loadRecentSignupAttribution(sb, options = {}) {
+  const result = await loadRealHumanSignupActivity(sb, { ...options, includeRecent: false });
+  return result.attribution;
 }
