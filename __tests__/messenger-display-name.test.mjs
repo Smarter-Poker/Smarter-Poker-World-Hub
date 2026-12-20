@@ -94,3 +94,26 @@ test('a funded free spin is independent of paid spins and tied to the offered cl
     assert.equal(arenaCard(original, 'me', moved).actions[0].action, 'rewards');
     assert.doesNotMatch(arenaCard(original, 'me', moved).text, /Free spin/);
 });
+
+test('overlapping reminders retire the free spin independently of the phone reward', () => {
+    const combined = { ...phone, media_metadata: { kind: 'arena_phone_reminder', free_spin: true, club_id: club },
+        content: 'Verify for 500 Diamonds.\nhttps://smarter.poker/hub/verify-phone?choice=phone\n\nOne free spin.\nhttps://smarter.poker/hub/club-arena/clubs/' + club + '/wheel' };
+    assert.match(arenaCard(combined, 'me', state).text, /free spin/);
+    const card = arenaCard(combined, 'me', { ...state, free_spin_available: false, free_spin_used: true });
+    assert.match(card.text, /500 Diamonds/);
+    assert.doesNotMatch(card.text, /free spin/);
+    assert.equal(card.actions[0].action, 'verify');
+    assert.equal(card.actions[1].label, 'Open Diamond Spins');
+    assert.doesNotMatch(arenaCard(combined, 'me', { ...state, phone_verified: true }).text, /Verify for/);
+});
+
+test('welcome back keeps a safe route to the game in both inboxes', () => {
+    for (const locale of ['en', 'es', 'fr', 'pt']) {
+        const returned = { ...welcome, media_metadata: { kind: 'arena_welcome_back', locale },
+            content: 'Welcome back!\nhttps://smarter.poker/hub/club-arena/\nhttps://untrusted.invalid' };
+        const card = arenaCard(returned, 'me', state);
+        assert.equal(card.actions[0].href, '/hub/club-arena/');
+        assert.doesNotMatch(card.text, /https/);
+        assert.ok(card.actions[0].label);
+    }
+});

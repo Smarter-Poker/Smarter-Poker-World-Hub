@@ -41,8 +41,8 @@ export function ArenaRewardMessage({ card, messageId }) {
     return <div className={styles.reward}>
         <span>{card.text}</span>
         {card.actions.map(({ action, href, label }) =>
-            <a key={action} href={href} className={styles.action}
-                onClick={event => { event.stopPropagation(); trackClick(messageId, action); }}>
+            <a key={href} href={href} className={styles.action}
+                onClick={event => { event.stopPropagation(); if (action) trackClick(messageId, action); }}>
                 {label}
             </a>)}
     </div>;
