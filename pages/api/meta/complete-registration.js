@@ -90,7 +90,8 @@ export default async function handler(req, res) {
 
   // Non-blocking fallback for email/OTP club-invited signups: if the player
   // signed up through a club invite link, ensure they are queued in
-  // club_invite_ticket_queue and the host receives an idempotent ticket alert.
+  // club_invite_ticket_queue (with accurate club_joined status), the host
+  // receives an idempotent ticket alert, and CAPI KingsClubJoined fires.
   if (supabase && caller.userId) {
     try {
       const [{ data: attrRow }, { data: profRow }] = await Promise.all([
@@ -107,8 +108,32 @@ export default async function handler(req, res) {
           .eq('id', caller.userId)
           .maybeSingle(),
       ]);
-      if (attrRow?.code) {
-        const { recordAndNotifyHostClubInviteSignup } = await import(
+      let inviteCode = attrRow?.code || caller.clubInviteCode || '';
+      let resolvedClubId = attrRow?.club_id || undefined;
+      let resolvedInviterId = attrRow?.inviter_id || undefined;
+      if (!inviteCode && typeof supabase.auth?.admin?.getUserById === 'function') {
+        try {
+          const { data: fullAuth } = await supabase.auth.admin.getUserById(caller.userId);
+          inviteCode = String(
+            fullAuth?.user?.user_metadata?.club_invite_code
+            || fullAuth?.user?.app_metadata?.signup_referral?.code
+            || ''
+          ).trim().toUpperCase();
+        } catch { /* best-effort metadata fallback */ }
+      }
+      if (inviteCode && (!resolvedClubId || !resolvedInviterId)) {
+        try {
+          const { data: linkRow } = await supabase
+            .from('club_invite_links')
+            .select('club_id, inviter_id')
+            .eq('code', inviteCode)
+            .maybeSingle();
+          if (linkRow?.club_id) resolvedClubId = resolvedClubId || linkRow.club_id;
+          if (linkRow?.inviter_id) resolvedInviterId = resolvedInviterId || linkRow.inviter_id;
+        } catch { /* best-effort link lookup */ }
+      }
+      if (inviteCode) {
+        const { KINGS_CLUB_UUID, recordAndNotifyHostClubInviteSignup } = await import(
           '../../../src/lib/acquisition/hostInviteTicketAlert.mjs'
         );
         await recordAndNotifyHostClubInviteSignup(supabase, {
@@ -117,14 +142,39 @@ export default async function handler(req, res) {
           firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || '',
           lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || '',
           username: profRow?.username || '',
-          inviteCode: attrRow.code,
-          clubId: attrRow.club_id || undefined,
-          inviterId: attrRow.inviter_id || undefined,
+          inviteCode,
+          clubId: resolvedClubId,
+          inviterId: resolvedInviterId,
           authMethod: typeof body.authMethod === 'string' ? body.authMethod : 'email',
           utm: attr || null,
-          deviceId: attrRow.device_id || '',
+          deviceId: attrRow?.device_id || '',
           phoneVerified: profRow?.phone_verified === true,
         });
+        if (!resolvedClubId || String(resolvedClubId) === KINGS_CLUB_UUID) {
+          try {
+            const { sendMetaActivationEvent } = await import('../../../src/lib/meta/conversionsApi.mjs');
+            await sendMetaActivationEvent({
+              eventName: 'KingsClubJoined',
+              eventId: `kc_join_${caller.userId}_25450`,
+              userId: caller.userId,
+              email: caller.email,
+              firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || undefined,
+              lastName: (typeof body.lastName === 'string' && body.lastName.trim()) || caller.lastName || undefined,
+              city: typeof body.city === 'string' && body.city.trim() ? body.city.trim() : undefined,
+              state: typeof body.state === 'string' && body.state.trim() ? body.state.trim() : undefined,
+              country: typeof body.country === 'string' && body.country.trim() ? body.country.trim() : undefined,
+              fbclid,
+              fbclidTs: attr?.ts || undefined,
+              leadId: leadId || undefined,
+              eventSourceUrl: body.eventSourceUrl || 'https://smarter.poker/auth/signup',
+              clientIp: extractClientIp(req),
+              userAgent: req.headers['user-agent'],
+              fbp,
+              fbc,
+              customData: { club_number: '25450', invite_code: inviteCode, auth_method: typeof body.authMethod === 'string' ? body.authMethod : 'email' },
+            });
+          } catch { /* non-blocking CAPI signal */ }
+        }
       }
     } catch {
       /* host ticket alert never breaks CAPI response */

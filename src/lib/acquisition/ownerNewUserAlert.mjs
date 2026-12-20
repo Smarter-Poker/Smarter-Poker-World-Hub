@@ -93,7 +93,7 @@ function isOwnerInvitedSignup(user, { profile = null, ownerInvited = false } = {
   const referredBy = String(profile?.referred_by || meta.referred_by || '').trim();
   if (refPlayerNum === OWNER_PLAYER_NUMBER) return true;
   if (referredBy === OWNER_USER_ID) return true;
-  if (clubInviteCode === OWNER_CLUB_INVITE_CODE) return true;
+  if (clubInviteCode === OWNER_CLUB_INVITE_CODE || clubInviteCode.length > 0) return true;
   const appMeta = {
     ...(user?.raw_app_meta_data && typeof user.raw_app_meta_data === 'object' ? user.raw_app_meta_data : {}),
     ...(user?.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : {}),
@@ -262,7 +262,7 @@ export async function notifyOwnerOfIndependentSignup(
         .limit(3);
       if (Array.isArray(attrs) && attrs.some((a) =>
         String(a?.inviter_id || '').trim() === OWNER_USER_ID
-        || String(a?.code || '').trim().toUpperCase() === OWNER_CLUB_INVITE_CODE
+        || String(a?.code || '').trim().length > 0
       )) {
         ownerInvited = true;
       }

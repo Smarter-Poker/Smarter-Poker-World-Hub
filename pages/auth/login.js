@@ -585,10 +585,15 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
     try {
       const door = await passFrontDoor('magic-link');
       if (!door.ok) throw new FrontDoorRefusal(door.message);
+      const magicCallback = new URL(callbackUrl());
+      magicCallback.searchParams.set('signup_profile', '1');
+      const rawMagicInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+      const magicInviteCode = normalizeInviteCode(rawMagicInvite || initialClubReferral?.code);
+      if (magicInviteCode) magicCallback.searchParams.set('signup_referral', magicInviteCode);
       const { error: authError } = await supabase.auth.signInWithOtp({
         email: safeEmail,
         options: {
-          emailRedirectTo: callbackUrl(),
+          emailRedirectTo: magicCallback.toString(),
         },
       });
 
@@ -702,10 +707,20 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
           .then((m) => m?.persistOAuthNextCookie?.(loginDeepNextStr))
           .catch(() => {});
       }
+      // Always pass signup_profile=1 on OAuth callbacks from /auth/login so that
+      // if a BRAND-NEW user accidentally creates an account from the Login page,
+      // /auth/callback routes them to Step 2 (Poker Alias + Avatar + 18+ confirmation)
+      // instead of dropping a placeholder Player... handle into Kings Club.
+      // Returning users have isNewSocialSignup(user) === false and go straight in.
+      const loginOAuthCallback = new URL(callbackUrl());
+      loginOAuthCallback.searchParams.set('signup_profile', '1');
+      const rawLoginInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+      const loginInviteCode = normalizeInviteCode(rawLoginInvite || initialClubReferral?.code);
+      if (loginInviteCode) loginOAuthCallback.searchParams.set('signup_referral', loginInviteCode);
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: withAttributionNonce(callbackUrl(), attributionNonce),
+          redirectTo: withAttributionNonce(loginOAuthCallback.toString(), attributionNonce),
           skipBrowserRedirect: true,
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
           // ASK FACEBOOK FOR A NAME AND A PICTURE, NOT JUST AN ADDRESS.
