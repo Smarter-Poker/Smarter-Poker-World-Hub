@@ -382,3 +382,10 @@ test('restore fails closed on stale or ambiguous requests without a delete or a 
         ['restore_dismissed_join', uuid(1), ''], ['restore_dismissed_join', uuid(1), uuid(2)],
     ]);
 });
+
+test('Undo sticks below the measured header without adding a second inset inside the bell panel', () => {
+    assert.match(component, /\.notifications-page\s*\{[^}]*overflow-x: clip;/);
+    const undo = slice('{activeAccount && undoJoin && (', 'ref={undoButton}');
+    assert.ok(undo.includes("position: 'sticky'"));
+    assert.ok(undo.includes("top: isInIframe ? 0 : 'max(var(--sp-header-height, 0px), env(safe-area-inset-top, 0px))'"));
+});

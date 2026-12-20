@@ -1236,7 +1236,8 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     padding-bottom: 70px;
                     width: 100%;
                     max-width: 100vw;
-                    overflow-x: hidden;
+                    /* A scroll container here traps the sticky Undo control. */
+                    overflow-x: clip;
                     box-sizing: border-box;
                 }
                 .notifications-page :focus-visible { outline: 3px solid #1451a8; outline-offset: -3px; }
@@ -1337,7 +1338,10 @@ function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
                     </p>
                 )}
                 {activeAccount && undoJoin && (
-                    <div role="status" style={{ maxWidth: 680, margin: '4px auto', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 10, boxSizing: 'border-box', position: 'sticky', top: 0, zIndex: 4, background: '#18395b', color: '#fff' }}>
+                    <div role="status" style={{ maxWidth: 680, margin: '4px auto', padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 10, boxSizing: 'border-box', position: 'sticky',
+                        // The overlay scrolls below its own header. The standalone header includes the device inset.
+                        top: isInIframe ? 0 : 'max(var(--sp-header-height, 0px), env(safe-area-inset-top, 0px))',
+                        zIndex: 4, background: '#18395b', color: '#fff' }}>
                         <span style={{ flex: 1 }}>Join Dismissed</span>
                         <button ref={undoButton} type="button" disabled={offline || !!restoring} onClick={() => restoreJoin(undoJoin)}
                             style={{ color: '#fff', background: 'transparent', border: '1px solid #fff', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}>

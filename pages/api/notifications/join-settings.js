@@ -1,5 +1,6 @@
 // Device registrations and confirmed join overrides. Caller identity always
 // comes from the signed-in session. Never serialize endpoints or key material.
+import { selectInBatches } from '../../../src/lib/inBatches.mjs';
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { applyRateLimit } from '../../../src/lib/apiRateLimit';
@@ -64,12 +65,12 @@ async function settings(db, userId) {
     const clubIds = memberships.map(row => row.club_id);
     const saved = Object.keys(options.players || {}).filter(uuid).slice(0, 100);
     // Scope the picker to actual join receipts even if client metadata is corrupt.
-    const earlier = saved.length ? await read(db.from('club_join_deliveries').select('member_user_id')
-        .eq('recipient_user_id', userId).eq('state', 'queued').in('member_user_id', saved).limit(500)) : [];
+    const earlier = await read(selectInBatches(saved, batch => db.from('club_join_deliveries').select('member_user_id')
+        .eq('recipient_user_id', userId).eq('state', 'queued').in('member_user_id', batch).limit(500)));
     const ids = [...new Set([...recent, ...earlier].map(row => row.member_user_id))];
     const [clubs, players] = await Promise.all([
-        clubIds.length ? read(db.from('clubs').select('id,name').in('id', clubIds)) : [],
-        ids.length ? read(db.from('profiles').select('id,username,display_name').in('id', ids)) : [],
+        read(selectInBatches(clubIds, batch => db.from('clubs').select('id,name').in('id', batch))),
+        read(selectInBatches(ids, batch => db.from('profiles').select('id,username,display_name').in('id', batch))),
     ]);
     return { options, clubs, players: players.map(p => ({ id: p.id, name: p.display_name || p.username || 'Member' })),
         devices: presentDevices(devices, displays) };

@@ -1,3 +1,4 @@
+import { selectInBatches } from '../src/lib/inBatches.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,9 +36,9 @@ function fixture() {
             assert.ok(tables[name], 'unexpected table ' + name);
             let rows = tables[name];
             const q = {
-                select: () => q, limit: () => q, order: () => q, update: () => q,
+                select: () => q, limit: n => { rows = rows.slice(0, n); return q; }, order: () => q, update: () => q,
                 eq(key,value) { rows = rows.filter(r => r[key] === value); return q; },
-                in(key,values) { rows = rows.filter(r => values.includes(r[key])); return q; },
+                in(key,values) { assert.ok(values.length <= 100); rows = rows.filter(r => values.includes(r[key])); return q; },
                 then(resolve) { resolve({ data:rows }); },
                 maybeSingle: async () => ({ data:rows[0] }),
             };
@@ -55,7 +56,7 @@ function fixture() {
         },
     };
     const common = {
-        ...gate, createClient:()=>db, getServerUserWithFallback: async req => ({user:req.auth?{id:viewer}:null}),
+        ...gate, selectInBatches, createClient:()=>db, getServerUserWithFallback: async req => ({user:req.auth?{id:viewer}:null}),
         changePushSubscription, applyRateLimit:()=>true, isPushConfigured:()=>true, isReceiptEvent:()=>false,
         isOwnerOperationalPush:()=>false, isRoutedToProductionAlerts:()=>false, mayDeliverNotification:()=>true,
         SUBSCRIPTION_COLUMNS:'id', notePushAccepted:async()=>false, withDeviceReceipt:p=>p,
@@ -152,4 +153,16 @@ test('a visible card closes only its own banner and shares a single worker read 
     assert.equal(closed,2);
     assert.deepEqual((await state.json()).map(r=>r.id),[id(2)]);
     await markJoinSeenInWorker(id(2),{navigator:{serviceWorker:{}}});
+});
+
+test('the player picker keeps 100 recent and 100 older favorites in bounded requests with no foreign players', async () => {
+    const { request, tables } = fixture();
+    const players = Array.from({length: 200}, (_, i) => id(i + 100));
+    tables.club_join_deliveries = players.map(member_user_id => ({ recipient_user_id: viewer, member_user_id, state: 'queued' }));
+    tables.notification_preferences[0].preferences.club_join.players =
+        Object.fromEntries(players.slice(100).map(key => [key, { favorite: true }]));
+    tables.profiles.push(...players.map(key => ({ id: key, username: key })));
+    const result = await request('GET');
+    assert.equal(result.code, 200);
+    assert.deepEqual(result.body.players.map(player => player.id), players);
 });
