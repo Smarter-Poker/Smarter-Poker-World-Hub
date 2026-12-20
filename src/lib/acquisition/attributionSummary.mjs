@@ -484,12 +484,14 @@ async function fetchPublicProfileMap(sb, userIds) {
     return { map, certIds };
   }
   const sliceIds = userIds.slice(0, 500);
+  const BATCH_SIZE = 100;
   try {
-    let q = sb
-      .from('profiles')
-      .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
-    if (typeof q?.in === 'function') {
-      q = q.in('id', sliceIds);
+    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+      let q = sb
+        .from('profiles')
+        .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
+      if (typeof q?.in !== 'function') break;
+      q = q.in('id', sliceIds.slice(start, start + BATCH_SIZE));
       const res = await q;
       if (!res?.error && Array.isArray(res?.data)) {
         for (const row of res.data) {
@@ -501,9 +503,10 @@ async function fetchPublicProfileMap(sb, userIds) {
     /* non-blocking: fall back to Auth metadata filtering only */
   }
   try {
-    let cq = sb.from('ca_cert_accounts').select('user_id, active');
-    if (typeof cq?.in === 'function') {
-      cq = cq.in('user_id', sliceIds);
+    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+      let cq = sb.from('ca_cert_accounts').select('user_id, active');
+      if (typeof cq?.in !== 'function') break;
+      cq = cq.in('user_id', sliceIds.slice(start, start + BATCH_SIZE));
       const cRes = await cq;
       if (!cRes?.error && Array.isArray(cRes?.data)) {
         for (const row of cRes.data) {
