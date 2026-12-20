@@ -61,6 +61,9 @@ try:
  refused('SET ROLE authenticated; SELECT fn_prepare_phone_diamond_receipt(gen_random_uuid());','permission denied')
  refused('SET ROLE anon; SELECT fn_my_arena_rewards();','permission denied')
  ok((fixtures/'arena-onboarding-cases.sql').read_text())
+ # Verify the real OTP handler that starts a phone receipt as well as the SQL consumer.
+ r=call(['node','--experimental-vm-modules','--test',root/'__tests__/second-factor-phone-change-needs-the-current-factor.test.mjs'])
+ assert r.returncode==0,r.stdout+r.stderr
  # Leave a real service transaction open while a second worker claims rows.
  actor=ok("SELECT gen_random_uuid()")
  ok(f"""INSERT INTO profiles(id,username) VALUES('{actor}','Concurrent');
