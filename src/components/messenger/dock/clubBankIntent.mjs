@@ -12,7 +12,7 @@ export function confirmedAgentWalletReceipt(row, amount, kind, destination) {
 }
 
 export function runAgentWalletOperation({ userId, clubId, targetId, kind, amount, destination }, submit) {
-    if (kind !== 'club_bank_send' || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
+    if (!['club_bank_send', 'club_bank_claim'].includes(kind) || !Number.isFinite(amount) || amount <= 0 || amount > 1e9 ||
         Math.round(amount * 100) / 100 !== amount) throw new Error('Invalid Club Bank Transfer');
     const scope = JSON.stringify([
         userId.toLowerCase(), clubId.toLowerCase(), targetId.toLowerCase(),
