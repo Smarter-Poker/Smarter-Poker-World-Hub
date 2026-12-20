@@ -13,6 +13,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -260,6 +261,22 @@ test('SQL migration enforces dual verification, 30-day expiry, 50/day cap, and b
   // Service-role only ACL
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_claim_kings_club_ad_offer/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.fn_expire_kings_club_ad_promo_tickets/);
+  // Brand-new functions must use plain CREATE FUNCTION (never unpinned CREATE OR REPLACE)
+  assert.doesNotMatch(sql, /CREATE\s+OR\s+REPLACE\s+FUNCTION/i);
+  // All 3 installed migrations must match supabase/history/installed-after-baseline.json byte-for-byte
+  const installedHistory = JSON.parse(readRepo('supabase/history/installed-after-baseline.json'));
+  const byPath = new Map((installedHistory.files || []).map((f) => [f.path, f]));
+  for (const rel of [
+    'supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql',
+    'supabase/migrations/20261220180501_kings_club_ad_offer_autopayout_rpcs.sql',
+    'supabase/migrations/20261220180502_kings_club_ad_offer_autopayout_triggers.sql',
+  ]) {
+    const entry = byPath.get(rel);
+    assert.ok(entry, `${rel} must be recorded in supabase/history/installed-after-baseline.json`);
+    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
+    assert.equal(entry.sha256, actualHash, `${rel} sha256 must match installed-after-baseline.json`);
+    assert.match(String(entry.installedVersion || ''), /^\d{14}$/);
+  }
 });
 
 test('all signup, verification, join, cron, and admin routes are wired cleanly', () => {

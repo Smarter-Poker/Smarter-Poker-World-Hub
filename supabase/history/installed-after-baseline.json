@@ -2137,6 +2137,24 @@
       "sha256": "d3ab3a52045b6d5bc03aea9ce6cd98251c619fae9e43ba70a497daa9eecd6d44",
       "installedVersion": "20261220162950",
       "installedName": "vip_paid_terms_readback"
+    },
+    {
+      "path": "supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql",
+      "sha256": "c58d577354d34705ee0332c897425748cfa6da586df0c543f13d97a6702d1679",
+      "installedVersion": "20261220181258",
+      "installedName": "kings_club_ad_offer_autopayout_schema"
+    },
+    {
+      "path": "supabase/migrations/20261220180501_kings_club_ad_offer_autopayout_rpcs.sql",
+      "sha256": "96669236fa1ccf0c263f2cdc403dd955c1e4fefc020939102996e1d88187c097",
+      "installedVersion": "20261220181554",
+      "installedName": "kings_club_ad_offer_autopayout_rpcs"
+    },
+    {
+      "path": "supabase/migrations/20261220180502_kings_club_ad_offer_autopayout_triggers.sql",
+      "sha256": "06469eddce0598343fed7231d2fe09bd616d0ec48025952d67a3c64db1cd7405",
+      "installedVersion": "20261220181607",
+      "installedName": "kings_club_ad_offer_autopayout_triggers"
     }
   ]
 }

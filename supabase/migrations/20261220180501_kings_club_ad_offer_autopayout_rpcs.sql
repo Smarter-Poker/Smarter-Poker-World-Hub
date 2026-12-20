@@ -15,7 +15,7 @@ VALUES
   )
 ON CONFLICT (proname) DO NOTHING;
 
-CREATE OR REPLACE FUNCTION public.fn_ca_union_promo_ticket_expiry_guard()
+CREATE FUNCTION public.fn_ca_union_promo_ticket_expiry_guard()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -41,7 +41,7 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.fn_ca_union_promo_ticket_expiry_guard() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.fn_ca_union_promo_ticket_play_through()
+CREATE FUNCTION public.fn_ca_union_promo_ticket_play_through()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -91,7 +91,7 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.fn_ca_union_promo_ticket_play_through() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.fn_claim_kings_club_ad_offer(
+CREATE FUNCTION public.fn_claim_kings_club_ad_offer(
   p_user_id uuid,
   p_offer_type text DEFAULT NULL,
   p_invite_code text DEFAULT 'ZG9YGMZ',
@@ -693,7 +693,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.fn_claim_kings_club_ad_offer(uuid, text, text, text, text, text, text, text, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_claim_kings_club_ad_offer(uuid, text, text, text, text, text, text, text, boolean) TO service_role;
 
-CREATE OR REPLACE FUNCTION public.fn_expire_kings_club_ad_promo_tickets(p_limit integer DEFAULT 50)
+CREATE FUNCTION public.fn_expire_kings_club_ad_promo_tickets(p_limit integer DEFAULT 50)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
