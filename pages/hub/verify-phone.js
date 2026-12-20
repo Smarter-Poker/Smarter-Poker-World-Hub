@@ -735,9 +735,9 @@ export default function VerifyPhonePage() {
                             width: 'min(620px, 100%)',
                             padding: '11px 14px',
                             borderRadius: 6,
-                            border: pendingAdOffer.offerType === 'ticket35' ? '1px solid #f59e0b' : '1px solid #10b981',
+                            border: pendingAdOffer.offerType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
                             background: pendingAdOffer.offerType === 'ticket35'
-                                ? 'linear-gradient(180deg, rgba(120, 53, 15, 0.72) 0%, rgba(17, 24, 39, 0.96) 100%)'
+                                ? 'linear-gradient(180deg, rgba(14, 116, 144, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)'
                                 : 'linear-gradient(180deg, rgba(6, 78, 59, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)',
                             color: '#f2f7ff',
                             fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
@@ -747,7 +747,7 @@ export default function VerifyPhonePage() {
                             textAlign: 'center',
                         }}
                     >
-                        <span style={{ color: pendingAdOffer.offerType === 'ticket35' ? '#fcd34d' : '#6ee7b7', fontWeight: 800 }}>
+                        <span style={{ color: pendingAdOffer.offerType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', fontWeight: 800 }}>
                             {pendingAdOffer.offerType === 'ticket35'
                                 ? 'Reserved In KINGS CLUB: 35 Free Tournament Ticket (Valid 30 Days)'
                                 : 'Reserved In KINGS CLUB: 25 Free Bankroll Builder Chips'}
