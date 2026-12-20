@@ -1,8 +1,11 @@
 // A visible notification can come from either inbox. Never send synthetic
 // poker IDs to the social endpoint, or treat a failed write as a read receipt.
 export async function persistNotificationReads(ids, token, request = fetch) {
-    const unique = [...new Set(ids)];
+    const unique = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id.trim().length > 0))];
     if (!unique.length) return [];
+    if (typeof token !== 'string' || !token.trim()) {
+        throw Object.assign(new Error('Read Status Could Not Be Saved'), { savedIds: [] });
+    }
     const savedIds = [];
     const failures = [];
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
@@ -33,18 +36,20 @@ export async function persistNotificationReads(ids, token, request = fetch) {
 // Mark ALL unread notifications read across both social and poker/page inboxes
 // (not just the 60 rows loaded on page 1) so the header badge actually clears.
 export async function persistMarkAllNotificationsRead(token, request = fetch) {
+    if (typeof token !== 'string' || !token.trim()) {
+        throw Object.assign(new Error('Read Status Could Not Be Saved'), { socialSaved: false, pokerSaved: false });
+    }
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     const [socialRes, pokerRes] = await Promise.all([
-        request('/api/notifications/mark-read', { method: 'POST', headers, body: JSON.stringify({}) }),
-        request('/api/poker/notifications', { method: 'PUT', headers, body: JSON.stringify({ mark_all: true }) }),
+        request('/api/notifications/mark-read', { method: 'POST', headers, body: JSON.stringify({}), keepalive: true }),
+        request('/api/poker/notifications', { method: 'PUT', headers, body: JSON.stringify({ mark_all: true }), keepalive: true }),
     ]);
     const socialReceipt = await socialRes.json().catch(() => null);
-    if (!socialRes.ok || socialReceipt?.success !== true) {
-        throw new Error('Read Status Could Not Be Saved');
-    }
     const pokerReceipt = await pokerRes.json().catch(() => null);
-    if (!pokerRes.ok || pokerReceipt?.success !== true) {
-        throw new Error('Read Status Could Not Be Saved');
+    const socialSaved = Boolean(socialRes.ok && socialReceipt?.success === true);
+    const pokerSaved = Boolean(pokerRes.ok && pokerReceipt?.success === true);
+    if (!socialSaved || !pokerSaved) {
+        throw Object.assign(new Error('Read Status Could Not Be Saved'), { socialSaved, pokerSaved });
     }
     return true;
 }

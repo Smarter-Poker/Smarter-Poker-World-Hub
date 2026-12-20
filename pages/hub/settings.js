@@ -2624,6 +2624,7 @@ export default function SettingsPage() {
                         setAuthenticatorOn(on);
                         if (on) setTwoFactorEnabled(true);
                         else if (info?.twoFactorOff) { setTwoFactorEnabled(false); setSmsFactorOn(false); }
+                        try { sessionStorage.removeItem('sp:admin-mfa-pill'); } catch (_) { /* ignore */ }
                     }}
                 />
             )}
@@ -2638,6 +2639,7 @@ export default function SettingsPage() {
                         setSmsFactorOn(on === true);
                         // Two-factor stays on while the authenticator app is.
                         setTwoFactorEnabled(on === true || authenticatorOn);
+                        try { sessionStorage.removeItem('sp:admin-mfa-pill'); } catch (_) { /* ignore */ }
                     }}
                     verificationCode={verificationCode}
                     setVerificationCode={setVerificationCode}

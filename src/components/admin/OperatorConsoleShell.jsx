@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import OperatorGlyph from './OperatorGlyph';
 import { operatorConsoleLabel } from './operatorConsoleRoutes';
 import { LAST_ROUTE_KEY, recordLastRoute } from '../../lib/resumeRoute';
-import { buildAdminMfaHref, resolveFreshAccessToken } from '../../lib/admin/adminClientFetch';
+import { buildAdminMfaHref, decodeJwtSub, resolveFreshAccessToken } from '../../lib/admin/adminClientFetch';
 import styles from './OperatorConsoleShell.module.css';
 
 const TRAPPED_OPERATOR_RE = /^\/(?:admin|hub\/admin|horses)(\/|$)/i;
@@ -16,11 +16,22 @@ const CONSOLE_NAV_ITEMS = [
   { href: '/admin/auth-health', label: 'Auth Health' },
   { href: '/admin/leads', label: 'Facebook Leads CRM' },
   { href: '/admin/push-health', label: 'Push Health' },
+  { href: '/admin/notification-health', label: 'Notification Health' },
   { href: '/admin/newsletter', label: 'Newsletter' },
+  { href: '/admin/academy-analytics', label: 'Academy Analytics' },
   { href: '/admin/trivia-pool', label: 'Trivia Pool' },
+  { href: '/admin/trivia-operations', label: 'Trivia Operations' },
   { href: '/admin/venue-integrity', label: 'Venue Integrity' },
+  { href: '/admin/venue-reports', label: 'Venue Reports' },
   { href: '/hub/admin/diamond-liability', label: 'Diamond Liability' },
+  { href: '/hub/admin/daily-content', label: 'Daily Content' },
+  { href: '/hub/admin/home-game-operations', label: 'Home Game Ops' },
+  { href: '/hub/admin/pnm-search-gaps', label: 'PNM Search Gaps' },
   { href: '/hub/admin/video-operations', label: 'Video Operations' },
+  { href: '/hub/admin/video-editorial', label: 'Video Editorial' },
+  { href: '/hub/admin/video-sources', label: 'Video Sources' },
+  { href: '/hub/admin/video-native-studio', label: 'Video Native Studio' },
+  { href: '/hub/admin/video-rights-moderation', label: 'Video Rights' },
   { href: '/horses', label: 'Stable Admin' },
   { href: '/hub', label: 'World Hub', isExit: true },
 ];
@@ -74,22 +85,24 @@ export default function OperatorConsoleShell({ children }) {
   useEffect(() => {
     let active = true;
     if (typeof window === 'undefined') return undefined;
-    try {
-      const cachedRaw = window.sessionStorage.getItem(MFA_CACHE_KEY);
-      if (cachedRaw) {
-        const cached = JSON.parse(cachedRaw);
-        if (cached && Number.isFinite(cached.expiresAt) && Date.now() < cached.expiresAt && cached.state) {
-          setMfaState(cached.state);
-          return undefined;
-        }
-      }
-    } catch (_err) {
-      /* storage unavailable */
-    }
     (async () => {
       try {
         const token = await resolveFreshAccessToken(false);
         if (!token || !active) return;
+        const currentSub = decodeJwtSub(token);
+        try {
+          const cachedRaw = window.sessionStorage.getItem(MFA_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            const subMatches = !currentSub || (cached.sub && cached.sub === currentSub);
+            if (cached && subMatches && Number.isFinite(cached.expiresAt) && Date.now() < cached.expiresAt && cached.state) {
+              setMfaState(cached.state);
+              return;
+            }
+          }
+        } catch (_err) {
+          /* storage unavailable */
+        }
         const res = await fetch('/api/auth/mfa/check-trusted', {
           method: 'GET',
           headers: { Authorization: `Bearer ${token}` },
@@ -104,6 +117,7 @@ export default function OperatorConsoleShell({ children }) {
         setMfaState(nextState);
         try {
           window.sessionStorage.setItem(MFA_CACHE_KEY, JSON.stringify({
+            sub: currentSub || null,
             state: nextState,
             expiresAt: Date.now() + MFA_CACHE_TTL_MS,
           }));
@@ -117,7 +131,7 @@ export default function OperatorConsoleShell({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router.pathname]);
 
   const handleHubExit = () => {
     clearTrappedAdminLastRoute();
@@ -147,11 +161,22 @@ export default function OperatorConsoleShell({ children }) {
         settled = true;
         window.removeEventListener('pagehide', cleanup);
         window.removeEventListener('beforeunload', cleanup);
-        router.events?.off?.('routeChangeStart', cleanup);
+        router.events?.off?.('routeChangeStart', onRouteStart);
+      };
+      const onRouteStart = (nextUrl) => {
+        const cleanNext = String(nextUrl || '').split(/[?#]/, 1)[0];
+        if (/^\/auth(\/|$)/i.test(cleanNext)) {
+          // Never bounce Back into /auth/mfa (which auto-texts a new SMS code) or /auth/login.
+          cleanup();
+          recordLastRoute('/hub');
+          window.location.assign('/hub');
+          return;
+        }
+        cleanup();
       };
       window.addEventListener('pagehide', cleanup, { once: true });
       window.addEventListener('beforeunload', cleanup, { once: true });
-      router.events?.on?.('routeChangeStart', cleanup);
+      router.events?.on?.('routeChangeStart', onRouteStart);
       window.history.back();
       window.setTimeout(() => {
         if (settled) return;
@@ -169,13 +194,18 @@ export default function OperatorConsoleShell({ children }) {
   };
 
   const currentPath = router.asPath || router.pathname || '/admin/signup-health';
+  const hasHubHeader = /^\/hub\/admin(\/|$)/i.test(router.pathname || '');
 
   return (
     <>
       <Head>
         <meta name="robots" content="noindex,nofollow" />
       </Head>
-      <div className={styles.shell} data-admin-console="club-arena">
+      <div
+        className={styles.shell}
+        data-admin-console="club-arena"
+        data-has-hub-header={hasHubHeader ? 'true' : undefined}
+      >
         <div className={styles.topChrome}>
           <div className={styles.frameRail} aria-hidden="true">
             <span className={styles.fastener} />

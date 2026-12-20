@@ -93,7 +93,8 @@ export async function clearStaleAdminAuthAndRedirect(targetPath) {
     /* non-blocking */
   }
   if (typeof window === 'undefined') return;
-  const fallbackPath = targetPath || window.location.pathname || '/admin/signup-health';
+  const currentSearch = window.location?.search || '';
+  const fallbackPath = targetPath || `${window.location.pathname || '/admin/signup-health'}${currentSearch}`;
   const hash = window.location?.hash && !fallbackPath.includes('#') ? window.location.hash : '';
   window.location.replace(
     '/auth/login?authError=no_session&redirect=' + encodeURIComponent(`${fallbackPath}${hash}`)
@@ -127,8 +128,17 @@ export async function adminFetch(url, options = {}) {
     return { response: null, redirected: redirectOn401, tokenMissing: true };
   }
 
-  const controller = !externalSignal && typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const signal = externalSignal || controller?.signal;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  let onExternalAbort = null;
+  if (controller && externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else if (typeof externalSignal.addEventListener === 'function') {
+      onExternalAbort = () => controller.abort();
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const signal = controller ? controller.signal : externalSignal;
   const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   const exec = (bearer) => fetch(url, {
@@ -157,6 +167,9 @@ export async function adminFetch(url, options = {}) {
     return { response, redirected: false, tokenMissing: false };
   } finally {
     if (timer) clearTimeout(timer);
+    if (onExternalAbort && externalSignal && typeof externalSignal.removeEventListener === 'function') {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 

@@ -285,7 +285,7 @@ self.addEventListener('push', (event) => {
 
     // Same display restriction as /push/sw.js for legacy root subscriptions.
     // Old provider payloads must not restore private text through this worker.
-    const details = data?.data && typeof data.data === 'object' ? data.data : {};
+    let details = data?.data && typeof data.data === 'object' ? data.data : {};
     const deliveryReceipt = readDeliveryReceipt(details);
     let displayed = false;
     const accounting = data?.event === 'accounting_invoice' || details.event === 'accounting_invoice' ||
@@ -299,6 +299,7 @@ self.addEventListener('push', (event) => {
             event: 'accounting_invoice', outboxId: details.outboxId ?? data.outboxId,
             accountingNotificationId: details.accountingNotificationId ?? data.accountingNotificationId,
         };
+        details = {};
     }
 
     const title = toTitleCase(data.title || 'Smarter Poker');
@@ -313,12 +314,16 @@ self.addEventListener('push', (event) => {
         // OS that rejects an option it does not understand.
         image: data.image || undefined,
         // WHERE CLICK NAVIGATION COMES FROM. notificationclick reads this back.
-        data: { url, event: data.event ?? details.event ?? null, outboxId: data.outboxId ?? details.outboxId ?? null,
+        data: {
+            url,
+            event: data.event ?? details.event ?? null,
+            outboxId: data.outboxId ?? details.outboxId ?? null,
             accountingNotificationId: data.accountingNotificationId || null,
             expiresAt: typeof data.expiresAt === 'number'
                 ? data.expiresAt
                 : (typeof details.expiresAt === 'number' ? details.expiresAt : null),
-            actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls) },
+            actionUrls: pickActionUrls(details.actionUrls ?? data.actionUrls),
+        },
         vibrate: data.vibrate || [120, 60, 120],
         requireInteraction: data.requireInteraction === true,
         // CHROME TRAP: showNotification throws TypeError and displays NOTHING
@@ -333,6 +338,14 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
         sweepExpiredNotifications()
             .then(() => self.registration.showNotification(title, options))
+            .catch(() => {
+                // An older OS may reject an option it does not understand
+                // (actions, renotify, timestamp). Degrade rather than show nothing,
+                // then still badge the icon and notify open tabs below.
+                return self.registration.showNotification(title, {
+                    body: options.body, data: options.data, tag: options.tag, renotify: false,
+                });
+            })
             .then(() => {
                 displayed = true;
                 // App-icon badge (installed PWA). Best-effort: unsupported on
@@ -363,13 +376,7 @@ self.addEventListener('push', (event) => {
                     })
                     .catch(() => {});
             })
-            .catch(() => {
-                // An older OS may reject an option it does not understand
-                // (actions, renotify, timestamp). Degrade rather than show nothing.
-                return self.registration.showNotification(title, {
-                    body: options.body, data: options.data, tag: options.tag, renotify: false,
-                }).then(() => { displayed = true; });
-            })
+            .catch(() => {})
             .then(() => sendReceipt())
             .catch(() => { /* never let a receipt failure surface */ })
             .then(() => sendDeliveryReceipt(deliveryReceipt, displayed ? 'displayed' : 'received'))
@@ -461,13 +468,19 @@ self.addEventListener('notificationclick', (event) => {
         self.clients
             .matchAll({ type: 'window', includeUncontrolled: true })
             .then(async (clientList) => {
+                // 1. Prefer any open window already at the exact destination.
+                if (url) {
+                    const exact = clientList.find((c) => 'focus' in c && sameDestination(c.url, url));
+                    if (exact) return exact.focus();
+                }
+                // 2. Otherwise navigate an existing window without opening duplicates.
                 for (const client of clientList) {
                     if ('focus' in client) {
                         if (url && !sameDestination(client.url, url)) {
                             if ('navigate' in client) {
                                 try {
                                     const navigated = await client.navigate(url);
-                                    if (navigated) return navigated.focus();
+                                    return (navigated || client).focus();
                                 } catch (e) { /* open the exact destination below */ }
                             }
                             return self.clients.openWindow ? self.clients.openWindow(url) : null;
@@ -513,11 +526,13 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                     }
                 } catch (e) { /* Safari may not populate oldSubscription */ }
 
+                const oldEndpoint = (event.oldSubscription && event.oldSubscription.endpoint) || null;
                 const rotationResponse = await fetch('/api/push/rotate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
                     body: JSON.stringify({
-                        oldEndpoint: (event.oldSubscription && event.oldSubscription.endpoint) || null,
+                        oldEndpoint,
                         endpoint: sub.endpoint,
                         keys: json.keys,
                         oldKeys,
@@ -531,7 +546,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
                 const receipt = outcome && outcome.receipt;
                 if (outcome.ok !== true || outcome.rotated !== true || !receipt ||
                     receipt.schema_version !== 1 || receipt.success !== true ||
-                    receipt.old_endpoint !== (event.oldSubscription && event.oldSubscription.endpoint) ||
+                    (receipt.old_endpoint || null) !== oldEndpoint ||
                     receipt.endpoint !== sub.endpoint || receipt.transport !== 'webpush') {
                     console.warn('[push] Rotation receipt unconfirmed; authenticated enrollment is required.');
                     return;

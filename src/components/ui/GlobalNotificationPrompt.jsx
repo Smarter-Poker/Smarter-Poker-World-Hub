@@ -63,12 +63,22 @@ export default function GlobalNotificationPrompt() {
         return () => subscription?.unsubscribe();
     }, []);
 
+    // router.pathname is the matched route, so a dynamic segment cannot dodge
+    // the prefix check. Skip querying profiles entirely on suppressed routes
+    // and only reset verifiedPhoneOwner when the signed-in user actually changes.
+    const pathname = router?.pathname || '';
+    const staff = isStaffRoute(pathname);
+    const suppressed = staff || /^\/(?:auth|i|hub\/verify-phone)(?:\/|$)/.test(pathname);
+
     useEffect(() => {
+        setVerifiedPhoneOwner(null);
+    }, [userId]);
+
+    useEffect(() => {
+        if (!userId || suppressed) return;
         let active = true;
         let version = 0;
-        setVerifiedPhoneOwner(null);
         const readPhone = async () => {
-            if (!userId) return;
             const request = ++version;
             try {
                 const { data, error } = await supabase.from('profiles')
@@ -82,18 +92,14 @@ export default function GlobalNotificationPrompt() {
         void readPhone();
         window.addEventListener('profile-updated', readPhone);
         return () => { active = false; window.removeEventListener('profile-updated', readPhone); };
-    }, [userId, router.pathname]);
+    }, [userId, suppressed]);
 
     if (!userId) return null;
-
-    // router.pathname is the matched route, so a dynamic segment cannot dodge
-    // the prefix check.
-    const staff = isStaffRoute(router?.pathname);
 
     return (
         <>
             <PushSubscriptionSync />
-            {!staff && verifiedPhoneOwner === userId && !/^\/(?:auth|i|hub\/verify-phone)(?:\/|$)/.test(router.pathname || '') && <FirstRunNotificationPrompt userId={userId} />}
+            {!suppressed && verifiedPhoneOwner === userId && <FirstRunNotificationPrompt userId={userId} />}
         </>
     );
 }

@@ -81,13 +81,17 @@ const ANDROID_GOOGLE_APP_RE = /^android-app:\/\/com\.google\.android\.googlequic
 
 const AI_REFERRER_RULES = [
   { source: 'chatgpt', hosts: ['chatgpt.com', 'chat.openai.com'] },
-  { source: 'perplexity', hosts: ['perplexity.ai'] },
+  { source: 'perplexity', hosts: ['perplexity.ai', 'labs.perplexity.ai'] },
   { source: 'claude', hosts: ['claude.ai'] },
-  { source: 'gemini', hosts: ['gemini.google.com'] },
-  { source: 'copilot', hosts: ['copilot.microsoft.com'] },
+  { source: 'gemini', hosts: ['gemini.google.com', 'bard.google.com', 'aistudio.google.com'] },
+  { source: 'copilot', hosts: ['copilot.microsoft.com', 'edgeservices.bing.com'] },
   { source: 'grok', hosts: ['grok.com', 'x.ai'] },
   { source: 'meta_ai', hosts: ['meta.ai'] },
   { source: 'you', hosts: ['you.com'] },
+  { source: 'phind', hosts: ['phind.com'] },
+  { source: 'kagi', hosts: ['kagi.com'] },
+  { source: 'deepseek', hosts: ['chat.deepseek.com', 'deepseek.com'] },
+  { source: 'mistral', hosts: ['chat.mistral.ai', 'mistral.ai'] },
 ];
 
 const SEARCH_REFERRER_RULES = [
@@ -267,10 +271,10 @@ export function parseFirstTouch(search, pathname, now = Date.now(), referrer = '
     // Facebook adds fbclid to every link it opens, even when the app hides the referrer.
     const inferred = classifyReferrer(referrer)
       || (cleanClickId(params.get('fbclid')) ? { utm_source: 'facebook', utm_medium: 'social' } : null);
-    const extras = { ...readCampaignFields(params, ['utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
+    const extras = { ...readCampaignFields(params, ['utm_medium', 'utm_term', 'utm_content', 'utm_campaign']), ...readClickIds(params) };
     if (inferred) {
-      record = { utm_source: inferred.utm_source, utm_medium: inferred.utm_medium, ...extras };
-    } else if (extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid || extras.rdt_cid) {
+      record = { ...extras, utm_source: inferred.utm_source, utm_medium: inferred.utm_medium };
+    } else if (extras.utm_medium || extras.utm_term || extras.utm_content || extras.utm_campaign || extras.fbclid || extras.gclid || extras.rdt_cid) {
       record = extras;
     } else {
       return null;
@@ -290,8 +294,12 @@ function readStored(storage, now) {
     if (!raw) return null;
     const rec = JSON.parse(raw);
     if (!hasTouchSignal(rec)) return null;
-    if (now - Date.parse(rec.captured_at) > MAX_AGE_MS) return null;
-    return rec;
+    const captured = Date.parse(rec.captured_at || '');
+    if (!Number.isFinite(captured) || now - captured > MAX_AGE_MS) return null;
+    return {
+      ...rec,
+      landing_path: sanitizeLandingPath(rec.landing_path),
+    };
   } catch (_) {
     return null;
   }
@@ -406,7 +414,11 @@ export function firstTouchMetadata(win = typeof window !== 'undefined' ? window 
     if (rec) {
       for (const f of FIELDS) if (cleanTag(rec[f])) out[`acquisition_${f}`] = cleanTag(rec[f]);
       for (const f of CLICK_IDS) if (cleanClickId(rec[f])) out[`acquisition_${f}`] = cleanClickId(rec[f]);
-      out.acquisition_landing_path = rec.landing_path;
+      const recPath = sanitizeLandingPath(rec.landing_path);
+      out.acquisition_landing_path =
+        (recPath === '/auth' || recPath === '/') && landing?.landing_path
+          ? landing.landing_path
+          : recPath;
       out.acquisition_captured_at = rec.captured_at;
     } else if (landing?.landing_path) {
       out.acquisition_landing_path = landing.landing_path;
@@ -516,10 +528,24 @@ function consumeIntent(win) {
  */
 export function attributionForNewAccount(user, win = typeof window !== 'undefined' ? window : undefined, now = Date.now(), urlNonce = null) {
   if (!win || !win.localStorage) return null;
-  const intent = consumeIntent(win);
   if (!user || typeof user !== 'object') return null;
   if (typeof urlNonce !== 'string' || !NONCE_RE.test(urlNonce)) return null;
-  if (!intent || intent.nonce !== urlNonce) return null;
+  let intent = null;
+  try {
+    const raw = win.localStorage.getItem(OAUTH_INTENT_KEY);
+    intent = raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    intent = null;
+  }
+  if (!intent || intent.nonce !== urlNonce) {
+    // Only remove corrupted/expired intents; preserve another active tab's nonce.
+    const staleStarted = Date.parse(intent?.started_at || '');
+    if (!intent || !Number.isFinite(staleStarted) || now - staleStarted > OAUTH_INTENT_MAX_AGE_MS) {
+      consumeIntent(win);
+    }
+    return null;
+  }
+  consumeIntent(win);
   const started = Date.parse(intent.started_at || '');
   if (!Number.isFinite(started) || now - started > OAUTH_INTENT_MAX_AGE_MS || started - now > FIRST_SIGN_IN_SKEW_MS) return null;
   if (user.user_metadata && (user.user_metadata.acquisition_utm_source || user.user_metadata.acquisition_landing_path)) return null;

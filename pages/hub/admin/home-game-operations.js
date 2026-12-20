@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import consoleStyles from '../../../src/components/admin/OperatorAdminSurface.module.css';
-import { resolveFreshAccessToken, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
+import { buildAdminMfaHref, decodeJwtSub, resolveFreshAccessToken, readLocalAccessToken } from '../../../src/lib/admin/adminClientFetch';
 import { FEATURE_SWITCHES } from '../../../src/lib/home-games/featureSwitches.mjs';
 import { SAFETY_KINDS } from '../../../src/lib/home-games/safety.mjs';
 import { OPERATIONS_SECTIONS, DELIVERY_SECTIONS, JOURNEY_FIGURES, allAttentionCount, diagnosticRows, figureText, journeyRate } from '../../../src/lib/home-games/operationsReport.mjs';
@@ -39,25 +39,23 @@ const fmtTime = (iso) => {
 };
 
 export default function HomeGameOperationsAdmin() {
-  const [state, setState] = useState({ status: 0, loading: true, report: null, at: null });
+  const [state, setState] = useState({ status: 0, loading: true, report: null, at: null, actionError: null });
 
   const load = useCallback(async (post = null) => {
     let token = await resolveFreshAccessToken(false);
-    if (!token) { setState({ status: 401, loading: false, report: null, at: null }); return; }
-    setState((prev) => ({ ...prev, loading: true }));
+    if (!token) { setState({ status: 401, loading: false, report: null, at: null, actionError: null }); return; }
+    setState((prev) => ({ ...prev, loading: true, actionError: null }));
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
     try {
-      const exec = (t) => fetch('/api/admin/pnm-search-gaps?home=1', {
-        ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      let response = await fetch('/api/admin/pnm-search-gaps?home=1', {
+      const exec = (token) => fetch('/api/admin/pnm-search-gaps?home=1', {
         ...(post ? { method: 'POST', body: JSON.stringify(post) } : {}),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         credentials: 'include',
         cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
       });
+      let response = await exec(token);
       if (response.status === 401) {
         const refreshed = await resolveFreshAccessToken(true);
         if (refreshed && refreshed !== token) {
@@ -65,14 +63,50 @@ export default function HomeGameOperationsAdmin() {
           response = await exec(token);
         }
       }
-      if (!response.ok) { setState({ status: response.status, loading: false, report: null, at: null }); return; }
+      if (!response.ok) {
+        const errJson = await response.json().catch(() => ({}));
+        if (post && response.status === 403 && errJson?.requiresMfa) {
+          setState((prev) => ({
+            ...prev,
+            loading: false,
+            actionError: {
+              text: errJson.error || 'Second-Factor Verification Required For Operator Actions.',
+              href: buildAdminMfaHref(Boolean(errJson.requiresEnrollment), '/hub/admin/home-game-operations'),
+              label: errJson.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+            },
+          }));
+          return;
+        }
+        if (post) {
+          setState((prev) => ({
+            ...prev,
+            loading: false,
+            actionError: { text: errJson.error || `Action Failed (HTTP ${response.status})` },
+          }));
+          return;
+        }
+        setState({ status: response.status, loading: false, report: null, at: null, actionError: null });
+        return;
+      }
       const data = await response.json();
-      // A sign-out or account switch while the request was in flight must not
-      // leave the previous admin's report on screen.
-      if (token !== readLocalAccessToken()) { setState({ status: 401, loading: false, report: null, at: null }); return; }
-      setState({ status: 200, loading: false, report: data.home || {}, at: new Date().toISOString() });
+      // Only wipe the loaded report when the token actually changed AND the
+      // user signed out or switched accounts (comparing JWT sub so routine
+      // token refresh for the same admin never blanks the report).
+      const tokenChanged = token !== readLocalAccessToken();
+      const currentLocal = tokenChanged ? readLocalAccessToken() : token;
+      const reqSub = decodeJwtSub(token);
+      const localSub = currentLocal ? decodeJwtSub(currentLocal) : null;
+      if (tokenChanged && (!currentLocal || (reqSub && localSub && reqSub !== localSub))) {
+        setState({ status: 401, loading: false, report: null, at: null, actionError: null });
+        return;
+      }
+      setState({ status: 200, loading: false, report: data.home || {}, at: new Date().toISOString(), actionError: null });
     } catch (_e) {
-      setState({ status: 0, loading: false, report: null, at: null });
+      setState((prev) => post && prev.report
+        ? { ...prev, loading: false, actionError: { text: 'Request Failed Or Timed Out. Try Again.' } }
+        : { status: 0, loading: false, report: null, at: null, actionError: null });
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }, []);
 
@@ -134,6 +168,16 @@ export default function HomeGameOperationsAdmin() {
   } else {
     body = (
       <>
+        {state.actionError && (
+          <div role="alert" style={{ margin: '12px 0', padding: '12px 14px', border: `1px solid ${C.red}`, borderRadius: 8, color: C.red, fontSize: 14 }}>
+            <span>{state.actionError.text}</span>
+            {state.actionError.href && (
+              <a href={state.actionError.href} style={{ marginLeft: 12, color: C.text, textDecoration: 'underline', fontWeight: 700 }}>
+                {state.actionError.label || 'Verify 2FA'}
+              </a>
+            )}
+          </div>
+        )}
         <p role="status" style={{ fontSize: 14, margin: '12px 0', color: attention > 0 ? C.red : C.dim }}>
           {attention > 0 ? `${attention} Failure Or Support Items Need Review` : 'No Failures Or Open Support Items'}
           {state.at ? ` · Updated ${fmtTime(state.at)} Central` : ''}

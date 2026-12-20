@@ -99,8 +99,12 @@ export default function MfaChallengePage() {
     const [method, setMethod] = useState('sms');
     const [authenticatorFactorId, setAuthenticatorFactorId] = useState(null);
 
-    // [Phase 6.1.26] step-up flag — a high-risk action re-confirming the user.
-    const isStepUp = router.query.stepUp === '1' || router.query.stepUp === 'true';
+    // [Phase 6.1.26] step-up flag — accept both camelCase (`stepUp=1`) and
+    // lowercase (`stepup=1`) links from older and newer admin consoles.
+    const rawStepUp = router.query.stepUp ?? router.query.stepup;
+    const isStepUp = rawStepUp === '1' || rawStepUp === 'true';
+    const rawEnroll = router.query.enroll;
+    const isEnrollRequest = rawEnroll === '1' || rawEnroll === 'true';
 
     /* Only safe same-origin relative paths, to prevent open-redirect abuse. */
     const getNextUrl = useCallback(() => {
@@ -218,9 +222,14 @@ export default function MfaChallengePage() {
                     setUseBackup(true);
                     setCode('');
                 }
-                /* Not enrolled — no code will ever arrive. Offer a way out
-                   rather than trapping the user on a dead form. */
+                /* Not enrolled — no code will ever arrive. If the caller explicitly
+                   requested enrollment (?enroll=1), route straight into Settings 2FA
+                   enrollment with a safe return URL; otherwise offer the recovery card. */
                 if (json.code === 'MFA_NOT_ENABLED') {
+                    if (isEnrollRequest) {
+                        router.replace(`/hub/settings?section=account&enroll=2fa&next=${encodeURIComponent(getNextUrl())}`);
+                        return;
+                    }
                     setNotEnrolled(true);
                     setError(
                         typeof json.error === 'string' && json.error
@@ -267,7 +276,7 @@ export default function MfaChallengePage() {
         } finally {
             setIsSending(false);
         }
-    }, [router, getMfaLoginRedirectUrl]);
+    }, [router, getMfaLoginRedirectUrl, isEnrollRequest, getNextUrl]);
 
     /* ── Gate the page, then text the code ───────────────────────────────── */
     useEffect(() => {
@@ -398,7 +407,10 @@ export default function MfaChallengePage() {
             }
 
             /* Cookies are set by the server. Flag the hub animation and go. */
-            try { sessionStorage.setItem('mfa_verified', 'true'); } catch (_e) { /* private mode */ }
+            try {
+                sessionStorage.setItem('mfa_verified', 'true');
+                sessionStorage.removeItem('sp:admin-mfa-pill');
+            } catch (_e) { /* private mode */ }
             const postMfaDest = await resolvePostMfaDestination(session?.access_token);
             router.replace(postMfaDest);
         } catch (err) {
@@ -442,7 +454,10 @@ export default function MfaChallengePage() {
                 setCode('');
                 return;
             }
-            try { sessionStorage.setItem('mfa_verified', 'true'); } catch (_e) { /* private mode */ }
+            try {
+                sessionStorage.setItem('mfa_verified', 'true');
+                sessionStorage.removeItem('sp:admin-mfa-pill');
+            } catch (_e) { /* private mode */ }
             const postMfaDest = await resolvePostMfaDestination(verified.accessToken || session?.access_token);
             router.replace(postMfaDest);
         } catch (err) {

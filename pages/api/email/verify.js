@@ -52,17 +52,19 @@ export default async function handler(req, res) {
         }
 
         // The mailbox is proven now. Accounts created by /api/reddit/start-signup
-        // carry app_metadata.email_ownership = 'unproven' (2026-12-08, F2.1);
-        // record the proof there too. profiles.email_verified above is the
-        // authority, so a failure here is logged and never undoes it.
-        if (data.user.app_metadata?.email_ownership === 'unproven') {
+        // carry app_metadata.email_ownership = 'unproven' (2026-12-08, F2.1), and
+        // accounts with null email_confirmed_at also need Auth confirmation synced.
+        // profiles.email_verified above is the authority, so a failure here is
+        // logged and never undoes it.
+        if (data.user.app_metadata?.email_ownership === 'unproven' || !data.user.email_confirmed_at) {
             try {
                 const { error: markErr } = await supabase.auth.admin.updateUserById(check.userId, {
-                    app_metadata: { ...data.user.app_metadata, email_ownership: 'proven' },
+                    email_confirm: true,
+                    app_metadata: { ...(data.user.app_metadata || {}), email_ownership: 'proven' },
                 });
-                if (markErr) console.warn('[email-verify] email_ownership marker not cleared:', markErr.message);
+                if (markErr) console.warn('[email-verify] email_ownership/confirm sync failed:', markErr.message);
             } catch (markThrow) {
-                console.warn('[email-verify] email_ownership marker update threw:', markThrow?.message || markThrow);
+                console.warn('[email-verify] email_ownership/confirm sync threw:', markThrow?.message || markThrow);
             }
         }
 
