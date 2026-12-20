@@ -91,7 +91,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
     // PHONE VERIFICATION PAYS 500 DIAMONDS, NEVER VIP (Dan, 2026-12-17: "they can
     // still get 500 diamonds for verifying there phone number... make that the
     // promo"). The paid $1 VIP signup adds its own 500 Diamonds and 25 chips, so
-    // the artwork's subtitle and its diamond plate are reprinted with live words.
+    // the console owns the subtitle and both reward labels in every visible state.
     const isVipPick = choice === 'vip';
     const headline = isCode
         ? (isVipPick ? 'Enter The Code, Then Join VIP For $1' : 'Enter The Code To Claim 500 Free Diamonds')
@@ -100,12 +100,15 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
         <section className={styles.console} aria-labelledby="verification-title" aria-busy={busy || checking}>
             <img className={styles.art} src="/images/verification/phone-welcome-v2.webp" alt="" aria-hidden="true" draggable={false} />
             <h1 id="verification-title" className={styles.srOnly}>{complete ? 'Phone Verified' : 'Welcome To Smarter.Poker'}</h1>
-            <p className={styles.srOnly}>Verify Your Phone Number To Get 500 Free Diamonds. The $1 VIP Signup Adds Its Own 500 Diamonds And 25 Chips.</p>
-            {!complete && !checking && <p className={styles.codeHeadline}><strong>{headline}</strong></p>}
-            {!complete && !checking && <p className={styles.diamondPlate} data-diamond-plate="">
-                <strong>{isVipPick ? '500 Diamonds + 25 Chips' : '500 Free Diamonds'}</strong>
-                <span>{isVipPick ? 'With Your $1 VIP Signup' : 'For Verifying Your Phone'}</span>
-            </p>}
+            <p className={styles.codeHeadline}><strong>{complete ? 'Your Phone Is Verified' : headline}</strong></p>
+            <p className={`${styles.diamondPlate} ${styles.vipPlate}`} data-vip-plate="">
+                <strong>$1 VIP Signup</strong>
+                <span>Separate Purchase</span>
+            </p>
+            <p className={styles.diamondPlate} data-diamond-plate="">
+                <strong>{complete ? 'Phone Verified' : '500 Diamonds'}</strong>
+                <span>{complete ? 'On This Account' : isVipPick ? '+ 25 Chips With $1 VIP' : 'Free With Verification'}</span>
+            </p>
             <button type="button" className={`${styles.hitbox} ${styles.close}`} onClick={complete ? goHub : skip}
                 disabled={busy || checking} aria-label="Close Verification" />
             {complete && !alreadyVerified && <div className={styles.rewardStatus} role="status">
