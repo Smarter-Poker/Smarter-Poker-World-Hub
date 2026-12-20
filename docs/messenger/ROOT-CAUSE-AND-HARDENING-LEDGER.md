@@ -48,8 +48,68 @@ Owner instruction after the fix above.
 | Save notices from other tabs are answered with one re-read per conversation per 750 ms. | `continuityRelay.mjs` | Ten quick saves elsewhere cost ten re-reads here. |
 | A draft is saved to the account 1.5 s after typing pauses (was 600 ms). | `continuityBudget.mjs` | Fewer database writes. The draft is on the device from the first keystroke. |
 
-The floating dock is unchanged: its files are byte-identical with Club Arena's
-copy and are changed in both repositories together.
+The floating dock was left unchanged by that step and brought into line in the
+next one (below). Club Arena carries its own copy of the dock, which has
+drifted from this one and is changed separately; this ledger used to call the
+two byte-identical, which was no longer true.
+
+## 2026-12-20: the floating dock gets the same behaviour
+
+**What people saw.** In a floating chat: "Conversation Sync Needs Attention"
+with a Retry button when a draft or reading-position save was refused, for a
+save they did not make and could not fix.
+
+| # | Gap | How it got in | Fix |
+|---|---|---|---|
+| D1 | A dock chat re-read the conversation after each of its own saves. | The dock announced saves with a bare `broadcastSync` and listened on the same channel; the origin stamp added for the full page (cause 3) was not given to the dock because its files were believed to be shared with Club Arena. | The dock's continuity owner holds one relay per controller. A chat never hears its own controller; the full page in the same tab is a different controller and is still heard, both ways. |
+| D2 | A refused automatic save was shown with Retry. | The strip listed every controller error except cross-device conflicts. The quiet retry was written inside the full page's hook, not where both surfaces could use it. | The owner classifies each answer with `continuityDeferral.mjs`, shows nothing, and sends the save again after the server's wait, at most 5 times in a row. A refused pin is still shown. |
+| D3 | The reading position was saved 400 ms after every scroll. | The dock kept the scroll timer when the full page dropped it, because the dock was left out of that step. | Saved on closing or minimising the chat, hiding the tab and leaving the page. |
+| D4 | Every save notice from another surface caused its own re-read. | Same as D1: the batching lives in the relay, which the dock did not use. | The dock's relay holds notices for 750 ms per conversation. |
+| D5 | Drafts were saved 600 ms after each pause. | A literal in the chat component, outside the shared budget module. | `DOCK_DRAFT_SAVE_DELAY_MS` (1.5 s) from `continuityBudget.mjs`. |
+| D6 | Closing a chat always sent a draft save and a position save, changed or not. | The unmount handler called `write` for both fields without asking whether anything was waiting. | Only saves that are waiting are flushed. |
+
+The server caps in `continuityBudget.mjs` are **not** lowered: Club Arena's
+copy of the dock calls this server and still saves at 600 ms and 400 ms. Lower
+`DRAFT_SAVE_DELAY_MS` and `POSITION_SAVE_DELAY_MS` only together with it.
+
+## 2026-12-20: a send clears its draft
+
+**What happened before.** Every sent message was followed by a second request
+to `/api/messenger/continuity` that emptied the draft. The dock sent two (the
+controller's own clearing save, then a second `write` on the next line).
+
+**How it got in.** Drafts were added after sending existed, as a separate
+feature with its own route, and "clear the draft" was bolted on to the end of
+the client's send. Nobody owned the pair as one action. The dock's duplicate
+was a `write` placed after `clearDraftIfUnchanged`, which already saves.
+
+**Fix.**
+
+- The client sends the draft's revision with the message
+  (`expectedDraftRevision`). It travels with that one attempt and is not part
+  of the stored send operation, so a stored or retried operation is the same
+  record it always was and can never clear a newer draft.
+- `pages/api/messenger/send-message.js`: after the message is committed, and
+  only for a first (non-replayed) send, the sender's draft is cleared through
+  `clearDraftAfterSend` in `messengerContinuityServer.mjs`: the same writer,
+  access check and revision check as any draft save. The answer gains
+  `draftRevision` when the draft was cleared. A conflict, a failure or a slow
+  clear (over 2 s) changes nothing about the send; the answer simply has no
+  `draftRevision`.
+- `controller.adoptClearedDraft` (both controller copies) takes that revision
+  without a request: an unchanged draft becomes empty and saved; text typed
+  after pressing send is kept and moved onto the new revision. The change is
+  announced to other surfaces through the same path as a save.
+- `src/lib/messenger/sentDraft.mjs` is the one place both composers go
+  through. When the server cleared nothing, the draft is cleared the old way,
+  once.
+
+**Known limits.** If a draft save reaches the server after the send's clear
+and its 409 arrives after the send's answer, the draft is marked as differing
+from another device (quietly, as always) until the next keystroke. If the
+answer to a committed send is lost, the retry is a replay and the draft is
+cleared the old way; that save can meet the already-cleared draft and end the
+same way.
 
 ## Guards
 
@@ -57,10 +117,22 @@ copy and are changed in both repositories together.
   required Build Safety Gate. It fails if reads can spend a save allowance, if
   the continuity caps stop following the save delays, if a client timer becomes
   faster than the caps assume, if the page hears its own notice, if a refused
-  automatic save becomes visible, or if peer re-reads stop being batched.
+  automatic save becomes visible, or if peer re-reads stop being batched. The
+  same file drives the dock's continuity owner against a fake server and
+  fails if a dock chat re-reads after its own save, shows a refused autosave,
+  saves a reading position while scrolling, or follows a send whose draft the
+  server cleared with a save of its own.
+- `__tests__/messenger-send-reliability.test.mjs`: the real send route with a
+  fake database. A matching revision clears the draft and returns the new
+  one; a replay, a conflict, a failed or hung clear and malformed draft
+  information all leave the send answer exactly as it was.
+- `__tests__/messenger-continuity-client.test.mjs` and
+  `messenger-send-operation.test.mjs`: `adoptClearedDraft` in both controller
+  copies, the full page's hook, and the stored send operation's shape.
 - Audit markers: `RATELIMIT-ONE-COUNTER-PER-CAP-1`, `MSGR-AUTOSAVE-BUDGET-1`,
   `MSGR-CONTINUITY-NO-SELF-ECHO-1`, `MSGR-REFUSED-AUTOSAVE-IS-QUIET-1`,
-  `MSGR-PEER-REREADS-ARE-BATCHED-1`.
+  `MSGR-PEER-REREADS-ARE-BATCHED-1`. To register:
+  `MSGR-DOCK-SYNC-QUIET-1`, `MSGR-SEND-CLEARS-ITS-DRAFT-1`.
 - `scripts/test-messenger-continuity-browser.cjs`, case
   `refused-autosave-is-quiet-and-recovers`: a real browser against a local app
   with a fake server. Not run by CI; run it after changing the composer.
@@ -71,3 +143,8 @@ copy and are changed in both repositories together.
   delay, in one module both sides read. Never the generic `LIMITS.write`.
 - Never show a person an error they cannot act on.
 - A surface never re-reads in answer to its own save.
+- One action is one request: what always follows a send belongs in the send.
+- A value that must not outlive one attempt is never written into a stored
+  retry record.
+- Do not assume two repositories hold the same file. Check, and write down
+  which one a change covers.
