@@ -12,6 +12,7 @@
  *      zero dropped updates on mid-flight Realtime mutations and full catch-up
  *      on `CHANNEL_ERROR` / `TIMED_OUT` / `CLOSED` -> `SUBSCRIBED` reconnects.
  */
+import aliasComponents from './helpers/messengerAlias.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -645,6 +646,7 @@ test('LAW 2: MessengerDock mount + immediate SUBSCRIBED fires 1 fetch, coalesces
             if (spec === 'react') return React;
             if (spec === './DockIcons') return { MessageCircle: () => null, X: () => null, ExternalLink: () => null, Settings: () => null, Check: () => null };
             if (spec === './dockState.mjs') return dockStateMod;
+            if (spec === './PokerAlias') return aliasComponents;
             if (spec === './MessengerChat') return { __esModule: true, default: () => null };
             if (spec === './dockContinuityOwner.mjs') return continuityOwnerMod;
             if (spec.endsWith('messengerPreview.mjs')) return previewMod;

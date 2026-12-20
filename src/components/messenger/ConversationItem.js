@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { defaultTheme } from './MessengerTheme';
-import { dockAccountLabel } from './dock/dockState.mjs';
+import { AccountLabel } from './dock/PokerAlias';
+import { dockAccount, dockAccountLabel } from './dock/dockState.mjs';
 import { Avatar } from './Avatar';
 import { messengerPreviewText } from '../../lib/messengerPreview.mjs';
 
@@ -166,7 +167,7 @@ export function ConversationItem({
                             <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
                         </svg>
                     )}
-                    <span data-user-content title={accountLabel} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{accountLabel}</span>
+                    <span data-user-content title={accountLabel} style={{ overflow: 'hidden', textOverflow: 'ellipsis', overflowWrap: 'anywhere', minWidth: 0 }}><AccountLabel conversation={conversation} account={dockAccount(conversation, currentUserId, displayName)} /></span>
                 </div>
                 <div style={{
                     fontSize: 13,

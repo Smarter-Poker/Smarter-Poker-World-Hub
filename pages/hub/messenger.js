@@ -44,6 +44,7 @@ import { eventBus, EventType, busEmit } from '../../src/engine/EventBus';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
 import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
+import { AccountLabel, PokerAlias } from '../../src/components/messenger/dock/PokerAlias';
 import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, messengerOperationMessage,
@@ -3737,8 +3738,8 @@ function MessengerPage() {
 
                                     {/* minWidth 0 lets a long name truncate instead of pushing the call buttons off a phone screen. */}
                                     <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{account.name}</span></div>
-                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}>{account.alias}</div>}
+                                        <div data-user-content title={accountLabel} style={{ color: C.text, fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere', whiteSpace: account.alias ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span>{account.alias ? account.name : <PokerAlias conversation={currentThread} account={account} />}</span></div>
+                                        {account.alias && <div key="account-alias" data-user-content style={{ color: C.textSec, fontSize: 13, overflowWrap: 'anywhere' }}><PokerAlias conversation={currentThread} account={account} /></div>}
                                         {activeConversation.relationshipTags?.length > 0 && <div key="header-relationship-tags" aria-label="Club Relationships" style={{ color: C.blue, fontSize: 12, fontWeight: 600, maxHeight: isMobile ? 32 : 96, overflowY: 'auto', overflowWrap: 'anywhere' }}>
                                             {activeConversation.relationshipTags.map(tag => <div key={tag.clubId}>{tag.label}</div>)}
                                         </div>}
@@ -4252,7 +4253,7 @@ function MessengerPage() {
                                             <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
                                                 <div style={{ textAlign: 'center', marginBottom: 20 }}>
                                                     <Avatar src={otherUser?.avatar_url} name={activeTitle} size={64} online={!activeConversation.is_group && isActiveOtherOnline} theme={C} />
-                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }} data-user-content>{accountLabel}</div>
+                                                    <div style={{ marginTop: 10, fontWeight: 700, fontSize: 16, color: C.text }} data-user-content><AccountLabel conversation={currentThread} account={account} /></div>
                                                     {!activeConversation.isAccounting && !activeConversation.is_group && otherUser?.username && (
                                                         <Link
                                                             href={`/hub/user/${encodeURIComponent(otherUser.username)}`}
