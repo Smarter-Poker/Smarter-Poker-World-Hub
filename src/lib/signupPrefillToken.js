@@ -14,6 +14,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { parseSignupPrefill } from './signupPrefill.mjs';
+import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
 
 const TOKEN_VERSION = 1;
 const KEY_DOMAIN = 'smarter-poker-signup-prefill-v1';
@@ -40,7 +41,10 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
     email: input.email,
     phone: input.phone,
   });
-  if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone) return null;
+  const cleanOffer = normalizeKingsClubAdOffer(input.offer ?? input.offerType ?? input.adOffer);
+  const cleanAdId = typeof input.adId === 'string' && input.adId.trim() ? input.adId.trim().slice(0, 64) : '';
+  const cleanFormId = typeof input.formId === 'string' && input.formId.trim() ? input.formId.trim().slice(0, 64) : '';
+  if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
   const payload = {
     v: TOKEN_VERSION,
     exp: Math.floor(now / 1000) + Math.max(60, Math.min(30 * 86400, Math.floor(ttlSeconds))),
@@ -48,6 +52,9 @@ export function sealPrefillToken(input = {}, { ttlSeconds = DEFAULT_PREFILL_TOKE
     ...(clean.lastName ? { l: clean.lastName } : {}),
     ...(clean.email ? { e: clean.email } : {}),
     ...(clean.phone ? { p: clean.phone } : {}),
+    ...(cleanOffer ? { o: cleanOffer } : {}),
+    ...(cleanAdId ? { aid: cleanAdId } : {}),
+    ...(cleanFormId ? { fid: cleanFormId } : {}),
   };
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
@@ -81,7 +88,16 @@ export function openPrefillToken(rawToken, { now = Date.now(), secret } = {}) {
     const exp = Number(parsed.exp);
     if (!Number.isFinite(exp) || exp * 1000 < now) return null;
     const clean = parseSignupPrefill({ fn: parsed.f, ln: parsed.l, email: parsed.e, phone: parsed.p });
-    return clean.firstName || clean.lastName || clean.email || clean.phone ? clean : null;
+    const offer = normalizeKingsClubAdOffer(parsed.o);
+    const adId = typeof parsed.aid === 'string' && parsed.aid.trim() ? parsed.aid.trim().slice(0, 64) : '';
+    const formId = typeof parsed.fid === 'string' && parsed.fid.trim() ? parsed.fid.trim().slice(0, 64) : '';
+    if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !offer) return null;
+    return {
+      ...clean,
+      ...(offer ? { offer } : {}),
+      ...(adId ? { adId } : {}),
+      ...(formId ? { formId } : {}),
+    };
   } catch {
     return null;
   }

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import './kings-club-ad-offer-autopayout.law.test.mjs';
 import './commander-league-display.test.mjs';
 import './commander-league-player-hardening.test.mjs';
 import './commander-leagues-ecosystem.test.mjs';

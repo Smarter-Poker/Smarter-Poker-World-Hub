@@ -117,7 +117,7 @@ export async function getServerSideProps({ req, res }) {
             : Promise.resolve({ available: false, reason: 'unconfigured', window_days: 7, events: {}, stages: null, rates: null }))
             .catch(() => ({ available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })),
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
-        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
+        Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
     ]);
     const useCanonicalCounts = Boolean(realActivity?.available === true && realActivity?.truncated === false && realActivity?.realCounts);
@@ -1923,6 +1923,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
                 mark_issued: 'Ticket Marked Issued.',
                 mark_duplicate: 'Entry Marked Duplicate.',
                 mark_declined: 'Entry Marked Declined.',
+                approve_and_payout: 'Auto-Payout Disbursed From Midway Union Promo Wallet.',
                 send_reminder: json.alreadySent
                     ? 'Reminder Was Already Sent Earlier.'
                     : `Ticket Ready Reminder Sent (Email: ${json.emailSent ? 'Yes' : 'No'}, SMS: ${json.smsSent ? 'Yes' : 'No'}).`,
@@ -2095,8 +2096,18 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
                                         </td>
                                         <td style={S.td}>
                                             <span style={{ display: 'inline-block', padding: '2px 8px', background: statusBg(row.ticket_status), color: '#fff', fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
-                                                {row.ticket_status || 'pending'}
+                                                {row.auto_payout_status === 'auto_issued' ? 'Auto-Issued' : (row.ticket_status || 'pending')}
                                             </span>
+                                            {row.offer_type && (
+                                                <div style={{ fontSize: 12, fontWeight: 700, color: row.offer_type === 'chips25' ? '#65e8aa' : '#fcd34d', marginTop: 4 }}>
+                                                    {row.offer_type === 'chips25' ? '25 Free Chips' : '35 Free Ticket'}
+                                                </div>
+                                            )}
+                                            {row.auto_payout_expires_at && (
+                                                <div style={{ fontSize: 12, color: '#aabcc4', marginTop: 2 }}>
+                                                    Exp: {new Date(row.auto_payout_expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                                </div>
+                                            )}
                                         </td>
                                         <td style={S.td}>
                                             <input
@@ -2109,6 +2120,16 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }
                                                 style={{ ...S.builderInput, padding: '6px 10px', marginBottom: 8, minWidth: 160 }}
                                             />
                                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                                {row.ticket_status !== 'issued' && row.offer_type && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={busyId !== null}
+                                                        onClick={() => runAction(row.id, 'approve_and_payout')}
+                                                        style={{ ...S.actionBtnPrimary, background: '#059669', borderColor: '#10b981', opacity: busyId !== null ? 0.6 : 1 }}
+                                                    >
+                                                        {busyId === `${row.id}:approve_and_payout` ? 'Paying...' : `Auto-Pay ${row.offer_type === 'chips25' ? '25 Chips' : '35 Ticket'}`}
+                                                    </button>
+                                                )}
                                                 {row.ticket_status !== 'issued' && (
                                                     <button
                                                         type="button"
@@ -2193,6 +2214,7 @@ function PersonalInviteLinkBuilderCard() {
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [campaign, setCampaign] = useState('kings_club_host_sms');
+    const [offerType, setOfferType] = useState('');
     const [bulkCsv, setBulkCsv] = useState('');
     const [copyStatus, setCopyStatus] = useState(null);
     const copyTimerRef = useRef(null);
@@ -2207,10 +2229,19 @@ function PersonalInviteLinkBuilderCard() {
         copyTimerRef.current = setTimeout(() => setCopyStatus(null), 2800);
     };
 
-    const personalUrl = buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign });
+    const basePersonalUrl = buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign });
+    const personalUrl = offerType ? `${basePersonalUrl}${basePersonalUrl.includes('?') ? '&' : '?'}offer=${encodeURIComponent(offerType)}` : basePersonalUrl;
     const greeting = firstName.trim() || 'there';
-    const textStep1 = `Hey ${greeting}, it is Dan from Kings Club on Smarter.Poker. Still want me to hold your tournament ticket for the next event? Reply YES and I will send your personal invite link.`;
-    const textStep2 = `Awesome ${greeting}, here is your personal Kings Club invite link (your info is already filled in, just tap Continue with Google or Facebook and text me your username when done): ${personalUrl}`;
+    const textStep1 = offerType === 'chips25'
+        ? `Hey ${greeting}, it is Dan from Kings Club on Smarter.Poker. Still want your 25 free Bankroll Builder chips? Reply YES and I will send your personal invite link.`
+        : offerType === 'ticket35'
+            ? `Hey ${greeting}, it is Dan from Kings Club on Smarter.Poker. Still want your 35 free tournament ticket? Reply YES and I will send your personal invite link.`
+            : `Hey ${greeting}, it is Dan from Kings Club on Smarter.Poker. Still want me to hold your tournament ticket for the next event? Reply YES and I will send your personal invite link.`;
+    const textStep2 = offerType === 'chips25'
+        ? `Awesome ${greeting}, here is your personal Kings Club link (info prefilled): ${personalUrl} - once you verify your phone & email, your 25 free Bankroll Builder chips drop right into your KINGS CLUB wallet automatically!`
+        : offerType === 'ticket35'
+            ? `Awesome ${greeting}, here is your personal Kings Club link (info prefilled): ${personalUrl} - once you verify your phone & email, your 35 free tournament ticket (valid 30 days) drops right into your KINGS CLUB Cashier automatically!`
+            : `Awesome ${greeting}, here is your personal Kings Club invite link (your info is already filled in, just tap Continue with Google or Facebook and text me your username when done): ${personalUrl}`;
 
     const copyText = (value, label) => {
         const tryFallback = () => {
@@ -2247,14 +2278,17 @@ function PersonalInviteLinkBuilderCard() {
                 firstName: rowFirst,
                 lastName: rowLast,
                 email: rowEmail,
-                url: buildPersonalInviteLink({
-                    inviteCode,
-                    firstName: rowFirst,
-                    lastName: rowLast,
-                    email: rowEmail,
-                    phone: rowPhone,
-                    campaign,
-                }),
+                url: (() => {
+                    const u = buildPersonalInviteLink({
+                        inviteCode,
+                        firstName: rowFirst,
+                        lastName: rowLast,
+                        email: rowEmail,
+                        phone: rowPhone,
+                        campaign,
+                    });
+                    return offerType ? `${u}${u.includes('?') ? '&' : '?'}offer=${encodeURIComponent(offerType)}` : u;
+                })(),
             };
         });
 
@@ -2290,6 +2324,18 @@ function PersonalInviteLinkBuilderCard() {
             </div>
 
             <div style={S.builderGrid}>
+                <label style={S.builderField}>
+                    <span style={S.attrLabel}>Auto-Payout Offer</span>
+                    <select
+                        value={offerType}
+                        onChange={(e) => setOfferType(e.target.value)}
+                        style={S.builderInput}
+                    >
+                        <option value="">Standard Invite (No Auto-Payout)</option>
+                        <option value="chips25">25 Free Bankroll Builder Chips</option>
+                        <option value="ticket35">35 Free Tournament Ticket (30 Days)</option>
+                    </select>
+                </label>
                 <label style={S.builderField}>
                     <span style={S.attrLabel}>Invite Code</span>
                     <input type="text" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} style={S.builderInput} />

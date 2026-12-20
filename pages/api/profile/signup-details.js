@@ -189,6 +189,21 @@ export default async function handler(req, res) {
                     utm: attr || null,
                     phoneVerified: false,
                 });
+                // Seed bound Kings Club ad offer (25 Chips or 35 Ticket) so auto-payout
+                // triggers automatically once BOTH phone and email are verified.
+                try {
+                    const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                    await seedKingsClubAdOffer(db, {
+                        userId: caller.id,
+                        offerType: referral.adOffer || account.user_metadata?.club_invite_offer || null,
+                        inviteCode: referral.code,
+                        adId: referral.adId || account.user_metadata?.club_invite_ad_id || null,
+                        formId: referral.formId || account.user_metadata?.club_invite_form_id || null,
+                        utmCampaign: attr?.utmCampaign || account.user_metadata?.acquisition_utm_campaign || null,
+                        utmContent: attr?.utmContent || account.user_metadata?.acquisition_utm_content || null,
+                        email: account.email || '',
+                    });
+                } catch { /* non-blocking ad offer seed */ }
                 // Automatic in-app welcome message from the club host so the new player
                 // immediately sees a warm greeting and 1-tap link into the club lobby.
                 try {
