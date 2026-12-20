@@ -21,6 +21,7 @@ import { VIP_COMEBACK_OFFER } from '../../../src/lib/store/vipComebackOffer.mjs'
 import { resolveVipComebackOffer } from '../../../src/lib/store/vipComebackEligibility';
 import { resolvePhoneWelcomeOffer } from '../../../src/lib/store/phoneWelcomeOffer';
 import { resolveVipMenuOffer } from '../../../src/lib/store/vipMenuOffer.mjs';
+import { readVipMemberHistory } from '../../../src/lib/store/vipMemberHistory.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -63,7 +64,7 @@ export default async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Authorization required' });
     }
 
-    const [profileResult, subscriptionResult, settlingResult] = await Promise.all([
+    const [profileResult, subscriptionResult, settlingResult, history] = await Promise.all([
       getSupabase()
         .from('profiles')
         .select('is_vip, vip_tier, vip_expires_at, phone_verified, created_at')
@@ -89,6 +90,8 @@ export default async function handler(req, res) {
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
+      // The menus and storefront do not need the member's private history.
+      req.headers['x-vip-history'] === '1' ? readVipMemberHistory(getSupabase(), user.id) : undefined,
     ]);
 
     if (profileResult.error) {
@@ -218,7 +221,10 @@ export default async function handler(req, res) {
         recurring: !isLifetime && isCardSubscription,
         canSwitch: !isLifetime && isCardSubscription && !cancelAtPeriodEnd && ['monthly', 'yearly'].includes(tier),
         canCancel: !isLifetime && isCardSubscription && !cancelAtPeriodEnd,
-        partial: Boolean(subscriptionResult.error),
+        partial: Boolean(subscriptionResult.error || settlingResult.error),
+        ...(history ? { history } : {}),
+        billingPending: ['incomplete', 'paused'].includes(settlingCardStatus),
+        paymentDue: ['past_due', 'unpaid'].includes(settlingCardStatus),
         // A Card renewal failed and VIP is off until it is paid (2026-12-17).
         renewalFailed: menuOffer.state === 'update_card',
       },

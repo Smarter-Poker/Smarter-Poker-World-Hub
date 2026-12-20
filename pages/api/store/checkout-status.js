@@ -1,4 +1,7 @@
 import Stripe from 'stripe';
+import { VIP_INTRO_OFFER } from '../../../src/lib/store/vipIntroOffer.mjs';
+import { paidVipIntro, vipSignupReceipt } from '../../../src/lib/store/vipSignupReceipt.mjs';
+import { recoverPaidVipInvoice } from '../../../src/lib/store/vipPromoAwards.mjs';
 import { verifiedIntroRefund } from '../../../src/lib/store/vipIntroRefund.mjs';
 
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
@@ -53,7 +56,7 @@ function normalizedCartSnapshot(value) {
   });
 }
 
-async function lookupRecord(session, userId) {
+async function lookupRecord(session, userId, recover = false) {
   const type = session.metadata?.type;
   if (type === 'diamonds' && session.metadata?.purchase_id) {
     const [purchaseResult, profileResult] = await Promise.all([
@@ -155,11 +158,37 @@ async function lookupRecord(session, userId) {
     if (!subscriptionId) return null;
     const { data, error } = await getSupabase()
       .from('vip_subscriptions')
-      .select('id, user_id, tier, status, stripe_subscription_id')
+      .select('id, user_id, tier, status, stripe_subscription_id, stripe_customer_id, current_period_start, current_period_end, cancel_at_period_end, price_usd')
       .eq('user_id', userId)
       .eq('stripe_subscription_id', subscriptionId)
       .maybeSingle();
     if (error) throw error;
+    if (data && session.metadata?.vip_intro_offer === VIP_INTRO_OFFER.metadataValue && !paidVipIntro(session)) {
+      return { status: 'pending', orderId: data.id, orderSource: 'vip', label: 'VIP Membership' };
+    }
+    if (data && paidVipIntro(session)) {
+      const invoiceId = typeof session.invoice === 'string' ? session.invoice : session.invoice?.id;
+      const customer = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+      if (recover && invoiceId && customer && data.stripe_customer_id === customer) {
+        await recoverPaidVipInvoice({ supabase: getSupabase(), stripe, userId, subscriptionId, invoiceId });
+      }
+      const [profile, award] = await Promise.all([
+        getSupabase().from('profiles').select('id, diamonds, is_vip, vip_expires_at')
+          .eq('id', userId).maybeSingle(),
+        invoiceId ? getSupabase().from('vip_signup_promo_awards')
+          .select('user_id, stripe_subscription_id, stripe_invoice_id, amount_paid_cents, diamonds, diamonds_status, chips_status, chips_detail, reversed_at')
+          .eq('user_id', userId).eq('stripe_subscription_id', subscriptionId)
+          .eq('stripe_invoice_id', invoiceId).maybeSingle() : { data: null },
+      ]);
+      if (profile.error || award.error) throw profile.error || award.error;
+      const vipSignup = vipSignupReceipt(session, data, profile.data, award.data);
+      return {
+        status: vipSignup.action === 'none' ? 'completed' : 'pending',
+        orderId: data.id, orderSource: 'vip', label: '$1 VIP Signup', cartItems: [], vipSignup,
+        walletBalance: vipSignup.diamonds && Number.isSafeInteger(profile.data?.diamonds)
+          ? profile.data.diamonds : null,
+      };
+    }
     return data
       ? {
           status: data.status,
@@ -195,11 +224,17 @@ export default async function handler(req, res) {
   try {
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     res.setHeader('Vary', 'Authorization');
-    if (req.method !== 'GET') {
-      res.setHeader('Allow', 'GET');
+    // Only an explicit authenticated member action may retry an award.
+    const recover = req.method === 'POST';
+    if (req.method !== 'GET' && !recover) {
+      res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ success: false, error: 'Method not allowed' });
     }
-    if (!applyRateLimit(req, res, LIMITS.read)) return;
+    if (!applyRateLimit(req, res, recover ? LIMITS.write : LIMITS.read)) return;
+    if (recover && (!/^Bearer \S+$/i.test(req.headers.authorization || '') ||
+        req.headers['x-vip-recovery'] !== 'verify-benefits')) {
+      return res.status(401).json({ success: false, error: 'Sign in to verify VIP benefits' });
+    }
     const { user, error } = await getServerUserWithFallback(req, getSupabase());
     if (error || !user) {
       return res.status(401).json({ success: false, error: 'Sign in to verify this purchase' });
@@ -220,15 +255,18 @@ export default async function handler(req, res) {
       return res.status(404).json({ success: false, error: 'Checkout reference not found' });
     }
 
-    const record = await lookupRecord(session, user.id);
+    const record = await lookupRecord(session, user.id, recover);
     const status = !record && await verifiedIntroRefund(stripe, session)
       ? 'refunded'
       : publicStatus(session, record?.status);
 
+    const vipSignup = record?.vipSignup || (status === 'pending' && paidVipIntro(session)
+      ? vipSignupReceipt(session, null, null, null) : null);
     return res.status(200).json({
       success: true,
       data: {
         status,
+        ...(vipSignup ? { vipSignup } : {}),
         sessionId: session.id,
         accountId: user.id,
         type: publicCheckoutType(session, record),

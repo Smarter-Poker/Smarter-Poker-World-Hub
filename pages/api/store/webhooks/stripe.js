@@ -28,7 +28,7 @@ import { sendTransactionalEmail } from '../../../../src/lib/email/transactionalE
 import { refundedIntroSession, releaseRefundedIntro } from '../../../../src/lib/store/vipIntroRefund.mjs';
 import { VIP_INTRO_OFFER } from '../../../../src/lib/store/vipIntroOffer.mjs';
 import { vipDiscountedAdmissionDecision, VIP_DISCOUNTED_ADMISSION_DENIALS } from '../../../../src/lib/store/vipDiscountedAdmission.mjs';
-import { applyVipPromoAward } from '../../../../src/lib/store/vipPromoAwards.mjs';
+import { applyVipPromoAward, recordVipPromoReversal } from '../../../../src/lib/store/vipPromoAwards.mjs';
 import { sendMetaPurchase } from '../../../../src/lib/meta/conversionsApi.mjs';
 import {
     claimMetaConversionReceipt,
@@ -1634,12 +1634,14 @@ async function handleInvoicePaymentSucceeded(eventInvoice) {
         await sendVipLifecycleNotice(outcome, () => buildVipIntroConfirmationNotice({
             subscription: outcome.subscription,
             invoice,
+            award: promo.result,
             tier: outcome.tier,
             status: outcome.status,
         }));
         await sendVipLifecycleNotice(outcome, () => buildVipRenewalRewardNotice({
             subscription: outcome.subscription,
             invoice,
+            award: promo.result,
             tier: outcome.tier,
             status: outcome.status,
         }));
@@ -1748,7 +1750,7 @@ function eventInvoiceSubscriptionId(invoice) {
 async function pinnedEventInvoice(invoice) {
     const invoiceId = stripeObjectId(invoice);
     if (!invoiceId) throw new Error('Stripe invoice event has no invoice id');
-    const pinned = await stripe.invoices.retrieve(invoiceId);
+    const pinned = await stripe.invoices.retrieve(invoiceId, { expand: ['charge'] });
     if (!pinned || pinned.id !== invoiceId) {
         throw new Error('Stripe did not return the exact event invoice');
     }
@@ -2036,6 +2038,10 @@ async function handleDispute(dispute, eventType) {
             });
             return;
         }
+        if (await recordVipPromoReversal(getSupabase(), stripe, dispute.charge, eventType)) {
+            await emitStripeDisputeAlert({ dispute, eventType, correlation: 'vip_subscription', evidenceDueBy: evidenceDueByTop });
+            return;
+        }
         // Disputes are raised against merchandise, VIP and subscription charges
         // as well. Alert Production Alerts so no chargeback goes unseen, while
         // returning cleanly so Stripe does not retry forever.
@@ -2140,6 +2146,8 @@ async function handleRefund(charge) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
+    if (cumulativeRefund > 0 && await recordVipPromoReversal(getSupabase(), stripe, charge, 'charge.refunded')) return;
+
     // MERCHANDISE refunds. handleRefund only ever looked at diamond_purchases,
     // so a refunded merch order kept its 'processing' status forever and would
     // still have been picked, packed and shipped — the customer got their money

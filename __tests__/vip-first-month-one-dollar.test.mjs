@@ -159,8 +159,11 @@ test('Checkout decides the offer on the server and charges it with a one-time co
 test('the one dollar month does not earn the monthly Diamond stipend', async () => {
   const cron = await read('pages/api/cron/vip-stipend.js');
   assert.match(cron, /const INTRO_PERIOD_DAYS\s+= 31;/);
-  assert.match(cron, /row\.tier === 'monthly' && row\.created_at && row\.created_at > introPeriodFloorISO/);
-  assert.match(cron, /\.lte\('created_at', introPeriodFloorISO\)/);
+  assert.match(cron, /if \(row\.tier === 'monthly'\) \{\s*introCandidateUserIds\.add/);
+  assert.doesNotMatch(cron, /row\.created_at > introPeriodFloorISO/);
+  assert.match(cron, /invoice\?\.billing_reason === 'subscription_create'/);
+  assert.match(cron, /hasCapturedVipPayment\(subscription, invoice\)/);
+  assert.match(cron, /chicagoMonthKey\(new Date\(paidAt \* 1000\)\) === monthKey/);
   assert.match(cron, /eligibleUserIds\.delete\(userId\);\s*if \(soldOnIntro === true\) stats\.introPeriodSkipped \+= 1;/);
 });
 

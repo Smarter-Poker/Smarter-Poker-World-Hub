@@ -1,3 +1,4 @@
+import { normalizeVipReceipt } from './vipSignupReceipt.mjs';
 import { VIP_INTRO_OFFER } from './vipIntroOffer.mjs';
 const MAX_CHECKOUT_URL_LENGTH = 4096;
 const VERIFIED_CHECKOUT_HOSTS = new Set(['checkout.stripe.com']);
@@ -547,6 +548,8 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
   )
     return null;
 
+  const vipSignup = data.vipSignup === undefined ? null : normalizeVipReceipt(data);
+  if (data.vipSignup !== undefined && !vipSignup) return null;
   const orderId = normalizedNullableString(data.orderId, 160);
   const label = normalizedNullableString(data.label, 200);
   const purchaseKind = normalizedNullableString(data.purchaseKind, 64);
@@ -608,6 +611,7 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
 
   return Object.freeze({
     status: data.status,
+    ...(vipSignup ? { vipSignup } : {}),
     sessionId,
     accountId,
     requestId: data.requestId,

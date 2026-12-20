@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 
 import {
@@ -15,6 +16,7 @@ import {
   buildVipFirstRenewalReminderNotice,
   buildVipIntroConfirmationNotice,
   buildVipPaymentFailedNotice,
+  buildVipRenewalRewardNotice,
   deliverVipLifecycleNotice,
   formatNoticeDate,
   formatNoticeUsd,
@@ -71,7 +73,9 @@ function introSubscription(overrides = {}) {
   };
 }
 
+const signupGrant = { success: true, status: 'qualified', diamonds_status: 'granted', diamonds: 500, chips_status: 'granted', chips: 25 };
 const firstInvoice = (overrides = {}) => ({
+  currency: 'usd', payment_intent: 'pi_exact', charge: paidCharge(overrides.id || 'in_first', overrides.amount_paid ?? 100),
   id: 'in_first',
   subscription: SUBSCRIPTION_ID,
   customer: CUSTOMER_ID,
@@ -114,6 +118,7 @@ function fakeSupabase({ existing = [], email = 'member@example.com', insertError
         insert(row) { state.op = 'insert'; state.patch = row; return query; },
         update(patch) { state.op = 'update'; state.patch = patch; return query; },
         eq(column, value) { state.filters.push([column, value]); return query; },
+        in(column, values) { state.filters.push([column, values]); return query; },
         limit() { return query; },
         async maybeSingle() {
           if (table === 'profiles') return { data: { email }, error: null };
@@ -156,6 +161,7 @@ test('amounts and dates are formatted from Stripe values', () => {
 
 test('the $1 confirmation states the charge, the renewal amount and date, and how to cancel', () => {
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription: introSubscription(),
     invoice: firstInvoice(),
     tier: 'monthly',
@@ -166,7 +172,7 @@ test('the $1 confirmation states the charge, the renewal amount and date, and ho
   assert.equal(notice.link, VIP_MANAGE_PATH);
   assert.equal(
     notice.message,
-    `$1 Charged Today. Then $20 On ${RENEWAL_DATE} And Every Month After Until You Cancel. Cancel Anytime.`
+    `$1 Charged Today. Then $20 On ${RENEWAL_DATE} And Every Month After Until You Cancel. Cancel Anytime. 500 Diamonds Posted. 25 Chips Posted.`
   );
   for (const body of [notice.email.html, notice.email.text]) {
     assert.match(body, /Charged \$1 Today/);
@@ -181,13 +187,14 @@ test('the confirmation reads the renewal price from Stripe, never from a constan
   const subscription = introSubscription();
   subscription.items.data[0].price.unit_amount = 1999;
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription, invoice: firstInvoice(), tier: 'monthly', status: 'active',
   });
   assert.ok(notice.message.includes('Then $19.99 On'));
 });
 
 test('a confirmation is built only for the exact paid $1 first invoice', () => {
-  const base = { subscription: introSubscription(), invoice: firstInvoice(), tier: 'monthly', status: 'active' };
+  const base = { award: signupGrant, subscription: introSubscription(), invoice: firstInvoice(), tier: 'monthly', status: 'active' };
   const refused = [
     { ...base, tier: 'yearly' },
     { ...base, status: 'past_due' },
@@ -203,6 +210,7 @@ test('a confirmation is built only for the exact paid $1 first invoice', () => {
 
 test('a member who already scheduled the end is not told a renewal is coming', () => {
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription: introSubscription({ cancel_at_period_end: true }),
     invoice: firstInvoice(),
     tier: 'monthly',
@@ -222,7 +230,7 @@ test('the first-renewal reminder says the amount, the date, cancel anytime and t
   });
   assert.equal(notice.type, VIP_NOTICE_TYPES.firstRenewalReminder);
   assert.equal(notice.dedupeKey, `vip_first_renewal_reminder:${SUBSCRIPTION_ID}:${PERIOD_END}`);
-  assert.equal(notice.message, `$20 On ${RENEWAL_DATE}. Cancel Anytime.`);
+  assert.equal(notice.message, `$20 On ${RENEWAL_DATE}. Includes 20 Promo Chips, 500 Diamonds And A Month Of VIP. Cancel Anytime.`);
   assert.ok(notice.email.text.includes(VIP_YEARLY_PITCH));
   assert.equal(
     VIP_YEARLY_PITCH,
@@ -295,6 +303,7 @@ test('delivery records the notice first, emails once with the dedupe key, then r
   const supabase = fakeSupabase();
   const sent = [];
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription: introSubscription(), invoice: firstInvoice(), tier: 'monthly', status: 'active',
   });
   const result = await deliverVipLifecycleNotice({
@@ -314,12 +323,14 @@ test('delivery records the notice first, emails once with the dedupe key, then r
   assert.deepEqual(supabase.calls.lookups[0], [
     ['user_id', USER_ID],
     ['type', 'vip_intro_confirmation'],
-    ['data->>dedupe_key', notice.dedupeKey],
+    ['data->>dedupe_key', [notice.dedupeKey, supabase.calls.inserts[0].id]],
   ]);
   const row = supabase.calls.inserts[0];
   assert.equal(row.user_id, USER_ID);
   assert.equal(row.link, VIP_MANAGE_PATH);
-  assert.equal(row.data.dedupe_key, notice.dedupeKey);
+  assert.match(row.id, /^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  assert.equal(row.data.dedupe_key, row.id);
+  assert.ok(!JSON.stringify([row, supabase.calls.updates]).includes(SUBSCRIPTION_ID));
   assert.equal(row.data.email, 'pending');
   assert.equal(supabase.calls.updates[0].patch.data.email, 'sent');
 });
@@ -340,6 +351,7 @@ test('a notice already recorded is never sent again', async () => {
 
 test('when the record cannot be read or written nothing is emailed, and delivery never throws', async () => {
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription: introSubscription(), invoice: firstInvoice(), tier: 'monthly', status: 'active',
   });
   let sends = 0;
@@ -360,6 +372,7 @@ test('when the record cannot be read or written nothing is emailed, and delivery
 test('a failed email is recorded on the notice and does not throw', async () => {
   const supabase = fakeSupabase();
   const notice = buildVipIntroConfirmationNotice({
+    award: signupGrant,
     subscription: introSubscription(), invoice: firstInvoice(), tier: 'monthly', status: 'active',
   });
   const result = await deliverVipLifecycleNotice({
@@ -454,6 +467,7 @@ function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved =
     },
     buildVipIntroConfirmationNotice,
     buildVipPaymentFailedNotice,
+  buildVipRenewalRewardNotice,
     buildVipFirstRenewalReminderNotice,
     deliverVipLifecycleNotice: async (input) => {
       calls.delivered.push(input);
@@ -467,7 +481,8 @@ function loadWiring({ outcome, ledgerRow = null, ledgerError = null, retrieved =
       async rpc(name, args) {
         calls.rpcs.push({ name, args });
         if (rpcAnswer) return rpcAnswer(name, args);
-        return { data: { success: true, status: 'awarded' }, error: null };
+        return { data: name === 'fn_sp_vip_signup_promo_award'
+          ? signupGrant : { success: true, status: 'awarded', diamonds: 500, amount: 20 }, error: null };
       },
       from(table) {
         assert.equal(table, 'vip_subscriptions');
@@ -547,7 +562,8 @@ test('a paid $1 first invoice settles the membership first and then sends the co
 test('a regular renewal, a full-price signup and an unprojected subscription send no confirmation', async () => {
   const renewal = loadWiring({ outcome: projected() });
   await renewal.handleInvoicePaymentSucceeded(firstInvoice({ billing_reason: 'subscription_cycle', amount_paid: 2000 }));
-  assert.equal(renewal.calls.delivered.length, 0);
+  assert.equal(renewal.calls.delivered.length, 1);
+  assert.equal(renewal.calls.delivered[0].notice.type, 'vip_renewal_reward');
   // ...but a paid renewal earns its 20 promo chips (Dan, 2026-12-14).
   assert.deepEqual(renewal.calls.rpcs.map((call) => call.name), ['fn_sp_vip_renewal_promo_award']);
 
@@ -573,13 +589,13 @@ test('a promo award database error fails the event before any notice, so Stripe 
   assert.equal(harness.calls.delivered.length, 0);
 });
 
-test('a promo award that is not installed yet never fails the event', async () => {
+test('missing award RPC fails the event instead of claiming a delivered reward', async () => {
   const harness = loadWiring({
     outcome: projected(),
     rpcAnswer: () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }),
   });
-  await harness.handleInvoicePaymentSucceeded(firstInvoice());
-  assert.equal(harness.calls.delivered.length, 1);
+  await assert.rejects(harness.handleInvoicePaymentSucceeded(firstInvoice()), /Could not find the function/);
+  assert.equal(harness.calls.delivered.length, 0);
 });
 
 test('a membership failure still fails the event and nothing is sent', async () => {
@@ -823,6 +839,12 @@ test('the card-update route refuses anything that could name another customer or
   const elsewhere = await runPortal({ portal: async ({ customer }) => ({ url: 'https://evil.example/p', customer }) });
   assert.equal(elsewhere.res.statusCode, 503);
   assert.equal(elsewhere.res.body.url, undefined);
+
+  for (const url of ['https://billing.stripe.com:1234/p', 'https://user@billing.stripe.com/p']) {
+    const malformed = await runPortal({ portal: async ({ customer }) => ({ url, customer }) });
+    assert.equal(malformed.res.statusCode, 503);
+    assert.equal(malformed.res.body.url, undefined);
+  }
 
   const wrongCustomer = await runPortal({
     portal: async () => ({ url: 'https://billing.stripe.com/p/session/x', customer: 'cus_other' }),

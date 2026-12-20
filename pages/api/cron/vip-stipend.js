@@ -29,19 +29,9 @@
  *      windows are still running for some accounts,
  *    • before the v2 migration, users could self-set is_vip / vip_tier
  *      directly through PostgREST.
- *  award_diamonds_v2's own vip_stipend guard only checks those profile
- *  columns, so it accepts trial VIPs. It is a floor, not the control.
- *
- *  THE CONTROL LIVES HERE: we pay only users who have a row in
- *  vip_subscriptions that
- *    • has a non-null stripe_subscription_id (a real Stripe object — this is
- *      what excludes every trial and every hand-granted / self-granted VIP),
- *    • has status 'active' or 'trialing' (Stripe's own view of the sub), and
- *    • has current_period_end in the future (or null for 'active', which
- *      Stripe backfills — see PERIOD_GRACE below).
- *  Without the stripe_subscription_id requirement this endpoint becomes the
- *  best farm on the platform: sign up → free trial VIP → collect $5/month
- *  forever, on as many accounts as you can make.
+ *  Renewals settle through the signed invoice. This route pays the
+ *  first full-price month and the intervening months of a yearly plan.
+ *  Never infer a paid monthly renewal from a row age or a grace period.
  *
  *  ─── IDEMPOTENCY ─────────────────────────────────────────────────────────
  *  Two independent locks, both required:
@@ -49,7 +39,7 @@
  *       (diamond_transactions.reference_id is UNIQUE GLOBALLY, so an unscoped
  *       id would let the first payee block every other subscriber) and
  *       month-scoped. A second call in the same month returns 'duplicate'.
- *    2. award_diamonds_v2's own "one vip_stipend per calendar month" check.
+ *    2. award_diamonds_v2 serializes awards and enforces the catalog limits.
  *  The YYYY-MM key is computed in America/Chicago to match the calendar month
  *  window award_diamonds_v2 uses.
  *
@@ -74,6 +64,7 @@ import { createClient } from '@supabase/supabase-js';
 import { validateCronAuth } from '../../../src/utils/cron-auth';
 import { withCronHealth } from '../../../src/lib/cronHealth';
 import Stripe from 'stripe';
+import { hasCapturedVipPayment, fullVipPrice } from '../../../src/lib/store/vipPromoAwards.mjs';
 import { isVipIntroSubscription } from '../../../src/lib/store/vipIntroOffer.mjs';
 
 let _stripe = null;
@@ -107,7 +98,7 @@ export const config = { maxDuration: 120 };
 /* ── Tunables ─────────────────────────────────────────────────────────────── */
 const INTRO_PERIOD_DAYS   = 31;    // one monthly period: the $1 first month earns no stipend
 const CHUNK_SIZE          = 200;   // user/reference ids per batched PostgREST .in(...) query
-const INTRO_LOOKUP_CHUNK  = CHUNK_SIZE; // user ids per prior-subscription lookup
+const INTRO_LOOKUP_CHUNK  = CHUNK_SIZE; // subscription ids per renewal lookup
 const STRIPE_CONCURRENCY  = 10;    // concurrent Stripe subscription reads for first-period subs
 const PAGE_SIZE           = 500;   // rows pulled from vip_subscriptions per query
 const AWARD_CHUNK         = 25;    // concurrent award_diamonds_v2 / lifetime grant RPCs
@@ -118,12 +109,7 @@ const DEADLINE_MS         = 45_000; // explicit time budget guard; remaining use
 /* Statuses Stripe considers a live, billable subscription. 'past_due' and
    'unpaid' are deliberately excluded — we do not pay a stipend to someone
    whose card is failing. */
-const PAYING_STATUSES = ['active', 'trialing'];
-
-/* Grace on current_period_end. Stripe advances the period at renewal; a
-   webhook that lands minutes late should not cost a paying member their
-   stipend. It is not a licence to pay lapsed subs — 2 days, no more. */
-const PERIOD_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
+const PAYING_STATUSES = ['active'];
 
 /**
  * Calendar month key (YYYY-MM) in America/Chicago — the same timezone
@@ -169,7 +155,7 @@ async function handler(req, res) {
         ? Math.min(parsedLimit, MAX_AWARDS_PER_RUN)
         : MAX_AWARDS_PER_RUN;
 
-    const periodFloorISO = new Date(startedAt - PERIOD_GRACE_MS).toISOString();
+    const periodFloorISO = new Date(startedAt).toISOString();
 
     const stats = {
         scanned:        0,   // vip_subscriptions rows examined
@@ -205,14 +191,8 @@ async function handler(req, res) {
         // This is the eligibility gate. profiles is never consulted here.
         // ═══════════════════════════════════════════════════════════════════
         const eligibleUserIds = new Set();
-        /* THE $1 FIRST MONTH DOES NOT EARN THE STIPEND (2026-11-26).
-           A first-time monthly subscriber pays $1 for the first period. Paying
-           that account 500 Diamonds ($5) in the same period is the platform
-           handing out $4 per new account and card, repeatable at will. The
-           stipend starts with the first full-price renewal. A monthly row
-           younger than one period is a candidate; it is dropped below only
-           when it is that account's first Card subscription ever, so a
-           returning subscriber, who paid the full price, is never delayed. */
+        // A recycled ledger row can predate this subscription. Check the
+        // actual invoice for every monthly candidate, including returning players.
         const introPeriodFloorISO = new Date(
             Date.now() - INTRO_PERIOD_DAYS * 24 * 60 * 60 * 1000
         ).toISOString();
@@ -257,15 +237,12 @@ async function handler(req, res) {
             for (const row of rows) {
                 if (!row.user_id) continue;
 
-                // Unexpired period. A null current_period_end is tolerated only
-                // because some legacy rows predate the webhook writing it; the
-                // non-null stripe_subscription_id + Stripe status still prove
-                // this is a real paid subscription.
-                if (row.current_period_end && row.current_period_end < periodFloorISO) continue;
+                if (row.status !== 'active' || !['yearly', 'monthly'].includes(row.tier)
+                    || !row.current_period_end || row.current_period_end <= periodFloorISO) continue;
 
                 eligibleUserIds.add(row.user_id);
                 eligibleSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
-                if (row.tier === 'monthly' && row.created_at && row.created_at > introPeriodFloorISO) {
+                if (row.tier === 'monthly') {
                     introCandidateUserIds.add(row.user_id);
                     introCandidateSubscriptionIds.set(row.user_id, row.stripe_subscription_id);
                 }
@@ -273,60 +250,6 @@ async function handler(req, res) {
 
             if (rows.length < PAGE_SIZE) break;
             if (page === MAX_PAGES - 1) stats.truncated = true;
-        }
-
-        const introCandidates = Array.from(introCandidateUserIds);
-        for (let i = 0; i < introCandidates.length; i += INTRO_LOOKUP_CHUNK) {
-            const chunk = introCandidates.slice(i, i + INTRO_LOOKUP_CHUNK);
-            const { data: olderRows, error: olderError } = await supabase
-                .from('vip_subscriptions')
-                .select('user_id')
-                .in('user_id', chunk)
-                .not('stripe_subscription_id', 'is', null)
-                .not('stripe_subscription_id', 'like', 'diamond_%')
-                .lte('created_at', introPeriodFloorISO);
-            if (olderError) {
-                // Unknown is not eligible: failing the run pays nobody twice
-                // (the award is idempotent per month) and pays no intro month.
-                console.error('[cron/vip-stipend] intro-period lookup failed:', olderError.message);
-                return res.status(500).json({ success: false, error: olderError.message, stats });
-            }
-            const returning = new Set((olderRows || []).map((row) => row.user_id));
-            const firstTimeCandidates = chunk.filter((uid) => !returning.has(uid));
-
-            // Bounded concurrent Stripe reads (STRIPE_CONCURRENCY = 10) instead of
-            // sequential per-user HTTPS calls inside the loop.
-            for (let s = 0; s < firstTimeCandidates.length; s += STRIPE_CONCURRENCY) {
-                const stripeBatch = firstTimeCandidates.slice(s, s + STRIPE_CONCURRENCY);
-                const stripeClient = getStripe();
-                const decisions = await Promise.all(stripeBatch.map(async (userId) => {
-                    let soldOnIntro = null;
-                    if (!isPastDeadline()) {
-                        try {
-                            if (stripeClient) {
-                                const subId = introCandidateSubscriptionIds.get(userId);
-                                const subscription = await stripeClient.subscriptions.retrieve(subId);
-                                if (subscription?.id === subId) {
-                                    soldOnIntro = isVipIntroSubscription(subscription);
-                                }
-                            }
-                        } catch (stripeError) {
-                            console.warn('[cron/vip-stipend] intro subscription read failed:', stripeError?.message || stripeError);
-                            soldOnIntro = null;
-                        }
-                    } else {
-                        stats.budgetExhausted = true;
-                    }
-                    return { userId, soldOnIntro };
-                }));
-
-                for (const { userId, soldOnIntro } of decisions) {
-                    if (soldOnIntro === false) continue;
-                    eligibleUserIds.delete(userId);
-                    if (soldOnIntro === true) stats.introPeriodSkipped += 1;
-                    else stats.introUnknownSkipped += 1;
-                }
-            }
         }
 
         /* THE COMEBACK PRICE DOES NOT EARN THE STIPEND EITHER (2026-11-27).
@@ -355,6 +278,76 @@ async function handler(req, res) {
                 if (eligibleSubscriptionIds.get(row.user_id) !== row.stripe_subscription_id) continue;
                 eligibleUserIds.delete(row.user_id);
                 stats.comebackPeriodSkipped += 1;
+            }
+        }
+
+        const introCandidates = Array.from(introCandidateUserIds);
+        for (let i = 0; i < introCandidates.length; i += INTRO_LOOKUP_CHUNK) {
+            const chunk = introCandidates.slice(i, i + INTRO_LOOKUP_CHUNK);
+            // An established monthly subscription never needs another
+            // Stripe read here. Keep it out even when this month's invoice
+            // crosses the month boundary or the renewal is still retrying.
+            const { data: renewals, error: renewalError } = await supabase
+                .from('vip_renewal_promo_awards')
+                .select('user_id, stripe_subscription_id')
+                .in('stripe_subscription_id', chunk.map((uid) => introCandidateSubscriptionIds.get(uid)));
+            if (renewalError) {
+                return res.status(500).json({ success: false, error: renewalError.message, stats });
+            }
+            for (const claim of renewals || []) {
+                if (claim.stripe_subscription_id === introCandidateSubscriptionIds.get(claim.user_id)) {
+                    eligibleUserIds.delete(claim.user_id);
+                }
+            }
+            const firstTimeCandidates = chunk.filter((uid) => eligibleUserIds.has(uid));
+
+            // Bounded concurrent Stripe reads (STRIPE_CONCURRENCY = 10) instead of
+            // sequential per-user HTTPS calls inside the loop.
+            for (let s = 0; s < firstTimeCandidates.length; s += STRIPE_CONCURRENCY) {
+                const stripeBatch = firstTimeCandidates.slice(s, s + STRIPE_CONCURRENCY);
+                const stripeClient = getStripe();
+                const decisions = await Promise.all(stripeBatch.map(async (userId) => {
+                    let soldOnIntro = null;
+                    if (!isPastDeadline()) {
+                        try {
+                            if (stripeClient) {
+                                const subId = introCandidateSubscriptionIds.get(userId);
+                                const subscription = await stripeClient.subscriptions.retrieve(subId, {
+                                    expand: ['latest_invoice.charge'],
+                                });
+                                if (subscription?.id === subId) {
+                                    const invoice = subscription.latest_invoice;
+                                    const paidAt = invoice?.status_transitions?.paid_at;
+                                    soldOnIntro = isVipIntroSubscription(subscription);
+                                    // A renewal, including one crossing a Chicago
+                                    // month boundary, is exclusively the RPC's.
+                                    if (!soldOnIntro && !(subscription.status === 'active'
+                                        && invoice?.billing_reason === 'subscription_create'
+                                        && invoice.status === 'paid' && invoice.paid === true
+                                        && Number.isSafeInteger(paidAt) && paidAt > 0
+                                        && chicagoMonthKey(new Date(paidAt * 1000)) === monthKey
+                                        && fullVipPrice('monthly', subscription, invoice.amount_paid)
+                                        && hasCapturedVipPayment(subscription, invoice))) {
+                                        soldOnIntro = null;
+                                    }
+                                }
+                            }
+                        } catch (stripeError) {
+                            console.warn('[cron/vip-stipend] intro subscription read failed:', stripeError?.message || stripeError);
+                            soldOnIntro = null;
+                        }
+                    } else {
+                        stats.budgetExhausted = true;
+                    }
+                    return { userId, soldOnIntro };
+                }));
+
+                for (const { userId, soldOnIntro } of decisions) {
+                    if (soldOnIntro === false) continue;
+                    eligibleUserIds.delete(userId);
+                    if (soldOnIntro === true) stats.introPeriodSkipped += 1;
+                    else stats.introUnknownSkipped += 1;
+                }
             }
         }
 
@@ -482,7 +475,7 @@ async function handler(req, res) {
 
                 const result = r.data || {};
 
-                if (result.success) {
+                if (result.success === true && result.awarded === 500) {
                     stats.awarded  += 1;
                     stats.diamonds += result.awarded || 0;
                     continue;

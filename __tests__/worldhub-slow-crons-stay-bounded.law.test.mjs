@@ -18,10 +18,12 @@
 //        redemptions, enforces `DEADLINE_MS`, and preserves 100% idempotency
 //        and `$1` intro / `$10` comeback exclusions across 200+ VIP datasets.
 import test from 'node:test';
+import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+import { hasCapturedVipPayment, fullVipPrice } from '../src/lib/store/vipPromoAwards.mjs';
 import { isVipIntroSubscription, VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -178,7 +180,7 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
         user_id: uid,
         stripe_subscription_id: subId,
         status: 'active',
-        tier: i % 4 === 0 ? 'yearly' : 'monthly',
+        tier: 'yearly',
         current_period_end: futureISO,
         created_at: oldCreatedISO,
       });
@@ -204,7 +206,16 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
         current_period_end: futureISO,
         created_at: recentCreatedISO,
       });
-      stripeSubsById.set(subId, { id: subId, metadata: {} });
+      stripeSubsById.set(subId, {
+        id: subId, customer: 'cus_exact', status: 'active', metadata: {},
+        items: { data: [{ price: { unit_amount: 2000 } }] },
+        latest_invoice: {
+          id: 'in_full', subscription: subId, billing_reason: 'subscription_create',
+          paid: true, status: 'paid', customer: 'cus_exact', currency: 'usd',
+          status_transitions: { paid_at: Math.floor(now / 1000) },
+          amount_paid: 2000, charge: paidCharge('in_full', 2000), payment_intent: 'pi_exact',
+        },
+      });
     } else {
       vipSubscriptions.push({
         user_id: uid,
@@ -220,6 +231,26 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
         created_at: recentCreatedISO,
       });
     }
+  }
+  // Old recycled rows include an intro, a paid renewal, a prior-period
+  // full-price signup, and a refunded invoice. None is due a second award.
+  const renewalRows = [];
+  const template = stripeSubsById.get('sub_live_0181');
+  for (const kind of ['intro', 'settled', 'cycle', 'prior', 'refunded']) {
+    const id = 'sub_' + kind;
+    const row = { user_id: 'member-' + kind, stripe_subscription_id: id, status: 'active',
+      tier: 'monthly', current_period_end: futureISO, created_at: oldCreatedISO };
+    vipSubscriptions.push(row);
+    if (kind === 'settled') {
+      renewalRows.push(row);
+      continue;
+    }
+    const latest = { ...template.latest_invoice, subscription: id, charge: { ...template.latest_invoice.charge } };
+    if (kind === 'prior') latest.status_transitions = { paid_at: Math.floor(now / 1000) - 45 * 86400 };
+    if (kind === 'cycle') latest.billing_reason = 'subscription_cycle';
+    if (kind === 'refunded') latest.charge.amount_refunded = 2000;
+    const metadata = kind === 'intro' ? { vip_intro_offer: VIP_INTRO_OFFER.metadataValue } : {};
+    stripeSubsById.set(id, { ...template, id, latest_invoice: latest, metadata });
   }
   // Plus a diamond-purchased placeholder subscription that must NEVER be paid cash stipend.
   vipSubscriptions.push({
@@ -303,6 +334,10 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
               }
               return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
             }
+            if (table === 'vip_renewal_promo_awards') {
+              const rows = renewalRows.filter((row) => state.inFilter.vals.includes(row.stripe_subscription_id));
+              return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+            }
             if (table === 'vip_comeback_redemptions') {
               const set = new Set(state.inFilter?.vals || []);
               const rows = comebackRedemptions.filter(
@@ -374,7 +409,7 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
     validateCronAuth: () => true,
     withCronHealth: (name, fn) => { wrappedName = name; return fn; },
     Stripe: fakeStripe,
-    isVipIntroSubscription,
+    isVipIntroSubscription, hasCapturedVipPayment, fullVipPrice,
   });
 
   assert.equal(wrappedName, 'vip-stipend');
@@ -389,8 +424,10 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
 
   assert.equal(res1.code, 200);
   assert.equal(res1.body.success, true);
-  assert.equal(res1.body.stats.scanned, 200);
-  assert.equal(res1.body.stats.introPeriodSkipped, 20);
+  assert.equal(res1.body.stats.scanned, 205);
+  assert.equal(res1.body.stats.introPeriodSkipped, 21);
+  assert.equal(res1.body.stats.introUnknownSkipped, 3);
+  assert.equal(counts.stripeRetrieves, 29, 'an existing renewal receipt avoids a provider lookup');
   assert.equal(res1.body.stats.comebackPeriodSkipped, 15);
   assert.equal(res1.body.stats.eligible, 165, '160 established + 5 full-price new = 165 eligible');
   assert.equal(res1.body.stats.awarded, 165);
@@ -398,7 +435,7 @@ test('vip-stipend batches 200 VIPs + 60 Lifetime VIPs into O(1) chunked queries,
   assert.equal(res1.body.stats.lifetimeEligible, 60);
   assert.equal(res1.body.stats.lifetimeAwarded, 60);
   assert.equal(res1.body.stats.lifetimeDiamonds, 60 * 2000);
-  assert.equal(stripePeakConcurrency, 10, '25 first-month Stripe reads must batch at STRIPE_CONCURRENCY=10, not N+1 sequential');
+  assert.equal(stripePeakConcurrency, 10, 'first-month Stripe reads must batch at STRIPE_CONCURRENCY=10, not N+1 sequential');
   assert.ok(counts.tableReads <= 8, `expected O(1) bounded batch table reads (<=8), got ${counts.tableReads}`);
 
   // ── RUN 2: Days 2..31 steady-state idempotent re-run ────────────────────

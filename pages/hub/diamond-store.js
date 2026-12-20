@@ -914,6 +914,8 @@ export default function DiamondStorePage({
   const activeStoreAccountRef = useRef(null);
   const diamondCardAttemptRef = useRef(0);
   const diamondCardAbortRef = useRef(null);
+  const [changeCard, setChangeCard] = useState(null);
+  const recoverVipRef = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -1328,6 +1330,8 @@ export default function DiamondStorePage({
     let cancelled = false;
     let retryTimer = null;
     const controller = new AbortController();
+    const recoverVip = recoverVipRef.current === rawSession;
+    recoverVipRef.current = null;
     setCheckoutReturn({ status: 'verifying', sessionId: rawSession });
     // Remove the transport parameters before any network work so a Stripe
     // session reference never lingers in copied URLs, analytics, or referrers.
@@ -1376,7 +1380,11 @@ export default function DiamondStorePage({
             response = await boundedCommerceFetch(
               `/api/store/checkout-status?session_id=${encodeURIComponent(rawSession)}`,
               {
-                headers: { Authorization: `Bearer ${token}` },
+                method: recoverVip && attempt === 0 ? 'POST' : 'GET',
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  ...(recoverVip && attempt === 0 ? { 'X-VIP-Recovery': 'verify-benefits' } : {}),
+                },
                 signal: controller.signal,
               },
               CHECKOUT_STATUS_REQUEST_TIMEOUT_MS
@@ -1490,7 +1498,12 @@ export default function DiamondStorePage({
             }
             return;
           }
-          if (status === 'refunded') return;
+          if (status === 'refunded') { vipIntro.refresh(); return; }
+          if (receipt.vipSignup?.vipThrough && !pendingWasReported) {
+            broadcastSync('smarter_poker_vip_sync', 'refresh_vip');
+            window.dispatchEvent(new CustomEvent('vip-status-changed'));
+          }
+          if (receipt.vipSignup && receipt.vipSignup.action !== 'verify') return;
           if (status === 'failed') {
             captureStoreEvent('checkout_failed', {
               route: activeTab,
@@ -2349,6 +2362,8 @@ export default function DiamondStorePage({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authorization.accessToken}`,
           'X-Checkout-Request-ID': checkoutRequestId,
+          ...(introReviewed && changeCard?.owner === expectedAccountId &&
+            changeCard.request === checkoutRequestId ? { 'X-VIP-Change-Card': checkoutRequestId } : {}),
         },
         signal: controller.signal,
         body: JSON.stringify({
@@ -2408,6 +2423,10 @@ export default function DiamondStorePage({
         } catch (replacementError) {
           error = replacementError;
         }
+      }
+      if (error?.code === 'VIP_INTRO_CHANGE_PAYMENT' && introReviewed) {
+        setChangeCard({ owner: expectedAccountId, request: checkoutRequestId });
+        return;
       }
       if (['VIP_INTRO_OFFER_USED', 'VIP_INTRO_OFFER_AVAILABLE', 'OFFER_CONFIRMATION_MISMATCH'].includes(String(error?.code || ''))) {
         // The price this account is owed changed under the page. Read it again
@@ -3634,7 +3653,8 @@ export default function DiamondStorePage({
   );
   const displayedVipBenefits = getVipBenefitsForPlan(selectedVIPPlan?.interval);
   const vipCardReady = selectedVIPPlan?.cardCheckoutReady === true;
-  const vipSubscribeLabel = vipCardReady
+  const warnSavedCard = selectedVipIntro && changeCard?.owner === committedStoreAccountId;
+  const vipSubscribeLabel = warnSavedCard ? 'Continue With A Different Card' : vipCardReady
     ? lifetimeSelected
       ? `Buy VIP Lifetime With Card: $${formatStoreUsd(selectedVIPPlan?.price || 500)} Once`
       : selectedVipIntro
@@ -3793,7 +3813,11 @@ export default function DiamondStorePage({
             <CheckoutStatusPanel
               state={checkoutReturn}
               onDismiss={() => setCheckoutReturn(null)}
-              onRetry={() => setCheckoutVerificationAttempt((attempt) => attempt + 1)}
+              onRetry={() => {
+                recoverVipRef.current = checkoutReturn?.receipt?.vipSignup?.action === 'verify'
+                  ? checkoutReturn.sessionId : null;
+                setCheckoutVerificationAttempt((attempt) => attempt + 1);
+              }}
             />
             {activeTab !== 'vip' && <SmarterStoreShowcase
               activeTab={activeTab}
@@ -3915,8 +3939,13 @@ export default function DiamondStorePage({
                         )}
                       </div>
                       {selectedVipIntro && (
-                        <p className={vipStyles.termsNote}>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>
+                        <p className={vipStyles.termsNote}>
+                          {VIP_SIGNUP_PROMO_COPY.paymentLimit} {VIP_SIGNUP_PROMO_COPY.offerChipsNote}
+                        </p>
                       )}
+                      {warnSavedCard && <p className={vipStyles.termsNote} role="alert">
+                        {VIP_SIGNUP_PROMO_COPY.changeCard}
+                      </p>}
                       {vipTermRunningUntil && vipCardReady && !lifetimeSelected && (
                         <p className={vipStyles.termsNote} role="status">
                           Your Current VIP Runs Until {new Date(vipTermRunningUntil).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Chicago' })}. Card Checkout For This Plan Opens That Day, So You Never Pay For Time You Already Have.
