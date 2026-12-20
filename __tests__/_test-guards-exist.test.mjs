@@ -1826,3 +1826,5 @@ import './kings-club-conversion-suite.law.test.mjs';
 import './signup-health-and-admin-pwa-hardening.law.test.mjs';
 // 2026-12-20: Live-data audit 7-bug root-cause hardening (arena_avatar_url sync, all OAuth/OTP Step-2 enforcement, deferred email conversion + CAPI KingsClubJoined, club_joined accuracy, non-owner invite owner-alert suppression, birth_year backfill, Step-2 recovery invite forwarding).
 import './kings-club-7bug-audit-hardening.law.test.mjs';
+// 2026-12-20: Kings Club conversion overhaul (Route B phone match prefill, unnested 24h/72h lead follow-ups with encrypted ?p= URLs, ticket-queue live sync + reconciler + silent-failure alerts, Google OAuth provider fix + host auto-welcome DM, typo autofix + alias pills + IAB Google demotion + retargeting events, cached club pulse, historical Player... nudge, Ad-ID ROI leaderboard).
+import './kings-club-conversion-overhaul-hardening.law.test.mjs';

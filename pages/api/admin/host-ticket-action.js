@@ -25,8 +25,17 @@ import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
+import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
+import { reconcileTicketQueueStatuses, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 
-const ALLOWED_ACTIONS = new Set(['mark_issued', 'mark_duplicate', 'mark_declined', 'send_reminder']);
+const ALLOWED_ACTIONS = new Set([
+    'mark_issued',
+    'mark_duplicate',
+    'mark_declined',
+    'send_reminder',
+    'reconcile_queue',
+    'generate_prefill_link',
+]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function escapeHtml(value) {
@@ -83,7 +92,37 @@ async function handler(req, res) {
         const id = typeof body.id === 'string' ? body.id.trim() : '';
         const action = typeof body.action === 'string' ? body.action.trim() : '';
         const notes = typeof body.notes === 'string' ? body.notes.trim().slice(0, 240) : undefined;
-        if (!UUID_RE.test(id) || !ALLOWED_ACTIONS.has(action)) {
+        if (!ALLOWED_ACTIONS.has(action)) {
+            return res.status(400).json({ error: 'Invalid ticket queue action payload.' });
+        }
+
+        if (action === 'reconcile_queue') {
+            const [reconcile, health] = await Promise.all([
+                reconcileTicketQueueStatuses(adm),
+                evaluateSilentFunnelHealth(adm),
+            ]);
+            return res.status(200).json({ ok: true, reconcile, health });
+        }
+
+        if (action === 'generate_prefill_link') {
+            const rawCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toUpperCase() : 'ZG9YGMZ';
+            const inviteCode = /^[A-HJ-NP-Z2-9]{7}$/.test(rawCode) ? rawCode : 'ZG9YGMZ';
+            const firstName = typeof body.firstName === 'string' ? body.firstName.trim().slice(0, 64) : '';
+            const lastName = typeof body.lastName === 'string' ? body.lastName.trim().slice(0, 64) : '';
+            const email = typeof body.email === 'string' ? body.email.trim().slice(0, 120) : '';
+            const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
+            const token = sealPrefillToken({ firstName, lastName, email, phone });
+            if (!token) {
+                return res.status(400).json({ error: 'Enter At Least A First Name, Email, Or Phone Number.' });
+            }
+            const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}`;
+            const smsText = firstName
+                ? `Hey ${firstName}, here is your personal Kings Club link with your info already filled in so it takes 15 seconds: ${url} - send me your poker username once you finish and I will drop your tournament ticket right in!`
+                : `Here is your personal Kings Club link with your info ready so it takes 15 seconds: ${url} - send me your poker username once you finish and I will drop your tournament ticket right in!`;
+            return res.status(200).json({ ok: true, inviteCode, url, smsText });
+        }
+
+        if (!UUID_RE.test(id)) {
             return res.status(400).json({ error: 'Invalid ticket queue action payload.' });
         }
 

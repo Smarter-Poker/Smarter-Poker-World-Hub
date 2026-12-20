@@ -26,6 +26,8 @@ import GrowthScorecard from '../../src/components/admin/GrowthScorecard';
 import { loadGrowthScorecard } from '../../src/lib/acquisition/growthScorecard.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../../src/lib/acquisition/attributionSummary.mjs';
 import { loadSeoFunnelRollup } from '../../src/lib/acquisition/seoFunnelRollup.mjs';
+import { evaluateSilentFunnelHealth } from '../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { buildAdIdRoiLeaderboard } from '../../src/lib/meta/adCreativeRoi.mjs';
 import {
     computeVariantSignificance,
     evaluateAuthProviderReadiness,
@@ -150,7 +152,15 @@ export async function getServerSideProps({ req, res }) {
         sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
-    const kingsClubAdFunnel = aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []);
+    const [ssrFunnelHealth, ssrAdIdLeaderboard] = await Promise.all([
+        Promise.resolve().then(() => evaluateSilentFunnelHealth(adm)).catch(() => null),
+        Promise.resolve().then(() => buildAdIdRoiLeaderboard(adm, { windowDays: 14 })).catch(() => []),
+    ]);
+    const kingsClubAdFunnel = {
+        ...aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []),
+        health: ssrFunnelHealth,
+        adIdLeaderboard: Array.isArray(ssrAdIdLeaderboard) ? ssrAdIdLeaderboard : [],
+    };
     let recentSignups = Array.isArray(realActivity?.recentSignups) && realActivity.available
         ? realActivity.recentSignups
         : null;
@@ -211,9 +221,11 @@ function aggregateKingsClubFunnel(funnelRows) {
     const byCampaign = {};
     const byProvider = {};
     const totals = { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
+    const diagnostics = { oauth_blocked_iab: 0, oauth_cancelled: 0, oauth_error: 0, email_error: 0, step2_error: 0, route_b_match: 0, route_b_miss: 0, typo_autofix: 0 };
     for (const ev of funnelRows) {
         const st = ev?.step;
         if (st in totals) totals[st] += 1;
+        if (st in diagnostics) diagnostics[st] += 1;
         const cKey = `${ev?.utm_campaign || 'direct'}|${ev?.utm_content || 'default'}`;
         if (!byCampaign[cKey]) {
             byCampaign[cKey] = {
@@ -232,6 +244,7 @@ function aggregateKingsClubFunnel(funnelRows) {
     return {
         windowDays: 7,
         totals,
+        diagnostics,
         campaigns: Object.values(byCampaign).sort((a, b) => b.signup_completed - a.signup_completed || b.click - a.click).slice(0, 20),
         providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
     };
@@ -735,6 +748,7 @@ export default function SignupHealthDashboard(props) {
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
                 nowMs={nowMs}
+                onReconciled={() => loadData({ forceRefresh: true })}
                 onRowUpdated={(updatedRow) => {
                     setState((prev) => ({
                         ...prev,
@@ -1767,7 +1781,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
     );
 }
 
-function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
+function KingsClubTicketQueueCard({ tickets, onRowUpdated, onReconciled, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const [statusFilter, setStatusFilter] = useState('all');
@@ -1801,6 +1815,39 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
             return;
         }
         finish(fallbackCopyText(username));
+    };
+
+    const runReconcile = async () => {
+        setBusyId('reconcile');
+        setFeedback(null);
+        try {
+            const token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const res = await fetch('/api/admin/host-ticket-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                credentials: 'include',
+                body: JSON.stringify({ action: 'reconcile_queue' }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setFeedback({ type: 'error', text: json?.error || 'Queue Sync Failed.' });
+                return;
+            }
+            const r = json?.reconcile || {};
+            setFeedback({
+                type: 'success',
+                text: `Synced ${Number(r.updated || 0)} Queue Row(s): ${Number(r.clubJoinedSynced || 0)} Club Joined, ${Number(r.phoneVerifiedSynced || 0)} Phone Verified, ${Number(r.firstHandSynced || 0)} First Hand.`,
+            });
+            if (typeof onReconciled === 'function') onReconciled();
+        } catch {
+            setFeedback({ type: 'error', text: 'Queue Sync Request Failed.' });
+        } finally {
+            setBusyId(null);
+        }
     };
 
     const runAction = async (id, action) => {
@@ -1900,6 +1947,15 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                     <span style={S.attrBadge}>Pending: {pendingCount}</span>
                     <span style={S.attrBadge}>Issued: {issuedCount}</span>
                     <span style={S.attrBadge}>Risk Flagged: {flaggedCount}</span>
+                    <button
+                        type="button"
+                        disabled={busyId !== null}
+                        onClick={runReconcile}
+                        data-testid="sync-ticket-queue-btn"
+                        style={{ ...S.actionBtnSecondary, opacity: busyId !== null ? 0.6 : 1 }}
+                    >
+                        {busyId === 'reconcile' ? 'Syncing...' : 'Sync Queue Statuses'}
+                    </button>
                     <a href="/hub/club-arena/clubs/kings-club" style={{ ...S.attrBadge, textDecoration: 'none', color: '#00D4FF' }}>
                         Open Kings Club
                     </a>
@@ -2002,6 +2058,9 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
                                             </div>
                                             <div style={{ fontSize: 12, color: row.phone_verified ? '#65e8aa' : '#aabcc4' }}>
                                                 Phone: {row.phone_verified ? 'Verified' : 'Unverified'}
+                                            </div>
+                                            <div style={{ fontSize: 12, color: row.first_hand_played ? '#65e8aa' : '#aabcc4' }}>
+                                                First Hand: {row.first_hand_played ? 'Played' : 'Pending'}
                                             </div>
                                         </td>
                                         <td style={S.td}>
@@ -2301,6 +2360,9 @@ function PersonalInviteLinkBuilderCard() {
 
 function KingsClubAdFunnelCard({ funnel }) {
     const totals = funnel?.totals || { click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+    const diagnostics = funnel?.diagnostics || {};
+    const health = funnel?.health || null;
+    const adIdLeaderboard = Array.isArray(funnel?.adIdLeaderboard) ? funnel.adIdLeaderboard : [];
     const campaigns = Array.isArray(funnel?.campaigns) ? funnel.campaigns : [];
     const providers = Array.isArray(funnel?.providers) ? funnel.providers : [];
     const stages = [
@@ -2331,6 +2393,49 @@ function KingsClubAdFunnelCard({ funnel }) {
                 </div>
                 <span style={S.attrBadge}>Rolling {Number(funnel?.windowDays || 7)} Days</span>
             </div>
+
+            {health && (
+                <div
+                    data-testid="funnel-pipeline-health-strip"
+                    style={{
+                        marginBottom: 14,
+                        padding: '10px 12px',
+                        border: `1px solid ${health.ok ? '#166534' : '#991b1b'}`,
+                        background: health.ok ? 'rgba(22,101,52,0.16)' : 'rgba(153,27,27,0.2)',
+                        display: 'grid',
+                        gap: 6,
+                    }}
+                >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, color: '#e2edf8', fontWeight: 700 }}>
+                        <span>
+                            Meta CAPI (24h): {Number(health.metrics?.capi?.sent24h || 0)}/{Number(health.metrics?.capi?.total24h || 0)} Sent
+                            {health.metrics?.capi?.tokenConfigured ? '' : ' (META_CAPI_TOKEN Unset)'}
+                        </span>
+                        <span>
+                            Lead Follow-Ups Missing (&gt;24h): {Number(health.metrics?.leadFollowups?.missing24hFollowup || 0)}/{Number(health.metrics?.leadFollowups?.unmatchedOlder24h || 0)}
+                        </span>
+                        <span>
+                            IAB Google Blocks (7d): {Number(diagnostics.oauth_blocked_iab || 0)}
+                        </span>
+                        <span>
+                            OAuth Errors (7d): {Number(diagnostics.oauth_error || 0)}
+                        </span>
+                        <span>
+                            Route B Matches (7d): {Number(diagnostics.route_b_match || 0)}
+                        </span>
+                        <span>
+                            Email Typo Fixes (7d): {Number(diagnostics.typo_autofix || 0)}
+                        </span>
+                    </div>
+                    {Array.isArray(health.issues) && health.issues.length > 0 && (
+                        <div style={{ fontSize: 12, color: '#fca5a5' }}>
+                            {health.issues.map((iss) => (
+                                <div key={iss.code}>Alert: {iss.message}</div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
 
             <div style={S.attrProviderGrid}>
                 {stages.map((st, idx) => {
@@ -2418,6 +2523,40 @@ function KingsClubAdFunnelCard({ funnel }) {
                     )}
                 </div>
             </div>
+
+            {adIdLeaderboard.length > 0 && (
+                <div style={{ marginTop: 18 }} data-testid="meta-ad-id-roi-table">
+                    <h3 style={S.attrSubhead}>By Meta Ad ID (14-Day Real Player ROI)</h3>
+                    <div className={consoleStyles.tableWell} tabIndex={0} role="region" aria-label="Meta Ad ID Player ROI">
+                        <table style={S.table}>
+                            <thead>
+                                <tr>
+                                    <th style={S.th}>Meta Ad ID</th>
+                                    <th style={S.th}>Leads</th>
+                                    <th style={S.th}>Matched</th>
+                                    <th style={S.th}>Kings Club Joined</th>
+                                    <th style={S.th}>Phone Verified</th>
+                                    <th style={S.th}>First Hand</th>
+                                    <th style={S.th}>Join Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {adIdLeaderboard.map((row) => (
+                                    <tr key={row.adId}>
+                                        <td style={S.td}><code>{row.adId}</code></td>
+                                        <td style={S.td}>{row.leads}</td>
+                                        <td style={S.td}>{row.matchedSignups}</td>
+                                        <td style={S.td}>{row.kingsClubJoined}</td>
+                                        <td style={S.td}>{row.phoneVerified}</td>
+                                        <td style={S.td}>{row.firstHandPlayed}</td>
+                                        <td style={S.td}>{row.joinRatePct}%</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
         </section>
     );
 }

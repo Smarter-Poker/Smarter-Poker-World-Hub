@@ -82,6 +82,9 @@ export default function HubPage() {
     // null = unknown yet, true/false once the profile row has been read.
     const [phonePromptEligible, setPhonePromptEligible] = useState(null);
     const [pendingVipChipsNudge, setPendingVipChipsNudge] = useState(false);
+    // Historical slip-through gate (2026-12-20): accounts created via /auth/login OAuth
+    // prior to PR #4376 with auto-generated Player<hex> handles & null birth_year.
+    const [placeholderAliasNudge, setPlaceholderAliasNudge] = useState(false);
     // True while the hub is handing a player to the welcome screen, so the
     // transient nudge never spends its once-per-session showing on the way out.
     const [redirectingToWelcome, setRedirectingToWelcome] = useState(false);
@@ -101,7 +104,7 @@ export default function HubPage() {
             try {
                 const { data: profile, error } = await supabase
                     .from('profiles')
-                    .select('phone_verified, is_vip, vip_tier')
+                    .select('phone_verified, is_vip, vip_tier, username, birth_year')
                     .eq('id', authUser.id)
                     .maybeSingle();
                 if (error) throw error;
@@ -109,6 +112,11 @@ export default function HubPage() {
                 const eligible = shouldOfferPhoneWelcome(profile);
                 setPhonePromptEligible(eligible);
                 setPendingVipChipsNudge(profile.phone_verified === false && profile.is_vip === true);
+                setPlaceholderAliasNudge(
+                    typeof profile.username === 'string'
+                    && /^Player[0-9a-f]{8,}$/i.test(profile.username.trim())
+                    && profile.birth_year == null
+                );
                 if (!eligible) return;
                 const dismissed = !!authUser.user_metadata?.phone_prompt_dismissed_at;
                 let skippedThisSession = false;
@@ -270,12 +278,16 @@ export default function HubPage() {
                 <WelcomePackageNudge
                     eligible={!redirectingToWelcome && (
                         (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
+                        || placeholderAliasNudge === true
                         || phonePromptEligible === true
                         || pendingVipChipsNudge === true
                     )}
                     userId={user?.id}
                     isVip={pendingVipChipsNudge === true}
-                    step2Pending={user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true}
+                    step2Pending={
+                        (user?.app_metadata?.signup_profile_details_pending === true && user?.app_metadata?.signup_profile_details_completed !== true)
+                        || placeholderAliasNudge === true
+                    }
                     step2ClubName={user?.app_metadata?.signup_referral?.clubName || ''}
                 />
                 {/* A pending club invite continues to its join page, once a

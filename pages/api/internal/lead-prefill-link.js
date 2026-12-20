@@ -12,6 +12,8 @@
  */
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
+import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
+import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
@@ -56,6 +58,40 @@ export default async function handler(req, res) {
   if (!token) {
     return res.status(400).json({ ok: false, error: 'No valid lead details or signing key unavailable' });
   }
+
+  // Persist sealed Route B prefill + phone_sha256 on meta_lead_ads_intake (non-blocking)
+  // so leads handled by the Mac Lead Watcher can also use Route B Phone Match on /auth/signup.
+  try {
+    const phoneSha256 = hashPhoneForLeadMatch(typeof body.phone === 'string' ? body.phone : '');
+    const emailSha256 = hashEmailForCrm(typeof body.email === 'string' ? body.email : '');
+    const rawLeadId = typeof body.leadgenId === 'string' ? body.leadgenId.trim() : '';
+    const firstName = typeof body.firstName === 'string' ? body.firstName.trim().slice(0, 64) : '';
+    if (phoneSha256 || emailSha256) {
+      if (rawLeadId && /^[0-9]{6,32}$/.test(rawLeadId)) {
+        await supabase.from('meta_lead_ads_intake').upsert({
+          leadgen_id: rawLeadId,
+          ...(emailSha256 ? { email_sha256: emailSha256 } : {}),
+          ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
+          encrypted_prefill: token,
+          ...(firstName ? { first_name: firstName } : {}),
+        }, { onConflict: 'leadgen_id' });
+      } else if (emailSha256) {
+        const { data: latest } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('leadgen_id')
+          .eq('email_sha256', emailSha256)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latest?.leadgen_id) {
+          await supabase.from('meta_lead_ads_intake').update({
+            ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
+            encrypted_prefill: token,
+          }).eq('leadgen_id', latest.leadgen_id);
+        }
+      }
+    }
+  } catch { /* non-blocking Route B persistence */ }
 
   return res.status(200).json({
     ok: true,

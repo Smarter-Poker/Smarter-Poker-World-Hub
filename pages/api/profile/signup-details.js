@@ -167,21 +167,44 @@ export default async function handler(req, res) {
                 const { attr } = readMetaCookiesFromRequest(req);
                 const fullName = account.user_metadata?.full_name || account.user_metadata?.name || '';
                 const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+                const resolvedAuthProvider = (
+                    (typeof account.app_metadata?.provider === 'string' && account.app_metadata.provider.trim())
+                    || (Array.isArray(account.identities) && account.identities[0]?.provider)
+                    || membership.provider
+                    || 'oauth'
+                );
+                const chosenAlias = profile?.username || req.body?.pokerAlias || '';
                 await recordAndNotifyHostClubInviteSignup(db, {
                     userId: caller.id,
                     email: account.email || '',
                     firstName: account.user_metadata?.first_name || parts[0] || '',
                     lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
-                    username: profile?.username || req.body?.pokerAlias || '',
+                    username: chosenAlias,
                     inviteCode: referral.code,
                     clubId: referral.clubId || undefined,
                     inviterId: referral.inviterId || referral.referredBy || undefined,
                     clubName: referral.clubName || 'Kings Club',
                     clubNumber: referral.clubNumber || '25450',
-                    authMethod: membership.provider || 'oauth',
+                    authMethod: resolvedAuthProvider,
                     utm: attr || null,
                     phoneVerified: false,
                 });
+                // Automatic in-app welcome message from the club host so the new player
+                // immediately sees a warm greeting and 1-tap link into the club lobby.
+                try {
+                    const { notify } = await import('../../../src/lib/notify.js');
+                    const hostLabel = referral.inviterAlias || 'KingFish';
+                    const clubTitle = referral.clubName || 'KINGS CLUB';
+                    await notify(db, {
+                        userId: caller.id,
+                        type: 'club_invite_joined',
+                        title: `Welcome To ${clubTitle}, ${chosenAlias || 'Player'}!`,
+                        body: `${hostLabel} Welcomed You To ${clubTitle}. Tap To Open The Club Lobby And Claim Your Seat.`,
+                        url: next && next.startsWith('/hub/club-arena') ? next : '/hub/club-arena',
+                        tag: `club_host_welcome:${caller.id}:${referral.code}`,
+                        data: { club_code: referral.code, host_alias: hostLabel, source: 'club_host_auto_welcome' },
+                    });
+                } catch { /* welcome notification never blocks signup completion */ }
                 // Fire deduplicated server-side Meta CAPI KingsClubJoined event once
                 // the player has chosen their Poker Alias + Avatar and joined Kings Club.
                 if (String(referral.clubNumber || '') === '25450' || /^kings\s+club$/i.test(String(referral.clubName || ''))) {

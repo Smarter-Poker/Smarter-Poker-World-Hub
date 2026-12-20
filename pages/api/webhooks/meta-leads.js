@@ -15,6 +15,7 @@
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
+import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import {
@@ -111,7 +112,9 @@ export default async function handler(req, res) {
     }
     const { email, firstName, lastName, fullName, phone } = parseLeadFieldData(fieldData);
     const emailSha256 = hashEmailForCrm(email);
-    if (!emailSha256) continue;
+    const phoneSha256 = hashPhoneForLeadMatch(phone);
+    if (!emailSha256 && !phoneSha256) continue;
+    const prefillToken = sealPrefillToken({ firstName, lastName, fullName, email, phone });
 
     let alreadyEmailed = false;
     let existingFollowup24h = null;
@@ -120,7 +123,7 @@ export default async function handler(req, res) {
     if (supabase) {
       const { data: existing } = await supabase
         .from('meta_lead_ads_intake')
-        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id')
+        .select('leadgen_id, welcome_email_sent_at, matched_user_id, followup_24h_email_id, followup_72h_email_id, phone_sha256, encrypted_prefill')
         .eq('leadgen_id', evt.leadgenId)
         .maybeSingle();
 
@@ -129,6 +132,12 @@ export default async function handler(req, res) {
         existingFollowup24h = existing.followup_24h_email_id || null;
         existingFollowup72h = existing.followup_72h_email_id || null;
         alreadyMatched = Boolean(existing.matched_user_id);
+        const backfillPatch = {};
+        if (phoneSha256 && !existing.phone_sha256) backfillPatch.phone_sha256 = phoneSha256;
+        if (prefillToken && !existing.encrypted_prefill) backfillPatch.encrypted_prefill = prefillToken;
+        if (Object.keys(backfillPatch).length > 0) {
+          await supabase.from('meta_lead_ads_intake').update(backfillPatch).eq('leadgen_id', evt.leadgenId);
+        }
       } else {
         await supabase.from('meta_lead_ads_intake').insert({
           leadgen_id: evt.leadgenId,
@@ -136,14 +145,16 @@ export default async function handler(req, res) {
           form_id: evt.formId,
           ad_id: evt.adId,
           adgroup_id: evt.adgroupId,
-          email_sha256: emailSha256,
+          email_sha256: emailSha256 || null,
+          phone_sha256: phoneSha256 || null,
+          encrypted_prefill: prefillToken || null,
           first_name: firstName || null,
         });
       }
 
       // Cross-system atomic welcome claim shared with the Mac Lead Watcher so
       // neither system can ever send a second welcome email to the same lead.
-      if (!alreadyEmailed && typeof supabase.rpc === 'function') {
+      if (!alreadyEmailed && email && typeof supabase.rpc === 'function') {
         const { data: claim, error: claimErr } = await supabase.rpc('fn_service_lead_welcome_claim', {
           p_lead_id: evt.leadgenId,
           p_email: email,
@@ -157,12 +168,13 @@ export default async function handler(req, res) {
 
     processed += 1;
 
+    const targetCode = defaultInviteCode || 'ZG9YGMZ';
+    const signupUrlOverride = prefillToken
+      ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}`
+      : '';
+    const updatePatch = {};
+
     if (!alreadyEmailed && email) {
-      const prefillToken = sealPrefillToken({ firstName, lastName, fullName, email, phone });
-      const targetCode = defaultInviteCode || 'ZG9YGMZ';
-      const signupUrlOverride = prefillToken
-        ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}`
-        : '';
       const msg = buildLeadRecoveryEmail({
         firstName,
         lastName,
@@ -183,74 +195,77 @@ export default async function handler(req, res) {
       });
       if (mailResult.ok) {
         emailed += 1;
-        const updatePatch = {
-          welcome_email_sent_at: new Date().toISOString(),
-          welcome_email_id: mailResult.id || null,
-        };
-        // Schedule Day 1 (+24h) and Day 3 (+72h) auto-chase via Resend scheduled_at.
-        // Zero raw email is ever persisted in Postgres; only Resend email IDs are
-        // stored so lookupAndMatchLeadId() cancels them automatically on signup.
-        if (!alreadyMatched) {
-          const nowMs = Date.now();
-          if (!existingFollowup24h) {
-            const d1 = buildLeadFollowupEmail({
-              day: 1,
-              firstName,
-              lastName,
-              email,
-              phone,
-              leadgenId: evt.leadgenId,
-              inviteCode: defaultInviteCode,
-              clubName: defaultClubName,
-              hostName: defaultHostName,
-            });
-            const d1Res = await sendTransactionalEmail({
-              to: email,
-              subject: d1.subject,
-              html: d1.html,
-              text: d1.text,
-              idempotencyKey: d1.idempotencyKey,
-              scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
-            });
-            if (d1Res.ok && d1Res.id) {
-              updatePatch.followup_24h_email_id = d1Res.id;
-              scheduledFollowups += 1;
-            }
-          }
-          if (!existingFollowup72h) {
-            const d3 = buildLeadFollowupEmail({
-              day: 3,
-              firstName,
-              lastName,
-              email,
-              phone,
-              leadgenId: evt.leadgenId,
-              inviteCode: defaultInviteCode,
-              clubName: defaultClubName,
-              hostName: defaultHostName,
-            });
-            const d3Res = await sendTransactionalEmail({
-              to: email,
-              subject: d3.subject,
-              html: d3.html,
-              text: d3.text,
-              idempotencyKey: d3.idempotencyKey,
-              scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
-            });
-            if (d3Res.ok && d3Res.id) {
-              updatePatch.followup_72h_email_id = d3Res.id;
-              scheduledFollowups += 1;
-            }
-          }
-        }
-        if (supabase) {
-          await supabase
-            .from('meta_lead_ads_intake')
-            .update(updatePatch)
-            .eq('leadgen_id', evt.leadgenId)
-            .select('leadgen_id');
+        updatePatch.welcome_email_sent_at = new Date().toISOString();
+        updatePatch.welcome_email_id = mailResult.id || null;
+      }
+    }
+
+    // Schedule Day 1 (+24h) and Day 3 (+72h) auto-chase via Resend scheduled_at
+    // for EVERY unmatched lead with an email — EVEN when the Mac Lead Watcher
+    // already sent the immediate welcome email (fixing the 0/61 live follow-up gap).
+    // Uses encrypted ?p= prefill URLs so zero raw PII appears in email links.
+    if (email && !alreadyMatched) {
+      const nowMs = Date.now();
+      if (!existingFollowup24h) {
+        const d1 = buildLeadFollowupEmail({
+          day: 1,
+          firstName,
+          lastName,
+          email,
+          phone,
+          leadgenId: evt.leadgenId,
+          inviteCode: targetCode,
+          clubName: defaultClubName,
+          hostName: defaultHostName,
+          signupUrlOverride,
+        });
+        const d1Res = await sendTransactionalEmail({
+          to: email,
+          subject: d1.subject,
+          html: d1.html,
+          text: d1.text,
+          idempotencyKey: d1.idempotencyKey,
+          scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+        });
+        if (d1Res.ok && d1Res.id) {
+          updatePatch.followup_24h_email_id = d1Res.id;
+          scheduledFollowups += 1;
         }
       }
+      if (!existingFollowup72h) {
+        const d3 = buildLeadFollowupEmail({
+          day: 3,
+          firstName,
+          lastName,
+          email,
+          phone,
+          leadgenId: evt.leadgenId,
+          inviteCode: targetCode,
+          clubName: defaultClubName,
+          hostName: defaultHostName,
+          signupUrlOverride,
+        });
+        const d3Res = await sendTransactionalEmail({
+          to: email,
+          subject: d3.subject,
+          html: d3.html,
+          text: d3.text,
+          idempotencyKey: d3.idempotencyKey,
+          scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
+        });
+        if (d3Res.ok && d3Res.id) {
+          updatePatch.followup_72h_email_id = d3Res.id;
+          scheduledFollowups += 1;
+        }
+      }
+    }
+
+    if (supabase && Object.keys(updatePatch).length > 0) {
+      await supabase
+        .from('meta_lead_ads_intake')
+        .update(updatePatch)
+        .eq('leadgen_id', evt.leadgenId)
+        .select('leadgen_id');
     }
   }
 

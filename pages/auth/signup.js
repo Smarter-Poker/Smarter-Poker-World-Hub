@@ -26,7 +26,7 @@ import {
   redeemPendingSignupCodes,
 } from '../../src/lib/pendingSignupCodes.mjs';
 import { firstTouchMetadata, beginOAuthAttribution, withAttributionNonce } from '../../src/lib/acquisition/firstTouch.mjs';
-import { validateSignupEmail } from '../../src/lib/acquisition/emailValidation.mjs';
+import { validateSignupEmail, needsEmailRepair } from '../../src/lib/acquisition/emailValidation.mjs';
 import { isRedditOfferToken, redditOfferApplies, redditWelcomeMetadata } from '../../src/lib/growth/redditWelcome.mjs';
 import { arenaInviteFromQuery, isArenaInviteCode, readArenaInvite, rememberArenaInvite } from '../../src/lib/growth/arenaReferral.mjs';
 import { redeemGrowthOffers } from '../../src/lib/growth/redeemGrowthOffers.mjs';
@@ -37,10 +37,11 @@ import { ensureAuthReady, getAccessToken, getFreshAccessToken } from '../../src/
 import SignupWelcome from '../../src/components/auth/SignupWelcome';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 import { reportSignupConversion } from '../../src/lib/meta/completeRegistration';
-import { trackMetaOnce } from '../../src/lib/meta/pixel';
+import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
 import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
+import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
 import { buildEscapeSignupUrl } from '../../src/lib/signupEscapeUrl.mjs';
 import {
   FACEBOOK_OAUTH_SCOPES,
@@ -413,22 +414,31 @@ export async function getServerSideProps({ req, res, query }) {
         ? await binding.enrichClubReferralHost(referral)
         : referral;
       let initialNextTournament = null;
+      let initialClubPulse = null;
       try {
-        const [{ getSupabaseAdmin }, { loadNextClubTournament }] = await Promise.all([
+        const [{ getSupabaseAdmin }, { loadNextClubTournament }, { fetchClubInvitePulse }] = await Promise.all([
           import('../../lib/supabaseAdmin'),
           import('../../src/lib/acquisition/hostInviteTicketAlert.mjs'),
+          import('../../src/lib/clubInvitePulse.mjs'),
         ]);
         const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
-        if (adminDb && typeof loadNextClubTournament === 'function') {
-          initialNextTournament = await Promise.race([
-            loadNextClubTournament(adminDb),
-            new Promise((resolve) => setTimeout(() => resolve(null), 1800)),
+        if (adminDb) {
+          const [tourneyRes, pulseRes] = await Promise.race([
+            Promise.all([
+              typeof loadNextClubTournament === 'function' ? loadNextClubTournament(adminDb).catch(() => null) : Promise.resolve(null),
+              typeof fetchClubInvitePulse === 'function'
+                ? fetchClubInvitePulse(adminDb, { clubUuid: referral.clubId || '', clubNumber: referral.clubNumber || '' }).catch(() => null)
+                : Promise.resolve(null),
+            ]),
+            new Promise((resolve) => setTimeout(() => resolve([null, null]), 1800)),
           ]);
+          initialNextTournament = tourneyRes;
+          initialClubPulse = pulseRes;
         }
       } catch {
-        /* non-blocking tournament countdown */
+        /* non-blocking tournament countdown & club pulse */
       }
-      return { props: { initialClubReferral: enriched || referral, initialPrefill, initialGeo, initialNextTournament } };
+      return { props: { initialClubReferral: enriched || referral, initialPrefill, initialGeo, initialNextTournament, initialClubPulse } };
     }
   } catch {
     /* Non-blocking: client useSignupReferral will still resolve normally. */
@@ -436,7 +446,7 @@ export async function getServerSideProps({ req, res, query }) {
   return { props: { initialClubReferral: null, initialPrefill, initialGeo } };
 }
 
-export default function SignUpPage({ initialClubReferral = null, initialPrefill = null, initialGeo = null, initialNextTournament = null } = {}) {
+export default function SignUpPage({ initialClubReferral = null, initialPrefill = null, initialGeo = null, initialNextTournament = null, initialClubPulse = null } = {}) {
   const router = useRouter();
   const referralEntry = useSignupReferral(router, initialClubReferral);
   const { beginOpening, cancelOpening, OpeningComponent } = useSignInOpening();
@@ -563,12 +573,25 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             content_name: 'Club Invite Signup',
           });
         }
+        if (typeof trackMetaActivation === 'function') {
+          trackMetaActivation('InviteSignupViewed', {
+            invite_code: clubReferral.code,
+            club_name: clubDisplayName,
+          });
+        }
         if (typeof capture === 'function') capture('invite_signup_viewed', baseProps);
       } catch { /* analytics never blocks signup */ }
     } else if (formStep === 2 && !fired.has('step2')) {
       fired.add('step2');
       sendInviteFunnelBeacon('step2_reached', socialStep ? 'oauth' : 'email');
       try {
+        if (typeof trackMetaActivation === 'function') {
+          trackMetaActivation('InviteStep2Started', {
+            invite_code: clubReferral.code,
+            club_name: clubDisplayName,
+            is_social: Boolean(socialStep),
+          });
+        }
         if (typeof capture === 'function') capture('invite_signup_step2_reached', { ...baseProps, is_social: Boolean(socialStep) });
       } catch { /* analytics never blocks signup */ }
     }
@@ -581,6 +604,46 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
 
   const [oauthLoading, setOauthLoading] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+  // Route B Phone Number Match (Dan Dec 19, 2026 Addendum): lets leads arriving
+  // from Facebook's Thank You button enter their phone once to autofill Name & Email.
+  const [routeBPhone, setRouteBPhone] = useState('');
+  const [routeBBusy, setRouteBBusy] = useState(false);
+  const [routeBStatus, setRouteBStatus] = useState(''); // '' | 'matched' | 'not_found' | 'error'
+  const handleRouteBMatch = async () => {
+    const cleanDigits = routeBPhone.replace(/\D/g, '');
+    if (cleanDigits.length < 7) {
+      setRouteBStatus('error');
+      return;
+    }
+    setRouteBBusy(true);
+    setRouteBStatus('');
+    try {
+      const resp = await fetch('/api/auth/lead-phone-match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: routeBPhone, inviteCode: clubReferral?.code || '' }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data?.matched) {
+        setFormData((prev) => ({
+          ...prev,
+          firstName: prev.firstName || data.firstName || '',
+          lastName: prev.lastName || data.lastName || '',
+          email: prev.email || data.email || '',
+        }));
+        if (data.phone && typeof rememberPrefillPhone === 'function') {
+          rememberPrefillPhone(data.phone);
+        }
+        setRouteBStatus('matched');
+      } else {
+        setRouteBStatus('not_found');
+      }
+    } catch {
+      setRouteBStatus('error');
+    } finally {
+      setRouteBBusy(false);
+    }
+  };
 
   const handleCopySignupLink = async () => {
     try {
@@ -778,7 +841,10 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           outsideUs: prior.country !== US_COUNTRY, state: prior.state || '', country: prior.country || '' }));
         setAgeConfirmed(false);
       }
-      if (!response.ok || !result.success) throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
+      if (!response.ok || !result.success) {
+        if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('step2_error', 'oauth');
+        throw new Error(result.error || 'Your Profile Could Not Be Saved. Please Try Again.');
+      }
       referralEntry.clearDraft();
       const commanderClaim = typeof claimPendingCommanderInvite === 'function'
         ? await claimPendingCommanderInvite(token)
@@ -1092,6 +1158,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   const handleOAuthSignIn = async (provider) => {
     if (loading || oauthLoading || referralEntry.initializing) return;
     if (provider === 'google' && typeof iabInfo !== 'undefined' && iabInfo?.googleBlocked) {
+      if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('oauth_blocked_iab', 'google');
       setError(googleBlockedInAppMessage(iabInfo));
       setErrorDetail('');
       return;
@@ -1179,6 +1246,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     } catch (err) {
       cancelOpening();
       console.warn(`${provider} sign in error:`, err);
+      if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('oauth_error', provider);
       // PARITY WITH login.js (2026-08-25). This page had no server-side error
       // reporting, so a provider failure was invisible. This closes the
       // exact bug the callback fix was written to close.
@@ -1892,7 +1960,31 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           autoCorrect="off" spellCheck={false} required value={formData.email} onChange={changeField('email')}
           aria-invalid={Boolean(emailFieldError)} aria-describedby={emailFieldError ? fid('email-error') : undefined}
           onBlur={() => setFieldBlur((prev) => ({ ...prev, email: true }))} />
-        {emailFieldError && <p id={fid('email-error')} className="bridge-feedback" role="alert">Enter A Valid Email Address</p>}
+        {(() => {
+          const repair = typeof needsEmailRepair === 'function' && formData.email.trim().includes('@')
+            ? needsEmailRepair(formData.email)
+            : null;
+          if (repair?.needsRepair && repair?.suggestion) {
+            return (
+              <p id={fid('email-error')} className="bridge-feedback signup-email-typo-pill" role="alert" data-testid="signup-email-typo-pill">
+                Did You Mean{' '}
+                <button
+                  type="button"
+                  className="bridge-link"
+                  data-testid="signup-email-typo-fix-btn"
+                  onClick={() => {
+                    setFormData((prev) => ({ ...prev, email: repair.suggestion }));
+                    setError('');
+                    if (typeof sendInviteFunnelBeacon === 'function') sendInviteFunnelBeacon('typo_autofix', 'email');
+                  }}
+                >
+                  Use {repair.suggestion} Instead
+                </button>
+              </p>
+            );
+          }
+          return emailFieldError ? <p id={fid('email-error')} className="bridge-feedback" role="alert">Enter A Valid Email Address</p> : null;
+        })()}
       </div>
       <div className="bridge-field">
         <label htmlFor={fid('password')}>Password</label>
@@ -2005,6 +2097,37 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
               ? <>Availability Could Not Be Checked. <button className="bridge-link" type="button"
                 onClick={() => { setAliasResult(null); setAliasAttempt((attempt) => attempt + 1); }}>Try Again</button></> : SIGNUP_ALIAS_HINT}
         </small>
+        {(() => {
+          const suggestions = typeof buildPokerAliasSuggestions === 'function'
+            ? buildPokerAliasSuggestions({
+                firstName: formData.firstName,
+                lastName: formData.lastName,
+                takenAlias: aliasStatus === 'taken' ? pokerAlias : '',
+              })
+            : [];
+          if (!suggestions.length || (aliasStatus === 'available' && pokerAlias)) return null;
+          return (
+            <div className="signup-alias-suggestions" data-testid="signup-alias-suggestions">
+              <span className="signup-alias-suggestions-label">Quick Picks:</span>
+              {suggestions.map((alt) => (
+                <button
+                  key={alt}
+                  type="button"
+                  className="signup-alias-pill"
+                  data-testid={`signup-alias-pill-${alt}`}
+                  onClick={() => {
+                    aliasEditedRef.current = true;
+                    setAliasResult(null);
+                    setError('');
+                    setFormData((prev) => ({ ...prev, pokerAlias: alt }));
+                  }}
+                >
+                  {alt}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
       </div>
       <fieldset className="bridge-signup-group signup-avatar-fieldset" data-testid="signup-avatar-picker">
         <legend>Choose Your Poker Avatar</legend>
@@ -2213,11 +2336,16 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   </p>
                 </div>
               </div>
-              {clubPromo?.figureLines?.length > 0 && (
+              {(clubPromo?.figureLines?.length > 0 || initialClubPulse?.memberCount > 0) && (
                 <div className="club-invite-figures" data-testid="club-invite-social-proof">
-                  {clubPromo.figureLines.map((line) => (
+                  {(clubPromo?.figureLines || []).map((line) => (
                     <span key={line} className="club-invite-figure-chip">{line}</span>
                   ))}
+                  {initialClubPulse?.memberCount > 0 && !(clubPromo?.figureLines || []).some((l) => /member/i.test(l)) && (
+                    <span className="club-invite-figure-chip" data-testid="club-invite-live-members">
+                      {initialClubPulse.memberCount.toLocaleString()} Club Members
+                    </span>
+                  )}
                 </div>
               )}
               <div className="club-invite-host" data-testid="club-invite-host">
@@ -2302,11 +2430,20 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                         <span className="bridge-provider-mark" aria-hidden="true" />
                         {oauthLoading === 'facebook' ? 'Connecting To Facebook…' : 'Continue With Facebook'}
                       </button>
-                      <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
-                        onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
-                        <span className="bridge-provider-mark" aria-hidden="true" />
-                        {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
-                      </button>
+                      {iabInfo?.googleBlocked ? (
+                        <p className="signup-iab-google-note" data-testid="signup-iab-google-demoted">
+                          Google Sign-In Requires Safari Or Chrome. Use Facebook Above, Email Below, Or{' '}
+                          <button type="button" className="bridge-link" onClick={handleCopySignupLink}>
+                            {linkCopied ? 'Link Copied' : 'Copy Link'}
+                          </button>
+                        </p>
+                      ) : (
+                        <button type="button" className="bridge-provider bridge-google" disabled={Boolean(oauthLoading) || loading || referralEntry.initializing}
+                          onClick={() => { sendInviteFunnelBeacon('oauth_tap', 'google'); handleOAuthSignIn('google'); }}>
+                          <span className="bridge-provider-mark" aria-hidden="true" />
+                          {oauthLoading === 'google' ? 'Connecting To Google…' : 'Continue With Google'}
+                        </button>
+                      )}
                     </>
                   ) : (
                     <>
@@ -2337,6 +2474,52 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                   </p>
                 )}
                 <div className="bridge-divider">Or Use Email</div>
+                {clubReferral && !prefillApplied && (
+                  <div className="signup-route-b-box" data-testid="signup-route-b-phone-match">
+                    {routeBStatus === 'matched' ? (
+                      <p className="signup-route-b-success" role="status" data-testid="signup-route-b-matched">
+                        Found Your Facebook Info. We Filled In Your Name And Email Below.
+                      </p>
+                    ) : (
+                      <>
+                        <label className="signup-route-b-label" htmlFor={fid('route-b-phone')}>
+                          Came From Facebook? Enter Your Phone Number To Autofill Your Name And Email
+                        </label>
+                        <div className="signup-route-b-row">
+                          <input
+                            id={fid('route-b-phone')}
+                            type="text"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="(555) 123-4567"
+                            value={routeBPhone}
+                            disabled={routeBBusy}
+                            onChange={(e) => { setRouteBPhone(e.target.value); if (routeBStatus) setRouteBStatus(''); }}
+                          />
+                          <button
+                            type="button"
+                            className="signup-route-b-btn"
+                            data-testid="signup-route-b-submit"
+                            disabled={routeBBusy || routeBPhone.replace(/\D/g, '').length < 7}
+                            onClick={handleRouteBMatch}
+                          >
+                            {routeBBusy ? 'Checking…' : 'Autofill'}
+                          </button>
+                        </div>
+                        {routeBStatus === 'not_found' && (
+                          <small className="signup-route-b-note" role="status">
+                            No Recent Facebook Form Match Found For That Number. Just Enter Your Details Below.
+                          </small>
+                        )}
+                        {routeBStatus === 'error' && (
+                          <small className="signup-route-b-note" role="alert">
+                            Enter A Valid 10-Digit Phone Number Or Continue Below.
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </>
             );
           })()}
@@ -2511,6 +2694,42 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             .bridge-signup-form .bridge-alias-status[data-status="taken"] { color: #ff979e; font-weight: 700; }
             .bridge-signup-footer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 14px; }
             .bridge-signup-footer .bridge-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+            .signup-alias-suggestions {
+              display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px;
+            }
+            .signup-alias-suggestions-label {
+              font-size: 11px; font-weight: 700; color: #9db7d0; letter-spacing: .04em;
+            }
+            .signup-alias-pill {
+              padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+              color: #d6f5ff; background: rgba(0, 212, 255, 0.12);
+              border: 1px solid rgba(0, 212, 255, 0.36); cursor: pointer;
+            }
+            .signup-alias-pill:hover { background: rgba(0, 212, 255, 0.24); }
+            .signup-iab-google-note {
+              margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4;
+              color: #b7d0e8; background: rgba(9, 23, 38, 0.72); border: 1px solid rgba(122, 162, 198, 0.24);
+            }
+            .signup-route-b-box {
+              display: grid; gap: 8px; margin: 0 0 12px; padding: 11px 12px; border-radius: 10px;
+              background: rgba(8, 22, 36, 0.82); border: 1px solid rgba(0, 212, 255, 0.32);
+            }
+            .signup-route-b-label { font-size: 12px; font-weight: 700; color: #d8ecff; line-height: 1.35; }
+            .signup-route-b-row { display: flex; gap: 8px; }
+            .signup-route-b-row input {
+              flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px;
+              background: #071320; color: #f2f7fc; border: 1px solid rgba(126, 174, 214, 0.35); font-size: 14px;
+            }
+            .signup-route-b-btn {
+              padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;
+              background: rgba(0, 212, 255, 0.18); color: #d6f5ff; border: 1px solid rgba(0, 212, 255, 0.55);
+              white-space: nowrap;
+            }
+            .signup-route-b-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+            .signup-route-b-success {
+              margin: 0; font-size: 13px; font-weight: 700; color: #7ef4b8; line-height: 1.4;
+            }
+            .signup-route-b-note { font-size: 12px; color: #b7cde2; line-height: 1.35; }
           `}</style>
         </BridgeAuthShell>
       ) : (

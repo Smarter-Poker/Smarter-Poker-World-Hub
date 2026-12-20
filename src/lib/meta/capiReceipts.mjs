@@ -6,6 +6,7 @@
  * unit/law tests can execute these functions directly under bare Node ESM.
  */
 import { hashEmailForCrm } from './conversionsApi.mjs';
+import { hashPhoneForLeadMatch } from './leadPhoneMatch.mjs';
 import { resendApiKey } from '../email/resendAccount.mjs';
 
 export async function cancelScheduledResendEmail(emailId, fetchImpl = globalThis.fetch, env = process.env) {
@@ -30,19 +31,34 @@ export async function cancelScheduledResendEmail(emailId, fetchImpl = globalThis
  * matched_user_id + matched_at on the intake row and cancels any scheduled
  * Day 1 / Day 3 Resend follow-up emails so converted players are never nagged.
  */
-export async function lookupAndMatchLeadId(supabase, { email, userId, fetchImpl = globalThis.fetch, env = process.env }) {
-  if (!supabase || !email) return '';
-  const emailHash = hashEmailForCrm(email);
-  if (!emailHash) return '';
+export async function lookupAndMatchLeadId(supabase, { email, phone = '', userId, fetchImpl = globalThis.fetch, env = process.env }) {
+  if (!supabase || (!email && !phone)) return '';
+  const emailHash = email ? hashEmailForCrm(email) : '';
+  const phoneHash = phone ? hashPhoneForLeadMatch(phone) : '';
+  if (!emailHash && !phoneHash) return '';
   try {
-    const { data, error } = await supabase
-      .from('meta_lead_ads_intake')
-      .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at')
-      .eq('email_sha256', emailHash)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error || !data?.leadgen_id) return '';
+    let data = null;
+    if (emailHash) {
+      const res = await supabase
+        .from('meta_lead_ads_intake')
+        .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at')
+        .eq('email_sha256', emailHash)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!res.error && res.data?.leadgen_id) data = res.data;
+    }
+    if (!data && phoneHash) {
+      const res = await supabase
+        .from('meta_lead_ads_intake')
+        .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id, followups_cancelled_at')
+        .eq('phone_sha256', phoneHash)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!res.error && res.data?.leadgen_id) data = res.data;
+    }
+    if (!data?.leadgen_id) return '';
     const nowIso = new Date().toISOString();
     let cancelledAny = false;
     if (!data.followups_cancelled_at) {
