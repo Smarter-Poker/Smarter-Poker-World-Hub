@@ -683,7 +683,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
     setSocialLookupError(false);
     ensureAuthReady(supabase).then(async (account) => {
       if (!current) return;
-      if (!account?.id) { router.replace(authSwitchHref('/auth/login', { next: socialNext })); return; }
+      if (!account?.id) {
+        const rawRef = Array.isArray(router.query?.signup_referral) ? router.query.signup_referral[0] : router.query?.signup_referral;
+        router.replace(authSwitchHref('/auth/login', { next: socialNext, ...(rawRef ? { invite: rawRef } : {}) }));
+        return;
+      }
       const token = await getFreshAccessToken();
       if (!token) throw new Error('Session Unavailable');
       // Server-managed enrollment may be newer than the browser's cached user metadata.
@@ -1389,7 +1393,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             first_name: cleanFirstName,
             last_name: cleanLastName,
             poker_alias: formData.pokerAlias,
-            ...(formData.avatarUrl ? { avatar_url: formData.avatarUrl } : {}),
+            ...(formData.avatarUrl ? { avatar_url: formData.avatarUrl, arena_avatar_url: formData.avatarUrl } : {}),
             signup_exact_alias: true,
             city: formData.city.trim(),
             state: formData.outsideUs ? null : formData.state,
@@ -1494,18 +1498,23 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             phone_verified: false,
             ...firstTouchMetadata(),
           });
-          reportSignupConversion({
-            userId: authData.user.id,
-            email: formData.email,
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            city: formData.city || undefined,
-            state: formData.outsideUs ? undefined : (formData.state || undefined),
-            country: formData.outsideUs ? (formData.country || undefined) : 'US',
-            authMethod: 'email',
-            accessToken: authData?.session?.access_token,
-            posthog: false,
-          });
+          // For auto-confirmed signups (session present), defer reportSignupConversion
+          // until AFTER resolveSignupClubPath claims & joins the club so
+          // /api/meta/complete-registration sees club_invite_attributions + club_members.
+          if (!authData.session) {
+            reportSignupConversion({
+              userId: authData.user.id,
+              email: formData.email,
+              firstName: formData.firstName,
+              lastName: formData.lastName,
+              city: formData.city || undefined,
+              state: formData.outsideUs ? undefined : (formData.state || undefined),
+              country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              authMethod: 'email',
+              accessToken: authData?.session?.access_token,
+              posthog: false,
+            });
+          }
         }
       } catch (_pcErr) {
         console.warn('[App] Handled exception:', _pcErr?.message || _pcErr);
@@ -1547,6 +1556,25 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           redeemCodes,
           resolveSignupClubPath(session, rawRedirect),
         ]);
+        // Now that club invite claim + club join have completed, report the
+        // conversion so complete-registration queues the host ticket alert with
+        // club_joined=true and fires CAPI CompleteRegistration + KingsClubJoined.
+        try {
+          if (authData?.user?.id && typeof reportSignupConversion === 'function') {
+            reportSignupConversion({
+              userId: authData.user.id,
+              email: formData.email,
+              firstName: formData.firstName,
+              lastName: formData.lastName,
+              city: formData.city || undefined,
+              state: formData.outsideUs ? undefined : (formData.state || undefined),
+              country: formData.outsideUs ? (formData.country || undefined) : 'US',
+              authMethod: 'email',
+              accessToken: session?.access_token,
+              posthog: false,
+            });
+          }
+        } catch { /* conversion telemetry never blocks signup */ }
         const commanderClaimDest = resolveCommanderClaimProfileDest(Array.isArray(redeemResults) ? redeemResults[2] : null);
         const next = commanderClaimDest || signupContinueNext(clubNext, authData?.user?.user_metadata);
         setSignupClubPath(next);

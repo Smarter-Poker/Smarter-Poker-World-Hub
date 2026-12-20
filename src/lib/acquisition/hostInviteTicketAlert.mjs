@@ -113,6 +113,7 @@ export async function recordAndNotifyHostClubInviteSignup(
     utm = null,
     deviceId = '',
     phoneVerified = false,
+    clubJoined = null,
     sendEmail = sendTransactionalEmail,
     sendSmsFn = sendSms,
     notifyFn = null,
@@ -181,6 +182,19 @@ export async function recordAndNotifyHostClubInviteSignup(
     existingRow = data || null;
   } catch { /* ignore lookup failure */ }
 
+  let isClubJoined = clubJoined === true;
+  if (clubJoined === null) {
+    try {
+      const { data: memberRow } = await db
+        .from('club_members')
+        .select('user_id')
+        .eq('club_id', resolvedClubId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (memberRow?.user_id) isClubJoined = true;
+    } catch { /* non-blocking membership check */ }
+  }
+
   const nowIso = new Date().toISOString();
   const rowPayload = {
     user_id: userId,
@@ -190,6 +204,7 @@ export async function recordAndNotifyHostClubInviteSignup(
     ...(cleanUsername ? { username: cleanUsername } : {}),
     ...(displayName ? { display_name: displayName } : {}),
     ...(emailHash ? { email_sha256: emailHash } : {}),
+    ...(isClubJoined ? { club_joined: true } : {}),
     phone_verified: Boolean(phoneVerified),
     auth_method: cleanShort(authMethod, 32) || null,
     utm_source: cleanShort(utm?.utmSource || utm?.utm_source, 64) || null,

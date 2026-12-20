@@ -270,6 +270,7 @@ export default function SmarterQuickSignupSheet() {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://smarter.poker';
       const cbParams = new URLSearchParams();
       cbParams.set('redirect', payload.redirectPath);
+      cbParams.set('signup_profile', '1');
       if (payload.unlockKey) cbParams.set('unlock', String(payload.unlockKey).slice(0, 64));
       if (payload.source) cbParams.set('src', String(payload.source).slice(0, 64));
       const baseCallbackUrl = `${origin}/auth/callback?${cbParams.toString()}`;

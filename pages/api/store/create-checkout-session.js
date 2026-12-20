@@ -1,3 +1,5 @@
+import { refundedIntroSession, releaseRefundedIntro } from '../../../src/lib/store/vipIntroRefund.mjs';
+import { VIP_SIGNUP_PROMO_COPY } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
 import { createHash } from 'node:crypto';
 /**
@@ -2208,6 +2210,27 @@ export default async function handler(req, res) {
                 message: 'VIP Purchase Eligibility Could Not Be Verified. Please Try Again.',
               },
             });
+          }
+          // The browser may still hold the original Stripe idempotency key
+          // after a refund, even after the database claim has expired.
+          if (type === 'subscription' && preparedCheckout.intro) {
+            const prior = subscriptions.data.find((sub) =>
+              sub.status === 'canceled' && sub.metadata?.user_id === user.id &&
+              sub.metadata.checkout_request_id === checkoutRequestId &&
+              sub.metadata.checkout_intent_hash === checkoutIntentHash
+            );
+            if (prior) {
+              const refunded = await refundedIntroSession(stripe, prior.id);
+              if (refunded && refunded.metadata.user_id === user.id &&
+                  refunded.metadata.checkout_request_id === checkoutRequestId &&
+                  refunded.metadata.checkout_intent_hash === checkoutIntentHash) {
+                await releaseRefundedIntro(getSupabase(), refunded);
+                return res.status(409).json({
+                  success: false,
+                  error: { code: 'VIP_INTRO_REFUNDED', message: VIP_SIGNUP_PROMO_COPY.reusedRefund },
+                });
+              }
+            }
           }
           const knownVipPriceIds = Object.values(VIP_SUBSCRIPTION_PLANS).map(
             (plan) => process.env[plan.envVar]

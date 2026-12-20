@@ -239,16 +239,23 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
 
   // /auth/callback with ?next= when this page was given somewhere to return
   // to (a club invite join page, a protected page), so a magic link or OAuth
-  // sign-in lands there too. getRedirectUrl() only ever returns a same-origin
-  // relative path.
+  // sign-in lands there too. Always includes signup_profile=1 (and active
+  // signup_referral) so a brand-new user who accidentally signs up from
+  // /auth/login is routed to Step 2 (Poker Alias + Avatar + 18+ confirmation);
+  // returning users have isNewSocialSignup(user) === false and go straight in.
   const callbackUrl = useCallback(() => {
     const base = `${window.location.origin}/auth/callback`;
+    const rawInvite = Array.isArray(router.query?.invite) ? router.query.invite[0] : router.query?.invite;
+    const inviteCode = normalizeInviteCode(rawInvite || initialClubReferral?.code);
+    const extra = inviteCode
+      ? `signup_profile=1&signup_referral=${encodeURIComponent(inviteCode)}`
+      : 'signup_profile=1';
     if (!router.query.redirect && !router.query.next && !router.query.returnTo && !router.query.callbackUrl) {
-      return base;
+      return `${base}?${extra}`;
     }
     const target = getRedirectUrl();
-    return `${base}?next=${encodeURIComponent(target)}`;
-  }, [getRedirectUrl, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl]);
+    return `${base}?next=${encodeURIComponent(target)}&${extra}`;
+  }, [getRedirectUrl, initialClubReferral?.code, router.query.redirect, router.query.next, router.query.returnTo, router.query.callbackUrl, router.query?.invite]);
 
   // ── [2026-08-04] Server-side error visibility ────────────────────────────
   // Local-only errors were invisible after the tab closed and looked
