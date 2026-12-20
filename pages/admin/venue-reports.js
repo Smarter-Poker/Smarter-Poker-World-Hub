@@ -247,7 +247,12 @@ export default function AdminVenueReportsPage() {
       {mfaNotice && (
         <div className={consoleStyles.state} role="alert" style={S.warnBox}>
           <span>{mfaNotice}</span>{' '}
-          <a href={buildAdminMfaHref(mfaRequiresEnroll, '/admin/venue-reports')} style={S.link}>
+          <a
+            href={mfaRequiresEnroll
+              ? buildAdminMfaHref(true, '/admin/venue-reports')
+              : '/auth/mfa?next=/admin/venue-reports&stepUp=1'}
+            style={S.link}
+          >
             {mfaRequiresEnroll ? 'Enroll 2FA' : 'Complete MFA Verification'}
           </a>
         </div>

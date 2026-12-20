@@ -1235,7 +1235,7 @@ export default function App({ Component, pageProps }) {
   // start_url. The restore half is the inline script in pages/_document.js;
   // the contract and the exclusions are documented in src/lib/resumeRoute.js.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => installLastRouteRecorder(router), [router?.events]);
+  useEffect(() => installLastRouteRecorder(router), [router]);
 
   // First-party GEO attribution: record inbound visits referred by AI answer engines
   // (ChatGPT, Perplexity, Claude, Copilot, Gemini, etc.) once per browser session.

@@ -100,7 +100,7 @@ export default async function handler(req, res) {
       }
 
       // ORB-0 FIX-4: Fail hard if service key is missing — never fall back to anon for admin ops
-      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || (!process.env.SUPABASE_SECRET_KEY && !process.env.SUPABASE_SERVICE_ROLE_KEY)) {
           console.warn('[ANTIGRAVITY] FATAL: Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars');
           return res.status(500).json({ error: 'Server configuration error - contact admin' });
       }
@@ -352,6 +352,12 @@ export default async function handler(req, res) {
           // and then signs in with Google OAuth (or vice versa), which creates
           // a new auth.users entry but should NOT create a new profile.
           // ═══════════════════════════════════════════════════════════════
+          // Hydrate full authUser before creating/linking a missing profile so we read
+          // server-verified phone_confirmed_at and OAuth avatar_url cleanly (deferred
+          // past existingProfile so returning users never trigger Meta CDN downloads).
+          await ensureFullAuthUser();
+          const birthAvatarUrl = await resolveAndMaybeMirrorAvatar(true);
+
           if (email) {
               const { data: emailMatch, error: emailCheckError } = await getSupabase()
                   .from('profiles')
@@ -419,11 +425,6 @@ export default async function handler(req, res) {
           // window collide on the unique index and both fall into the minimal
           // path below. Surfacing the error lets the caller retry against a
           // real number instead of silently minting a duplicate.
-          // Hydrate full authUser before creating a missing profile so we read
-          // server-verified phone_confirmed_at and OAuth avatar_url cleanly.
-          await ensureFullAuthUser();
-          const birthAvatarUrl = await resolveAndMaybeMirrorAvatar(true);
-
           const { data: maxPlayer, error: maxPlayerError } = await getSupabase()
               .rpc('get_max_player_number');
           if (maxPlayerError) {
