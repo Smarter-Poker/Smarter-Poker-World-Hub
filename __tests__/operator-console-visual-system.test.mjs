@@ -67,6 +67,10 @@ test('the operator frame is dimensional, responsive, and reduced-motion safe', (
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /\.identityRail \{[\s\S]*?font-size:\s*12px/);
   assert.doesNotMatch(css, /font-size:\s*(?:9|10|11)px/);
+  assert.match(shell, /kind="back"/);
+  assert.match(shell, /aria-label="Go Back"/);
+  assert.match(shell, /href="\/hub"/);
+  assert.match(css, /\.topChrome \{[\s\S]*?position:\s*sticky[\s\S]*?padding-top:\s*env\(safe-area-inset-top,\s*0px\)/);
 });
 
 test('video operation filters expose state and the run ledger has a mobile composition', () => {
