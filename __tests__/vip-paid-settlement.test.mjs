@@ -205,6 +205,58 @@ test('VIP settlement serializes replays, preserves past chips, and verifies one 
     const historical = await sql(signup.replace(user, prior).replace('sub_exact', 'sub_prior').replace('in_signup', 'in_prior'), worker);
     assert.equal(historical.chips, 25);
     assert.equal(await count('disbursements'), 1);
+    // Exercise the exact historical settlement with isolated input and mint
+    // journal. No live identifiers or provider calls in this database.
+    const settlement = read(readdirSync(migrations).find(name => name.endsWith('_vip_prelaunch_receipts.sql')));
+    await admin.query(`
+      CREATE SCHEMA auth;
+      CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT current_setting('role') $$;
+      ALTER TABLE public.financial_alerts ADD COLUMN id bigint GENERATED ALWAYS AS IDENTITY;
+      ALTER TABLE public.vip_subscriptions ADD COLUMN stripe_customer_id text,
+        ADD COLUMN current_period_start timestamptz, ADD COLUMN current_period_end timestamptz;
+      ALTER TABLE public.profiles ADD COLUMN username text, ADD COLUMN stripe_customer_id text;
+      CREATE VIEW public.ca_mint_ledger AS SELECT user_id holder_id, reference_id op_id, amount,
+        'diamonds' AS asset, 'mint' AS action FROM public.diamond_transactions;
+      CREATE OR REPLACE FUNCTION public.fn_ca_mint(text,text,uuid,integer,text,text,text)
+      RETURNS jsonb LANGUAGE sql AS $$
+        INSERT INTO diamond_transactions(user_id,amount,reference_id) VALUES ($3,$4,$6);
+        UPDATE profiles SET diamonds=diamonds+$4 WHERE id=$3;
+        SELECT jsonb_build_object('ok',true)
+      $$;`);
+    await admin.query(settlement);
+    const cases = ['Slimmons','BLACKBET'].map((username,i) => ({
+      username, uid:'44444444-4444-4444-8444-44444444444'+i, customer:'cus_test'+i, sub:'sub_test'+i,
+      invoice:'in_test'+i, cents:100, category:i?'promo_send':'promo',
+      start:i?'2026-12-15T01:24:11Z':'2026-12-11T21:30:37Z',
+      paid_at:i?'2026-12-15T01:24:15Z':'2026-12-11T21:30:41Z',
+      chip_at:i?'2026-12-15T01:28:26.527113Z':'2026-11-05T03:23:18.6983Z',
+    }));
+    for (const row of cases) {
+      await admin.query("INSERT INTO profiles(id,username,stripe_customer_id,vip_expires_at) VALUES ($1,$2,$3,now()+'40 days')",
+        [row.uid,row.username,row.customer]);
+      await admin.query("INSERT INTO vip_subscriptions VALUES ($1,$2,'monthly','active',20,$3,$4,now()+'30 days')",
+        [row.uid,row.sub,row.customer,row.start]);
+      await admin.query("INSERT INTO chip_ledger(to_type,to_entity_id,amount,category,status,created_at) VALUES ('player_wallet',$1,25,$2,'posted',$3)",
+        [row.uid,row.category,row.chip_at]);
+    }
+    const run = async (client, rows, commit) => (await client.query(
+      'SELECT public.fn_sp_vip_prelaunch_receipts($1::jsonb,$2) AS result', [JSON.stringify(rows),commit])).rows[0].result;
+    await replay.query('SET ROLE authenticated');
+    await assert.rejects(run(replay,cases,true), { code: '42501' });
+    await assert.rejects(run(worker,[cases[0],{ ...cases[1], cents:0 }],true));
+    const probe = await run(worker,cases,false);
+    assert.equal(probe.committed,false);
+    assert.equal(probe.verified.length,2);
+    const scoped = "profiles WHERE username IS NOT NULL AND diamonds = 500";
+    assert.equal(await count(scoped),0);
+    const chipCount = await count('chip_ledger');
+    const result = await run(worker,cases,true);
+    assert.deepEqual(result.verified,probe.verified);
+    assert.equal(result.committed,true);
+    await assert.rejects(run(worker,cases,true));
+    assert.equal(await count(scoped),2);
+    assert.equal(await count('chip_ledger'),chipCount);
+    assert.equal(await count("financial_alerts WHERE source='vip_intro_bundle_extension' AND resolved"),2);
   } finally {
     await Promise.all(clients.map((c) => c.end()));
     if (running) invoke('pg_ctl', ['-D', data, '-w', '-m', 'fast', 'stop']);
