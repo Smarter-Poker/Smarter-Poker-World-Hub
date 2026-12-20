@@ -1,3 +1,4 @@
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import { verifiedRenewalInvoices } from '../src/lib/store/vipMemberBilling.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -463,7 +464,7 @@ const paidInvoice = (total) => ({
   },
 });
 
-test('a member inside the one dollar month cannot switch plan, and Stripe is not changed', async () => {
+paymentTest('a member inside the one dollar month cannot switch plan, and Stripe is not changed', async () => {
   const harness = await loadHarness({
     live: introSubscription(),
     paidInvoices: { data: [paidInvoice(100)], has_more: false },
@@ -478,7 +479,7 @@ test('a member inside the one dollar month cannot switch plan, and Stripe is not
   ]);
 });
 
-test('after the first full-price renewal the same member can switch', async () => {
+paymentTest('after the first full-price renewal the same member can switch', async () => {
   const harness = await loadHarness({
     live: introSubscription(),
     paidInvoices: { data: [paidInvoice(2000), paidInvoice(100)], has_more: false },
@@ -490,7 +491,7 @@ test('after the first full-price renewal the same member can switch', async () =
   assert.equal(harness.calls.updates[0].params.metadata.vip_intro_offer, 'first_month_1usd');
 });
 
-test('an unreadable billing history neither opens nor locks the switch', async () => {
+paymentTest('an unreadable billing history neither opens nor locks the switch', async () => {
   const harness = await loadHarness({
     live: introSubscription(),
     paidInvoicesError: new Error('stripe unavailable'),
@@ -502,14 +503,14 @@ test('an unreadable billing history neither opens nor locks the switch', async (
   assert.equal(harness.calls.updates.length, 0);
 });
 
-test('a regular-price subscription switches without any invoice lookup', async () => {
+paymentTest('a regular-price subscription switches without any invoice lookup', async () => {
   const harness = await loadHarness();
   const res = await harness.request('yearly');
   assert.equal(res.statusCode, 200);
   assert.equal(harness.calls.invoiceLists.length, 0);
 });
 
-test('an interval change preserves concurrent cancellation, refuses stale periods and rejects incomplete payments', async () => {
+paymentTest('an interval change preserves concurrent cancellation, refuses stale periods and rejects incomplete payments', async () => {
   const { calls, request } = await loadHarness();
   const stale = await request('yearly', 'switch-stale-end', false, '2026-01-01T00:00:00.000Z');
   assert.equal(stale.statusCode, 409);
@@ -525,7 +526,7 @@ test('an interval change preserves concurrent cancellation, refuses stale period
   assert.equal(declined.calls.auditRows.length, 0);
 });
 
-test('an unverified, refunded or disputed full-price invoice does not unlock plan credits', async () => {
+paymentTest('an unverified, refunded or disputed full-price invoice does not unlock plan credits', async () => {
   for (const change of [{ refunded: true }, { disputed: true }, { amount_refunded: 1 }, { customer: 'cus_other' },
     { amount_captured: 1 }, { livemode: true }, { payment_intent: 'pi_wrong' }]) {
     const row = paidInvoice(2000);

@@ -1,3 +1,4 @@
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -220,7 +221,7 @@ async function billing({ live = card, rows = [latest], preview, offline = false 
   };
   return readVipMemberBilling(api, 'member', customer, subscription, now.getTime());
 }
-test('only the verified subscription owner can see invoices, including signed PDF downloads', async () => {
+paymentTest('only the verified subscription owner can see invoices, including signed PDF downloads', async () => {
   for (const live of [{ ...card, customer: 'cus_other' }, { ...card, id: 'sub_other' },
     { ...card, metadata: { ...card.metadata, user_id: 'other' } }]) {
     assert.equal(await billing({ live }), null);
@@ -237,14 +238,14 @@ test('only the verified subscription owner can see invoices, including signed PD
     'https://pay.stripe.com:444/invoice/a/pdf', 'https://user@pay.stripe.com/invoice/a/pdf',
     'https://pay.stripe.com/unrelated/pdf', 'javascript:alert(1)']) assert.equal(vipInvoicePdf(url), null);
 });
-test('coverage requires the full captured amount and also accepts a bound intent-only charge', async () => {
+paymentTest('coverage requires the full captured amount and also accepts a bound intent-only charge', async () => {
   const partial = await billing({ rows: [{ ...latest, charge: { ...latest.charge, amount_captured: 1 } }] });
   assert.equal(partial.currentSince, null);
   const payment_intent = { id: latest.payment_intent, invoice: latest.id, livemode: false, latest_charge: latest.charge };
   const intent = await billing({ rows: [{ ...latest, charge: null, payment_intent }] });
   assert.equal(intent.currentSince, new Date((second - 100) * 1000).toISOString());
 });
-test('verified coverage does not bridge a gap or include reversed charges', async () => {
+paymentTest('verified coverage does not bridge a gap or include reversed charges', async () => {
   const earlier = paidRow(second - period, second - 100, 'in_prior');
   const old = paidRow(second - 3 * period, second - 2 * period, 'in_older');
   const complete = await billing({ rows: [old, latest, earlier] });
@@ -257,7 +258,7 @@ test('verified coverage does not bridge a gap or include reversed charges', asyn
   assert.equal(failed.currentSince, null);
   assert.equal(failed.nextAttempt, new Date((second + 102) * 1000).toISOString());
 });
-test('calendar, billing state and exports never imply a payment after cancellation and omit private links', async () => {
+paymentTest('calendar, billing state and exports never imply a payment after cancellation and omit private links', async () => {
   const member = { isVip: true, recurring: true, history: { billing: await billing() } };
   const current = withVerifiedBilling(member);
   assert.equal(vipDeadline(current, +now).amount, 1995);
@@ -279,7 +280,7 @@ test('calendar, billing state and exports never imply a payment after cancellati
   assert.doesNotMatch(csv, /private|BAD|https:/);
 });
 
-test('failed or settling Card terms can be canceled without claiming paid access or enabling changes', async () => {
+paymentTest('failed or settling Card terms can be canceled without claiming paid access or enabling changes', async () => {
   for (const status of ['past_due', 'unpaid', 'paused', 'incomplete']) {
     for (const recurring of [true, false]) {
       const projected = { isVip: false, recurring, canSwitch: recurring, paymentDue: !recurring };
