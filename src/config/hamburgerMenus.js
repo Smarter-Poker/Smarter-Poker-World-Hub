@@ -286,6 +286,7 @@ export const MENU_CONFIGS = {
                     createMenuItem.divider(),
                 ]
                 : []),
+            createMenuItem.navigation('New Player Rewards', '/hub/new-player-rewards', MenuIcons.gem),
             createMenuItem.section('Quick Navigation'),
             createMenuItem.grid([
                 // Poker Arena is ALWAYS the first tile in the World Hub (Dan, 2026-10-11).

@@ -1,3 +1,4 @@
+import { readArenaRewards, afterPhoneReward } from '../../src/lib/rewards/arenaRewards.mjs';
 import { shouldOfferPhoneWelcome } from '../../src/lib/phoneWelcome';
 import { savePendingPhoneVerification, readPendingPhoneVerification, clearPendingPhoneVerification } from '../../src/lib/pendingPhoneVerification.mjs';
 import { clearPrefillPhone, readPrefillPhone } from '../../src/lib/signupPrefill.mjs';
@@ -263,7 +264,15 @@ export default function VerifyPhonePage() {
     const initialPt = safePtShape(rawQueryPt) || (
         typeof window !== 'undefined' ? readPtFromSearch(window.location?.search) : null
     );
+    // Auth captures its return path on the first render. Next can still have an
+    // empty query at hydration, so recover only allowlisted values from the URL.
+    const initialQuery = router.isReady === false && typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search) : null;
+    const queryChoice = readWelcomeChoice(router.query.choice ?? initialQuery?.get('choice'));
+    const fromRewards = (router.query.from ?? initialQuery?.get('from')) === 'rewards';
     const selfParts = [];
+    if (queryChoice) selfParts.push(`choice=${queryChoice}`);
+    if (fromRewards) selfParts.push('from=rewards');
     if (isWelcome) selfParts.push('welcome=1');
     if (queryNext) selfParts.push(`next=${encodeURIComponent(queryNext)}`);
     if (initialPt) selfParts.push(`pt=${encodeURIComponent(initialPt)}`);
@@ -294,7 +303,6 @@ export default function VerifyPhonePage() {
     const [phone, setPhone] = useState('');
     const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
-    const queryChoice = readWelcomeChoice(router.query.choice);
     // 'choose' (the pick-one welcome) | 'phone' | 'code' | 'done'
     const [stage, setStage] = useState(queryChoice ? 'phone' : 'choose');
     const [choice, setChoice] = useState(queryChoice || 'phone');
@@ -401,8 +409,8 @@ export default function VerifyPhonePage() {
 
     // A completed account continues immediately without another verification form.
     useEffect(() => {
-        if (!checking && alreadyVerified) window.location.replace(nextPath || '/hub');
-    }, [checking, alreadyVerified, nextPath]);
+        if (!checking && alreadyVerified) window.location.replace(nextPath || (fromRewards ? '/hub/new-player-rewards' : '/hub'));
+    }, [checking, alreadyVerified, nextPath, fromRewards]);
 
     // Funnel: how many players reach this screen, and from where.
     useEffect(() => {
@@ -536,6 +544,7 @@ export default function VerifyPhonePage() {
             try {
                 if (typeof clearPendingPromoSignupToken === 'function') clearPendingPromoSignupToken();
             } catch (_promoClearErr) { /* ignore */ }
+            deliveryWatch.current += 1;
             setResult(data);
             setStage('done');
             try {
@@ -620,12 +629,27 @@ export default function VerifyPhonePage() {
     const changePick = useCallback(() => {
         if (busy) return;
         clearPendingPhoneVerification(phoneChallengeStorage(), user?.id);
+        deliveryWatch.current += 1;
         setCode('');
         setError('');
         setStage('choose');
     }, [busy, user?.id]);
     const { state: introState } = useVipIntroPrompt(user?.id || null, { enabled: Boolean(user?.id) });
 
+    const [rewards, setRewards] = useState(null);
+    const granted = result?.packageStatus === 'granted' && Number(result.welcomeDiamonds) > 0;
+    const needsReview = result?.packageStatus === 'mint_refused';
+    useEffect(() => {
+        if (!granted || !user?.id || stage !== 'done') return undefined;
+        let active = true;
+        // Read the settled balance. Never add the grant to a potentially stale cache.
+        readArenaRewards(supabase, user.id)
+            .then(snapshot => { if (active) setRewards(snapshot); })
+            .catch(() => { /* Keep the verified receipt and original destination. */ });
+        return () => { active = false; };
+    }, [granted, stage, user?.id]);
+    const currentRewards = rewards?.user_id === user?.id ? rewards : null;
+    const wheelPath = currentRewards && afterPhoneReward(currentRewards, nextPath, choice, granted, promoChips);
     const goHub = useCallback(() => {
         try { sessionStorage.setItem('just_authenticated', 'true'); } catch (_e) { /* ignore */ }
         // Picked the $1 VIP signup: the phone is verified, preserve nextPath through checkout.
@@ -635,19 +659,23 @@ export default function VerifyPhonePage() {
                 : VIP_MONTHLY_PURCHASE_PATH;
             window.location.assign(vipUrl);
         }
+        else if (wheelPath) window.location.replace(wheelPath);
         else if (nextPath && nextPath.startsWith('/hub/club-arena/invite/')) window.location.replace(nextPath);
         else if (promoChips > 0) window.location.replace('/hub/club-arena/?welcome=chips');
         else if (nextPath) window.location.replace(nextPath);
-        else router.replace('/hub');
-    }, [router, nextPath, promoChips, choice]);
+        else router.replace(fromRewards ? '/hub/new-player-rewards' : '/hub');
+    }, [router, nextPath, promoChips, choice, wheelPath, fromRewards]);
 
-    // The confirmed server result is shown once, then every player continues.
+    // A refused grant must stay visible with a recovery path. Never initiate
+    // a second verification or a new award just because the read was slow.
+    const continueRef = useRef(goHub);
+    useEffect(() => { continueRef.current = goHub; }, [goHub]);
     // Cancel navigation if this page unmounts before the two-second toast ends.
     useEffect(() => {
-        if (stage !== 'done') return undefined;
-        const timer = setTimeout(goHub, 2000);
+        if (stage !== 'done' || needsReview) return undefined;
+        const timer = setTimeout(() => continueRef.current(), 2000);
         return () => clearTimeout(timer);
-    }, [stage, goHub]);
+    }, [stage, needsReview]);
 
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
@@ -741,6 +769,9 @@ export default function VerifyPhonePage() {
                 />
             ) : (
             <VerificationConsole checking={checking} alreadyVerified={alreadyVerified} stage={stage}
+                balance={currentRewards?.diamond_balance}
+                wheelPath={wheelPath}
+                returningToRewards={fromRewards && !nextPath && !promoChips}
                 busy={busy} error={error} phone={phone} digits={digits} code={code} codeRef={codeRef}
                 cooldown={cooldown} formatPhone={(val) => formatPhone(val, countryCode)}
                 countryCode={countryCode} countryCodes={COUNTRY_CODES}
@@ -774,7 +805,7 @@ export default function VerifyPhonePage() {
                     setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
                     setError('');
                 }}
-                changePhone={() => { if (!busy) { clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
+                changePhone={() => { if (!busy) { deliveryWatch.current += 1; setCode(''); clearPendingPhoneVerification(phoneChallengeStorage(), user?.id); setStage('phone'); setError(''); } }}
                 choice={choice}
                 onChangeChoice={changePick}
                 checkoutHref={VIP_MONTHLY_PURCHASE_PATH}
