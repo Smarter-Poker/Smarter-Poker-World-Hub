@@ -2167,6 +2167,12 @@
       "sha256": "18ba7f2bac04c1e902a8c88a6e2beb6b9b76da93250980853fa8831e53c41b84",
       "installedVersion": "20261220180548",
       "installedName": "arena_onboarding_metrics"
+    },
+    {
+      "path": "supabase/migrations/20261220191900_phone_diamond_mint_supply_snapshot.sql",
+      "sha256": "d46fb436399e78f65fc8d67eb260ae26b81ce04a3d18f1b31772de3fc09cb2b5",
+      "installedVersion": "20261220192115",
+      "installedName": "phone_diamond_mint_supply_snapshot"
     }
   ]
 }
