@@ -164,3 +164,20 @@ CREATE FUNCTION public.fn_notification_pref_off(jsonb,timestamptz DEFAULT now())
  $$ SELECT $1 IS NOT DISTINCT FROM 'false'::jsonb $$;
 CREATE FUNCTION smarter_private.weekly_rakeback_email_destination(uuid,uuid,text) RETURNS text LANGUAGE sql AS
  $$ SELECT 'verified@example.test'::text $$;
+
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text);
+CREATE TABLE public.ca_cert_accounts(user_id uuid PRIMARY KEY, active boolean);
+CREATE OR REPLACE FUNCTION public.fn_ca_is_fixture_account(p_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT p_user_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = p_user_id AND COALESCE(p.is_horse, false))
+    AND (
+      p_user_id::text LIKE '00000000-0000-0000-0000-%'
+      OR EXISTS (SELECT 1 FROM public.ca_cert_accounts c WHERE c.user_id = p_user_id AND c.active)
+      OR EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id AND u.email LIKE '%.invalid')
+    );
+$function$;

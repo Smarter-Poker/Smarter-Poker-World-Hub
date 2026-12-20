@@ -143,6 +143,34 @@ test('each confirmed club admission has one receipt per recipient across callbac
         assert.ok(await emit(retry));
         assert.equal((await health()).failed,0);
         assert.equal(await count('push_outbox'),10);
+        // Midway Union reproduction. The certification client obtains real
+        // club roles and passes through approval. The identity is authoritative.
+        const probe = randomUUID();
+        const freshProbe = randomUUID();
+        const namedLikeQA = randomUUID();
+        await q("INSERT INTO profiles(id,username) SELECT x,'PostDeployabcdef1234' FROM unnest($1::uuid[]) x",[[probe,freshProbe,namedLikeQA]]);
+        await q("INSERT INTO auth.users VALUES ($1,'ca-customization-cert-postdeploy-old@example.invalid'),($2,'ca-customization-cert-postdeploy-next@example.invalid'),($3,'ordinary@example.test')",[probe,freshProbe,namedLikeQA]);
+        await pending(probe);
+        await approve(probe);
+        assert.equal(await count('push_outbox'),12,'prior approval incorrectly notified the owner and admin');
+        const isolation=migration('20261220212200_isolate_club_join_certification');
+        await q(isolation);
+        assert.equal(await value("SELECT count(*)::int FROM notifications WHERE actor_id=$1 AND read AND is_read AND data->>'turned_off'='true'",[probe]),2);
+        assert.equal(await value("SELECT count(*)::int FROM notifications WHERE actor_id<>$1 AND data ? 'join_fixture'",[probe]),0);
+        const before=await health();
+        await pending(freshProbe);
+        await approve(freshProbe);
+        assert.equal(await emit(freshProbe),null,'a late callback cannot emit a test admission');
+        assert.equal(await emit(probe),null);
+        assert.equal(await count('push_outbox'),12);
+        assert.equal(await count('notifications'),12);
+        assert.deepEqual(await health(),before);
+        await q("INSERT INTO ca_cert_accounts VALUES ($1,true)",[admin]);
+        await q("select fn_hub_insert_club_member($1,$2,null,false)",[club,namedLikeQA]);
+        assert.equal(await count('push_outbox'),13,'real player with matching name reaches only the real admin');
+        assert.equal(await value('SELECT user_id FROM notifications WHERE actor_id=$1',[namedLikeQA]),host);
+        assert.equal((await health()).admissions,before.admissions+1);
+        await q(isolation.slice(isolation.indexOf('-- BEGIN;')).replace(/^-- ?/gm,''));
         await q(capture);
         await q(oldSql.slice(oldSql.indexOf('BEGIN;')));
     } finally {
