@@ -20,6 +20,7 @@ const {
 } = require('../../../src/lib/emailVerifiedGate');
 const {
   buildPrintfulItems,
+  classifyPrintfulFailure,
   createPrintfulOrder,
   isAutoConfirmEnabled,
   isPrintfulReady,
@@ -584,10 +585,11 @@ export default async function handler(req, res) {
           ...item,
           providerVariant: providerMappings[`${item.id}\u0000${item.variantId || ''}`],
         }));
+        const printfulItems = buildPrintfulItems(providerItems);
         providerOrder = await createPrintfulOrder({
           orderId: result.order_id,
           recipient,
-          items: buildPrintfulItems(providerItems),
+          items: printfulItems,
           confirm: isAutoConfirmEnabled(),
         });
         fulfillmentStatus = String(providerOrder?.status || 'submitted').slice(0, 80);
@@ -612,12 +614,26 @@ export default async function handler(req, res) {
         } catch (_) {
           /* best effort */
         }
-        // A network error can mean Printful accepted the immutable external
-        // id but our response was lost. Keep this in an automatic/unknown
-        // quarantine; never expose it as manually shippable or refundable
-        // until provider reconciliation proves that no provider order exists.
+        // Deterministic pre-creation rejections (401/403 bad token, 429, missing token)
+        // enter `retry_pending` so they drain cleanly via `getPrintfulOrderByExternalId`
+        // once credentials recover; ambiguous network/5xx/timeout errors remain
+        // `provider_unknown` until reconciliation proves whether Printful created the order.
+        const classified = classifyPrintfulFailure(fulfillmentError, {
+          hasProviderOrder: Boolean(providerOrder),
+        });
+        let cachedPrintfulItems = null;
+        try {
+          cachedPrintfulItems = buildPrintfulItems(
+            result.items.map((item) => ({
+              ...item,
+              providerVariant: providerMappings[`${item.id}\u0000${item.variantId || ''}`],
+            })),
+          );
+        } catch (_) {
+          cachedPrintfulItems = null;
+        }
         effectiveFulfillmentMode = 'automatic';
-        fulfillmentStatus = 'provider_unknown';
+        fulfillmentStatus = classified.fulfillmentStatus;
         await recordFulfillmentState(result.order_id, {
           status: 'paid',
           metadata: {
@@ -629,11 +645,11 @@ export default async function handler(req, res) {
             fulfillment_status: fulfillmentStatus,
             printful_order_id: providerOrder?.id ? String(providerOrder.id).slice(0, 80) : null,
             printful_external_id: sanitizeExternalOrderId(result.order_id),
+            ...(cachedPrintfulItems ? { printful_items: cachedPrintfulItems } : {}),
             needs_review: true,
-            reason: providerOrder
-              ? 'printful_provider_state_persistence_failed'
-              : 'printful_submission_state_unknown',
-            failure_code: String(fulfillmentError?.code || 'PRINTFUL_REQUEST_FAILED').slice(0, 80),
+            reason: classified.reason,
+            failure_code: classified.failureCode,
+            failure_http_status: classified.httpStatus,
             flagged_at: new Date().toISOString(),
           },
         });

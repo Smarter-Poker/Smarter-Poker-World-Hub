@@ -257,6 +257,103 @@ async function cancelPrintfulOrder({
     }
 }
 
+async function getPrintfulOrderByExternalId({
+    orderId,
+    externalId: rawExternalId,
+    fetchImpl = globalThis.fetch,
+    env = process.env,
+    apiBase = PRINTFUL_API_BASE,
+}) {
+    const token = cleanString(env.PRINTFUL_API_TOKEN, 4096);
+    if (!token) throw new PrintfulConfigurationError('Printful API token is not configured');
+    if (typeof fetchImpl !== 'function') throw new PrintfulConfigurationError('A fetch implementation is required');
+
+    const externalId = rawExternalId
+        ? sanitizeExternalOrderId(rawExternalId)
+        : sanitizeExternalOrderId(orderId);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const headers = { Authorization: `Bearer ${token}` };
+    const storeId = cleanString(env.PRINTFUL_STORE_ID, 64);
+    if (storeId) headers['X-PF-Store-ID'] = storeId;
+
+    try {
+        const response = await fetchImpl(
+            `${String(apiBase).replace(/\/$/, '')}/orders/${encodeURIComponent(`@${externalId}`)}`,
+            { method: 'GET', headers, signal: controller.signal },
+        );
+        const payload = await response.json().catch(() => null);
+        if (response.status === 404) {
+            return { found: false, externalId, order: null };
+        }
+        if (!response.ok || !payload?.result) {
+            throw new PrintfulRequestError(
+                `Printful order lookup failed (${response.status || 502})`,
+                response.status || 502,
+            );
+        }
+        return { found: true, externalId, order: payload.result };
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            throw new PrintfulRequestError('Printful order lookup timed out', 504);
+        }
+        if (error instanceof PrintfulRequestError || error instanceof PrintfulConfigurationError) throw error;
+        throw new PrintfulRequestError('Printful order lookup failed', 502);
+    } finally {
+        clearTimeout(timeout);
+    }
+}
+
+/**
+ * Classifies a Printful submission error so deterministic pre-creation
+ * rejections (401/403 bad token, 429 rate-limit, missing token) enter
+ * `retry_pending` instead of an unrecoverable `provider_unknown` quarantine,
+ * while genuine ambiguous network/5xx/timeout errors remain `provider_unknown`
+ * until `getPrintfulOrderByExternalId` proves whether Printful accepted the
+ * immutable `@external_id`.
+ */
+function classifyPrintfulFailure(error, { hasProviderOrder = false } = {}) {
+    const httpStatus = Number.isInteger(error?.status) ? error.status : null;
+    const failureCode = String(error?.code || 'PRINTFUL_REQUEST_FAILED').slice(0, 80);
+    if (hasProviderOrder) {
+        return {
+            fulfillmentStatus: 'provider_unknown',
+            reason: 'printful_provider_state_persistence_failed',
+            failureCode,
+            httpStatus,
+            authRejected: false,
+            retryableWithoutLookup: false,
+        };
+    }
+    const authRejected = httpStatus === 401 || httpStatus === 403;
+    const preCreationRejection =
+        authRejected
+        || httpStatus === 429
+        || failureCode === 'PRINTFUL_NOT_CONFIGURED';
+    if (preCreationRejection) {
+        return {
+            fulfillmentStatus: 'retry_pending',
+            reason: authRejected
+                ? 'printful_auth_rejected'
+                : failureCode === 'PRINTFUL_NOT_CONFIGURED'
+                    ? 'printful_not_configured'
+                    : 'printful_rate_limited',
+            failureCode,
+            httpStatus,
+            authRejected,
+            retryableWithoutLookup: true,
+        };
+    }
+    return {
+        fulfillmentStatus: 'provider_unknown',
+        reason: 'printful_submission_state_unknown',
+        failureCode,
+        httpStatus,
+        authRejected: false,
+        retryableWithoutLookup: false,
+    };
+}
+
 module.exports = {
     PRINTFUL_API_BASE,
     PrintfulConfigurationError,
@@ -271,5 +368,7 @@ module.exports = {
     normalizePrintfulRecipient,
     publicShippingAddress,
     createPrintfulOrder,
+    getPrintfulOrderByExternalId,
+    classifyPrintfulFailure,
     cancelPrintfulOrder,
 };

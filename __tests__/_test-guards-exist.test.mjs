@@ -52,6 +52,7 @@ import './world-hub-cards-are-never-hidden.law.test.mjs';
 import './every-hub-summary-call-names-its-page.law.test.mjs';
 import './every-hub-summary-claim-is-true.law.test.mjs';
 import './every-worldhub-alert-producer-has-a-resolver.law.test.mjs';
+import './sql-laws-timeouts-printful-and-digest-hygiene.law.test.mjs';
 import './schema-faq-and-rich-results.test.mjs';
 import './series-edge-cache-and-410.test.mjs';
 import './watch-page-links-only-to-real-channels.test.mjs';

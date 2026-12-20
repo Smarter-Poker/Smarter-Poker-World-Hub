@@ -144,10 +144,25 @@ function fixture(overrides = {}) {
     };
 }
 
-test('subject carries attention count, signups, rake and sales', () => {
+test('subject carries active attention count, signups, rake and sales without crying wolf on fixed or recovered items', () => {
     const s = buildSubject(fixture());
-    assert.equal(s, '[3 Need Attention] Smarter.Poker Daily Digest - 3 Signups, 94,921 Rake, $0.00 Sales (Oct 14)');
+    assert.equal(s, '[2 Need Attention] Smarter.Poker Daily Digest - 3 Signups, 94,921 Rake, $0.00 Sales (Oct 14)');
     assert.ok(!buildSubject(fixture({ attention: [] })).startsWith('['));
+    // When every item is verified fixed, the 7 AM subject omits [N Need Attention] while keeping history inside the body.
+    const onlyFixed = fixture({
+        attention: [{ rule: 'deploy_failed', severity: 'warning', title: '2 engine deploy attempts did not ship', status: 'fixed', resolution: 'Retried at :55' }],
+        attention_status: { fixed: 1, in_progress: 0, recovered: 0, not_picked_up: 0, tracked: 0 },
+    });
+    assert.ok(!buildSubject(onlyFixed).startsWith('['), buildSubject(onlyFixed));
+    // When zero items need active repair and only recovered transients await root-cause review, subject says so honestly.
+    const onlyRecovered = fixture({
+        attention: [
+            { rule: 'mig_queue', severity: 'critical', title: 'MergedMigrationNotInstalled fired 25 times', status: 'recovered' },
+            { rule: 'deploy_failed', severity: 'warning', title: '2 engine deploy attempts did not ship', status: 'fixed', resolution: 'Retried at :55' },
+        ],
+        attention_status: { fixed: 1, in_progress: 0, recovered: 1, not_picked_up: 0, tracked: 0 },
+    });
+    assert.match(buildSubject(onlyRecovered), /^\[1 Recovered - Review Pending\] Smarter\.Poker Daily Digest/);
 });
 
 test('html renders every section, escapes untrusted text, has no em dashes', () => {
@@ -949,7 +964,7 @@ test('an event funded over or under becomes one tracked Needs Your Attention ite
     assert.equal(items[0].status, 'tracked');
     assert.equal(items[0].dispatch, false, 'the watch already raised the Production Alert');
     assert.equal(digest.attention_status.tracked, 2);
-    assert.match(buildSubject(digest), /^\[4 Need Attention\]/);
+    assert.match(buildSubject(digest), /^\[3 Need Attention\]/);
     const exact = { ...FUNDING, under: 0, off: [] };
     const ok = await loadDigestData(sbFor(exact), '2026-11-06', { withCosts: false, dispatch: false });
     assert.ok(!ok.digest.attention.some((a) => a.rule === 'free_buy_funding_off'));
@@ -1387,16 +1402,16 @@ test('attentionHtml and buildText separate still-open items ahead of resolved/ve
     });
     const html = buildHtml(digest);
     assert.ok(html.includes('Needs Your Attention (2)'));
-    assert.ok(html.includes('Still Open (1)'));
+    assert.ok(html.includes('Action Required (1)'));
     assert.ok(html.includes('Resolved / Verified (1)'));
-    assert.ok(html.indexOf('Still Open (1)') < html.indexOf('Resolved / Verified (1)'));
+    assert.ok(html.indexOf('Action Required (1)') < html.indexOf('Resolved / Verified (1)'));
     assert.ok(html.indexOf('1 tour schedule source stale') < html.indexOf('1 engine deploy attempt did not ship'));
 
     const text = buildText(digest);
     assert.ok(text.includes('NEEDS YOUR ATTENTION (2)'));
-    assert.ok(text.includes('Still Open (1):'));
+    assert.ok(text.includes('Action Required (1):'));
     assert.ok(text.includes('Resolved / Verified (1):'));
-    assert.ok(text.indexOf('Still Open (1):') < text.indexOf('Resolved / Verified (1):'));
+    assert.ok(text.indexOf('Action Required (1):') < text.indexOf('Resolved / Verified (1):'));
 });
 
 test('all-fixed attention card renders green resolved styling without screaming red', () => {
@@ -1410,7 +1425,7 @@ test('all-fixed attention card renders green resolved styling without screaming 
     assert.ok(html.includes('Needs Your Attention (1)'));
     assert.ok(html.includes('Resolved / Verified (1)'));
     assert.ok(html.includes('background:#0d1a12'));
-    assert.ok(!html.includes('Still Open'));
+    assert.ok(!html.includes('Action Required'));
 });
 
 // Rakeback, Invoices And Engine Health (Dan 2026-12-02): the weekly union run,
