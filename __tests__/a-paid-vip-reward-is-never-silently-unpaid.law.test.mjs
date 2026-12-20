@@ -156,6 +156,45 @@ test('refund and dispute handling correlates pinned charges and retries failed a
 });
 
 
+test('refund and dispute checks follow the same exact payment-intent charge as settlement', async () => {
+  const paid = invoice('subscription_create');
+  const charge = { ...paid.charge, amount_refunded: 100 };
+  paid.charge = null;
+  let intent = { id: paid.payment_intent, livemode: false, invoice: paid.id, latest_charge: charge };
+  const stripe = {
+    charges: { retrieve: async () => ({ ...charge, invoice: paid }) },
+    paymentIntents: { retrieve: async (id, options) => {
+      assert.equal(id, paid.payment_intent);
+      assert.deepEqual(options, { expand: ['latest_charge'] });
+      return intent;
+    } },
+  };
+  let reversals = 0;
+  const supabase = { rpc: async (name, args) => {
+    assert.equal(name, 'fn_sp_vip_promo_payment_reversed');
+    assert.equal(args.p_charge_id, charge.id);
+    assert.equal(args.p_stripe_invoice_id, paid.id);
+    reversals++;
+    return { data: true };
+  } };
+  const reverse = (event = 'charge.refunded') => recordVipPromoReversal(supabase, stripe, charge.id, event);
+  assert.equal(await reverse(), true);
+  assert.equal(await reverse('charge.dispute.created'), true);
+  const original = intent;
+  for (const changes of [
+    { id: 'pi_else' }, { invoice: 'in_else' }, { livemode: true }, { latest_charge: null },
+    ...[{ id: 'ch_else' }, { invoice: 'in_else' }, { payment_intent: 'pi_else' },
+      { customer: 'cus_else' }, { livemode: true }].map(diff => ({ latest_charge: { ...charge, ...diff } })),
+  ]) {
+    intent = { ...original, ...changes };
+    await assert.rejects(reverse(), /does not match|Cannot verify/);
+  }
+  intent = original;
+  paid.charge = 'ch_else';
+  await assert.rejects(reverse(), /Cannot verify/);
+  assert.equal(reversals, 2);
+});
+
 test('only one recurring line for the exact customer, current paid interval and price is authority', () => {
   const one = invoice('subscription_create');
   const line = one.lines.data[0];

@@ -12,9 +12,11 @@ export function vipHelpLink(reference, item, benefit) {
 
 export function VipMemberHistory({ accountId, history, formatDate, refresh, busy }) {
   const reference = history?.reference;
-  const events = history?.events || [];
+  // An incomplete history response must not take down billing controls.
+  const events = Array.isArray(history?.events) ? history.events : [];
   const billing = history?.billing;
-  const csv = vipHistoryCsv(history);
+  const invoicesAvailable = Array.isArray(billing?.invoices);
+  const csv = vipHistoryCsv({ events, billing: invoicesAvailable ? billing : null });
   const days = billing?.currentSince ? Math.floor((Date.now() - Date.parse(billing.currentSince)) / 86400000) : null;
   const receipts = events.filter(row => row.kind === 'Signup' || row.kind === 'Renewal');
   const total = key => receipts.reduce((sum, row) => sum + row[key], 0);
@@ -62,10 +64,10 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
           </p>
         </div>
       )}
-      {history?.billingUnavailable && (
+      {(history?.billingUnavailable || (billing && !invoicesAvailable)) && (
         <p className={m.notice} role="status">Stripe Invoices Are Temporarily Unavailable. Refresh To Try Again.</p>
       )}
-      {billing && (
+      {invoicesAvailable && (
         <details className={m.invoices}>
           <summary className={m.activityTitle}>Recent Card Invoices ({billing.invoices.length})</summary>
           <p className={m.copy}>Most Recent Card Subscription. Amounts Before Refunds Unless Marked Due.</p>

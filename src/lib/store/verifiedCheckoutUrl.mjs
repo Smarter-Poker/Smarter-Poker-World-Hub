@@ -569,7 +569,7 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
     data.walletBalance === null
       ? null
       : Number.isSafeInteger(data.walletBalance) &&
-          data.walletBalance >= (data.type === 'diamonds' ? POSTGRES_INT4_MIN : 0) &&
+          data.walletBalance >= (data.type === 'diamonds' || vipSignup?.diamonds ? POSTGRES_INT4_MIN : 0) &&
           data.walletBalance <= POSTGRES_INT4_MAX
         ? data.walletBalance
         : undefined;
@@ -606,6 +606,8 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
         data.sessionStatus !== 'complete' ||
         !orderId.value ||
         orderSource !== expectedOrderSource)) ||
+    (data.refundReason !== undefined &&
+      (data.status !== 'refunded' || !['card_reused', 'overlap'].includes(data.refundReason))) ||
     (data.status === 'refunded' &&
       (data.type !== 'subscription' || data.paymentStatus !== 'paid' ||
         data.sessionStatus !== 'complete' || amountTotal !== VIP_INTRO_OFFER.firstPeriodCents ||
@@ -619,6 +621,7 @@ export function normalizeVerifiedCheckoutStatus(payload, expected = {}) {
 
   return Object.freeze({
     status: data.status,
+    ...(data.refundReason ? { refundReason: data.refundReason } : {}),
     ...(vipSignup ? { vipSignup } : {}),
     sessionId,
     accountId,

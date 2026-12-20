@@ -83,11 +83,24 @@ export async function withVipInvoiceCharge(stripe, invoice) {
   const intentId = objectId(invoice?.payment_intent);
   if (!invoice?.paid || !intentId || invoice.charge) return invoice;
   const intent = await stripe.paymentIntents.retrieve(intentId, { expand: ['latest_charge'] });
-  if (intent?.id !== intentId || objectId(intent.invoice) !== invoice.id
-      || !vipPaymentModeMatches(invoice, intent) || typeof intent.latest_charge !== 'object') {
-    throw new Error('VIP invoice payment intent does not match');
+  const charge = verifiedVipIntentCharge(invoice, intent);
+  if (!charge) throw new Error('VIP invoice payment intent does not match');
+  return { ...invoice, charge };
+}
+
+// A report may already have the expanded intent from its list request.
+// Use the same identity checks as the individual settlement and reversal.
+export function verifiedVipIntentCharge(invoice, intent) {
+  const intentId = objectId(invoice?.payment_intent);
+  const charge = intent?.latest_charge;
+  if (!invoice?.paid || !intentId || !invoice.id ||
+      intent?.id !== intentId || objectId(intent.invoice) !== invoice.id
+      || !vipPaymentModeMatches(invoice, intent, charge) || !objectId(charge)
+      || objectId(charge.invoice) !== invoice.id || objectId(charge.payment_intent) !== intentId
+      || !objectId(invoice.customer) || objectId(charge.customer) !== objectId(invoice.customer)) {
+    return null;
   }
-  return { ...invoice, charge: intent.latest_charge };
+  return charge;
 }
 
 // The invoice remains 'paid' even after a refund or a dispute. Check the
@@ -278,8 +291,10 @@ export async function recordVipPromoReversal(supabase, stripe, chargeRef, event)
   if (!chargeId) return false;
   const charge = await stripe.charges.retrieve(chargeId, { expand: ['invoice'] });
   if (charge?.id !== chargeId) throw new Error('Stripe returned a different charge');
-  const invoice = charge.invoice;
-  if (!invoice) return false;
+  if (!charge.invoice) return false;
+  // A paid invoice can still have a null charge pointer. Verify its exact
+  // intent just as settlement does, then match the original reversed charge.
+  const invoice = await withVipInvoiceCharge(stripe, charge.invoice);
   if (!invoice.id || objectId(invoice.charge) !== chargeId || !vipPaymentModeMatches(charge, invoice)
       || !objectId(invoice.customer) || objectId(invoice.customer) !== objectId(charge.customer)
       || !objectId(invoice.payment_intent) || objectId(invoice.payment_intent) !== objectId(charge.payment_intent)
