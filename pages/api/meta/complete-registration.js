@@ -90,8 +90,7 @@ export default async function handler(req, res) {
 
   // Non-blocking fallback for email/OTP club-invited signups: if the player
   // signed up through a club invite link, ensure they are queued in
-  // club_invite_ticket_queue (with accurate club_joined status), the host
-  // receives an idempotent ticket alert, and CAPI KingsClubJoined fires.
+  // club_invite_ticket_queue (with accurate club_joined status) and CAPI KingsClubJoined fires.
   if (supabase && caller.userId) {
     try {
       const [{ data: attrRow }, { data: profRow }] = await Promise.all([
@@ -133,10 +132,10 @@ export default async function handler(req, res) {
         } catch { /* best-effort link lookup */ }
       }
       if (inviteCode) {
-        const { KINGS_CLUB_UUID, recordAndNotifyHostClubInviteSignup } = await import(
+        const { KINGS_CLUB_UUID, recordClubInviteSignup } = await import(
           '../../../src/lib/acquisition/hostInviteTicketAlert.mjs'
         );
-        await recordAndNotifyHostClubInviteSignup(supabase, {
+        await recordClubInviteSignup(supabase, {
           userId: caller.userId,
           email: caller.email,
           firstName: (typeof body.firstName === 'string' && body.firstName.trim()) || caller.firstName || '',
@@ -187,7 +186,7 @@ export default async function handler(req, res) {
         }
       }
     } catch {
-      /* host ticket alert never breaks CAPI response */
+      /* ticket tracking never breaks CAPI response */
     }
   }
   return res.status(200).json({ ok: true, sent: result.sent === true });

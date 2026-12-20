@@ -1647,7 +1647,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
           resolveSignupClubPath(session, rawRedirect),
         ]);
         // Now that club invite claim + club join have completed, report the
-        // conversion so complete-registration queues the host ticket alert with
+        // conversion so complete-registration queues the ticket with
         // club_joined=true and fires CAPI CompleteRegistration + KingsClubJoined.
         try {
           if (authData?.user?.id && typeof reportSignupConversion === 'function') {

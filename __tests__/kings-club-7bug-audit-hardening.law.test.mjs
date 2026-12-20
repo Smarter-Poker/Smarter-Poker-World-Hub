@@ -16,7 +16,7 @@
  *    when an invite is active) so brand-new accounts can never bypass Poker Alias,
  *    Poker Avatar, and 18+ confirmation.
  *
- *  LAW 3 (Zero Dropped Email/OTP Host Ticket Alerts & CAPI KingsClubJoined):
+ *  LAW 3 (Zero Dropped Email/OTP Ticket Records & CAPI KingsClubJoined):
  *    Auto-confirmed email signups defer `reportSignupConversion` until AFTER
  *    `resolveSignupClubPath` claims the invite and joins the club; and
  *    `/api/meta/complete-registration` falls back to `club_invite_code` /
@@ -24,7 +24,7 @@
  *    deduplicated CAPI `KingsClubJoined` (`kc_join_<userId>_25450`).
  *
  *  LAW 4 (Accurate `club_joined` Flag in `club_invite_ticket_queue`):
- *    `recordAndNotifyHostClubInviteSignup` checks `club_members` when `clubJoined`
+ *    `recordClubInviteSignup` checks `club_members` when `clubJoined`
  *    is not explicitly supplied and persists `club_joined: true` when the player is
  *    already an active member of the invited club.
  *
@@ -49,7 +49,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  recordAndNotifyHostClubInviteSignup,
+  recordClubInviteSignup,
   KINGS_CLUB_UUID,
 } from '../src/lib/acquisition/hostInviteTicketAlert.mjs';
 import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewUserAlert.mjs';
@@ -161,7 +161,7 @@ test('LAW 3: auto-confirm email signup defers reportSignupConversion until after
   );
 });
 
-test('LAW 4: recordAndNotifyHostClubInviteSignup sets club_joined=true when player is in club_members', async () => {
+test('LAW 4: recordClubInviteSignup sets club_joined=true for active membership', async () => {
   function buildMockDb({ memberExists }) {
     const upserts = [];
     const db = {
@@ -171,7 +171,7 @@ test('LAW 4: recordAndNotifyHostClubInviteSignup sets club_joined=true when play
           eq() { return this; },
           maybeSingle: async () => {
             if (table === 'club_members') {
-              return { data: memberExists ? { user_id: 'u-joined-1' } : null, error: null };
+              return { data: memberExists ? { user_id: 'u-joined-1', status: 'active' } : null, error: null };
             }
             if (table === 'club_invite_ticket_queue') {
               return { data: null, error: null };
@@ -202,7 +202,7 @@ test('LAW 4: recordAndNotifyHostClubInviteSignup sets club_joined=true when play
   }
 
   const joined = buildMockDb({ memberExists: true });
-  await recordAndNotifyHostClubInviteSignup(joined.db, {
+  await recordClubInviteSignup(joined.db, {
     userId: 'u-joined-1',
     email: 'joined@example.com',
     username: 'Rhonda508',
@@ -219,7 +219,7 @@ test('LAW 4: recordAndNotifyHostClubInviteSignup sets club_joined=true when play
   assert.equal(joinedUpsert.payload.club_joined, true, 'must record club_joined=true when club_members row exists');
 
   const notJoined = buildMockDb({ memberExists: false });
-  await recordAndNotifyHostClubInviteSignup(notJoined.db, {
+  await recordClubInviteSignup(notJoined.db, {
     userId: 'u-not-joined-2',
     email: 'pending@example.com',
     username: 'PendingPlayer',
@@ -252,12 +252,11 @@ test('LAW 5: notifyOwnerOfIndependentSignup suppresses false alerts for ANY club
 
   // Case A: non-owner club invite code U6ZRLTH in user_metadata (exact ChubbyOne production bug)
   const resMeta = await notifyOwnerOfIndependentSignup(mockDb, {
-    user: {
-      id: 'u-chubby-1',
-      email: 'chubby@example.com',
-      user_metadata: { username: 'ChubbyOne', club_invite_code: 'U6ZRLTH' },
-      app_metadata: {},
-    },
+    id: 'u-chubby-1',
+    email: 'chubby@gmail.com',
+    user_metadata: { username: 'ChubbyOne', club_invite_code: 'U6ZRLTH' },
+    app_metadata: {},
+  }, {
     profile: { id: 'u-chubby-1', username: 'ChubbyOne', is_horse: false },
     includeAllOrganicSignups: true,
     sendEmail: async () => { alertSent = true; return { ok: true }; },
@@ -284,12 +283,11 @@ test('LAW 5: notifyOwnerOfIndependentSignup suppresses false alerts for ANY club
     },
   };
   const resAttr = await notifyOwnerOfIndependentSignup(attrDb, {
-    user: {
-      id: 'u-attr-2',
-      email: 'attr@example.com',
-      user_metadata: { username: 'ClubPlayer2' },
-      app_metadata: {},
-    },
+    id: 'u-attr-2',
+    email: 'attr@gmail.com',
+    user_metadata: { username: 'ClubPlayer2' },
+    app_metadata: {},
+  }, {
     profile: { id: 'u-attr-2', username: 'ClubPlayer2', is_horse: false },
     includeAllOrganicSignups: true,
     sendEmail: async () => { alertSent = true; return { ok: true }; },

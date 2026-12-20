@@ -15,7 +15,7 @@ import {
 } from '../src/lib/resumeRoute.js';
 import { installPromptDelay } from '../src/lib/signupExperience.mjs';
 import { loadRecentSignupAttribution, loadRealHumanSignupActivity } from '../src/lib/acquisition/attributionSummary.mjs';
-import { recordAndNotifyHostClubInviteSignup } from '../src/lib/acquisition/hostInviteTicketAlert.mjs';
+import { recordClubInviteSignup } from '../src/lib/acquisition/hostInviteTicketAlert.mjs';
 import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewUserAlert.mjs';
 import { runKingsClubInviteOffers } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { loadGrowthScorecard } from '../src/lib/acquisition/growthScorecard.mjs';
@@ -124,83 +124,23 @@ test('loadRecentSignupAttribution preserves page 1 results when page 2 times out
   assert.equal(res.totalSignups, 1000);
 });
 
-test('hostInviteTicketAlert routes non-owner club hosts to club dashboard, gates owner email/SMS, and prevents duplicate sends', async () => {
-  const notified = [];
-  const emailed = [];
-  const smsSent = [];
-  let alertClaimed = false;
-
-  const mockDb = {
-    from: (table) => {
-      if (table === 'club_invite_ticket_queue') {
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({ data: alertClaimed ? { id: 'q1', host_alert_sent_at: '2026-12-20T00:00:00Z' } : null }),
-              }),
-              in: () => ({ limit: async () => ({ data: [] }) }),
-            }),
-          }),
-          upsert: async () => ({ error: null }),
-          update: (patch) => ({
-            eq: () => ({
-              eq: () => ({
-                is: () => ({
-                  select: async () => {
-                    if (alertClaimed) return { data: [], error: null };
-                    alertClaimed = true;
-                    return { data: [{ id: 'q1' }], error: null };
-                  },
-                }),
-                then: (resolve) => {
-                  if (patch.host_alert_sent_at === null) alertClaimed = false;
-                  resolve({ error: null });
-                },
-              }),
-            }),
-          }),
-        };
-      }
-      return {
-        select: () => ({ eq: () => ({ limit: async () => ({ data: [] }) }) }),
-        insert: async () => ({ error: null }),
-      };
-    },
-  };
-
-  const nonOwnerRes = await recordAndNotifyHostClubInviteSignup(mockDb, {
-    userId: '11111111-1111-4111-8111-111111111111',
-    username: 'TestPlayer',
-    inviteCode: 'HOST123',
-    clubId: '22222222-2222-4222-8222-222222222222',
-    inviterId: '33333333-3333-4333-8333-333333333333',
-    clubName: 'River Club',
-    notifyFn: async (_db, payload) => { notified.push(payload); return { ok: true }; },
-    sendEmail: async (payload) => { emailed.push(payload); return { ok: true }; },
-    sendSmsFn: async (body) => { smsSent.push(body); return { ok: true }; },
-    ownerPhone: () => '+15555550199',
+test('ticket signup never claims a host delivery or sends a fallback alert', async () => {
+  const calls = [];
+  const db = { from(table) {
+    return {
+      select() { return this; }, eq() { return this; },
+      async maybeSingle() { return { data: table === 'club_invite_ticket_queue' ? { id: 'existing' } : null }; },
+      async upsert() { return { error: null }; },
+      update() { calls.push('claim'); },
+    };
+  } };
+  const send = async () => { calls.push('delivery'); return { ok: true }; };
+  const result = await recordClubInviteSignup(db, {
+    userId: 'player', inviteCode: 'CODE', notifyFn: send, sendEmail: send, sendSmsFn: send,
   });
-
-  assert.equal(nonOwnerRes.alerted, true);
-  assert.equal(notified.length, 1);
-  assert.equal(notified[0].url, '/hub/club-arena/clubs/22222222-2222-4222-8222-222222222222');
-  assert.match(notified[0].tag, /^host-ticket-alert:/);
-  assert.equal(emailed.length, 0, 'non-owner host signup must not email owner inbox');
-  assert.equal(smsSent.length, 0, 'non-owner host signup must not SMS owner phone');
-
-  // Second concurrent call must be blocked as duplicate
-  const dupRes = await recordAndNotifyHostClubInviteSignup(mockDb, {
-    userId: '11111111-1111-4111-8111-111111111111',
-    username: 'TestPlayer',
-    inviteCode: 'HOST123',
-    clubId: '22222222-2222-4222-8222-222222222222',
-    inviterId: '33333333-3333-4333-8333-333333333333',
-    clubName: 'River Club',
-    notifyFn: async (_db, payload) => { notified.push(payload); return { ok: true }; },
-  });
-  assert.equal(dupRes.duplicate, true);
-  assert.equal(notified.length, 1, 'duplicate call must not send a second notification');
+  assert.equal(result.queued, true);
+  assert.equal(result.alerted, false);
+  assert.deepEqual(calls, []);
 });
 
 test('ownerNewUserAlert escapes user-controlled HTML fields in alert emails', async () => {
@@ -760,40 +700,24 @@ test('Wave 3A runtime: ownerNewUserAlert allows real names containing "probe" an
   }
 });
 
-test('Wave 3A runtime: hostInviteTicketAlert skips atomic duplicate claim when ticket upsert failed', async () => {
-  const mockDb = {
-    from: (table) => {
-      if (table === 'host_club_invite_tickets') {
-        return {
-          upsert: () => ({
-            select: () => ({
-              maybeSingle: async () => ({ data: null, error: { message: 'db down' } }),
-            }),
-          }),
-          update: () => {
-            throw new Error('must not attempt atomic claim when upsert failed');
-          },
-        };
-      }
-      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
-    },
-  };
-  const prevResend = process.env.RESEND_API_KEY;
-  delete process.env.RESEND_API_KEY;
-  try {
-    const res = await recordAndNotifyHostClubInviteSignup(mockDb, {
-      userId: 'u-1',
-      email: 'player@gmail.com',
-      username: 'PlayerOne',
-      clubId: '11111111-1111-4111-8111-111111111111',
-      clubCode: '62364',
-      clubName: 'Kings Club',
-    });
-    assert.equal(res.queued, false);
-    assert.notEqual(res.duplicate, true, 'upsert failure must not be misclassified as duplicate');
-  } finally {
-    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
-  }
+test('a failed ticket upsert cannot produce a signup alert or claim success', async () => {
+  const writes = [];
+  const db = { from(table) {
+    return {
+      select() { return this; }, eq() { return this; },
+      async maybeSingle() { return { data: null }; },
+      async upsert() { writes.push(table); return { error: { message: 'db down' } }; },
+      async insert() { return { error: null }; },
+    };
+  } };
+  const send = async () => { writes.push('delivery'); return { ok: true }; };
+  const res = await recordClubInviteSignup(db, {
+    userId: 'u-1', inviteCode: 'CODE', notifyFn: send, sendEmail: send, sendSmsFn: send,
+  });
+  assert.deepEqual(writes, ['club_invite_ticket_queue']);
+  assert.equal(res.queued, false);
+  assert.equal(res.alerted, false);
+  assert.notEqual(res.duplicate, true);
 });
 
 test('Wave 3A runtime: notificationReads guards missing token and returns partial-failure flags', async () => {

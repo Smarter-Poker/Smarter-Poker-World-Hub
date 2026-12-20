@@ -106,7 +106,7 @@ function isOwnerInvitedSignup(user, { profile = null, ownerInvited = false } = {
     const appPlayerNum = String(appRef.playerNumber || '').trim();
     const appCode = String(appRef.code || '').trim().toUpperCase();
     if (appPlayerNum === OWNER_PLAYER_NUMBER) return true;
-    if (appCode === OWNER_CLUB_INVITE_CODE) return true;
+    if (appRef.kind === 'club' || appCode === OWNER_CLUB_INVITE_CODE) return true;
   }
   return false;
 }
@@ -225,6 +225,12 @@ export async function notifyOwnerOfIndependentSignup(
     return { alerted: false, reason: 'already_alerted' };
   }
 
+  // Social signup may have a signed referral before the membership exists.
+  // Do not classify an unfinished profile as an independent signup.
+  if (resolvedUser.app_metadata?.signup_profile_details_pending === true ||
+      resolvedUser.raw_app_meta_data?.signup_profile_details_pending === true) {
+    return { alerted: false, reason: 'profile_pending' };
+  }
   const alertTag = `owner-independent-signup-${resolvedUser.id}`;
   if (await hasExistingOwnerAlertOutboxRow(supabase, alertTag)) {
     return { alerted: false, reason: 'already_alerted' };
@@ -234,46 +240,40 @@ export async function notifyOwnerOfIndependentSignup(
   let ownerInvited = Boolean(callerOwnerInvited);
   if (resolvedInClub === null || includeAllOrganicSignups) {
     try {
-      const { data: memberships } = await supabase
+      const { data: memberships, error } = await supabase
         .from('club_members')
         .select('club_id, invited_by')
         .eq('user_id', resolvedUser.id)
         .limit(5);
-      if (Array.isArray(memberships)) {
-        if (resolvedInClub === null) {
-          resolvedInClub = memberships.length > 0;
-        }
-        if (memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID)) {
-          ownerInvited = true;
-        }
-      } else if (resolvedInClub === null) {
-        resolvedInClub = false;
-      }
+      if (error || !Array.isArray(memberships)) return { alerted: false, reason: 'membership_unavailable' };
+      if (resolvedInClub === null) resolvedInClub = memberships.length > 0;
+      if (memberships.some((m) => String(m?.invited_by || '').trim() === OWNER_USER_ID)) ownerInvited = true;
     } catch {
-      if (resolvedInClub === null) resolvedInClub = false;
+      return { alerted: false, reason: 'membership_unavailable' };
     }
   }
   if (!ownerInvited && typeof supabase.from === 'function') {
     try {
-      const { data: attrs } = await supabase
+      const { data: attrs, error } = await supabase
         .from('club_invite_attributions')
         .select('code, inviter_id')
         .eq('user_id', resolvedUser.id)
         .limit(3);
-      if (Array.isArray(attrs) && attrs.some((a) =>
+      if (error || !Array.isArray(attrs)) return { alerted: false, reason: 'attribution_unavailable' };
+      if (attrs.some((a) =>
         String(a?.inviter_id || '').trim() === OWNER_USER_ID
         || String(a?.code || '').trim().length > 0
       )) {
         ownerInvited = true;
       }
     } catch {
-      /* non-fatal: lightweight test doubles may not mock club_invite_attributions */
+      return { alerted: false, reason: 'attribution_unavailable' };
     }
   }
 
   const eligible = includeAllOrganicSignups
     ? isOwnerSignupAlertEligible(resolvedUser, { profile, ownerInvited })
-    : isIndependentNonClubUser(resolvedUser, { profile, inClub: resolvedInClub });
+    : !ownerInvited && isIndependentNonClubUser(resolvedUser, { profile, inClub: resolvedInClub });
 
   if (!eligible) {
     return { alerted: false, reason: includeAllOrganicSignups ? 'not_eligible_signup' : 'not_independent_non_club' };
