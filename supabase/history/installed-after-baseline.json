@@ -2185,6 +2185,12 @@
       "sha256": "06469eddce0598343fed7231d2fe09bd616d0ec48025952d67a3c64db1cd7405",
       "installedVersion": "20261220181607",
       "installedName": "kings_club_ad_offer_autopayout_triggers"
+    },
+    {
+      "path": "supabase/migrations/20261220191900_phone_diamond_mint_supply_snapshot.sql",
+      "sha256": "d46fb436399e78f65fc8d67eb260ae26b81ce04a3d18f1b31772de3fc09cb2b5",
+      "installedVersion": "20261220192115",
+      "installedName": "phone_diamond_mint_supply_snapshot"
     }
   ]
 }
