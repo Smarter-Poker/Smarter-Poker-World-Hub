@@ -245,10 +245,13 @@ export default async function handler(req, res) {
           text: d1.text,
           idempotencyKey: d1.idempotencyKey,
           scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+          retryOn429: true,
         });
         if (d1Res.ok && d1Res.id) {
           updatePatch.followup_24h_email_id = d1Res.id;
           scheduledFollowups += 1;
+        } else {
+          console.warn('[meta-leads] Day 1 follow-up scheduling failed:', d1Res.error, d1Res.detail || '');
         }
       }
       if (!existingFollowup72h) {
@@ -270,11 +273,14 @@ export default async function handler(req, res) {
           html: d3.html,
           text: d3.text,
           idempotencyKey: d3.idempotencyKey,
-          scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
+          scheduledAt: new Date(nowMs + 71 * 60 * 60 * 1000).toISOString(),
+          retryOn429: true,
         });
         if (d3Res.ok && d3Res.id) {
           updatePatch.followup_72h_email_id = d3Res.id;
           scheduledFollowups += 1;
+        } else {
+          console.warn('[meta-leads] Day 3 follow-up scheduling failed:', d3Res.error, d3Res.detail || '');
         }
       }
     }

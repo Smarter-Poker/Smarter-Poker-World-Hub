@@ -104,10 +104,23 @@ export async function getServerSideProps({ req, res }) {
             return { data: [] };
         }
     };
+    const safeOperatorAuditQuery = () => {
+        try {
+            const q = adm
+                .from('admin_audit_log')
+                .select('id, admin_user_id, actor_role, action, target_id, details, created_at')
+                .eq('target_type', 'club_invite_ticket_queue')
+                .order('created_at', { ascending: false })
+                .limit(20);
+            return Promise.resolve(q).catch(() => ({ data: [] }));
+        } catch {
+            return Promise.resolve({ data: [] });
+        }
+    };
     const realActivityPromise = typeof loadRealHumanSignupActivity === 'function'
         ? Promise.resolve().then(() => loadRealHumanSignupActivity(adm, { windowDays: 7, maxPages: 10, timeoutMs: 4500, includeRecent: true })).catch(() => null)
         : Promise.resolve(null);
-    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
+    const [healthRes, heartbeatsRes, errorsRes, realActivity, seoFunnel, offersRes, ticketsRes, funnelRes, auditRes] = await Promise.all([
         adm.from('signup_health_view').select('*').maybeSingle(),
         adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
         adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
@@ -119,6 +132,7 @@ export async function getServerSideProps({ req, res }) {
         adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500).then((r) => r, () => ({ data: [] })),
         Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
         safeFunnelQuery(),
+        safeOperatorAuditQuery(),
     ]);
     const useCanonicalCounts = Boolean(realActivity?.available === true && realActivity?.truncated === false && realActivity?.realCounts);
     const realNewAccounts = useCanonicalCounts && Number.isSafeInteger(realActivity.realCounts.new_users_7d)
@@ -209,6 +223,8 @@ export async function getServerSideProps({ req, res }) {
             generatedAt: new Date().toISOString(),
             dataSources: buildSignupDataSources(process.env),
             recentSignups,
+            providerCompletionMatrix: Array.isArray(realActivity?.providerCompletionMatrix) ? realActivity.providerCompletionMatrix : [],
+            recentOperatorActions: Array.isArray(auditRes?.data) ? auditRes.data : [],
             signupTrend,
             growth,
             attribution,
@@ -235,13 +251,13 @@ function aggregateKingsClubFunnel(funnelRows) {
             byCampaign[cKey] = {
                 campaign: ev?.utm_campaign || 'direct',
                 content: ev?.utm_content || 'default',
-                click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0,
+                click: 0, view_step1: 0, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0,
             };
         }
         if (st in byCampaign[cKey]) byCampaign[cKey][st] += 1;
         if (ev?.provider) {
             const pKey = String(ev.provider);
-            if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0 };
+            if (!byProvider[pKey]) byProvider[pKey] = { provider: pKey, oauth_tap: 0, step2_reached: 0, signup_completed: 0, club_joined: 0, first_hand: 0 };
             if (st in byProvider[pKey]) byProvider[pKey][st] += 1;
         }
     }
@@ -384,6 +400,8 @@ export default function SignupHealthDashboard(props) {
         generatedAt: props.generatedAt || null,
         dataSources: props.dataSources || null,
         recentSignups: Array.isArray(props.recentSignups) ? props.recentSignups : [],
+        providerCompletionMatrix: Array.isArray(props.providerCompletionMatrix) ? props.providerCompletionMatrix : [],
+        recentOperatorActions: Array.isArray(props.recentOperatorActions) ? props.recentOperatorActions : [],
         signupTrend: props.signupTrend || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
@@ -2085,17 +2103,29 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
         setBusyId('batch_reminder');
         setFeedback(null);
         try {
-            const token = await resolveFreshAccessToken(false);
+            let token = await resolveFreshAccessToken(false);
             if (!token) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            const res = await fetch('/api/admin/host-ticket-action', {
+            const sendBatch = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
                 credentials: 'include',
                 body: JSON.stringify({ action: 'batch_send_reminder', ids: targetIds }),
             });
+            let res = await sendBatch(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendBatch(token);
+                }
+            }
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
             const json = await res.json().catch(() => ({}));
             if (res.status === 403 && json?.requiresMfa) {
                 setFeedback({
@@ -2146,18 +2176,39 @@ function KingsClubTicketQueueCard({ tickets, selectedTicket, onRowUpdated, onRow
         setBusyId('reconcile');
         setFeedback(null);
         try {
-            const token = await resolveFreshAccessToken(false);
+            let token = await resolveFreshAccessToken(false);
             if (!token) {
                 await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            const res = await fetch('/api/admin/host-ticket-action', {
+            const sendReconcile = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
                 credentials: 'include',
                 body: JSON.stringify({ action: 'reconcile_queue' }),
             });
+            let res = await sendReconcile(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReconcile(token);
+                }
+            }
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
             const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required To Sync Queue Statuses.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
             if (!res.ok) {
                 setFeedback({ type: 'error', text: json?.error || 'Queue Sync Failed.' });
                 return;

@@ -563,7 +563,10 @@ test('social Profile Details only persists an authenticated caller’s validated
                 assert.equal(ownerId, id);
                 assert.deepEqual(columns.split(','), profileColumns);
                 reads.push('own profile');
-                return { data: profile };
+                const projected = profile
+                    ? Object.fromEntries(columns.split(',').filter(c => c in profile).map(c => [c, profile[c]]))
+                    : null;
+                return { data: projected };
             } }) }),
         }),
     };

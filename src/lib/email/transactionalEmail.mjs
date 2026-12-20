@@ -24,6 +24,7 @@ export async function sendTransactionalEmail({
     text,
     idempotencyKey,
     scheduledAt = null,
+    retryOn429 = false,
     from = TRANSACTIONAL_FROM,
     fetchImpl = globalThis.fetch,
     timeoutMs = 8000,
@@ -47,7 +48,7 @@ export async function sendTransactionalEmail({
         if (typeof scheduledAt === 'string' && scheduledAt.trim()) {
             payload.scheduled_at = scheduledAt.trim();
         }
-        const response = await fetchImpl(RESEND_ENDPOINT, {
+        const sendOnce = () => fetchImpl(RESEND_ENDPOINT, {
             method: 'POST',
             headers: {
                 Authorization: `Bearer ${apiKey}`,
@@ -57,9 +58,19 @@ export async function sendTransactionalEmail({
             signal: AbortSignal.timeout(timeoutMs),
             body: JSON.stringify(payload),
         });
+        let response = await sendOnce();
+        if (response.status === 429 && retryOn429 === true) {
+            await new Promise((resolve) => setTimeout(resolve, 650));
+            response = await sendOnce();
+        }
         const body = await response.json().catch(() => ({}));
         if (response.ok && body?.id) return { ok: true, id: String(body.id) };
-        return { ok: false, error: `resend_${response.status}` };
+        const detail = typeof body?.message === 'string' && body.message.trim()
+            ? body.message.trim().slice(0, 200)
+            : undefined;
+        return detail
+            ? { ok: false, error: `resend_${response.status}`, detail }
+            : { ok: false, error: `resend_${response.status}` };
     } catch (error) {
         return { ok: false, error: `resend_threw:${String(error?.name || 'Error')}` };
     }

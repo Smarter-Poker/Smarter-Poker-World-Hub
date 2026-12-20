@@ -156,7 +156,7 @@ export async function runStep2AbandonmentRecovery(
       .from('profiles')
       .select('id')
       .gte('created_at', cutoffIso)
-      .or('birth_year.is.null,social_profile_completed.is.null,social_profile_completed.eq.false')
+      .is('birth_year', null)
       .order('created_at', { ascending: false })
       .limit(150);
 
