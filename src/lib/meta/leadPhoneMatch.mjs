@@ -15,9 +15,12 @@ import { inferKingsClubAdOfferFromCampaign } from '../acquisition/kingsClubAdOff
 // One network address may ask for a lead's details this many times an hour,
 // counted across every server instance (2026-12-20). A person signing up needs
 // one lookup, or a few after a mistyped number; a matched lookup hands a
-// signed-out caller a name and an email, so the allowance is that small. The
-// route counts BEFORE it looks anything up and refuses when it cannot count.
-export const LEAD_PHONE_LOOKUPS_PER_WINDOW = 6;
+// signed-out caller a name and an email, so the allowance is small. It is 20
+// and not lower because phones on one mobile carrier or one card room's Wi-Fi
+// share an address, and a refused real lead loses the automatic ad-offer
+// binding. The route counts BEFORE it looks anything up and refuses when it
+// cannot count.
+export const LEAD_PHONE_LOOKUPS_PER_WINDOW = 20;
 export const LEAD_PHONE_LOOKUP_WINDOW_SECONDS = 3600;
 
 export function normalizeLeadPhoneDigits(raw) {
