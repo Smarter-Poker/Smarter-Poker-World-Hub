@@ -115,7 +115,7 @@ async function lookupOfferInAdMap(supabase, candidates = []) {
     const { data } = await supabase
       .from('club_invite_ad_offer_map')
       .select('ad_or_campaign_id, offer_type, label')
-      .in('ad_or_campaign_id', keys)
+      .in('ad_or_campaign_id', keys.slice(0, 10))
       .limit(5);
     const hit = Array.isArray(data) && data.length > 0 ? data[0] : null;
     const normalized = normalizeKingsClubAdOffer(hit?.offer_type);
@@ -819,7 +819,7 @@ export async function runKingsClubAdOfferSweep(
         const { data: tickets } = await supabase
           .from('tournament_tickets')
           .select('id, status')
-          .in('id', ticketIds);
+          .in('id', ticketIds.slice(0, 30));
         for (const t of tickets || []) {
           if (t?.id && String(t.status || '').toLowerCase() === 'active') activeTicketIds.add(t.id);
         }
@@ -890,7 +890,7 @@ export async function runKingsClubAdOfferSweep(
       const { data: profs } = await supabase
         .from('profiles')
         .select('id, username, email, total_hands_played')
-        .in('id', uids);
+        .in('id', uids.slice(0, 25));
       const profMap = new Map((profs || []).map((p) => [p.id, p]));
 
       for (const row of paidRows) {
