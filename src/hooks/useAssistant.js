@@ -10,6 +10,8 @@ import { busEmit } from '../engine/EventBus';
 import { ARCHETYPE_CONFIG } from '../lib/sandbox/VillainArchetypeRanges';
 import { gradeAction } from '../lib/sandbox/actionGrading';
 import { deriveTrainingSessionAccuracy } from '../lib/training/sessionEvidence.mjs';
+import { LEAK_AUDIT_POLL_INTERVAL_MS, createLeakAuditPollState } from '../lib/personal-assistant/leakAuditBudget.mjs';
+import { retryAfterMs } from '../lib/retryAfter.mjs';
 
 // Use the platform's lock-free token helper. It reads the canonical stored
 // session, coalesces concurrent refreshes, and refreshes expiring JWTs through
@@ -1199,6 +1201,9 @@ export function useLeakDetection(authState = {}) {
   const [error, setError] = useState(null);
   const requestIdRef = useRef(0);
   const activeAbortRef = useRef(null);
+  // TRAINING-REQUEST-CAPS-1: one wait-state for the restore and the progress watcher.
+  const pollStateRef = useRef(null);
+  if (!pollStateRef.current) pollStateRef.current = createLeakAuditPollState();
   const hasExplicitAuth = Boolean(
     authState
     && typeof authState === 'object'
@@ -1259,6 +1264,8 @@ export function useLeakDetection(authState = {}) {
     if (!response.ok || payload.success === false) {
       const err = new Error(payload.error || `Audit progress failed (${response.status})`);
       err.status = response.status;
+      // A refusal carries how long the server wants this page to wait.
+      if (response.status === 429) err.retryAfterMs = retryAfterMs(response, payload);
       throw err;
     }
     return applyJob(payload.job, options);
@@ -1316,6 +1323,7 @@ export function useLeakDetection(authState = {}) {
     if (!authReady || !authUserId) return undefined;
     let cancelled = false;
     readJob({ initialRestore: true }).catch(err => {
+      if (err?.status === 429) pollStateRef.current.onError(err);
       if (!cancelled && err?.name !== 'AbortError') {
         console.warn('[useLeakDetection] Restore failed:', err?.message || err);
       }
@@ -1331,20 +1339,25 @@ export function useLeakDetection(authState = {}) {
     if (!isDetecting) return undefined;
     let cancelled = false;
     let inFlight = false;
-    let consecutiveErrors = 0;
+    const pollState = pollStateRef.current;
+    pollState.resetFailures();
     const poll = async () => {
       if (inFlight || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      // The server asked this page to wait: skip this tick, the audit keeps running.
+      if (!pollState.maySend()) return;
       inFlight = true;
       try {
         if (!cancelled) {
           await readJob();
-          consecutiveErrors = 0;
+          pollState.onSuccess();
         }
       } catch (err) {
         if (!cancelled) {
-          consecutiveErrors += 1;
-          console.warn('[useLeakDetection] Poll failed:', err?.message || err);
-          if (err?.status === 401 || err?.status === 403 || consecutiveErrors >= 3) {
+          // A refusal (429) pauses asking until Retry-After has passed and is
+          // never counted as a failure; only real failures stop the watcher.
+          const { stop, throttled } = pollState.onError(err);
+          if (!throttled) console.warn('[useLeakDetection] Poll failed:', err?.message || err);
+          if (stop) {
             setError(err?.message || 'Audit status polling failed. Please retry.');
             setIsDetecting(false);
           }
@@ -1353,7 +1366,7 @@ export function useLeakDetection(authState = {}) {
         inFlight = false;
       }
     };
-    const timer = setInterval(poll, 2000);
+    const timer = setInterval(poll, LEAK_AUDIT_POLL_INTERVAL_MS);
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && !document.hidden) poll();
     };

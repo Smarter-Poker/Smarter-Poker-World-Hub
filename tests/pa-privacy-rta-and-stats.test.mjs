@@ -866,6 +866,7 @@ test('Section 5.2 [All Actionable Guidance Routes]: blocks seated live play, pos
     '../../../../src/lib/supabaseServerClient': { createClient: () => ({}) },
     '../../../../src/lib/serverAuth': authStub,
     '../../../../src/lib/apiRateLimit': rateLimitStub,
+    '../../../../src/lib/personal-assistant/leakAuditBudget.mjs': { LEAK_AUDIT_LIMITS: { read: {}, write: {} } },
     '../../../../src/lib/personal-assistant/contextAuthority': { checkSandboxAccess, isFeatureAccessible },
     '../../../../src/lib/personal-assistant/auditJobRuntime.mjs': {
       kickAuditWorker: async () => ({ ok: true }),

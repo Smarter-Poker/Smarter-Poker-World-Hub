@@ -237,7 +237,13 @@ test('Law 2: PLO Taxonomy, Multiway, Outbox, NL Parser, Question Contract & 5-Pi
   // 2h. useGTOTrainer.js no stale flush clobber & preserves 401/408/429
   const hookSrc = readText('src/hooks/useGTOTrainer.js');
   assert.match(hookSrc, /removeOutboxEntry|loadTrainingOutbox/, 'useGTOTrainer must update live outbox without stale snapshot overwrite');
-  assert.match(hookSrc, /401[\s\S]{0,60}408|408[\s\S]{0,60}429/, 'useGTOTrainer must retain outbox entries on 401/408/429');
+  // TRAINING-REQUEST-CAPS-1 (2026-12-20): the re-send loop moved out of the hook into the paced sender so a
+  // refusal stops the run and waits for Retry-After. 401 and 408 are still retained by the
+  // status test; 429 is retained by the branch that stops the run before any removal.
+  const outboxSenderSrc = readText('src/lib/training/answerRecordingTransport.mjs');
+  assert.match(hookSrc, /return flushAnswerOutbox\(trainingFetchFn, activeUserId, options\);/, 'useGTOTrainer must re-send queued answers through the paced sender');
+  assert.match(outboxSenderSrc, /response\.status !== 401\s*&& response\.status !== 408;/, 'the outbox sender must retain entries on 401/408');
+  assert.match(outboxSenderSrc, /if \(response\.status === 429\) \{\s*pacer\.gate\.close\(await refusalWaitMs\(response\)\);\s*break;\s*\}/, 'the outbox sender must retain entries on 429 and stop the run');
 
   // 2i. wave16Core NL parser & single-sided nut share fix
   const compactBoard = core.parseLivePokerNaturalLanguage('Hero BTN opens 2.5bb, BB calls. Flop Ks9d4c, hero bets 1/2 pot.');

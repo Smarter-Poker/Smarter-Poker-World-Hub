@@ -21,6 +21,11 @@ import TrainerEmptyState from '../../../src/components/training/TrainerEmptyStat
 import ProgressStrip from '../../../src/components/poker/ProgressStrip';
 import { buildCustomTrainingArenaHref } from '../../../src/lib/training/horseBrainTrainingAdapter';
 import { exportFlashcardsToAnkiTsv } from '../../../src/lib/training/wave13Engines.mjs';
+import {
+  KEEPALIVE_BODY_LIMIT_BYTES,
+  classifySnapshotSaveResponse,
+  createSnapshotSaveCoalescer,
+} from '../../../src/lib/training/snapshotSaveCoalescer.mjs';
 
 import TrainingPageHead from '../../../src/components/training/TrainingPageHead';
 import st from '../../../src/styles/training/study-tools.module.css';
@@ -495,6 +500,62 @@ export default function FlashcardsPage() {
   const [deckGenKey, setDeckGenKey] = useState(0);
   const sm2LoadedRef = useRef(false);
   const userInteractedRef = useRef(false);
+  // TRAINING-REQUEST-CAPS-1: the review state is one last-write-wins record, so it is saved
+  // after a short pause in grading and when the page is left, not once per graded card.
+  const lastGradeRef = useRef(null);
+  const sm2SaverRef = useRef(null);
+  if (!sm2SaverRef.current) {
+    sm2SaverRef.current = createSnapshotSaveCoalescer({
+      send: async (record, { keepalive }) => {
+        if (!getAccessToken()) return { ok: false, terminal: true };
+        const body = JSON.stringify(record);
+        const response = await authedFetch('/api/training/tool-records', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          ...(keepalive && body.length <= KEEPALIVE_BODY_LIMIT_BYTES ? { keepalive: true } : {}),
+        });
+        return classifySnapshotSaveResponse(response);
+      },
+    });
+  }
+
+  // Queue the newest state once React has committed the grade that produced it.
+  useEffect(() => {
+    const grade = lastGradeRef.current;
+    if (!grade) return;
+    lastGradeRef.current = null;
+    sm2SaverRef.current.update({
+      tool_id: 'flashcards',
+      record_key: 'sm2_state',
+      record_type: 'sm2_review',
+      title: `Card #${grade.cardId} (${grade.category})`,
+      summary: `Quality ${grade.quality} · Interval ${grade.nextStats.interval}d`,
+      payload: {
+        cardId: grade.cardId,
+        category: grade.category,
+        quality: grade.quality,
+        nextStats: grade.nextStats,
+        sm2Data,
+        sm2Snapshot: sm2Data,
+      },
+    });
+  }, [sm2Data]);
+
+  // Leaving the page or hiding the tab sends whatever is still unsent, so the last
+  // graded card is never lost.
+  useEffect(() => {
+    const saver = sm2SaverRef.current;
+    const flushOnLeave = () => { void saver.flush({ keepalive: true }); };
+    const flushWhenHidden = () => { if (document.visibilityState === 'hidden') flushOnLeave(); };
+    window.addEventListener('pagehide', flushOnLeave);
+    document.addEventListener('visibilitychange', flushWhenHidden);
+    return () => {
+      window.removeEventListener('pagehide', flushOnLeave);
+      document.removeEventListener('visibilitychange', flushWhenHidden);
+      void saver.flush({ keepalive: true });
+    };
+  }, []);
   const [activeVariant, setActiveVariant] = useState('nlh');
   const [heroPosition, setHeroPosition] = useState('BTN');
   const [activeStreet, setActiveStreet] = useState('flop');
@@ -624,31 +685,13 @@ export default function FlashcardsPage() {
     userInteractedRef.current = true;
     const prev = sm2Data[current.id] || { interval: 0, ease: 2.5 };
     const nextStats = calculateSM2(quality, prev.interval, prev.ease);
+    lastGradeRef.current = { cardId: current.id, category: current.cat, quality, nextStats };
 
     setSm2Data((prevData) => {
       const updated = { ...prevData, [current.id]: nextStats };
       try {
         localStorage.setItem('flashcard-sm2', JSON.stringify(updated));
       } catch (e) { console.warn('[App] Handled exception:', e); }
-      if (getAccessToken()) authedFetch('/api/training/tool-records', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tool_id: 'flashcards',
-          record_key: 'sm2_state',
-          record_type: 'sm2_review',
-          title: `Card #${current.id} (${current.cat})`,
-          summary: `Quality ${quality} · Interval ${nextStats.interval}d`,
-          payload: {
-            cardId: current.id,
-            category: current.cat,
-            quality,
-            nextStats,
-            sm2Data: updated,
-            sm2Snapshot: updated,
-          },
-        }),
-      }).catch(() => {});
       return updated;
     });
 

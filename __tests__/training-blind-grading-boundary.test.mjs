@@ -110,6 +110,7 @@ function loadRecordQuestionHandler({
       applyRateLimit: () => true,
       LIMITS: { write: {} },
     },
+    '../../../src/lib/training/answerRecordingBudget.mjs': { ANSWER_RECORDING_LIMIT: {} },
     '../../../src/utils/trainingApiUtils': { withTiming: () => {} },
     '../../../src/lib/apiErrorHandler': { reportApiError: () => {} },
     '../../../src/lib/training/answerGradingContract.mjs': {

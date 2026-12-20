@@ -254,7 +254,10 @@ test('answer persistence regrades against a server-owned canonical question', ()
   assert.doesNotMatch(record, /from\('training_answers'\)\.upsert/);
   assert.match(record, /trainingAnswerBindingMatches/);
   assert.match(record, /TRAINING_ANSWER_BINDING_MISMATCH/);
-  assert.match(read('src/hooks/useGTOTrainer.js'), /for \(let attempt = 0; attempt < 3; attempt\+\+\)/);
+  // TRAINING-REQUEST-CAPS-1 (2026-12-20): the hook's own three-try loop re-sent a refused (429) answer inside
+  // the refused minute. Retrying now lives in the paced sender (three tries for server
+  // errors, Retry-After for refusals), pinned by training-assistant-request-caps.law.test.mjs.
+  assert.match(read('src/hooks/useGTOTrainer.js'), /sendAnswerRecording\(\s*\(\) => trainingFetch\('\/api\/training\/record-question', requestInit\),\s*\{ retryNetworkErrors: true \},/);
 });
 
 test('cache-miss trainer questions are canonicalized before answers arrive', () => {

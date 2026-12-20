@@ -4,6 +4,7 @@
  */
 
 import { authedFetch } from '../../../lib/authUtils';
+import { sendAnswerRecording } from '../../../lib/training/answerRecordingTransport.mjs';
 
 export function createQuestionGeneratorSessionId() {
     const randomUUID = globalThis?.crypto?.randomUUID;
@@ -352,33 +353,29 @@ export async function recordAnsweredQuestion(params) {
         rng,
     });
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-        const response = await authedFetch('/api/training/record-question', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: immutableSubmission,
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (response.ok) {
-            if (
-                payload?.success !== true
-                || String(payload?.submissionId || '') !== String(submissionId)
-                || String(payload?.sessionId || '') !== String(sessionId)
-                || String(payload?.attemptId || '') !== String(attemptId)
-                || String(payload?.snapshotKey || '') !== String(snapshotKey)
-                || Number(payload?.handOrdinal) !== Number(handOrdinal)
-                || Number(payload?.decisionOrdinal) !== Number(decisionOrdinal)
-            ) {
-                throw new Error('The Training server did not acknowledge this exact signed answer');
-            }
-            return payload;
+    // TRAINING-REQUEST-CAPS-1: a refusal (429) waits for the server's Retry-After before the
+    // same signed body is sent again; a server error keeps the 250 ms / 500 ms retries.
+    const response = await sendAnswerRecording(() => authedFetch('/api/training/record-question', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: immutableSubmission,
+    }));
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok) {
+        if (
+            payload?.success !== true
+            || String(payload?.submissionId || '') !== String(submissionId)
+            || String(payload?.sessionId || '') !== String(sessionId)
+            || String(payload?.attemptId || '') !== String(attemptId)
+            || String(payload?.snapshotKey || '') !== String(snapshotKey)
+            || Number(payload?.handOrdinal) !== Number(handOrdinal)
+            || Number(payload?.decisionOrdinal) !== Number(decisionOrdinal)
+        ) {
+            throw new Error('The Training server did not acknowledge this exact signed answer');
         }
-        const retryable = response.status === 429 || response.status >= 500;
-        if (!retryable || attempt === 2) {
-            const error = new Error(payload?.error || `Answer persistence failed (${response.status})`);
-            error.code = payload?.code || null;
-            throw error;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
+        return payload;
     }
+    const error = new Error(payload?.error || `Answer persistence failed (${response.status})`);
+    error.code = payload?.code || null;
+    throw error;
 }
