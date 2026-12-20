@@ -398,25 +398,32 @@ async function handler(req, res) {
             if (enrichUserIds.length > 0) {
                 for (let i = 0; i < enrichUserIds.length; i += 50) {
                     const batch = enrichUserIds.slice(i, i + 50);
-                    const profBatch = await safePromise(
-                        adm.from('profiles').select('id, phone_verified, email_verified, total_hands_played').in('id', batch),
-                        { data: [] },
-                    );
-                    for (const p of profBatch?.data || []) {
-                        if (p?.id) profEnrichById.set(p.id, p);
-                    }
+                    try {
+                        const pq = adm.from('profiles').select('id, phone_verified, email_verified, total_hands_played');
+                        if (typeof pq?.in === 'function') {
+                            const profBatch = await safePromise(pq.in('id', batch), { data: [] });
+                            for (const p of profBatch?.data || []) {
+                                if (p?.id) profEnrichById.set(p.id, p);
+                            }
+                        }
+                    } catch { /* non-blocking profile enrichment */ }
                 }
             }
             const ticketRows = ticketRowsRaw.map((r) => {
                 const p = profEnrichById.get(r.user_id);
                 const o = promoOfferByUser.get(r.user_id);
+                if (!p && !o) return r;
                 return {
                     ...r,
-                    email_verified: p ? p.email_verified === true : null,
-                    total_hands_played: p ? Number(p.total_hands_played || 0) : null,
-                    email_bounce_reason: o?.email_bounce_reason || null,
-                    hold_reason: o?.hold_reason || null,
-                    carrier_type: o?.carrier_type || null,
+                    ...(p ? {
+                        email_verified: p.email_verified === true,
+                        total_hands_played: Number(p.total_hands_played || 0),
+                    } : {}),
+                    ...(o ? {
+                        email_bounce_reason: o.email_bounce_reason || null,
+                        hold_reason: o.hold_reason || null,
+                        carrier_type: o.carrier_type || null,
+                    } : {}),
                 };
             });
 
