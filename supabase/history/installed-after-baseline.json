@@ -2137,6 +2137,18 @@
       "sha256": "d3ab3a52045b6d5bc03aea9ce6cd98251c619fae9e43ba70a497daa9eecd6d44",
       "installedVersion": "20261220162950",
       "installedName": "vip_paid_terms_readback"
+    },
+    {
+      "path": "supabase/migrations/20261220180119_arena_onboarding_clicks.sql",
+      "sha256": "9ca339e21775f4cfec850f97c391a9333dc2cf09f6ce4614705e49cc210a07a1",
+      "installedVersion": "20261220180541",
+      "installedName": "arena_onboarding_clicks"
+    },
+    {
+      "path": "supabase/migrations/20261220180120_arena_onboarding_metrics.sql",
+      "sha256": "18ba7f2bac04c1e902a8c88a6e2beb6b9b76da93250980853fa8831e53c41b84",
+      "installedVersion": "20261220180548",
+      "installedName": "arena_onboarding_metrics"
     }
   ]
 }
