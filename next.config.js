@@ -3858,7 +3858,7 @@ const nextConfig = {
            filed it as an alternate of the arena root. */
         { source: '/hub/club-arena/legal', destination: 'https://ca-static.smarter.poker/legal/index.html' },
         {
-          source: '/hub/club-arena/legal/:doc(tos|privacy|fair-gaming|promotions)',
+          source: '/hub/club-arena/legal/:doc(tos|privacy|fair-gaming|promotions|promo-chips)',
           destination: 'https://ca-static.smarter.poker/legal/:doc/index.html',
         },
         // Brand-only previews preserve private-route noindex and expose no member data.
