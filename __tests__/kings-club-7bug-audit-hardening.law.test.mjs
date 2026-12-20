@@ -106,10 +106,18 @@ test('LAW 2: every OAuth and Magic-Link entry point passes signup_profile=1 so n
   assert.match(loginSrc, /redirectTo:\s*withAttributionNonce\(callbackUrl\(\),\s*attributionNonce\)/, 'login.js OAuth must use callbackUrl()');
 
   const quickSrc = readRepo('src/components/seo/SmarterQuickSignupSheet.jsx');
-  const quickMatches = quickSrc.match(/cbParams\.set\(['"]signup_profile['"],\s*['"]1['"]\)/g) || [];
-  assert.ok(
-    quickMatches.length >= 2,
-    `SmarterQuickSignupSheet must set signup_profile=1 on both OAuth and Magic Link callbacks (found ${quickMatches.length})`,
+  const quickOAuthIdx = quickSrc.indexOf('supabase.auth.signInWithOAuth(');
+  assert.ok(quickOAuthIdx > 0, 'SmarterQuickSignupSheet must call signInWithOAuth');
+  const quickOAuthSlice = quickSrc.slice(Math.max(0, quickOAuthIdx - 500), quickOAuthIdx);
+  assert.match(
+    quickOAuthSlice,
+    /cbParams\.set\(['"]signup_profile['"],\s*['"]1['"]\)/,
+    'SmarterQuickSignupSheet OAuth must set signup_profile=1 so brand-new users complete Step 2',
+  );
+  assert.match(
+    quickSrc,
+    /signInWithOtp\(\{[\s\S]{0,200}shouldCreateUser:\s*false/,
+    'SmarterQuickSignupSheet Magic Link must enforce shouldCreateUser: false (returning players only)',
   );
 });
 
