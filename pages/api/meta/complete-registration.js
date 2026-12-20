@@ -177,8 +177,8 @@ export default async function handler(req, res) {
           phoneVerified: profRow?.phone_verified === true,
         });
         try {
-          const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-          await seedKingsClubAdOffer(supabase, {
+          const { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+          const seededOffer = await seedKingsClubAdOffer(supabase, {
             userId: caller.userId,
             inviteCode,
             explicitOffer,
@@ -186,7 +186,14 @@ export default async function handler(req, res) {
             utmContent: resolvedUtm.utmContent || null,
             email: caller.email || '',
           });
-        } catch { /* non-blocking ad offer seed */ }
+          if (seededOffer?.seeded && profRow?.phone_verified === true) {
+            await attemptKingsClubAdOfferAutoPayout(supabase, {
+              userId: caller.userId,
+              explicitOffer: seededOffer.offerType,
+              email: caller.email || '',
+            });
+          }
+        } catch { /* non-blocking ad offer seed/payout */ }
         if (!resolvedClubId || String(resolvedClubId) === KINGS_CLUB_UUID) {
           try {
             const kcClaim = await claimMetaConversionReceipt(supabase, {

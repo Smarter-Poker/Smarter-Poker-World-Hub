@@ -163,8 +163,19 @@ export function writePrefillCookie(res, query = {}, secure = process.env.NODE_EN
         : parseSignupPrefill(query);
     const rawOffer = String(decryptedOverride?.offer ?? first(query?.offer) ?? '').trim().toLowerCase();
     const cleanOffer = rawOffer === 'chips25' || rawOffer === 'ticket35' ? rawOffer : '';
+    const cleanAdId = typeof decryptedOverride?.adId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(decryptedOverride.adId.trim())
+        ? decryptedOverride.adId.trim()
+        : '';
+    const cleanFormId = typeof decryptedOverride?.formId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(decryptedOverride.formId.trim())
+        ? decryptedOverride.formId.trim()
+        : '';
     if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone && !cleanOffer) return false;
-    const payload = cleanOffer ? { ...prefill, offer: cleanOffer } : prefill;
+    const payload = {
+        ...prefill,
+        ...(cleanOffer ? { offer: cleanOffer } : {}),
+        ...(cleanAdId ? { adId: cleanAdId } : {}),
+        ...(cleanFormId ? { formId: cleanFormId } : {}),
+    };
     const value = encodeURIComponent(JSON.stringify(payload));
     appendSetCookie(res, `${PREFILL_COOKIE}=${value}; Max-Age=${PREFILL_COOKIE_TTL_S}; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
     return true;
@@ -181,8 +192,15 @@ export function takePrefillCookie(req, res, secure = process.env.NODE_ENV === 'p
         const clean = parseSignupPrefill({ fn: raw?.firstName, ln: raw?.lastName, email: raw?.email, phone: raw?.phone });
         const rawOffer = String(raw?.offer || '').trim().toLowerCase();
         const cleanOffer = rawOffer === 'chips25' || rawOffer === 'ticket35' ? rawOffer : '';
+        const cleanAdId = typeof raw?.adId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(raw.adId.trim()) ? raw.adId.trim() : '';
+        const cleanFormId = typeof raw?.formId === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(raw.formId.trim()) ? raw.formId.trim() : '';
         if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
-        return cleanOffer ? { ...clean, offer: cleanOffer } : clean;
+        return {
+            ...clean,
+            ...(cleanOffer ? { offer: cleanOffer } : {}),
+            ...(cleanAdId ? { adId: cleanAdId } : {}),
+            ...(cleanFormId ? { formId: cleanFormId } : {}),
+        };
     } catch {
         return null;
     }

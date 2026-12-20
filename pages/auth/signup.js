@@ -416,7 +416,11 @@ export async function getServerSideProps({ req, res, query }) {
       referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
     }
     if (referral?.kind === 'club' && requestedOffer && !referral.adOffer && typeof binding.upgradeSignupReferralOffer === 'function') {
-      referral = binding.upgradeSignupReferralOffer(req, res, { adOffer: requestedOffer }) || referral;
+      referral = binding.upgradeSignupReferralOffer(req, res, {
+        adOffer: requestedOffer,
+        adId: initialPrefill?.adId || null,
+        formId: initialPrefill?.formId || null,
+      }) || referral;
     }
     if (referral?.kind === 'club') {
       const enriched = typeof binding.enrichClubReferralHost === 'function'

@@ -188,10 +188,11 @@ export default async function handler(req, res) {
                     phoneVerified: false,
                 });
                 // Seed bound Kings Club ad offer (25 Chips or 35 Ticket) so auto-payout
-                // triggers automatically once BOTH phone and email are verified.
+                // triggers automatically once BOTH phone and email are verified — and fire
+                // immediately if this player already verified both before completing Step 2.
                 try {
-                    const { seedKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-                    await seedKingsClubAdOffer(db, {
+                    const { seedKingsClubAdOffer, attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                    const seededOffer = await seedKingsClubAdOffer(db, {
                         userId: caller.id,
                         offerType: referral.adOffer || account.user_metadata?.club_invite_offer || null,
                         inviteCode: referral.code,
@@ -201,7 +202,14 @@ export default async function handler(req, res) {
                         utmContent: attr?.utmContent || account.user_metadata?.acquisition_utm_content || null,
                         email: account.email || '',
                     });
-                } catch { /* non-blocking ad offer seed */ }
+                    if (seededOffer?.seeded) {
+                        await attemptKingsClubAdOfferAutoPayout(db, {
+                            userId: caller.id,
+                            explicitOffer: seededOffer.offerType,
+                            email: account.email || '',
+                        });
+                    }
+                } catch { /* non-blocking ad offer seed/payout */ }
                 // Automatic in-app welcome message from the club host so the new player
                 // immediately sees a warm greeting and 1-tap link into the club lobby.
                 try {

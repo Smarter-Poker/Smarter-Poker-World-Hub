@@ -97,6 +97,29 @@ export default async function handler(req, res) {
       if (req.method === 'GET') {
           const creds = twilioCredentials();
           const hasVerify = twilioVerifyConfigured(creds);
+          let pendingAdOffer = null;
+          if (typeof req.headers?.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
+              try {
+                  const sb = getSupabase();
+                  const { userId: authedId } = await resolveAuthedUser(req, sb);
+                  if (authedId) {
+                      const { resolveUserKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+                      const { describeKingsClubAdOffer } = await import('../../../src/lib/acquisition/kingsClubAdOffers.mjs');
+                      const resolved = await resolveUserKingsClubAdOffer(sb, { userId: authedId });
+                      if (resolved?.offerType && resolved.status !== 'auto_issued' && resolved.status !== 'declined' && resolved.status !== 'expired' && resolved.status !== 'already_claimed') {
+                          const meta = describeKingsClubAdOffer(resolved.offerType);
+                          if (meta) {
+                              pendingAdOffer = {
+                                  offerType: meta.key,
+                                  amount: meta.amount,
+                                  expiryDays: meta.expiryDays,
+                                  status: resolved.status || 'pending',
+                              };
+                          }
+                      }
+                  }
+              } catch { /* non-blocking offer lookup */ }
+          }
           return res.status(200).json({
               success: true,
               international: true,
@@ -107,6 +130,7 @@ export default async function handler(req, res) {
                   whatsapp: hasVerify && creds.verifyWhatsAppEnabled,
                   internationalSms: hasVerify,
               },
+              ...(pendingAdOffer ? { pendingAdOffer } : {}),
           });
       }
 

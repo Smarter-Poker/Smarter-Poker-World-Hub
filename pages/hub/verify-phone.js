@@ -300,6 +300,7 @@ export default function VerifyPhonePage() {
     countryCodeRef.current = countryCode;
     const [channel, setChannel] = useState('sms'); // 'sms' | 'call' | 'whatsapp'
     const [whatsappEnabled, setWhatsappEnabled] = useState(false);
+    const [pendingAdOffer, setPendingAdOffer] = useState(null);
     const [phone, setPhone] = useState('');
     const [prefilledFromLink, setPrefilledFromLink] = useState(false);
     const [code, setCode] = useState('');
@@ -318,19 +319,30 @@ export default function VerifyPhonePage() {
     const codeRef = useRef(null);
 
     // Discover configured OTP channels (SMS + Voice Call are always on; WhatsApp activates automatically when configured).
+    // When signed in, also checks whether this player has a reserved Kings Club ad offer (25 Chips / 35 Ticket)
+    // so we surface it clearly and skip the $1 VIP upsell wall that causes ad leads to skip phone verification.
     useEffect(() => {
         if (typeof fetch !== 'function') return undefined;
         let cancelled = false;
-        fetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' })
+        const doFetch = user?.id && typeof authedFetch === 'function'
+            ? authedFetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' })
+            : fetch('/api/sms/send-otp', { method: 'GET', cache: 'no-store' });
+        Promise.resolve(doFetch)
             .then((r) => (r && r.ok ? r.json() : null))
             .then((info) => {
-                if (!cancelled && info?.channels) {
-                    setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                if (cancelled || !info) return;
+                if (info.channels) setWhatsappEnabled(Boolean(info.channels.whatsapp));
+                if (info.pendingAdOffer?.offerType === 'chips25' || info.pendingAdOffer?.offerType === 'ticket35') {
+                    setPendingAdOffer(info.pendingAdOffer);
+                    if (!queryChoice) {
+                        setChoice('phone');
+                        setStage((current) => (current === 'choose' ? 'phone' : current));
+                    }
                 }
             })
             .catch(() => { /* best-effort capability check */ });
         return () => { cancelled = true; };
-    }, []);
+    }, [user?.id, queryChoice]);
 
     // A tab reload, auth refresh or application remount must not discard an
     // in-flight ten-minute SMS challenge. Scope recovery to this account.
@@ -704,7 +716,51 @@ export default function VerifyPhonePage() {
                 canonical="/hub/verify-phone"
                 noindex
             />
-            {isWelcome && nextPath && pendingDestinationLabel && !checking && !alreadyVerified && stage !== 'done' && (
+            {pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="verify-phone-ad-offer-banner"
+                    style={{
+                        width: '100%',
+                        background: '#000',
+                        padding: '12px 12px 0',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        boxSizing: 'border-box',
+                    }}
+                >
+                    <div
+                        style={{
+                            width: 'min(620px, 100%)',
+                            padding: '11px 14px',
+                            borderRadius: 6,
+                            border: pendingAdOffer.offerType === 'ticket35' ? '1px solid #38bdf8' : '1px solid #10b981',
+                            background: pendingAdOffer.offerType === 'ticket35'
+                                ? 'linear-gradient(180deg, rgba(14, 116, 144, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)'
+                                : 'linear-gradient(180deg, rgba(6, 78, 59, 0.72) 0%, rgba(11, 17, 32, 0.96) 100%)',
+                            color: '#f2f7ff',
+                            fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif",
+                            fontSize: 13,
+                            fontWeight: 600,
+                            lineHeight: 1.45,
+                            textAlign: 'center',
+                        }}
+                    >
+                        <span style={{ color: pendingAdOffer.offerType === 'ticket35' ? '#7dd3fc' : '#6ee7b7', fontWeight: 800 }}>
+                            {pendingAdOffer.offerType === 'ticket35'
+                                ? 'Reserved In KINGS CLUB: 35 Free Tournament Ticket (Valid 30 Days)'
+                                : 'Reserved In KINGS CLUB: 25 Free Bankroll Builder Chips'}
+                        </span>
+                        <span>
+                            {pendingAdOffer.offerType === 'ticket35'
+                                ? ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 35 Free Ticket'
+                                : ' · Verify Your Phone Below & Tap The 1-Click Email Link To Auto-Drop Your 25 Free Chips'}
+                        </span>
+                    </div>
+                </div>
+            )}
+            {isWelcome && nextPath && pendingDestinationLabel && !pendingAdOffer?.offerType && !checking && !alreadyVerified && stage !== 'done' && (
                 <div
                     role="status"
                     aria-live="polite"

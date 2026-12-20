@@ -329,6 +329,18 @@ async function handler(req, res) {
                     payout: payoutRes,
                 });
             }
+            await logTicketOperatorAudit(adm, {
+                actorId,
+                action,
+                targetId: id,
+                details: {
+                    username: row.username || row.display_name || null,
+                    offerType: requestedOffer,
+                    amount: payoutRes.amount || null,
+                    ticketId: payoutRes.ticketId || null,
+                    transactionId: payoutRes.transactionId || null,
+                },
+            });
             const { data: refreshed } = await adm
                 .from('club_invite_ticket_queue')
                 .select('*')
@@ -359,6 +371,21 @@ async function handler(req, res) {
                 .select('*')
                 .maybeSingle();
             if (updErr) return res.status(500).json({ error: updErr.message || 'Update failed' });
+            // Keep club_invite_promo_offers in lockstep when an admin declines or marks duplicate,
+            // so a declined/duplicate account can NEVER later auto-pay on verification.
+            if ((action === 'mark_declined' || action === 'mark_duplicate') && row.user_id) {
+                try {
+                    await adm
+                        .from('club_invite_promo_offers')
+                        .update({
+                            status: 'declined',
+                            hold_reason: `admin_${action}`,
+                            updated_at: nowIso,
+                        })
+                        .eq('user_id', row.user_id)
+                        .in('status', ['pending', 'manual_review']);
+                } catch { /* non-blocking offer decline sync */ }
+            }
             await logTicketOperatorAudit(adm, {
                 actorId,
                 action,

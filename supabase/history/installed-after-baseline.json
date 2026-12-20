@@ -2257,6 +2257,18 @@
       "sha256": "37f4d8adff63351e0f5a2fdb4c6684be545df2f45668bc9c5ce5a74e17891ef9",
       "installedVersion": "20261220212220",
       "installedName": "isolate_club_join_certification"
+    },
+    {
+      "path": "supabase/migrations/20261220213025_kings_club_ad_offer_hardening_rpcs.sql",
+      "sha256": "bcd1986039302f57fd8b99341b7a6751805752cbc2e5727a7e8794f5e2ff985b",
+      "installedVersion": "20261220213025",
+      "installedName": "kings_club_ad_offer_hardening_rpcs"
+    },
+    {
+      "path": "supabase/migrations/20261220213033_kings_club_ad_offer_hardening_triggers.sql",
+      "sha256": "f5e7ba46380786c265f2ea740bc56e225b1b227a7cc990a8bdc9a24e6eae6f0b",
+      "installedVersion": "20261220213033",
+      "installedName": "kings_club_ad_offer_hardening_triggers"
     }
   ]
 }
