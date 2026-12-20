@@ -161,8 +161,11 @@ export function writePrefillCookie(res, query = {}, secure = process.env.NODE_EN
     const prefill = decryptedOverride
         ? parseSignupPrefill({ fn: decryptedOverride.firstName, ln: decryptedOverride.lastName, email: decryptedOverride.email, phone: decryptedOverride.phone })
         : parseSignupPrefill(query);
-    if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone) return false;
-    const value = encodeURIComponent(JSON.stringify(prefill));
+    const rawOffer = String(decryptedOverride?.offer ?? first(query?.offer) ?? '').trim().toLowerCase();
+    const cleanOffer = rawOffer === 'chips25' || rawOffer === 'ticket35' ? rawOffer : '';
+    if (!prefill.firstName && !prefill.lastName && !prefill.email && !prefill.phone && !cleanOffer) return false;
+    const payload = cleanOffer ? { ...prefill, offer: cleanOffer } : prefill;
+    const value = encodeURIComponent(JSON.stringify(payload));
     appendSetCookie(res, `${PREFILL_COOKIE}=${value}; Max-Age=${PREFILL_COOKIE_TTL_S}; Path=/auth/signup; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
     return true;
 }
@@ -176,7 +179,10 @@ export function takePrefillCookie(req, res, secure = process.env.NODE_ENV === 'p
     try {
         const raw = JSON.parse(decodeURIComponent(part.slice(PREFILL_COOKIE.length + 1)));
         const clean = parseSignupPrefill({ fn: raw?.firstName, ln: raw?.lastName, email: raw?.email, phone: raw?.phone });
-        return clean.firstName || clean.lastName || clean.email || clean.phone ? clean : null;
+        const rawOffer = String(raw?.offer || '').trim().toLowerCase();
+        const cleanOffer = rawOffer === 'chips25' || rawOffer === 'ticket35' ? rawOffer : '';
+        if (!clean.firstName && !clean.lastName && !clean.email && !clean.phone && !cleanOffer) return null;
+        return cleanOffer ? { ...clean, offer: cleanOffer } : clean;
     } catch {
         return null;
     }

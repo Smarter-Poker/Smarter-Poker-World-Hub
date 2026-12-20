@@ -18,6 +18,7 @@ import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
+import { inferKingsClubAdOfferFromCampaign } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import {
   buildLeadFollowupEmail,
   buildLeadRecoveryEmail,
@@ -104,17 +105,31 @@ export default async function handler(req, res) {
 
   for (const evt of events) {
     let fieldData = evt.fieldData;
+    let adName = typeof evt.adName === 'string' ? evt.adName.trim().slice(0, 160) : null;
     if (!fieldData && graphToken) {
       const details = await fetchLeadDetailsFromGraph(evt.leadgenId, graphToken);
       if (details && Array.isArray(details.field_data)) {
         fieldData = details.field_data;
+      }
+      if (!adName && typeof details?.ad_name === 'string' && details.ad_name.trim()) {
+        adName = details.ad_name.trim().slice(0, 160);
       }
     }
     const { email, firstName, lastName, fullName, phone } = parseLeadFieldData(fieldData);
     const emailSha256 = hashEmailForCrm(email);
     const phoneSha256 = hashPhoneForLeadMatch(phone);
     if (!emailSha256 && !phoneSha256) continue;
-    const prefillToken = sealPrefillToken({ firstName, lastName, fullName, email, phone });
+    const offerType = inferKingsClubAdOfferFromCampaign({ adName: adName || '' });
+    const prefillToken = sealPrefillToken({
+      firstName,
+      lastName,
+      fullName,
+      email,
+      phone,
+      offer: offerType || undefined,
+      adId: evt.adId || undefined,
+      formId: evt.formId || undefined,
+    });
 
     let alreadyEmailed = false;
     let existingFollowup24h = null;
@@ -135,6 +150,8 @@ export default async function handler(req, res) {
         const backfillPatch = {};
         if (phoneSha256 && !existing.phone_sha256) backfillPatch.phone_sha256 = phoneSha256;
         if (prefillToken && !existing.encrypted_prefill) backfillPatch.encrypted_prefill = prefillToken;
+        if (adName) backfillPatch.ad_name = adName;
+        if (offerType) backfillPatch.offer_type = offerType;
         if (Object.keys(backfillPatch).length > 0) {
           await supabase.from('meta_lead_ads_intake').update(backfillPatch).eq('leadgen_id', evt.leadgenId);
         }
@@ -145,6 +162,8 @@ export default async function handler(req, res) {
           form_id: evt.formId,
           ad_id: evt.adId,
           adgroup_id: evt.adgroupId,
+          ad_name: adName || null,
+          offer_type: offerType || null,
           email_sha256: emailSha256 || null,
           phone_sha256: phoneSha256 || null,
           encrypted_prefill: prefillToken || null,
@@ -170,7 +189,7 @@ export default async function handler(req, res) {
 
     const targetCode = defaultInviteCode || 'ZG9YGMZ';
     const signupUrlOverride = prefillToken
-      ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}`
+      ? `https://smarter.poker/i/${encodeURIComponent(targetCode)}?p=${encodeURIComponent(prefillToken)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`
       : '';
     const updatePatch = {};
 

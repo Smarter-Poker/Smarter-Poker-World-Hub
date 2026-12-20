@@ -40,6 +40,7 @@ import { reportSignupConversion } from '../../src/lib/meta/completeRegistration'
 import { trackMetaOnce, trackMetaActivation } from '../../src/lib/meta/pixel';
 import { hasPrefillParams, rememberPrefillPhone, searchWithoutPrefill, takePrefillCookie, writePrefillCookie } from '../../src/lib/signupPrefill.mjs';
 import { resolveClubInvitePromo } from '../../src/lib/clubInvitePromo.mjs';
+import { inferKingsClubAdOfferFromCampaign, normalizeKingsClubAdOffer } from '../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { SIGNUP_AVATAR_OPTIONS, sanitizeSignupAvatarUrl } from '../../src/lib/signupAvatars.mjs';
 import { buildPokerAliasSuggestions } from '../../src/lib/pokerAliasSuggestions.mjs';
 import { buildEscapeSignupUrl } from '../../src/lib/signupEscapeUrl.mjs';
@@ -405,9 +406,17 @@ export async function getServerSideProps({ req, res, query }) {
   try {
     const binding = await import('../../src/lib/signupReferralBinding');
     const rawInvite = Array.isArray(query?.invite) ? query.invite[0] : query?.invite;
+    const requestedOffer = inferKingsClubAdOfferFromCampaign({
+      offer: query?.offer || initialPrefill?.offer,
+      utmCampaign: query?.utm_campaign,
+      utmContent: query?.utm_content,
+    });
     let referral = await binding.readOrPromoteSignupReferral(req, res);
     if (!referral && typeof rawInvite === 'string' && rawInvite.trim()) {
       referral = await binding.bindSignupReferral(req, res, rawInvite.trim(), 'club');
+    }
+    if (referral?.kind === 'club' && requestedOffer && !referral.adOffer && typeof binding.upgradeSignupReferralOffer === 'function') {
+      referral = binding.upgradeSignupReferralOffer(req, res, { adOffer: requestedOffer }) || referral;
     }
     if (referral?.kind === 'club') {
       const enriched = typeof binding.enrichClubReferralHost === 'function'
@@ -508,7 +517,17 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
   // Never read from the URL - a red first-party banner that renders whatever a
   // link says is a phishing surface. See src/lib/authErrors.js.
   const [errorDetail, setErrorDetail] = useState(null);
-  const clubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
+  const [matchedRouteBOffer, setMatchedRouteBOffer] = useState(null);
+  const rawClubReferral = referralEntry?.referral?.kind === 'club' ? referralEntry.referral : null;
+  const resolvedOfferFromQuery = normalizeKingsClubAdOffer(
+    Array.isArray(router.query?.offer) ? router.query.offer[0] : router.query?.offer,
+  );
+  const clubReferral = rawClubReferral
+    ? {
+        ...rawClubReferral,
+        adOffer: normalizeKingsClubAdOffer(rawClubReferral.adOffer) || matchedRouteBOffer || resolvedOfferFromQuery || null,
+      }
+    : null;
   const clubPromo = clubReferral && typeof resolveClubInvitePromo === 'function'
     ? resolveClubInvitePromo(clubReferral)
     : null;
@@ -634,6 +653,9 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
         }));
         if (data.phone && typeof rememberPrefillPhone === 'function') {
           rememberPrefillPhone(data.phone);
+        }
+        if (data.offerType) {
+          setMatchedRouteBOffer(normalizeKingsClubAdOffer(data.offerType));
         }
         setRouteBStatus('matched');
       } else {
@@ -2332,6 +2354,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
                 )}
                 <div className="club-invite-brand-copy">
                   <span className="club-invite-eyebrow">Smarter.Poker · {clubDisplayName}</span>
+                  {clubPromo?.offerBadge && (
+                    <span className="club-invite-offer-badge" data-testid="club-invite-offer-badge">
+                      {clubPromo.offerBadge}
+                    </span>
+                  )}
                   <p className="club-invite-promise">
                     {clubPromo?.step1Promise || `Finish Your Free Smarter.Poker Account Below To Join ${clubDisplayName}.`}
                   </p>
@@ -2681,6 +2708,11 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
             .club-invite-info-notice {
               padding: 10px 12px; border-radius: 8px; background: rgba(79, 197, 255, 0.12);
               border: 1px solid rgba(79, 197, 255, 0.35); color: #dff4ff; font-size: 13.5px;
+            }
+            .club-invite-offer-badge {
+              display: inline-block; margin: 4px 0 2px; padding: 3px 9px; border-radius: 999px;
+              font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+              color: #fde68a; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.48);
             }
             .bridge-signup-form { display: grid; gap: 13px; margin: 0; }
             .bridge-signup-form .bridge-field, .bridge-signup-form .bridge-fields { min-width: 0; }

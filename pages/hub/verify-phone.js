@@ -642,21 +642,32 @@ export default function VerifyPhonePage() {
     }, [router, nextPath, promoChips, choice]);
 
     // The confirmed server result is shown once, then every player continues.
-    // Cancel navigation if this page unmounts before the two-second toast ends.
+    // Give extra reading time when a 1-click email verification link is waiting.
+    // Cancel navigation if this page unmounts before the toast ends.
+    const adOfferResult = result?.adOffer || null;
+    const waitingEmailForAdOffer = adOfferResult?.status === 'waiting_email_verification';
     useEffect(() => {
         if (stage !== 'done') return undefined;
-        const timer = setTimeout(goHub, 2000);
+        const timer = setTimeout(goHub, waitingEmailForAdOffer ? 5500 : 2000);
         return () => clearTimeout(timer);
-    }, [stage, goHub]);
+    }, [stage, goHub, waitingEmailForAdOffer]);
 
     const welcomeDiamonds = Number(result?.welcomeDiamonds || 0);
     const bonusDiamonds = Number(result?.diamondsAwarded || 0);
     const packageStatus = result?.packageStatus || (welcomeDiamonds > 0 ? 'granted' : 'already_claimed');
     const doneLead = packageStatus === 'withheld_disposable'
         ? 'Your Phone Number Is Verified. The 500 Free Diamonds Are Not Available To Accounts Registered With A Temporary Email Address.'
-        : choice === 'vip'
-            ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
-            : 'Your Phone Number Is Verified.';
+        : adOfferResult?.status === 'auto_issued' && adOfferResult?.offerType === 'ticket35'
+            ? 'Your Phone And Email Are Verified. Your 35 Free Tournament Ticket Has Been Added To Your KINGS CLUB Cashier (Valid 30 Days)!'
+            : adOfferResult?.status === 'auto_issued' && adOfferResult?.offerType === 'chips25'
+                ? 'Your Phone And Email Are Verified. 25 Free Bankroll Builder Chips Have Been Added To Your KINGS CLUB Wallet!'
+                : waitingEmailForAdOffer && adOfferResult?.offerType === 'ticket35'
+                    ? 'Your Phone Is Verified! One Last Step: Tap The Verification Link We Just Emailed You To Auto-Unlock Your 35 Free Tournament Ticket.'
+                    : waitingEmailForAdOffer && adOfferResult?.offerType === 'chips25'
+                        ? 'Your Phone Is Verified! One Last Step: Tap The Verification Link We Just Emailed You To Auto-Unlock Your 25 Free Bankroll Builder Chips.'
+                        : choice === 'vip'
+                            ? 'Your Phone Number Is Verified. Next, Join VIP For $1 To Get 500 Diamonds And 25 Chips.'
+                            : 'Your Phone Number Is Verified.';
 
     return (
         <>

@@ -10,6 +10,7 @@
  *     and populates the signup form cleanly without exposing any non-matching records.
  */
 import { createHash } from 'node:crypto';
+import { inferKingsClubAdOfferFromCampaign } from '../acquisition/kingsClubAdOffers.mjs';
 
 export function normalizeLeadPhoneDigits(raw) {
   if (typeof raw !== 'string' && typeof raw !== 'number') return '';
@@ -37,7 +38,7 @@ export async function lookupLeadPrefillByPhone(
   try {
     const { data, error } = await supabase
       .from('meta_lead_ads_intake')
-      .select('leadgen_id, first_name, encrypted_prefill, created_at')
+      .select('leadgen_id, first_name, encrypted_prefill, offer_type, ad_name, ad_id, form_id, created_at')
       .eq('phone_sha256', phoneHash)
       .gte('created_at', cutoffIso)
       .order('created_at', { ascending: false })
@@ -64,6 +65,11 @@ export async function lookupLeadPrefillByPhone(
       return { matched: false };
     }
 
+    const offerType = inferKingsClubAdOfferFromCampaign({
+      offer: decrypted?.offer || data.offer_type,
+      adName: data.ad_name,
+    });
+
     return {
       matched: true,
       leadgenId: data.leadgen_id,
@@ -71,6 +77,9 @@ export async function lookupLeadPrefillByPhone(
       lastName,
       email,
       phone: cleanPhone,
+      ...(offerType ? { offerType } : {}),
+      ...(data.ad_id || decrypted?.adId ? { adId: data.ad_id || decrypted?.adId } : {}),
+      ...(data.form_id || decrypted?.formId ? { formId: data.form_id || decrypted?.formId } : {}),
     };
   } catch {
     return { matched: false };

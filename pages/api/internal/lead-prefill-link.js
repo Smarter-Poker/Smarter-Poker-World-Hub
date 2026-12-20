@@ -17,6 +17,7 @@ import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs'
 import { buildLeadFollowupEmail } from '../../../src/lib/meta/leadAdsWebhook.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
+import { inferKingsClubAdOfferFromCampaign } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
 const DEFAULT_INVITE_CODE = 'ZG9YGMZ';
@@ -48,6 +49,16 @@ export default async function handler(req, res) {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toUpperCase() : DEFAULT_INVITE_CODE;
   const inviteCode = INVITE_CODE_RE.test(rawCode) ? rawCode : DEFAULT_INVITE_CODE;
+  const adName = typeof body.adName === 'string' && body.adName.trim() ? body.adName.trim().slice(0, 160) : null;
+  const formName = typeof body.formName === 'string' && body.formName.trim() ? body.formName.trim().slice(0, 160) : null;
+  const adIdTop = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
+  const formIdTop = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;
+  const offerType = inferKingsClubAdOfferFromCampaign({
+    offer: body.offer || body.offerType,
+    adName: adName || '',
+    formName: formName || '',
+    utmCampaign: typeof body.utmCampaign === 'string' ? body.utmCampaign : '',
+  });
 
   const token = sealPrefillToken({
     firstName: typeof body.firstName === 'string' ? body.firstName : undefined,
@@ -55,13 +66,16 @@ export default async function handler(req, res) {
     fullName: typeof body.fullName === 'string' ? body.fullName : (typeof body.name === 'string' ? body.name : undefined),
     email: typeof body.email === 'string' ? body.email : undefined,
     phone: typeof body.phone === 'string' ? body.phone : undefined,
+    offer: offerType || undefined,
+    adId: adIdTop || undefined,
+    formId: formIdTop || undefined,
   });
 
   if (!token) {
     return res.status(400).json({ ok: false, error: 'No valid lead details or signing key unavailable' });
   }
 
-  const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}`;
+  const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}${offerType ? `&offer=${encodeURIComponent(offerType)}` : ''}`;
   let scheduledFollowups = 0;
 
   // Persist sealed Route B prefill + phone_sha256 + ad attribution on meta_lead_ads_intake
@@ -98,6 +112,8 @@ export default async function handler(req, res) {
           ...(adgroupId ? { adgroup_id: adgroupId } : {}),
           ...(formId ? { form_id: formId } : {}),
           ...(pageId ? { page_id: pageId } : {}),
+          ...(adName ? { ad_name: adName } : {}),
+          ...(offerType ? { offer_type: offerType } : {}),
           encrypted_prefill: token,
           ...(firstName ? { first_name: firstName.slice(0, 64) } : {}),
         }, { onConflict: 'leadgen_id' });
@@ -117,6 +133,8 @@ export default async function handler(req, res) {
             ...(adgroupId ? { adgroup_id: adgroupId } : {}),
             ...(formId ? { form_id: formId } : {}),
             ...(pageId ? { page_id: pageId } : {}),
+            ...(adName ? { ad_name: adName } : {}),
+            ...(offerType ? { offer_type: offerType } : {}),
             encrypted_prefill: token,
           }).eq('leadgen_id', latest.leadgen_id);
           targetLeadRow = latest;
@@ -192,6 +210,7 @@ export default async function handler(req, res) {
   return res.status(200).json({
     ok: true,
     inviteCode,
+    offerType: offerType || null,
     url,
     scheduledFollowups,
   });

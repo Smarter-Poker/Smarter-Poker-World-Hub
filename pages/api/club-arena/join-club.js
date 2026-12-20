@@ -276,6 +276,22 @@ export default async function handler(req, res) {
             console.warn('[join-club] club invite chip offer claim skipped:', offerErr?.message || offerErr);
           }
 
+          // Kings Club Ad Offer Auto-Payout (25 Chips / 35 Ticket from Midway Union promo wallet):
+          // Fires immediately if the player already verified BOTH phone and email before joining.
+          if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
+            try {
+              const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
+              const { notify } = await import('../../../src/lib/notify.js');
+              await attemptKingsClubAdOfferAutoPayout(getSupabase(), {
+                userId: user.id,
+                email: user.email || '',
+                notifyOwner: (args) => notify(getSupabase(), { ...args, type: 'club_invite_joined', withPush: true }),
+              });
+            } catch (adOfferErr) {
+              console.warn('[join-club] Kings Club ad offer auto-payout skipped:', adOfferErr?.message || adOfferErr);
+            }
+          }
+
           // Mark pending host ticket queue entry as joined + log club_joined funnel milestone
           try {
             const { data: qRows } = await getSupabase()

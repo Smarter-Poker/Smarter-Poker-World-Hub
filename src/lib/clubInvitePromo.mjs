@@ -14,6 +14,8 @@
  * All UI copy here follows Dan's Title Case rule and contains zero em dashes.
  */
 
+import { normalizeKingsClubAdOffer } from './acquisition/kingsClubAdOffers.mjs';
+
 export const KINGS_CLUB_NUMBER = '25450';
 
 export function isKingsClubInvite(referral) {
@@ -42,34 +44,55 @@ export function formatClubHostIdentity(referral) {
 export function resolveClubInvitePromo(referral) {
   const { clubDisplayName, hostDisplayName, hostShortName, hostInitials } = formatClubHostIdentity(referral);
   const hasTicketPromo = isKingsClubInvite(referral);
+  const adOffer = hasTicketPromo ? normalizeKingsClubAdOffer(referral?.adOffer) : null;
   const figureLines = Array.isArray(referral?.figureLines)
     ? referral.figureLines.filter((line) => typeof line === 'string' && line.trim()).slice(0, 3)
     : [];
 
-  const step1Promise = hasTicketPromo
-    ? `Finish Your Free Smarter.Poker Account Below To Claim Your Tournament Ticket And Join ${clubDisplayName}.`
-    : `Finish Your Free Smarter.Poker Account Below To Join ${clubDisplayName} With ${hostDisplayName}.`;
+  let step1Promise;
+  let step1Subline;
+  let step2Subline;
+  let completionTicketLine;
+  let offerBadge = null;
 
-  const step1Subline = hasTicketPromo
-    ? `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias To Join ${clubDisplayName} And Get Your Username For Your Ticket.`
-    : `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias And Join ${clubDisplayName}.`;
-
-  const step2Subline = hasTicketPromo
-    ? `Step 2: Pick Your Poker Alias Below To Finish Joining ${clubDisplayName}, Then Send Your Username To ${hostDisplayName} For Your Ticket.`
-    : `Step 2: Pick Your Poker Alias Below To Finish Setting Up Your Account And Enter ${clubDisplayName}.`;
-
-  const completionTicketLine = hasTicketPromo
-    ? `Send This Username To Your Host (${hostDisplayName}) For Your Tournament Ticket.`
-    : `Share This Username With ${hostDisplayName} Or Tap Below To Enter ${clubDisplayName}.`;
+  if (adOffer === 'chips25') {
+    offerBadge = 'Auto-Drop: 25 Free Bankroll Builder Chips';
+    step1Promise = `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive 25 Free Bankroll Builder Chips In ${clubDisplayName}.`;
+    step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias & Avatar To Join ${clubDisplayName} · Verify Phone & Email For Instant 25 Free Chips.`;
+    step2Subline = `Step 2: Pick Your Poker Alias & Avatar Below To Join ${clubDisplayName}, Then Verify Your Phone & Email To Auto-Receive Your 25 Free Chips.`;
+    completionTicketLine = `Verify Your Phone & Email Next And Your 25 Free Bankroll Builder Chips Will Drop Automatically Into Your ${clubDisplayName} Wallet.`;
+  } else if (adOffer === 'ticket35') {
+    offerBadge = 'Auto-Drop: 35 Free Tournament Ticket (30 Days)';
+    step1Promise = `Finish Your Free Smarter.Poker Account And Verify Your Phone & Email To Automatically Receive Your 35 Free Tournament Ticket In ${clubDisplayName}.`;
+    step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias & Avatar To Join ${clubDisplayName} · Verify Phone & Email For Your Instant 35 Ticket.`;
+    step2Subline = `Step 2: Pick Your Poker Alias & Avatar Below To Join ${clubDisplayName}, Then Verify Your Phone & Email To Auto-Receive Your 35 Tournament Ticket (Valid 30 Days).`;
+    completionTicketLine = `Verify Your Phone & Email Next And Your 35 Free Tournament Ticket (Valid 30 Days) Will Drop Automatically Into Your ${clubDisplayName} Cashier.`;
+  } else if (hasTicketPromo) {
+    step1Promise = `Finish Your Free Smarter.Poker Account Below To Claim Your Tournament Ticket And Join ${clubDisplayName}.`;
+    step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias To Join ${clubDisplayName} And Get Your Username For Your Ticket.`;
+    step2Subline = `Step 2: Pick Your Poker Alias Below To Finish Joining ${clubDisplayName}, Then Send Your Username To ${hostDisplayName} For Your Ticket.`;
+    completionTicketLine = `Send This Username To Your Host (${hostDisplayName}) For Your Tournament Ticket.`;
+  } else {
+    step1Promise = `Finish Your Free Smarter.Poker Account Below To Join ${clubDisplayName} With ${hostDisplayName}.`;
+    step1Subline = `Step 1: Create Your Free Account · Step 2: Pick Your Poker Alias And Join ${clubDisplayName}.`;
+    step2Subline = `Step 2: Pick Your Poker Alias Below To Finish Setting Up Your Account And Enter ${clubDisplayName}.`;
+    completionTicketLine = `Share This Username With ${hostDisplayName} Or Tap Below To Enter ${clubDisplayName}.`;
+  }
 
   const smsBody = (alias) => (
-    hasTicketPromo
-      ? `Hey ${hostShortName}, my Smarter.Poker username is ${alias} - ready for my ${clubDisplayName} tournament ticket!`
-      : `Hey ${hostShortName}, I just joined ${clubDisplayName} on Smarter.Poker - my username is ${alias}!`
+    adOffer === 'chips25'
+      ? `Hey ${hostShortName}, my Smarter.Poker username is ${alias} - just joined ${clubDisplayName} for the 25 chip Bankroll Builder!`
+      : adOffer === 'ticket35'
+        ? `Hey ${hostShortName}, my Smarter.Poker username is ${alias} - just joined ${clubDisplayName} for the 35 tournament ticket!`
+        : hasTicketPromo
+          ? `Hey ${hostShortName}, my Smarter.Poker username is ${alias} - ready for my ${clubDisplayName} tournament ticket!`
+          : `Hey ${hostShortName}, I just joined ${clubDisplayName} on Smarter.Poker - my username is ${alias}!`
   );
 
   return {
     hasTicketPromo,
+    adOffer,
+    offerBadge,
     clubDisplayName,
     hostDisplayName,
     hostShortName,
