@@ -99,3 +99,19 @@ test('a refused phone award offers support without advertising a credit or takin
   const missingSetup = fixture({stage:'code', code:'', whatsappEnabled:false});
   assert.ok(missingSetup.find(n=>n?.props?.children?.[0]?.props?.children==='WhatsApp').props.disabled);
 });
+
+test('the console labels both reward panels on entry, code and verified visits', () => {
+  for (const choice of ['phone', 'vip']) {
+    for (const stage of ['phone', 'code', 'verified']) {
+      const f = fixture({ choice, stage, alreadyVerified: stage === 'verified' });
+      const vip = f.find(n => n?.props?.['data-vip-plate'] === '');
+      const diamonds = f.find(n => n?.props?.['data-diamond-plate'] === '');
+      assert.ok(vip && diamonds, 'both printed offers must have current UI labels');
+      assert.deepEqual(Array.from(vip.props.children, n => n.props.children), ['$1 VIP Signup', 'Separate Purchase']);
+      const label = diamonds.props.children[0].props.children;
+      assert.equal(label, stage === 'verified' ? 'Phone Verified' : '500 Diamonds');
+      assert.equal(diamonds.props.children[1].props.children, stage === 'verified' ? 'On This Account' :
+        choice === 'vip' ? '+ 25 Chips With $1 VIP' : 'Free With Verification');
+    }
+  }
+});
