@@ -231,7 +231,12 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
       };
       Object.assign(subscription, { current_period_start: start, current_period_end: end, latest_invoice: id });
       invoices.set(id, invoice);
-      if (!i) await deliver('checkout.session.completed', session, 'Checkout');
+      if (!i) {
+        await deliver('checkout.session.completed', session, 'Checkout');
+        // A signed paid session must stand on its own if the invoice notification is lost.
+        assert.deepEqual(await balance(), { chips: 25, diamonds: 500, terms: 1 });
+        assert.equal(emails.length, 1);
+      }
       if (i === 1) {
         invoices.set(id, { ...invoice, status: 'open', paid: false, amount_paid: 0, charge: null, payment_intent: null });
         await deliver('customer.subscription.updated', subscription, 'Open');
@@ -248,6 +253,10 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
         assert.equal(alerts.length, 1);
         assert.equal((await balance()).chips, 25);
         await admin.query("DELETE FROM ca_payout_freeze WHERE scope='diamond_issuance'");
+        // Explicit member recovery can complete the interrupted credit before the webhook retries.
+        const restored = await checkCurrentVipRewards(db, stripe, user, (start + 28860) * 1000);
+        assert.equal(restored.status, 'verified');
+        assert.deepEqual(await balance(), { chips: 45, diamonds: 1000, terms: 2 });
       }
       if (i === 2) {
         // Move the prior isolated posting to its provider date. The PostgreSQL test
@@ -256,7 +265,20 @@ export async function verifyVipCycles({ admin, worker, replay, read, club }) {
           [user, invoices.get('in_Cycle1').status_transitions.paid_at]);
         // The signed subscription update arrived before payment notification.
         // Member recovery and later webhook must converge on the same invoice.
+        await deliver('customer.subscription.updated', { ...subscription, latest_invoice: intro }, 'Stale');
+        assert.deepEqual(await balance(), { chips: 45, diamonds: 1000, terms: 2 });
+        // No invoice event yet. An interrupted secondary signal must also
+        // notify operations, release its claim and retry the identical event.
+        await admin.query("INSERT INTO ca_payout_freeze(scope) VALUES ('diamond_issuance')");
+        await deliver('customer.subscription.updated', subscription, 'Projected', 500);
+        assert.equal(alerts.length, 2);
+        assert.equal(alerts[1][0].payload.invoice_id, id);
+        assert.equal((await balance()).diamonds, 1000);
+        assert.equal(emails.length, 3);
+        await admin.query("DELETE FROM ca_payout_freeze WHERE scope='diamond_issuance'");
         await deliver('customer.subscription.updated', subscription, 'Projected');
+        assert.deepEqual(await balance(), { chips: 65, diamonds: 1500, terms: 3 });
+        assert.equal(emails.length, 4);
         const result = await checkCurrentVipRewards(db, stripe, user, (start + 3660) * 1000);
         assert.deepEqual(result, { kind: 'renewal', status: 'verified', chips: 20, diamonds: 500 });
       }

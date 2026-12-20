@@ -67,7 +67,7 @@ export function vipReminder(membership, now = Date.now()) {
 
 // Deliberately excludes signed links, club names, payment details and IDs.
 export function vipHistoryCsv(history) {
-  const rows = [['Source', 'Date UTC', 'Event', 'Paid USD', 'Due USD', 'Chips Posted', 'Diamonds Posted']];
+  const rows = [['Source', 'Date UTC', 'Event', 'Paid USD', 'Due USD', 'Chips Recorded', 'Diamonds Recorded']];
   const amount = cents => Number.isSafeInteger(cents) && cents >= 0 ? (cents / 100).toFixed(2) : '';
   const count = value => Number.isSafeInteger(value) && value > 0 ? value : '';
   const label = text => typeof text === 'string' && /^[A-Za-z ]+$/.test(text) ? text : 'Unknown';

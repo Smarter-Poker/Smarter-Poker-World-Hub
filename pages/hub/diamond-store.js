@@ -914,6 +914,7 @@ export default function DiamondStorePage({
   // render identical to SSR, then resolve the account after hydration.
   const [storeClientReady, setStoreClientReady] = useState(false);
   const activeStoreAccountRef = useRef(null);
+  const storeProfileReadRef = useRef(0);
   const diamondCardAttemptRef = useRef(0);
   const diamondCardAbortRef = useRef(null);
   const [changeCard, setChangeCard] = useState(null);
@@ -1012,6 +1013,7 @@ export default function DiamondStorePage({
   useIsomorphicLayoutEffect(() => {
     const accountChanged = activeStoreAccountRef.current !== committedStoreAccountId;
     activeStoreAccountRef.current = committedStoreAccountId;
+    storeProfileReadRef.current += 1;
     diamondCardAttemptRef.current += 1;
     const invalidatedDiamondCardAttempt = !!diamondCardAbortRef.current;
     diamondCardAbortRef.current?.abort();
@@ -1674,10 +1676,45 @@ export default function DiamondStorePage({
     []
   );
 
-  // Bind every private profile field to the currently committed account. A
-  // mount-only read leaves account A rendered after the auth provider commits
-  // account B, so reset before paint above and accept this read only while the
-  // same owner remains current.
+  // Bind every private profile field to one owner snapshot. Removing a
+  // channel cannot cancel an in-flight read. A later refresh or purchase
+  // also supersedes earlier reads even when the account stays the same.
+  const refreshStoreProfile = useCallback(async (cancelled) => {
+    const expectedAccountId = committedStoreAccountId;
+    // A cold session can be authenticated before storage is populated.
+    // Still reject a conflicting stored identity or a sign-out mid-read.
+    const storedAccountId = getAuthUser()?.id;
+    const stale = () => {
+      const currentId = getAuthUser()?.id;
+      return cancelled() ||
+        activeStoreAccountRef.current !== expectedAccountId ||
+        ((storedAccountId || currentId) && currentId !== expectedAccountId);
+    };
+    if (!expectedAccountId || stale()) return;
+    const read = ++storeProfileReadRef.current;
+    try {
+      const { data: profile, error } = await readOwnProfile(
+        supabase,
+        'is_vip, vip_tier, vip_expires_at, diamonds, diamond_multiplier',
+        { expectId: expectedAccountId }
+      );
+      if (stale() || read !== storeProfileReadRef.current) return;
+      if (error) throw error;
+      if (!profile) return;
+      setIsVip(!!profile.is_vip);
+      setVipTier(profile.vip_tier || null);
+      setVipExpiresAt(profile.vip_expires_at || null);
+      if (profile.diamonds != null) setDiamondBalance(Number(profile.diamonds));
+      if (profile.diamond_multiplier != null) {
+        setDiamondMultiplier(Number(profile.diamond_multiplier));
+      }
+    } catch (error) {
+      if (!stale() && read === storeProfileReadRef.current) {
+        console.warn('[Diamond Store] VIP refresh failed:', error?.message || error);
+      }
+    }
+  }, [committedStoreAccountId]);
+
   useEffect(() => {
     let cancelled = false;
     const expectedAccountId = committedStoreAccountId;
@@ -1707,16 +1744,7 @@ export default function DiamondStorePage({
         )
           return;
         setUser(authUser);
-        const { data: profile, error: profileError } = await readOwnProfile(supabase, 'is_vip, vip_tier, vip_expires_at, diamonds, diamond_multiplier', { expectId: expectedAccountId });
-        if (profileError) throw profileError;
-        if (cancelled || activeStoreAccountRef.current !== expectedAccountId) return;
-        setIsVip(!!profile?.is_vip);
-        setVipTier(profile?.vip_tier || null);
-        setVipExpiresAt(profile?.vip_expires_at || null);
-        if (profile?.diamonds != null) setDiamondBalance(Number(profile.diamonds));
-        if (profile?.diamond_multiplier != null) {
-          setDiamondMultiplier(Number(profile.diamond_multiplier));
-        }
+        await refreshStoreProfile(() => cancelled);
       } catch (error) {
         if (!cancelled && activeStoreAccountRef.current === expectedAccountId) {
           console.warn('[DiamondStore] Authentication readiness failed:', error?.message || error);
@@ -1730,80 +1758,31 @@ export default function DiamondStorePage({
     return () => {
       cancelled = true;
     };
-  }, [authInitializing, committedStoreAccountId, contextUser]);
-  // Realtime subscription: live updates (read actual VIP status from payload)
+  }, [authInitializing, committedStoreAccountId, contextUser, refreshStoreProfile]);
+
   useEffect(() => {
-    if (!user?.id) return;
-    const _ch = supabase
-      .channel(`dstore:${user?.id}`)
+    if (!committedStoreAccountId) return;
+    let cancelled = false;
+    const refresh = () => refreshStoreProfile(() => cancelled);
+    // Realtime omits private balance fields. Treat its row as an invalidation
+    // so delayed payloads cannot mix an old VIP tier with a new balance.
+    const channel = supabase
+      .channel(`dstore:${committedStoreAccountId}`)
       .on(
         'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${user?.id}` },
-        async (payload) => {
-          const row = { ...(payload.new || {}) };
-          // The balance and multiplier are the owner's alone (2026-09-30), so
-          // Realtime leaves them out of the payload even here, on the owner's
-          // own row. Read them through the owner path when they are missing.
-          if (row.diamonds === undefined || row.diamond_multiplier === undefined) {
-            const { data: own } = await readOwnProfile(supabase, 'diamonds, diamond_multiplier', {
-              expectId: user.id,
-            });
-            if (own) Object.assign(row, own);
-          }
-          if (row.is_vip !== undefined) {
-            setIsVip(!!row.is_vip);
-          }
-          if (row.diamond_multiplier !== undefined) {
-            setDiamondMultiplier(Number(row.diamond_multiplier));
-          }
-          if (row.vip_tier !== undefined) {
-            setVipTier(row.vip_tier || null);
-          }
-          if (row.vip_expires_at !== undefined) {
-            setVipExpiresAt(row.vip_expires_at || null);
-          }
-          if (row.diamonds !== undefined) {
-            setDiamondBalance(Number(row.diamonds));
-          }
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${committedStoreAccountId}` },
+        (payload) => {
+          if (payload.new?.id === committedStoreAccountId) return refresh();
         }
       )
       .subscribe();
-    return () => {
-      supabase.removeChannel(_ch);
-    };
-  }, [user?.id]);
-
-  // Cross-tab diamond purchase sync: refresh balance when another tab purchases
-  useEffect(() => {
-    let cancelled = false;
-    const cleanup = listenBroadcast('smarter_poker_diamond_sync', () => {
-      // Another tab changed the shared wallet or membership. Refresh every
-      // field this page renders so its balance and entitlement card cannot
-      // drift independently.
-      if (user?.id) {
-        readOwnProfile(supabase, 'is_vip, vip_tier, vip_expires_at, diamonds, diamond_multiplier', { expectId: user.id })
-          .then(({ data, error }) => {
-            if (error) {
-              console.warn('[Diamond Store] VIP refresh failed:', error.message || error);
-              return;
-            }
-            if (!cancelled && data) {
-              setIsVip(!!data.is_vip);
-              setVipTier(data.vip_tier || null);
-              setVipExpiresAt(data.vip_expires_at || null);
-              if (data.diamonds != null) setDiamondBalance(Number(data.diamonds));
-              if (data.diamond_multiplier != null) {
-                setDiamondMultiplier(Number(data.diamond_multiplier));
-              }
-            }
-          });
-      }
-    });
+    const cleanup = listenBroadcast('smarter_poker_diamond_sync', refresh);
     return () => {
       cancelled = true;
       cleanup();
+      supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [committedStoreAccountId, refreshStoreProfile]);
 
   const refreshDiamondPackageCatalog = useCallback(async ({ signal } = {}) => {
     const response = await boundedCommerceFetch(
@@ -2254,12 +2233,13 @@ export default function DiamondStorePage({
         cost: commerceIntent.intent.cost,
       });
       if (verifiedPurchase) {
+        const purchaseRead = ++storeProfileReadRef.current;
         let replayProfile = null;
         let replayProfileError = null;
         if (verifiedPurchase.idempotent) {
           const { data: profile, error: profileError } = await readOwnProfile(supabase, 'is_vip, vip_tier, vip_expires_at, diamonds, diamond_multiplier', { expectId: expectedAccountId });
           if (!attemptIsCurrent()) return false;
-          replayProfile = profile;
+          if (purchaseRead === storeProfileReadRef.current) replayProfile = profile;
           replayProfileError =
             profileError ||
             (!profile ? new Error('Current Marketplace Profile Was Not Found.') : null);

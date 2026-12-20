@@ -89,7 +89,7 @@ export default function PwaUpdatePill() {
       style={{
         position: 'fixed',
         right: 14,
-        bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+        bottom: 'calc(var(--sp-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 14px)',
         zIndex: 9998,
         display: 'flex',
         alignItems: 'center',

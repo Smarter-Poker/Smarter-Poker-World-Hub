@@ -14,7 +14,7 @@ export function paidVipIntro(session) {
 
 // Only report grants on this invoice. Existing VIP time, wallet balances and
 // earlier phone rewards are not evidence that the signup was fulfilled.
-export function vipSignupReceipt(session, membership, profile, award, now = Date.now()) {
+export function vipSignupReceipt(session, membership, profile, award, now = Date.now(), postings = null) {
   const owner = session.metadata?.user_id;
   const sub = id(session.subscription);
   const invoice = id(session.invoice);
@@ -30,8 +30,10 @@ export function vipSignupReceipt(session, membership, profile, award, now = Date
   const matched = bound && award?.user_id === owner && award.stripe_subscription_id === sub
     && award.stripe_invoice_id === invoice && award.amount_paid_cents === session.amount_total;
   const valid = matched && award.reversed_at === null;
-  const diamonds = valid && award.diamonds_status === 'granted' && award.diamonds === VIP_SIGNUP_PROMO.diamonds;
-  const chips = valid && award.chips_status === 'granted' && award.chips_detail?.success === true
+  const diamonds = valid && postings?.diamonds === VIP_SIGNUP_PROMO.diamonds
+    && award.diamonds_status === 'granted' && award.diamonds === VIP_SIGNUP_PROMO.diamonds;
+  const chips = valid && postings?.chips === VIP_SIGNUP_PROMO.chips
+    && award.chips_status === 'granted' && award.chips_detail?.success === true
     && award.chips_detail.amount === VIP_SIGNUP_PROMO.chips;
   const club = chips && award.chips_detail.club;
   let action = 'verify';
@@ -40,7 +42,7 @@ export function vipSignupReceipt(session, membership, profile, award, now = Date
   else if (valid && !chips && award.chips_status === 'phone_not_verified') action = 'phone';
   else if (valid && !chips && award.chips_status === 'waiting_for_club_join') action = 'club';
   else if ((membership && (!bound || membership.status !== 'active')) ||
-    (award && (!valid || (!chips && !['pending','error'].includes(award.chips_status))))) action = 'support';
+    (award && (!valid || (!chips && !['pending','error','granted'].includes(award.chips_status))))) action = 'support';
   return {
     vipThrough: active ? expires : null,
     renewsAt: active && membership.cancel_at_period_end === false

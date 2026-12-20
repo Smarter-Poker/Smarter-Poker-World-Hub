@@ -2727,8 +2727,10 @@ export default async function handler(req, res) {
 
       // SECURITY: Only allow post-checkout redirects to our exact origin.
       // Defaults return each product to its own storefront.
+      // Even an older client can request a page that has no receipt handler.
+      // A subscription must return with the provider session ID to the VIP store.
       const safeSuccessUrl = resolveCheckoutRedirect(
-        successUrl,
+        type === 'subscription' ? null : successUrl,
         baseUrl,
         `${returnRoute}?success=true&session_id={CHECKOUT_SESSION_ID}`
       );

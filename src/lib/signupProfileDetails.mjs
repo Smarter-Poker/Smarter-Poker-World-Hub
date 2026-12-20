@@ -100,6 +100,7 @@ export function socialProfileValues(data, today = new Date()) {
         state: outsideUs ? null : data.state,
         country: outsideUs ? data.country : US_COUNTRY,
         birth_year: Number(data.birthYear),
+        social_profile_completed: true,
         ...(cleanAvatarUrl ? { avatar_url: cleanAvatarUrl, arena_avatar_url: cleanAvatarUrl } : {}),
     };
     return {
