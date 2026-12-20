@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { MessageCircle, X, ExternalLink, Settings, Check } from './DockIcons';
-import { DOCK_STORAGE_PREFIX, dockId, dockName, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
+import { DOCK_STORAGE_PREFIX, dockId, dockName, dockAccountLabel, dockLayout, dockNotificationLayout, dockHasSurface, dockFailureText, dockPreviewLayout, isDockResolutionCurrent, restoreDock, updateDock, updateDockPreviews } from './dockState.mjs';
 import MessengerChat from './MessengerChat';
 import { createDockContinuityOwner } from './dockContinuityOwner.mjs';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
@@ -424,7 +424,7 @@ export default function MessengerDock({ services }) {
                     {(error || inboxError) && <div key="dock-inbox-error" role="alert"><p>{error || inboxError}</p><button type="button" onClick={() => requestRefresh()}>Retry</button></div>}
                     {!loading && !error && !inboxError && !conversations.length && <p key="dock-inbox-empty"><span>No Conversations Yet</span></p>}
                     {conversations.map(conversation => <button type="button" className="dock-conversation" key={conversation.id} onClick={() => resolve(conversation.id)}>
-                        <Portrait conversation={conversation} /><span><strong>{dockName(conversation)}</strong><small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small></span>
+                        <Portrait conversation={conversation} /><span><strong data-user-content title={dockAccountLabel(conversation, actorId)}>{dockAccountLabel(conversation, actorId)}</strong><small>{messengerPreviewText(conversation.last_message_preview, 60) || 'Open Conversation'}</small></span>
                         {conversation.unreadCount > 0 && <b className="dock-count">{conversation.unreadCount}</b>}
                     </button>)}
                 </div>

@@ -49,7 +49,7 @@ export function compareConversations(left, right, pins = new Set()) {
     return timestamp(right?.last_message_at) - timestamp(left?.last_message_at);
 }
 
-export function organizeConversations(conversations, { pinnedIds = [], unreadOnly = false, query = '' } = {}) {
+export function organizeConversations(conversations, { pinnedIds = [], unreadOnly = false, query = '', viewerId } = {}) {
     const pins = new Set(pinnedIds);
     const needle = String(query || '').trim().toLowerCase();
     return [...(Array.isArray(conversations) ? conversations : [])]
@@ -58,7 +58,9 @@ export function organizeConversations(conversations, { pinnedIds = [], unreadOnl
             if (unreadOnly && !conversationNeedsAttention(conversation)) return false;
             if (!needle) return true;
             const other = conversation.otherUser || {};
-            return [other.display_name, other.username, conversation.title, conversation.group_name]
+            const staffName = viewerId && conversation.staffName?.viewerId === viewerId ? conversation.staffName.realName : null;
+            const handle = conversation.pokerAlias ? '@' + conversation.pokerAlias.replace(/^@/, '') : null;
+            return [other.display_name, other.username, staffName, handle, conversation.title, conversation.group_name]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(needle));
         })

@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
 import { requestCall } from '../../calls/CallProvider';
 import { messengerPreviewText } from '../../../lib/messengerPreview.mjs';
-import { dockFailureText, dockName } from './dockState.mjs';
+import { dockFailureText, dockName, dockAccount, dockAccountLabel } from './dockState.mjs';
 import { visibleMessageBoundary, isMessageId, CONTINUITY_PREFIX } from './messengerContinuity.mjs';
 import { createMessengerSendOperation, restoreMessengerSendOperations, performMessengerSend,
     mergeMessengerPendingMessages, reconcileMessengerMessage, messengerOperationMessage, acknowledgeMessengerSend } from './messengerSendOperation.mjs';
@@ -439,6 +439,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
         return { ok: response.ok, status: response.status, data };
     };
     const name = dockName(conversation);
+    const account = dockAccount(conversation, actorId);
     const rawChatAvatar = typeof conversation.otherUser?.avatar_url === 'string' ? conversation.otherUser.avatar_url.trim() : '';
     const isLegacyChatSvg = /^data:image\/svg\+xml\b/i.test(rawChatAvatar) && (() => {
         let decoded = rawChatAvatar;
@@ -456,7 +457,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
     return <div className={`dock-chat ${dragOver ? 'dock-chat-dragover' : ''}`} data-dock-conversation={id} onFocusCapture={() => setEngaged(true)} onPointerDown={() => setEngaged(true)} onDragOver={event => { if (Array.from(event.dataTransfer?.types || []).includes('Files')) { event.preventDefault(); setDragOver(true); } }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOver(false); }} onDrop={event => { event.preventDefault(); setDragOver(false); const dropped = Array.from(event.dataTransfer?.files || []).find(f => resolveUploadMedia(f)); if (dropped) stageMedia(dropped); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onMinimize(); } }}>
         <header className="dock-chat-header">
             <img className="dock-chat-avatar" src={chatAvatarSrc} alt="" />
-            <button type="button" className="dock-chat-person" onClick={openFull}><strong>{name}</strong><small><span key={typing ? 'typing' : 'idle'}>{typing ? 'Typing...' : 'Messenger'}</span></small></button>
+            <button type="button" className="dock-chat-person" title={dockAccountLabel(conversation, actorId)} onClick={openFull}><strong data-user-content>{account.name}</strong><small data-user-content><span key={typing ? 'typing' : 'idle'}>{account.alias || (typing ? 'Typing...' : 'Messenger')}</span></small></button>
             {canCall && <button type="button" className="dock-call" aria-label={`Voice Call ${name}`} title="Voice Call" onClick={() => call('audio')}><Phone size={19} /></button>}
             {canCall && <button type="button" className="dock-call" aria-label={`Video Call ${name}`} title="Video Call" onClick={() => call('video')}><VideoCamera size={21} /></button>}
             <button type="button" aria-label="Expand Conversation" title="Open In Messenger" onClick={openFull}><Maximize2 size={17} /></button>
