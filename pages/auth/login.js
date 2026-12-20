@@ -17,7 +17,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { supabase } from '../../src/lib/supabase';
 import { passFrontDoor, FrontDoorRefusal } from '../../src/lib/security/frontDoorClient';
-import { getAuthUser } from '../../src/lib/authUtils';
+import { getAuthUser, getFreshAccessToken } from '../../src/lib/authUtils';
 import { capture, identify, FunnelEvents } from '../../src/lib/analytics';
 // [2026-05-03] Defense-in-depth: this page has a 'signup' mode that uses a
 // stripped-down supabase.auth.signUp(). The canonical signup flow lives at
@@ -261,11 +261,17 @@ export default function LoginPage({ initialClubReferral = null } = {}) {
   useEffect(() => {
     // Check for existing Supabase session
     async function checkSession() {
+      // Never auto-bounce a user who was sent here because their token expired
+      // or was rejected (authError=no_session / session_expired) — doing so
+      // against a stale localStorage cache creates an infinite redirect loop.
+      if (router.query.authError) return;
       const user = await getAuthUser();
       if (user) {
         // ONLY auto-redirect if user was bounced FROM a protected page (?redirect= or ?next= param)
-        // If they explicitly navigated to /auth/login, let them see the form
+        // AND has a verified non-expired access token.
         if (router.query.redirect || router.query.next || router.query.returnTo || router.query.callbackUrl) {
+          const freshToken = await getFreshAccessToken().catch(() => null);
+          if (!freshToken) return;
           sessionStorage.setItem('just_authenticated', 'true');
           navigateWithFreshAuth(getRedirectUrl(), router);
         } else {

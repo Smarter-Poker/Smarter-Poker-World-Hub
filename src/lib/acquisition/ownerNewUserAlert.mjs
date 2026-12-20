@@ -20,6 +20,15 @@ export const OWNER_PLAYER_NUMBER = '1';
 export const OWNER_CLUB_INVITE_CODE = 'ZG9YGMZ';
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function cleanLower(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -326,14 +335,14 @@ export async function notifyOwnerOfIndependentSignup(
       ? 'A new player signed up and joined a club organically (not via your invite link):'
       : 'A new user joined without your referral/club invite link and has not joined a club:';
     const html = [
-      `<h2 style="margin:0 0 12px;">${heading}</h2>`,
-      `<p style="margin:0 0 8px;">${intro}</p>`,
+      `<h2 style="margin:0 0 12px;">${escapeHtml(heading)}</h2>`,
+      `<p style="margin:0 0 8px;">${escapeHtml(intro)}</p>`,
       `<ul>`,
-      `<li><strong>Username:</strong> ${summary.username}</li>`,
-      `<li><strong>Channel:</strong> ${summary.channel}</li>`,
-      `<li><strong>Auth Provider:</strong> ${summary.provider}</li>`,
-      `<li><strong>Landing Page:</strong> ${summary.landingPath}</li>`,
-      `<li><strong>Conversion Gate:</strong> ${summary.unlockKey}</li>`,
+      `<li><strong>Username:</strong> ${escapeHtml(summary.username)}</li>`,
+      `<li><strong>Channel:</strong> ${escapeHtml(summary.channel)}</li>`,
+      `<li><strong>Auth Provider:</strong> ${escapeHtml(summary.provider)}</li>`,
+      `<li><strong>Landing Page:</strong> ${escapeHtml(summary.landingPath)}</li>`,
+      `<li><strong>Conversion Gate:</strong> ${escapeHtml(summary.unlockKey)}</li>`,
       `</ul>`,
       `<p><a href="https://smarter.poker/admin/signup-health">Open Signup Health Dashboard</a></p>`,
     ].join('');

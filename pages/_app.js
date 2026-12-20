@@ -1435,8 +1435,8 @@ export default function App({ Component, pageProps }) {
                                 )}
                               </PageErrorBoundary>
                               {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isPrintProofRoute && !isClubArenaRoute && <WorldCommandDock />}
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
-                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path.startsWith('/hub') && automaticPlayerWrites && <ActivePokerSeatLink />}
+                              {!isTvDisplayRoute && !isAcademyLessonReader && !hideGlobalChrome && !isClubArenaRoute && !isPrintProofRoute && !isOperatorConsole && path !== '/hub/messenger' && !path.startsWith('/auth/') && automaticPlayerWrites && <MessengerDockHost />}
                               {showBottomNav && (
                                 <BottomNavSpacer
                                   config={bottomNavConfig}
@@ -1503,7 +1503,7 @@ export default function App({ Component, pageProps }) {
                                 {!isEmbedRoute && (
                                   <HubErrorBoundary name="PWA Install Prompt" fallback={<></>}>
                                     <ServiceWorkerUpdater />
-                                    {!isTvDisplayRoute && !isPrintProofRoute && (
+                                    {!isTvDisplayRoute && !isPrintProofRoute && !isOperatorConsole && (
                                       <>{automaticPlayerWrites && <PWAInstallPrompt />}</>
                                     )}
                                   </HubErrorBoundary>

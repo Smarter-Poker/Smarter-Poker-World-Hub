@@ -12,12 +12,69 @@ import consoleStyles from '../../src/components/admin/OperatorAdminSurface.modul
 
 const STATUS_OPTIONS = ['new', 'contacted', 'joined', 'bad_number', 'archived'];
 
+function decodeJwtExpMs(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = typeof atob === 'function' ? atob(base64) : '';
+    const payload = JSON.parse(json || '{}');
+    return Number.isFinite(payload?.exp) ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 function readLocalAccessToken() {
   try {
     return JSON.parse(localStorage.getItem('smarter-poker-auth') || 'null')?.access_token || null;
   } catch {
     return null;
   }
+}
+
+async function resolveFreshAccessToken(forceRefresh = false) {
+  const localToken = readLocalAccessToken();
+  const expMs = localToken ? decodeJwtExpMs(localToken) : null;
+  const isFresh = Boolean(localToken && (!expMs || expMs - Date.now() > 60_000));
+  if (!forceRefresh && isFresh) return localToken;
+  try {
+    const mod = await import('../../src/lib/supabase');
+    const sb = mod?.supabase;
+    if (sb?.auth) {
+      if (forceRefresh && typeof sb.auth.refreshSession === 'function') {
+        const { data } = await sb.auth.refreshSession();
+        if (data?.session?.access_token) return data.session.access_token;
+      }
+      if (typeof sb.auth.getSession === 'function') {
+        const { data } = await sb.auth.getSession();
+        const tok = data?.session?.access_token || null;
+        const tokExp = tok ? decodeJwtExpMs(tok) : null;
+        if (tok && (!tokExp || tokExp - Date.now() > 30_000)) return tok;
+      }
+      if (typeof sb.auth.refreshSession === 'function') {
+        const { data } = await sb.auth.refreshSession();
+        if (data?.session?.access_token) return data.session.access_token;
+      }
+    }
+  } catch {
+    /* fallback */
+  }
+  return forceRefresh ? null : localToken;
+}
+
+async function clearStaleAuthAndRedirect() {
+  try {
+    const mod = await import('../../src/lib/supabase');
+    if (mod?.supabase?.auth?.signOut) {
+      await mod.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+  } catch { /* non-blocking */ }
+  try {
+    localStorage.removeItem('smarter-poker-auth');
+    localStorage.removeItem('sp-cached-header-user');
+  } catch { /* non-blocking */ }
+  window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent('/admin/leads'));
 }
 
 function fmtTime(iso) {
@@ -54,22 +111,35 @@ export default function AdminLeadsDashboard() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [savingId, setSavingId] = useState(null);
+  const [saveFeedback, setSaveFeedback] = useState(null);
   const [noteDrafts, setNoteDrafts] = useState({});
 
   const load = useCallback(async () => {
-    const token = readLocalAccessToken();
-    if (!token) {
-      window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/leads'));
-      return;
-    }
     setLoading(true);
     setError(null);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
     try {
-      const res = await fetch('/api/admin/leads?limit=500', {
-        headers: { Authorization: `Bearer ${token}` },
+      let token = await resolveFreshAccessToken(false);
+      if (!token) {
+        await clearStaleAuthAndRedirect();
+        return;
+      }
+      const fetchLeads = (bearer) => fetch('/api/admin/leads?limit=500', {
+        headers: { Authorization: `Bearer ${bearer}` },
+        credentials: 'include',
+        ...(controller ? { signal: controller.signal } : {}),
       });
+      let res = await fetchLeads(token);
       if (res.status === 401) {
-        window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/leads'));
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          res = await fetchLeads(token);
+        }
+      }
+      if (res.status === 401) {
+        await clearStaleAuthAndRedirect();
         return;
       }
       const json = await res.json().catch(() => ({}));
@@ -87,8 +157,10 @@ export default function AdminLeadsDashboard() {
       });
       setLoading(false);
     } catch (e) {
-      setError(e?.message || 'Failed to load leads');
+      setError(e?.name === 'AbortError' ? 'Request Timed Out After 20s. Tap Retry.' : (e?.message || 'Failed To Load Leads'));
       setLoading(false);
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }, []);
 
@@ -112,29 +184,65 @@ export default function AdminLeadsDashboard() {
   }, [data.leads, filter, search]);
 
   const saveLead = async (leadId, patch) => {
-    const token = readLocalAccessToken();
-    if (!token) return;
     setSavingId(leadId);
+    setSaveFeedback(null);
     try {
-      const res = await fetch('/api/admin/leads', {
+      let token = await resolveFreshAccessToken(false);
+      if (!token) {
+        await clearStaleAuthAndRedirect();
+        return;
+      }
+      const sendPatch = (bearer) => fetch('/api/admin/leads', {
         method: 'PATCH',
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${bearer}`,
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({ lead_id: leadId, ...patch }),
       });
-      if (res.ok) {
-        const { lead } = await res.json();
+      let res = await sendPatch(token);
+      if (res.status === 401) {
+        const refreshed = await resolveFreshAccessToken(true);
+        if (refreshed && refreshed !== token) {
+          token = refreshed;
+          res = await sendPatch(token);
+        }
+      }
+      if (res.status === 401) {
+        await clearStaleAuthAndRedirect();
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json?.requiresMfa) {
+        const nextEncoded = encodeURIComponent('/admin/leads');
+        setSaveFeedback({
+          type: 'error',
+          text: json.error || 'Second-Factor Verification Required To Save Lead Changes.',
+          actionHref: json.requiresEnrollment
+            ? `/hub/settings?section=account&enroll=2fa&next=${nextEncoded}`
+            : `/auth/mfa?stepUp=1&next=${nextEncoded}`,
+          actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+        });
+        return;
+      }
+      if (!res.ok) {
+        setSaveFeedback({ type: 'error', text: json.error || `Save Failed (HTTP ${res.status})` });
+        return;
+      }
+      if (json.lead) {
         setData((prev) => ({
           ...prev,
           leads: prev.leads.map((row) =>
             row.lead_id === leadId
-              ? { ...row, admin_status: lead.admin_status, admin_notes: lead.admin_notes }
+              ? { ...row, admin_status: json.lead.admin_status, admin_notes: json.lead.admin_notes }
               : row
           ),
         }));
       }
+      setSaveFeedback({ type: 'ok', text: 'Lead Updated.' });
+    } catch (e) {
+      setSaveFeedback({ type: 'error', text: e?.message || 'Failed To Save Lead Update.' });
     } finally {
       setSavingId(null);
     }
@@ -167,11 +275,18 @@ export default function AdminLeadsDashboard() {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  if (loading) {
-    return <main className={consoleStyles.surface} style={S.page}><div style={S.muted}>Loading Facebook Leads CRM...</div></main>;
+  if (loading && !data.generatedAt) {
+    return <main className={consoleStyles.surface} style={S.page}><div style={S.muted} role="status">Loading Facebook Leads CRM...</div></main>;
   }
-  if (error) {
-    return <main className={consoleStyles.surface} style={S.page}><div style={S.err} role="alert">{error}</div></main>;
+  if (error && !data.generatedAt) {
+    return (
+      <main className={consoleStyles.surface} style={S.page}>
+        <div style={S.err} role="alert">
+          <div style={{ marginBottom: 12 }}>{error}</div>
+          <button type="button" onClick={load} style={S.btnPrimary}>Retry</button>
+        </div>
+      </main>
+    );
   }
 
   const s = data.summary || {};
@@ -189,15 +304,38 @@ export default function AdminLeadsDashboard() {
             <strong style={{ color: watcherHealthy ? '#4ade80' : '#f87171' }}>
               {watcherHealthy ? `Healthy (${fmtAge(data.watcher?.last_used_at)})` : `Silent (${fmtAge(data.watcher?.last_used_at)})`}
             </strong>{' '}
+            · <a href="/admin/signup-health" style={S.link}>Signup Health</a>{' '}
             · <a href="/admin/auth-health" style={S.link}>Auth Health</a>{' '}
             · <a href="/admin/newsletter" style={S.link}>Newsletter</a>
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={load} style={S.btn}>Refresh</button>
+          <button type="button" onClick={load} disabled={loading} style={S.btn}>{loading ? 'Refreshing...' : 'Refresh'}</button>
           <button type="button" onClick={exportCsv} style={S.btnPrimary}>Export CSV ({filtered.length})</button>
         </div>
       </header>
+
+      {saveFeedback && (
+        <div
+          role={saveFeedback.type === 'error' ? 'alert' : 'status'}
+          style={{
+            ...(saveFeedback.type === 'error' ? S.err : { padding: 12, background: 'rgba(22,101,52,0.22)', border: '1px solid #166534', borderRadius: 8, color: '#f2f7ff' }),
+            marginBottom: 16,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <span>{saveFeedback.text}</span>
+          {saveFeedback.actionHref && (
+            <a href={saveFeedback.actionHref} style={{ ...S.btnPrimary, textDecoration: 'none' }}>
+              {saveFeedback.actionLabel || 'Continue'}
+            </a>
+          )}
+        </div>
+      )}
 
       <section style={S.grid}>
         <div style={S.card}><div style={S.label}>Total Leads</div><div style={S.val}>{s.total ?? 0}</div></div>
@@ -321,7 +459,7 @@ export default function AdminLeadsDashboard() {
                           value={draft}
                           placeholder="Add note..."
                           onChange={(e) => setNoteDrafts((m) => ({ ...m, [r.lead_id]: e.target.value }))}
-                          style={{ ...S.input, flex: 1, padding: '4px 6px', fontSize: 12 }}
+                          style={{ ...S.input, flex: 1, minWidth: 0, padding: '6px 8px', fontSize: 16 }}
                         />
                         <button
                           type="button"
@@ -361,8 +499,8 @@ const S = {
   td: { padding: '10px', borderBottom: '1px solid #1e293b', verticalAlign: 'top' },
   link: { color: '#38bdf8', textDecoration: 'none' },
   badge: { display: 'inline-block', padding: '2px 7px', borderRadius: 6, fontSize: 11, background: '#1e293b', color: '#7fe3f5' },
-  input: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '8px 10px', fontSize: 13, minWidth: 260 },
-  select: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '7px 10px', fontSize: 13 },
+  input: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '8px 10px', fontSize: 16, minWidth: 220 },
+  select: { background: '#0a1628', color: '#fff', border: '1px solid #334155', borderRadius: 6, padding: '7px 10px', fontSize: 16 },
   btn: { background: '#1e293b', color: '#e2e8f0', border: '1px solid #334155', borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: 'pointer' },
   btnPrimary: { background: '#0284c7', color: '#fff', border: '1px solid #38bdf8', borderRadius: 6, padding: '8px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
   muted: { color: '#94a3b8', padding: 20 },

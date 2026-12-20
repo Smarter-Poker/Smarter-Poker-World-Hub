@@ -20,12 +20,36 @@
  * (unless x-admin-secret) — this handler does the full verification.
  */
 
-import { withAdminSecondFactor } from '../../../src/lib/adminSecondFactor.js';
+import * as adminSecondFactorMod from '../../../src/lib/adminSecondFactor.js';
+const { withAdminSecondFactor } = adminSecondFactorMod;
+function isAuthorizedAdminProfile(profile) {
+    if (typeof adminSecondFactorMod.isPlatformAdminProfile === 'function') {
+        return adminSecondFactorMod.isPlatformAdminProfile(profile);
+    }
+    if (!profile || typeof profile !== 'object') return false;
+    if (profile.is_admin === true) return true;
+    const role = typeof profile.role === 'string' ? profile.role.trim().toLowerCase() : '';
+    return role === 'admin' || role === 'superadmin' || role === 'god';
+}
 import { createClient } from '../../../src/lib/supabaseServerClient';
 import { loadGrowthScorecard } from '../../../src/lib/acquisition/growthScorecard.mjs';
+import { loadVenueInquiryReceipts } from '../../../src/lib/acquisition/venueInquiryReceipts.mjs';
+import { loadRecentSignupAttribution } from '../../../src/lib/acquisition/attributionSummary.mjs';
+import { loadSeoFunnelRollup } from '../../../src/lib/acquisition/seoFunnelRollup.mjs';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
+
+export const config = { maxDuration: 30 };
+
+function safePromise(promise, fallback) {
+    return Promise.resolve()
+        .then(() => promise)
+        .catch((err) => {
+            console.warn('[auth-health-data] isolated query error:', err?.message || err);
+            return fallback;
+        });
+}
 
 async function handler(req, res) {
     if (!applyRateLimit(req, res, LIMITS.read)) return;
@@ -46,8 +70,9 @@ async function handler(req, res) {
         // ── Gate ───────────────────────────────────────────────────────────
         // [2026-12-10] Constant-time compare (authorizedAlert). Was `===`.
         const hasAdminSecret = authorizedAlert(req, process.env.ADMIN_ROUTE_SECRET, 'x-admin-secret');
+        const adm = createClient(url, srKey, { auth: { persistSession: false } });
 
-        if (!hasAdminSecret) {
+        if (!hasAdminSecret && !req.adminSecondFactor?.userId) {
             const auth = req.headers.authorization;
             if (!auth?.startsWith('Bearer ')) {
                 return res.status(401).json({ error: 'Auth token required' });
@@ -57,39 +82,56 @@ async function handler(req, res) {
             if (uErr || !userData?.user) {
                 return res.status(401).json({ error: 'Invalid or expired token' });
             }
-            const adm = createClient(url, srKey, { auth: { persistSession: false } });
             const { data: profile } = await adm
                 .from('profiles')
-                .select('is_admin')
+                .select('is_admin, role')
                 .eq('id', userData.user.id)
                 .maybeSingle();
-            if (profile?.is_admin !== true) {
+            if (!isAuthorizedAdminProfile(profile)) {
                 return res.status(403).json({ error: 'Forbidden - admin only' });
             }
         }
 
         // ── Data ───────────────────────────────────────────────────────────
-        const adm = createClient(url, srKey, { auth: { persistSession: false } });
         const view = req.query.view === 'signup' ? 'signup' : 'auth';
 
         if (view === 'signup') {
             const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
             const safeFunnelQuery = () => {
                 try {
-                    const q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, created_at');
-                    const filtered = typeof q?.gte === 'function' ? q.gte('created_at', sevenDaysAgo) : q;
-                    return Promise.resolve(filtered.limit(2000)).catch(() => ({ data: [] }));
+                    let q = adm.from('club_invite_funnel_events').select('invite_code, step, provider, utm_campaign, utm_content, created_at');
+                    if (typeof q?.gte === 'function') q = q.gte('created_at', sevenDaysAgo);
+                    if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
+                    return safePromise(q.limit(2000), { data: [] });
                 } catch {
                     return Promise.resolve({ data: [] });
                 }
             };
-            const [healthRes, heartbeatsRes, errorsRes, growth, offersRes, ticketsRes, funnelRes] = await Promise.all([
-                adm.from('signup_health_view').select('*').maybeSingle(),
-                adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20),
-                adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50),
-                loadGrowthScorecard(adm),
-                adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at').limit(500),
-                Promise.resolve(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50)).catch(() => ({ data: [] })),
+            const safeOffersQuery = () => {
+                try {
+                    let q = adm.from('club_invite_chip_offers').select('status, email_sent_at, email_error, sms_sent_at');
+                    if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
+                    return safePromise(q.limit(2000), { data: [] });
+                } catch {
+                    return Promise.resolve({ data: [] });
+                }
+            };
+            const growthProviders = typeof loadVenueInquiryReceipts === 'function'
+                ? { venueInquiries: (opts) => loadVenueInquiryReceipts({ ...opts, deadlineMs: 4500 }) }
+                : {};
+            const [healthRes, heartbeatsRes, errorsRes, growth, attribution, seoFunnel, offersRes, ticketsRes, funnelRes] = await Promise.all([
+                safePromise(adm.from('signup_health_view').select('*').maybeSingle(), { data: null, error: { message: 'Signup health view unavailable' } }),
+                safePromise(adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20), { data: [] }),
+                safePromise(adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50), { data: [] }),
+                safePromise(loadGrowthScorecard(adm, new Date(), growthProviders), null),
+                typeof loadRecentSignupAttribution === 'function'
+                    ? safePromise(loadRecentSignupAttribution(adm, { timeoutMs: 4500 }), { available: false, truncated: false, window_days: 7 })
+                    : Promise.resolve(null),
+                typeof loadSeoFunnelRollup === 'function'
+                    ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500 }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
+                    : Promise.resolve(null),
+                safeOffersQuery(),
+                safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
                 safeFunnelQuery(),
             ]);
             const offerRows = Array.isArray(offersRes?.data) ? offersRes.data : [];
@@ -131,12 +173,14 @@ async function handler(req, res) {
                 providers: Object.values(byProvider).sort((a, b) => b.signup_completed - a.signup_completed),
             };
             return res.status(200).json({
-                health: healthRes.data || null,
-                heartbeats: heartbeatsRes.data || [],
-                errors: errorsRes.data || [],
-                error: healthRes.error?.message || null,
+                health: healthRes?.data || null,
+                heartbeats: Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [],
+                errors: Array.isArray(errorsRes?.data) ? errorsRes.data : [],
+                error: healthRes?.error?.message || null,
                 generatedAt: new Date().toISOString(),
                 growth,
+                attribution,
+                seoFunnel,
                 kingsClubInvites,
                 kingsClubTickets: ticketRows,
                 kingsClubAdFunnel,
@@ -144,13 +188,13 @@ async function handler(req, res) {
         }
 
         const [healthRes, heartbeatsRes] = await Promise.all([
-            adm.from('auth_health_view').select('*').maybeSingle(),
-            adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(40),
+            safePromise(adm.from('auth_health_view').select('*').maybeSingle(), { data: null, error: { message: 'Auth health view unavailable' } }),
+            safePromise(adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(40), { data: [] }),
         ]);
         return res.status(200).json({
-            health: healthRes.data || null,
-            heartbeats: heartbeatsRes.data || [],
-            error: healthRes.error?.message || null,
+            health: healthRes?.data || null,
+            heartbeats: Array.isArray(heartbeatsRes?.data) ? heartbeatsRes.data : [],
+            error: healthRes?.error?.message || null,
             generatedAt: new Date().toISOString(),
         });
     } catch (err) {

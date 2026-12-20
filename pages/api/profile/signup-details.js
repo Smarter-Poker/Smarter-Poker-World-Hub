@@ -189,6 +189,8 @@ export default async function handler(req, res) {
                     lastName: account.user_metadata?.last_name || parts.slice(1).join(' ') || '',
                     username: profile?.username || req.body?.pokerAlias || '',
                     inviteCode: referral.code,
+                    clubId: referral.clubId || undefined,
+                    inviterId: referral.inviterId || referral.referredBy || undefined,
                     clubName: referral.clubName || 'Kings Club',
                     clubNumber: referral.clubNumber || '25450',
                     authMethod: membership.provider || 'oauth',

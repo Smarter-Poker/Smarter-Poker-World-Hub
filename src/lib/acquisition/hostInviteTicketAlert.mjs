@@ -8,7 +8,6 @@
  */
 import { sendTransactionalEmail } from '../email/transactionalEmail.mjs';
 import { sendSms, ownerPhone } from '../dailyDigest/delivery.mjs';
-import { notify } from '../notify';
 import {
   assessInviteDuplicateRisk,
   canonicalizeEmailForDuplicateCheck,
@@ -115,7 +114,7 @@ export async function recordAndNotifyHostClubInviteSignup(
     phoneVerified = false,
     sendEmail = sendTransactionalEmail,
     sendSmsFn = sendSms,
-    notifyFn = notify,
+    notifyFn = null,
   } = {}
 ) {
   const cleanCode = cleanShort(String(inviteCode || '').toUpperCase(), 24);
@@ -201,11 +200,16 @@ export async function recordAndNotifyHostClubInviteSignup(
     updated_at: nowIso,
   };
 
+  let queued = true;
   try {
-    await db
+    const upsertRes = await db
       .from('club_invite_ticket_queue')
       .upsert(rowPayload, { onConflict: 'user_id,invite_code' });
+    if (upsertRes?.error) {
+      queued = false;
+    }
   } catch {
+    queued = false;
     /* never fail signup if ticket queue write fails */
   }
 
@@ -224,25 +228,57 @@ export async function recordAndNotifyHostClubInviteSignup(
   }
 
   if (existingRow?.host_alert_sent_at) {
-    return { queued: true, alerted: false, duplicate: true, riskLevel, riskFlags };
+    return { queued, alerted: false, duplicate: true, riskLevel, riskFlags };
   }
 
+  // Atomically claim alert ownership before dispatching across channels so
+  // concurrent signup-details + complete-registration calls cannot double-notify.
+  const claimIso = new Date().toISOString();
+  let claimedAtomically = false;
+  try {
+    let claimQ = db
+      .from('club_invite_ticket_queue')
+      .update({ host_alert_sent_at: claimIso, updated_at: claimIso })
+      .eq('user_id', userId)
+      .eq('invite_code', cleanCode);
+    if (typeof claimQ?.is === 'function') {
+      claimQ = claimQ.is('host_alert_sent_at', null);
+      if (typeof claimQ?.select === 'function') {
+        const claimRes = await claimQ.select('id');
+        if (!claimRes?.error && Array.isArray(claimRes?.data)) {
+          if (claimRes.data.length === 0) {
+            return { queued, alerted: false, duplicate: true, riskLevel, riskFlags };
+          }
+          claimedAtomically = true;
+        }
+      }
+    }
+  } catch { /* fallback to post-send stamp for simplified test mocks */ }
+
+  const isOwnerInviter = resolvedInviterId === OWNER_USER_ID;
   const label = cleanUsername || displayName || 'New Player';
   const clubLabel = cleanShort(clubName, 60) || 'Kings Club';
   const riskBadge = riskLevel === 'high' ? 'HIGH RISK' : riskLevel === 'medium' ? 'REVIEW' : 'CLEAN';
-  const queueUrl = 'https://smarter.poker/admin/signup-health#kings-club-tickets';
+  const queuePath = isOwnerInviter
+    ? '/admin/signup-health#kings-club-tickets'
+    : `/hub/club-arena/clubs/${encodeURIComponent(resolvedClubId)}`;
+  const queueUrl = `https://smarter.poker${queuePath}`;
 
   let alerted = false;
 
   // 1. In-app / Push notification to host
   try {
-    if (typeof notifyFn === 'function') {
-      await notifyFn(db, {
+    const deliver = notifyFn || (await import('../notify.js')).notify;
+    if (typeof deliver === 'function') {
+      const notifyRes = await deliver(db, {
         userId: resolvedInviterId,
         type: 'club_invite_joined',
         title: `New ${clubLabel} Ticket Signup: ${label}`,
-        body: `Username: ${label} · Code: ${cleanCode} · Risk: ${riskBadge}. Open Ticket Queue to send their tournament ticket.`,
-        url: '/admin/signup-health#kings-club-tickets',
+        body: isOwnerInviter
+          ? `Username: ${label} · Code: ${cleanCode} · Risk: ${riskBadge}. Open Ticket Queue to send their tournament ticket.`
+          : `Username: ${label} · Code: ${cleanCode} · Risk: ${riskBadge}. Open your club dashboard to view the new member.`,
+        url: queuePath,
+        tag: `host-ticket-alert:${userId}:${cleanCode}`,
         data: {
           userId,
           username: cleanUsername,
@@ -252,12 +288,16 @@ export async function recordAndNotifyHostClubInviteSignup(
           riskFlags,
         },
       });
-      alerted = true;
+      if (notifyRes === undefined || notifyRes?.ok === true || notifyRes?.push?.sent === true) {
+        alerted = true;
+      }
     }
   } catch { /* non-blocking */ }
 
-  // 2. Resend transactional email alert to host/owner
-  const alertEmail = cleanShort(process.env.OWNER_SIGNUP_ALERT_EMAIL, 120) || DEFAULT_ALERT_EMAIL;
+  // 2. Resend transactional email alert to owner (only when owner is the inviter)
+  const alertEmail = isOwnerInviter
+    ? (cleanShort(process.env.OWNER_SIGNUP_ALERT_EMAIL, 120) || DEFAULT_ALERT_EMAIL)
+    : '';
   try {
     if (typeof sendEmail === 'function' && alertEmail) {
       const subject = `[${clubLabel} Ticket] New Signup: ${label} (${cleanCode} · ${riskBadge})`;
@@ -291,7 +331,7 @@ export async function recordAndNotifyHostClubInviteSignup(
 
   // 3. Twilio SMS alert directly to Dan's owner phone when owner is the inviter
   try {
-    const destPhone = resolvedInviterId === OWNER_USER_ID && typeof ownerPhone === 'function' ? ownerPhone() : '';
+    const destPhone = isOwnerInviter && typeof ownerPhone === 'function' ? ownerPhone() : '';
     if (destPhone && typeof sendSmsFn === 'function') {
       const smsBody = `Kings Club Ticket Alert (${cleanCode}): ${label}${displayName ? ` (${displayName})` : ''} just signed up [${riskBadge}]. Queue: ${queueUrl}`;
       const smsRes = await sendSmsFn(smsBody, { to: destPhone, sb: db });
@@ -299,7 +339,7 @@ export async function recordAndNotifyHostClubInviteSignup(
     }
   } catch { /* non-blocking */ }
 
-  if (alerted) {
+  if (alerted && !claimedAtomically) {
     try {
       await db
         .from('club_invite_ticket_queue')
@@ -307,7 +347,15 @@ export async function recordAndNotifyHostClubInviteSignup(
         .eq('user_id', userId)
         .eq('invite_code', cleanCode);
     } catch { /* non-blocking */ }
+  } else if (!alerted && claimedAtomically) {
+    try {
+      await db
+        .from('club_invite_ticket_queue')
+        .update({ host_alert_sent_at: null, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('invite_code', cleanCode);
+    } catch { /* non-blocking */ }
   }
 
-  return { queued: true, alerted, riskLevel, riskFlags };
+  return { queued, alerted, riskLevel, riskFlags };
 }

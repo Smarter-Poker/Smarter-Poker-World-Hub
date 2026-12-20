@@ -19,7 +19,7 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import GrowthScorecard from '../../src/components/admin/GrowthScorecard';
@@ -161,14 +161,30 @@ function statusBadge(status) {
     );
 }
 
-function fmtAge(iso) {
+function fmtAge(iso, nowMs = null) {
     if (!iso) return '-';
-    const ms = Date.now() - new Date(iso).getTime();
-    if (ms < 0) return '0s';
+    const ts = new Date(iso).getTime();
+    if (!Number.isFinite(ts)) return '-';
+    const refMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const ms = refMs - ts;
+    if (ms < 0) return '0s ago';
     if (ms < 60_000) return Math.round(ms / 1000) + 's ago';
     if (ms < 3600_000) return Math.round(ms / 60_000) + 'm ago';
     if (ms < 86400_000) return Math.round(ms / 3600_000) + 'h ago';
     return Math.round(ms / 86400_000) + 'd ago';
+}
+
+function decodeJwtExpMs(token) {
+    try {
+        const parts = String(token || '').split('.');
+        if (parts.length < 2) return null;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json = typeof atob === 'function' ? atob(base64) : '';
+        const payload = JSON.parse(json || '{}');
+        return Number.isFinite(payload?.exp) ? payload.exp * 1000 : null;
+    } catch (_e) {
+        return null;
+    }
 }
 
 function readLocalAccessToken() {
@@ -179,13 +195,73 @@ function readLocalAccessToken() {
     }
 }
 
+async function resolveFreshAccessToken(forceRefresh = false) {
+    const localToken = readLocalAccessToken();
+    const expMs = localToken ? decodeJwtExpMs(localToken) : null;
+    const isFresh = Boolean(localToken && (!expMs || expMs - Date.now() > 60_000));
+    if (!forceRefresh && isFresh) return localToken;
+    try {
+        const mod = await import('../../src/lib/supabase');
+        const sb = mod?.supabase;
+        if (sb?.auth) {
+            if (forceRefresh && typeof sb.auth.refreshSession === 'function') {
+                const { data } = await sb.auth.refreshSession();
+                if (data?.session?.access_token) return data.session.access_token;
+            }
+            if (typeof sb.auth.getSession === 'function') {
+                const { data } = await sb.auth.getSession();
+                const tok = data?.session?.access_token || null;
+                const tokExp = tok ? decodeJwtExpMs(tok) : null;
+                if (tok && (!tokExp || tokExp - Date.now() > 30_000)) return tok;
+            }
+            if (typeof sb.auth.refreshSession === 'function') {
+                const { data } = await sb.auth.refreshSession();
+                if (data?.session?.access_token) return data.session.access_token;
+            }
+        }
+    } catch (_e) {
+        /* fallback to null on refresh error */
+    }
+    return forceRefresh ? null : localToken;
+}
+
+async function clearStaleAuthAndRedirect(targetPath) {
+    try {
+        const mod = await import('../../src/lib/supabase');
+        if (mod?.supabase?.auth?.signOut) {
+            await mod.supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        }
+    } catch (_e) { /* non-blocking */ }
+    try {
+        localStorage.removeItem('smarter-poker-auth');
+        localStorage.removeItem('sp-cached-header-user');
+    } catch (_e) { /* non-blocking */ }
+    const hash = typeof window !== 'undefined' && window.location?.hash ? window.location.hash : '';
+    const fullTarget = `${targetPath}${hash}`;
+    window.location.replace('/auth/login?authError=no_session&redirect=' + encodeURIComponent(fullTarget));
+}
+
+function buildMfaActionHref(requiresEnrollment, nextPath) {
+    const encoded = encodeURIComponent(nextPath);
+    if (requiresEnrollment) {
+        return `/hub/settings?section=account&enroll=2fa&next=${encoded}`;
+    }
+    return `/auth/mfa?stepUp=1&next=${encoded}`;
+}
+
 export default function SignupHealthDashboard(props) {
+    const initialNowMs = props.generatedAt && Number.isFinite(Date.parse(props.generatedAt))
+        ? Date.parse(props.generatedAt)
+        : null;
+    const [nowMs, setNowMs] = useState(initialNowMs);
+    const [refreshing, setRefreshing] = useState(false);
     const [state, setState] = useState({
         loading: !!props.clientMode,
         health: props.health || null,
         heartbeats: props.heartbeats || [],
         errors: props.errors || [],
-        error: props.error || null,
+        error: null,
+        viewWarning: props.error || null,
         generatedAt: props.generatedAt || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
@@ -193,82 +269,163 @@ export default function SignupHealthDashboard(props) {
         kingsClubAdFunnel: props.kingsClubAdFunnel || null,
         attribution: props.attribution || props.data?.attribution || null,
         seoFunnel: props.seoFunnel || props.data?.seoFunnel || null,
+        hasPayload: !props.clientMode,
     });
+    const abortRef = useRef(null);
+    const scrolledHashRef = useRef(false);
 
     useEffect(() => {
-        if (!props.clientMode) return;
-        let cancelled = false;
-        (async () => {
-            const token = readLocalAccessToken();
+        setNowMs(Date.now());
+    }, [state.generatedAt]);
+
+    const loadDashboard = useCallback(async ({ isRefresh = false } = {}) => {
+        if (!props.clientMode) {
+            if (isRefresh && typeof window !== 'undefined') window.location.reload();
+            return;
+        }
+        if (abortRef.current) {
+            try { abortRef.current.abort(); } catch (_e) {}
+        }
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        abortRef.current = controller;
+        const timer = controller ? setTimeout(() => controller.abort(), 20_000) : null;
+
+        if (isRefresh) {
+            setRefreshing(true);
+        } else {
+            setState((s) => ({ ...s, loading: true, error: null }));
+        }
+
+        try {
+            let token = await resolveFreshAccessToken(false);
             if (!token) {
-                window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/signup-health'));
+                await clearStaleAuthAndRedirect('/admin/signup-health');
                 return;
             }
-            try {
-                const [res, healthProbe] = await Promise.all([
-                    fetch('/api/admin/auth-health-data?view=signup', {
-                        headers: { Authorization: `Bearer ${token}` },
-                    }),
-                    fetch('/api/health/signup')
-                        .then((probeRes) => probeRes.json().catch(() => null))
-                        .catch(() => null),
-                ]);
-                if (res.status === 401) {
-                    window.location.replace('/auth/login?redirect=' + encodeURIComponent('/admin/signup-health'));
-                    return;
+            const fetchData = (bearer) => fetch('/api/admin/auth-health-data?view=signup', {
+                headers: { Authorization: `Bearer ${bearer}` },
+                credentials: 'include',
+                ...(controller ? { signal: controller.signal } : {}),
+            });
+            let res = await fetchData(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await fetchData(token);
                 }
-                const json = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    if (!cancelled) setState((s) => ({ ...s, loading: false, error: json.error || `HTTP ${res.status}` }));
-                    return;
-                }
-                if (!cancelled) {
-                    setState({
-                        loading: false,
-                        health: json.health,
-                        heartbeats: json.heartbeats || [],
-                        errors: json.errors || [],
-                        error: json.error || null,
-                        generatedAt: json.generatedAt,
-                        growth: json.growth,
-                        attribution: json.attribution || healthProbe?.attribution || null,
-                        seoFunnel: json.seoFunnel || healthProbe?.seoFunnel || null,
-                        kingsClubInvites: json.kingsClubInvites || null,
-                        kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
-                        kingsClubAdFunnel: json.kingsClubAdFunnel || null,
-                    });
-                }
-            } catch (e) {
-                if (!cancelled) setState((s) => ({ ...s, loading: false, error: e?.message || 'Failed to load health data' }));
             }
-        })();
-        return () => { cancelled = true; };
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setState((s) => ({
+                    ...s,
+                    loading: false,
+                    error: json.error || `HTTP ${res.status}`,
+                }));
+                return;
+            }
+            let attribution = json.attribution || null;
+            let seoFunnel = json.seoFunnel || null;
+            if (!attribution || !seoFunnel) {
+                const healthProbe = await fetch('/api/health/signup')
+                    .then((probeRes) => probeRes.json().catch(() => null))
+                    .catch(() => null);
+                attribution = attribution || healthProbe?.attribution || null;
+                seoFunnel = seoFunnel || healthProbe?.seoFunnel || null;
+            }
+            setState({
+                loading: false,
+                health: json.health || null,
+                heartbeats: Array.isArray(json.heartbeats) ? json.heartbeats : [],
+                errors: Array.isArray(json.errors) ? json.errors : [],
+                error: null,
+                viewWarning: json.error || null,
+                generatedAt: json.generatedAt || new Date().toISOString(),
+                growth: json.growth || null,
+                attribution,
+                seoFunnel,
+                kingsClubInvites: json.kingsClubInvites || null,
+                kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
+                kingsClubAdFunnel: json.kingsClubAdFunnel || null,
+                hasPayload: true,
+            });
+        } catch (e) {
+            const msg = e?.name === 'AbortError'
+                ? 'Request Timed Out After 20s. Tap Retry To Reload.'
+                : (e?.message || 'Failed To Load Health Data');
+            setState((s) => ({ ...s, loading: false, error: msg }));
+        } finally {
+            if (timer) clearTimeout(timer);
+            setRefreshing(false);
+        }
     }, [props.clientMode]);
 
-    const { loading, health, heartbeats, errors, error, generatedAt } = state;
-    if (loading) {
+    useEffect(() => {
+        if (!props.clientMode) return undefined;
+        void loadDashboard({ isRefresh: false });
+        return () => {
+            if (abortRef.current) {
+                try { abortRef.current.abort(); } catch (_e) {}
+            }
+        };
+    }, [props.clientMode, loadDashboard]);
+
+    useEffect(() => {
+        if (state.loading || !state.hasPayload || scrolledHashRef.current) return;
+        if (typeof window === 'undefined' || !window.location?.hash) return;
+        const targetId = window.location.hash.replace(/^#/, '');
+        if (!targetId) return;
+        const targetEl = document.getElementById(targetId);
+        if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            scrolledHashRef.current = true;
+            requestAnimationFrame(() => {
+                targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+            });
+        }
+    }, [state.loading, state.hasPayload]);
+
+    const { loading, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload } = state;
+    if (loading && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
                 <h1 style={S.h1}>Signup Health</h1>
-                <div className={consoleStyles.state} style={S.errBox} role="status">Loading...</div>
+                <div className={consoleStyles.state} style={S.infoBox} role="status">Loading Signup Health...</div>
             </main>
         );
     }
-    if (error) {
+    if (error && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
                 <h1 style={S.h1}>Signup Health</h1>
-                <div className={consoleStyles.state} style={S.errBox} role="alert">{error}</div>
+                <div className={consoleStyles.state} style={S.errBox} role="alert">
+                    <div style={{ marginBottom: 12 }}>{error}</div>
+                    <button
+                        type="button"
+                        onClick={() => loadDashboard({ isRefresh: false })}
+                        style={S.actionBtnPrimary}
+                    >
+                        Retry
+                    </button>
+                </div>
             </main>
         );
     }
+
+    const lastProbeAgeMs = health?.last_probe_at && Number.isFinite(Date.parse(health.last_probe_at))
+        ? (Number.isFinite(nowMs) ? nowMs : Date.now()) - Date.parse(health.last_probe_at)
+        : null;
+    const probeStale = lastProbeAgeMs === null || lastProbeAgeMs > 26 * 3600_000;
 
     const dashboardStatus = (() => {
         if (!health) return 'degraded';
         if (Number(health.errors_1h) > 0) return 'degraded';
         if (Number(health.new_users_24h) === 0) return 'degraded';
         if (Number(health.new_users_1h) === 0) return 'warn';
-        if (Number(health.probe_runs_15m) === 0) return 'warn';
+        if (probeStale) return 'warn';
         return 'ok';
     })();
 
@@ -278,12 +435,30 @@ export default function SignupHealthDashboard(props) {
                 <div>
                     <h1 style={S.h1}>Signup Health</h1>
                     <p style={S.p}>
-                        Generated {fmtAge(generatedAt)}. Reload To Refresh.
-                        {' '}<a href="/admin/signup-health" style={S.link}>Refresh</a>
+                        Generated {fmtAge(generatedAt, nowMs)}.
+                        {' '}
+                        <button
+                            type="button"
+                            onClick={() => loadDashboard({ isRefresh: true })}
+                            disabled={refreshing}
+                            style={S.inlineRefreshBtn}
+                        >
+                            {refreshing ? 'Refreshing...' : 'Refresh'}
+                        </button>
+                        {' · '}
+                        <a href="/admin/auth-health" style={S.link}>Auth Health</a>
+                        {' · '}
+                        <a href="/admin/leads" style={S.link}>Facebook Leads CRM</a>
                     </p>
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 600 }}>{statusBadge(dashboardStatus)}</div>
             </header>
+
+            {(error || viewWarning) && (
+                <div className={consoleStyles.state} style={{ ...S.errBox, marginBottom: 20 }} role="alert">
+                    {error || viewWarning}
+                </div>
+            )}
 
             <GrowthScorecard report={state.growth} />
 
@@ -317,6 +492,7 @@ export default function SignupHealthDashboard(props) {
 
             <KingsClubTicketQueueCard
                 tickets={state.kingsClubTickets}
+                nowMs={nowMs}
                 onRowUpdated={(updatedRow) => {
                     setState((prev) => ({
                         ...prev,
@@ -344,16 +520,16 @@ export default function SignupHealthDashboard(props) {
                         <Stat label="Real signups (15m)" value={health.new_users_15m} hint="excludes probes" />
                         <Stat label="Real signups (1h)" value={health.new_users_1h} />
                         <Stat label="Real signups (24h)" value={health.new_users_24h} alert={Number(health.new_users_24h) === 0} />
-                        <Stat label="Probe runs (15m)" value={health.probe_runs_15m} alert={Number(health.probe_runs_15m) === 0} hint="should be ≥ 1 if cron is wired" />
+                        <Stat label="Last daily probe" value={fmtAge(health.last_probe_at, nowMs)} alert={probeStale} hint="runs daily (alerts if > 26h)" />
                         <Stat label="Trigger errors (1h)" value={health.errors_1h} alert={Number(health.errors_1h) > 0} />
                         <Stat label="Trigger errors (24h)" value={health.errors_24h} />
                     </div>
                     <p style={{ ...S.p, marginTop: 16 }}>
-                        Last Real Signup: <strong>{fmtAge(health.last_signup_at)}</strong>
+                        Last Real Signup: <strong>{fmtAge(health.last_signup_at, nowMs)}</strong>
                         {' · '}
-                        Last Probe: <strong>{fmtAge(health.last_probe_at)}</strong>
+                        Last Probe: <strong>{fmtAge(health.last_probe_at, nowMs)}</strong>
                         {' · '}
-                        Last Error: <strong>{fmtAge(health.last_error_at)}</strong>
+                        Last Error: <strong>{fmtAge(health.last_error_at, nowMs)}</strong>
                     </p>
                 </section>
             )}
@@ -376,7 +552,7 @@ export default function SignupHealthDashboard(props) {
                         <tbody>
                             {heartbeats.map((h) => (
                                 <tr key={h.id}>
-                                    <td style={S.td}>{fmtAge(h.occurred_at)}</td>
+                                    <td style={S.td}>{fmtAge(h.occurred_at, nowMs)}</td>
                                     <td style={S.td}><code>{h.probe_name}</code></td>
                                     <td style={S.td}>{statusBadge(h.status)}</td>
                                     <td style={S.td}>{h.duration_ms ? `${h.duration_ms}ms` : '-'}</td>
@@ -406,7 +582,7 @@ export default function SignupHealthDashboard(props) {
                         <tbody>
                             {errors.map((e) => (
                                 <tr key={e.id}>
-                                    <td style={S.td}>{fmtAge(e.occurred_at)}</td>
+                                    <td style={S.td}>{fmtAge(e.occurred_at, nowMs)}</td>
                                     <td style={S.td}><code>{e.trigger_name}</code></td>
                                     <td style={S.td}><code>{e.error_code}</code></td>
                                     <td style={{ ...S.td, fontSize: 12, maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.error_msg?.slice(0, 200)}</td>
@@ -1072,6 +1248,19 @@ function LiveOrganicFunnelScorecard({ seoFunnel }) {
     );
 }
 
+function normalizeBuilderPhone(rawPhone) {
+    const raw = String(rawPhone || '').trim();
+    if (!raw) return '';
+    const digits = raw.replace(/\D/g, '');
+    if (raw.startsWith('+')) {
+        if (digits.length >= 8 && digits.length <= 15) return `+${digits}`;
+        return '';
+    }
+    if (digits.length === 10) return digits;
+    if (digits.length === 11 && digits.startsWith('1')) return digits.slice(1);
+    return '';
+}
+
 function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign }) {
     const cleanCode = String(inviteCode || 'ZG9YGMZ').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'ZG9YGMZ';
     const pairs = [];
@@ -1081,13 +1270,12 @@ function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone
     const fn = String(firstName || '').trim().slice(0, 60);
     const ln = String(lastName || '').trim().slice(0, 60);
     const em = String(email || '').trim().slice(0, 120);
-    const phDigits = String(phone || '').replace(/\D/g, '');
-    const ph = phDigits.length === 11 && phDigits.startsWith('1') ? phDigits.slice(1) : phDigits.slice(0, 15);
+    const ph = normalizeBuilderPhone(phone);
     const cmp = String(campaign || '').trim().slice(0, 80);
     pushParam('fn', fn);
     pushParam('ln', ln);
     pushParam('email', em);
-    if (ph.length >= 7) pushParam('phone', ph);
+    if (ph) pushParam('phone', ph);
     pushParam('utm_source', 'host_sms');
     pushParam('utm_medium', 'direct');
     pushParam('utm_campaign', cmp);
@@ -1095,7 +1283,7 @@ function buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone
     return `https://smarter.poker/i/${cleanCode}${qs ? `?${qs}` : ''}`;
 }
 
-function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
+function KingsClubTicketQueueCard({ tickets, onRowUpdated, nowMs }) {
     const [busyId, setBusyId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const rows = Array.isArray(tickets) ? tickets : [];
@@ -1107,15 +1295,42 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
         setBusyId(`${id}:${action}`);
         setFeedback(null);
         try {
-            const token = readLocalAccessToken();
-            const headers = { 'Content-Type': 'application/json' };
-            if (token) headers.Authorization = `Bearer ${token}`;
-            const res = await fetch('/api/admin/host-ticket-action', {
+            let token = await resolveFreshAccessToken(false);
+            if (!token) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
+            const sendReq = (bearer) => fetch('/api/admin/host-ticket-action', {
                 method: 'POST',
-                headers,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${bearer}`,
+                },
+                credentials: 'include',
                 body: JSON.stringify({ id, action }),
             });
+            let res = await sendReq(token);
+            if (res.status === 401) {
+                const refreshed = await resolveFreshAccessToken(true);
+                if (refreshed && refreshed !== token) {
+                    token = refreshed;
+                    res = await sendReq(token);
+                }
+            }
+            if (res.status === 401) {
+                await clearStaleAuthAndRedirect('/admin/signup-health');
+                return;
+            }
             const json = await res.json().catch(() => ({}));
+            if (res.status === 403 && json?.requiresMfa) {
+                setFeedback({
+                    type: 'error',
+                    text: json.error || 'Second-Factor Verification Required For Ticket Actions.',
+                    actionHref: buildMfaActionHref(Boolean(json.requiresEnrollment), '/admin/signup-health#kings-club-tickets'),
+                    actionLabel: json.requiresEnrollment ? 'Enroll 2FA' : 'Verify 2FA',
+                });
+                return;
+            }
             if (!res.ok) {
                 setFeedback({ type: 'error', text: json.error || `Request Failed (HTTP ${res.status})` });
                 return;
@@ -1148,7 +1363,7 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
             aria-labelledby="kings-club-tickets-title"
             data-testid="kings-club-ticket-queue-card"
             className={consoleStyles.panel}
-            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b' }}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
         >
             <div style={S.attrHeader}>
                 <div>
@@ -1179,9 +1394,19 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                         background: feedback.type === 'error' ? 'rgba(153,27,27,0.22)' : 'rgba(22,101,52,0.22)',
                         color: '#f2f7ff',
                         fontSize: 13,
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
                     }}
                 >
-                    {feedback.text}
+                    <span>{feedback.text}</span>
+                    {feedback.actionHref && (
+                        <a href={feedback.actionHref} style={{ ...S.actionBtnPrimary, textDecoration: 'none' }}>
+                            {feedback.actionLabel || 'Continue'}
+                        </a>
+                    )}
                 </div>
             )}
 
@@ -1205,9 +1430,14 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                         <tbody>
                             {rows.map((row) => {
                                 const flags = Array.isArray(row.risk_flags) ? row.risk_flags : [];
+                                const isRejected = row.ticket_status === 'duplicate' || row.ticket_status === 'declined';
+                                const isIssuing = busyId === `${row.id}:mark_issued`;
+                                const isSending = busyId === `${row.id}:send_reminder`;
+                                const isMarkingDup = busyId === `${row.id}:mark_duplicate`;
+                                const reminderDisabled = busyId !== null || Boolean(row.reminder_sent_at) || isRejected;
                                 return (
                                     <tr key={row.id}>
-                                        <td style={S.td}>{fmtAge(row.created_at)}</td>
+                                        <td style={S.td}>{fmtAge(row.created_at, nowMs)}</td>
                                         <td style={S.td}>
                                             <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
                                             {row.display_name && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.display_name}</div>}
@@ -1245,27 +1475,29 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
                                                         type="button"
                                                         disabled={busyId !== null}
                                                         onClick={() => runAction(row.id, 'mark_issued')}
-                                                        style={S.actionBtnPrimary}
+                                                        style={{ ...S.actionBtnPrimary, opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
-                                                        Mark Ticket Sent
+                                                        {isIssuing ? 'Saving...' : 'Mark Ticket Sent'}
                                                     </button>
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    disabled={busyId !== null || Boolean(row.reminder_sent_at)}
-                                                    onClick={() => runAction(row.id, 'send_reminder')}
-                                                    style={S.actionBtnSecondary}
-                                                >
-                                                    {row.reminder_sent_at ? 'Reminder Sent' : 'Send Reminder'}
-                                                </button>
+                                                {!isRejected && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={reminderDisabled}
+                                                        onClick={() => runAction(row.id, 'send_reminder')}
+                                                        style={{ ...S.actionBtnSecondary, opacity: reminderDisabled ? 0.55 : 1 }}
+                                                    >
+                                                        {isSending ? 'Sending...' : row.reminder_sent_at ? 'Reminder Sent' : 'Send Reminder'}
+                                                    </button>
+                                                )}
                                                 {row.ticket_status === 'pending' && (
                                                     <button
                                                         type="button"
                                                         disabled={busyId !== null}
                                                         onClick={() => runAction(row.id, 'mark_duplicate')}
-                                                        style={S.actionBtnDanger}
+                                                        style={{ ...S.actionBtnDanger, opacity: busyId !== null ? 0.6 : 1 }}
                                                     >
-                                                        Duplicate
+                                                        {isMarkingDup ? 'Saving...' : 'Duplicate'}
                                                     </button>
                                                 )}
                                             </div>
@@ -1281,6 +1513,30 @@ function KingsClubTicketQueueCard({ tickets, onRowUpdated }) {
     );
 }
 
+function fallbackCopyText(value) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const ta = document.createElement('textarea');
+    ta.value = String(value || '');
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let copied = false;
+    try {
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, ta.value.length);
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+    } catch (_e) {
+        copied = false;
+    } finally {
+        ta.remove();
+    }
+    return copied;
+}
+
 function PersonalInviteLinkBuilderCard() {
     const [inviteCode, setInviteCode] = useState('ZG9YGMZ');
     const [firstName, setFirstName] = useState('');
@@ -1289,7 +1545,18 @@ function PersonalInviteLinkBuilderCard() {
     const [phone, setPhone] = useState('');
     const [campaign, setCampaign] = useState('kings_club_host_sms');
     const [bulkCsv, setBulkCsv] = useState('');
-    const [copiedLabel, setCopiedLabel] = useState('');
+    const [copyStatus, setCopyStatus] = useState(null);
+    const copyTimerRef = useRef(null);
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
+
+    const showCopyStatus = (ok, text) => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        setCopyStatus({ ok, text });
+        copyTimerRef.current = setTimeout(() => setCopyStatus(null), 2800);
+    };
 
     const personalUrl = buildPersonalInviteLink({ inviteCode, firstName, lastName, email, phone, campaign });
     const greeting = firstName.trim() || 'there';
@@ -1297,14 +1564,22 @@ function PersonalInviteLinkBuilderCard() {
     const textStep2 = `Awesome ${greeting}, here is your personal Kings Club invite link (your info is already filled in, just tap Continue with Google or Facebook and text me your username when done): ${personalUrl}`;
 
     const copyText = (value, label) => {
-        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        const tryFallback = () => {
+            if (fallbackCopyText(value)) {
+                showCopyStatus(true, `Copied: ${label}`);
+            } else {
+                showCopyStatus(false, `Copy Failed (${label})`);
+            }
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText(value).then(() => {
-                setCopiedLabel(label);
-                setTimeout(() => setCopiedLabel(''), 2500);
+                showCopyStatus(true, `Copied: ${label}`);
             }).catch(() => {
-                setCopiedLabel('Copy Failed');
+                tryFallback();
             });
+            return;
         }
+        tryFallback();
     };
 
     const bulkRows = bulkCsv
@@ -1351,9 +1626,16 @@ function PersonalInviteLinkBuilderCard() {
                         Build Pre-Filled Route A Links And Two-Step Texts That Convert Cold Leads Into Players.
                     </p>
                 </div>
-                {copiedLabel && (
-                    <span role="status" style={{ ...S.attrBadge, borderColor: '#65e8aa', color: '#65e8aa' }}>
-                        Copied: {copiedLabel}
+                {copyStatus && (
+                    <span
+                        role={copyStatus.ok ? 'status' : 'alert'}
+                        style={{
+                            ...S.attrBadge,
+                            borderColor: copyStatus.ok ? '#65e8aa' : '#991b1b',
+                            color: copyStatus.ok ? '#65e8aa' : '#fca5a5',
+                        }}
+                    >
+                        {copyStatus.text}
                     </span>
                 )}
             </div>
@@ -1581,7 +1863,7 @@ function Stat({ label, value, alert, hint }) {
 
 const S = {
     page: { minHeight: '100vh', padding: 32, background: '#0a1628', color: '#e5e7eb', fontFamily: 'system-ui, -apple-system, sans-serif', maxWidth: 1200, margin: '0 auto' },
-    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32 },
+    header: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 32 },
     h1: { fontSize: 28, fontWeight: 600, margin: '0 0 4px' },
     h2: { fontSize: 18, fontWeight: 600, margin: '0 0 16px' },
     p: { fontSize: 13, color: '#9ca3af', margin: 0 },
@@ -1591,6 +1873,8 @@ const S = {
     th: { textAlign: 'left', padding: '8px 12px', borderBottom: '1px solid #2a3a4a', color: '#9ca3af', fontWeight: 500, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
     td: { padding: '8px 12px', borderBottom: '1px solid #1e293b' },
     link: { color: '#00D4FF', textDecoration: 'none' },
+    inlineRefreshBtn: { background: 'transparent', border: 'none', padding: 0, color: '#00D4FF', fontSize: 13, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' },
+    infoBox: { padding: 16, background: 'rgba(13,31,53,0.9)', border: '1px solid #2b4663', borderRadius: 8, color: '#bdd0e2' },
     errBox: { padding: 16, background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, color: '#fca5a5' },
     attrHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
     attrBadge: { display: 'inline-block', padding: '4px 10px', borderRadius: 0, border: '1px solid #2b4663', background: '#071321', color: '#86daff', fontSize: 12, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase' },
@@ -1626,8 +1910,8 @@ const S = {
     readinessNote: { fontSize: 12, color: '#bdd0e2', margin: '12px 0 0' },
     builderGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 },
     builderField: { display: 'flex', flexDirection: 'column', gap: 6 },
-    builderInput: { width: '100%', boxSizing: 'border-box', background: '#071321', border: '1px solid #2b4663', color: '#f2f7ff', padding: '8px 10px', fontSize: 13 },
-    actionBtnPrimary: { padding: '6px 10px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer' },
-    actionBtnSecondary: { padding: '6px 10px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
-    actionBtnDanger: { padding: '6px 10px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer' },
+    builderInput: { width: '100%', boxSizing: 'border-box', background: '#071321', border: '1px solid #2b4663', color: '#f2f7ff', padding: '10px 12px', fontSize: 16 },
+    actionBtnPrimary: { minHeight: 36, padding: '8px 12px', background: '#1d4ed8', border: '1px solid #38bdf8', color: '#ffffff', fontSize: 12, fontWeight: 700, cursor: 'pointer', touchAction: 'manipulation' },
+    actionBtnSecondary: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #2b4663', color: '#86daff', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
+    actionBtnDanger: { minHeight: 36, padding: '8px 12px', background: '#071321', border: '1px solid #991b1b', color: '#fca5a5', fontSize: 12, fontWeight: 600, cursor: 'pointer', touchAction: 'manipulation' },
 };

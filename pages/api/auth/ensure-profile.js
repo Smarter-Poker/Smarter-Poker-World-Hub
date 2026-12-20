@@ -37,6 +37,31 @@ import {
  */
 const PHONE_RECEIPT_TTL_MS = 60 * 60 * 1000; // 1 hour
 
+async function dispatchOwnerSignupAlertIfEligible(req, authUser, profile, branchLabel) {
+    try {
+        let hasInviteCookie = false;
+        try {
+            const { readSignupReferralBinding } = await import('../../../src/lib/signupReferralBinding');
+            const { CLUB_INVITE_COOKIE, isInviteFresh, parseInviteCookieValue, readCookie } = await import('../../../src/lib/clubInvite');
+            const signedRef = readSignupReferralBinding(req);
+            const legacyRef = parseInviteCookieValue(readCookie(req.headers?.cookie, CLUB_INVITE_COOKIE));
+            hasInviteCookie = Boolean(
+                signedRef?.kind === 'club'
+                || String(signedRef?.playerNumber || '') === '1'
+                || isInviteFresh(legacyRef)
+            );
+        } catch { /* non-fatal */ }
+        const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
+        await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
+            profile,
+            includeAllOrganicSignups: true,
+            ownerInvited: hasInviteCookie,
+        });
+    } catch (alertErr) {
+        console.warn(`[ANTIGRAVITY] Owner signup alert (${branchLabel}) failed (non-fatal):`, alertErr?.message || alertErr);
+    }
+}
+
 let _supabase = null;
 function getSupabase() {
     if (!_supabase) {
@@ -221,28 +246,7 @@ export default async function handler(req, res) {
               const deferOwnerAlert = req.body?.defer_owner_alert === true;
               const withinOwnerAlertWindow = Number.isFinite(createdTime) && (now - createdTime) < 24 * 60 * 60 * 1000;
               if (withinOwnerAlertWindow && !deferOwnerAlert && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
-                  try {
-                      let hasInviteCookie = false;
-                      try {
-                          const { readSignupReferralBinding } = await import('../../../src/lib/signupReferralBinding');
-                          const { CLUB_INVITE_COOKIE, isInviteFresh, parseInviteCookieValue, readCookie } = await import('../../../src/lib/clubInvite');
-                          const signedRef = readSignupReferralBinding(req);
-                          const legacyRef = parseInviteCookieValue(readCookie(req.headers?.cookie, CLUB_INVITE_COOKIE));
-                          hasInviteCookie = Boolean(
-                              signedRef?.kind === 'club'
-                              || String(signedRef?.playerNumber || '') === '1'
-                              || isInviteFresh(legacyRef)
-                          );
-                      } catch { /* non-fatal */ }
-                      const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
-                      await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
-                          profile: existingProfile,
-                          includeAllOrganicSignups: true,
-                          ownerInvited: hasInviteCookie,
-                      });
-                  } catch (alertErr) {
-                      console.warn('[ANTIGRAVITY] Owner signup alert failed (non-fatal):', alertErr?.message || alertErr);
-                  }
+                  await dispatchOwnerSignupAlertIfEligible(req, authUser, existingProfile, 'existing');
               }
 
               // The phone-verification welcome screen (2026-10-07): the DB trigger
@@ -582,14 +586,8 @@ export default async function handler(req, res) {
                   });
               }
 
-              try {
-                  const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
-                  await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
-                      profile: minimalProfile,
-                      includeAllOrganicSignups: true,
-                  });
-              } catch (alertErr) {
-                  console.warn('[ANTIGRAVITY] Owner signup alert (minimal) failed (non-fatal):', alertErr?.message || alertErr);
+              if (req.body?.defer_owner_alert !== true && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+                  await dispatchOwnerSignupAlertIfEligible(req, authUser, minimalProfile, 'minimal');
               }
 
               return res.json({
@@ -632,15 +630,9 @@ export default async function handler(req, res) {
             })();
           }
 
-          // Owner alert when a real human user joins (idempotent; skips owner-invited users already notified via club_invite_joined)
-          try {
-              const { notifyOwnerOfIndependentSignup } = await import('../../../src/lib/acquisition/ownerNewUserAlert.mjs');
-              await notifyOwnerOfIndependentSignup(getSupabase(), authUser, {
-                  profile: newProfile,
-                  includeAllOrganicSignups: true,
-              });
-          } catch (alertErr) {
-              console.warn('[ANTIGRAVITY] Owner independent-signup alert failed (non-fatal):', alertErr?.message || alertErr);
+          // Owner alert when a real human user joins (idempotent; respects defer_owner_alert and invite cookies across all branches)
+          if (req.body?.defer_owner_alert !== true && !authUser?.user_metadata?.owner_organic_alert_sent_at) {
+              await dispatchOwnerSignupAlertIfEligible(req, authUser, newProfile, 'created');
           }
 
           return res.json({
