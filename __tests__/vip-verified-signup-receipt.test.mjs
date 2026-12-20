@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { vipSignupReceipt, paidVipIntro } from '../src/lib/store/vipSignupReceipt.mjs';
+import { hasUsedIntroCard, vipAcquisitionMetadata } from '../src/lib/store/vipCheckoutPreflight.mjs';
+import { normalizeVerifiedCheckoutStatus } from '../src/lib/store/verifiedCheckoutUrl.mjs';
+import { findMissingVipPromoAwards, summarizeFailedVipPromoAwards } from '../src/lib/store/vipPromoReconciliation.mjs';
+
+const accountId = '11111111-1111-4111-8111-111111111111';
+const sessionId = 'cs_live_FakeSession1';
+const session = { id: sessionId, amount_total: 100, currency: 'usd', payment_status: 'paid',
+  status: 'complete', customer: 'cus_A', subscription: 'sub_A', invoice: 'in_A', mode: 'subscription',
+  metadata: { type: 'subscription', user_id: accountId, vip_intro_offer: 'first_month_1usd' } };
+const membership = { user_id: accountId, stripe_subscription_id: 'sub_A', stripe_customer_id: 'cus_A',
+  tier: 'monthly', status: 'active', price_usd: '20.00', cancel_at_period_end: false,
+  current_period_start: '2028-01-31T12:00:00.000Z', current_period_end: '2028-02-29T12:00:00.000Z' };
+const profile = { id: accountId, is_vip: true, vip_expires_at: '2028-03-10T00:00:00.000Z' };
+const award = { user_id: accountId, stripe_subscription_id: 'sub_A', stripe_invoice_id: 'in_A',
+  amount_paid_cents: 100, reversed_at: null, diamonds_status: 'granted', diamonds: 500,
+  chips_status: 'granted', chips_detail: { success: true, amount: 25, club: 'Club 1' } };
+const project = (a = award, m = membership, p = profile) =>
+  vipSignupReceipt(session, m, p, a, Date.parse('2028-02-01T12:00:00Z'));
+const normalize = (vipSignup, extra = {}) => normalizeVerifiedCheckoutStatus({ success: true,
+  data: { accountId, sessionId, requestId: 'request-0000001', type: 'subscription',
+    status: 'complete', paymentStatus: 'paid', sessionStatus: 'complete', amountTotal: 100, currency: 'usd',
+    label: '$1 VIP Signup', orderSource: 'vip', orderId: 'vip-A', walletBalance: 0, cartItems: [],
+    diamonds: null, purchaseKind: null, itemId: null, redemptionStatus: null, redemptionError: null,
+    vipSignup, ...extra } }, { accountId, sessionId });
+
+test('receipt binds a paid USD signup to one owner, charge period and both exact benefits', () => {
+  assert.equal(paidVipIntro(session), true);
+  for (const patch of [{ payment_status: 'unpaid' }, { amount_total: 2000 }, { currency: 'cad' },
+    { status: 'open' }, { metadata: {} }]) assert.equal(paidVipIntro({ ...session,...patch }), false);
+  const full = project();
+  assert.deepEqual(full, { action: 'none', vipThrough: profile.vip_expires_at, renewsAt: membership.current_period_end,
+    diamonds: 500, chips: 25, club: 'Club 1' });
+  assert.deepEqual(normalize({ ...full, private: 'discard' }).vipSignup, full);
+  assert.equal(project(award, { ...membership, cancel_at_period_end: true }).renewsAt, null);
+  for (const patch of [{ chips: 0 }, { chips: 26 }, { diamonds: 0 }, { action: 'verify' },
+    { vipThrough: 'yesterday' }, { renewsAt: '2035-01-01T12:00:00.000Z' }])
+    assert.equal(normalize({ ...full, ...patch }), null);
+  for (const patch of [{ amountTotal: 2000 }, { type: 'diamonds' }, { accountId: 'other' }, { status: 'refunded' }])
+    assert.equal(normalize(full, patch), null);
+});
+
+test('existing VIP, unrelated receipts and reversals never imply full payment fulfillment', () => {
+  assert.equal(project(null).action, 'verify');
+  assert.equal(normalize(project(null)), null);
+  for (const patch of [{ user_id: 'other' }, { stripe_subscription_id: 'sub_B' }, { stripe_invoice_id: 'in_B' },
+    { amount_paid_cents: 99 }, { reversed_at: '2028-02-01' }]) {
+    const result = project({ ...award, ...patch });
+    assert.equal(result.chips + result.diamonds, 0);
+    assert.equal(result.action, 'support');
+  }
+  for (const patch of [{ status: 'canceled' }, { stripe_customer_id: 'cus_B' }, { user_id: 'other' },
+    { current_period_end: '2028-01-30T12:00:00Z' }]) assert.equal(project(award, { ...membership, ...patch }).vipThrough, null);
+  assert.equal(project(award, membership, { ...profile, vip_expires_at: membership.current_period_start }).vipThrough, null);
+  for (const [chips_status,action] of [['phone_not_verified','phone'],['waiting_for_club_join','club'],['review_denied','support']]) {
+    const pending = project({ ...award, chips_status });
+    assert.equal(pending.action, action);
+    assert.equal(pending.chips, 0);
+    assert.equal(normalize(pending, { status: 'pending' }).vipSignup.diamonds, 500);
+  }
+});
+
+test('used card preflight consults only this customer, excludes own claims and never grants admission', async () => {
+  const stripe = { paymentMethods: { list: async params => {
+    assert.equal(params.customer, 'cus_A');
+    return { data: [{ customer: 'cus_A', card: { fingerprint: 'owned' } },
+      { customer: 'cus_B', card: { fingerprint: 'ignore' } }] };
+  } } };
+  const db = { from(name) { assert.equal(name, 'vip_intro_card_fingerprints'); return this; },
+    select() { return this; }, in(key,list) { assert.deepEqual(list, ['owned']); return this; },
+    neq(key,uid) { assert.equal(key,'first_user_id'); assert.equal(uid,accountId); return this; },
+    limit() { return { data: [{}] }; } };
+  assert.equal(await hasUsedIntroCard(stripe, db, 'cus_A', accountId), true);
+  assert.equal(await hasUsedIntroCard(stripe, db, null, accountId), false);
+  await assert.rejects(hasUsedIntroCard(stripe, { ...db, limit: () => ({ error: Error('offline') }) }, 'cus_A', accountId));
+  assert.deepEqual(vipAcquisitionMetadata({ user_metadata: { acquisition_utm_source: 'reddit' } }), { vip_acquisition_source: 'reddit' });
+  assert.deepEqual(vipAcquisitionMetadata({ user_metadata: { acquisition_utm_source: 'private@example.org' } }), {});
+});
+
+test('report does not chase reversed purchases or count empty or short awards as successful', () => {
+  assert.equal(findMissingVipPromoAwards({ paidIntroInvoices: [{ id: 'in_A',paid: true,charge: { refunded: true } }] }).ok,true);
+  assert.equal(summarizeFailedVipPromoAwards({ signupAwards: [award,{...award, diamonds: 499},{...award, chips_status:null}],
+    renewalAwards:[{ status: 'awarded', chips:20, diamonds:0 }] }).failedTotal,3);
+});
+
+test('recovery requires authenticated explicit intent, normal return reads never replay', () => {
+  const get = file => readFileSync(new URL('../' + file,import.meta.url),'utf8');
+  const api = get('pages/api/store/checkout-status.js');
+  assert.match(api,/const recover = req.method === 'POST'/);
+  assert.match(api,/if \(recover && invoiceId && customer && data.stripe_customer_id === customer\)/);
+  assert.match(api,/req.headers\['x-vip-recovery'\] !== 'verify-benefits'/);
+  assert.match(get('pages/hub/diamond-store.js'),/recoverVip && attempt === 0 \? 'POST' : 'GET'/);
+  const create = get('pages/api/store/create-checkout-session.js');
+  assert.ok(create.indexOf('await hasUsedIntroCard(')>0 && create.indexOf('await hasUsedIntroCard(')<create.indexOf("'claim_vip_subscription_checkout'"));
+});

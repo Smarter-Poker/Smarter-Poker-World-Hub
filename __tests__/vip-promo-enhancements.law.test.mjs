@@ -64,6 +64,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
         amount_paid: 2000,
     };
     const notice = buildVipRenewalRewardNotice({
+        award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
         subscription: baseSub,
         invoice: paidRenewal,
         tier: 'monthly',
@@ -78,6 +79,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     // Must not fire on intro invoice, unpaid invoice, or inactive subscription
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: { ...paidRenewal, billing_reason: 'subscription_create' },
             tier: 'monthly',
@@ -87,6 +89,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: { ...paidRenewal, paid: false },
             tier: 'monthly',
@@ -96,6 +99,7 @@ test('buildVipRenewalRewardNotice builds a deduped receipt only for paid renewal
     );
     assert.equal(
         buildVipRenewalRewardNotice({
+            award: { success: true, status: 'awarded', diamonds: 500, amount: 20 },
             subscription: baseSub,
             invoice: paidRenewal,
             tier: 'monthly',

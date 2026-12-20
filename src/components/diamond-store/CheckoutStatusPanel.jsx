@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { VipClubClaim } from '../vip/VipClubClaim';
 
 import styles from './CheckoutStatusPanel.module.css';
 import { marketplaceCopy } from '../../lib/store/marketplaceCopy';
@@ -53,6 +54,17 @@ const COPY = {
   },
 };
 
+const vipDate = value => new Date(value).toLocaleDateString('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Chicago',
+});
+const vipHelp = {
+  none: 'Your VIP Month, 500 Diamonds And 25 Chips Are Confirmed.',
+  verify: 'We Are Checking Your Benefits. Please Do Not Pay Again.',
+  phone: 'Verify Your Phone To Receive Your Chips. No Further Payment Is Needed.',
+  club: 'Finish Joining Your Invited Club. If You Already Requested Access, Wait For Club Approval Or Contact Support.',
+  support: 'We Could Not Confirm All Benefits. Contact Support With Your Reference. Please Do Not Pay Again.',
+};
+
 function amountLabel(receipt) {
   if (!receipt) return null;
   if (receipt.amountTotal != null) {
@@ -71,8 +83,15 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
 
   if (!state?.status) return null;
 
-  const config = COPY[state.status] || COPY.failed;
   const receipt = state.receipt || null;
+  const vip = receipt?.vipSignup;
+  const config = vip ? {
+    eyebrow: '$1 VIP Signup',
+    title: vip.action === 'none' ? 'VIP Benefits Delivered' :
+      vip.action === 'verify' ? 'Checking VIP Benefits' : 'Review VIP Benefits',
+    body: vipHelp[vip.action],
+    mark: vip.action === 'none' ? 'Verified' : 'Review',
+  } : COPY[state.status] || COPY.failed;
   const reference = receipt?.sessionId ? receipt.sessionId.slice(-12) : null;
   const amount = amountLabel(receipt);
   const receiptHref = checkoutReceiptHref(receipt);
@@ -96,13 +115,20 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
         <p>{marketplaceCopy(state.message || config.body)}</p>
         {(reference || amount || receipt?.type) && (
           <dl className={styles.receipt}>
-            {receipt?.type && (
+            {vip && <>
+              <div><dt>VIP Access</dt><dd>{vip.vipThrough ? 'Through ' + vipDate(vip.vipThrough) : 'Unconfirmed'}</dd></div>
+              <div><dt>Diamonds</dt><dd>{vip.diamonds ? '+' + vip.diamonds : 'Unconfirmed'}</dd></div>
+              <div><dt>Promo Chips</dt><dd>{vip.chips ? '+' + vip.chips : 'Unconfirmed'}</dd></div>
+              {vip.club && <div><dt>Club</dt><dd data-user-content="true">{vip.club}</dd></div>}
+              {vip.renewsAt && <div><dt>Next Charge</dt><dd>$20 On {vipDate(vip.renewsAt)}</dd></div>}
+            </>}
+            {!vip && receipt?.type && (
               <div>
                 <dt>Purchase</dt>
                 <dd>{marketplaceCopy(String(receipt.type).replace(/-/g, ' '))}</dd>
               </div>
             )}
-            {receipt?.label && (
+            {!vip && receipt?.label && (
               <div>
                 <dt>{receipt.purchaseKind === 'club_shop' ? 'Item' : 'Package'}</dt>
                 <dd>{marketplaceCopy(receipt.label)}</dd>
@@ -126,6 +152,9 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
         )}
         {state.status !== 'verifying' && (
           <div className={styles.actions}>
+            {vip?.action === 'phone' && <Link href="/hub/verify-phone?choice=phone" className={styles.primaryAction}>Verify Phone</Link>}
+            {vip?.action === 'club' && <VipClubClaim accountId={receipt.accountId} className={styles.primaryAction} />}
+            {vip?.vipThrough && <Link href="/hub/vip-membership/manage" className={styles.secondaryAction}>Manage VIP</Link>}
             {['complete', 'review'].includes(state.status) && receiptHref && (
               <Link href={receiptHref} className={styles.primaryAction}>
                 View Verified Receipt
@@ -135,6 +164,12 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
               <button type="button" className={styles.primaryAction} onClick={onRetry}>
                 Verify Again
               </button>
+            )}
+            {receipt?.type === 'subscription' && reference && (
+              <a className={styles.secondaryAction}
+                 href={'mailto:support@smarter.poker?subject=VIP%20Membership%20Help%20' + encodeURIComponent(reference)}>
+                Contact Support
+              </a>
             )}
             <Link href="/hub/diamond-store/orders" className={styles.secondaryAction}>
               View Order History

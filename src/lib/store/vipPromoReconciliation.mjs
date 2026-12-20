@@ -9,6 +9,12 @@
  * webhook or failed grant) so operators can investigate without mutating data.
  */
 
+function paidInvoice(inv) {
+    return inv?.paid === true && !inv.refunded && !inv.disputed &&
+        !inv.charge?.refunded && !inv.charge?.disputed && !(inv.charge?.amount_refunded > 0) &&
+        (inv.amount_paid == null || inv.amount_paid > 0);
+}
+
 export function findMissingVipPromoAwards({
     paidIntroInvoices = [],
     paidRenewalInvoices = [],
@@ -28,13 +34,13 @@ export function findMissingVipPromoAwards({
 
     const missingIntro = (paidIntroInvoices || []).filter((inv) => {
         const id = String(inv?.id || inv?.stripe_invoice_id || '').trim();
-        if (!id || inv?.paid !== true) return false;
+        if (!id || !paidInvoice(inv)) return false;
         return !signupByInvoice.has(id);
     });
 
     const missingRenewal = (paidRenewalInvoices || []).filter((inv) => {
         const id = String(inv?.id || inv?.stripe_invoice_id || '').trim();
-        if (!id || inv?.paid !== true) return false;
+        if (!id || !paidInvoice(inv)) return false;
         return !renewalByInvoice.has(id);
     });
 
@@ -51,7 +57,7 @@ export function findMissingVipPromoAwards({
 const SETTLED = new Set(['granted', 'awarded', 'phone_not_verified', 'waiting_for_club_join']);
 
 /** Every other answer is money taken and a reward not delivered. */
-const isUnpaid = (status) => Boolean(status) && !SETTLED.has(status);
+const isUnpaid = (status) => !SETTLED.has(status);
 
 /**
  * Until 2026-12-18 this counted only the literal status 'failed', which the
@@ -60,10 +66,14 @@ const isUnpaid = (status) => Boolean(status) && !SETTLED.has(status);
  */
 export function summarizeFailedVipPromoAwards({ signupAwards = [], renewalAwards = [] } = {}) {
     const failedSignup = (signupAwards || []).filter(
-        (row) => isUnpaid(row?.diamonds_status) || isUnpaid(row?.chips_status)
+        (row) => !row?.reversed_at && (!['granted','awarded'].includes(row?.diamonds_status) ||
+            isUnpaid(row?.chips_status) || ('diamonds' in row && row.diamonds !== 500) ||
+            (['granted','awarded'].includes(row.chips_status) && 'chips_detail' in row &&
+                row.chips_detail?.amount !== 25))
     );
     const failedRenewal = (renewalAwards || []).filter(
-        (row) => isUnpaid(row?.status)
+        (row) => !row?.reversed_at && (isUnpaid(row?.status) ||
+            ('diamonds' in row && row.diamonds !== 500) || ('chips' in row && row.chips !== 20))
     );
     return {
         ok: failedSignup.length === 0 && failedRenewal.length === 0,
