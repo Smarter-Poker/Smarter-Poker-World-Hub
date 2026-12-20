@@ -305,8 +305,12 @@ async function handler(req, res) {
                 }
             }
             const [funnelHealth, adIdLeaderboard] = await Promise.all([
-                safePromise(evaluateSilentFunnelHealth(adm), null),
-                safePromise(buildAdIdRoiLeaderboard(adm, { windowDays: 14 }), []),
+                typeof evaluateSilentFunnelHealth === 'function'
+                    ? safePromise(evaluateSilentFunnelHealth(adm), null)
+                    : Promise.resolve(null),
+                typeof buildAdIdRoiLeaderboard === 'function'
+                    ? safePromise(buildAdIdRoiLeaderboard(adm, { windowDays: 14 }), [])
+                    : Promise.resolve([]),
             ]);
             const kingsClubAdFunnel = {
                 windowDays: 7,

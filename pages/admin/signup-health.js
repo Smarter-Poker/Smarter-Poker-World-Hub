@@ -153,8 +153,12 @@ export async function getServerSideProps({ req, res }) {
     };
     const kingsClubTickets = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
     const [ssrFunnelHealth, ssrAdIdLeaderboard] = await Promise.all([
-        Promise.resolve().then(() => evaluateSilentFunnelHealth(adm)).catch(() => null),
-        Promise.resolve().then(() => buildAdIdRoiLeaderboard(adm, { windowDays: 14 })).catch(() => []),
+        typeof evaluateSilentFunnelHealth === 'function'
+            ? Promise.resolve().then(() => evaluateSilentFunnelHealth(adm)).catch(() => null)
+            : Promise.resolve(null),
+        typeof buildAdIdRoiLeaderboard === 'function'
+            ? Promise.resolve().then(() => buildAdIdRoiLeaderboard(adm, { windowDays: 14 })).catch(() => [])
+            : Promise.resolve([]),
     ]);
     const kingsClubAdFunnel = {
         ...aggregateKingsClubFunnel(Array.isArray(funnelRes?.data) ? funnelRes.data : []),
