@@ -53,15 +53,12 @@ function buildSignupDataSources(env = process.env) {
     };
 }
 
-const SYNTHETIC_PROFILE_EMAIL_RE = /(@example\.(invalid|com|org|net)$|^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)|\+probe@)/i;
 const SYNTHETIC_PROFILE_USER_RE = /^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)/i;
 
 function isSyntheticProfileRow(row) {
     if (!row || typeof row !== 'object') return true;
     if (row.is_horse === true) return true;
-    const email = typeof row.email === 'string' ? row.email.trim() : '';
     const username = typeof row.username === 'string' ? row.username.trim() : '';
-    if (email && SYNTHETIC_PROFILE_EMAIL_RE.test(email)) return true;
     if (username && SYNTHETIC_PROFILE_USER_RE.test(username)) return true;
     return false;
 }
@@ -97,7 +94,7 @@ export async function getServerSideProps({ req, res }) {
     };
     const safeRecentProfilesQuery = () => {
         try {
-            let q = adm.from('profiles').select('id, username, full_name, display_name, email, phone_verified, email_verified, is_horse, onboarding_complete, referred_by, created_at');
+            let q = adm.from('profiles').select('id, username, display_name, phone_verified, email_verified, is_horse, onboarding_complete, created_at');
             if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
             if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
             return Promise.resolve(q.limit(40)).catch(() => ({ data: [] }));
@@ -135,21 +132,15 @@ export async function getServerSideProps({ req, res }) {
     const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
         .filter((row) => !isSyntheticProfileRow(row))
         .slice(0, 15)
-        .map((row) => {
-            const rawEmail = typeof row.email === 'string' ? row.email.trim() : '';
-            const atIdx = rawEmail.lastIndexOf('@');
-            return {
-                id: row.id || null,
-                username: row.username || null,
-                displayName: row.display_name || row.full_name || null,
-                emailDomain: atIdx > 0 ? rawEmail.slice(atIdx + 1).toLowerCase() : null,
-                phoneVerified: row.phone_verified === true,
-                emailVerified: row.email_verified === true,
-                onboardingComplete: row.onboarding_complete === true,
-                referredBy: row.referred_by || null,
-                createdAt: row.created_at || null,
-            };
-        });
+        .map((row) => ({
+            id: row.id || null,
+            username: row.username || null,
+            displayName: row.display_name || null,
+            phoneVerified: row.phone_verified === true,
+            emailVerified: row.email_verified === true,
+            onboardingComplete: row.onboarding_complete === true,
+            createdAt: row.created_at || null,
+        }));
 
     return {
         props: {
@@ -1578,7 +1569,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                         Latest Real Signups (Last 15)
                     </h2>
                     <p style={{ ...S.p, color: '#bdd0e2' }}>
-                        Human Accounts Only (Excludes Horses And Synthetic Probes). Domain Only, Zero Raw Email Exposure.
+                        Human Accounts Only (Excludes Horses And Synthetic Probes). Zero Private Profile Fields Exposed.
                     </p>
                 </div>
                 <span style={S.attrBadge}>Showing: {rows.length}</span>
@@ -1593,7 +1584,6 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                             <tr>
                                 <th style={S.th}>When</th>
                                 <th style={S.th}>Player</th>
-                                <th style={S.th}>Domain</th>
                                 <th style={S.th}>Verification</th>
                                 <th style={S.th}>Onboarding</th>
                                 <th style={S.th}>Copy</th>
@@ -1609,7 +1599,6 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                                             <div style={{ fontWeight: 700, color: '#f2f7ff' }}>{row.username || 'Pending Username'}</div>
                                             {row.displayName && <div style={{ fontSize: 12, color: '#aabcc4' }}>{row.displayName}</div>}
                                         </td>
-                                        <td style={S.td}><code>{row.emailDomain || 'Unknown'}</code></td>
                                         <td style={S.td}>
                                             <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
                                                 Email: {row.emailVerified ? 'Verified' : 'Unverified'}

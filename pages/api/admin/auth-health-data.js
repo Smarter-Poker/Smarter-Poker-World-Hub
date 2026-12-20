@@ -62,15 +62,12 @@ function buildDataSourcesStatus(env = process.env) {
     };
 }
 
-const SYNTHETIC_EMAIL_RE = /(@example\.(invalid|com|org|net)$|^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)|\+probe@)/i;
 const SYNTHETIC_USER_RE = /^(postdeploy|probe|smoke|crest[_-]?cert|synthetic|e2e)/i;
 
 function isSyntheticProfileRow(row) {
     if (!row || typeof row !== 'object') return true;
     if (row.is_horse === true) return true;
-    const email = typeof row.email === 'string' ? row.email.trim() : '';
     const username = typeof row.username === 'string' ? row.username.trim() : '';
-    if (email && SYNTHETIC_EMAIL_RE.test(email)) return true;
     if (username && SYNTHETIC_USER_RE.test(username)) return true;
     return false;
 }
@@ -194,7 +191,7 @@ async function handler(req, res) {
                 try {
                     let q = adm
                         .from('profiles')
-                        .select('id, username, full_name, display_name, email, phone_verified, email_verified, is_horse, onboarding_complete, referred_by, created_at');
+                        .select('id, username, display_name, phone_verified, email_verified, is_horse, onboarding_complete, created_at');
                     if (typeof q?.eq === 'function') q = q.eq('is_horse', false);
                     if (typeof q?.order === 'function') q = q.order('created_at', { ascending: false });
                     return safePromise(q.limit(40), { data: [] });
@@ -231,22 +228,15 @@ async function handler(req, res) {
             const recentSignups = (Array.isArray(recentProfilesRes?.data) ? recentProfilesRes.data : [])
                 .filter((row) => !isSyntheticProfileRow(row))
                 .slice(0, 15)
-                .map((row) => {
-                    const rawEmail = typeof row.email === 'string' ? row.email.trim() : '';
-                    const atIdx = rawEmail.lastIndexOf('@');
-                    const emailDomain = atIdx > 0 ? rawEmail.slice(atIdx + 1).toLowerCase() : null;
-                    return {
-                        id: row.id || null,
-                        username: row.username || null,
-                        displayName: row.display_name || row.full_name || null,
-                        emailDomain,
-                        phoneVerified: row.phone_verified === true,
-                        emailVerified: row.email_verified === true,
-                        onboardingComplete: row.onboarding_complete === true,
-                        referredBy: row.referred_by || null,
-                        createdAt: row.created_at || null,
-                    };
-                });
+                .map((row) => ({
+                    id: row.id || null,
+                    username: row.username || null,
+                    displayName: row.display_name || null,
+                    phoneVerified: row.phone_verified === true,
+                    emailVerified: row.email_verified === true,
+                    onboardingComplete: row.onboarding_complete === true,
+                    createdAt: row.created_at || null,
+                }));
             const funnelRows = Array.isArray(funnelRes?.data) ? funnelRes.data : [];
             const byCampaign = {};
             const byProvider = {};
