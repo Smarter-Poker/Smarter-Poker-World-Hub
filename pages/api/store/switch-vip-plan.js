@@ -169,7 +169,8 @@ function validateLiveVipSubscription(subscription, {
         return { valid: false, reason: 'wrong_cancellation_state' };
     }
     if (expectedCancelAtPeriodEnd !== null
-        && subscription.cancel_at_period_end !== expectedCancelAtPeriodEnd) {
+        && (subscription.cancel_at_period_end !== expectedCancelAtPeriodEnd
+            || (!expectedCancelAtPeriodEnd && subscription.cancel_at != null))) {
         return { valid: false, reason: 'cancellation_not_confirmed' };
     }
 

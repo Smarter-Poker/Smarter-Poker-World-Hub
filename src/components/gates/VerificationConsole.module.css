@@ -56,7 +56,7 @@
 .confirmationToast h1 { margin: 16px 0 8px; font-size: 24px; font-weight: 700; }
 .confirmationToast p { margin: 8px 0; font-size: 14px; line-height: 1.5; }
 .confirmationMark { display: inline-block; width: 28px; height: 14px; border-left: 3px solid #49bcff; border-bottom: 3px solid #49bcff; transform: rotate(-45deg); }
-.confirmationRewards { display: grid; gap: 4px; padding: 12px 0; color: #e3d1a0; }
+.confirmationRewards { display: grid; gap: 4px; padding: 12px 0; color: var(--sd-ice-strong); }
 .confirmationDestination { color: #8ea5bd; font-size: 12px; }
 
 .channelPanel { box-sizing: border-box; width: min(520px, 94%); margin: 10px 0 6px; padding: 12px 14px; border: 1px solid rgba(86, 112, 135, 0.65); border-top: 2px solid #2e9bff; border-radius: 6px; background: linear-gradient(160deg, #101b27, #050a11 72%); color: #e4edf7; font-family: 'Inter', sans-serif; }
@@ -109,3 +109,14 @@
 .choiceBarBtn:hover:not(:disabled) { border-color: rgba(73, 188, 255, 0.72); }
 .choiceBarBtn:focus-visible { outline: 2px solid #45adff; outline-offset: 1px; }
 .choiceBarNote { margin: 8px 0 0; font-size: 11px; color: #9eb4ca; }
+
+.confirmationToast .balance { font-size: 1.2rem; color: var(--sd-white-ink); font-weight: 750; }
+.confirmationToast a { display: inline-grid; place-items: center; min-height: 2.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .confirmationToast:has(.balance) .confirmationRewards { animation: credit 480ms ease-out; }
+  @keyframes credit {
+    from { transform: scale(.88); opacity: .75; }
+    55% { transform: scale(1.04); }
+    to { transform: scale(1); opacity: 1; }
+  }
+}

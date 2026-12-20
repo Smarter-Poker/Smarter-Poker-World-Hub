@@ -579,3 +579,21 @@ test('cancellation cannot silently move to a different billing period on another
   assert.equal(result.body.code, 'VIP_BILLING_STATE_CHANGED');
   assert.equal(calls.updates.length, 0);
 });
+
+test('a fixed end cannot be overwritten and a changed period cannot be confirmed as reviewed', async () => {
+  const end = 1800000000;
+  const live = stripeSubscription('monthly', { current_period_end: end });
+  const expected = new Date(end * 1000).toISOString();
+  const scheduled = await loadHarness({ live: { ...live, cancel_at: end - 3600 } });
+  const result = await scheduled.request('cancel-fixed-end', expected);
+  assert.equal(result.statusCode, 409);
+  assert.equal(result.body.code, 'VIP_BILLING_STATE_CHANGED');
+  assert.equal(scheduled.calls.updates.length, 0);
+  const race = await loadHarness({
+    live, updated: { ...live, current_period_end: end + 86400, cancel_at_period_end: true },
+  });
+  const pending = await race.request('cancel-period-changed', expected);
+  assert.equal(pending.statusCode, 503);
+  assert.equal(pending.body.reconciliationPending, true);
+  assert.equal(race.calls.localUpdates.length, 0);
+});

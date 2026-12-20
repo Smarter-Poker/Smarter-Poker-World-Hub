@@ -25,7 +25,7 @@ const CHANNEL_LABELS = {
 export default function VerificationConsole({ checking, alreadyVerified, stage, busy, error,
     phone, digits, code, codeRef, cooldown, formatPhone, onPhoneChange, onCodeChange,
     sendCode, sendViaChannel, verifyCode, skip, goHub, changePhone, doneLead, welcomeDiamonds,
-    bonusDiamonds, promoChips = 0, packageStatus, continueLabel,
+    bonusDiamonds, promoChips = 0, packageStatus, continueLabel, balance, wheelPath, returningToRewards,
     countryCode = '+1', countryCodes = DEFAULT_COUNTRY_CODES, onCountryCodeChange,
     channel = 'sms', onChannelChange, whatsappEnabled = false, phoneValid, normalizedPhone,
     choice = 'phone', onChangeChoice, checkoutHref, showVipUpgradeNudge = false }) {
@@ -39,7 +39,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
         </section>
     </main>;
 
-    if (stage === 'done' && !alreadyVerified) return <main className={styles.confirmationPage}>
+    if (stage === 'done' && !alreadyVerified) return <main className={`smarterdesign ${styles.confirmationPage}`}>
         <section className={styles.confirmationToast} role="status" aria-live="polite" aria-atomic="true">
             <span className={styles.confirmationMark} aria-hidden="true" />
             <h1>Phone Verified</h1>
@@ -49,12 +49,20 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 {bonusDiamonds > 0 && <span>{bonusDiamonds} Verification Diamonds Added</span>}
                 {promoChips > 0 && <span>{promoChips} Free Chips Added In Kings Club</span>}
             </p>}
-            {showVipUpgradeNudge && checkoutHref && (
+            {Number.isFinite(balance) && <p className={styles.balance}>Diamond Balance · {balance.toLocaleString()}</p>}
+            {showVipUpgradeNudge && checkoutHref && packageStatus !== 'mint_refused' && (
                 <p className={styles.confirmationRewards}>
                     <a href={checkoutHref} data-phone-only-vip-nudge="">Want 500 Diamonds + 25 Chips? Join VIP For $1 Anytime</a>
                 </p>
             )}
-            <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...' : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>
+            {packageStatus === 'mint_refused' ? <>
+                <p>We Couldn’t Confirm Your Diamond Credit. Check Your Rewards Or Contact Support. You Don’t Need Another Code.</p>
+                <p><Link href="/hub/new-player-rewards" className="sd-button">View Rewards</Link></p>
+                <p><Link href="/hub/help" className="sd-button">Contact Support</Link></p>
+                <button className="sd-button sd-primary" type="button" onClick={goHub}>{continueLabel || 'Continue'}</button>
+            </> : <span className={styles.confirmationDestination}>{choice === 'vip' ? 'Opening VIP Checkout...'
+                : wheelPath ? 'Opening Diamond Spins...' : returningToRewards ? 'Opening New Player Rewards...'
+                : continueLabel ? 'Opening Your Club...' : 'Opening The Hub...'}</span>}
         </section>
     </main>;
 
@@ -191,7 +199,7 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                                 type="button"
                                 className={`${styles.channelBtn} ${active ? styles.channelBtnActive : ''}`}
                                 aria-pressed={active}
-                                disabled={busy}
+                                disabled={busy || (ch === 'whatsapp' && !whatsappEnabled)}
                                 onClick={() => {
                                     if (isCode && typeof sendViaChannel === 'function') {
                                         sendViaChannel(ch);
@@ -212,6 +220,9 @@ export default function VerificationConsole({ checking, alreadyVerified, stage, 
                 </div>
             </section>
         )}
-        {error && <p id="verification-error" role="alert" className={styles.error}>{error}</p>}
+        {error && <>
+            <p id="verification-error" role="alert" className={styles.error}>{error}</p>
+            <Link className="sd-button" href="/hub/help">Get Verification Help</Link>
+        </>}
     </main>;
 }

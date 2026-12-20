@@ -513,7 +513,7 @@ export default function VipManagePage() {
     return runAction(
       '/api/store/cancel-vip',
       details ? { reason: cancelReason, reasonText: details } : { reason: cancelReason },
-      { cancelAtPeriodEnd: true, canCancel: false, canSwitch: false, canResume: true }
+      { cancelAtPeriodEnd: true, canCancel: false, canSwitch: false, canResume: membership.recurring && !billingProblem }
     );
   };
 
@@ -852,23 +852,27 @@ export default function VipManagePage() {
                     Switch To Yearly.
                   </p>
                 )}
-                <div className={m.actions}>
-                  {!billingProblem && (
-                    <VipGhost disabled={controlsBusy} onClick={openBillingPortal}>
-                      {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
-                    </VipGhost>
-                  )}
-                  {membership.canCancel && (
-                    <VipGhost disabled={controlsBusy} ref={cancelTriggerRef} onClick={() => setConfirmOpen(true)}>
-                      Schedule End Of Membership
-                    </VipGhost>
-                  )}
-                </div>
-                <p className={m.finePrint}>
-                  Plan Changes And Cancellations Require Your Verified Session. Cancellation Takes
-                  Effect At The End Of The Paid Billing Period.
-                </p>
               </>
+            )}
+            {(membership.recurring || (billingProblem && membership.canCancel)) && (
+              <div className={m.actions}>
+                {!billingProblem && (
+                  <VipGhost disabled={controlsBusy} onClick={openBillingPortal}>
+                    {accountPortal.status === 'busy' ? 'Opening…' : 'Update Payment Card'}
+                  </VipGhost>
+                )}
+                {membership.canCancel && (
+                  <VipGhost disabled={controlsBusy} ref={cancelTriggerRef} onClick={() => setConfirmOpen(true)}>
+                    {billingProblem ? 'Schedule End Of Card Subscription' : 'Schedule End Of Membership'}
+                  </VipGhost>
+                )}
+              </div>
+            )}
+            {membership.recurring && (
+              <p className={m.finePrint}>
+                Plan Changes And Cancellations Require Your Verified Session. Cancellation Takes
+                Effect At The End Of The Paid Billing Period.
+              </p>
             )}
 
             {(membership.recurring || billingProblem) && (
@@ -946,6 +950,8 @@ export default function VipManagePage() {
                   ? `Keep Your Current Plan And Restore Automatic Renewal On ${formatDate(membership.currentPeriodEnd)} At ${membership.tier === 'yearly' ? '$200/Year' : '$20/Month'} Until You Cancel?`
                   : pendingPlan
                   ? `Switch To ${pendingPlan === 'yearly' ? '$200/Year' : '$20/Month'}? Your Card May Be Charged Immediately And Your Renewal Date May Change. Stripe Credits Eligible Unused Time. This Plan Renews Until You Cancel.`
+                  : billingProblem
+                  ? 'Stop Future Card Renewals At The End Of This Billing Period?'
                   : marketplaceCopy(
                       'Your card will not renew. VIP access stays active until the current paid period ends.'
                     )}
@@ -956,7 +962,7 @@ export default function VipManagePage() {
                     {membership.isVip && (
                       <li>Every VIP Benefit Stays On Through {accessEndLabel}.</li>
                     )}
-                    <li>Your Card Is Not Charged Again.</li>
+                    <li>{billingProblem ? 'Existing Invoices May Still Be Collected.' : 'Your Card Is Not Charged Again.'}</li>
                     <li>
                       {membership.tier === 'monthly'
                         ? 'You Will Give Up Your Monthly Renewal Reward Of 20 Promo Chips And 500 Diamonds.'

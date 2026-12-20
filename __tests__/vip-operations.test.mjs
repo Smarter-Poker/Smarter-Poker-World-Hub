@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 import vm from 'node:vm';
 import { vipSummaryCsv } from '../src/lib/admin/vipOperationsReview.mjs';
 import { vipReport, validVipLookup, loadVipOperations } from '../src/lib/admin/vipOperations.mjs';
@@ -22,7 +23,10 @@ function purchase(first) {
   return {
     id, created: period.start, paid: true, status: 'paid', amount_paid: amount, currency: 'usd', customer,
     payment_intent: 'pi_PRIVATE', billing_reason: first ? 'subscription_create' : 'subscription_cycle',
-    lines: { data: [{ type: 'subscription', period }] },
+    status_transitions: { paid_at: period.start },
+    lines: { has_more: false, data: [{ type: 'subscription', period, subscription: sub, quantity: 1,
+      proration: false, amount: 2000, price: { id: 'price_month', unit_amount: 2000, currency: 'usd',
+        recurring: { interval: 'month', interval_count: 1 } } }] },
     subscription: { id: sub, customer, metadata: { ...metadata }, items: { data: [{ price: { unit_amount: 2000 } }] } },
     charge: { id: first ? 'ch_PRIVATE1' : 'ch_PRIVATE2', status: 'succeeded', currency: 'usd', paid: true, captured: true, customer,
       invoice: id, payment_intent: 'pi_PRIVATE', amount, amount_captured: amount, amount_refunded: 0,
@@ -144,7 +148,7 @@ test('current membership and cancellation reasons are separate from paid retenti
   assert.deepEqual(report.renewal, [1, 1]);
 });
 
-test('read-only provider loading uses verified refunds, linked grants and fails closed on lost records', async() => {
+paymentTest('read-only provider loading uses verified refunds, linked grants and fails closed on lost records', async() => {
   const input = fixture();
   const [second, first] = input.invoices;
   first.charge.amount_refunded = 100;
@@ -164,7 +168,10 @@ test('read-only provider loading uses verified refunds, linked grants and fails 
   }) };
   const list = items => ({ list: () => ({ autoPagingToArray: async() => items }) });
   const stripe = {
-    invoices: { ...list([second, first]), retrieve: async() => first }, checkout: { sessions: list(input.sessions) },
+    invoices: { list: ({ expand }) => {
+      assert.ok(expand.includes('data.payment_intent.latest_charge.balance_transaction'));
+      return list([second, first]).list();
+    }, retrieve: async() => first }, checkout: { sessions: list(input.sessions) },
     refunds: { list: async() => ({ has_more: false, data: [{ status: 'succeeded', currency: 'usd', amount: 100, charge: first.charge.id,
       metadata: { stripe_invoice_id: first.id, stripe_subscription_id: sub, smarter_poker_reason: 'vip_intro_card_reused' } }] }) }
   };
@@ -172,6 +179,16 @@ test('read-only provider loading uses verified refunds, linked grants and fails 
   assert.deepEqual([report.reused, report.refunded, report.used, report.linked], [1, 1, 12, 20]);
   assert.equal(report.diamonds, 500);
   assert.equal(report.signals, null);
+  const original = { ...second };
+  const intent = { id: second.payment_intent, invoice: second.id, livemode: false,
+    latest_charge: { ...second.charge, livemode: false } };
+  Object.assign(second, { payment_intent: intent, charge: null, livemode: false });
+  const recovered = await loadVipOperations({ db, stripe, now: input.now });
+  assert.deepEqual([recovered.gross, recovered.unverifiable, recovered.diamonds], [2100, 0, 500]);
+  intent.invoice = 'in_foreign';
+  const foreign = await loadVipOperations({ db, stripe, now: input.now });
+  assert.deepEqual([foreign.gross, foreign.unverifiable, foreign.diamonds], [100, 1, 0]);
+  Object.assign(second, original);
   assert.equal(report.review.support, null);
   assert.equal(report.capped, true);
   rows.marketplace_funnel_events = [
@@ -188,6 +205,9 @@ test('read-only provider loading uses verified refunds, linked grants and fails 
   assert.deepEqual(rejected.signals, { started: 1, created: 1, completed: 0, canceled: 0, failed: 0 });
   assert.deepEqual([rejected.diamonds, rejected.chips, rejected.linked], [0, 0, 0]);
   assert.ok(rejected.alerts.some(row => row.issues.includes('Duplicate Wallet Credits')));
+  input.sessions.push({ ...input.sessions[0], id: 'cs_OTHER' });
+  const ambiguous = await loadVipOperations({ db, stripe, now: input.now });
+  assert.deepEqual([ambiguous.reused, ambiguous.refunded, ambiguous.unmatched.length], [0, 1, 2]);
   rows.vip_subscriptions = null;
   await assert.rejects(loadVipOperations({ db, stripe }), /Unavailable/);
 });
@@ -334,4 +354,63 @@ test('award statuses alone cannot stand in for posted wallet evidence', () => {
     'Chip Ledger Match Missing', 'Diamond Ledger Match Missing', 'Check Chips', 'Check Diamonds'
   ]);
   assert.deepEqual([report.chips, report.diamonds], [20, 500]);
+});
+
+test('a checkout reference belongs only to its verified initial payment, including expanded ids', () => {
+  const input = fixture();
+  const [session] = input.sessions;
+  const lookup = () => vipReport({ ...input, query: 'sampleplayer' });
+  assert.deepEqual(lookup().results.payments.map(payment => payment.checkout), ['123456789ABC', null]);
+  session.invoice = { id: session.invoice };
+  session.subscription = { id: sub };
+  session.customer = { id: customer };
+  const expanded = lookup();
+  assert.deepEqual(expanded.results.payments.map(payment => payment.checkout), ['123456789ABC', null]);
+  assert.equal(expanded.review.funnel[0].fulfilled, 1);
+  session.customer = 'another';
+  assert.deepEqual(lookup().results.payments.map(payment => payment.checkout), [null, null]);
+  assert.deepEqual(lookup().unmatched, ['123456789ABC']);
+});
+
+test('distinct sessions claiming one invoice cannot double the paid or fulfilled funnel', () => {
+  const input = fixture();
+  input.sessions.push({ ...input.sessions[0], id: 'cs_OTHER' });
+  const report = vipReport(input);
+  assert.equal(report.invoices, 2);
+  assert.equal(report.delivered, 1);
+  assert.equal(report.review.verifiedCheckouts, 0);
+  assert.equal(report.review.funnel[0].fulfilled, 0);
+  assert.deepEqual(report.unmatched, ['123456789ABC', 'cs_OTHER']);
+});
+
+test('an unproven invoice term preserves cash but cannot establish delivery, renewal or retention', () => {
+  for (const mutate of [
+    line => { line.subscription = 'sub_wrong'; },
+    line => { line.period.start = line.period.end - 1; },
+    line => { line.period.start = null; },
+    line => { line.period.end = Number.MAX_SAFE_INTEGER; },
+    line => { line.quantity = 2; },
+    line => { line.price.recurring.interval_count = 2; },
+  ]) {
+    const input = fixture();
+    for (const invoice of new Set(input.invoices)) mutate(invoice.lines.data[0]);
+    const result = vipReport(input);
+    assert.equal(result.gross, 2100);
+    assert.equal(result.delivered, 0);
+    assert.equal(result.members, 0);
+    assert.deepEqual(result.renewal, [0, 0]);
+    assert.ok(result.alerts.length === 2 && result.alerts.every(row => row.issues.includes('Unknown Period')));
+    assert.equal(result.review.funnel[0].fulfilled, 0);
+    assert.match(vipSummaryCsv(result), /verified_intros,0/);
+  }
+});
+
+test('invalid payment timestamps cannot break the report or invent a paid month', () => {
+  const input = fixture();
+  input.invoices[1].status_transitions.paid_at = Number.MAX_SAFE_INTEGER;
+  const result = vipReport(input);
+  assert.equal(result.unverifiable, 1);
+  assert.equal(result.delivered, 0);
+  assert.equal(result.net, null);
+  assert.deepEqual(result.review.cash.map(row => row.month), ['2026-02']);
 });

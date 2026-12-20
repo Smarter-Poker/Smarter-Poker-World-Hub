@@ -918,6 +918,7 @@ export default function DiamondStorePage({
   const diamondCardAbortRef = useRef(null);
   const [changeCard, setChangeCard] = useState(null);
   const recoverVipRef = useRef(null);
+  const stopVerification = useRef(null);
   const vipCardAttemptRef = useRef(0);
   const vipCardAbortRef = useRef(null);
   const vipDiamondAttemptRef = useRef(0);
@@ -936,6 +937,11 @@ export default function DiamondStorePage({
     && vipIntro.menuOffer.firstPeriodCents === VIP_COMEBACK_OFFER.firstPeriodCents;
   const [foundCheckout, setFoundCheckout] = useState(null);
   const vipLookup = useRef(null);
+  // replaceState removes Stripe parameters from the address bar, but Next
+  // keeps the old query until navigation. A lookup supersedes that return.
+  const [lookupTransport, setLookupTransport] = useState(null);
+  const returnSession = Array.isArray(router.query.session_id)
+    ? router.query.session_id[0] : router.query.session_id;
   const foundVip = foundCheckout?.owner === committedStoreAccountId && activeTab === 'vip'
     ? foundCheckout : null;
   useEffect(() => {
@@ -946,13 +952,17 @@ export default function DiamondStorePage({
     };
   }, [committedStoreAccountId, activeTab]);
 
-  const recoveredVipId = foundVip?.state === 'receipt' ? foundVip.sessionId : null;
+  const lookupOwnsReturn = Boolean(foundVip && lookupTransport === returnSession);
+  const recoveredVipId = lookupOwnsReturn && foundVip.state === 'receipt' ? foundVip.sessionId : null;
 
   async function findVipCheckout() {
     const owner = committedStoreAccountId;
     if (vipLookup.current || !owner || processingRef.current || getAuthUser()?.id !== owner) return;
     const controller = new AbortController();
     vipLookup.current = controller;
+    setLookupTransport(returnSession);
+    stopVerification.current?.();
+    setCheckoutReturn(null);
     const current = () => !controller.signal.aborted && getAuthUser()?.id === owner
       && activeStoreAccountRef.current === owner && vipLookup.current === controller;
     setFoundCheckout({ owner, state: 'loading' });
@@ -1367,9 +1377,8 @@ export default function DiamondStorePage({
       ? router.query.success[0]
       : router.query.success;
     const restored = recoveredVipId;
-    const rawSession = restored || (Array.isArray(router.query.session_id)
-      ? router.query.session_id[0]
-      : router.query.session_id);
+    if (lookupOwnsReturn && !restored) return undefined;
+    const rawSession = restored || returnSession;
 
     if (!restored && rawCanceled === 'true') {
       setCheckoutReturn({ status: 'canceled' });
@@ -1511,8 +1520,11 @@ export default function DiamondStorePage({
               paymentMethod: 'card',
               requestId: receipt.requestId,
             });
+          const needsHelp = receipt.vipSignup?.action === 'verify' &&
+            attempt === CHECKOUT_STATUS_RETRY_DELAYS.length - 1;
           setCheckoutReturn({
             status: displayStatus,
+            needsHelp,
             sessionId: rawSession,
             receipt,
             ...(needsRedemptionReview
@@ -1595,10 +1607,15 @@ export default function DiamondStorePage({
       }
     })();
 
-    return () => {
+    const stop = () => {
       cancelled = true;
       controller.abort();
       if (retryTimer) window.clearTimeout(retryTimer);
+    };
+    stopVerification.current = stop;
+    return () => {
+      stop();
+      if (stopVerification.current === stop) stopVerification.current = null;
     };
   }, [
     activeTab,
@@ -1608,6 +1625,7 @@ export default function DiamondStorePage({
     router.query.success,
     checkoutVerificationAttempt,
     recoveredVipId,
+    lookupOwnsReturn,
     routeClubId,
     user?.id,
   ]);
@@ -3888,7 +3906,10 @@ export default function DiamondStorePage({
           >
             <CheckoutStatusPanel
               state={checkoutReturn}
-              onDismiss={() => setCheckoutReturn(null)}
+              onDismiss={() => {
+                stopVerification.current?.();
+                setCheckoutReturn(null);
+              }}
               onRetry={() => {
                 recoverVipRef.current = checkoutReturn?.receipt?.vipSignup?.action === 'verify'
                   ? checkoutReturn.sessionId : null;

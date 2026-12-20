@@ -535,3 +535,17 @@ test('a refunded or disputed full-price invoice does not unlock plan credits', a
     assert.equal(calls.updates.length, 0);
   }
 });
+
+test('neither a resume nor a switch confirms renewal with a remaining fixed cancellation', async () => {
+  for (const resume of [true, false]) {
+    const target = resume ? 'monthly' : 'yearly';
+    const { request, calls } = await loadHarness({
+      live: stripeSubscription('monthly', { cancel_at_period_end: resume }),
+      updated: stripeSubscription(target, { cancel_at: 1800000000 }),
+    });
+    const response = await request(target, 'switch-fixed-cancel', resume);
+    assert.equal(calls.updates.length, 1);
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.body.reconciliationPending, true);
+  }
+});

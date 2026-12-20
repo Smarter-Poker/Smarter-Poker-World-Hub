@@ -273,3 +273,28 @@ test('the rendered alias is an independent profile link, even when it doubles as
     assert.doesNotMatch(render({ ...dm, is_group: true }), /<a /);
     assert.doesNotMatch(render({ ...dm, pokerAlias: 'Stale' }), /<a /);
 });
+
+test('Kings Club managers open the exact member from a social DM, independent of real-name access', async () => {
+    const { default: { AccountLabel } } = await import('./helpers/messengerAlias.mjs');
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const kings = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+    const project = async (staff, canManage, clubId = kings) => {
+        const row = { otherUser: { id: id(3), username: 'Ace' }, clubId: null };
+        const db = { from: () => ({ select: () => ({ in: () => ({ data: [row.otherUser] }) }) }) };
+        await messengerAccounts(db, { rpc: async () => ({ data: staff }) }, id(1),
+            { conversations: [row], clubs: [{ id: clubId, canManage }] });
+        return row;
+    };
+    const html = (conversation, viewer = id(1)) => renderToStaticMarkup(createElement(AccountLabel,
+        { conversation, account: dockAccount(conversation, viewer) }));
+    const managed = await project(false, true);
+    const path = '/hub/club-arena/clubs/kings-club/members/' + id(3);
+    assert.ok(html(managed).includes('href="' + path + '"'));
+    assert.ok(html(await project(true, true)).includes(path));
+    assert.ok(html(managed, id(2)).includes('/hub/user/Ace'));
+    assert.ok(html(await project(true, true, id(5))).includes('/hub/user/Ace'));
+    assert.ok(html(await project(true, false)).includes('/hub/user/Ace'));
+    assert.ok(!html({ ...managed, otherUser: { ...managed.otherUser, id: id(6) } }).includes('/members/'));
+    assert.ok(!html({ ...managed, is_group: true }).includes('<a '));
+});

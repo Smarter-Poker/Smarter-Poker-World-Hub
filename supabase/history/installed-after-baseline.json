@@ -2121,6 +2121,24 @@
       "installedName": "arena_login_messages"
     },
     {
+      "path": "supabase/migrations/20261220180000_arena_onboarding_queue.sql",
+      "sha256": "9e6e76e6c086234f4e7c9c0ff70db2bd2a12d9db8dc1a5f91523311abb2a8082",
+      "installedVersion": "20261220180855",
+      "installedName": "arena_onboarding_queue"
+    },
+    {
+      "path": "supabase/migrations/20261220180001_my_arena_rewards.sql",
+      "sha256": "949b9949439d8a598827652a29699bddfe22e17a7086f15e438ae178f8ed590b",
+      "installedVersion": "20261220180904",
+      "installedName": "my_arena_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261220180002_arena_onboarding_messages.sql",
+      "sha256": "76c08bed17faa0957a0839151fa1e261dcbc89b7c6db7dc9f46e9c44bc8e9f41",
+      "installedVersion": "20261220180912",
+      "installedName": "arena_onboarding_messages"
+    },
+    {
       "path": "supabase/migrations/20261220151000_kings_club_route_b_prefill_and_funnel_diagnostics.sql",
       "sha256": "3310f2214653cce1b2da92b9f1bd2d1a657264427f450c8d1ff4426e39551a24",
       "installedVersion": "20261220150419",
@@ -2137,6 +2155,18 @@
       "sha256": "d3ab3a52045b6d5bc03aea9ce6cd98251c619fae9e43ba70a497daa9eecd6d44",
       "installedVersion": "20261220162950",
       "installedName": "vip_paid_terms_readback"
+    },
+    {
+      "path": "supabase/migrations/20261220180119_arena_onboarding_clicks.sql",
+      "sha256": "9ca339e21775f4cfec850f97c391a9333dc2cf09f6ce4614705e49cc210a07a1",
+      "installedVersion": "20261220180541",
+      "installedName": "arena_onboarding_clicks"
+    },
+    {
+      "path": "supabase/migrations/20261220180120_arena_onboarding_metrics.sql",
+      "sha256": "18ba7f2bac04c1e902a8c88a6e2beb6b9b76da93250980853fa8831e53c41b84",
+      "installedVersion": "20261220180548",
+      "installedName": "arena_onboarding_metrics"
     },
     {
       "path": "supabase/migrations/20261220180500_kings_club_ad_offer_autopayout_schema.sql",

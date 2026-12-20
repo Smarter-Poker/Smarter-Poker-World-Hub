@@ -85,11 +85,14 @@ export default function CheckoutStatusPanel({ state, onDismiss, onRetry }) {
 
   const receipt = state.receipt || null;
   const vip = receipt?.vipSignup;
-  const config = vip ? {
+  const config = receipt?.refundReason === 'overlap' ? {
+    ...COPY.refunded,
+    body: 'This Signup Conflicted With Another Membership Or Checkout. We Refunded Your $1. Check Your Membership Or Contact Support Before Paying Again.',
+  } : vip ? {
     eyebrow: '$1 VIP Signup',
     title: vip.action === 'none' ? 'VIP Benefits Delivered' :
-      vip.action === 'verify' ? 'Checking VIP Benefits' : 'Review VIP Benefits',
-    body: vipHelp[vip.action],
+      vip.action === 'verify' && !state.needsHelp ? 'Checking VIP Benefits' : 'Review VIP Benefits',
+    body: state.needsHelp ? vipHelp.support : vipHelp[vip.action],
     mark: vip.action === 'none' ? 'Verified' : 'Review',
   } : state.status === 'pending' && receipt?.paymentStatus !== 'paid' ? {
     eyebrow: 'Payment Unconfirmed', title: 'Check Payment Status',
