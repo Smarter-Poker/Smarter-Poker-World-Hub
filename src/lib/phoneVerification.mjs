@@ -474,7 +474,40 @@ export async function sendTwilioVerification({
         id: body?.sid || null,
         status: body?.status || 'pending',
         channel: body?.channel || mapChannelToTwilioVerify(channel),
+        carrierType: body?.lookup?.carrier?.type || null,
     };
+}
+
+/**
+ * Optional fail-open Twilio Lookup v2 line-type intelligence check (VoIP / virtual
+ * burner detection for ad-offer abuse prevention). Runs ONLY when
+ * TWILIO_CARRIER_LOOKUP_ENABLED=true so standard OTP flows and unit tests pay
+ * zero extra latency or cost. Never throws.
+ */
+export async function lookupPhoneCarrierType({
+    phone,
+    creds = twilioCredentials(),
+    env = process.env,
+    fetchImpl = fetch,
+} = {}) {
+    if (trimEnv(env?.TWILIO_CARRIER_LOOKUP_ENABLED).toLowerCase() !== 'true') return null;
+    if (!phone || !creds?.accountSid || !creds?.authToken || typeof fetchImpl !== 'function') return null;
+    try {
+        const res = await fetchImpl(
+            `https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(phone)}?Fields=line_type_intelligence`,
+            {
+                method: 'GET',
+                headers: { Authorization: basicAuth(creds) },
+                signal: AbortSignal.timeout(2500),
+            },
+        );
+        if (!res?.ok) return null;
+        const json = await res.json().catch(() => ({}));
+        const rawType = json?.line_type_intelligence?.type;
+        return typeof rawType === 'string' && rawType.trim() ? rawType.trim().toLowerCase().slice(0, 40) : null;
+    } catch {
+        return null;
+    }
 }
 
 /** Check a code against Twilio Verify (POST /v2/Services/{sid}/VerificationCheck). */

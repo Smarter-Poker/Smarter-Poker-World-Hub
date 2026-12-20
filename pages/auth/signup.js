@@ -2243,7 +2243,7 @@ export default function SignUpPage({ initialClubReferral = null, initialPrefill 
       />
       <ArenaInviteBanner show={arenaInviteOffer} />
 
-      <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} clubName={clubReferral ? clubDisplayName : ''} />
+      <ExistingAccountDialog open={existingAccount} onClose={() => setExistingAccount(false)} onSignIn={signInToExistingAccount} clubName={clubReferral ? clubDisplayName : ''} adOffer={clubReferral?.adOffer || null} />
       {clubCompletion ? (
         <BridgeAuthShell title={`Welcome To ${clubCompletion.clubName}!`}>
           <div className="club-invite-complete" data-testid="club-invite-complete">

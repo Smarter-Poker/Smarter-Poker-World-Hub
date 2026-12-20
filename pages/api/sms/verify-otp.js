@@ -85,6 +85,7 @@ import {
     normalizePhone,
     isValidPhoneE164,
     checkTwilioVerification,
+    lookupPhoneCarrierType,
     twilioCredentials,
     twilioVerifyConfigured,
     TWILIO_VERIFY_MARKER,
@@ -106,6 +107,12 @@ import {
 import { requestVipSignupChips } from '../../../src/lib/store/vipSignupPromo.mjs';
 import { welcomePackageAlreadyPaid } from '../../../src/lib/welcomePackage';
 import { sendEmailVerification } from '../../../src/lib/email/sendEmailVerification.mjs';
+import {
+    EMAIL_CODE_TTL_MS,
+    generateSixDigitEmailCode,
+    hashEmailVerifyCode,
+    maskEmailAddress,
+} from '../../../src/lib/email/emailVerifyCode.mjs';
 
 let _supabase = null;
 function getSupabase() {
@@ -483,6 +490,8 @@ export default async function handler(req, res) {
           let promoChipsGranted = 0;
           let promoChipsStatus  = null;
           let emailVerificationSent = false;
+          let emailCodeSent = false;
+          let emailMasked = maskEmailAddress(authedEmail || '');
           let adOffer = null;
           // What the verification did, for an honest success screen:
           //   'granted'             the 500 Diamonds were minted now
@@ -659,6 +668,13 @@ export default async function handler(req, res) {
                           });
                           resolvedAdOfferType = resolvedOffer?.offerType || null;
                           if (resolvedAdOfferType) {
+                              const fwdHeader = req.headers?.['x-forwarded-for'];
+                              const clientIp = typeof fwdHeader === 'string' && fwdHeader.trim()
+                                  ? fwdHeader.split(',')[0].trim()
+                                  : String(req.socket?.remoteAddress || '').trim();
+                              const carrierType = typeof lookupPhoneCarrierType === 'function'
+                                  ? await lookupPhoneCarrierType({ phone: cleanPhone }).catch(() => null)
+                                  : null;
                               await seedKingsClubAdOffer(supabase, {
                                   userId: authedUserId,
                                   offerType: resolvedAdOfferType,
@@ -669,12 +685,16 @@ export default async function handler(req, res) {
                                   offerSource: resolvedOffer?.offerSource || null,
                                   email: authedEmail || '',
                                   phone: cleanPhone || '',
+                                  clientIp,
+                                  carrierType,
                               });
                               adOffer = await attemptKingsClubAdOfferAutoPayout(supabase, {
                                   userId: authedUserId,
                                   explicitOffer: resolvedAdOfferType,
                                   email: authedEmail || '',
                                   phone: cleanPhone || '',
+                                  clientIp,
+                                  carrierType,
                               });
                           }
                       } catch (adOfferThrow) {
@@ -682,16 +702,39 @@ export default async function handler(req, res) {
                       }
                   }
 
-                  // ── Email verification link (Dan 2026-12-02 & 2026-12-20) ──
+                  // ── Email verification link + 6-digit code (Dan 2026-12-02 & 2026-12-20) ──
                   // Both verified phone AND verified email are required before a
-                  // Kings Club ad offer auto-pays. Tailors the 1-click email copy
-                  // when an ad offer (`chips25` | `ticket35`) is waiting on email.
+                  // Kings Club ad offer auto-pays. Generates a 6-digit code for
+                  // in-page verification (mobile IAB friendly) while keeping the
+                  // 1-click verification link intact.
                   if (!isDisposable && authedEmail && profile.email_verified !== true) {
                       try {
+                          let generatedCode = null;
+                          if (resolvedAdOfferType) {
+                              try {
+                                  const rawCode = generateSixDigitEmailCode();
+                                  const codeHash = hashEmailVerifyCode({ userId: authedUserId, email: authedEmail, code: rawCode });
+                                  if (codeHash) {
+                                      const nowIso = new Date().toISOString();
+                                      const { error: codeStoreErr } = await supabase
+                                          .from('club_invite_promo_offers')
+                                          .update({
+                                              email_code_hash: codeHash,
+                                              email_code_expires_at: new Date(Date.now() + EMAIL_CODE_TTL_MS).toISOString(),
+                                              email_code_attempts: 0,
+                                              email_code_sent_at: nowIso,
+                                              updated_at: nowIso,
+                                          })
+                                          .eq('user_id', authedUserId);
+                                      if (!codeStoreErr) generatedCode = rawCode;
+                                  }
+                              } catch { /* fallback to link-only email */ }
+                          }
                           const sentEmail = resolvedAdOfferType
-                              ? await sendEmailVerification({ userId: authedUserId, email: authedEmail, adOffer: resolvedAdOfferType })
+                              ? await sendEmailVerification({ userId: authedUserId, email: authedEmail, adOffer: resolvedAdOfferType, emailCode: generatedCode })
                               : await sendEmailVerification({ userId: authedUserId, email: authedEmail });
                           emailVerificationSent = sentEmail.ok === true;
+                          emailCodeSent = emailVerificationSent && Boolean(generatedCode);
                           if (!sentEmail.ok) console.warn('[verify-otp] email verification not sent:', sentEmail.error);
                       } catch (emailThrow) {
                           console.warn('[verify-otp] email verification threw (non-blocking):', emailThrow?.message || emailThrow);
@@ -728,6 +771,8 @@ export default async function handler(req, res) {
               promoChipsGranted,
               promoChipsStatus,
               emailVerificationSent,
+              emailCodeSent,
+              ...(emailMasked ? { emailMasked } : {}),
               ...(adOffer ? { adOffer } : {}),
               vipDays: 0,
               packageStatus,
