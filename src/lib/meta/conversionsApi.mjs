@@ -226,13 +226,20 @@ async function dispatchMetaEvent(eventName, input = {}, fetchImpl = globalThis.f
   if (!eventId || !EVENT_ID_RE.test(eventId)) return { sent: false, reason: 'event_id' };
 
   const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
+  const rawEventTime = Number(input.eventTime);
+  const eventTimeSec = (
+    Number.isFinite(rawEventTime)
+    && rawEventTime >= nowSec - 7 * 24 * 60 * 60 + 60
+    && rawEventTime <= nowSec + 60
+  ) ? Math.floor(rawEventTime) : nowSec;
   const userData = buildUserData(input, nowMs);
   const source = cleanShort(input.eventSourceUrl, 500) || 'https://smarter.poker/auth/signup';
   const customData = sanitizeCustomData(input.customData);
 
   const eventObj = {
     event_name: eventName,
-    event_time: Math.floor(nowMs / 1000),
+    event_time: eventTimeSec,
     event_id: eventId,
     action_source: 'website',
     event_source_url: source,
@@ -279,6 +286,18 @@ export async function sendCompleteRegistration(input = {}, fetchImpl = globalThi
 export async function sendMetaActivationEvent(input = {}, fetchImpl = globalThis.fetch) {
   const eventName = cleanShort(input.eventName, 40);
   if (!eventName || !META_ACTIVATION_EVENTS.has(eventName)) {
+    return { sent: false, reason: 'unsupported_event' };
+  }
+  return dispatchMetaEvent(eventName, input, fetchImpl);
+}
+
+/**
+ * Send any allowlisted standard or activation Meta CAPI event (used by the
+ * 7-day unsent-receipt replay queue once META_CAPI_TOKEN is live).
+ */
+export async function sendMetaEventByName(input = {}, fetchImpl = globalThis.fetch) {
+  const eventName = cleanShort(input.eventName, 40);
+  if (!eventName || (!META_ACTIVATION_EVENTS.has(eventName) && !META_STANDARD_EVENTS.has(eventName))) {
     return { sent: false, reason: 'unsupported_event' };
   }
   return dispatchMetaEvent(eventName, input, fetchImpl);

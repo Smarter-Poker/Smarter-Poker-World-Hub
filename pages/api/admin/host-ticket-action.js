@@ -27,7 +27,7 @@ import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
 import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sendSms } from '../../../src/lib/dailyDigest/delivery.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
-import { reconcileTicketQueueStatuses, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
+import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 
 const ALLOWED_ACTIONS = new Set([
     'mark_issued',
@@ -98,11 +98,12 @@ async function handler(req, res) {
         }
 
         if (action === 'reconcile_queue') {
-            const [reconcile, health] = await Promise.all([
+            const [reconcile, capiFlush] = await Promise.all([
                 reconcileTicketQueueStatuses(adm),
-                evaluateSilentFunnelHealth(adm),
+                flushPendingMetaCapiReceipts(adm),
             ]);
-            return res.status(200).json({ ok: true, reconcile, health });
+            const health = await evaluateSilentFunnelHealth(adm);
+            return res.status(200).json({ ok: true, reconcile, capiFlush, health });
         }
 
         if (action === 'generate_prefill_link') {

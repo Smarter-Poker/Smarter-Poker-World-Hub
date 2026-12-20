@@ -14,6 +14,8 @@ import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { getMetaServiceSupabase } from '../../../src/lib/meta/capiServer.mjs';
 import { hashEmailForCrm } from '../../../src/lib/meta/conversionsApi.mjs';
 import { hashPhoneForLeadMatch } from '../../../src/lib/meta/leadPhoneMatch.mjs';
+import { buildLeadFollowupEmail } from '../../../src/lib/meta/leadAdsWebhook.mjs';
+import { sendTransactionalEmail } from '../../../src/lib/email/transactionalEmail.mjs';
 import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{7}$/;
@@ -59,26 +61,51 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'No valid lead details or signing key unavailable' });
   }
 
-  // Persist sealed Route B prefill + phone_sha256 on meta_lead_ads_intake (non-blocking)
-  // so leads handled by the Mac Lead Watcher can also use Route B Phone Match on /auth/signup.
+  const url = `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}`;
+  let scheduledFollowups = 0;
+
+  // Persist sealed Route B prefill + phone_sha256 + ad attribution on meta_lead_ads_intake
+  // AND idempotently schedule Day 1 (+24h) / Day 3 (+72h) encrypted ?p= follow-up emails
+  // for unmatched leads handled by the Mac Lead Watcher.
   try {
-    const phoneSha256 = hashPhoneForLeadMatch(typeof body.phone === 'string' ? body.phone : '');
-    const emailSha256 = hashEmailForCrm(typeof body.email === 'string' ? body.email : '');
+    const cleanEmail = typeof body.email === 'string' ? body.email.trim() : '';
+    const cleanPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const rawFullName = typeof body.fullName === 'string' ? body.fullName.trim() : (typeof body.name === 'string' ? body.name.trim() : '');
+    const nameParts = rawFullName.split(/\s+/).filter(Boolean);
+    const firstName = (typeof body.firstName === 'string' && body.firstName.trim()) || nameParts[0] || '';
+    const lastName = (typeof body.lastName === 'string' && body.lastName.trim()) || nameParts.slice(1).join(' ') || '';
+    const phoneSha256 = hashPhoneForLeadMatch(cleanPhone);
+    const emailSha256 = hashEmailForCrm(cleanEmail);
     const rawLeadId = typeof body.leadgenId === 'string' ? body.leadgenId.trim() : '';
-    const firstName = typeof body.firstName === 'string' ? body.firstName.trim().slice(0, 64) : '';
+    const adId = typeof body.adId === 'string' && body.adId.trim() ? body.adId.trim().slice(0, 64) : null;
+    const adgroupId = typeof body.adgroupId === 'string' && body.adgroupId.trim() ? body.adgroupId.trim().slice(0, 64) : null;
+    const formId = typeof body.formId === 'string' && body.formId.trim() ? body.formId.trim().slice(0, 64) : null;
+    const pageId = typeof body.pageId === 'string' && body.pageId.trim() ? body.pageId.trim().slice(0, 64) : null;
+
+    let targetLeadRow = null;
     if (phoneSha256 || emailSha256) {
       if (rawLeadId && /^[0-9]{6,32}$/.test(rawLeadId)) {
+        const { data: existing } = await supabase
+          .from('meta_lead_ads_intake')
+          .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id')
+          .eq('leadgen_id', rawLeadId)
+          .maybeSingle();
         await supabase.from('meta_lead_ads_intake').upsert({
           leadgen_id: rawLeadId,
           ...(emailSha256 ? { email_sha256: emailSha256 } : {}),
           ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
+          ...(adId ? { ad_id: adId } : {}),
+          ...(adgroupId ? { adgroup_id: adgroupId } : {}),
+          ...(formId ? { form_id: formId } : {}),
+          ...(pageId ? { page_id: pageId } : {}),
           encrypted_prefill: token,
-          ...(firstName ? { first_name: firstName } : {}),
+          ...(firstName ? { first_name: firstName.slice(0, 64) } : {}),
         }, { onConflict: 'leadgen_id' });
+        targetLeadRow = existing || { leadgen_id: rawLeadId, matched_user_id: null, followup_24h_email_id: null, followup_72h_email_id: null };
       } else if (emailSha256) {
         const { data: latest } = await supabase
           .from('meta_lead_ads_intake')
-          .select('leadgen_id')
+          .select('leadgen_id, matched_user_id, followup_24h_email_id, followup_72h_email_id')
           .eq('email_sha256', emailSha256)
           .order('created_at', { ascending: false })
           .limit(1)
@@ -86,16 +113,86 @@ export default async function handler(req, res) {
         if (latest?.leadgen_id) {
           await supabase.from('meta_lead_ads_intake').update({
             ...(phoneSha256 ? { phone_sha256: phoneSha256 } : {}),
+            ...(adId ? { ad_id: adId } : {}),
+            ...(adgroupId ? { adgroup_id: adgroupId } : {}),
+            ...(formId ? { form_id: formId } : {}),
+            ...(pageId ? { page_id: pageId } : {}),
             encrypted_prefill: token,
           }).eq('leadgen_id', latest.leadgen_id);
+          targetLeadRow = latest;
         }
       }
     }
-  } catch { /* non-blocking Route B persistence */ }
+
+    if (
+      body.skipFollowups !== true
+      && cleanEmail
+      && targetLeadRow?.leadgen_id
+      && !targetLeadRow.matched_user_id
+    ) {
+      const nowMs = Date.now();
+      const fuPatch = {};
+      if (!targetLeadRow.followup_24h_email_id) {
+        const d1 = buildLeadFollowupEmail({
+          day: 1,
+          firstName,
+          lastName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          leadgenId: targetLeadRow.leadgen_id,
+          inviteCode,
+          signupUrlOverride: url,
+        });
+        const d1Res = await sendTransactionalEmail({
+          to: cleanEmail,
+          subject: d1.subject,
+          html: d1.html,
+          text: d1.text,
+          idempotencyKey: d1.idempotencyKey,
+          scheduledAt: new Date(nowMs + 24 * 60 * 60 * 1000).toISOString(),
+        });
+        if (d1Res.ok && d1Res.id) {
+          fuPatch.followup_24h_email_id = d1Res.id;
+          scheduledFollowups += 1;
+        }
+      }
+      if (!targetLeadRow.followup_72h_email_id) {
+        const d3 = buildLeadFollowupEmail({
+          day: 3,
+          firstName,
+          lastName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          leadgenId: targetLeadRow.leadgen_id,
+          inviteCode,
+          signupUrlOverride: url,
+        });
+        const d3Res = await sendTransactionalEmail({
+          to: cleanEmail,
+          subject: d3.subject,
+          html: d3.html,
+          text: d3.text,
+          idempotencyKey: d3.idempotencyKey,
+          scheduledAt: new Date(nowMs + 72 * 60 * 60 * 1000).toISOString(),
+        });
+        if (d3Res.ok && d3Res.id) {
+          fuPatch.followup_72h_email_id = d3Res.id;
+          scheduledFollowups += 1;
+        }
+      }
+      if (Object.keys(fuPatch).length > 0) {
+        await supabase
+          .from('meta_lead_ads_intake')
+          .update(fuPatch)
+          .eq('leadgen_id', targetLeadRow.leadgen_id);
+      }
+    }
+  } catch { /* non-blocking Route B persistence & follow-up scheduling */ }
 
   return res.status(200).json({
     ok: true,
     inviteCode,
-    url: `https://smarter.poker/i/${inviteCode}?p=${encodeURIComponent(token)}`,
+    url,
+    scheduledFollowups,
   });
 }

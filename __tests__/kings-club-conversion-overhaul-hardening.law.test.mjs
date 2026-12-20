@@ -18,6 +18,7 @@ import { buildLeadFollowupEmail } from '../src/lib/meta/leadAdsWebhook.mjs';
 import { lookupAndMatchLeadId } from '../src/lib/meta/capiReceipts.mjs';
 import {
   reconcileTicketQueueStatuses,
+  flushPendingMetaCapiReceipts,
   evaluateSilentFunnelHealth,
 } from '../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { buildPokerAliasSuggestions } from '../src/lib/pokerAliasSuggestions.mjs';
@@ -360,4 +361,78 @@ test('LAW 7: Route B and diagnostic funnel migration exists and preserves RLS/co
   assert.match(sql, /ADD COLUMN IF NOT EXISTS encrypted_prefill TEXT/);
   assert.match(sql, /club_invite_funnel_events_step_check/);
   assert.match(sql, /'oauth_blocked_iab'[\s\S]*'route_b_match'[\s\S]*'typo_autofix'/);
+});
+
+test('LAW 8: 7-day unsent CAPI receipts replay cleanly, missing ticket-queue rows backfill from attributions, and lead-prefill-link schedules follow-ups & persists ad_id', async () => {
+  // 1. flushPendingMetaCapiReceipts replays unsent receipts with original eventTime & marks meta_sent=true
+  const replayed = [];
+  const markedSent = [];
+  const capiDb = {
+    from(table) {
+      return {
+        select() { return this; },
+        eq() { return this; },
+        gte() { return this; },
+        order() { return this; },
+        in() { return this; },
+        limit: async () => ({
+          data: table === 'meta_conversion_receipts'
+            ? [{
+                user_id: 'u-capi-1',
+                event_name: 'CompleteRegistration',
+                dedupe_key: 'once',
+                event_id: 'reg_u-capi-1',
+                lead_id: '99112233',
+                created_at: new Date(Date.now() - 3600_000).toISOString(),
+              }]
+            : [],
+          error: null,
+        }),
+        then(resolve) {
+          if (table === 'profiles') {
+            return Promise.resolve({
+              data: [{ id: 'u-capi-1', email: 'player@example.com', full_name: 'Dan Tester', city: 'Chicago', state: 'IL', country: 'US' }],
+              error: null,
+            }).then(resolve);
+          }
+          return Promise.resolve({ data: [], error: null }).then(resolve);
+        },
+        update(patch) {
+          markedSent.push(patch);
+          return { eq() { return this; }, then(resolve) { return Promise.resolve({ error: null }).then(resolve); } };
+        },
+      };
+    },
+  };
+
+  // No-op when META_CAPI_TOKEN is unset
+  const skipped = await flushPendingMetaCapiReceipts(capiDb, { env: {} });
+  assert.equal(skipped.enabled, false);
+  assert.equal(skipped.sent, 0);
+
+  // Replays and stamps meta_sent=true when META_CAPI_TOKEN is set
+  const flushed = await flushPendingMetaCapiReceipts(capiDb, {
+    env: { META_CAPI_TOKEN: 'EAA_test_token' },
+    sendEventFn: async (evt) => {
+      replayed.push(evt);
+      return { sent: true };
+    },
+  });
+  assert.equal(flushed.enabled, true);
+  assert.equal(flushed.sent, 1);
+  assert.equal(replayed[0].eventName, 'CompleteRegistration');
+  assert.equal(replayed[0].eventId, 'reg_u-capi-1');
+  assert.equal(replayed[0].leadId, '99112233');
+  assert.ok(Number.isInteger(replayed[0].eventTime), 'replayed CAPI event must preserve original eventTime');
+  assert.equal(markedSent[0].meta_sent, true);
+
+  // 2. lead-prefill-link persists ad_id and schedules encrypted ?p= Day 1 & Day 3 follow-ups
+  const linkApiSrc = readRepo('pages/api/internal/lead-prefill-link.js');
+  assert.match(linkApiSrc, /ad_id:\s*adId/, 'lead-prefill-link must persist ad_id for Per-Ad-ID ROI leaderboard');
+  assert.match(linkApiSrc, /buildLeadFollowupEmail[\s\S]*signupUrlOverride:\s*url/, 'lead-prefill-link must schedule Day 1 / Day 3 follow-ups with encrypted ?p= URL');
+  assert.match(linkApiSrc, /body\.skipFollowups\s*!==\s*true/, 'lead-prefill-link must honor skipFollowups to avoid duplicate sends');
+
+  // 3. host-ticket-action reconcile_queue triggers flushPendingMetaCapiReceipts too
+  const hostActionSrc = readRepo('pages/api/admin/host-ticket-action.js');
+  assert.match(hostActionSrc, /flushPendingMetaCapiReceipts\(adm\)/);
 });

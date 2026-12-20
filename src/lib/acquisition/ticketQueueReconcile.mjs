@@ -15,11 +15,81 @@
  *      - Elevated `oauth_blocked_iab` or `oauth_error` drop-offs on invite links
  */
 
-const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+import { sendMetaEventByName, splitFullName } from '../meta/conversionsApi.mjs';
 
-export async function reconcileTicketQueueStatuses(supabase, { limit = 100 } = {}) {
-  const out = { scanned: 0, updated: 0, clubJoinedSynced: 0, phoneVerifiedSynced: 0, firstHandSynced: 0 };
+const OWNER_USER_ID = '47965354-0e56-43ef-931c-ddaab82af765';
+const PLACEHOLDER_HANDLE_RE = /^Player[0-9a-f]{8,}$/i;
+
+export async function reconcileTicketQueueStatuses(supabase, { limit = 100, backfillDays = 14 } = {}) {
+  const out = { scanned: 0, updated: 0, backfilled: 0, clubJoinedSynced: 0, phoneVerifiedSynced: 0, firstHandSynced: 0 };
   if (!supabase || typeof supabase.from !== 'function') return out;
+
+  // Step 0: Backfill any club_invite_attributions rows from the last 14 days
+  // that have a real (non-placeholder) profile but are missing from
+  // club_invite_ticket_queue (e.g., pre-PR #4376 auto-confirmed email signups).
+  try {
+    const cutoffIso = new Date(Date.now() - Math.max(1, backfillDays) * 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentAttrs } = await supabase
+      .from('club_invite_attributions')
+      .select('user_id, club_id, code, inviter_id, claimed_at')
+      .gte('claimed_at', cutoffIso)
+      .not('user_id', 'is', null)
+      .order('claimed_at', { ascending: false })
+      .limit(Math.max(1, Math.min(limit, 200)));
+
+    if (Array.isArray(recentAttrs) && recentAttrs.length > 0) {
+      const attrUserIds = [...new Set(recentAttrs.map((a) => a?.user_id).filter(Boolean))];
+      const existingPairs = new Set();
+      const attrProfiles = new Map();
+      const attrMembers = new Set();
+      for (let start = 0; start < attrUserIds.length; start += 50) {
+        const batch = attrUserIds.slice(start, start + 50);
+        const [qRes, pRes, mRes] = await Promise.all([
+          supabase.from('club_invite_ticket_queue').select('user_id, invite_code').in('user_id', batch).then((r) => r).catch(() => ({ data: [] })),
+          supabase.from('profiles').select('id, username, full_name, phone_verified, is_horse').in('id', batch).then((r) => r).catch(() => ({ data: [] })),
+          supabase.from('club_members').select('user_id, club_id').in('user_id', batch).then((r) => r).catch(() => ({ data: [] })),
+        ]);
+        for (const q of qRes?.data || []) {
+          if (q?.user_id && q?.invite_code) existingPairs.add(`${q.user_id}:${String(q.invite_code).toUpperCase()}`);
+        }
+        for (const p of pRes?.data || []) {
+          if (p?.id) attrProfiles.set(p.id, p);
+        }
+        for (const m of mRes?.data || []) {
+          if (m?.user_id && m?.club_id) attrMembers.add(`${m.user_id}:${m.club_id}`);
+        }
+      }
+      const nowIso = new Date().toISOString();
+      for (const a of recentAttrs) {
+        const code = String(a?.code || '').trim().toUpperCase();
+        if (!a?.user_id || !a?.club_id || !code) continue;
+        const pairKey = `${a.user_id}:${code}`;
+        if (existingPairs.has(pairKey)) continue;
+        const prof = attrProfiles.get(a.user_id);
+        if (!prof || prof.is_horse === true) continue;
+        const uname = String(prof.username || '').trim();
+        if (!uname || PLACEHOLDER_HANDLE_RE.test(uname)) continue;
+        const { error: insErr } = await supabase
+          .from('club_invite_ticket_queue')
+          .upsert({
+            user_id: a.user_id,
+            club_id: a.club_id,
+            invite_code: code,
+            inviter_id: a.inviter_id || null,
+            username: uname,
+            display_name: prof.full_name || null,
+            club_joined: attrMembers.has(`${a.user_id}:${a.club_id}`),
+            phone_verified: prof.phone_verified === true,
+            ticket_status: 'pending',
+            updated_at: nowIso,
+          }, { onConflict: 'user_id,invite_code' });
+        if (!insErr) {
+          existingPairs.add(pairKey);
+          out.backfilled += 1;
+        }
+      }
+    }
+  } catch { /* non-blocking attribution backfill */ }
 
   const { data: rows, error } = await supabase
     .from('club_invite_ticket_queue')
@@ -216,11 +286,87 @@ export async function evaluateSilentFunnelHealth(
   };
 }
 
+export async function flushPendingMetaCapiReceipts(
+  supabase,
+  { limit = 50, env = process.env, sendEventFn = sendMetaEventByName, nowMs = Date.now() } = {},
+) {
+  const out = { enabled: false, scanned: 0, sent: 0, failed: 0 };
+  if (!String(env?.META_CAPI_TOKEN || '').trim() || !supabase || typeof supabase.from !== 'function') {
+    return out;
+  }
+  out.enabled = true;
+  // Meta Conversions API accepts events up to 7 days old; use 6.5 days for safety margin.
+  const cutoffIso = new Date(nowMs - 6.5 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: receipts, error } = await supabase
+    .from('meta_conversion_receipts')
+    .select('user_id, event_name, dedupe_key, event_id, lead_id, created_at')
+    .eq('meta_sent', false)
+    .gte('created_at', cutoffIso)
+    .order('created_at', { ascending: true })
+    .limit(Math.max(1, Math.min(limit, 100)));
+
+  if (error || !Array.isArray(receipts) || receipts.length === 0) return out;
+  out.scanned = receipts.length;
+
+  const userIds = [...new Set(receipts.map((r) => r?.user_id).filter(Boolean))];
+  const profMap = new Map();
+  for (let start = 0; start < userIds.length; start += 50) {
+    const batch = userIds.slice(start, start + 50);
+    const { data: profs } = await supabase
+      .from('profiles')
+      .select('id, email, full_name, city, state, country')
+      .in('id', batch)
+      .then((r) => r)
+      .catch(() => ({ data: [] }));
+    for (const p of profs || []) {
+      if (p?.id) profMap.set(p.id, p);
+    }
+  }
+
+  for (const row of receipts) {
+    if (!row?.user_id || !row?.event_name || !row?.event_id) continue;
+    const prof = profMap.get(row.user_id) || {};
+    const split = splitFullName(prof.full_name || '');
+    const createdSec = row.created_at ? Math.floor(new Date(row.created_at).getTime() / 1000) : undefined;
+    try {
+      const res = await sendEventFn({
+        eventName: row.event_name,
+        eventId: row.event_id,
+        eventTime: createdSec,
+        userId: row.user_id,
+        email: prof.email || undefined,
+        firstName: split.firstName || undefined,
+        lastName: split.lastName || undefined,
+        city: prof.city || undefined,
+        state: prof.state || undefined,
+        country: prof.country || undefined,
+        leadId: row.lead_id || undefined,
+        eventSourceUrl: 'https://smarter.poker/auth/signup',
+      });
+      if (res?.sent === true) {
+        await supabase
+          .from('meta_conversion_receipts')
+          .update({ meta_sent: true })
+          .eq('user_id', row.user_id)
+          .eq('event_name', row.event_name)
+          .eq('dedupe_key', row.dedupe_key);
+        out.sent += 1;
+      } else {
+        out.failed += 1;
+      }
+    } catch {
+      out.failed += 1;
+    }
+  }
+  return out;
+}
+
 export async function runTicketQueueReconcileAndAlerts(
   supabase,
   { notifyFn = null, env = process.env, log = () => {} } = {},
 ) {
   const reconcile = await reconcileTicketQueueStatuses(supabase);
+  const capiFlush = await flushPendingMetaCapiReceipts(supabase, { env });
   const health = await evaluateSilentFunnelHealth(supabase, { env });
   let alerted = false;
 
@@ -258,5 +404,5 @@ export async function runTicketQueueReconcileAndAlerts(
     }
   }
 
-  return { reconcile, health, alerted };
+  return { reconcile, capiFlush, health, alerted };
 }
