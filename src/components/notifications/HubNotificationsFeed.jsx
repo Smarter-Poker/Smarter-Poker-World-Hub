@@ -40,13 +40,13 @@
  *      untouched and simply no-ops when not framed.
  *   3. SEOHead is skipped when embedded. A popup must not retitle the tab or
  *      rewrite the canonical URL of the page it is covering.
- *   4. The realtime channel name carries an instance id. Two copies of this
- *      component can be alive at once — a player already on /hub/notifications
- *      who taps the bell — and two subscribers sharing one channel topic means
- *      the loser silently stops receiving inserts. This is the same defect that
- *      was found and fixed in Club Arena's surface the same day.
+ *   4. UnreadProvider owns the authenticated realtime channel. Each feed
+ *      observes it independently without opening another socket subscription.
  */
 
+import {
+    createJoinRefresh, invalidateFeedReads, mergeFeedPage, rememberFeedChange, requestFeedPage, saveObservedReads,
+} from '../../lib/notifications/feedSync.mjs';
 import { useUnreadCount } from '../../hooks/useUnreadCount';
 import { liveInviteHref } from '../../lib/messenger/liveInvite.mjs';
 import { persistNotificationReads, persistMarkAllNotificationsRead } from '../../lib/notificationReads.mjs';
@@ -115,14 +115,19 @@ const timeAgo = (date) => {
     return `${Math.floor(s / 86400)}d`;
 };
 
-export default function HubNotificationsFeed({ embedded = false, onNotifCleared } = {}) {
+export default function HubNotificationsFeed(props) {
+    const { notificationUserId } = useUnreadCount();
+    // A sign-out/account switch must drop rows, permissions and pending writes
+    // from the old feed before the new account can interact with it.
+    return <AccountFeed key={notificationUserId || 'guest'} {...props} accountId={notificationUserId} />;
+}
+
+function AccountFeed({ embedded = false, onNotifCleared, accountId }) {
     const router = useRouter();
-    // Distinguishes two live copies of this component from each other. See
-    // note 4 in the header: without it they share one realtime channel topic
-    // and the loser stops receiving inserts.
     const instanceId = useId();
     const {
         notificationCount: liveNotificationCount,
+        subscribeToNotifications,
         refreshNotifications,
         setNotificationCount: setLiveNotificationCount,
     } = useUnreadCount();
@@ -140,7 +145,6 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const hasCacheRef = useRef(false);
     const [deletingIds, setDeletingIds] = useState(new Set());
     const busyNotifIdsRef = useRef(new Set());
-    const deleteTimersRef = useRef(new Map());
     const processingReadIds = useRef(new Set());
     const failedReadIds = useRef(new Set());
     const touchStartRef = useRef({ x: 0, y: 0, id: null });
@@ -181,7 +185,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     useEffect(() => {
         const au = getAuthUser();
-        if (!au?.id) return;
+        if (!accountId || au?.id !== accountId) return;
         let cancelled = false;
         supabase
             .from('user_notification_preferences')
@@ -197,13 +201,13 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             })
             .catch(err => console.warn('[Notifications] prefs load failed:', err?.message || err));
         return () => { cancelled = true; };
-    }, []);
+    }, [accountId]);
 
     // Load currently muted per-type notification preferences so the long-press
     // action sheet accurately offers "Don't Receive" vs "Turn On".
     useEffect(() => {
         const au = getAuthUser();
-        if (!au?.id) return;
+        if (!accountId || au?.id !== accountId) return;
         let cancelled = false;
         (async () => {
             try {
@@ -216,7 +220,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
         })();
         const cleanupPrefsBc = listenBroadcast('smarter_poker_notif_prefs_sync', (msg) => {
-            if (!mounted.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID) return;
+            if (!mounted.current || !msg?.key || msg.tabId === BROADCAST_TAB_ID ||
+                (msg.userId && msg.userId !== accountId)) return;
             setMutedTypeKeys((prev) => {
                 const next = new Set(prev);
                 if (msg.enabled) next.delete(msg.key);
@@ -225,7 +230,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             });
         });
         return () => { cancelled = true; cleanupPrefsBc(); };
-    }, [user?.id]);
+    }, [accountId]);
 
     const clearLongPressTimer = useCallback(() => {
         if (longPressTimerRef.current) {
@@ -302,6 +307,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             broadcastSync('smarter_poker_notif_prefs_sync', {
                 key: target.key,
                 enabled: Boolean(nextEnabled),
+                userId: accountId,
                 tabId: BROADCAST_TAB_ID,
             });
             setActionSheetNotif(null);
@@ -318,7 +324,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } finally {
             if (mounted.current) setMutingTypeKey(null);
         }
-    }, [mutingTypeKey]);
+    }, [mutingTypeKey, accountId]);
 
     const handleSetPushEnabled = useCallback(async (val) => {
         const next = !!val;
@@ -349,7 +355,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // ── Fetch Notifications (Authoritative Sync) ──
     const fetchNotifications = useCallback(async (signal, { append = false } = {}) => {
         const au = getAuthUser();
-        if (!au) {
+        if (!au || au.id !== accountId) {
             if (mounted.current) setLoading(false);
             return;
         }
@@ -359,7 +365,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         setLoadingMore(append);
         setUser(au);
         const requestSequence = ++feedRequestSequence.current;
-        const current = () => mounted.current && getAuthUser()?.id === au.id && feedRequestSequence.current === requestSequence;
+        const changes = new Map();
+        paginationRef.current.changes = changes;
+        const current = () => !signal?.aborted && mounted.current && getAuthUser()?.id === au.id && feedRequestSequence.current === requestSequence;
 
         try {
             const token = await getAccessToken();
@@ -369,21 +377,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
 
             // ── Single unified API call: social + poker + actor profiles server-side ──
-            const res = await fetch('/api/notifications/feed?limit=60&bust=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), {
-                headers: { Authorization: 'Bearer ' + token },
-                cache: 'no-store',
-                signal,
-            });
-
-            if (!res.ok) {
-                console.warn('[Notifications] feed API returned', res.status);
-                if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
-                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
-                if (current()) setLoading(false);
-                return;
-            }
-
-            const feedData = await res.json();
+            if (!current()) return;
+            const url = '/api/notifications/feed?limit=60&bust=1' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+            const feedData = await requestFeedPage(au.id, token, url, fetch);
             if (!feedData.success) {
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
                 if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
@@ -393,7 +389,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
             const page = (feedData.notifications || []).filter(n => isVisibleNotification(n, au.id))
                 .map(n => ({ ...n, read: n.read === true || n.is_read === true }));
-            const enriched = append ? [...new Map([...notificationsRef.current, ...page].map(n => [n.id, n])).values()] : page;
+            const enriched = mergeFeedPage(notificationsRef.current, page, append, changes);
             const totalUnread = feedData.totalUnread ?? enriched.filter(n => !n.read).length;
 
             if (current()) {
@@ -423,14 +419,32 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 if (current()) setLoading(false);
             }
         } finally {
+            if (paginationRef.current.changes === changes) paginationRef.current.changes = null;
             if (current()) {
                 paginationRef.current.loading = false;
                 setLoadingMore(false);
             }
         }
-    }, []);
+    }, [accountId]);
 
     // ── Delete notification ──────────────────────────────────────
+    const reconcile = useCallback((id, patch, insert = false) => {
+        if (!mounted.current || getAuthUser()?.id !== accountId) return;
+        invalidateFeedReads(accountId);
+        rememberFeedChange(paginationRef.current.changes, id, patch, insert);
+        const current = notificationsRef.current;
+        const found = current.some(n => n.id === id);
+        if (!found && !insert) return;
+        const next = !patch ? current.filter(n => n.id !== id)
+            : !found ? [patch, ...current]
+            : current.map(n => n.id === id ? { ...n, ...patch } : n);
+        notificationsRef.current = next;
+        setNotifications(next);
+        // Persist the final state of a realtime burst once per React commit.
+        paginationRef.current.dirty = true;
+    }, [accountId]);
+
+
     const handleDelete = useCallback(async (notifId, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
         if (!notifId || busyNotifIdsRef.current.has(notifId)) return;
@@ -473,41 +487,9 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             return;
         }
 
-        // If deleting an unread notification, decrement header badge immediately
-        if (wasUnread) {
-            if (typeof setLiveNotificationCount === 'function') {
-                setLiveNotificationCount(prev => Math.max(0, (typeof prev === 'number' ? prev : 0) - 1));
-            }
-            eventBus.emit(EventType.NOTIFICATIONS_READ, { count: 1, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
-            let newCount = 0;
-            try {
-                newCount = Math.max(0, parseInt(localStorage.getItem('sp-notif-count') || '0', 10) - 1);
-                localStorage.setItem('sp-notif-count', String(newCount));
-            } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-            try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: newCount }, window.location.origin); } catch (_) {}
-            publishCount(newCount);
-        }
-
-        // Optimistic removal with cancellable fade timer (cancelled if server refuses)
+        // Only the animation is optimistic. A network failure must not hide
+        // this notification from a sibling tab or decrement its badge.
         setDeletingIds(prev => new Set([...prev, notifId]));
-        const existingTimer = deleteTimersRef.current.get(notifId);
-        if (existingTimer) clearTimeout(existingTimer);
-        const fadeTimer = setTimeout(() => {
-            deleteTimersRef.current.delete(notifId);
-            if (!mounted.current) return;
-            const next = notificationsRef.current.filter(n => n.id !== notifId);
-            notificationsRef.current = next;
-            setNotifications(next);
-            setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-            // [Audit#4] Sync localStorage cache with full version/user/timestamp metadata
-            try {
-                if (actor) localStorage.setItem('sp-notif-cache', notificationCache(next, actor));
-            } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-        }, 300);
-        deleteTimersRef.current.set(notifId, fadeTimer);
-
-        // [Audit#11] Broadcast delete to other tabs so they remove it too
-        broadcastSync('smarter_poker_notif_sync', { action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID, userId: actor });
         try {
             // [Audit#1] getAccessToken() is async — await and refuse null tokens
             const token = await getAccessToken();
@@ -518,60 +500,32 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                 body: JSON.stringify({ id: notifId }),
             });
             const data = await resp.json().catch(() => null);
-            const deleteRefused = !resp.ok || data?.success === false || (typeof data?.deleted === 'number' && data.deleted === 0);
-            // [Audit#2] Cancel pending fade timer, restore list, and refresh badge on refusal
-            if (deleteRefused) {
-                const pendingTimer = deleteTimersRef.current.get(notifId);
-                if (pendingTimer) {
-                    clearTimeout(pendingTimer);
-                    deleteTimersRef.current.delete(notifId);
-                }
-                if (mounted.current) {
-                    console.warn('[Delete Notif] API refused deletion, syncing state from server');
-                    toast.error('Notification Could Not Be Dismissed. Please Try Again.');
-                    setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-                    fetchNotifications();
-                }
-                const fresh = await refreshNotifications({ force: true, invalidate: true });
-                if (fresh && typeof fresh.notificationCount === 'number') {
-                    if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
-                    publishCount(fresh.notificationCount);
-                }
-                if (wasUnread) {
-                    broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
-                }
-                return;
-            }
+            const deleteRefused = !resp.ok || data?.success !== true || data.deleted !== 1;
+            if (deleteRefused) throw new Error('Dismissal Not Confirmed');
+            invalidateFeedReads(actor);
+            broadcastSync('smarter_poker_notif_sync', {
+                action: 'delete', id: notifId, tabId: BROADCAST_TAB_ID, instanceId, userId: actor, persisted: true,
+            });
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            reconcile(notifId, null);
+            setDeletingIds(prev => { const next = new Set(prev); next.delete(notifId); return next; });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
-            if (fresh && typeof fresh.notificationCount === 'number') {
-                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
+            if (fresh && getAuthUser()?.id === actor) {
                 publishCount(fresh.notificationCount);
-                try { if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin); } catch (_) {}
+                if (window.self !== window.top) window.parent.postMessage({ type: 'SP_NOTIF_CLEARED', count: fresh.notificationCount }, window.location.origin);
             }
         } catch (err) {
-            console.warn('[App] Handled exception:', err?.message || err);
-            const pendingTimer = deleteTimersRef.current.get(notifId);
-            if (pendingTimer) {
-                clearTimeout(pendingTimer);
-                deleteTimersRef.current.delete(notifId);
-            }
-            if (mounted.current) {
-                toast.error('Notification Could Not Be Dismissed. Please Try Again.');
-                setDeletingIds(prev => { const s = new Set(prev); s.delete(notifId); return s; });
-                fetchNotifications();
-            }
-            const fresh = await refreshNotifications({ force: true, invalidate: true });
-            if (fresh && typeof fresh.notificationCount === 'number') {
-                if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
-                publishCount(fresh.notificationCount);
-            }
-            if (wasUnread) {
-                broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
-            }
+            console.warn('[Notifications] Dismissal failed:', err?.message);
+            if (!mounted.current || getAuthUser()?.id !== actor) return;
+            toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+            setDeletingIds(prev => { const next = new Set(prev); next.delete(notifId); return next; });
+            invalidateFeedReads(actor);
+            fetchNotifications();
+            refreshNotifications({ force: true, invalidate: true });
         } finally {
             busyNotifIdsRef.current.delete(notifId);
         }
-    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id]);
+    }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id, instanceId, reconcile]);
 
     // 🛡️ INSTANT UI: Hydrate from localStorage AFTER mount (prevents SSR mismatch)
     // [Audit#20] Added 5-minute TTL — discard stale cache to prevent old data flashing
@@ -592,7 +546,10 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // Sync ref to state
     useEffect(() => {
         notificationsRef.current = notifications;
-    }, [notifications]);
+        if (!paginationRef.current.dirty || accountId !== getAuthUser()?.id) return;
+        paginationRef.current.dirty = false;
+        try { localStorage.setItem('sp-notif-cache', notificationCache(notifications, accountId)); } catch (_) { /* storage unavailable */ }
+    }, [notifications, accountId]);
 
 
     const mounted = useRef(true);
@@ -601,8 +558,6 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         return () => {
             mounted.current = false;
             feedRequestSequence.current++;
-            for (const t of deleteTimersRef.current.values()) clearTimeout(t);
-            deleteTimersRef.current.clear();
         };
     }, []);
 
@@ -616,109 +571,125 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     );
 
     useEffect(() => {
+        if (!accountId) { setLoading(false); return; }
         const controller = new AbortController();
         const { signal } = controller;
         fetchNotifications(signal);
         return () => controller.abort();
-    }, [fetchNotifications]);
+    }, [accountId, fetchNotifications]);
 
-    // Realtime subscription — live updates
+    // One authenticated channel per signed-in app. Reads and dismissals
+    // patch only the affected rows. Privileged details always come from the
+    // caller-scoped API, never raw socket data.
     useEffect(() => {
-        if (!user?.id) return;
-        let _ch = null;
-        let cancelled = false;
-        const startRealtime = async () => {
-            try {
-                const token = await getAccessToken();
-                if (token && typeof supabase.realtime?.setAuth === 'function') {
-                    await supabase.realtime.setAuth(token);
-                }
-            } catch (_) { /* best effort before subscribe */ }
-            if (cancelled || !mounted.current) return;
-            _ch = supabase
-                // The instance id keeps two live copies of this component off one
-                // channel topic. See note 4 in the header.
-                .channel(`notifs:${user.id}:${instanceId}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    // Prepend new notification to the list in real-time
-                    if (payload.new && isVisibleNotification(payload.new, user.id)) {
-                        const n = payload.new;
-                        if (mounted.current && getAuthUser()?.id === user.id) {
-                            // Realtime rows arrive straight from Postgres and never
-                            // pass through /api/notifications/feed, so nothing has
-                            // resolved a destination for them. Resolve here or the
-                            // newest notification — the one the user is most likely
-                            // to tap — would be the only dead one in the list.
-                            const row = {
-                                ...n,
-                                read: n.read === true || n.is_read === true,
-                                _source: 'social',
-                                actor_name: n.title || 'New Notification',
-                                actor_avatar_url: null,
-                            };
-                            setNotifications(prev => prev.some(existing => existing.id === row.id)
-                                ? prev
-                                : [{ ...row, link: resolveNotificationRoute(row) }, ...prev]);
-                        }
-                    }
-                })
-                // An archived club payout becomes part of the weekly summary; a
-                // read update from another tab/device marks the row read here.
-                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    if (!payload.new?.id || !mounted.current || getAuthUser()?.id !== user.id) return;
-                    if (!isVisibleNotification(payload.new, user.id)) {
-                        setNotifications(prev => prev.filter(n => n.id !== payload.new.id));
-                        try { localStorage.removeItem('sp-notif-cache'); } catch (_) { console.warn('[App] Notification Cache Unavailable'); }
-                        return;
-                    }
-                    const nowRead = payload.new.read === true || payload.new.is_read === true;
-                    setNotifications(prev => prev.map(n => n.id === payload.new.id ? { ...n, read: nowRead, is_read: nowRead } : n));
-                })
-                // [Audit#3] Subscribe to DELETE events so other-device deletes sync to this tab
-                .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-                    if (payload.old?.id && mounted.current) {
-                        const next = notificationsRef.current.filter(n => n.id !== payload.old.id);
-                        notificationsRef.current = next;
-                        setNotifications(next);
-                        try {
-                            localStorage.setItem('sp-notif-cache', notificationCache(next, user.id));
-                        } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-                    }
-                })
-                .subscribe();
+        if (!user?.id || user.id !== accountId) return;
+        const current = () => mounted.current && getAuthUser()?.id === accountId;
+        const incomingJoins = new Set();
+        const joinRefresh = createJoinRefresh({
+            request(ids) {
+                const token = getAccessToken();
+                if (!token || !current()) throw new Error('Account Changed');
+                return requestFeedPage(accountId, token, '/api/notifications/feed?ids=' + ids.join(','));
+            },
+            apply(id, row) {
+                const existing = notificationsRef.current.find(n => n.id === id);
+                const insert = incomingJoins.delete(id);
+                if ((!existing && !insert) || !current()) return;
+                if (!row || !isVisibleNotification(row, accountId)) return reconcile(id, null);
+                const read = existing?.read === true || row.read === true || row.is_read === true;
+                reconcile(id, { ...row, read, is_read: read }, insert && !existing);
+            },
+            failed(error) {
+                console.warn('[Notifications] Join detail unavailable:', error?.message);
+                if (current()) setLoadError('Could Not Update Join Details. Please Try Again.');
+            },
+        });
+        const catchUp = () => {
+            if (document.visibilityState === 'visible' && current()) fetchNotifications();
         };
-        void startRealtime();
-
+        const unsubscribe = subscribeToNotifications((event, payload, recipient) => {
+            if (recipient !== accountId || !current()) return;
+            if (event === 'RECONNECT') {
+                invalidateFeedReads(accountId);
+                return catchUp();
+            }
+            if (event === 'DELETE') {
+                if (payload.old?.id) {
+                    incomingJoins.delete(payload.old.id);
+                    reconcile(payload.old.id, null);
+                }
+                return;
+            }
+            const n = payload.new;
+            if (!n?.id || n.user_id !== accountId) return;
+            if (!isVisibleNotification(n, accountId)) {
+                incomingJoins.delete(n.id);
+                return reconcile(n.id, null);
+            }
+            const existing = notificationsRef.current.find(row => row.id === n.id);
+            const nowRead = payload.new.read === true || payload.new.is_read === true;
+            const join = n.data?.join_delivery || ['club_invite_joined', 'member_joined', 'join_request'].includes(n.type);
+            if (event === 'INSERT') {
+                if (existing || incomingJoins.has(n.id)) return;
+                if (join) {
+                    // No generic or provisional player card before enrichment.
+                    incomingJoins.add(n.id);
+                    invalidateFeedReads(accountId);
+                    return joinRefresh.queue(n.id);
+                }
+                const row = { ...n, read: nowRead, _source: 'social', actor_name: n.title || 'New Notification', actor_avatar_url: null };
+                reconcile(n.id, { ...row, link: resolveNotificationRoute(row) }, true);
+            } else {
+                reconcile(n.id, { read: nowRead, is_read: nowRead, data: n.data });
+            }
+            if (join && (incomingJoins.has(n.id) || existing?.data?.join_detail_version !== n.data?.join_detail_version
+                || existing?.data?.join_closed !== n.data?.join_closed)) {
+                joinRefresh.queue(n.id);
+            }
+        });
+        const onJoinDetails = event => {
+            const id = event.detail?.id;
+            if (id && current() && notificationsRef.current.some(n => n.id === id)) {
+                invalidateFeedReads(accountId);
+                joinRefresh.queue(id);
+            }
+        };
         const cleanupNotifBc = listenBroadcast('smarter_poker_notif_sync', (msg) => {
             if ((msg?.tabId === BROADCAST_TAB_ID && msg?.instanceId === instanceId) || !mounted.current) return;
             if (msg?.userId && msg.userId !== user.id) return;
-            // Deletion has an existing optimistic animation and broadcasts
-            // before persistence. Preserve that flow; its failure emits refresh.
             if (msg?.action === 'delete' && msg?.id) {
-                if (msg.tabId !== BROADCAST_TAB_ID) setNotifications(prev => prev.filter(n => n.id !== msg.id));
+                if (msg.persisted && msg.userId === user.id) {
+                    incomingJoins.delete(msg.id);
+                    reconcile(msg.id, null);
+                } else if (msg.tabId !== BROADCAST_TAB_ID) setNotifications(prev => prev.filter(n => n.id !== msg.id));
+                return;
+            }
+            if (msg?.action === 'mark_read' && Array.isArray(msg.ids) && msg.userId === user.id) {
+                for (const id of msg.ids) {
+                    reconcile(id, { read: true, is_read: true });
+                    if (incomingJoins.has(id)) joinRefresh.queue(id);
+                }
                 return;
             }
             const action = typeof msg === 'string' ? msg : msg?.action;
             if (['mark_read', 'mark_all_read', 'refresh_notifications'].includes(action)) {
-                // The broadcast is an invalidation, never authority to read or
-                // delete every row. Fetch the persisted state for this account.
-                fetchNotifications();
+                invalidateFeedReads(user.id);
+                catchUp();
             }
         });
-        const catchUp = () => {
-            if (document.visibilityState === 'visible') fetchNotifications();
-        };
+        window.addEventListener('sp:join-details', onJoinDetails);
         document.addEventListener('visibilitychange', catchUp);
         window.addEventListener('online', catchUp);
 
         return () => {
-            cancelled = true;
-            if (_ch) supabase.removeChannel(_ch);
+            unsubscribe();
+            joinRefresh.close();
             cleanupNotifBc();
+            window.removeEventListener('sp:join-details', onJoinDetails);
             document.removeEventListener('visibilitychange', catchUp);
             window.removeEventListener('online', catchUp);
         };
-    }, [user?.id, instanceId, fetchNotifications]);
+    }, [user?.id, instanceId, fetchNotifications, accountId, subscribeToNotifications, reconcile]);
 
     const markAsRead = async (input, { automatic = false } = {}) => {
         const actor = getAuthUser()?.id;
@@ -733,15 +704,17 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             const token = await getAccessToken();
             if (!token) throw new Error('Read Status Could Not Be Saved');
             let savedIds, failure;
-            try { savedIds = await persistNotificationReads(ids, token); }
-            catch (error) { savedIds = error.savedIds || []; failure = error; }
+            try {
+                savedIds = automatic
+                    ? await saveObservedReads(actor, ids, () => persistNotificationReads(ids, token))
+                    : await persistNotificationReads(ids, token);
+                if (savedIds === null) return false;
+            } catch (error) { savedIds = error.savedIds || []; failure = error; }
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             if (failure) ids.filter(id => !savedIds.includes(id)).forEach(id => failedReadIds.current.add(id));
             if (!savedIds.length) throw failure || new Error('Read Status Could Not Be Saved');
-            // Discard any response that began before this persisted write.
-            feedRequestSequence.current++;
-            paginationRef.current.loading = false;
-            setLoadingMore(false);
+            invalidateFeedReads(actor);
+            for (const id of savedIds) rememberFeedChange(paginationRef.current.changes, id, { read: true, is_read: true });
             const readIds = new Set(savedIds);
             const next = notificationsRef.current.map(n => readIds.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
@@ -752,7 +725,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             }
             eventBus.emit(EventType.NOTIFICATIONS_READ, { count: savedIds.length, liveCountApplied: typeof setLiveNotificationCount === 'function' }, 'NotificationsPage');
             busEmit.dataMutated('notifications');
-            broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
+            broadcastSync('smarter_poker_notif_sync', { action: 'mark_read', ids: savedIds, tabId: BROADCAST_TAB_ID, instanceId, userId: actor });
             const fresh = await refreshNotifications({ force: true, invalidate: true });
             if (fresh && getAuthUser()?.id === actor) {
                 if (typeof setLiveNotificationCount === 'function') setLiveNotificationCount(fresh.notificationCount);
@@ -778,15 +751,26 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     useEffect(() => {
         if (loading || !user?.id || notifications.length === 0) return;
         const observer = new IntersectionObserver(entries => {
-            const visible = entries.filter(entry => entry.isIntersecting);
+            // Two visible windows can observe the same arrival. Only the
+            // foreground window acknowledges it. Refocus rechecks visibility.
+            if (window.self === window.top && !document.hasFocus()) return;
+            const visible = entries.filter(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5);
             if (!visible.length) return;
             markAsRead(visible.map(entry => entry.target.getAttribute('data-notif-id')), { automatic: true }).then(saved => {
                 if (saved) visible.forEach(entry => observer.unobserve(entry.target));
             });
         }, { threshold: 0.5 });
         observerRef.current = observer;
-        feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
-        return () => observer.disconnect();
+        const observe = () => {
+            observer.disconnect();
+            feedRoot.current?.querySelectorAll('.unread-notification-row').forEach(el => observer.observe(el));
+        };
+        observe();
+        window.addEventListener('focus', observe);
+        return () => {
+            window.removeEventListener('focus', observe);
+            observer.disconnect();
+        };
     }, [notifications, loading, user?.id]);
 
     const markAllAsRead = async () => {
@@ -795,12 +779,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         try {
             const token = await getAccessToken();
             if (!token) throw new Error('Read Status Could Not Be Saved');
+            const before = new Set(notificationsRef.current.map(n => n.id));
             await persistMarkAllNotificationsRead(token);
+            invalidateFeedReads(actor);
             if (!mounted.current || getAuthUser()?.id !== actor) return false;
             feedRequestSequence.current++;
             paginationRef.current.loading = false;
             setLoadingMore(false);
-            const next = notificationsRef.current.map(n => ({ ...n, read: true, is_read: true }));
+            const next = notificationsRef.current.map(n => before.has(n.id) ? { ...n, read: true, is_read: true } : n);
             notificationsRef.current = next;
             setNotifications(next);
             try {
@@ -1277,7 +1263,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                     if (msg.includes('roster')) return { icon: <Users size={s} color={clr} />, bg: '#00d4ff' };
                                     return { icon: <Megaphone size={s} color={clr} />, bg: '#ffd60a' };
                                 }
-                                if (t === 'home_group_friend_joined' || t === 'member_joined') {
+                                if (t === 'home_group_friend_joined' || t === 'member_joined' || t === 'club_invite_joined') {
                                     if (msg.includes('seat')) return { icon: <UserCheck size={s} color={clr} />, bg: '#1877F2' };
                                     if (msg.includes('roster')) return { icon: <Users size={s} color={clr} />, bg: '#00d4ff' };
                                     if (msg.includes('rsvp') || msg.includes('late')) return { icon: <Bell size={s} color={clr} />, bg: '#ffd60a' };
@@ -1520,7 +1506,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center'
                                             }}>{ActionIcon}</div>
                                         </div>
-                                        <div style={{ flex: 1 }}>
+                                        <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                                             <div style={{ fontSize: 15, color: C.text, lineHeight: 1.4 }}>
                                                 <span style={{ fontWeight: 700 }}>{n.actor_name || n.title}</span>
                                                 {' '}{notificationMessageText(n)}
@@ -1559,6 +1545,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                                             {n.joinNotice && (
                                                 <JoinNoticeActions
                                                     notice={n.joinNotice}
+                                                    textColor={C.text}
                                                     playerName={n.actor_name}
                                                     onState={(state) => setNotifications(prev => prev.map(row =>
                                                         row.id === n.id ? { ...row, joinNotice: { ...row.joinNotice, state } } : row))}

@@ -304,7 +304,7 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
         assert.match(source, /<MessengerChips db=\{[^}]+\} viewer=\{[^}]+\} conversation=\{[^}]+\} account=\{account\}/);
     }
-    const { chipAmount, loadCashier, sendChips } = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
+    const { chipAmount, loadCashier, sendChips, claimChips } = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
     for (const input of ['0', '-1', '1e3', '1.001', '1000000001', '', '1,000']) assert.equal(chipAmount(input), null);
     const club = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
     const viewer = id(1), recipient = id(2);
@@ -325,6 +325,13 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
                     if (name === 'fn_cashier_recipient_wallet_balances') {
                         assert.deepEqual(args.p_user_ids, [recipient]);
                         return { data: [row] };
+                    }
+                    if (name === 'fn_club_wallet_claim_back') {
+                        writes.push(args);
+                        return { data: { success: true, op_id: args.p_op_id, transaction_id: id(5),
+                            amount: args.p_amount, source: args.p_source, destination: args.p_destination,
+                            returned_amount: success ? args.p_amount : 0, credit_repaid: 0,
+                            holder_balance_after: 3.5, destination_balance_after: 200 } };
                     }
                     assert.equal(name, 'fn_club_bank_send');
                     writes.push(args);
@@ -376,6 +383,35 @@ test('Messenger opens the same Kings Club cashier in both direct-message views',
         assert.equal(window.localStorage.getItem(key), null);
         await send();
         assert.notEqual(writes[2].p_op_id, writes[0].p_op_id);
+
+        row.player_wallet = 13.75;
+        row.promo_wallet = 15;
+        const snapshot = await loadCashier(db, viewer, recipient, live, false);
+        assert.equal(snapshot.balance, undefined);
+        const claim = (text = '10.25', source = 'player_wallet') =>
+            claimChips(db, viewer, recipient, live, snapshot, text, source);
+        assert.throws(() => claim('13.76'));
+        assert.throws(() => claim('1', 'agent_wallet'));
+        assert.throws(() => claimChips(db, viewer, id(3), live, snapshot, '1', 'promo_wallet'));
+        assert.throws(() => claimChips(db, viewer, recipient, () => false, snapshot, '1', 'promo_wallet'));
+        sessionId = id(3);
+        await assert.rejects(claim(), /Account Changed/);
+        assert.equal(writes.length, 3);
+        sessionId = viewer;
+        success = false;
+        const pending = claim();
+        assert.equal(claim(), pending);
+        await assert.rejects(pending, /Not Confirmed/);
+        assert.equal(writes[3].p_source, 'player_wallet');
+        assert.equal(writes[3].p_from_user_id, recipient);
+        assert.equal(writes[3].p_destination, 'club_bank');
+        assert.notEqual(writes[3].p_op_id, writes[2].p_op_id);
+        success = true;
+        await claim('10.25', 'promo_wallet');
+        assert.equal(writes[4].p_destination, 'club_promo_wallet');
+        assert.notEqual(writes[3].p_op_id, writes[4].p_op_id);
+        await claim();
+        assert.deepEqual(writes[5], writes[3]);
     } finally {
         if (prior === undefined) delete globalThis.window; else globalThis.window = prior;
         if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks;

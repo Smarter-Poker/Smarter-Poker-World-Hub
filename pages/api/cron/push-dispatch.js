@@ -1,3 +1,4 @@
+import { deliverClubJoinEmails } from '../../../src/lib/push/clubJoinEmail.mjs';
 import { deliverWeeklyRakebackEmails } from '../../../src/lib/email/weeklyRakeback.mjs';
 import { deliverHomeGameAlertEmails } from '../../../src/lib/push/homeGameEmail.mjs';
 import { mayDeliverNotification } from '../../../src/lib/notifications/deliveryPolicy.mjs';
@@ -258,7 +259,10 @@ async function handler(req, res) {
     //    failures, Home Game push failure rate, stuck games). They write
     //    operational_alert_events only; they never text or message the owner.
     // A Home Games failure never blocks unrelated pushes.
-    stats.homeEmails = await deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 }));
+    [stats.homeEmails, stats.joinEmails] = await Promise.all([
+        deliverHomeGameAlertEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
+        deliverClubJoinEmails(supabase).catch(() => ({ sent: 0, unconfirmed: 1 })),
+    ]);
     try {
         const { data, error } = await supabase.rpc('hg_fatigue_summaries');
         stats.homeSummaries = error ? -1 : Number(data) || 0;
@@ -270,7 +274,8 @@ async function handler(req, res) {
     // A Home Game email the provider did not accept stays queued in the
     // database and is retried on a later slot; it is reported in stats, the
     // staff page and the daily digest, not as a failed dispatcher run.
-    const emailIncomplete = stats.rakebackEmails.unconfirmed > 0;
+    const emailIncomplete = stats.rakebackEmails.unconfirmed > 0 || stats.joinEmails.unconfirmed > 0;
+    const emailReason = stats.joinEmails.unconfirmed ? 'club_join_email_unconfirmed' : 'rakeback_email_unconfirmed';
     // The DB retains every undelivered award. This RPC is separate from both
     // settlement and phone delivery, including when web push is disabled.
     stats.satelliteMessages = await dispatchSatelliteAwardMessages(supabase);
@@ -329,7 +334,7 @@ async function handler(req, res) {
         );
 
         if (rows.length === 0) {
-            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? 'rakeback_email_unconfirmed' : messagesIncomplete ? 'satellite_message_pending' : homeIncomplete ? 'home_alert_pending' : 'nothing_pending');
+            await finish(routing.pending ? 'operational_inbox_pending' : emailIncomplete ? emailReason : messagesIncomplete ? 'satellite_message_pending' : homeIncomplete ? 'home_alert_pending' : 'nothing_pending');
             return res.status(routing.pending || emailIncomplete || messagesIncomplete || homeIncomplete ? 503 : 200).json({ ok: routing.pending === 0 && !emailIncomplete && !messagesIncomplete && !homeIncomplete, ...stats, slot });
         }
 
@@ -353,6 +358,7 @@ async function handler(req, res) {
         // gate below is told it (Club Arena 20261218051241). Snoozes and the
         // phone:<key> switch are judged by the gate itself (pushTypeAllowed).
         let pushFacts = new Map();
+        let joinPrefsMissing = false;
         let turnedOffUnconfirmed = false;
         const turnedOffCandidates = rows
             .filter(r => r.related_entity_id && !isAccountingPush(r))
@@ -414,12 +420,26 @@ async function handler(req, res) {
 
         for (const row of rows) {
             if (row.related_entity_id && !isAccountingPush(row)) {
+                const fact = pushFacts.get(row.related_entity_id);
+                if (fact?.confirmedJoin && (row.event === 'club_invite_joined' || row.event === 'member_joined')) {
+                    row.confirmedJoin = true;
+                    row.soundOff = fact.soundOff || gateCtx.get(row.recipient_user_id)?.prefs?.preferences?.club_join?.sound === false;
+                }
                 if (turnedOffUnconfirmed) {
                     // Keep the claim recoverable without spending a send attempt.
                     const { error } = await supabase.from('push_outbox').update({
                         status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
                         failure_reason: 'turned_off_unconfirmed',
                     }).eq('id', row.id).eq('status', 'processing');
+                    if (error) stats.failed += 1;
+                    continue;
+                }
+                if (row.confirmedJoin && gateCtx.get(row.recipient_user_id)?.unavailable) {
+                    joinPrefsMissing = true;
+                    const { error } = await supabase.from('push_outbox').update({
+                        status: 'pending', claimed_at: null, attempts: Math.max(0, (row.attempts || 1) - 1),
+                        failure_reason: 'club_join_preferences_unavailable',
+                    }).eq('id', row.id).eq('status', 'processing').eq('claimed_at', row.claimed_at);
                     if (error) stats.failed += 1;
                     continue;
                 }
@@ -461,7 +481,7 @@ async function handler(req, res) {
             }
 
             const entry = gateCtx.get(row.recipient_user_id) || { prefs: null, legacy: null };
-            const gateOpts = {};
+            const gateOpts = row.confirmedJoin ? { confirmedJoin: true } : {};
             if (needsDailyCount(entry, row.event)) {
                 // Precomputed in ONE query before the loop. This used to be a
                 // per-row `count: exact` awaited inside the send loop -- up to
@@ -674,7 +694,18 @@ async function handler(req, res) {
                 continue;
             }
 
-            const payload = {
+            // Never relay names, attribution, campaign codes, risk, actor IDs
+            // or avatars for a confirmed join. Keep request actions separate.
+            const payload = row.confirmedJoin ? {
+                title: 'New Club Activity',
+                body: 'Open Smarter Poker To View Club Joins',
+                url: gateCtx.get(row.recipient_user_id)?.prefs?.preferences?.club_join?.feed === false
+                    ? '/hub/club-arena/' : '/hub/notifications',
+                tag: 'club-join:' + row.id,
+                renotify: false,
+                silent: row.soundOff === true,
+                data: { event: row.event, outboxId: row.id, confirmedJoin: true },
+            } : {
                 title: row.title,
                 body: row.body,
                 url: row.url,
@@ -711,7 +742,7 @@ async function handler(req, res) {
             // A single request to join carries Approve / Deny. Each button only
             // opens the club's Applicants page for that request; the page asks
             // and decides under the operator's own session (push-actions.mjs).
-            const joinActions = joinRequestPushActions(row) || homeGamePushActions(row);
+            const joinActions = row.confirmedJoin ? null : joinRequestPushActions(row) || homeGamePushActions(row);
             if (joinActions) {
                 payload.actions = joinActions.actions;
                 payload.data.actionUrls = joinActions.actionUrls;
@@ -805,7 +836,7 @@ async function handler(req, res) {
         await finish(note || null);
         // Neither an unresolved operational destination nor an uncertain
         // accounting receipt may be reported as a healthy dispatcher result.
-        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete || turnedOffUnconfirmed;
+        const incomplete = routing.pending > 0 || accountingFailures > 0 || emailIncomplete || messagesIncomplete || homeIncomplete || joinPrefsMissing || turnedOffUnconfirmed;
         return res.status(incomplete ? 503 : 200).json({ ok: !incomplete, ...stats, slot });
     } catch (e) {
         await finish(`threw:${e?.message || e}`);

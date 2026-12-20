@@ -66,14 +66,23 @@ export const NOT_TICKET_SIGNUP_OR_FILTER = [
 ].join(',');
 
 export function isVisibleNotification(row, userId) {
+    // Independent of push preferences. Keep the stored receipt for audit and deduplication.
+    if (String(row?.data?.in_app_disabled) === 'true' || String(row?.data?.join_dismissed) === 'true') return false;
     if (row?.type === 'club_invite_joined' && TICKET_FIELDS.every(key => row.data?.[key] != null)) return false;
     const ledgerHidden = row?.data?._push === 'ledger_only' && row?.type !== 'diamond_spin_settlement';
     return !!row && !isStoredTurnedOff(row) && mayDeliverNotification(userId, row) && !isPushOnlyNotification(row) && !isChatMessageNotification(row) && row.type !== 'accounting_invoice_detail' && !ledgerHidden && !isOwnerOperationalRow(userId, row);
 }
 
+// Join details are role-dependent and may have been dismissed on another
+// device. Authorize them afresh on open, including for caches from old builds.
+function cacheable(row, userId) {
+    return isVisibleNotification(row, userId) && !row.joinNotice && !row.data?.join_delivery &&
+        row.type !== 'club_invite_joined' && row.type !== 'member_joined';
+}
+
 export function notificationCache(rows, userId, now = Date.now()) {
     if (!userId) return null;
-    const visible = rows.filter((row) => isVisibleNotification(row, userId)).slice(0, 30);
+    const visible = rows.filter((row) => cacheable(row, userId)).slice(0, 30);
     return JSON.stringify(visible.map((row, index) => index === 0 ? {
         ...row, _cache_ts: now, _cache_user: userId, _cache_version: CACHE_VERSION,
     } : row));
@@ -87,6 +96,6 @@ export function readNotificationCache(raw, userId, now = Date.now()) {
         const age = now - first?._cache_ts;
         if (!first || first._cache_version !== CACHE_VERSION || first._cache_user !== userId ||
             !Number.isFinite(age) || age < 0 || age >= CACHE_MAX_AGE_MS) return null;
-        return rows.filter((row) => isVisibleNotification(row, userId));
+        return rows.filter((row) => cacheable(row, userId));
     } catch { return null; }
 }

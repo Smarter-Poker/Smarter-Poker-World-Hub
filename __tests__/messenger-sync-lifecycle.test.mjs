@@ -1,3 +1,4 @@
+import * as feedSync from '../src/lib/notifications/feedSync.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -146,6 +147,7 @@ test('notification snapshots obey request ordering and persisted read invalidati
     const pending = [], painted = [], feedRequestSequence = { current: 0 };
     const code = slice(notifications, '    const fetchNotifications =', '    // ── Delete notification');
     const fetchFeed = evaluate(code, {
+        ...feedSync, accountId: 'account-a',
         useCallback: fn => fn, mounted: { current: true }, getAuthUser: () => ({ id: 'account-a' }),
         getAccessToken: async () => 'fixture', setUser() {}, setLoading() {}, feedRequestSequence,
         paginationRef: { current: { cursor: null, loading: false } }, setNextCursor() {}, setLoadingMore() {},
@@ -154,6 +156,7 @@ test('notification snapshots obey request ordering and persisted read invalidati
         localStorage: { setItem() {} }, notificationCache: () => '',
     }, 'fetchNotifications');
     const first = fetchFeed(); await Promise.resolve();
+    feedSync.invalidateFeedReads('account-a'); // A persisted write arrived before the second snapshot.
     const second = fetchFeed(); await Promise.resolve();
     pending[1].resolve(response({ success: true, notifications: [{ id: 'notice', read: true }] })); await second;
     pending[0].resolve(response({ success: true, notifications: [{ id: 'notice', read: false }] })); await first;
@@ -165,9 +168,9 @@ test('notification snapshots obey request ordering and persisted read invalidati
 
 test('notification broadcasts refresh peer instances including matching React ids in another window', () => {
     let receive, refreshes = 0, rows = [{ id: 'delete-me' }, { id: 'keep-me' }];
-    const code = slice(notifications, "        const cleanupNotifBc = listenBroadcast(", '        const catchUp =');
+    const code = slice(notifications, "        const cleanupNotifBc = listenBroadcast(", "        window.addEventListener('sp:join-details'");
     evaluate(code, {
-        listenBroadcast: (_channel, handler) => { receive = handler; }, mounted: { current: true },
+        ...feedSync, catchUp: () => refreshes++, listenBroadcast: (_channel, handler) => { receive = handler; }, mounted: { current: true },
         BROADCAST_TAB_ID: 'window-a', instanceId: 'feed-a', user: { id: 'account-a' }, fetchNotifications: () => refreshes++,
         setNotifications: update => { rows = update(rows); },
     }, 'undefined');

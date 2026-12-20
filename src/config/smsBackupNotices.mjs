@@ -52,10 +52,8 @@ export const DEFAULT_QUIET_HOURS = Object.freeze({
  * amount.
  */
 export const RULES = Object.freeze({
-    // An invited player signed up / joined: told to the inviting operator,
-    // agent or super agent (fn_club_invite_emit_joined).
-    club_invite_signup: Object.freeze({}),
-    club_invite_joined: Object.freeze({}),
+    // A missing push receipt is not proof of a missed membership alert.
+    // Signups and confirmed joins never generate a second alert by SMS.
     // A player asked to join an operator's club. No producer writes this
     // event yet; listed so the producer only has to emit it.
     club_join_request: Object.freeze({}),

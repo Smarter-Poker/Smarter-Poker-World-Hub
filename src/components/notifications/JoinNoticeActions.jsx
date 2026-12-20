@@ -14,18 +14,19 @@ import toast from '../../stores/toastStore';
 import { joinNoticeStatus, joinDecisionToast } from '../../lib/notifications/joinNoticeView.mjs';
 
 const pill = (primary) => ({
-    padding: '8px 18px', borderRadius: 20, border: 'none', minWidth: 90, minHeight: 36, boxSizing: 'border-box',
-    background: primary ? '#1877F2' : '#E4E6EB', color: primary ? 'white' : '#050505',
+    padding: '9px 14px', maxWidth: '100%', textAlign: 'center', borderRadius: 20, border: 'none', minWidth: 90, minHeight: 40, boxSizing: 'border-box',
+    background: primary ? '#145DC2' : '#E4E6EB', color: primary ? 'white' : '#050505',
     fontWeight: 600, fontSize: 14, cursor: 'pointer',
 });
 const TONE = { pending: '#B7791F', success: '#2F855A', muted: '#65676B' };
 
-export default function JoinNoticeActions({ notice, playerName, onState }) {
+export default function JoinNoticeActions({ notice, playerName, onState, textColor }) {
     const busyRef = useRef(false);
     const [busy, setBusy] = useState(null);
     const status = joinNoticeStatus(notice);
     const reviewable = notice.requested && notice.state === 'pending' && notice.canReview;
     const member = notice.state === 'active';
+    const ticket = member && notice.ticket;
     const name = playerName || 'This Player';
     const club = notice.clubName || 'This Club';
     const stop = (e) => e.stopPropagation();
@@ -59,9 +60,18 @@ export default function JoinNoticeActions({ notice, playerName, onState }) {
     };
 
     return (
-        <div data-join-notice={notice.state} style={{ marginTop: 8 }} onClick={stop}>
+        <div data-join-notice={notice.state} style={{ marginTop: 8, color: textColor }} onClick={stop} onKeyDown={stop}>
             {status && (
                 <div role="status" style={{ fontSize: 12, fontWeight: 700, color: TONE[status.tone] || TONE.muted }}>{status.text}</div>
+            )}
+            {member && (ticket || notice.welcomed || notice.bonusStatus || notice.benefitsUnavailable) && (
+                <div role="status" style={{ fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                    {ticket && <div>{ticket.label} · <strong>{ticket.status}</strong></div>}
+                    {notice.bonusStatus && <div>Invite Bonus · <strong>{notice.bonusStatus}</strong></div>}
+                    {ticket?.source && <div>Source · {ticket.source}</div>}
+                    {notice.benefitsUnavailable && <div>Some Reward Details Are Unavailable</div>}
+                    {notice.welcomed && <strong>Already Welcomed</strong>}
+                </div>
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                 {reviewable && (
@@ -80,10 +90,16 @@ export default function JoinNoticeActions({ notice, playerName, onState }) {
                         View Player
                     </a>
                 )}
-                {member && (
+                {member && notice.welcomeLink && !notice.welcomed && (
                     <a style={{ ...pill(!reviewable), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         href={notice.welcomeLink} onClick={stop}>
                         Send Welcome Message
+                    </a>
+                )}
+                {ticket?.url && (
+                    <a style={{ ...pill(false), textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                        href={ticket.url} onClick={stop}>
+                        Open Ticket Queue
                     </a>
                 )}
             </div>
