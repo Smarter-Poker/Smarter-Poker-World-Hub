@@ -72,3 +72,16 @@ export function arenaSteps(snapshot) {
     },
   ];
 }
+
+// The signed-in StoreImageHeader renders these steps and questions in its help dialog.
+export const arenaRewardsHelp = {
+  steps: [
+    'Check Your Available Rewards Here. Return After Each Step To See Your Progress.',
+    'Use Diamonds In Diamond Spins For A Chance To Win Chips. Check The Cost And Prizes Before Spinning. Your Club Chip Balance Appears In Cashier.',
+    'Phone Verification Is Optional. Eligible Accounts Get The Welcome Reward Once. Never Share Your Verification Code.',
+  ],
+  faqs: [
+    { question: 'Where Is My Free Spin?', answer: 'Availability Depends On Your Club And Whether You Already Used The Welcome Spin. If It Is Available, Choose Play Free Spin To Open The Wheel.' },
+    { question: 'What If A Reward Is Missing?', answer: 'Visit Help And Support With Your Club Name And The Time Of The Action. Keep Your Password And Code Private.' },
+  ],
+};

@@ -6,22 +6,10 @@ import StoreImageHeader from '../../src/components/diamond-store/StoreImageHeade
 import SEOHead from '../../src/components/seo/SEOHead';
 import { useRequireAuth, getAuthUserId } from '../../src/lib/authUtils';
 import { supabase } from '../../src/lib/supabase';
-import { readArenaRewards, arenaDestinations, arenaSteps } from '../../src/lib/rewards/arenaRewards.mjs';
+import { arenaRewardsHelp, readArenaRewards, arenaDestinations, arenaSteps } from '../../src/lib/rewards/arenaRewards.mjs';
 import styles from '../../src/components/rewards/NewPlayerRewards.module.css';
 
 const languages = { en: 'English', es: 'Español', pt: 'Português', fr: 'Français' };
-const help = {
-  steps: [
-    'Check Your Available Rewards Here. Return After Each Step To See Your Progress.',
-    'Use Diamonds In Diamond Spins For A Chance To Win Chips. Check The Cost And Prizes Before Spinning. Your Club Chip Balance Appears In Cashier.',
-    'Phone Verification Is Optional. Eligible Accounts Get The Welcome Reward Once. Never Share Your Verification Code.',
-  ],
-  faqs: [
-    { question: 'Where Is My Free Spin?', answer: 'Availability Depends On Your Club And Whether You Already Used The Welcome Spin. If It Is Available, Choose Play Free Spin To Open The Wheel.' },
-    { question: 'What If A Reward Is Missing?', answer: 'Visit Help And Support With Your Club Name And The Time Of The Action. Keep Your Password And Code Private.' },
-  ],
-};
-
 function MessageSettings({ snapshot }) {
   const [enabled, setEnabled] = useState(snapshot.reminders_enabled);
   const [locale, setLocale] = useState(snapshot.locale);
@@ -169,7 +157,7 @@ export default function NewPlayerRewards() {
     <main className={'smarterdesign ' + styles.page}>
       <div className={styles.wrap}>
         <Link className={styles.back} href="/hub"><ArrowLeft size={18} aria-hidden="true" />World Hub</Link>
-        <StoreImageHeader art="store-rewards" parent="Poker Arena" title="New Player Rewards" help={help} />
+        <StoreImageHeader art="store-rewards" parent="Poker Arena" title="New Player Rewards" help={arenaRewardsHelp} />
         {failed ? <section className="sd-panel">
           <p role="alert" className={styles.error}>We Couldn’t Check Your Rewards.</p>
           <button className="sd-button" type="button" onClick={() => setRevision(n => n + 1)}>Try Again</button>

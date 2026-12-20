@@ -203,6 +203,9 @@ test('rewards menu opens a refreshable signed-in checklist with confirmed, accou
     const { create, act } = require('react-test-renderer');
     const src = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
     assert.match(src('src/config/hamburgerMenus.js'), /navigation\('New Player Rewards', '\/hub\/new-player-rewards'/);
+    assert.match(src('pages/hub/new-player-rewards.js'), /<StoreImageHeader [^>]*help=\{arenaRewardsHelp\}/);
+    assert.equal(arena.arenaRewardsHelp.faqs.length, 2);
+    assert.ok(arena.arenaRewardsHelp.faqs.every(({ question, answer }) => question && answer));
     const code = ts.transpileModule(src('pages/hub/new-player-rewards.js'), {
         compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS},
     }).outputText;
