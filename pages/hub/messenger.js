@@ -33,6 +33,7 @@ import { getAuthUser, getAccessToken, ensureAuthReady, authedFetch } from '../..
 import useMessengerConversationLink from '../../src/hooks/useMessengerConversationLink';
 import useMessengerContinuity from '../../src/hooks/useMessengerContinuity';
 import ContinuityStatus from '../../src/components/messenger/ContinuityStatus';
+import { canUseWelcome, welcomeDraftKey } from '../../src/lib/notifications/joinWelcome.mjs';
 import { isMessageId, visibleMessageBoundary } from '../../src/lib/messengerContinuity.mjs';
 import { broadcastSync, listenBroadcast } from '../../src/lib/broadcastSync';
 import { HubErrorBoundary } from '../../src/components/ui/HubErrorBoundary';
@@ -995,23 +996,39 @@ function MessengerPage() {
     const lastHandledConvLink = useRef(null);
     // ?recipientId=...&suggest=... (Club Arena's Add Chips, owner 2026-12-05):
     // the suggested message waits as ghost writing in that person's thread.
+    const [consumedWelcome, setConsumedWelcome] = useState(null);
+    const selectedWelcome = useRef(null);
     const linkSuggestion = useMemo(() => {
         const { recipientId, suggest } = router.query;
         if (typeof recipientId !== 'string' || typeof suggest !== 'string' || !suggest.trim()) return null;
-        return { recipientId, text: suggest.trim().slice(0, 200) };
-    }, [router.query]);
+        const noticeId = router.query.welcomeNotice;
+        if (noticeId !== undefined && (!isMessageId(noticeId) || consumedWelcome === noticeId)) return null;
+        return { recipientId, text: suggest.trim().slice(0, 200), noticeId };
+    }, [router.query, consumedWelcome]);
+    const welcomeKey = welcomeDraftKey(linkSuggestion, activeConversation, user?.id);
+    const updateMessageDraft = text => {
+        if (!text.trim()) selectedWelcome.current = null;
+        else if (welcomeKey && text === linkSuggestion.text) selectedWelcome.current = welcomeKey;
+        editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId });
+    };
     useEffect(() => {
         if (!user?.id) return;
         const { conversation = router.query.c, recipientId } = router.query;
         const key = `${user.id}:${recipientId || ''}`;
-        if (conversation || !recipientId || lastHandledConvLink.current === key) return;
+        if (conversation || !isMessageId(recipientId) || lastHandledConvLink.current === key) return;
         lastHandledConvLink.current = key;
-        if (recipientId) {
-            (async () => {
-                const { data } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', recipientId).maybeSingle();
-                if (data) await handleStartConversation(data);
-            })();
-        }
+        const generation = authGenerationRef.current;
+        const current = () => authGenerationRef.current === generation && lastHandledConvLink.current === key;
+        (async () => {
+            const { data, error } = await supabase.from('profiles').select('id,username,avatar_url').eq('id', recipientId).maybeSingle();
+            if (!current()) return;
+            if (error || !data) throw new Error('Profile Unavailable');
+            await handleStartConversation(data);
+        })().catch(() => {
+            if (!current()) return;
+            lastHandledConvLink.current = null;
+            setToast({ type: 'error', message: 'Could Not Open This Player’s Conversation. Please Try Again.' });
+        });
     }, [user?.id, router.query]);
     useEffect(() => {
         if (!pendingConversationId) return;
@@ -2297,7 +2314,37 @@ function MessengerPage() {
         const conversationId = activeConversation.id;
         const draftOwner = continuity.state(conversationId).draft;
         try {
-            await queueMessengerSend(finalContent, { onRecorded: () => {
+            // Never trust a query-string operation ID. Resolve it against the
+            // caller's current, active card before using Messenger's existing
+            // atomic (sender_id, request_id) receipt. No draft click sends.
+            const requestId = controls.consumeDraft && welcomeKey &&
+                (selectedWelcome.current === welcomeKey || content.trim() === linkSuggestion.text)
+                ? linkSuggestion.noticeId : undefined;
+            if (requestId) {
+                if (sendOperationsRef.current.has(requestId)) {
+                    setToast({ type: 'error', message: 'Welcome Already Recorded. Check The Previous Message.' });
+                    return;
+                }
+                let row;
+                try {
+                    const response = await authedFetch('/api/notifications/feed?ids=' + requestId, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('Lookup Failed');
+                    row = (await response.json()).notifications?.[0];
+                } catch {
+                    setToast({ type: 'error', message: 'Could Not Verify This Welcome. Your Draft Was Kept.' });
+                    return;
+                }
+                if (authIdentityRef.current !== user.id || activeConversationRef.current?.id !== conversationId) return;
+                if (!canUseWelcome(row, user.id, activeConversation.otherUser.id, requestId)) {
+                    setToast({ type: 'error', message: row?.joinNotice?.welcomed ? 'Already Welcomed' : 'This Join Notice Is No Longer Active' });
+                    return;
+                }
+            }
+            await queueMessengerSend(finalContent, { requestId, onRecorded: () => {
+                if (requestId) {
+                    selectedWelcome.current = null;
+                    setConsumedWelcome(requestId);
+                }
                 if (controls.consumeDraft) continuity.clearDraftIfUnchanged(conversationId, draftOwner);
                 else if (draftOwner.replyToId) editContinuity(conversationId, 'draft', { text: draftOwner.text, replyToId: null });
                 setReplyToMessage(null);
@@ -2721,6 +2768,7 @@ function MessengerPage() {
 
     const handleStartConversation = async (otherUser, prefillText = '') => {
         if (!user) return;
+        const generation = authGenerationRef.current;
         setSearchQuery('');
         setSearchResults([]);
 
@@ -2747,6 +2795,7 @@ function MessengerPage() {
             }
             const { conversationId: convId, isRequest } = await resp.json();
 
+            if (authGenerationRef.current !== generation || authIdentityRef.current !== user.id) return;
             const newConv = {
                 id: convId,
                 otherUser,
@@ -4223,7 +4272,7 @@ function MessengerPage() {
                                 <ContinuityStatus controller={continuity} conversationId={activeConversation.isJarvis ? null : activeConversation.id} theme={C}
                                     onUsePosition={position => loadMessages(activeConversation.id, position.messageId ? { anchorMessageId: position.messageId, offset: position.offset } : { latest: true })} />
                                 <MessageInput key={`${user.id}:${activeConversation.id}`} onSend={handleSendMessage} onTyping={broadcastTyping} onMediaUpload={handleMediaUpload} onGifSend={handleGifSend} onVoiceSend={handleVoiceSend} stagedFile={stagedMediaFile} onStagedFileConsumed={() => setStagedMediaFile(null)} autoFocus={composeFocus} value={activeConversation.isJarvis ? undefined : continuity.state(activeConversation.id).draft.text}
-                                    onDraftChange={activeConversation.isJarvis ? undefined : text => editContinuity(activeConversation.id, 'draft', { text, replyToId: continuity.state(activeConversation.id).draft.replyToId })}
+                                    onDraftChange={activeConversation.isJarvis ? undefined : updateMessageDraft}
                                     suggestion={linkSuggestion && activeConversation.otherUser?.id === linkSuggestion.recipientId ? linkSuggestion.text : ''} theme={C} />
 
                                 {showUserInfo && !activeConversation.isJarvis && (() => {

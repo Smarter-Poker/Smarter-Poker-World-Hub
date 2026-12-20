@@ -1,4 +1,5 @@
 import { validatePushEndpoint } from './push-endpoint.js';
+import { clubJoinDisplayPayload } from './clubJoinDisplay.mjs';
 import { accountingDisplayPayload } from './accounting-display.mjs';
 /**
  * web-push.js -- SERVER ONLY. Lowest-level VAPID sender.
@@ -74,7 +75,7 @@ const DEFAULT_BADGE = '/notification-icon.png';
 
 /** Build the actual provider body without configuration or a provider call. */
 export function buildWebPushPayload(payload = {}) {
-    payload = accountingDisplayPayload(payload);
+    payload = clubJoinDisplayPayload(accountingDisplayPayload(payload));
     return {
         title: String(payload.title || 'Smarter Poker').slice(0, 120),
         body: String(payload.body || '').slice(0, 500),
@@ -86,7 +87,7 @@ export function buildWebPushPayload(payload = {}) {
         // Firefox ignore the field entirely, so this is safe to always send.
         image: payload.image || undefined,
         requireInteraction: payload.requireInteraction === true,
-        vibrate: payload.vibrate || [120, 60, 120],
+        ...(payload.silent === true ? { silent: true } : { vibrate: payload.vibrate || [120, 60, 120] }),
         actions: Array.isArray(payload.actions) ? payload.actions.slice(0, 2) : undefined,
         data: payload.data || undefined,
         /* Dan 2026-08-30. Only ever forwarded as an explicit FALSE.

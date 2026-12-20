@@ -461,6 +461,26 @@ test('ticket signup copies never occupy feed pages, unread counts, cached rows o
     const rows = [ticket, ...keep];
     assert.deepEqual(rows.filter(row => filters.every(f => orMatches(row, f))), keep);
     assert.deepEqual(rows.filter(row => isVisibleNotification(row, USER)), keep);
-    const raw = notificationCache([joined, ticket], USER);
-    assert.equal(readNotificationCache(raw, USER).length, 1);
+    const raw = notificationCache([joined, ticket, { id: 'other', type: 'like' }], USER);
+    assert.deepEqual(readNotificationCache(raw, USER).map(row => row.id), ['other'],
+        'join cards require current authorization, never cache either copy');
+});
+
+test('join feed visibility, dismissal and private cache are independent of push and sound', async () => {
+    const filters = [];
+    const q = { or(f) { filters.push(f); return q; } };
+    turnedOff.withTurnedOffFilters(q, FEED_VISIBLE_TYPE_OR_FILTER, new Set());
+    const row = { id: uuid(1), type: 'member_joined', data: { join_delivery: true, join_sound_off: true } };
+    const hidden = { ...row, id: uuid(2), data: { ...row.data, in_app_disabled: true } };
+    const dismissed = { ...row, id: uuid(3), data: { ...row.data, join_dismissed: true } };
+    const rows = [row, hidden, dismissed];
+    assert.deepEqual(rows.filter(n => filters.every(f => orMatches(n, f))), [row]);
+    assert.deepEqual(rows.filter(n => isVisibleNotification(n, USER)), [row]);
+    assert.equal(notificationCache(rows, USER), '[]');
+    const cached = JSON.stringify([{ ...row, _cache_ts: 100, _cache_user: USER, _cache_version: 6, joinNotice: { ticket: { source: 'private' } } }]);
+    assert.deepEqual(readNotificationCache(cached, USER, 101), []);
+    const facts = await turnedOff.loadNotificationPushFacts(fakeDb({ calls: [], tables: { notifications: rows } }), rows.map(r => r.id));
+    assert.equal(facts.get(row.id).soundOff, true);
+    assert.equal(facts.get(hidden.id).turnedOff, false);
+    assert.equal(facts.get(dismissed.id).turnedOff, true);
 });

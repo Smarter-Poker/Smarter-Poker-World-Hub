@@ -26,7 +26,6 @@ import { getServerUserWithFallback } from '../../../src/lib/serverAuth';
  * Auth: Bearer token (any authenticated user)
  */
 import { createClient } from '../../../src/lib/supabaseServerClient';
-import { notifyClubAdmins } from '../../../src/lib/club-arena/notify';
 const { applyRateLimit } = require('../../../src/lib/poker-engine/RateLimiter');
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 const { checkIdempotency } = require('../../../src/lib/club-arena/idempotency');
@@ -195,37 +194,21 @@ export default async function handler(req, res) {
               }
           }
 
-          // Insert membership
-          const memberStatus = club.requires_approval ? 'pending' : 'active';
-          const { error: joinErr } = await getSupabase()
-              .from('club_members')
-              .insert({
-                  club_id: club.id,
-                  user_id: user.id,
-                  role: 'player',
-                  status: memberStatus,
-                  agent_id: resolvedAgentUserId,
-                  joined_at: new Date().toISOString(),
+          // Membership, approval state and admin/invite delivery share one transaction.
+          // Applicants stay in the club's review queue until an actual admission.
+          const { data: memberStatus, error: joinErr } = await getSupabase()
+              .rpc('fn_hub_insert_club_member', {
+                  p_club: club.id, p_user: user.id, p_agent: resolvedAgentUserId,
+                  p_pending: Boolean(club.requires_approval),
               });
-
+          if (joinErr?.code === '23505') {
+              return res.status(409).json({ success: false, error: 'You are already a member of this club' });
+          }
           if (joinErr) throw joinErr;
-
-          // If pending, notify owner and return early
+          if (!['pending', 'active', 'approved', 'automatic'].includes(memberStatus)) {
+              throw new Error('Club membership was not confirmed');
+          }
           if (memberStatus === 'pending') {
-              // Notify club owner
-              try {
-                  const { notifyClubAdmins } = require('../../../src/lib/club-arena/notify');
-                  const { data: profile } = await getSupabase().from('profiles').select('display_name, username').eq('id', user.id).maybeSingle();
-                  const playerName = profile?.display_name || profile?.username || 'A new player';
-                   await notifyClubAdmins(supabaseAdmin, {
-                       clubId: club.id,
-                       type: 'join_request',
-                       title: '🙋 New Join Request',
-                       message: `${playerName} is requesting to join your club.`,
-                       data: { userId: user.id, clubId: club.id },
-                   });
-              } catch (_) { console.warn('[App] Handled exception:', _?.message || _); }
-
               return res.status(200).json({
                   success: true,
                   status: 'pending',
@@ -258,16 +241,6 @@ export default async function handler(req, res) {
               if (err_clubs_8tsi7) console.warn('[Supabase] Silent mutation failed in clubs:', err_clubs_8tsi7.message);
           });
 
-          // Notify club admins of new member
-          notifyClubAdmins(supabaseAdmin, {
-            clubId: club.id,
-            type: 'member_joined',
-            title: '👤 New Member Joined',
-            message: `A new player has joined ${club.name}.`,
-            data: { clubName: club.name, newUserId: user.id },
-            excludeUserId: user.id,
-          }).catch(e => console.warn('[App] Handled promise rejection:', e?.message || e));
-
           // Phase 24: Instant auto-payout for owner-authorized club invite chip offers
           // (e.g. KINGS CLUB 25 free promo chips upon joining). Non-fatal if no offer exists.
           try {
@@ -281,11 +254,9 @@ export default async function handler(req, res) {
           if (Number(codeNum) === 25450 || String(club.id) === 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4') {
             try {
               const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-              const { notify } = await import('../../../src/lib/notify.js');
               await attemptKingsClubAdOfferAutoPayout(getSupabase(), {
                 userId: user.id,
                 email: user.email || '',
-                notifyOwner: (args) => notify(getSupabase(), { ...args, type: 'club_invite_joined', withPush: true }),
               });
             } catch (adOfferErr) {
               console.warn('[join-club] Kings Club ad offer auto-payout skipped:', adOfferErr?.message || adOfferErr);

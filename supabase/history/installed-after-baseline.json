@@ -2203,6 +2203,36 @@
       "sha256": "d46fb436399e78f65fc8d67eb260ae26b81ce04a3d18f1b31772de3fc09cb2b5",
       "installedVersion": "20261220192115",
       "installedName": "phone_diamond_mint_supply_snapshot"
+    },
+    {
+      "path": "supabase/migrations/20261220205300_club_join_delivery_tables.sql",
+      "sha256": "2127457814ca5a6e30c909843f7ed1c57140df95aa6b29ffb9df4ffca8cdbb33",
+      "installedVersion": "20261220210447",
+      "installedName": "club_join_delivery_tables"
+    },
+    {
+      "path": "supabase/migrations/20261220205400_confirmed_club_join_delivery.sql",
+      "sha256": "1be46a0d8cbc5a2ec9cfafa4de3965acc97a8a0203f20e87d11fbcf0b156857e",
+      "installedVersion": "20261220210507",
+      "installedName": "confirmed_club_join_delivery"
+    },
+    {
+      "path": "supabase/migrations/20261220205500_club_join_channels.sql",
+      "sha256": "f4e45f218506c65f5a4195c315fbf9b6d4b14d1f6933c82262efc3542174d68e",
+      "installedVersion": "20261220210516",
+      "installedName": "club_join_channels"
+    },
+    {
+      "path": "supabase/migrations/20261220205600_club_join_delivery_signals.sql",
+      "sha256": "c469cf873032d6127140283e62b3175730b4e8d71cfa42ece60a924345cf4282",
+      "installedVersion": "20261220210522",
+      "installedName": "club_join_delivery_signals"
+    },
+    {
+      "path": "supabase/migrations/20261220205700_club_join_admission_capture.sql",
+      "sha256": "dedaa41c151340bc4e8d57bef4df730604a3644f68730937fc34780a58fb9f51",
+      "installedVersion": "20261220210528",
+      "installedName": "club_join_admission_capture"
     }
   ]
 }

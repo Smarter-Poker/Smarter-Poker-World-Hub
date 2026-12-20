@@ -7,7 +7,7 @@
  * 2. Claims any pending club_invite_chip_offers where the invited player has
  *    joined KINGS CLUB (#25450), disbursing 25 free promo chips atomically from
  *    the Midway Union promo wallet through fn_claim_club_invite_chip_offers,
- *    and fires an owner conversion alert to kingfish.
+ *    and updates the host's existing membership card.
  * 3. Sends the one-time branded KINGS CLUB invite email (via Resend with
  *    `to: [email]` array as required by delivery.mjs) and SMS (via Twilio when
  *    a valid phone is on file), plus a single polite 72-hour reminder for
@@ -152,7 +152,6 @@ export async function runKingsClubInviteOffers(
   {
     sendEmail,
     sendSms,
-    notifyOwner = null,
     autoSeedIndependent = true,
     now = Date.now(),
     log = () => {},
@@ -271,26 +270,7 @@ export async function runKingsClubInviteOffers(
     } else if (claimData) {
       summary.claimed = Number(claimData.claimed_count || 0);
       summary.claim_failed = Number(claimData.failed_count || 0);
-      const claimedRows = Array.isArray(claimData.claimed) ? claimData.claimed : [];
-      if (claimedRows.length > 0 && typeof notifyOwner === 'function') {
-        for (const row of claimedRows.slice(0, 10)) {
-          try {
-            const notifyRes = await notifyOwner({
-              userId: OWNER_USER_ID,
-              title: 'Invited Player Joined KINGS CLUB (+25 Chips)',
-              body: `An invited independent player just joined KINGS CLUB (#25450) and automatically claimed ${row.amount || KINGS_CLUB_BONUS_CHIPS} free promo chips.`,
-              url: '/admin/signup-health#kings-club-tickets',
-              tag: `kings-club-invite-claimed:${row.user_id || 'unknown'}`,
-              data: { source: 'kings_club_invite_claimed', claimedUserId: row.user_id, amount: row.amount || KINGS_CLUB_BONUS_CHIPS },
-            });
-            if (notifyRes === undefined || notifyRes?.ok === true || notifyRes?.push?.sent === true) {
-              summary.owner_alerts_sent += 1;
-            }
-          } catch (_) {
-            /* non-fatal */
-          }
-        }
-      }
+      // The status trigger refreshes the admission card, including on delayed claims.
     }
   } catch (err) {
     summary.errors.push(`claim_rpc: ${err?.message || err}`);

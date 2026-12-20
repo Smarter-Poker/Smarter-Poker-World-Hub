@@ -30,7 +30,6 @@ import { sealPrefillToken } from '../../../src/lib/signupPrefillToken.js';
 import { reconcileTicketQueueStatuses, flushPendingMetaCapiReceipts, evaluateSilentFunnelHealth } from '../../../src/lib/acquisition/ticketQueueReconcile.mjs';
 import { normalizeKingsClubAdOffer } from '../../../src/lib/acquisition/kingsClubAdOffers.mjs';
 import { attemptKingsClubAdOfferAutoPayout } from '../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs';
-import { notify } from '../../../src/lib/notify.js';
 
 const ALLOWED_ACTIONS = new Set([
     'mark_issued',
@@ -322,7 +321,6 @@ async function handler(req, res) {
                 userId: row.user_id,
                 explicitOffer: requestedOffer,
                 adminOverride: true,
-                notifyOwner: (args) => notify(adm, { ...args, type: 'club_invite_joined', withPush: false }),
             });
             if (!payoutRes?.success) {
                 return res.status(422).json({
