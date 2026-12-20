@@ -92,14 +92,14 @@ export default async function handler(req, res) {
 
         const { data: profile, error: profErr } = await supabase
             .from('profiles')
-            .select('id, username, email, phone_verified, email_verified')
+            .select('id, username, phone_verified, email_verified')
             .eq('id', userId)
             .maybeSingle();
         if (profErr || !profile) {
             return res.status(503).json({ ok: false, error: 'Profile Temporarily Unavailable' });
         }
 
-        const currentEmail = (authedEmail || profile.email || '').trim().toLowerCase();
+        const currentEmail = (authedEmail || '').trim().toLowerCase();
 
         if (req.method === 'GET') {
             const { data: offerRow } = await supabase
