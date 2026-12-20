@@ -8,6 +8,7 @@ import { parseMessageMedia } from '../../../src/lib/messenger/messageMedia.mjs';
 import { randomUUID } from 'node:crypto';
 import { authorizeMessengerConversation } from '../../../src/lib/messengerWorkspace.mjs';
 import { stampSenderPresence } from '../../../src/lib/messenger/senderPresence.mjs';
+import { clearDraftAfterSend } from '../../../src/lib/messengerContinuityServer.mjs';
 
 const ATTACHMENT_PREVIEW = { image: 'a photo', video: 'a video', gif: 'a GIF', audio: 'a voice message' };
 
@@ -40,6 +41,10 @@ export default async function handler(req, res) {
       }
 
       const { conversationId, requestId: suppliedRequestId, content: rawContent, message_type: rawMessageType, media_metadata: rawMetadata } = req.body || {};
+      // Optional: the revision of the sender's draft this message was written
+      // from. Anything but a whole, non-negative number means "no draft
+      // information" and the send proceeds exactly as it always has.
+      const expectedDraftRevision = req.body?.expectedDraftRevision;
 
       if (suppliedRequestId !== undefined && !isUUID(suppliedRequestId)) {
           return res.status(400).json({ success: false, error: 'Invalid Message Request' });
@@ -269,6 +274,18 @@ export default async function handler(req, res) {
               || new Set(outboxIds.map(id => id.toLowerCase())).size !== outboxIds.length
               || (!rpcResult.notifications_committed && (!rpcResult.replayed || outboxIds.length !== 0))) throw unavailable();
 
+          // The message is committed. Clear the draft it was written from in
+          // the same request, so the client need not follow each send with a
+          // separate save (src/lib/messenger/sentDraft.mjs). Only for a first,
+          // non-replayed send: a retry must not clear a newer draft. It runs
+          // beside the presence stamp and push delivery, cannot fail the send,
+          // and is waited for no longer than two seconds.
+          // The async wrapper turns any failure to start into the same "not
+          // cleared" answer as a failure to finish.
+          const draftCleared = !rpcResult.replayed && Number.isSafeInteger(expectedDraftRevision) && expectedDraftRevision >= 0
+              ? (async () => clearDraftAfterSend(getSupabase(), userId, conversationId, expectedDraftRevision))().catch(() => null)
+              : null;
+
           // Sending a message is activity: the sender reads Online to the
           // person they are chatting with (src/lib/messenger/senderPresence.mjs).
           if (!rpcResult.replayed) await stampSenderPresence(getSupabase(), userId);
@@ -287,7 +304,10 @@ export default async function handler(req, res) {
               console.warn('[send-message] committed push delivery incomplete:', notifyErr?.message || notifyErr);
           }
 
-          return res.json({ success: true, msgId: realMsgId, content, requestId, replayed: rpcResult.replayed });
+          const draftRevision = await draftCleared;
+
+          return res.json({ success: true, msgId: realMsgId, content, requestId, replayed: rpcResult.replayed,
+              ...(Number.isSafeInteger(draftRevision) && draftRevision >= 0 ? { draftRevision } : {}) });
       } catch (e) {
           console.warn('[ANTIGRAVITY] Send Message Exception:', e);
           const status = [400, 403, 404].includes(e?.status) ? e.status : 503;
