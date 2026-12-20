@@ -1,3 +1,4 @@
+import MessengerChips from './MessengerChips';
 import { PokerAlias } from './PokerAlias';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, X, Maximize2, Send, ImagePlus, Reply, Smile, ThumbsUp, Phone, VideoCamera } from './DockIcons';
@@ -469,6 +470,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <button type="button" aria-label="Minimize Conversation" onClick={onMinimize}><Minus size={20} /></button>
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
+        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} account={account} />
         {conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}

@@ -44,6 +44,7 @@ import { eventBus, EventType, busEmit } from '../../src/engine/EventBus';
 import useTrainingBus from '../../src/hooks/useTrainingBus';
 import useMessengerSearch from '../../src/hooks/useMessengerSearch';
 import { resolveMessengerClubEntry } from '../../src/lib/messengerClubEntry.mjs';
+import MessengerChips from '../../src/components/messenger/dock/MessengerChips';
 import { AccountLabel, PokerAlias } from '../../src/components/messenger/dock/PokerAlias';
 import { dockAccount, dockAccountLabel } from '../../src/components/messenger/dock/dockState.mjs';
 import { organizeConversations } from '../../src/lib/messengerOrganization.mjs';
@@ -3806,6 +3807,8 @@ function MessengerPage() {
                                             }}><InfoIcon size={20} /></button>}
                                     </div>
                                 </div >
+
+                                <MessengerChips db={supabase} viewer={user?.id} conversation={currentThread} account={account} />
 
                                 {/* Message Search Bar */}
                                 {
