@@ -52,6 +52,15 @@ try:
  refused(login,'dependencies changed')
  refused('SET ROLE authenticated; SELECT fn_messenger_dispatch_scheduled(1);','permission denied')
  ok((fixtures/'arena-login-messages.sql').read_text())
+ ok((fixtures/'arena-onboarding-setup.sql').read_text())
+ for name in ('arena_onboarding_queue','my_arena_rewards','arena_onboarding_messages'):
+  onboarding=next((root/'supabase/migrations').glob('*_'+name+'.sql')).read_text()
+  ok(onboarding)
+ refused(onboarding,'dependencies changed')
+ refused('SET ROLE authenticated; SELECT * FROM public.arena_onboarding_deliveries;','permission denied')
+ refused('SET ROLE authenticated; SELECT fn_prepare_phone_diamond_receipt(gen_random_uuid());','permission denied')
+ refused('SET ROLE anon; SELECT fn_my_arena_rewards();','permission denied')
+ ok((fixtures/'arena-onboarding-cases.sql').read_text())
  # Leave a real service transaction open while a second worker claims rows.
  actor=ok("SELECT gen_random_uuid()")
  ok(f"""INSERT INTO profiles(id,username) VALUES('{actor}','Concurrent');

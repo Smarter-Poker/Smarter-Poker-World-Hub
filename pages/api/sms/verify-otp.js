@@ -511,6 +511,7 @@ export default async function handler(req, res) {
                   });
               }
 
+              const firstVerification = profile.phone_verified !== true;
               // Always update phone + phone_verified
               const updateFields = {
                   phone: cleanPhone,
@@ -572,7 +573,6 @@ export default async function handler(req, res) {
                   // src/lib/welcomePackage.js answers "already paid" for the
                   // older paths fn_ca_mint's replay check cannot see. Fail
                   // closed: a read error pays nothing.
-                  const firstVerification = profile.phone_verified !== true;
                   if (!isDisposable && firstVerification) {
                       let alreadyPaid = { paid: false };
                       try {
@@ -586,26 +586,39 @@ export default async function handler(req, res) {
                           packageStatus = 'mint_refused';
                           console.warn('[verify-otp] phone-diamonds paid check failed; not minting:', alreadyPaid.error);
                       } else try {
-                          const { data: minted, error: mintErr } = await supabase.rpc('fn_ca_mint', {
-                              p_asset: 'diamonds',
-                              p_destination: 'player',
-                              p_target_id: authedUserId,
-                              p_amount: PHONE_VERIFY_DIAMONDS,
-                              p_reason: 'Phone verification: 500 Diamonds',
-                              p_op_id: `signup:${authedUserId}`,
-                              p_class: 'promotional',
-                          });
-                          if (mintErr) {
+                          // Keep the active-number check above for MFA and number changes.
+                          // Only a first grant needs the permanent verified-number check.
+                          // The worker reads the paired ledger entry before confirming a credit.
+                          const { data: eligible, error: bindingError } = await supabase.rpc(
+                              'fn_prepare_phone_diamond_receipt', { p_user_id: authedUserId }
+                          );
+                          if (bindingError || typeof eligible !== 'boolean') {
                               packageStatus = 'mint_refused';
-                              console.warn('[verify-otp] phone-diamonds mint failed:', mintErr.message);
-                          } else if (minted?.ok && !minted?.replayed) {
-                              welcomeDiamonds = PHONE_VERIFY_DIAMONDS;
-                              packageStatus = 'granted';
-                          } else if (minted?.replayed) {
+                              console.warn('[verify-otp] Unable to confirm reward eligibility', bindingError?.code);
+                          } else if (!eligible) {
                               packageStatus = 'already_claimed';
                           } else {
-                              packageStatus = 'mint_refused';
-                              console.warn('[verify-otp] The Mint did not issue the phone Diamonds:', minted?.reason);
+                              const { data: minted, error: mintErr } = await supabase.rpc('fn_ca_mint', {
+                                  p_asset: 'diamonds',
+                                  p_destination: 'player',
+                                  p_target_id: authedUserId,
+                                  p_amount: PHONE_VERIFY_DIAMONDS,
+                                  p_reason: 'Phone verification: 500 Diamonds',
+                                  p_op_id: `signup:${authedUserId}`,
+                                  p_class: 'promotional',
+                              });
+                              if (mintErr) {
+                                  packageStatus = 'mint_refused';
+                                  console.warn('[verify-otp] phone-diamonds mint failed:', mintErr.message);
+                              } else if (minted?.ok && !minted?.replayed) {
+                                  welcomeDiamonds = PHONE_VERIFY_DIAMONDS;
+                                  packageStatus = 'granted';
+                              } else if (minted?.replayed) {
+                                  packageStatus = 'already_claimed';
+                              } else {
+                                  packageStatus = 'mint_refused';
+                                  console.warn('[verify-otp] The Mint did not issue the phone Diamonds:', minted?.reason);
+                              }
                           }
                       } catch (mintThrow) {
                           packageStatus = 'mint_refused';

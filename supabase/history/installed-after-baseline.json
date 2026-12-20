@@ -2121,6 +2121,24 @@
       "installedName": "arena_login_messages"
     },
     {
+      "path": "supabase/migrations/20261220180000_arena_onboarding_queue.sql",
+      "sha256": "9e6e76e6c086234f4e7c9c0ff70db2bd2a12d9db8dc1a5f91523311abb2a8082",
+      "installedVersion": "20261220180855",
+      "installedName": "arena_onboarding_queue"
+    },
+    {
+      "path": "supabase/migrations/20261220180001_my_arena_rewards.sql",
+      "sha256": "949b9949439d8a598827652a29699bddfe22e17a7086f15e438ae178f8ed590b",
+      "installedVersion": "20261220180904",
+      "installedName": "my_arena_rewards"
+    },
+    {
+      "path": "supabase/migrations/20261220180002_arena_onboarding_messages.sql",
+      "sha256": "76c08bed17faa0957a0839151fa1e261dcbc89b7c6db7dc9f46e9c44bc8e9f41",
+      "installedVersion": "20261220180912",
+      "installedName": "arena_onboarding_messages"
+    },
+    {
       "path": "supabase/migrations/20261220151000_kings_club_route_b_prefill_and_funnel_diagnostics.sql",
       "sha256": "3310f2214653cce1b2da92b9f1bd2d1a657264427f450c8d1ff4426e39551a24",
       "installedVersion": "20261220150419",
