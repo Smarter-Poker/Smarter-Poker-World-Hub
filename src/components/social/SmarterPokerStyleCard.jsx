@@ -552,7 +552,15 @@ export const SPPostCard = ({
       </div>
 
       {/* Transcoding status indicator — shows 'Processing...' for newly uploaded videos */}
-      <TranscodeStatusBadge postId={post.id} mediaType={post.media_type || post.mediaType} />
+      <TranscodeStatusBadge
+        postId={post.id}
+        mediaType={post.media_type || post.mediaType}
+        viewerIsAuthor={
+          currentUserId && (post.author_id || post.author?.id || post.authorId)
+            ? Boolean(isOwnPost)
+            : undefined
+        }
+      />
 
       {/* Content */}
       <div className="sp-post-content">

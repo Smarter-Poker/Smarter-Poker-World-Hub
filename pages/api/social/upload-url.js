@@ -15,7 +15,8 @@ import { createClient } from '../../../src/lib/supabaseServerClient';
 import { requireAuth } from '../../../src/lib/auth-middleware';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 
-import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
+import { applyRateLimit } from '../../../src/lib/apiRateLimit';
+import { UPLOAD_URL_LIMIT } from '../../../src/lib/social/uploadUrlBudget.mjs';
 import { MESSENGER_MEDIA_BUCKET, messengerMediaObjectPath, messengerMediaStoredUrl } from '../../../src/lib/messenger/privateMessengerMedia.mjs';
 import { validateUploadMetadata } from '../../../src/lib/security/uploadValidation.mjs';
 
@@ -121,7 +122,10 @@ function getSupabase() {
 export default async function handler(req, res) {
   try {
     if (['POST','PUT','PATCH','DELETE'].includes(req.method)) {
-      if (!applyRateLimit(req, res, LIMITS.upload)) return;
+      // The cap is computed from what one post and one person's single
+      // uploads ask for (uploadUrlBudget.mjs), not the generic upload cap,
+      // which a post with several videos is built to exceed.
+      if (!applyRateLimit(req, res, UPLOAD_URL_LIMIT)) return;
     }
 
       if (req.method !== 'POST') {

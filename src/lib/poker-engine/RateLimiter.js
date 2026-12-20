@@ -10,14 +10,17 @@
  */
 
 const { rateLimit, applyRateLimit: _applyRateLimit } = require('../apiRateLimit');
+// The table client calls connect, chat and state on its own timers and after
+// every action; those caps are computed from that pacing, not typed in here.
+const { TABLE_ENDPOINT_LIMITS } = require('./tableRequestBudget.mjs');
 
 // Endpoint-specific limits (preserved from original + expanded)
 const ENDPOINT_LIMITS = {
   // ─── Poker Engine ──────────────────────────────────────────
   'poker/engine/action': 120,
   'poker/engine/seat': 30,
-  'poker/engine/state': 120,
-  'poker/engine/connect': 20,
+  // connect (heartbeat), chat and state: see tableRequestBudget.mjs
+  ...TABLE_ENDPOINT_LIMITS,
   'poker/engine/club-connect': 20,
   'poker/engine/tables': 60,
   'poker/engine/tournament': 30,

@@ -1,72 +1,64 @@
 /**
  * useTranscodeStatus — polls the transcode status API for a video post.
  * Returns { status, progress, outputUrl, isProcessing }
- * 
+ *
  * Usage:
  *   const { isProcessing, status } = useTranscodeStatus(postId, isVideoPost);
  *   if (isProcessing) return <div>Processing video...</div>;
+ *
+ * When a poll session ends (finished job, no job, not the author, the poll
+ * limit) is decided in src/lib/video/transcodePolling.mjs, not here.
  */
 
 import { useState, useEffect, useRef } from 'react';
 import { getAccessToken } from '../lib/authUtils';
-
-const POLL_INTERVAL = 5000; // 5 seconds
-const MAX_POLLS = 60;       // Stop after 5 minutes
+import {
+    TRANSCODE_POLL_INTERVAL_MS, createTranscodePoller, isTranscodeWorking,
+} from '../lib/video/transcodePolling.mjs';
 
 export function useTranscodeStatus(postId, enabled = false) {
-    const [status, setStatus] = useState(null);     // 'queued' | 'processing' | 'complete' | 'error' | null
+    const [status, setStatus] = useState(null);     // 'queued' | 'processing' | 'completed' | 'failed' | null
     const [progress, setProgress] = useState(0);
     const [outputUrl, setOutputUrl] = useState(null);
-    const pollCountRef = useRef(0);
     const intervalRef = useRef(null);
     const mountedRef = useRef(true);
 
     useEffect(() => {
         // Reset on postId change
         mountedRef.current = true;
-        pollCountRef.current = 0;
 
         if (!enabled || !postId) return;
 
-        async function poll() {
-            try {
-                const token = getAccessToken();
-                if (!token) return;
+        const stopTimer = () => {
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+                intervalRef.current = null;
+            }
+        };
 
+        const poller = createTranscodePoller({
+            async load() {
+                const token = getAccessToken();
+                if (!token) return null;
                 const res = await fetch(`/api/video/transcode-status?postId=${postId}`, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-                
-                if (!res.ok || !mountedRef.current) return;
-                const data = await res.json();
+                let body = null;
+                try { body = await res.json(); } catch (_) { body = null; }
+                return { httpStatus: res.status, body };
+            },
+            onUpdate(update) {
                 if (!mountedRef.current) return;
-                
-                if (!data.success || !data.job) {
-                    // No job found — video doesn't need transcoding
-                    setStatus(null);
-                    if (intervalRef.current) clearInterval(intervalRef.current);
-                    return;
-                }
+                setStatus(update.status);
+                setProgress(update.progress);
+                if (update.outputUrl) setOutputUrl(update.outputUrl);
+            },
+        });
 
-                const job = data.job;
-                setStatus(job.status);
-                setProgress(job.progress || 0);
-                
-                if (job.status === 'complete') {
-                    setOutputUrl(job.output_url);
-                    if (intervalRef.current) clearInterval(intervalRef.current);
-                } else if (job.status === 'error') {
-                    if (intervalRef.current) clearInterval(intervalRef.current);
-                }
-
-                pollCountRef.current++;
-                if (pollCountRef.current >= MAX_POLLS) {
-                    if (intervalRef.current) clearInterval(intervalRef.current);
-                }
-            } catch (_) {
-                // Silently fail — polling should be resilient
-            }
-        }
+        const poll = async () => {
+            const more = await poller.poll();
+            if (!more) stopTimer();
+        };
 
         // Initial poll
         poll();
@@ -74,7 +66,7 @@ export function useTranscodeStatus(postId, enabled = false) {
         intervalRef.current = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
             poll();
-        }, POLL_INTERVAL);
+        }, TRANSCODE_POLL_INTERVAL_MS);
 
         const handleVisibilityChange = () => {
             if (typeof document !== 'undefined' && !document.hidden && intervalRef.current) {
@@ -87,13 +79,11 @@ export function useTranscodeStatus(postId, enabled = false) {
 
         return () => {
             mountedRef.current = false;
+            poller.stop();
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', handleVisibilityChange);
             }
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-                intervalRef.current = null;
-            }
+            stopTimer();
         };
     }, [postId, enabled]);
 
@@ -101,6 +91,6 @@ export function useTranscodeStatus(postId, enabled = false) {
         status,
         progress,
         outputUrl,
-        isProcessing: status === 'queued' || status === 'processing',
+        isProcessing: isTranscodeWorking(status),
     };
 }
