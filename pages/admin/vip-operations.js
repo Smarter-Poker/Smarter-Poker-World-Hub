@@ -88,7 +88,11 @@ function Review({ review, lookup }) {
       'High Priority': review.queue.filter(item => item.severity === 'High').length,
       'Records Over 24 Hours Old': review.overDay,
       'Unmatched Award Records': review.orphans,
-      'Duplicate Award Flags': review.duplicates
+      'Duplicate Award Flags': review.duplicates,
+      'Invoices Sharing A Payment': review.repeatedPayments,
+      'Invoices Sharing A Paid Term': review.repeatedTerms,
+      'Members With Multiple Active Subscriptions': review.conflictingMembers,
+      'Paid Invoices With Pending Awards': review.pendingAwards
     }}/>
     <p>Read Only. Age Starts At The Original Record. Confirm The Payment, Account And Ledger Before Taking Action.</p>
     {review.queue.length > 0 && <label>Filter By Reference, Priority Or Reason

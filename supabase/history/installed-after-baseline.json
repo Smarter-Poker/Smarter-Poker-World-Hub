@@ -2205,6 +2205,18 @@
       "installedName": "phone_diamond_mint_supply_snapshot"
     },
     {
+      "path": "supabase/migrations/20261220202400_vip_invoice_stipend_constraint.sql",
+      "sha256": "b44d59a181252e30655a2afff80a184d055ec7d5ec844c4189195c5bdf2e6abd",
+      "installedVersion": "20261220202547",
+      "installedName": "vip_invoice_stipend_constraint"
+    },
+    {
+      "path": "supabase/migrations/20261220202401_vip_invoice_stipend.sql",
+      "sha256": "57953f9f2c2b6ccd0f27f66f8a387e25f7bbc3637372b9152c9eeb292cad828f",
+      "installedVersion": "20261220202552",
+      "installedName": "vip_invoice_stipend"
+    },
+    {
       "path": "supabase/migrations/20261220205300_club_join_delivery_tables.sql",
       "sha256": "2127457814ca5a6e30c909843f7ed1c57140df95aa6b29ffb9df4ffca8cdbb33",
       "installedVersion": "20261220210447",

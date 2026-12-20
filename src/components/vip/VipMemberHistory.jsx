@@ -48,7 +48,7 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
       )}
       {receipts.length > 0 && (
         <>
-          <p className={m.copy}>Rewards Confirmed On The Receipts Below</p>
+          <p className={m.copy}>Rewards Listed On These Receipts. Use Check Missing Rewards Above To Verify Your Current Payment Against Your Wallet.</p>
           <dl className={m.readouts}>
             <div><dt>Promo Chips</dt><dd>{total('chips').toLocaleString('en-US')}</dd></div>
             <div><dt>Diamonds</dt><dd>{total('diamonds').toLocaleString('en-US')}</dd></div>
@@ -105,9 +105,9 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
               </strong>
               {row.chips !== undefined && (
                 <p className={m.copy}>
-                  {row.diamonds ? row.diamonds + ' Diamonds Posted' : 'Diamonds Unconfirmed'}
+                  {row.diamonds ? row.diamonds + ' Diamonds Recorded' : 'Diamonds Unconfirmed'}
                   {' · '}
-                  {row.chips ? row.chips + ' Chips Posted' : 'Chips Unconfirmed'}
+                  {row.chips ? row.chips + ' Chips Recorded' : 'Chips Unconfirmed'}
                 </p>
               )}
               {row.club && <p className={m.copy} data-user-content="true">{row.club}</p>}
@@ -130,8 +130,8 @@ export function VipMemberHistory({ accountId, history, formatDate, refresh, busy
                   <details>
                     <summary>Question About This Receipt?</summary>
                     <a href={vipHelpLink(reference, row, 'VIP Access')}>Report Missing VIP Access</a>
-                    {row.diamonds > 0 && <a href={vipHelpLink(reference, row, 'Diamonds')}>Check Posted Diamonds</a>}
-                    {row.chips > 0 && <a href={vipHelpLink(reference, row, 'Chips')}>Check Posted Chips</a>}
+                    {row.diamonds > 0 && <a href={vipHelpLink(reference, row, 'Diamonds')}>Ask About Recorded Diamonds</a>}
+                    {row.chips > 0 && <a href={vipHelpLink(reference, row, 'Chips')}>Ask About Recorded Chips</a>}
                   </details>
                 </>
               )}

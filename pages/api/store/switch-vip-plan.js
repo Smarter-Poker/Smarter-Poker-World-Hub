@@ -394,7 +394,7 @@ export default async function handler(req, res) {
                     subscription: sub.stripe_subscription_id,
                     status: 'paid',
                     limit: 100,
-                    expand: ['data.charge'],
+                    expand: ['data.charge', 'data.payment_intent.latest_charge'],
                 });
                 paidInvoices = verifiedRenewalInvoices(paidInvoices, profile.stripe_customer_id);
             } catch (invoiceError) {

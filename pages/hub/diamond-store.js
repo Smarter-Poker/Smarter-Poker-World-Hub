@@ -926,7 +926,7 @@ export default function DiamondStorePage({
   const committedStoreAccountId = storeClientReady
     ? contextUser?.id || (authInitializing ? user?.id || getAuthUser()?.id || null : null)
     : null;
-  const vipIntro = useVipIntroOffer(committedStoreAccountId);
+  const vipIntro = useVipIntroOffer(committedStoreAccountId, { sync: activeTab === 'vip' });
   /* SIGN UP FOR VIP (2026-12-17). The row that sent the player here names
      itself in `entry`; it is kept for this tab so the completed checkout can
      be tied back to it in the first-party funnel. A paid VIP term still
@@ -3963,14 +3963,15 @@ export default function DiamondStorePage({
                   {committedStoreAccountId && !vipProduct?.gift && (
                     <section id="vip-checkout-recovery" className={vipStyles.memberStatus} aria-label="VIP Checkout Recovery">
                       <div aria-live="polite">
-                        <strong>Left Checkout Before Seeing Your Receipt?</strong>
+                        <strong>Missing Your Receipt Or Rewards?</strong>
                         <p>{foundVip?.state === 'open'
                           ? 'Your ' + (foundVip.plan === 'yearly' ? 'Yearly' : 'Monthly') + ' Checkout Is Open. $' +
                             formatStoreUsd(foundVip.due / 100) + ' Today, Then ' +
                             (foundVip.plan === 'yearly' ? '$200/Year.' : '$20/Month.') + ' Cancel Anytime.'
                           : foundVip?.state === 'unknown' ? 'We Could Not Verify Your Checkout. Please Check Order History Before Paying Again.'
                           : foundVip?.state === 'empty' ? 'No Recent VIP Card Checkout Found. For Older Purchases, Check Order History.'
-                          : 'Find A VIP Card Checkout From The Last 48 Hours Without Starting Another Payment.'}</p>
+                          : 'Find A Checkout From The Last 48 Hours Or Check Signup And Renewal Rewards In Manage VIP. Neither Starts A Payment.'}</p>
+                        <Link href="/hub/vip-membership/manage" className={vipStyles.action}>Check Missing Rewards</Link>
                       </div>
                       {foundVip?.state === 'open' && (
                         <button type="button" className={vipStyles.action} disabled={isProcessing}
@@ -3993,7 +3994,7 @@ export default function DiamondStorePage({
                       <div>
                         <strong>{VIP_SIGNUP_PROMO_COPY.activeMemberTitle}</strong>
                         <p>{vipExpiresAt
-                          ? `Your Free VIP Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. `
+                          ? `Your Current VIP Runs Until ${new Date(vipExpiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. `
                           : ''}{VIP_SIGNUP_PROMO_COPY.activeMemberLine}</p>
                         <p>{VIP_SIGNUP_PROMO_COPY.renewalDisclosure}</p>
                         <p>{VIP_SIGNUP_PROMO_COPY.paymentLimit}</p>
