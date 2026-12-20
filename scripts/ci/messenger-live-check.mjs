@@ -143,6 +143,29 @@ async function run() {
     report.before = { messages: before.total, notifications: before.header.notificationCount, clubs: before.workspaces[0].clubs.length };
     report.checks.push('Authenticated header counts match every reachable workspace and tab');
 
+    // Compare with the designated caller's public read. Keep account details
+    // out of assertions and receipts, including on a privacy failure.
+    report.phase = 'account-lookup';
+    const dock = await api('/api/messenger/get-conversations', { workspace: 'dock' });
+    const permission = await auth.rpc('fn_is_platform_admin');
+    assert.ok(!permission.error && typeof permission.data === 'boolean', 'Staff check unavailable');
+    const direct = dock.conversations.filter(row => !row.is_group && !row.isAccounting &&
+      row.otherUser?.id && !row.otherUser.is_club_identity);
+    assert.ok(dock.conversations.every(row => !row.staffName || (permission.data === true &&
+      direct.includes(row) && row.staffName.viewerId === session.user.id)), 'Unexpected private name');
+    report.coverage.directAccounts = direct.length;
+    report.coverage.staffNames = direct.filter(row => row.staffName).length;
+    const peer = direct.find(row => row.otherUser.username);
+    if (direct.length) {
+      assert.ok(direct.every(row => Object.hasOwn(row, 'pokerAlias')), 'Missing account projection');
+      if (peer) {
+        const profile = await auth.from('profiles').select('username').eq('id', peer.otherUser.id).maybeSingle();
+        assert.ok(!profile.error && profile.data?.username?.trim() === peer.pokerAlias, 'Unexpected poker alias');
+        report.checks.push('Dock alias matches the public account username');
+      }
+    }
+    report.checks.push('Private names respect the signed-in viewer and platform role');
+
     report.phase = 'browser-start';
     const { chromium } = await import('playwright');
     browser = await chromium.launch({ headless: true });
