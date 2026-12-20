@@ -134,6 +134,13 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
       verifySupabaseJwt: async () => null,
     },
     'src/lib/auth-middleware': { requireAuth: async () => user, optionalAuth: async () => user },
+    // Supply an already-authorized DM so the real route must ask about
+    // the caller's platform role before resolving any private name.
+    ...(route === 'pages/api/messenger/get-conversations.js' ? {
+      'src/lib/messengerWorkspace.mjs': {
+        getMessengerWorkspace: async () => ({ success: true, conversations: [{ otherUser: { id: SESSION } }] }),
+      },
+    } : {}),
     'src/lib/server/callerSupabase': {
       callerSupabase: (req) => { tokens.push(req?.headers?.authorization); return caller; },
       bearerTokenFrom: () => TOKEN,
@@ -156,6 +163,7 @@ async function run(route, { method = 'GET', body, query = {} } = {}) {
 }
 
 const CASES = [
+  ['pages/api/messenger/get-conversations.js', { method: 'POST', body: { workspace: 'dock' } }, ['rpc:fn_is_platform_admin']],
   // 2026-12-11 (security wave 2): the last caller-owned routes from the W3-A
   // backlog. Policies and column grants read the same day (profiles: SELECT
   // and UPDATE of hendon_* / display_name / username for authenticated, own
