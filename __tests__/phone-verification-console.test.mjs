@@ -86,3 +86,16 @@ test('a phone code the platform makes itself is six digits, and every input take
   const text = fixture({ stage: 'code', code: '123456', channel: 'sms' });
   assert.equal(text.find(n => n?.type === 'input').props.maxLength, 6);
 });
+
+test('a refused phone award offers support without advertising a credit or taking another code', () => {
+  const refused = fixture({stage:'done', packageStatus:'mint_refused', welcomeDiamonds:0});
+  assert.equal(refused.find(n=>n?.props?.children==='Contact Support').props.href, '/hub/help');
+  assert.equal(refused.find(n=>n?.props?.children==='View Rewards').props.href, '/hub/new-player-rewards');
+  assert.equal(refused.find(n=>n?.type==='input'),undefined);
+  assert.equal(refused.find(n=>typeof n==='string' && /Added|Opening/.test(n)),undefined);
+  const paid = fixture({stage:'done', balance:725, wheelPath:'/hub/club-arena/clubs/club/wheel'});
+  assert.ok(paid.find(n=>n==='725'));
+  assert.ok(paid.find(n=>n==='Opening Diamond Spins...'));
+  const missingSetup = fixture({stage:'code', code:'', whatsappEnabled:false});
+  assert.ok(missingSetup.find(n=>n?.props?.children?.[0]?.props?.children==='WhatsApp').props.disabled);
+});

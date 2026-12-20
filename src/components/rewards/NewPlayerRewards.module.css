@@ -1,0 +1,38 @@
+.page {
+  min-height: 100dvh;
+  padding: 10px clamp(9px, 3vw, 26px) calc(118px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at top, #143454, var(--sd-ink) 68%);
+  font-size: 16px;
+}
+.wrap { max-width: 760px; margin: auto; display: grid; gap: 12px; }
+.page :is(a,button,select):focus-visible { outline: 3px solid var(--sd-ice); outline-offset: 2px; }
+.back,.step,.summary strong,.setting,.action.action { display: flex; align-items: center; gap: 8px; }
+.back { width: fit-content; min-height: 44px; text-decoration: none; color: var(--sd-ice); font-weight: 700; }
+.summary,.links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.summary > div:last-child { text-align: right; }
+.summary > div:last-child strong { justify-content: end; }
+.summary span,.copy > span { color: var(--sd-silver); font-size: .9rem; line-height: 1.4; }
+.summary strong { font-size: clamp(1.25rem,4vw,1.65rem); line-height: 1.4; overflow-wrap: anywhere; }
+.summary svg,.status { color: var(--sd-ice); }
+.progress progress { display: block; width: 100%; height: 8px; accent-color: var(--sd-ice); margin: 12px 0 6px; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li + li { border-top: 1px solid var(--sd-line); }
+.step { color: var(--sd-text); padding: 15px 0; line-height: 1.3; text-decoration: none; }
+a.step:hover { background: #193b5966; }
+a.step:hover .action { filter: brightness(1.2); }
+.marker { display: grid; place-items: center; font-weight: 700; color: var(--sd-ice); border: 1px solid var(--sd-line); border-radius: 50%; width: 30px; height: 30px; flex-shrink: 0; }
+.list li[data-complete=true] .marker { border-color: var(--sd-house-green); color: var(--sd-house-green); }
+.copy { flex: 1; min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.action.action { justify-content: center; width: 152px; gap: 3px; }
+.links a { display: grid; place-items: center; }
+.setting { justify-content: space-between; flex-wrap: wrap; }
+.setting + .setting { margin-top: 12px; }
+.setting :is(select,button) { font-size: 1rem; min-width: 105px; }
+.setting select option { color: var(--sd-text); background: var(--sd-ink); }
+.settings [role=status]:not(:empty) { display: block; margin-top: 10px; }
+.error { color: var(--sd-red); }
+@media (max-width: 540px) {
+  .step { display: grid; grid-template-columns: auto 1fr; align-items: start; padding: 12px 0; }
+  .action.action { grid-column: 2; width: 100%; }
+  .setting { font-size: .94rem; }
+}
