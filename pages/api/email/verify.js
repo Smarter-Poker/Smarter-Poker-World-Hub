@@ -73,11 +73,9 @@ export default async function handler(req, res) {
         let grantedTicket = false;
         try {
             const { attemptKingsClubAdOfferAutoPayout } = await import('../../../src/lib/acquisition/kingsClubAdOfferPayout.mjs');
-            const { notify } = await import('../../../src/lib/notify.js');
             const adOfferRes = await attemptKingsClubAdOfferAutoPayout(supabase, {
                 userId: check.userId,
                 email,
-                notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
             });
             if (adOfferRes?.success && (adOfferRes?.status === 'auto_issued' || adOfferRes?.status === 'already_issued')) {
                 if (adOfferRes.offerType === 'ticket35') grantedTicket = true;

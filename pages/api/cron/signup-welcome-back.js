@@ -184,8 +184,6 @@ async function handler(req, res) {
             kingsClubInvites = await runKingsClubInviteOffers(sb, {
                 sendEmail: sendBulkEmail,
                 sendSms,
-                notifyOwner: ({ userId, title, body, url, tag, data }) =>
-                    notify(sb, { userId, type: 'club_invite_joined', title, body, url, tag, data }),
                 log: (m) => console.log(m),
                 deadline: startedAt + 295_000,
             });
@@ -233,7 +231,6 @@ async function handler(req, res) {
         try {
             kingsClubAdOffers = await runKingsClubAdOfferSweep(sb, {
                 sendEmail: sendBulkEmail,
-                notifyOwner: (args) => notify(sb, { ...args, type: 'club_invite_joined', withPush: true }),
                 log: (m) => console.log(m),
             });
         } catch (e) {

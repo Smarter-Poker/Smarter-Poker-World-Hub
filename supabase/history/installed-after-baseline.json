@@ -2217,10 +2217,46 @@
       "installedName": "vip_invoice_stipend"
     },
     {
+      "path": "supabase/migrations/20261220205300_club_join_delivery_tables.sql",
+      "sha256": "2127457814ca5a6e30c909843f7ed1c57140df95aa6b29ffb9df4ffca8cdbb33",
+      "installedVersion": "20261220210447",
+      "installedName": "club_join_delivery_tables"
+    },
+    {
+      "path": "supabase/migrations/20261220205400_confirmed_club_join_delivery.sql",
+      "sha256": "1be46a0d8cbc5a2ec9cfafa4de3965acc97a8a0203f20e87d11fbcf0b156857e",
+      "installedVersion": "20261220210507",
+      "installedName": "confirmed_club_join_delivery"
+    },
+    {
+      "path": "supabase/migrations/20261220205500_club_join_channels.sql",
+      "sha256": "f4e45f218506c65f5a4195c315fbf9b6d4b14d1f6933c82262efc3542174d68e",
+      "installedVersion": "20261220210516",
+      "installedName": "club_join_channels"
+    },
+    {
+      "path": "supabase/migrations/20261220205600_club_join_delivery_signals.sql",
+      "sha256": "c469cf873032d6127140283e62b3175730b4e8d71cfa42ece60a924345cf4282",
+      "installedVersion": "20261220210522",
+      "installedName": "club_join_delivery_signals"
+    },
+    {
+      "path": "supabase/migrations/20261220205700_club_join_admission_capture.sql",
+      "sha256": "dedaa41c151340bc4e8d57bef4df730604a3644f68730937fc34780a58fb9f51",
+      "installedVersion": "20261220210528",
+      "installedName": "club_join_admission_capture"
+    },
+    {
       "path": "supabase/migrations/20261220212100_settle_failed_phone_reward.sql",
       "sha256": "0ff5b9190936e800ea6b3798c9b70ca871e3cbe205eee83eed217c9e947e6499",
       "installedVersion": "20261220212206",
       "installedName": "settle_failed_phone_reward"
+    },
+    {
+      "path": "supabase/migrations/20261220212200_isolate_club_join_certification.sql",
+      "sha256": "37f4d8adff63351e0f5a2fdb4c6684be545df2f45668bc9c5ce5a74e17891ef9",
+      "installedVersion": "20261220212220",
+      "installedName": "isolate_club_join_certification"
     }
   ]
 }

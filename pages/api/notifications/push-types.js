@@ -37,7 +37,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
         const { data, error: loadErr } = await supabase
             .from('notification_preferences')
-            .select('push_enabled, mute_all, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz, daily_push_cap')
+            .select('push_enabled, mute_all, push_type_prefs, quiet_hours_start, quiet_hours_end, quiet_hours_tz, daily_push_cap, preferences')
             .eq('user_id', user.id)
             .maybeSingle();
         if (loadErr) {
@@ -46,6 +46,7 @@ export default async function handler(req, res) {
         }
 
         return res.status(200).json({
+            joinChannels: joinChannels(data?.preferences?.club_join),
             types: PUSH_TYPES,
             groups: PUSH_GROUPS,
             prefs: data?.push_type_prefs || {},
@@ -64,6 +65,23 @@ export default async function handler(req, res) {
 
     // ---- PATCH -------------------------------------------------------------
     const body = typeof req.body === 'string' ? safeParse(req.body) : (req.body || {});
+
+    // Independent channel consent for confirmed joins. Never merge a stale
+    // preference blob or let a generic type patch enable email.
+    if (body && Object.hasOwn(body, 'joinChannel')) {
+        const { joinChannel, enabled } = body;
+        if (!['feed', 'sound', 'push', 'email'].includes(joinChannel)
+            || typeof enabled !== 'boolean' || Object.keys(body).length !== 2) {
+            return res.status(400).json({ error: 'Invalid join channel' });
+        }
+        const { data, error } = await supabase.rpc('set_club_join_channel', {
+            p_user_id: user.id, p_channel: joinChannel, p_enabled: enabled,
+        });
+        if (error || data?.[joinChannel] !== enabled) {
+            return res.status(503).json({ error: 'Could not confirm join setting' });
+        }
+        return res.status(200).json({ ok: true, joinChannels: joinChannels(data) });
+    }
 
     // TYPE TOGGLES go through set_push_type_pref, which merges inside Postgres
     // (`||` to set, `-` to clear) against the CURRENT row. The previous
@@ -238,4 +256,11 @@ function isSwitchableKey(key) {
 
 function safeParse(s) {
     try { return JSON.parse(s); } catch { return {}; }
+}
+
+function joinChannels(value) {
+    return {
+        feed: value?.feed !== false, push: value?.push !== false,
+        sound: value?.sound !== false, email: value?.email === true,
+    };
 }

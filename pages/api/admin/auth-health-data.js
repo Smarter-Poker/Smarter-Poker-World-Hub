@@ -172,7 +172,7 @@ async function handler(req, res) {
                         : {}),
                     ...(realNewAccounts !== null ? { newAccounts: realNewAccounts } : {}),
                 };
-                const [growth, attribution, seoFunnel] = await Promise.all([
+                const [growth, attribution, seoFunnel, joinDelivery] = await Promise.all([
                     safePromise(loadGrowthScorecard(adm, new Date(), growthProviders), null),
                     activity?.attribution
                         ? Promise.resolve(activity.attribution)
@@ -182,12 +182,16 @@ async function handler(req, res) {
                     typeof loadSeoFunnelRollup === 'function'
                         ? safePromise(loadSeoFunnelRollup({ windowDays: 7, timeoutMs: 5500, bypassCache: forceRefresh }), { available: false, reason: 'fetch_error', window_days: 7, events: {}, stages: null, rates: null })
                         : Promise.resolve(null),
+                    safePromise(Promise.resolve().then(async () => {
+                        const { data, error } = await adm.rpc('fn_join_delivery_health');
+                        return error ? null : data;
+                    }), null),
                 ]);
                 const cachedAt = new Date().toISOString();
-                const payload = { growth, attribution, seoFunnel };
+                const payload = { growth, attribution, seoFunnel, joinDelivery };
                 // Never poison the 2-minute cache with failed/degraded blocks.
                 const cacheable = Boolean(
-                    growth &&
+                    joinDelivery && growth &&
                     (!attribution || attribution.available !== false) &&
                     (!seoFunnel || seoFunnel.available !== false || seoFunnel.reason === 'unconfigured')
                 );
@@ -204,6 +208,7 @@ async function handler(req, res) {
                     generatedAt: new Date().toISOString(),
                     dataSources,
                     growth: slow.growth,
+                    joinDelivery: slow.joinDelivery,
                     attribution: slow.attribution,
                     seoFunnel: slow.seoFunnel,
                     slowCached: slow.slowCached,
@@ -259,14 +264,22 @@ async function handler(req, res) {
                 }
             };
 
+            // A deep link is an exact lookup under the normal admin gate.
+            // A missing or malformed key must never fall back to a different player.
+            const selectedTicket = req.query.ticket;
+            if (selectedTicket !== undefined && (typeof selectedTicket !== 'string' ||
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedTicket))) {
+                return res.status(400).json({ error: 'Invalid Ticket Link' });
+            }
             const realActivityPromise = loadSharedRealActivity(true);
-
+            const ticketQuery = adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at');
             const corePromises = [
                 safePromise(adm.from('signup_health_view').select('*').maybeSingle(), { data: null, error: { message: 'Signup health view unavailable' } }),
                 safePromise(adm.from('probe_heartbeats').select('id, probe_name, status, duration_ms, occurred_at').order('occurred_at', { ascending: false }).limit(20), { data: [] }),
                 safePromise(adm.from('signup_errors').select('id, email, trigger_name, error_code, error_msg, occurred_at').order('occurred_at', { ascending: false }).limit(50), { data: [] }),
                 safeOffersQuery(),
-                safePromise(adm.from('club_invite_ticket_queue').select('id, user_id, club_id, invite_code, username, display_name, phone_verified, club_joined, first_hand_played, auth_method, utm_source, utm_campaign, utm_content, risk_level, risk_flags, ticket_status, host_alert_sent_at, ticket_issued_at, reminder_sent_at, notes, offer_type, auto_payout_status, auto_payout_ticket_id, auto_payout_expires_at, created_at').order('created_at', { ascending: false }).limit(50), { data: [] }),
+                selectedTicket ? ticketQuery.eq('id', selectedTicket).limit(1)
+                    : safePromise(ticketQuery.order('created_at', { ascending: false }).limit(50), { data: [] }),
                 safeFunnelQuery(),
                 realActivityPromise,
                 safeOperatorAuditQuery(),
@@ -322,6 +335,9 @@ async function handler(req, res) {
                 email_errors: offerRows.filter((r) => Boolean(r.email_error)).length,
                 sms_sent: offerRows.filter((r) => Boolean(r.sms_sent_at)).length,
             };
+            if (selectedTicket && (ticketsRes?.error || !Array.isArray(ticketsRes?.data))) {
+                return res.status(503).json({ error: 'Ticket Lookup Unavailable' });
+            }
             const ticketRows = Array.isArray(ticketsRes?.data) ? ticketsRes.data : [];
             const funnelRows = Array.isArray(funnelRes?.data) ? funnelRes.data : [];
             const byCampaign = {};
@@ -393,10 +409,12 @@ async function handler(req, res) {
                 signupTrend,
                 kingsClubInvites,
                 kingsClubTickets: ticketRows,
+                selectedTicket: selectedTicket || null,
                 kingsClubAdFunnel,
             };
             if (slowBlock) {
                 basePayload.growth = slowBlock.growth;
+                basePayload.joinDelivery = slowBlock.joinDelivery;
                 basePayload.attribution = slowBlock.attribution;
                 basePayload.seoFunnel = slowBlock.seoFunnel;
                 basePayload.slowCached = slowBlock.slowCached;

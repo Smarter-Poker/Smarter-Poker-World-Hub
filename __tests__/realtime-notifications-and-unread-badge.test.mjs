@@ -17,12 +17,14 @@ test('useUnreadCount authenticates Realtime before subscribing to public.notific
     assert.match(src, /setNotificationCount:\s*syncNotificationCount/, 'UnreadContext must expose setNotificationCount');
 });
 
-test('HubNotificationsFeed authenticates Realtime before subscribing and applies UPDATE read flips', () => {
+test('HubNotificationsFeed shares the authenticated badge channel and applies UPDATE read flips', () => {
     const src = read('src/components/notifications/HubNotificationsFeed.jsx');
-    const authIdx = src.indexOf('supabase.realtime.setAuth');
-    const subIdx = src.indexOf('.subscribe()');
-    assert.ok(authIdx !== -1, 'HubNotificationsFeed must call supabase.realtime.setAuth before subscribing');
-    assert.ok(subIdx > authIdx, 'supabase.realtime.setAuth must happen before _ch.subscribe()');
+    const provider = read('src/hooks/useUnreadCount.jsx');
+    const authIdx = provider.indexOf('supabase.realtime.setAuth(realtimeToken)');
+    assert.ok(authIdx !== -1 && authIdx < provider.indexOf('.then(() => openNotificationChannel())'));
+    assert.match(provider, /publish\('UPDATE', payload\)/);
+    assert.match(src, /const unsubscribe = subscribeToNotifications\(/);
+    assert.doesNotMatch(src, /\.channel\(/, 'overlay and route must share the authenticated badge subscription');
     assert.match(src, /const nowRead = payload\.new\.read === true \|\| payload\.new\.is_read === true/, 'UPDATE handler must reflect read flips in real time');
 });
 
@@ -37,4 +39,110 @@ test('unread-count API uses private no-store, no stale lambda cache, and checks 
     assert.match(src, /Cache-Control.*private, no-store/, 'unread-count must set Cache-Control: private, no-store');
     assert.doesNotMatch(src, /CACHE_TTL_MS/, 'unread-count must not cache counts in per-lambda memory');
     assert.match(src, /\.not\('read', 'is', true\)\s*\.not\('is_read', 'is', true\)/, 'unread-count must use .not(read, is, true).not(is_read, is, true)');
+});
+
+import { saveObservedReads, requestFeedPage, invalidateFeedReads, rememberFeedChange, mergeFeedPage, createJoinRefresh } from '../src/lib/notifications/feedSync.mjs';
+import { playJoinSound } from '../src/lib/notifications/joinSound.mjs';
+
+test('concurrent feeds share one read only for the same user, token and cursor until a write', async () => {
+    const calls = [];
+    const get = (user, token, url) => requestFeedPage(user, token, url, async (url, options) => {
+        calls.push([url, options.cache]);
+        return { ok: true, json: async () => ({ success: true }) };
+    });
+    const one = get('one', 'session', 'feed');
+    assert.equal(get('one', 'session', 'feed'), one);
+    const rest = [get('one', 'session', 'cursor'), get('two', 'session', 'feed'), get('one', 'next', 'feed')];
+    invalidateFeedReads('one');
+    assert.equal(get('two', 'session', 'feed'), rest[1]);
+    await Promise.all([one, ...rest, get('one', 'next', 'feed')]);
+    assert.equal(calls.length, 5);
+    assert.ok(calls.every(([, cache]) => cache === 'no-store'));
+});
+
+test('stale refresh and append cannot undo concurrent read, dismissal or insertion', () => {
+    for (const append of [true, false]) {
+        const changes = new Map();
+        rememberFeedChange(changes, 'dismissed', null);
+        rememberFeedChange(changes, 'dismissed', { read: true });
+        rememberFeedChange(changes, 'read', { read: true });
+        rememberFeedChange(changes, 'incoming', { id: 'incoming', read: false }, true);
+        rememberFeedChange(changes, 'incoming', { read: true });
+        const page = [{ id: 'dismissed' }, { id: 'read', read: false }, { id: 'incoming', read: false }];
+        const merged = mergeFeedPage([{ id: 'dismissed' }], page, append, changes);
+        assert.deepEqual(merged, [{ id: 'incoming', read: true }, { id: 'read', read: true }]);
+    }
+});
+
+test('join detail refresh coalesces a burst, discards outdated versions and cancels after unmount', async () => {
+    const requests = [], applied = [];
+    const load = createJoinRefresh({
+        batchMs: 0, apply: (id, result) => applied.push([id, result?.version]),
+        failed: error => assert.fail(error),
+        request: ids => new Promise(resolve => requests.push({ ids, resolve })),
+    });
+    const settle = () => new Promise(resolve => setTimeout(resolve, 10));
+    for (let i = 0; i < 40; i++) { load.queue(i); load.queue(i); }
+    await settle();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].ids.length, 30);
+    load.queue(1);
+    requests[0].resolve({ success: true, notifications: [{ id: 1, version: 1 }] });
+    await settle();
+    assert.equal(applied.length, 29);
+    assert.equal(requests[1].ids.length, 11);
+    requests[1].resolve({ success: true, notifications: [{ id: 1, version: 2 }] });
+    await settle();
+    assert.deepEqual(applied.filter(([id]) => id === 1), [[1, 2]]);
+    load.queue(1);
+    await settle();
+    load.close();
+    requests[2].resolve({ success: true, notifications: [{ id: 1, version: 3 }] });
+    await settle();
+    assert.equal(applied.length, 40);
+});
+
+test('foreground join sound is scoped to the current account, one tab and one cue per burst', async () => {
+    const now = Date.now(), store = new Map(), cues = [];
+    const row = { id: 'one', type: 'member_joined', data: { join_delivery: true }, user_id: 'a', created_at: new Date(now).toISOString() };
+    let lock = Promise.resolve();
+    const browser = {
+        document: { visibilityState: 'visible' }, location: { pathname: '/hub/notifications' },
+        navigator: { locks: { request: (_, fn) => lock = lock.then(fn) } },
+        localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
+        Audio: class { play() { cues.push(true); } },
+    };
+    const play = (r, t = now) => playJoinSound(r, () => 'a', browser, t);
+    await Promise.all([play(row), play(row), play({ ...row, id: 'two' })]);
+    assert.equal(cues.length, 1);
+    assert.equal(await play(row, now + 5000), false);
+    assert.equal(await play({ ...row, id: 'two' }, now + 5000), false);
+    assert.equal(await play({ ...row, id: 'three' }, now + 5000), true);
+    for (const key of ['join_sound_off', 'in_app_disabled', 'turned_off', 'join_dismissed']) {
+        assert.equal(await play({ ...row, id: key, data: { ...row.data, [key]: true } }, now + 10000), false);
+    }
+    assert.equal(await play({ ...row, id: 'foreign', user_id: 'b' }, now + 10000), false);
+    browser.document.visibilityState = 'hidden';
+    assert.equal(await play({ ...row, id: 'hidden' }, now + 10000), false);
+    assert.equal(cues.length, 2);
+});
+
+test('an observed read can be shared but a failed save is never replayed', async () => {
+    const keys = [], writes = [];
+    const locks = { request: async (key, options, run) => {
+        assert.equal(options.ifAvailable, true);
+        keys.push(key);
+        return run(keys.length === 2 ? null : {});
+    } };
+    const persist = async () => { writes.push('saved'); return ['a','b']; };
+    assert.deepEqual(await saveObservedReads('same', ['a','b'], persist, locks), ['a','b']);
+    assert.equal(await saveObservedReads('same', ['b','a'], persist, locks), null);
+    assert.equal(keys[0], keys[1]);
+    assert.equal(writes.length, 1);
+    await assert.rejects(saveObservedReads('other', ['a','b'], () => {
+        writes.push('failure');
+        throw new Error('Unknown write outcome');
+    }, locks), /Unknown write outcome/);
+    assert.notEqual(keys[0], keys[2]);
+    assert.deepEqual(writes, ['saved','failure']);
 });

@@ -7,14 +7,13 @@ import { fileURLToPath } from 'node:url';
 import {
   buildKingsClubInviteReminderEmail,
   runKingsClubInviteOffers,
-  OWNER_USER_ID,
 } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Phase 25: KINGS CLUB invite 72-hour reminder sends once with Array `to`, and owner conversion alert fires on claim', async () => {
+test('Phase 25: KINGS CLUB invite 72-hour reminder sends once with Array `to`, and a claim never alerts the host twice', async () => {
   const rem = buildKingsClubInviteReminderEmail({ name: 'Keith Gould', amount: 25 });
   assert.match(rem.subject, /Reminder: Your 25 Free KINGS CLUB Chips Are Still Waiting/);
   assert.match(rem.html, /https:\/\/smarter\.poker\/i\/ZG9YGMZ/);
@@ -111,14 +110,14 @@ test('Phase 25: KINGS CLUB invite 72-hour reminder sends once with Array `to`, a
   });
 
   assert.equal(res.claimed, 1);
-  assert.equal(res.owner_alerts_sent, 1);
-  assert.equal(ownerAlerts[0].userId, OWNER_USER_ID);
+  assert.equal(res.owner_alerts_sent, 0);
+  assert.deepEqual(ownerAlerts, []);
   assert.equal(res.reminders_72h_sent, 1);
   assert.deepEqual(sentEmails[0].to, ['keith557444@gmail.com']);
   assert.ok(updatedNotes.some((u) => String(u.patch.note || '').includes('[reminder_72h_sent]')));
 });
 
-test('Phase 25: /embed/series-2027 widget and cron owner-alert wiring conform to #SMARTERDESIGN & SEO laws', () => {
+test('Phase 25: /embed/series-2027 widget and silent claim wiring conform to #SMARTERDESIGN & SEO laws', () => {
   const embed = read('pages/embed/series-2027.js');
   assert.match(embed, /SERIES_2027_SCHEDULES/);
   assert.match(embed, /borderRadius:\s*0/);
@@ -127,5 +126,5 @@ test('Phase 25: /embed/series-2027 widget and cron owner-alert wiring conform to
   assert.ok(!/[\u2014\u2013]/.test(embed), 'Zero em/en dashes in embed UI');
 
   const cron = read('pages/api/cron/signup-welcome-back.js');
-  assert.match(cron, /notifyOwner:/);
+  assert.doesNotMatch(cron, /type: 'club_invite_joined'/);
 });

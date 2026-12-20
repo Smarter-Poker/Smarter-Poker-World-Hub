@@ -503,7 +503,10 @@ test('Wave 2 hardening: sp_real_humans parity, emailStatus truth, 7d dailySeries
   assert.match(ownerAlertSrc, /\/admin\/signup-health#latest-signups/);
 
   const kingsClubSrc = read('src/lib/acquisition/kingsClubInviteOffers.mjs');
-  assert.match(kingsClubSrc, /\/admin\/signup-health#kings-club-tickets/);
+  // Claims update the one join card. They no longer emit an extra owner alert.
+  assert.doesNotMatch(kingsClubSrc, /notifyOwner|kings-club-invite-claimed/);
+  const benefitSrc = read('src/lib/notifications/clubJoinBenefits.mjs');
+  assert.match(benefitSrc, /\/admin\/signup-health\?ticket=' \+ encodeURIComponent\(row.id\) \+ '#kings-club-tickets/);
 
   const apiSrc = read('pages/api/admin/auth-health-data.js');
   assert.match(apiSrc, /const signupTrend =/);
