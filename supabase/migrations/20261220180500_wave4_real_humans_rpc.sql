@@ -19,6 +19,14 @@ WHERE q.first_hand_played = false
       )
   );
 
+-- Declare new function explicitly per a-replaced-function-pins-its-installed-body.law
+DO $$
+BEGIN
+    IF to_regprocedure('public.fn_real_human_signup_activity(integer, integer, boolean)') IS NOT NULL THEN
+        RAISE EXCEPTION 'public.fn_real_human_signup_activity(integer, integer, boolean) already exists';
+    END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.fn_real_human_signup_activity(
     p_window_days integer DEFAULT 7,
     p_recent_limit integer DEFAULT 50,
