@@ -266,22 +266,33 @@ export async function recoverPaidVipInvoice({ supabase, stripe, userId, subscrip
   const denied = { kind: null, status: 'not_earned' };
   if (!userId || !/^sub_[A-Za-z0-9]+$/.test(subscriptionId) || !/^in_[A-Za-z0-9]+$/.test(invoiceId)) return denied;
   const { data, error } = await supabase.from('vip_subscriptions')
-    .select('user_id,stripe_subscription_id,stripe_customer_id,status,tier')
+    .select('user_id,stripe_subscription_id,stripe_customer_id,status,tier,current_period_start,current_period_end')
     .eq('user_id', userId).eq('stripe_subscription_id', subscriptionId).maybeSingle();
   if (error) throw error;
-  if (!data || data.user_id !== userId || data.stripe_subscription_id !== subscriptionId
-      || data.status !== 'active' || data.tier !== 'monthly' || !data.stripe_customer_id) return denied;
+  const payment = await readVipSignupPayment({ stripe, userId, subscriptionId, invoiceId, membership: data });
+  if (!payment) return denied;
+  return applyVipPromoAward(supabase, payment.outcome, payment.invoice);
+}
+
+// A completed Checkout Session still says paid after a refund. Check the
+// current captured invoice and its exact subscription term on reads too.
+// This function never admits a subscription or calls a settlement RPC.
+export async function readVipSignupPayment({ stripe, userId, subscriptionId, invoiceId, membership }) {
+  if (!invoiceId || !subscriptionId || membership?.status !== 'active' || membership.tier !== 'monthly' ||
+      membership.user_id !== userId || membership.stripe_subscription_id !== subscriptionId ||
+      !membership.stripe_customer_id) return null;
   const [subscription, rawInvoice] = await Promise.all([
     stripe.subscriptions.retrieve(subscriptionId),
     stripe.invoices.retrieve(invoiceId, { expand: ['charge'] }),
   ]);
+  if (subscription?.id !== subscriptionId || rawInvoice?.id !== invoiceId
+      || subscription.metadata?.user_id !== userId || objectId(subscription.customer) !== membership.stripe_customer_id
+      || rawInvoice.billing_reason !== 'subscription_create' || !isVipIntroSubscription(subscription)
+      || Date.parse(membership.current_period_start) !== subscription.current_period_start * 1000
+      || Date.parse(membership.current_period_end) !== subscription.current_period_end * 1000) return null;
   const invoice = await withVipInvoiceCharge(stripe, rawInvoice);
-  if (subscription?.id !== subscriptionId || invoice?.id !== invoiceId
-      || subscription.metadata?.user_id !== userId || objectId(subscription.customer) !== data.stripe_customer_id
-      || invoice.billing_reason !== 'subscription_create' || !isVipIntroSubscription(subscription)) return denied;
-  const outcome = { projected: true, userId, subscription, tier: data.tier, status: data.status };
-  if (vipPromoAwardFor(outcome, invoice)?.kind !== 'signup') return denied;
-  return applyVipPromoAward(supabase, outcome, invoice);
+  const outcome = { projected: true, userId, subscription, tier: membership.tier, status: membership.status };
+  return vipPromoAwardFor(outcome, invoice)?.kind === 'signup' ? { outcome, invoice } : null;
 }
 
 // Newer event versions can omit charge.invoice. Retrieve through the same

@@ -350,7 +350,6 @@ export async function attemptKingsClubAdOfferAutoPayout(
     deviceId = null,
     adminOverride = false,
     sendEmail = sendTransactionalEmail,
-    notifyOwner = null,
   } = {},
 ) {
   if (!supabase || !userId || typeof supabase.rpc !== 'function') {
@@ -386,9 +385,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
 
   const status = data?.status || 'unknown';
   const offerType = normalizeKingsClubAdOffer(data?.offer_type) || resolved.offerType;
-  const offer = describeKingsClubAdOffer(offerType);
-
-  // Send confirmation email + concise owner notice on fresh auto-payout.
+  // Player confirmation is separate. The host's original card reads the persisted status.
   if (data?.success === true && status === 'auto_issued' && data?.replayed !== true) {
     let playerEmail = cleanShort(email, 254);
     let username = '';
@@ -424,45 +421,26 @@ export async function attemptKingsClubAdOfferAutoPayout(
       } catch { /* non-blocking confirmation email */ }
     }
 
-    if (typeof notifyOwner === 'function') {
-      try {
-        const capInfo = `${Number(data?.today_count || 1)}/${Number(data?.daily_cap || KINGS_CLUB_AD_OFFER_DAILY_CAP)}`;
-        await notifyOwner({
-          userId: OWNER_USER_ID,
-          title: `Auto-Issued ${offer?.shortLabel || offerType} To ${username || 'New Player'}`,
-          body: `${username || 'New Player'} Verified Phone & Email In KINGS CLUB. ${offer?.label || offerType} Paid From Midway Union Promo Wallet (${capInfo} Daily Cap).`,
-          url: '/admin/signup-health',
-          tag: `kc_ad_offer_paid:${userId}:${offerType}`,
-          data: {
-            source: 'kings_club_ad_offer_autopayout',
-            player_user_id: userId,
-            offer_type: offerType,
-            amount: data?.amount || offer?.amount || 0,
-            ticket_id: data?.ticket_id || null,
-            transaction_id: data?.transaction_id || null,
-          },
-        });
-      } catch { /* non-blocking owner notice */ }
-    }
-  } else if (
-    typeof notifyOwner === 'function'
-    && (status === 'daily_cap_reached' || status === 'insufficient_promo_balance')
-  ) {
+  } else if (status === 'daily_cap_reached' || status === 'insufficient_promo_balance') {
+    // One operational incident per reason per day. No player details or personal push.
     try {
-      const todayKey = new Date().toISOString().slice(0, 10);
-      await notifyOwner({
-        userId: OWNER_USER_ID,
-        title: status === 'daily_cap_reached'
-          ? 'Kings Club Auto-Payout Daily Cap Reached'
-          : 'Midway Union Promo Wallet Low For Auto-Payout',
-        body: status === 'daily_cap_reached'
-          ? `Reached ${data?.today_count || KINGS_CLUB_AD_OFFER_DAILY_CAP}/${data?.daily_cap || KINGS_CLUB_AD_OFFER_DAILY_CAP} Auto-Payouts Today. New Signups Are Queued For Manual Review In /admin/signup-health.`
-          : 'Midway Union Promo Wallet Balance Is Too Low To Auto-Issue Kings Club Ad Offers. Top Up Promo Wallet Or Review Queue.',
-        url: '/admin/signup-health',
-        tag: `kc_ad_offer_breaker:${status}:${todayKey}`,
-        data: { source: 'kings_club_ad_offer_breaker', status, offer_type: offerType },
+      const { error: issue } = await supabase.rpc('fn_record_operational_alert', {
+        p_source: 'kings-club-ad-offers',
+        p_event_key: `kc_ad_offer_breaker:${status}:${new Date().toISOString().slice(0, 10)}`,
+        p_alertname: 'KingsClubAdOfferNeedsReview',
+        p_status: 'firing', p_severity: 'warning',
+        p_payload: {
+          target_task_id: '01a09b86-5ba8-7290-8657-1041f13dd3ca',
+          summary: status === 'daily_cap_reached'
+            ? 'Daily cap reached. Review queued offers in Signup Health.'
+            : 'Insufficient promo balance. Review queued offers in Signup Health.',
+          status, offer_type: offerType, url: '/admin/signup-health#kings-club-tickets',
+        },
       });
-    } catch { /* non-blocking breaker alert */ }
+      if (issue) throw issue;
+    } catch (issue) {
+      console.warn('[kings-club-ad-offer] Operational receipt unavailable', issue?.code || 'write_failed');
+    }
   }
 
   return {
@@ -490,7 +468,7 @@ export async function attemptKingsClubAdOfferAutoPayout(
  */
 export async function runKingsClubAdOfferSweep(
   supabase,
-  { sendEmail = sendTransactionalEmail, notifyOwner = null, limit = 50, log = () => {} } = {},
+  { sendEmail = sendTransactionalEmail, limit = 50, log = () => {} } = {},
 ) {
   const out = { expiredCount: 0, expireFailedCount: 0, retriedCount: 0, paidCount: 0 };
   if (!supabase || typeof supabase.rpc !== 'function') return out;
@@ -538,7 +516,6 @@ export async function runKingsClubAdOfferSweep(
           userId: row.user_id,
           explicitOffer: row.offer_type,
           sendEmail,
-          notifyOwner,
         });
         if (res?.success && res?.status === 'auto_issued' && !res?.replayed) {
           out.paidCount += 1;

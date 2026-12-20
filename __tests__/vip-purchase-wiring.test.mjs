@@ -299,3 +299,84 @@ test('individual membership guest checkout returns to its exact canonical term',
     assert.deepEqual(h.destinations, [`/auth/login?redirect=${encodeURIComponent(`/hub/vip-membership/${plan}`)}`]);
   }
 });
+
+test('store profile refreshes cannot apply an old account or superseded VIP snapshot', async () => {
+  // Run the page's initial, Realtime and cross-tab callbacks with deferred owner reads.
+  const source = STORE.slice(
+    STORE.indexOf('  // Bind every private profile field'),
+    STORE.indexOf('  const refreshDiamondPackageCatalog')
+  );
+  const reads = [];
+  const writes = {};
+  const cleanups = [];
+  const activeStoreAccountRef = { current: 'A' };
+  const account = { id: 'A' };
+  let storedAccount = account;
+  let onChange, onSync;
+  const channel = {
+    on(_event, scope, callback) {
+      assert.equal(scope.filter, 'id=eq.A');
+      onChange = callback;
+      return this;
+    },
+    subscribe() { return this; },
+  };
+  const dependencies = {
+    user: account, contextUser: account, getAuthUser: () => storedAccount, authInitializing: false,
+    committedStoreAccountId: account.id, activeStoreAccountRef, storeProfileReadRef: { current: 0 },
+    useCallback: (callback) => callback,
+    useEffect: (setup) => cleanups.push(setup()),
+    supabase: { channel: () => channel, removeChannel() {} },
+    listenBroadcast(_name, callback) { onSync = callback; return () => {}; },
+    readOwnProfile(_client, _fields, { expectId }) {
+      assert.equal(expectId, account.id);
+      return new Promise((resolve) => reads.push((data) => resolve({ data })));
+    },
+    setUser() {}, setAuthResolved() {},
+    setIsVip: (value) => { writes.vip = value; },
+    setVipTier: (value) => { writes.tier = value; },
+    setVipExpiresAt: (value) => { writes.expires = value; },
+    setDiamondBalance: (value) => { writes.balance = value; },
+    setDiamondMultiplier: (value) => { writes.multiplier = value; },
+  };
+  new Function(...Object.keys(dependencies), source)(...Object.values(dependencies));
+  const old = { is_vip: true, vip_tier: 'lifetime', diamonds: 700, diamond_multiplier: 2 };
+  const change = () => onChange({ new: { id: 'A', is_vip: true, vip_tier: 'lifetime' } });
+  const pending = change();
+  // The layout effect commits B before passive cleanup removes A's channel.
+  activeStoreAccountRef.current = 'B';
+  reads[1](old);
+  await pending;
+  assert.deepEqual(writes, {}, 'A must not hide the signup or leak its balance to B');
+
+  activeStoreAccountRef.current = 'A';
+  const sync = onSync();
+  const latest = change();
+  reads[3]({ is_vip: false, vip_tier: null, diamonds: 40, diamond_multiplier: 1 });
+  await latest;
+  reads[2](old);
+  reads[0](old);
+  await sync;
+  const expected = { vip: false, tier: null, expires: null, balance: 40, multiplier: 1 };
+  assert.deepEqual(writes, expected, 'only the latest owner snapshot can apply');
+
+  const logout = onSync();
+  storedAccount = null;
+  reads[4](old);
+  await logout;
+  assert.deepEqual(writes, expected, 'sign-out during a refresh invalidates the result');
+
+  // The authenticated context and owner RPC may precede persisted storage on cold load.
+  const cold = onSync();
+  reads[5]({ is_vip: false, diamonds: 41, diamond_multiplier: 1 });
+  await cold;
+  expected.balance = 41;
+  assert.deepEqual(writes, expected);
+
+  storedAccount = account;
+  const late = change();
+  cleanups.forEach((cleanup) => cleanup());
+  reads[6](old);
+  await late;
+  assert.deepEqual(writes, expected, 'removed subscriptions must ignore in-flight reads');
+});

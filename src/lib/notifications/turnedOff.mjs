@@ -119,7 +119,9 @@ export function withTurnedOffFilters(query, baseOrFilter, turnedOffKeys, extraHi
     let q = query
         .or(visibleTypeOrFilter(baseOrFilter, turnedOffKeys, extraHiddenTypes))
         .or(NOT_TURNED_OFF_OR_FILTER)
-        .or(NOT_TICKET_SIGNUP_OR_FILTER);
+        .or(NOT_TICKET_SIGNUP_OR_FILTER)
+        .or('data->>in_app_disabled.is.null,data->>in_app_disabled.neq.true')
+        .or('data->>join_dismissed.is.null,data->>join_dismissed.neq.true');
     const ops = opsAlertOrFilter(turnedOffKeys);
     if (ops) q = q.or(ops);
     return q;
@@ -161,7 +163,11 @@ export async function loadNotificationPushFacts(supabase, ids) {
             .limit(chunk.length);
         if (error) throw new Error(`Notification Push Facts Unavailable: ${error.message || error}`);
         for (const row of data || []) {
-            out.set(row.id, { turnedOff: isStoredTurnedOff(row), prefKey: notificationRowPrefKey(row.type, row.data) });
+            out.set(row.id, {
+                turnedOff: isStoredTurnedOff(row) || String(row.data?.join_dismissed) === 'true',
+                prefKey: notificationRowPrefKey(row.type, row.data),
+                ...(row.data?.join_delivery === true ? { confirmedJoin: true, soundOff: row.data.join_sound_off === true } : {}),
+            });
         }
     }
     return out;

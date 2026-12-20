@@ -275,6 +275,7 @@ paymentTest('calendar, billing state and exports never imply a payment after can
   assert.equal(vipReminder({ ...current, paymentDue: true }, +now), null);
   assert.equal(vipReminder({ ...current, currentPeriodEnd: now.toISOString() }, +now), null);
   const csv = vipHistoryCsv({ ...member.history, events: [{ at: now.toISOString(), kind: '=BAD', diamonds: 500, chips: 25 }] });
+  assert.match(csv, /Chips Recorded,Diamonds Recorded/);
   assert.match(csv, /Paid,20.00/);
   assert.match(csv, /25,500/);
   assert.doesNotMatch(csv, /private|BAD|https:/);

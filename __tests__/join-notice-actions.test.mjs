@@ -209,6 +209,8 @@ test('the confirmed invite shows a single current name, even after an alias chan
     const n = joined('active', { actor_name: 'Redsoxjoe', message: 'Joe1554 Joined KINGS CLUB From Your Invite.' });
     assert.equal(notificationMessageText(n), 'Joined KINGS CLUB From Your Invite.');
     assert.equal(notificationMessageText({ ...n, actor_name: 'Joe1554' }), 'Joined KINGS CLUB From Your Invite.');
+    assert.equal(notificationMessageText({ ...n, type: 'member_joined', message: 'Joe1554 Joined KINGS CLUB.' }), 'Joined KINGS CLUB.');
+    assert.equal(notificationMessageText({ ...n, message: 'Joe1554 Joined KINGS CLUB From Sam’s Invite. Joined On Dec 1.' }), 'Joined KINGS CLUB From Sam’s Invite. Joined On Dec 1.');
     assert.equal(notificationMessageText({ ...n, actor_name: null }), n.message);
     assert.equal(notificationMessageText({ ...n, type: 'system' }), n.message);
 });

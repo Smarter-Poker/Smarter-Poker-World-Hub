@@ -1,3 +1,4 @@
+import * as feedSync from '../src/lib/notifications/feedSync.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -164,7 +165,7 @@ test('the actual notification read handler applies partial success, refreshes co
     let writes = 0, refreshes = 0, broadcasts = 0, fail = true;
     const context = {
         getAuthUser: () => ({ id: 'fixture' }), user: { id: 'fixture' }, document: { visibilityState: 'visible' },
-        processingReadIds: { current: new Set() }, failedReadIds: { current: new Set() }, notificationsRef, mounted: { current: true },
+        ...feedSync, processingReadIds: { current: new Set() }, failedReadIds: { current: new Set() }, notificationsRef, mounted: { current: true },
         getAccessToken: async () => 'fixture', persistNotificationReads: (ids, token) => persistNotificationReads(ids, token, async url => { writes++; return response(!fail || url.endsWith('mark-read')); }),
         feedRequestSequence: { current: 0 }, paginationRef: { current: { loading: false } }, setLoadingMore() {},
         setNotifications: rows => { notificationsRef.current = rows; }, localStorage: { setItem() {} }, notificationCache: () => '',
@@ -185,7 +186,7 @@ test('the actual notification read handler applies partial success, refreshes co
 
 test('the actual feed client appends pages once, uses no-store, and ignores superseded pagination', async () => {
     const requests = [], notificationsRef = { current: [] }, paginationRef = { current: { cursor: null, loading: false } }, feedRequestSequence = { current: 0 };
-    const context = { useCallback: fn => fn, getAuthUser: () => ({ id: 'fixture' }), mounted: { current: true }, paginationRef,
+    const context = { ...feedSync, accountId: 'fixture', useCallback: fn => fn, getAuthUser: () => ({ id: 'fixture' }), mounted: { current: true }, paginationRef,
         getAccessToken: async () => 'fixture', setUser() {}, setLoading() {}, setLoadingMore() {}, setNextCursor() {}, feedRequestSequence,
         fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })), isVisibleNotification: () => true, notificationsRef,
         setNotifications: rows => { notificationsRef.current = rows; }, notificationCache: () => '', localStorage: { setItem() {} }, toast: { error() {} }, console: { warn() {} } };
@@ -276,4 +277,20 @@ test('refused incident authority preserves original alerts with explicit unavail
     assert.equal(result[1].operationalResolution.status, 'resolved');
     state.failed = 'operational_alert_events';
     assert.ok((await enrichOperationalResolution(db, rows, owner)).every(row => row.operationalResolution.status === 'unknown'));
+});
+
+test('a detail refresh is scoped to requested, visible personal rows and never pages the entire feed', async () => {
+    const f = await apiFixture();
+    f.state.social = [1,2,3].map(i => ({ id: uuid(i), user_id: i === 2 ? 'other' : 'fixture',
+        type: 'club_invite_joined', actor_id: 'fixture', data: {club_id:uuid(8)}, created_at: stamp(i) }));
+    f.state.poker = [{ id: uuid(4), page_type: 'venue', page_id: 'venue', created_at: stamp(50) }];
+    const result = await f.request({ ids: [uuid(1), uuid(2), uuid(1)].join(',') });
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(Array.from(result.body.notifications, n => n.id), [uuid(1)]);
+    assert.equal(result.body.notifications[0].actor_name, 'fixture', 'retain exact case of the current username');
+    assert.equal(result.body.nextCursor, null);
+    assert.ok(!f.state.calls.some(c => c.table === 'page_followers'));
+    for (const ids of ['', 'x', [uuid(1)], Array(31).fill(uuid(1)).join(',')]) {
+        assert.equal((await f.request({ ids })).statusCode, 400);
+    }
 });

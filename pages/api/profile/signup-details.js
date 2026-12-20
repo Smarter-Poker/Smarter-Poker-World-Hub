@@ -203,12 +203,10 @@ export default async function handler(req, res) {
                         email: account.email || '',
                     });
                     if (seededOffer?.seeded) {
-                        const { notify } = await import('../../../src/lib/notify.js');
                         await attemptKingsClubAdOfferAutoPayout(db, {
                             userId: caller.id,
                             explicitOffer: seededOffer.offerType,
                             email: account.email || '',
-                            notifyOwner: (args) => notify(db, { ...args, type: 'club_invite_joined', withPush: true }),
                         });
                     }
                 } catch { /* non-blocking ad offer seed/payout */ }

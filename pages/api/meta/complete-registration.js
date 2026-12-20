@@ -159,12 +159,10 @@ export default async function handler(req, res) {
             email: caller.email || '',
           });
           if (seededOffer?.seeded && profRow?.phone_verified === true) {
-            const { notify } = await import('../../../src/lib/notify.js');
             await attemptKingsClubAdOfferAutoPayout(supabase, {
               userId: caller.userId,
               explicitOffer: seededOffer.offerType,
               email: caller.email || '',
-              notifyOwner: (args) => notify(supabase, { ...args, type: 'club_invite_joined', withPush: true }),
             });
           }
         } catch { /* non-blocking ad offer seed/payout */ }

@@ -173,7 +173,7 @@ const CASES = [
   ['pages/api/training/academy/assessment.js', { method: 'GET', query: { type: 'warmup', targetId: 'mistake-vault' } }, ['academy_enrollments', 'academy_review_queue', 'academy_lesson_progress']],
   ['pages/api/notifications/mark-read.js', { method: 'POST', body: {} }, ['notifications', 'personal_notifications']],
   ['pages/api/notifications/mark-seen.js', { method: 'POST', body: {} }, ['notifications']],
-  ['pages/api/notifications/delete.js', { method: 'POST', body: { id: SESSION } }, ['notifications']],
+  ['pages/api/notifications/delete.js', { method: 'POST', body: { id: SESSION } }, ['rpc:dismiss_personal_notifications']],
   ['pages/api/notifications/unread-count.js', { method: 'GET' }, ['personal_notifications']],
   ['pages/api/notifications/feed.js', { method: 'GET', query: { bust: '1' } }, ['personal_notifications']],
   ['pages/api/notifications/list.js', { method: 'GET' }, ['personal_notifications']],

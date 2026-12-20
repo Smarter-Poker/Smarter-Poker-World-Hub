@@ -149,7 +149,7 @@ test('sendEmailVerification tailors email subject and CTA for chips25 and ticket
   assert.match(sent[1].html, /valid for 30 days/i);
 });
 
-test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, and notifies owner', async () => {
+test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, and only updates the existing host card', async () => {
   const rpcCalls = [];
   const emails = [];
   const ownerNotices = [];
@@ -221,8 +221,8 @@ test('attemptKingsClubAdOfferAutoPayout invokes RPC, sends player confirmation, 
   assert.equal(rpcCalls[0].name, 'fn_claim_kings_club_ad_offer');
   assert.equal(emails.length, 1);
   assert.match(emails[0].subject, /35 Free KINGS CLUB Tournament Ticket/);
-  assert.equal(ownerNotices.length, 1);
-  assert.match(ownerNotices[0].title, /Auto-Issued 35 Ticket To AceHigh77/);
+  assert.deepEqual(ownerNotices, []);
+  assert.equal(rpcCalls.length, 1);
 
   const sweep = await runKingsClubAdOfferSweep(fakeDb, { limit: 25 });
   assert.equal(sweep.expiredCount, 2);
@@ -368,4 +368,28 @@ test('HARDENING: ticket cancel guard, escrow entity parity, Meta webhook ad_name
   const adminAction = readRepo('pages/api/admin/host-ticket-action.js');
   assert.match(adminAction, /\.from\('club_invite_promo_offers'\)\s*\.update\(\{\s*status: 'declined'/);
   assert.match(adminAction, /offerType: requestedOffer/);
+});
+
+test('blocked awards use a deduplicated operational record with no player data', async () => {
+  for (const status of ['insufficient_promo_balance','daily_cap_reached']) {
+    const alerts = [];
+    const db = {
+      from() { return { select(){return this;}, eq(){return this;}, async maybeSingle(){return {data:{offer_type:'ticket35'}};} }; },
+      async rpc(name,args) {
+        if(name==='fn_claim_kings_club_ad_offer') return {data:{status,success:false}};
+        alerts.push({name,args});
+        return {data:10};
+      },
+    };
+    const userId='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    for(let i=0;i<2;i++) {
+      const result=await attemptKingsClubAdOfferAutoPayout(db,{userId});
+      assert.equal(result.status,status);
+    }
+    assert.equal(alerts.length,2);
+    assert.equal(alerts[0].name,'fn_record_operational_alert');
+    assert.equal(alerts[0].args.p_event_key,alerts[1].args.p_event_key);
+    assert.equal(alerts[0].args.p_payload.status,status);
+    assert.ok(!JSON.stringify(alerts).includes(userId));
+  }
 });

@@ -208,3 +208,21 @@ test('a visitor is shown $1 only while the public catalog publishes the offer', 
   assert.equal(vipIntroPromptState({ accountId: 'a', eligible: false, reason: 'verify_contact' }), 'verify');
   assert.equal(vipIntroPromptState({ accountId: 'a', eligible: true }), 'intro');
 });
+
+test('every VIP Card entry point returns to the receipt verifier, even with an outdated custom success URL', async () => {
+  const route = await read('pages/api/store/create-checkout-session.js');
+  const start = route.indexOf('function resolveCheckoutRedirect(');
+  const stop = route.indexOf('class CheckoutInputError', start);
+  const block = route.slice(route.indexOf('const returnRoute ='), route.indexOf('let sessionConfig ='));
+  assert.ok(start > 0 && stop > start && block.includes('safeSuccessUrl'));
+  const redirect = new Function('type', 'baseUrl', 'successUrl', 'cancelUrl',
+    route.slice(start, stop) + block + 'return safeSuccessUrl;');
+  const origin = 'https://store.example';
+  const stale = origin + '/hub/preflop-charts?vip_success=true';
+  for (const url of [undefined, stale, origin + '/hub/vip-membership?success=true&session_id=other']) {
+    assert.equal(redirect('subscription', origin, url), origin + '/hub/vip-membership?success=true&session_id={CHECKOUT_SESSION_ID}');
+  }
+  const club = origin + '/hub/club-shop?clubId=123&success=true&session_id={CHECKOUT_SESSION_ID}';
+  assert.equal(redirect('diamonds', origin, club), club);
+  assert.doesNotMatch(await read('src/components/memory-games/PreflopVipUpsell.jsx'), /vip_success=true/);
+});
