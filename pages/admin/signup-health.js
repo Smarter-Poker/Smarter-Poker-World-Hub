@@ -417,6 +417,7 @@ export default function SignupHealthDashboard(props) {
                 generatedAt: json.generatedAt || new Date().toISOString(),
                 dataSources: json.dataSources || prev.dataSources || null,
                 recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
+                growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
                 kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
                 kingsClubAdFunnel: json.kingsClubAdFunnel || null,
