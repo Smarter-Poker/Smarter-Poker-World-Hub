@@ -53,6 +53,7 @@ export async function checkCurrentVipRewards(db, stripe, userId, now = Date.now(
     read(db.from('vip_subscriptions')
       .select('stripe_subscription_id,stripe_customer_id,tier,status,current_period_start,current_period_end')
       .eq('user_id', userId).like('stripe_subscription_id', 'sub_%')
+      // in-list: bounded by the six frozen server-side subscription statuses in vipPurchaseGuards.
       .in('status', BLOCKING_RECURRING_VIP_STATUSES).limit(2)),
   ]);
   const card = cards?.[0];
