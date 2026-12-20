@@ -22,14 +22,14 @@ function purchase(first) {
   const period = first ? { start: january, end: february } : { start: february, end: march };
   return {
     id, created: period.start, paid: true, status: 'paid', amount_paid: amount, currency: 'usd', customer,
-    payment_intent: 'pi_PRIVATE', billing_reason: first ? 'subscription_create' : 'subscription_cycle',
+    payment_intent: first ? 'pi_PRIVATE1' : 'pi_PRIVATE2', billing_reason: first ? 'subscription_create' : 'subscription_cycle',
     status_transitions: { paid_at: period.start },
     lines: { has_more: false, data: [{ type: 'subscription', period, subscription: sub, quantity: 1,
       proration: false, amount: 2000, price: { id: 'price_month', unit_amount: 2000, currency: 'usd',
         recurring: { interval: 'month', interval_count: 1 } } }] },
     subscription: { id: sub, customer, metadata: { ...metadata }, items: { data: [{ price: { unit_amount: 2000 } }] } },
     charge: { id: first ? 'ch_PRIVATE1' : 'ch_PRIVATE2', status: 'succeeded', currency: 'usd', paid: true, captured: true, customer,
-      invoice: id, payment_intent: 'pi_PRIVATE', amount, amount_captured: amount, amount_refunded: 0,
+      invoice: id, payment_intent: first ? 'pi_PRIVATE1' : 'pi_PRIVATE2', amount, amount_captured: amount, amount_refunded: 0,
       disputed: false, balance_transaction: { currency: 'usd', fee: first ? 33 : 88 } }
   };
 }
@@ -413,4 +413,184 @@ test('invalid payment timestamps cannot break the report or invent a paid month'
   assert.equal(result.delivered, 0);
   assert.equal(result.net, null);
   assert.deepEqual(result.review.cash.map(row => row.month), ['2026-02']);
+});
+
+test('different invoices claiming one charge or payment intent cannot inflate collected or delivered totals', () => {
+  for (const key of ['charge', 'payment_intent']) {
+    const input = fixture();
+    const [cycle, intro] = input.invoices;
+    if (key === 'charge') cycle.charge.id = intro.charge.id;
+    else cycle.payment_intent = cycle.charge.payment_intent = intro.payment_intent;
+    const report = vipReport(input);
+    assert.deepEqual([report.unverifiable, report.gross, report.net, report.delivered], [2, 0, null, 0]);
+    assert.equal(report.review.repeatedPayments, 2);
+    assert.equal(report.review.queue.filter(row => row.reason === 'Repeated Payment Reference').length, 2);
+    assert.doesNotMatch(JSON.stringify(report), /PRIVATE|11111111/);
+  }
+});
+
+test('two separate paid renewals for the same term preserve cash but require a billing review', () => {
+  const input = fixture();
+  const extra = purchase(false);
+  extra.id = extra.charge.invoice = 'in_PRIVATE000000000003';
+  extra.payment_intent = extra.charge.payment_intent = 'pi_NEW';
+  extra.charge.id = 'ch_NEW';
+  input.invoices.push(extra);
+  const report = vipReport(input);
+  assert.equal(report.gross, 4100);
+  assert.equal(report.review.repeatedTerms, 2);
+  assert.equal(report.alerts.filter(row => row.issues.includes('Multiple Payments For One Term')).length, 2);
+  assert.deepEqual(report.renewal, [0, 1]);
+  assert.match(vipSummaryCsv(report), /repeated_term_invoices,2/);
+  extra.charge.amount_refunded = 2000;
+  const resolved = vipReport(input);
+  assert.equal(resolved.review.repeatedTerms, 0);
+  assert.deepEqual(resolved.renewal, [1, 1]);
+});
+
+test('parallel active subscriptions and pending rewards reach the operator queue and summary', () => {
+  const input = fixture();
+  const another = { ...input.subscriptions[0], stripe_subscription_id: 'sub_PRIVATE000000000002', id: 'other' };
+  input.subscriptions.push(another);
+  input.renewal[0].status = 'pending';
+  input.renewal[0].postedChips = 0;
+  const report = vipReport(input);
+  assert.equal(report.review.conflictingMembers, 1);
+  assert.equal(report.review.queue.filter(row => row.reason === 'Multiple Active Subscriptions').length, 2);
+  assert.equal(report.review.pendingAwards, 1);
+  assert.ok(report.alerts[0].issues.includes('Award Pending'));
+  assert.match(vipSummaryCsv(report), /conflicting_members,1/);
+  another.status = 'canceled';
+  assert.equal(vipReport(input).review.conflictingMembers, 0);
+  another.status = 'active';
+  another.current_period_end = new Date(january * 1000).toISOString();
+  assert.equal(vipReport(input).review.conflictingMembers, 0);
+});
+
+test('missing provider owner metadata cannot hide a charge on a known VIP subscription', () => {
+  const input = fixture();
+  input.invoices[0].subscription = sub;
+  input.renewal = [];
+  const report = vipReport(input);
+  assert.equal(report.unverifiable, 1);
+  assert.ok(report.review.queue.some(row => row.reason === 'Unverified Charge'));
+  assert.equal(report.net, null);
+});
+
+paymentTest('daily VIP reconciliation reads beyond 200, preserves known failures and reports unreadable sources', async () => {
+  const { loadVipPromoReconciliation, loadDigestData } = await import('../src/lib/dailyDigest/assemble.mjs');
+  const day = '2026-12-20';
+  const entries = Array.from({ length: 201 }, (_, i) => ({
+    stripe_invoice_id: 'in_' + (1000 + i), diamonds_status: 'granted', diamonds: 500,
+    chips_status: i === 200 ? 'pending' : 'granted', chips_detail: { amount: 25, success: true },
+  }));
+  let unavailable = false;
+  const sb = {
+    rpc: async () => ({ data: {} }),
+    from(table) {
+      if (!table.startsWith('vip_')) throw Error('other fixture');
+      let cursor = '';
+      return {
+        select() { return this }, gte() { return this }, lt() { return this }, order() { return this },
+        gt(key, value) { cursor = value; return this },
+        limit(n) { this.n = n; return this },
+        abortSignal() {
+          if (table === 'vip_renewal_promo_awards' && unavailable) throw Error('PRIVATE PROVIDER ERROR');
+          const rows = table === 'vip_signup_promo_awards' ? entries.filter(row => row.stripe_invoice_id > cursor) : [];
+          return { data: rows.slice(0, this.n), count: rows.length };
+        }
+      };
+    }
+  };
+  const complete = await loadVipPromoReconciliation(sb, day);
+  assert.equal(complete.failedTotal, 1);
+  assert.equal(complete.partial, false);
+  unavailable = true;
+  const { digest } = await loadDigestData(sb, day, { withCosts: false, dispatch: false });
+  const alerts = digest.attention.filter(row => row.rule.startsWith('vip_promo_'));
+  assert.equal(alerts.length, 2);
+  assert.ok(alerts.some(row => row.rule === 'vip_promo_reconciliation_incomplete'));
+  assert.ok(alerts.some(row => row.rule === 'vip_promo_award_failed'));
+  assert.doesNotMatch(JSON.stringify(alerts), /PRIVATE PROVIDER ERROR/);
+  assert.equal(digest.vip_promo_reconciliation.partial, true);
+  assert.equal(digest.vip_promo_reconciliation.ok, false);
+  assert.equal((await loadVipPromoReconciliation(null, day)).ok, false);
+
+  // Exercise the real digest render, admin selection and send loop. External
+  // email and bell delivery are recorded locally, with no provider access.
+  const { renderDigest } = await import('../src/lib/dailyDigest/assemble.mjs');
+  const { adminRecipients } = await import('../src/lib/dailyDigest/delivery.mjs');
+  const emails = [], bells = [];
+  const source = readFileSync(new URL('../pages/api/cron/daily-digest.js', import.meta.url), 'utf8');
+  const db = {
+    rpc: async () => ({ data: true }),
+    from: table => ({
+      select() { assert.equal(table, 'profiles'); return this; },
+      eq(key, flag) { assert.equal(key, 'is_admin'); assert.equal(flag, true); return this; },
+      limit() { return { data: [{ id: 'operator', username: 'Operator' }] }; },
+    }),
+    auth: { admin: { getUserById: async id => ({ data: { user: { email: id + '@example.invalid' } } }) } },
+  };
+  const handler = vm.runInNewContext(source.slice(source.indexOf('function chicagoNow'), source.indexOf('export default')) + '\nhandler', {
+    validateCronAuth: () => true, admin: () => db, adminRecipients, shouldSkipDailyDigest: () => null,
+    loadDigestData: async () => ({ digest, costs: null }), renderDigest,
+    sendEmail: async mail => { emails.push(mail); return { ok: true }; },
+    notify: async (_, bell) => { bells.push(bell); },
+  });
+  const res = { status(code) { this.code = code; return this; }, json(value) { this.body = value; } };
+  await handler({ query: { day } }, res);
+  assert.equal(res.code, 200, res.body.error);
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].to.join(''), 'operator@example.invalid');
+  assert.equal(bells[0].userId, 'operator');
+  for (const content of [emails[0].html, emails[0].text]) {
+    assert.match(content, /VIP reward checks were incomplete/i);
+    assert.match(content, /At least 1 VIP promo award/i);
+    assert.doesNotMatch(content, /PRIVATE PROVIDER ERROR|in_1200/);
+  }
+});
+
+
+test('active provider orders remain reviewable after the local membership row changes', () => {
+  const input = fixture();
+  const [cycle] = input.invoices;
+  cycle.subscription = { ...cycle.subscription, id: 'sub_000000000055', status: 'active', current_period_end: march };
+  cycle.lines.data[0].subscription = cycle.subscription.id;
+  const report = vipReport({ ...input, query: '000000000055' });
+  assert.equal(report.results.name, 'SamplePlayer');
+  assert.equal(report.review.conflictingMembers, 1);
+  assert.equal(report.review.queue.filter(row => row.reason === 'Multiple Active Subscriptions').length, 2);
+  cycle.subscription.status = 'canceled';
+  assert.equal(vipReport(input).review.conflictingMembers, 0);
+});
+
+test('an invoice within a capped report can verify an older membership by its exact subscription ID', async () => {
+  const input = fixture();
+  const newer = Array.from({ length: 401 }, (_, n) => ({
+    stripe_subscription_id: 'sub_new' + n, status: 'expired', user_id: user,
+  }));
+  const rows = {
+    profiles: input.profiles, vip_signup_promo_awards: [], vip_renewal_promo_awards: [], vip_subscriptions: newer,
+    marketplace_funnel_events: [], live_help_tickets: [],
+  };
+  const db = { from: table => ({
+    select() { return this }, eq() { return this }, gte() { return this }, ilike() { return this },
+    like() { return this }, order() { return this }, limit() { return this },
+    in(key, values) {
+      if (table === 'vip_subscriptions') {
+        assert.equal(key, 'stripe_subscription_id');
+        assert.deepEqual(values, [sub]);
+        this.exact = true;
+      }
+      return this;
+    },
+    abortSignal() { return { data: this.exact ? input.subscriptions : rows[table], count: 0 } },
+  }) };
+  const list = items => ({ list: () => ({ autoPagingToArray: async() => items }) });
+  const stripe = { invoices: list(input.invoices), checkout: { sessions: list(input.sessions) } };
+  const report = await loadVipOperations({ db, stripe, now: input.now });
+  assert.equal(report.partial.subscriptions, true);
+  assert.equal(report.statuses.Active, 1);
+  assert.equal(report.statuses.Expired, 401);
+  assert.deepEqual(report.alerts.map(row => row.issues), [['Missing Award'], ['Missing Award']]);
 });

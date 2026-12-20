@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { ALERT_TASK_ID, alertEventKey, recordOperationalAlerts } from '../src/lib/operationalAlerts.mjs';
+import { paymentTest } from './helpers/vip-payment-fixtures.mjs';
 
 const WEBHOOK_PATH = new URL('../pages/api/store/webhooks/stripe.js', import.meta.url);
 const webhookSource = await readFile(WEBHOOK_PATH, 'utf8');
@@ -21,10 +23,18 @@ function makeHarness({
   eventLivemode,
   eventId = 'evt_claim_guard',
   production = false,
+  eventOverride,
+  dispatchFailure,
+  alertFailure,
+  committed = false,
+  elapsedMs = 0,
+  recordAlert,
 }) {
+  let clock = 0;
   const calls = [];
   const mutations = [];
-  const event = {
+  const alerts = [];
+  const event = eventOverride || {
     ...(eventId === null ? {} : { id: eventId }),
     type: 'checkout.session.completed',
     data: { object: { id: 'cs_claim_guard' } },
@@ -48,9 +58,12 @@ function makeHarness({
       return {
         delete() {
           return {
-            async eq(field, value) {
-              calls.push({ kind: 'release', table, field, value });
-              return { error: null };
+            filters: {},
+            eq(field, value) { this.filters[field] = value; return this; },
+            then(resolve) {
+              calls.push({ kind: 'release', table, filters: this.filters,
+                deleted: !committed || this.filters.processing_status !== 'processing' });
+              resolve({ error: null });
             },
           };
         },
@@ -60,6 +73,7 @@ function makeHarness({
 
   const context = {
     console: { info() {}, warn() {}, error() {} },
+    Date: { now: () => clock },
     getRawBody: async () => Buffer.from('{}'),
     getSupabase: () => supabase,
     inspectStripeRuntime: () => ({ ready: true }),
@@ -67,7 +81,16 @@ function makeHarness({
     handleCheckoutExpired: async () => { mutations.push('checkout-expired'); },
     handleDispute: async () => { mutations.push('dispute'); },
     handleInvoicePaymentFailed: async () => { mutations.push('invoice-failed'); },
-    handleInvoicePaymentSucceeded: async () => { mutations.push('invoice-succeeded'); },
+    handleInvoicePaymentSucceeded: async () => {
+      mutations.push('invoice-succeeded');
+      clock += elapsedMs;
+      if (dispatchFailure) throw dispatchFailure;
+    },
+    alertEventKey,
+    recordOperationalAlerts: recordAlert || (async ([alert]) => {
+      alerts.push(alert);
+      if (alertFailure) throw alertFailure;
+    }),
     handleRefund: async () => { mutations.push('refund'); },
     handleStripeSubscriptionEvent: async () => { mutations.push('subscription'); },
     process: {
@@ -116,8 +139,104 @@ function makeHarness({
     },
   };
 
-  return { calls, handler, mutations, req, res };
+  return { calls, handler, mutations, req, res, alerts };
 }
+
+const paidEvent = {
+  id: 'evt_vip_123', type: 'invoice.payment_succeeded', livemode: true,
+  data: { object: { id: 'in_paid123', currency: 'usd', amount_paid: 2000, customer_email: 'sensitive@example.invalid',
+    parent: { subscription_details: { subscription: 'sub_private', metadata: {
+      user_id: 'private-owner', type: 'subscription', vip_tier: 'monthly',
+    } } } } },
+};
+const acquired = { data: { claimed: true, state: 'processing' }, error: null };
+
+test('a lost completion response cannot delete a committed event receipt', async () => {
+  const h = makeHarness({ claimResult: acquired, committed: true,
+    completionResult: new Error('response lost after commit'), eventOverride: paidEvent });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 500);
+  assert.equal(h.calls.some(row => row.deleted), false);
+  assert.equal(h.alerts[0].payload.stage, 'completion');
+});
+
+test('paid VIP failure is retryable with one stable alert identity and no raw payment data', async () => {
+  const keys = new Set();
+  for (const stage of ['claim','handler','handler']) {
+    const h = makeHarness({ claimResult: stage === 'claim' ? new Error('offline') : acquired,
+      eventOverride: paidEvent, dispatchFailure: new Error('private-database-error'),
+      alertFailure: stage === 'claim' ? new Error('inbox offline') : null });
+    await h.handler(h.req, h.res);
+    assert.equal(h.res.statusCode, stage === 'claim' ? 503 : 500);
+    assert.equal(h.calls.some(row => row.deleted), stage === 'handler');
+    assert.equal(h.alerts.length, 1);
+    const [alert] = h.alerts;
+    keys.add(alert.event_key);
+    assert.equal(alert.severity, 'critical');
+    assert.equal(alert.payload.stage, stage);
+    assert.equal(alert.payload.invoice_id, 'in_paid123');
+    assert.doesNotMatch(JSON.stringify(alert), /sensitive|private|@/);
+  }
+  assert.equal(keys.size, 1);
+  const succeeded = makeHarness({ claimResult: acquired, eventOverride: paidEvent });
+  await succeeded.handler(succeeded.req, succeeded.res);
+  assert.equal(succeeded.res.statusCode, 200);
+  assert.deepEqual(succeeded.alerts, []);
+  for (const object of [
+    { ...paidEvent.data.object, amount_paid: 0 }, { ...paidEvent.data.object, parent: null },
+  ]) {
+    const h = makeHarness({ claimResult: acquired, eventOverride: { ...paidEvent, data: { object } },
+      dispatchFailure: new Error('failed') });
+    await h.handler(h.req, h.res);
+    assert.deepEqual(h.alerts, []);
+  }
+});
+
+test('a stale failure leaves a successor lease intact', async () => {
+  const h = makeHarness({ claimResult: acquired, elapsedMs: 300_001,
+    dispatchFailure: new Error('timeout'), eventOverride: paidEvent });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 500);
+  assert.ok(!h.calls.some(row => row.kind === 'release'));
+});
+
+paymentTest('VIP incidents use the designated operational inbox and check its receipt', async t => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'fixture';
+  const posts = [];
+  let ids = [7];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://vip-fixture.invalid/rest/v1/rpc/fn_record_operational_alerts');
+    posts.push(JSON.parse(options.body).p_events[0]);
+    return { ok: true, json: async () => ids };
+  });
+  const h = makeHarness({ claimResult: acquired, dispatchFailure: new Error('timeout'),
+    eventOverride: paidEvent, recordAlert: recordOperationalAlerts });
+  await h.handler(h.req, h.res);
+  assert.equal(h.res.statusCode, 500);
+  assert.equal(posts[0].alertname, 'StripeVipPaymentUnconfirmed');
+  const source = webhookSource.slice(webhookSource.indexOf('async function emitStripeDisputeAlert('),
+    webhookSource.indexOf('async function applyDiamondRefund('));
+  const dispatch = vm.runInNewContext(source + '\nhandleDispute', {
+    alertEventKey, recordOperationalAlerts, getSupabase: () => ({}), stripe: {},
+    reverseVipGift: async () => false, correlateDiamondPurchase: async () => null,
+    correlateLifetimePurchase: async () => null,
+    recordVipPromoReversal: async (_db, _stripe, charge, event, id) => {
+      assert.equal(charge, 'ch_vip');
+      assert.equal(id, 'dp_vip');
+      return { reviewStatus: 'won' };
+    },
+  });
+  const stale = { id: 'dp_vip', charge: 'ch_vip', status: 'under_review', evidence_details: { due_by: 1800000000 } };
+  await dispatch(stale, 'charge.dispute.created');
+  ids = [];
+  await assert.rejects(dispatch({ ...stale, status: 'won' }, 'charge.dispute.closed'), /invalid receipt/);
+  assert.equal(posts.length,3);
+  for (const alert of posts) assert.equal(alert.payload.target_task_id, ALERT_TASK_ID);
+  assert.equal(posts[1].alertname, 'StripeVipDisputeReview');
+  assert.equal(posts[1].payload.evidence_due_by, null);
+  assert.equal(posts[1].payload.dispute_status, 'won');
+  assert.equal(posts[1].event_key, posts[2].event_key);
+});
 
 test('a production test-mode event is rejected before the claim or any mutation', async () => {
   const harness = makeHarness({

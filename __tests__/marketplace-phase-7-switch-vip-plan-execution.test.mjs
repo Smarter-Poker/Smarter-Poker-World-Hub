@@ -455,8 +455,9 @@ function introSubscription() {
 }
 const paidInvoice = (total) => ({
   status: 'paid', paid: true, subscription: SUBSCRIPTION_ID, currency: 'usd', total,
-  id: 'in_bill', customer: CUSTOMER_ID, amount_paid: total, billing_reason: 'subscription_cycle',
+  id: 'in_bill', livemode: false, payment_intent: 'pi_bill', customer: CUSTOMER_ID, amount_paid: total, billing_reason: 'subscription_cycle',
   charge: {
+    id: 'ch_bill', livemode: false, payment_intent: 'pi_bill', amount_captured: total,
     customer: CUSTOMER_ID, invoice: 'in_bill', paid: true, captured: true, amount: total, currency: 'usd',
     status: 'succeeded', refunded: false, disputed: false, amount_refunded: 0,
   },
@@ -473,7 +474,7 @@ test('a member inside the one dollar month cannot switch plan, and Stripe is not
   assert.equal(res.body.error, 'Plan Changes Open After Your First Full-Price Renewal.');
   assert.equal(harness.calls.updates.length, 0);
   assert.deepEqual(harness.calls.invoiceLists, [
-    { subscription: SUBSCRIPTION_ID, status: 'paid', limit: 100, expand: ['data.charge'] },
+    { subscription: SUBSCRIPTION_ID, status: 'paid', limit: 100, expand: ['data.charge', 'data.payment_intent.latest_charge'] },
   ]);
 });
 
@@ -524,8 +525,9 @@ test('an interval change preserves concurrent cancellation, refuses stale period
   assert.equal(declined.calls.auditRows.length, 0);
 });
 
-test('a refunded or disputed full-price invoice does not unlock plan credits', async () => {
-  for (const change of [{ refunded: true }, { disputed: true }, { amount_refunded: 1 }, { customer: 'cus_other' }]) {
+test('an unverified, refunded or disputed full-price invoice does not unlock plan credits', async () => {
+  for (const change of [{ refunded: true }, { disputed: true }, { amount_refunded: 1 }, { customer: 'cus_other' },
+    { amount_captured: 1 }, { livemode: true }, { payment_intent: 'pi_wrong' }]) {
     const row = paidInvoice(2000);
     Object.assign(row.charge, change);
     const { calls, request } = await loadHarness({

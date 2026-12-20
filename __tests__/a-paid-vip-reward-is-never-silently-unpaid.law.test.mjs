@@ -140,7 +140,8 @@ test('explicit verification recovers only its already admitted owner and exact c
 
 test('refund and dispute handling correlates pinned charges and retries failed alerts', async () => {
   const paid = invoice('subscription_create');
-  const stripe = { charges: { retrieve: async () => ({ ...paid.charge, invoice: paid, amount_refunded: 100 }) } };
+  const stripe = { charges: { retrieve: async () => ({ ...paid.charge, invoice: paid, amount_refunded: 100 }) },
+    disputes: { retrieve: async id => ({ id, livemode:false, charge:paid.charge.id, status:'lost' }) } };
   let count = 0;
   for (const event of ['charge.refunded', 'charge.dispute.created', 'charge.dispute.funds_withdrawn', 'charge.dispute.closed']) {
     assert.equal(await recordVipPromoReversal({ rpc: async (name, args) => {
@@ -148,7 +149,7 @@ test('refund and dispute handling correlates pinned charges and retries failed a
       assert.deepEqual(args, { p_stripe_invoice_id: paid.id, p_stripe_subscription_id: SUB, p_event: event, p_charge_id: 'ch_captured' });
       count++;
       return { data: true };
-    } }, stripe, 'ch_captured', event), true);
+    } }, stripe, 'ch_captured', event, 'dp_test'), true);
   }
   assert.equal(count, 4);
   await assert.rejects(recordVipPromoReversal({ rpc: async () => ({ error: new Error('ledger unavailable') }) },
@@ -163,6 +164,7 @@ test('refund and dispute checks follow the same exact payment-intent charge as s
   let intent = { id: paid.payment_intent, livemode: false, invoice: paid.id, latest_charge: charge };
   const stripe = {
     charges: { retrieve: async () => ({ ...charge, invoice: paid }) },
+    disputes: { retrieve: async id => ({ id, livemode:false, charge:charge.id, status:'needs_response' }) },
     paymentIntents: { retrieve: async (id, options) => {
       assert.equal(id, paid.payment_intent);
       assert.deepEqual(options, { expand: ['latest_charge'] });
@@ -177,7 +179,7 @@ test('refund and dispute checks follow the same exact payment-intent charge as s
     reversals++;
     return { data: true };
   } };
-  const reverse = (event = 'charge.refunded') => recordVipPromoReversal(supabase, stripe, charge.id, event);
+  const reverse = (event = 'charge.refunded') => recordVipPromoReversal(supabase, stripe, charge.id, event, 'dp_test');
   assert.equal(await reverse(), true);
   assert.equal(await reverse('charge.dispute.created'), true);
   const original = intent;
@@ -193,6 +195,40 @@ test('refund and dispute checks follow the same exact payment-intent charge as s
   paid.charge = 'ch_else';
   await assert.rejects(reverse(), /Cannot verify/);
   assert.equal(reversals, 2);
+});
+
+test('a favorable dispute and delayed open events cannot newly reverse a VIP award', async () => {
+  const paid = invoice('subscription_cycle');
+  const charge = { ...paid.charge, invoice: paid };
+  const verified = { id:'dp_vip', charge:charge.id, livemode:false, status:'won' };
+  let current = verified;
+  const stripe = {
+    charges: { retrieve: async () => charge },
+    disputes: { retrieve: async id => { assert.equal(id,verified.id); return current; } },
+  };
+  let writes = 0;
+  const db = { rpc: async () => { writes++; return { data:true }; },
+    from(table) {
+      assert.equal(table, 'vip_subscriptions');
+      return { select(){return this}, eq(){return this}, maybeSingle:async()=>({data:{stripe_subscription_id:SUB}}) };
+    } };
+  const reverse = event => recordVipPromoReversal(db, stripe, charge.id, event, verified.id);
+  for (const status of ['won', 'warning_closed', 'prevented']) {
+    current = { ...verified, status };
+    for (const event of ['charge.dispute.closed','charge.dispute.created','charge.dispute.funds_withdrawn']) {
+      assert.equal((await reverse(event)).reviewStatus, status);
+    }
+  }
+  for (const overrides of [{id:'dp_wrong'}, {charge:'ch_wrong'}, {livemode:true}, {status:null}]) {
+    current = { ...verified, ...overrides };
+    await assert.rejects(reverse('charge.dispute.closed'), /verify.*dispute/);
+  }
+  assert.equal(writes,0);
+  current = { ...verified, status:'lost' };
+  assert.equal(await reverse('charge.dispute.closed'),true);
+  charge.amount_refunded = 1;
+  assert.equal(await reverse('charge.refunded'),true);
+  assert.equal(writes,2);
 });
 
 test('only one recurring line for the exact customer, current paid interval and price is authority', () => {

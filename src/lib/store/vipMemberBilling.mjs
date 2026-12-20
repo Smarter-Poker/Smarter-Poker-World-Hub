@@ -1,3 +1,4 @@
+import { verifiedVipIntentCharge, vipPaymentModeMatches } from './vipPromoAwards.mjs';
 import { isVipIntroSubscription, vipFullPriceRenewalDecision } from './vipIntroOffer.mjs';
 import { isVipComebackSubscription } from './vipComebackOffer.mjs';
 
@@ -9,10 +10,20 @@ const iso = n => positiveTime(n) ? new Date(n * 1000).toISOString() : null;
 const money = n => Number.isSafeInteger(n) && n >= 0;
 const options = { timeout: 3500, maxNetworkRetries: 0 };
 
+// The same expanded payment intent can establish charge identity when the
+// invoice has no direct charge. No per-invoice network requests are needed.
+function withCharge(row) {
+  return !row || row.charge || !row.paid ? row : {
+    ...row, charge: verifiedVipIntentCharge(row, row.payment_intent),
+  };
+}
+
 function captured(row, customer) {
   const charge = row?.charge;
   return Boolean(row?.id && row.status === 'paid' && row.paid === true && !row.paid_out_of_band &&
-    id(row.customer) === customer && charge?.paid === true && charge.captured === true &&
+    id(row.customer) === customer && id(charge) && vipPaymentModeMatches(row, charge) &&
+    id(row.payment_intent) && id(charge.payment_intent) === id(row.payment_intent) &&
+    charge.amount_captured === row.amount_paid && charge.paid === true && charge.captured === true &&
     charge.status === 'succeeded' && id(charge.invoice) === row.id && id(charge.customer) === customer &&
     charge.currency === 'usd' && charge.amount === row.amount_paid && money(row.amount_paid) && row.amount_paid > 0);
 }
@@ -23,7 +34,7 @@ export function verifiedRenewalInvoices(list, customer) {
   if (!customer || !Array.isArray(list?.data)) return null;
   return {
     has_more: list.has_more,
-    data: list.data.filter(row => captured(row, customer) && row.billing_reason === 'subscription_cycle' &&
+    data: list.data.map(withCharge).filter(row => captured(row, customer) && row.billing_reason === 'subscription_cycle' &&
       row.charge.refunded === false && row.charge.amount_refunded === 0 && row.charge.disputed === false &&
       row.amount_paid >= 2000),
   };
@@ -54,7 +65,7 @@ export async function readVipMemberBilling(stripe, userId, customer, subscriptio
   try {
     const [live, list] = await Promise.all([
       stripe.subscriptions.retrieve(subscription, {}, options),
-      stripe.invoices.list({ customer, subscription, limit: 24, expand: ['data.charge'] }, options),
+      stripe.invoices.list({ customer, subscription, limit: 24, expand: ['data.charge', 'data.payment_intent.latest_charge'] }, options),
     ]);
     if (live?.id !== subscription || id(live.customer) !== customer ||
         live.metadata?.user_id !== userId || live.metadata.type !== 'subscription' ||
@@ -64,7 +75,7 @@ export async function readVipMemberBilling(stripe, userId, customer, subscriptio
     const invoices = [];
     let partial = Boolean(list.has_more);
     let nextAttempt = null;
-    for (const row of list.data.slice(0, 24)) {
+    for (const row of list.data.slice(0, 24).map(withCharge)) {
       if (!row?.id || id(row.customer) !== customer || id(row.subscription) !== subscription ||
           row.currency !== 'usd' || !['open', 'paid', 'void', 'uncollectible'].includes(row.status) ||
           !iso(row.created) || !money(row.amount_paid) || !money(row.amount_remaining)) {

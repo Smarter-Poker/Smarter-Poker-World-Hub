@@ -189,10 +189,11 @@ const period = 30 * 86400;
 const pdf = 'https://pay.stripe.com/invoice/acct_example/example/pdf?s=private';
 function paidRow(start, end, id) {
   return {
-    id, subscription, customer, created: start, amount_paid: 2000, amount_remaining: 0,
+    id, subscription, customer, livemode: false, payment_intent: 'pi_paid', created: start, amount_paid: 2000, amount_remaining: 0,
     status: 'paid', paid: true, invoice_pdf: pdf, currency: 'usd', billing_reason: 'subscription_cycle',
     lines: { data: [{ type: 'subscription', subscription, period: { start, end } }] },
     charge: {
+      id: 'ch_paid', livemode: false, payment_intent: 'pi_paid', amount_captured: 2000,
       paid: true, captured: true, status: 'succeeded', invoice: id, currency: 'usd', customer,
       amount: 2000, refunded: false, amount_refunded: 0, disputed: false,
     },
@@ -210,7 +211,7 @@ async function billing({ live = card, rows = [latest], preview, offline = false 
     invoices: {
       list: async (params, options) => {
         if (offline) throw new Error('Offline');
-        assert.deepEqual(params, { customer, subscription, limit: 24, expand: ['data.charge'] });
+        assert.deepEqual(params, { customer, subscription, limit: 24, expand: ['data.charge', 'data.payment_intent.latest_charge'] });
         assert.equal(options.maxNetworkRetries, 0);
         return { data: rows };
       },
@@ -235,6 +236,13 @@ test('only the verified subscription owner can see invoices, including signed PD
   for (const url of ['http://pay.stripe.com/invoice/a/pdf','https://pay.stripe.com.attacker.test/invoice/a/pdf',
     'https://pay.stripe.com:444/invoice/a/pdf', 'https://user@pay.stripe.com/invoice/a/pdf',
     'https://pay.stripe.com/unrelated/pdf', 'javascript:alert(1)']) assert.equal(vipInvoicePdf(url), null);
+});
+test('coverage requires the full captured amount and also accepts a bound intent-only charge', async () => {
+  const partial = await billing({ rows: [{ ...latest, charge: { ...latest.charge, amount_captured: 1 } }] });
+  assert.equal(partial.currentSince, null);
+  const payment_intent = { id: latest.payment_intent, invoice: latest.id, livemode: false, latest_charge: latest.charge };
+  const intent = await billing({ rows: [{ ...latest, charge: null, payment_intent }] });
+  assert.equal(intent.currentSince, new Date((second - 100) * 1000).toISOString());
 });
 test('verified coverage does not bridge a gap or include reversed charges', async () => {
   const earlier = paidRow(second - period, second - 100, 'in_prior');
@@ -300,4 +308,83 @@ test('failed or settling Card terms can be canceled without claiming paid access
   assert.match(history, /invoicesAvailable && \(\s+<details/);
   assert.ok(history.includes('billing && !invoicesAvailable'));
   assert.ok(history.includes('billing: invoicesAvailable ? billing : null'));
+});
+
+test('Check Missing Rewards only verifies the signed-in account and confirms an exact reward once', async () => {
+  const page = readFileSync('pages/hub/vip-membership/manage.js', 'utf8');
+  const source = page.slice(page.indexOf('  const runAction ='), page.indexOf('  const switchPlan ='));
+  assert.match(page, /onClick=\{checkRewards\}[\s\S]{0,100}Check Missing Rewards/);
+  const accountId = 'signed-in-member';
+  let signedIn = accountId;
+  let fireDeadline;
+  let result;
+  let action;
+  const requests = [], signals = [];
+  const ref = current => ({ current });
+  const scope = {
+    setTimeout: callback => { fireDeadline = callback; return 1; }, clearTimeout: () => {},
+    committedAccountId: accountId, activeAccountIdRef: ref(accountId), viewOwnerId: accountId,
+    actionBusyRef: ref(false), portalControllerRef: ref(null), actionGenerationRef: ref(0),
+    actionControllerRef: ref(null), accountView: { status: 'ready' }, membership: {},
+    getAuthUser: () => ({ id: signedIn }), MEMBERSHIP_ACTION_TIMEOUT_MS: 1000,
+    retainedMembershipAction: () => ({ identity: 'test', key: 'test' }),
+    clearRetainedMembershipAction() {},
+    setAction: next => { action = typeof next === 'function' ? next(action) : next; },
+    setView: () => assert.fail('Reward checks must not update local entitlement'),
+    authedFetch: async (path, options) => {
+      requests.push([path, options.method, JSON.parse(options.body)]);
+      if (result === 'timeout') return new Promise(() => {});
+      if (result instanceof Error) throw result;
+      return { ok: result.ok ?? true, json: () => Promise.resolve(result) };
+    },
+    loadMembership: () => signals.push('history'),
+    broadcastSync: channel => signals.push(channel),
+    window: { dispatchEvent: e => signals.push(e.type) },
+    CustomEvent: class { constructor(type) { this.type = type; } },
+    VIP_SIGNUP_PROMO: { chips: 25, diamonds: 500, renewalChips: 20, renewalDiamonds: 500 },
+  };
+  const check = Function(...Object.keys(scope), source + '\nreturn checkRewards;')(...Object.values(scope));
+  const valid = { success: true, accountId, status: 'verified', kind: 'renewal', chips: 20, diamonds: 500 };
+  result = valid;
+  await Promise.all([check(), check()]);
+  assert.deepEqual(requests, [['/api/store/check-vip-rewards','POST',{ action: 'check_current_rewards', accountId }]]);
+  assert.equal(action.status, 'success');
+  assert.match(action.message, /20 Promo Chips And 500 Diamonds/);
+  for (const signal of ['history', 'vip-status-changed', 'diamond-balance-refresh', 'smarter_poker_vip_sync', 'smarter_poker_diamond_sync']) {
+    assert.equal(signals.filter(s => s === signal).length, 1, signal);
+  }
+  result = { ...valid, kind: 'signup', chips: 25 };
+  await check();
+  assert.match(action.message, /25 Promo Chips And 500 Diamonds/);
+  for (const change of [{accountId:'other'}, {kind:'signup'}, {chips:19}, {diamonds:1000}, {status:'pending'},
+    {status:'reversed'}, {status:'unavailable'}, {status:'unknown'}, {success:false}, {ok:false}, new Error('offline')]) {
+    result = change instanceof Error ? change : { ...valid, ...change };
+    await check();
+    assert.notEqual(action.status, 'success');
+    assert.match(action.message, /Support|Try Again/);
+  }
+  result = 'timeout';
+  const waiting = check();
+  fireDeadline();
+  await waiting;
+  assert.equal(action.status, 'error');
+  assert.match(action.message, /Do Not Pay Again/);
+  assert.equal(scope.actionBusyRef.current, false);
+  const count = signals.length;
+  result = valid;
+  const late = check();
+  signedIn = 'changed';
+  await late;
+  assert.equal(signals.length, count);
+  assert.notEqual(action.status, 'success');
+});
+
+test('the VIP storefront refreshes eligibility on payment and reentry without treating every active term as free', () => {
+  const store = readFileSync('pages/hub/diamond-store.js','utf8');
+  const hook = readFileSync('src/lib/store/useVipIntroOffer.js','utf8');
+  assert.doesNotMatch(store, /Your Free VIP Runs Until/);
+  assert.match(store, /useVipIntroOffer\(committedStoreAccountId, \{ sync: activeTab === 'vip' \}\)/);
+  assert.match(store, /href="\/hub\/vip-membership\/manage"[^>]*>Check Missing Rewards/);
+  assert.match(hook, /addEventListener\('online'/);
+  assert.match(hook, /removeEventListener\('visibilitychange'/);
 });

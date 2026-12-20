@@ -274,6 +274,23 @@ test('a first $1 month is admitted and its card is recorded for that account', a
   assert.equal(h.state.ledger.status, 'active');
 });
 
+test('Apple Pay and Google Pay honor the observed fingerprint, and a new instrument after refusal is eligible', async () => {
+  for (const type of ['apple_pay', 'google_pay']) {
+    const paymentDetails = { type:'card', card:{ fingerprint:'fp_used', wallet:{type} } };
+    const fingerprints = [{ fingerprint:'fp_used', first_user_id:USER_A, first_subscription_id:'sub_prior' }];
+    const shared = harness({ userId:USER_B, fingerprints, paymentDetails });
+    await shared.run();
+    assert.deepEqual(stripeMutations(shared), ['refund','cancel']);
+    assert.equal(shared.state.ledger,null);
+    assert.equal(shared.state.fingerprints.length,1);
+    const replacement = harness({ userId:USER_B, fingerprints, fingerprint:'fp_new' });
+    await replacement.run();
+    assert.deepEqual(stripeMutations(replacement), []);
+    assert.equal(replacement.state.ledger.status,'active');
+    assert.equal(replacement.state.fingerprints.length,2);
+  }
+});
+
 test('the same account seen again (a Stripe retry) is admitted and writes no second row', async () => {
   const h = harness({
     fingerprints: [{ fingerprint: 'fp_card_1', first_user_id: USER_A, first_subscription_id: SUB }],
@@ -463,7 +480,7 @@ test('the ledger migration: two service-only tables, RLS on, no policies, no for
 });
 
 test('only a proven, fully refunded $1 card reuse closes the signup and releases its exact request', async () => {
-  const { verifiedIntroRefund, refundedIntroSession } =
+  const { verifiedIntroRefund, refundedIntroSession, compensatedIntro } =
     await import('../src/lib/store/vipIntroRefund.mjs');
   const { normalizeVerifiedCheckoutStatus, checkoutRequestReplacementRequired } =
     await import('../src/lib/store/verifiedCheckoutUrl.mjs');
@@ -518,6 +535,31 @@ test('only a proven, fully refunded $1 card reuse closes the signup and releases
   assert.equal(await verifiedIntroRefundReason(stripe, session), 'overlap');
   assert.equal(await verifiedIntroRefund(stripe, session), false);
   assert.equal(await refundedIntroSession(stripe, sub.id), null, 'overlap cannot release a card-reuse claim');
+  assert.deepEqual(await compensatedIntro(stripe, sub.id, 'ch_exact'), { reason: 'overlap', session });
+  const refundSource = webhookSource.slice(webhookSource.indexOf('async function handleRefund('),
+    webhookSource.indexOf('async function ensureCommanderVenueSocialPage('));
+  const refundEvent = { id: 'ch_exact', payment_intent: 'pi_exact', amount: 100, amount_refunded: 100, currency: 'usd' };
+  const released = [];
+  const handleRefund = vm.runInNewContext(refundSource + '\nhandleRefund', {
+    getSupabase: () => ({ from: () => ({
+      select(){return this}, eq(){return this}, maybeSingle: async () => ({data:null})
+    }) }),
+    reverseVipGift: async () => false, correlateLifetimePurchase: async () => null,
+    recordVipPromoReversal: async () => false, VIP_INTRO_OFFER, VIP_DISCOUNTED_ADMISSION_DENIALS,
+    stripe, compensatedIntro, releaseRefundedIntro: async (_db, attempt) => released.push(attempt.id),
+  });
+  await handleRefund(refundEvent);
+  assert.deepEqual(released, []);
+  refund.metadata.smarter_poker_reason = 'vip_intro_card_reused';
+  await handleRefund(refundEvent);
+  assert.deepEqual(released, [session.id]);
+  refund.metadata.smarter_poker_reason = 'vip_acquisition_overlap';
+  assert.equal(await compensatedIntro(stripe, sub.id, 'ch_other'), null);
+  refund.status = 'pending';
+  assert.equal(await compensatedIntro(stripe, sub.id, 'ch_exact'), null);
+  await assert.rejects(handleRefund(refundEvent), /could not be correlated/);
+  assert.deepEqual(released, [session.id]);
+  refund.status = 'succeeded';
   assert.equal(normalize({ refundReason: 'overlap' }).refundReason, 'overlap');
   assert.equal(normalize({ refundReason: 'unknown' }), null);
   assert.equal(normalize({ status: 'pending', refundReason: 'overlap' }), null);
