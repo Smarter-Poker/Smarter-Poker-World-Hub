@@ -580,11 +580,26 @@ export default function SmarterUnlockedWelcomeBanner() {
       } catch (_) {
         /* non-blocking */
       }
-      trackSeoFunnelEvent('seo_post_signup_activation_shown', {
-        unlock_key: unlockKey,
-        source: parsed.source || 'seo-unlock',
-        pathname: path,
-      });
+      const trackedKey = `sp:seo-activation-tracked:${unlockKey}`;
+      let alreadyTracked = false;
+      try {
+        alreadyTracked = window.sessionStorage.getItem(trackedKey) === '1';
+      } catch (_) {
+        alreadyTracked = false;
+      }
+      if (!alreadyTracked) {
+        try {
+          window.sessionStorage.setItem(trackedKey, '1');
+        } catch (_) {
+          /* non-blocking */
+        }
+        trackSeoFunnelEvent('seo_post_signup_activation_shown', {
+          unlock_key: unlockKey,
+          source: parsed.source || 'seo-unlock',
+          entry_surface: parsed.source || 'seo-unlock',
+          pathname: path,
+        });
+      }
     } catch (_) {
       setBannerState(null);
     }

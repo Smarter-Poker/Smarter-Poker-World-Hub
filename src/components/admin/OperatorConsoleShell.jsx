@@ -91,7 +91,7 @@ export default function OperatorConsoleShell({ children }) {
         const token = await resolveFreshAccessToken(false);
         if (!token || !active) return;
         const res = await fetch('/api/auth/mfa/check-trusted', {
-          method: 'POST',
+          method: 'GET',
           headers: { Authorization: `Bearer ${token}` },
           credentials: 'include',
         });

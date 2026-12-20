@@ -53,8 +53,12 @@ export default async function handler(req, res) {
   try {
     if (!applyRateLimit(req, res, LIMITS.auth)) return;
 
-    if (req.method !== 'POST') {
+    if (req.method !== 'POST' && req.method !== 'GET') {
         return res.status(405).json({ error: 'Method not allowed' });
+    }
+    const isReadOnlyStatus = req.method === 'GET';
+    if (isReadOnlyStatus) {
+        res.setHeader('Cache-Control', 'no-store, max-age=0');
     }
 
     const supabase = getSupabase();
@@ -106,6 +110,16 @@ export default async function handler(req, res) {
     const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
     if (!(trusted.epoch >= proofEpoch)) {
         return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify', methods });
+    }
+
+    // Read-only GET requests (used by OperatorConsoleShell status pills) inspect
+    // factor and trusted-device state without mutating cookies or minting a session.
+    if (isReadOnlyStatus) {
+        return res.status(200).json({
+            mfaEnabled: true,
+            trusted: true,
+            methods,
+        });
     }
 
     // ── Trusted. Mint a fresh 12h session cookie. ───────────────────────

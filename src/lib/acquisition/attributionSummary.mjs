@@ -424,8 +424,18 @@ export function summarizeSignupAttribution(users, options = {}) {
   };
 }
 
-function isSyntheticProbeUser(user) {
-  if (!user || user.deleted_at) {
+const INTERNAL_SYNTHETIC_DOMAIN_RE = /@([a-z0-9-]+\.)*(smarter\.poker|pepnationlab\.com|bekavactrading\.com)$/i;
+const EXAMPLE_RESERVED_DOMAIN_RE = /@example\.(com|org|net)$/i;
+const SYNTHETIC_LOCAL_EXAMPLE_RE = /^(qa\.|qa-|test[._-]|pnm-|smoke[._-]|zz\d)/i;
+const SYNTHETIC_UNAME_RE = /^(deleted-|crest_cert_|postdeploy|certpost|reels_qa|trivia_canary|codex-|probe_|synthetic_)/i;
+
+function isSyntheticProbeUser(user, options = {}) {
+  const excludeExampleDomains = options.excludeExampleDomains !== false;
+  if (!user || user.deleted_at || user.is_anonymous === true) {
+    return true;
+  }
+  const uid = String(user?.id || '');
+  if (uid.startsWith('00000000-0000-0000-0000-')) {
     return true;
   }
   const email = cleanLower(user?.email || '');
@@ -439,12 +449,12 @@ function isSyntheticProbeUser(user) {
     email.endsWith('.local') ||
     email.endsWith('.test') ||
     email.endsWith('@hydra.bot') ||
-    email.endsWith('@smarter.poker') ||
-    email.endsWith('.smarter.poker') ||
     email.includes('@probe.') ||
     email.endsWith('@mail.tm') ||
     email.startsWith('signup_probe') ||
-    email.startsWith('probe-')
+    email.startsWith('probe-') ||
+    INTERNAL_SYNTHETIC_DOMAIN_RE.test(email) ||
+    (EXAMPLE_RESERVED_DOMAIN_RE.test(email) && (excludeExampleDomains || SYNTHETIC_LOCAL_EXAMPLE_RE.test(email)))
   ) {
     return true;
   }
@@ -453,38 +463,35 @@ function isSyntheticProbeUser(user) {
     return true;
   }
   const uname = cleanLower(meta.username || meta.poker_alias || meta.display_name || user?.username || '');
-  if (
-    uname.startsWith('postdeploy') ||
-    uname.startsWith('crest_cert_') ||
-    uname.startsWith('certpost') ||
-    uname.startsWith('probe_') ||
-    uname.startsWith('synthetic_')
-  ) {
+  if (uname && SYNTHETIC_UNAME_RE.test(uname)) {
     return true;
   }
   return false;
 }
 
-const SYNTHETIC_PROFILE_UNAME_RE = /^(postdeploy|crest_cert_|certpost|probe_|synthetic_)/i;
-
-function isNonHumanProfile(profile) {
+function isNonHumanProfile(profile, certAccountIds = null) {
+  if (profile?.id && certAccountIds && certAccountIds.has(profile.id)) return true;
   if (!profile || typeof profile !== 'object') return false;
   if (profile.is_horse === true) return true;
   const uname = typeof profile.username === 'string' ? profile.username.trim() : '';
-  return Boolean(uname && SYNTHETIC_PROFILE_UNAME_RE.test(uname));
+  return Boolean(uname && SYNTHETIC_UNAME_RE.test(uname));
 }
 
 async function fetchPublicProfileMap(sb, userIds) {
   const map = new Map();
+  const certIds = new Set();
   if (!sb || typeof sb.from !== 'function' || !Array.isArray(userIds) || userIds.length === 0) {
-    return map;
+    return { map, certIds };
   }
+  const sliceIds = userIds.slice(0, 500);
+  const BATCH_SIZE = 100;
   try {
-    let q = sb
-      .from('profiles')
-      .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
-    if (typeof q?.in === 'function') {
-      q = q.in('id', userIds.slice(0, 500));
+    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+      let q = sb
+        .from('profiles')
+        .select('id, username, display_name, is_horse, phone_verified, email_verified, social_profile_completed, total_hands_played');
+      if (typeof q?.in !== 'function') break;
+      q = q.in('id', sliceIds.slice(start, start + BATCH_SIZE));
       const res = await q;
       if (!res?.error && Array.isArray(res?.data)) {
         for (const row of res.data) {
@@ -495,7 +502,51 @@ async function fetchPublicProfileMap(sb, userIds) {
   } catch {
     /* non-blocking: fall back to Auth metadata filtering only */
   }
-  return map;
+  try {
+    for (let start = 0; start < sliceIds.length; start += BATCH_SIZE) {
+      let cq = sb.from('ca_cert_accounts').select('user_id, active');
+      if (typeof cq?.in !== 'function') break;
+      cq = cq.in('user_id', sliceIds.slice(start, start + BATCH_SIZE));
+      const cRes = await cq;
+      if (!cRes?.error && Array.isArray(cRes?.data)) {
+        for (const row of cRes.data) {
+          if (row?.user_id && row.active !== false) certIds.add(row.user_id);
+        }
+      }
+    }
+  } catch {
+    /* non-blocking */
+  }
+  return { map, certIds };
+}
+
+function computePctDelta(current, previous) {
+  const cur = Number(current || 0);
+  const prev = Number(previous || 0);
+  if (prev <= 0) return cur > 0 ? 100 : 0;
+  return Math.round(((cur - prev) / prev) * 1000) / 10;
+}
+
+function buildDailySeries(users, nowMs, days = 7) {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const buckets = [];
+  const byKey = new Map();
+  const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const dt = new Date(nowMs - i * dayMs);
+    const key = dt.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const entry = { date: key, label: fmt.format(dt), count: 0 };
+    buckets.push(entry);
+    byKey.set(key, entry);
+  }
+  for (const user of users) {
+    const ms = Date.parse(user?.created_at || '');
+    if (!Number.isFinite(ms)) continue;
+    const key = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const entry = byKey.get(key);
+    if (entry) entry.count += 1;
+  }
+  return buckets;
 }
 
 /**
@@ -519,6 +570,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
   const now = Number.isFinite(options.now) ? options.now : Date.now();
   const recentLimit =
     Number.isInteger(options.recentLimit) && options.recentLimit > 0 ? options.recentLimit : 15;
+  const excludeExampleDomains = options.excludeExampleDomains !== false;
 
   const empty = summarizeSignupAttribution([]);
   const emptyCounts = {
@@ -527,8 +579,19 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
     new_users_24h: 0,
     new_users_7d: 0,
     last_signup_at: null,
+    excludedSyntheticCount: 0,
+    excluded24h: 0,
+    excluded7d: 0,
   };
-  const buildResult = (available, truncated, users7d, latestRealMs, recentSignups = [], excludedSyntheticCount = 0) => {
+  const buildResult = (
+    available,
+    truncated,
+    users7d,
+    latestRealMs,
+    recentSignups = [],
+    excludedStats = { total: 0, h24: 0, d7: 0 },
+    priorStats = { prior24h: 0, prior7d: 0 },
+  ) => {
     const cutoff24h = now - 24 * 60 * 60 * 1000;
     const cutoff1h = now - 60 * 60 * 1000;
     const cutoff15m = now - 15 * 60 * 1000;
@@ -554,8 +617,19 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       new_users_24h: users24h.length,
       new_users_7d: users7d.length,
       last_signup_at: Number.isFinite(latestRealMs) ? new Date(latestRealMs).toISOString() : null,
-      excludedSyntheticCount,
+      excludedSyntheticCount: excludedStats.total,
+      excluded24h: excludedStats.h24,
+      excluded7d: excludedStats.d7,
     } : emptyCounts;
+    const dailySeries = available ? buildDailySeries(users7d, now, windowDays) : [];
+    const deltas = available ? {
+      last24h: users24h.length,
+      prior24h: priorStats.prior24h,
+      dayDeltaPct: computePctDelta(users24h.length, priorStats.prior24h),
+      last7d: users7d.length,
+      prior7d: priorStats.prior7d,
+      weekDeltaPct: computePctDelta(users7d.length, priorStats.prior7d),
+    } : null;
     const attribution = {
       available,
       truncated,
@@ -570,6 +644,8 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       truncated,
       attribution,
       realCounts: available ? realCounts : null,
+      dailySeries,
+      deltas,
       recentSignups,
     };
   };
@@ -579,13 +655,19 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
   }
 
   const cutoff7d = now - windowDays * 24 * 60 * 60 * 1000;
+  const cutoff14d = now - windowDays * 2 * 24 * 60 * 60 * 1000;
+  const cutoff24h = now - 24 * 60 * 60 * 1000;
+  const cutoff48h = now - 48 * 60 * 60 * 1000;
   const startedAt = Date.now();
 
   try {
     const candidates7d = [];
+    const candidatesPrior7d = [];
     const allCleanCandidates = [];
     let latestRealMs = NaN;
     let excludedSyntheticCount = 0;
+    let excluded24h = 0;
+    let excluded7d = 0;
     let truncated = false;
     let pagesFetched = 0;
 
@@ -619,17 +701,21 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       const pageUsers = Array.isArray(data?.users) ? data.users : [];
       for (const user of pageUsers) {
         if (!user) continue;
-        if (isSyntheticProbeUser(user)) {
+        const createdMs = Date.parse(user.created_at || '');
+        if (isSyntheticProbeUser(user, { excludeExampleDomains })) {
           excludedSyntheticCount += 1;
+          if (Number.isFinite(createdMs) && createdMs >= cutoff7d) excluded7d += 1;
+          if (Number.isFinite(createdMs) && createdMs >= cutoff24h) excluded24h += 1;
           continue;
         }
-        const createdMs = Date.parse(user.created_at || '');
         if (!Number.isFinite(createdMs) || createdMs > now + 60_000) continue;
         if (!Number.isFinite(latestRealMs) || createdMs > latestRealMs) {
           latestRealMs = createdMs;
         }
         if (createdMs >= cutoff7d) {
           candidates7d.push(user);
+        } else if (createdMs >= cutoff14d) {
+          candidatesPrior7d.push(user);
         }
         if (options.includeRecent) {
           allCleanCandidates.push({ user, createdMs });
@@ -640,7 +726,7 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       }
       const firstMs = Date.parse(pageUsers[0]?.created_at || '');
       const lastMs = Date.parse(pageUsers[pageUsers.length - 1]?.created_at || '');
-      if (Number.isFinite(firstMs) && Number.isFinite(lastMs) && firstMs >= lastMs && lastMs < cutoff7d) {
+      if (Number.isFinite(firstMs) && Number.isFinite(lastMs) && firstMs >= lastMs && lastMs < cutoff14d) {
         break;
       }
       if (page === maxPages) {
@@ -648,22 +734,38 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
       }
     }
 
-    // Cross-check recent 7d users (+ top recent fallback) against public profiles
-    // columns to exclude horses and synthetic usernames cleanly.
+    // Cross-check recent 14d users (+ top recent fallback) against public profiles
+    // & ca_cert_accounts to exclude horses, cert accounts, and synthetic usernames.
     const recentPool = options.includeRecent
       ? allCleanCandidates.sort((a, b) => b.createdMs - a.createdMs).slice(0, Math.max(recentLimit * 3, 45)).map((x) => x.user)
       : [];
-    const lookupIds = [...new Set([...candidates7d.map((u) => u.id), ...recentPool.map((u) => u.id)].filter(Boolean))];
-    const profileMap = await fetchPublicProfileMap(sb, lookupIds);
+    const lookupIds = [
+      ...new Set([
+        ...candidates7d.map((u) => u.id),
+        ...candidatesPrior7d.map((u) => u.id),
+        ...recentPool.map((u) => u.id),
+      ].filter(Boolean)),
+    ];
+    const { map: profileMap, certIds } = await fetchPublicProfileMap(sb, lookupIds);
 
     const verified7d = [];
     for (const u of candidates7d) {
-      if (isNonHumanProfile(profileMap.get(u.id))) {
+      const p = profileMap.get(u.id);
+      if (certIds.has(u.id) || isNonHumanProfile(p, certIds)) {
         excludedSyntheticCount += 1;
+        excluded7d += 1;
+        const ms = Date.parse(u.created_at || '');
+        if (Number.isFinite(ms) && ms >= cutoff24h) excluded24h += 1;
       } else {
         verified7d.push(u);
       }
     }
+    const verifiedPrior7d = candidatesPrior7d.filter((u) => !certIds.has(u.id) && !isNonHumanProfile(profileMap.get(u.id), certIds));
+    const prior24h = verified7d.filter((u) => {
+      const ms = Date.parse(u.created_at || '');
+      return Number.isFinite(ms) && ms >= cutoff48h && ms < cutoff24h;
+    }).length;
+
     let verifiedLatestMs = latestRealMs;
     if (verified7d.length > 0) {
       verifiedLatestMs = verified7d.reduce((max, u) => {
@@ -674,17 +776,24 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
 
     const recentSignups = options.includeRecent
       ? recentPool
-        .filter((u) => !isNonHumanProfile(profileMap.get(u.id)))
+        .filter((u) => !certIds.has(u.id) && !isNonHumanProfile(profileMap.get(u.id), certIds))
         .slice(0, recentLimit)
         .map((u) => {
           const p = profileMap.get(u.id) || {};
           const meta = extractUserMeta(u);
+          const appMeta = extractAppMeta(u);
+          const isUnproven = appMeta.email_ownership === 'unproven';
+          const emailVerified = Boolean((u.email_confirmed_at && !isUnproven) || p.email_verified === true);
+          const emailStatus = emailVerified
+            ? 'verified'
+            : (u.email_confirmed_at && isUnproven ? 'unproven' : 'unconfirmed');
           return {
             id: u.id || null,
             username: p.username || meta.username || null,
             displayName: p.display_name || null,
             authProvider: resolveAuthProvider(u),
-            emailVerified: Boolean(u.email_confirmed_at || p.email_verified === true),
+            emailVerified,
+            emailStatus,
             phoneVerified: p.phone_verified === true,
             profileCompleted: p.social_profile_completed === true,
             totalHandsPlayed: Number(p.total_hands_played || 0),
@@ -693,7 +802,15 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
         })
       : [];
 
-    return buildResult(true, truncated, verified7d, verifiedLatestMs, recentSignups, excludedSyntheticCount);
+    return buildResult(
+      true,
+      truncated,
+      verified7d,
+      verifiedLatestMs,
+      recentSignups,
+      { total: excludedSyntheticCount, h24: excluded24h, d7: excluded7d },
+      { prior24h, prior7d: verifiedPrior7d.length },
+    );
   } catch {
     return buildResult(false, false, [], NaN, []);
   }
@@ -705,6 +822,10 @@ export async function loadRealHumanSignupActivity(sb, options = {}) {
  * never slow down or break /api/health/signup or /admin/signup-health.
  */
 export async function loadRecentSignupAttribution(sb, options = {}) {
-  const result = await loadRealHumanSignupActivity(sb, { ...options, includeRecent: false });
+  const result = await loadRealHumanSignupActivity(sb, {
+    ...options,
+    includeRecent: false,
+    excludeExampleDomains: options.excludeExampleDomains === true,
+  });
   return result.attribution;
 }

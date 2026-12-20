@@ -172,6 +172,20 @@ export async function getServerSideProps({ req, res }) {
             }));
     }
 
+    const rawView24h = Number(healthRes?.data?.new_users_24h || 0);
+    const real24h = useCanonicalCounts ? Number(realActivity.realCounts.new_users_24h || 0) : rawView24h;
+    const filteredSynthetic24h = useCanonicalCounts
+        ? Math.max(Math.max(0, rawView24h - real24h), Number(realActivity.realCounts.excluded24h || 0))
+        : 0;
+    const signupTrend = useCanonicalCounts
+        ? {
+            dailySeries: Array.isArray(realActivity.dailySeries) ? realActivity.dailySeries : [],
+            deltas: realActivity.deltas || null,
+            filteredSynthetic24h,
+            filteredSynthetic7d: Number(realActivity.realCounts.excluded7d || 0),
+        }
+        : null;
+
     return {
         props: {
             health: mergedHealth,
@@ -181,6 +195,7 @@ export async function getServerSideProps({ req, res }) {
             generatedAt: new Date().toISOString(),
             dataSources: buildSignupDataSources(process.env),
             recentSignups,
+            signupTrend,
             growth,
             attribution,
             seoFunnel,
@@ -347,6 +362,7 @@ export default function SignupHealthDashboard(props) {
         generatedAt: props.generatedAt || null,
         dataSources: props.dataSources || null,
         recentSignups: Array.isArray(props.recentSignups) ? props.recentSignups : [],
+        signupTrend: props.signupTrend || null,
         growth: props.growth || null,
         kingsClubInvites: props.kingsClubInvites || null,
         kingsClubTickets: Array.isArray(props.kingsClubTickets) ? props.kingsClubTickets : [],
@@ -438,6 +454,7 @@ export default function SignupHealthDashboard(props) {
                 generatedAt: json.generatedAt || new Date().toISOString(),
                 dataSources: json.dataSources || prev.dataSources || null,
                 recentSignups: Array.isArray(json.recentSignups) ? json.recentSignups : [],
+                signupTrend: json.signupTrend !== undefined ? json.signupTrend : prev.signupTrend,
                 growth: json.growth || prev.growth || null,
                 kingsClubInvites: json.kingsClubInvites || null,
                 kingsClubTickets: Array.isArray(json.kingsClubTickets) ? json.kingsClubTickets : [],
@@ -528,7 +545,7 @@ export default function SignupHealthDashboard(props) {
         }
     }, [state.loading, state.hasPayload]);
 
-    const { loading, slowLoading, slowCached, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload, dataSources, recentSignups } = state;
+    const { loading, slowLoading, slowCached, health, heartbeats, errors, error, viewWarning, generatedAt, hasPayload, dataSources, recentSignups, signupTrend } = state;
     if (loading && !hasPayload) {
         return (
             <main className={consoleStyles.surface} style={S.page}>
@@ -685,7 +702,14 @@ export default function SignupHealthDashboard(props) {
 
             {health && (
                 <section id="counts" className={consoleStyles.panel} style={{ ...S.section, scrollMarginTop: 76 }}>
-                    <h2 style={S.h2}>Counts</h2>
+                    <div style={S.attrHeader}>
+                        <h2 style={{ ...S.h2, marginBottom: 0 }}>Counts</h2>
+                        {signupTrend?.filteredSynthetic24h > 0 && (
+                            <span data-testid="filtered-synthetic-pill" style={S.attrBadge}>
+                                Filtered {signupTrend.filteredSynthetic24h} Synthetic / Cert Runs (24h)
+                            </span>
+                        )}
+                    </div>
                     <div style={S.grid}>
                         <Stat label="Real Signups (15m)" value={health.new_users_15m} hint="Excludes Probes" />
                         <Stat label="Real Signups (1h)" value={health.new_users_1h} />
@@ -703,6 +727,8 @@ export default function SignupHealthDashboard(props) {
                     </p>
                 </section>
             )}
+
+            <SignupTrendCard trend={signupTrend} />
 
             <LatestRealSignupsCard signups={recentSignups} nowMs={nowMs} />
 
@@ -1572,6 +1598,68 @@ function DataSourcesStrip({ dataSources, slowLoading, slowCached }) {
     );
 }
 
+function formatDeltaLabel(pct) {
+    if (typeof pct !== 'number' || !Number.isFinite(pct)) return 'N/A';
+    if (pct > 0) return `+${pct}%`;
+    return `${pct}%`;
+}
+
+function SignupTrendCard({ trend }) {
+    const series = Array.isArray(trend?.dailySeries) ? trend.dailySeries : [];
+    const deltas = trend?.deltas || null;
+    if (!deltas && series.length === 0) return null;
+    const maxDay = series.reduce((m, row) => Math.max(m, Number(row.count || 0)), 1);
+
+    return (
+        <section
+            id="signup-trend"
+            aria-labelledby="signup-trend-title"
+            data-testid="signup-trend-card"
+            className={consoleStyles.panel}
+            style={{ ...S.section, borderRadius: 0, border: '1px solid #2b4663', background: '#0a1a2b', scrollMarginTop: 76 }}
+        >
+            <div style={S.attrHeader}>
+                <div>
+                    <h2 id="signup-trend-title" style={{ ...S.h2, marginBottom: 6, color: '#f2f7ff' }}>
+                        7-Day Real Human Signup Trend
+                    </h2>
+                    <p style={{ ...S.p, color: '#bdd0e2' }}>
+                        Day-By-Day Verified Human Signups (America/Chicago) With Period-Over-Period Deltas.
+                    </p>
+                </div>
+                {deltas && (
+                    <div style={S.badgeGroup}>
+                        <span style={{ ...S.attrBadge, borderColor: deltas.dayDeltaPct >= 0 ? '#166534' : '#991b1b', color: deltas.dayDeltaPct >= 0 ? '#65e8aa' : '#fca5a5' }}>
+                            24h Vs Prior 24h: {deltas.last24h} Vs {deltas.prior24h} ({formatDeltaLabel(deltas.dayDeltaPct)})
+                        </span>
+                        <span style={{ ...S.attrBadge, borderColor: deltas.weekDeltaPct >= 0 ? '#166534' : '#991b1b', color: deltas.weekDeltaPct >= 0 ? '#65e8aa' : '#fca5a5' }}>
+                            7d Vs Prior 7d: {deltas.last7d} Vs {deltas.prior7d} ({formatDeltaLabel(deltas.weekDeltaPct)})
+                        </span>
+                    </div>
+                )}
+            </div>
+
+            {series.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {series.map((day) => {
+                        const cnt = Number(day.count || 0);
+                        const pctWidth = cnt > 0 ? Math.max(4, Math.round((cnt / maxDay) * 100)) : 0;
+                        return (
+                            <div key={day.date} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 44px', alignItems: 'center', gap: 10 }}>
+                                <span style={{ fontSize: 12, color: '#bdd0e2', fontWeight: 600 }}>{day.label}</span>
+                                <div style={{ height: 12, background: '#071321', border: '1px solid #1e3a57' }}>
+                                    <div style={{ height: '100%', width: `${pctWidth}%`, background: '#38bdf8' }} />
+                                </div>
+                                <span style={{ fontSize: 13, fontWeight: 700, color: '#f2f7ff', textAlign: 'right' }}>{cnt}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </section>
+    );
+}
+
 function LatestRealSignupsCard({ signups, nowMs }) {
     const [copiedId, setCopiedId] = useState(null);
     const copyTimerRef = useRef(null);
@@ -1644,7 +1732,7 @@ function LatestRealSignupsCard({ signups, nowMs }) {
                                         <td style={S.td}><code>{row.authProvider || 'email'}</code></td>
                                         <td style={S.td}>
                                             <div style={{ fontSize: 12, color: row.emailVerified ? '#65e8aa' : '#aabcc4' }}>
-                                                Email: {row.emailVerified ? 'Verified' : 'Unverified'}
+                                                Email: {row.emailVerified ? 'Verified' : (row.emailStatus === 'unproven' ? 'Pending Link' : 'Unconfirmed')}
                                             </div>
                                             <div style={{ fontSize: 12, color: row.phoneVerified ? '#65e8aa' : '#aabcc4' }}>
                                                 Phone: {row.phoneVerified ? 'Verified' : 'Unverified'}
