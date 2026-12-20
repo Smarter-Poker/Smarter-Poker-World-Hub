@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { CONTINUITY_PREFIX, createContinuityController, readLocalContinuity, visibleMessageBoundary } from '../src/lib/messengerContinuity.mjs';
+import { DRAFT_SAVE_DELAY_MS, POSITION_SAVE_DELAY_MS } from '../src/lib/messenger/continuityBudget.mjs';
+import { createContinuityRelay } from '../src/lib/messenger/continuityRelay.mjs';
 
 const id = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 const actor = id(1), conversation = id(2), other = id(3), message = id(4);
@@ -188,11 +190,12 @@ test('draft and position debounce independently; pagehide flushes both finite wr
     const timers = new Map(), listeners = new Map(), effects = [], disk = storage(), calls = [];
     let timerId = 0;
     const fakeWindow = { localStorage: disk, addEventListener: (name, handler) => listeners.set(name, handler), removeEventListener: name => listeners.delete(name) };
-    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', source + '\nreturn useMessengerContinuity;');
+    const factory = new Function('useEffect', 'useRef', 'useState', 'createContinuityController', 'CONTINUITY_PREFIX', 'isMessageId', 'broadcastSync', 'listenBroadcast', 'authedFetch', 'getAccessToken', 'window', 'document', 'setTimeout', 'clearTimeout', 'createContinuityRelay', 'DRAFT_SAVE_DELAY_MS', 'POSITION_SAVE_DELAY_MS', source + '\nreturn useMessengerContinuity;');
     const useHook = factory(callback => effects.push(callback), value => ({ current: value }), () => [0, () => {}], createContinuityController, CONTINUITY_PREFIX,
         input => /^[\da-f-]{36}$/i.test(input), () => {}, () => () => {}, async (_, options) => {
             const body = JSON.parse(options.body); calls.push(body); return { ok: true, status: 200, json: async () => body.action === 'read' ? { success: true, states: {}, pins: [], saved: [] } : { success: true, revision: body.expectedRevision + 1 } };
-        }, () => 'local-fixture', fakeWindow, { visibilityState: 'visible' }, callback => { timers.set(++timerId, callback); return timerId; }, key => timers.delete(key));
+        }, () => 'local-fixture', fakeWindow, { visibilityState: 'visible' }, callback => { timers.set(++timerId, callback); return timerId; }, key => timers.delete(key),
+        createContinuityRelay, DRAFT_SAVE_DELAY_MS, POSITION_SAVE_DELAY_MS);
     const hook = useHook({ actorId: actor, scope: 'one', workspace: { workspace: 'social' }, identityRef: { current: actor } });
     const cleanup = effects[0]();
     hook.edit(conversation, 'draft', { text: 'Typing', replyToId: null }); hook.edit(conversation, 'position', { messageId: message, offset: -4 });

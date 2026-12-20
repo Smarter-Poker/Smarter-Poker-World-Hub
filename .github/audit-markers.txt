@@ -1450,6 +1450,9 @@
 #  above it saying what it protects and which incident it came from.
 # ============================================================================
 
+MSGR-AUTOSAVE-BUDGET-1
+MSGR-CONTINUITY-NO-SELF-ECHO-1
+RATELIMIT-ONE-COUNTER-PER-CAP-1
 REELS-DELETE-1
 REELS-DELETE-2
 TRAIN-ACHIEVEMENTS-A11Y-1

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { authedFetch, getAccessToken } from '../lib/authUtils';
 import { CONTINUITY_PREFIX, createContinuityController, isMessageId } from '../lib/messengerContinuity.mjs';
 import { broadcastSync, listenBroadcast } from '../lib/broadcastSync';
+import { DRAFT_SAVE_DELAY_MS, POSITION_SAVE_DELAY_MS } from '../lib/messenger/continuityBudget.mjs';
+import { createContinuityRelay } from '../lib/messenger/continuityRelay.mjs';
 
 export default function useMessengerContinuity({ actorId, scope, workspace, identityRef }) {
     const [, render] = useState(0);
@@ -11,11 +13,13 @@ export default function useMessengerContinuity({ actorId, scope, workspace, iden
         const next = { scope, actorId, mounted: true };
         let storage = null;
         try { if (typeof window !== 'undefined') storage = window.localStorage; } catch { /* Reported if a local write is attempted. */ }
+        // The relay announces this page's saves and ignores its own
+        // announcements, so a save is never answered by this page's re-read.
+        next.relay = createContinuityRelay({ actorId, workspace, broadcast: broadcastSync, listen: listenBroadcast });
         next.controller = createContinuityController({ actorId, workspace, storage,
             isCurrent: () => owner.current === next && identityRef.current === actorId,
             changed: () => { if (next.mounted) render(value => value + 1); },
-            committed: (conversationId, receipt) => broadcastSync('smarter_poker_continuity_sync', { actorId, conversationId, workspace,
-                receipt: { field: receipt.field, revision: receipt.revision, ...(receipt.field === 'saved' ? { value: receipt.value } : {}) } }),
+            committed: (conversationId, receipt) => next.relay.publish(conversationId, receipt),
             request: async body => {
                 const response = await authedFetch('/api/messenger/continuity', {
                     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAccessToken()}` },
@@ -40,9 +44,7 @@ export default function useMessengerContinuity({ actorId, scope, workspace, iden
         activeOwner.mounted = true;
         if (actorId) void controller.read();
         const refresh = () => { if (document.visibilityState === 'visible' && actorId) void controller.read(); };
-        const stop = listenBroadcast('smarter_poker_continuity_sync', event => {
-            if (event?.actorId === actorId) controller.acceptCommit(event.conversationId, event.receipt, event.workspace);
-        });
+        const stop = activeOwner.relay.subscribe((conversationId, receipt, eventWorkspace) => controller.acceptCommit(conversationId, receipt, eventWorkspace));
         const storage = event => {
             const prefix = `${CONTINUITY_PREFIX}${actorId}:`;
             if (event.key?.startsWith(prefix) && isMessageId(event.key.slice(prefix.length))) controller.acceptLocal(event.key.slice(prefix.length));
@@ -64,7 +66,7 @@ export default function useMessengerContinuity({ actorId, scope, workspace, iden
         if (!controller.edit(conversationId, field, value)) return;
         const key = `${scope}:${conversationId}:${field}`;
         clearTimeout(timers.current.get(key)?.timer);
-        const timer = setTimeout(() => { timers.current.delete(key); void controller.write(conversationId, field); }, field === 'draft' ? 600 : 400);
+        const timer = setTimeout(() => { timers.current.delete(key); void controller.write(conversationId, field); }, field === 'draft' ? DRAFT_SAVE_DELAY_MS : POSITION_SAVE_DELAY_MS);
         timers.current.set(key, { timer, controller, conversationId, field });
     };
     return { controller, edit, flush };

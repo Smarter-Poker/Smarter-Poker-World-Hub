@@ -144,7 +144,14 @@ export function rateLimit(req, { max = 60, windowMs = 60_000, scope = '' } = {})
     // unauthenticated endpoints, and TOTP brute-force via refresh-token
     // rotation on the MFA endpoints. The IP bucket is now ALWAYS enforced;
     // the token bucket is enforced additionally when present.
-    const endpoint = (req.url?.split('?')[0] || '') + scope;
+    // [2026-12-20] ONE COUNTER PER CAP (RATELIMIT-ONE-COUNTER-PER-CAP-1). The counter used to be named by the
+    // address alone, so a route that applies two caps to one address (reads
+    // at 120 a minute, saves at 30) kept a single count for both, and a save
+    // was refused once reads + saves passed the SAVE cap. That is what showed
+    // "Too many requests" above the messenger composer: draft re-reads spent
+    // the allowance for draft saves. The cap is now part of the counter's
+    // name, so traffic under one cap can never use up another cap's allowance.
+    const endpoint = `${(req.url?.split('?')[0] || '') + scope}::${max}/${windowMs}`;
     const now = Date.now();
 
     const tokenId = getTokenIdentifier(req);
