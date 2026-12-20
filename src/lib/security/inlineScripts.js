@@ -84,6 +84,10 @@ const LAST_ROUTE_RESTORE_SCRIPT = `
                                     var pathname = path.split(/[?#]/)[0].replace(/\\/+$/, '') || '/';
                                     if (pathname === '/' || pathname === '/hub') return;
                                     if (/^\\/auth(\\/|$)/.test(pathname)) return;
+                                    if (/^\\/(?:admin|hub\\/admin)(\\/|$)/.test(pathname)) {
+                                        try { localStorage.removeItem(LAST_ROUTE_KEY); } catch (_e) {}
+                                        return;
+                                    }
                                     if (/^\\/(404|500|_error)(\\/|$)/.test(pathname)) return;
                                     sessionStorage.setItem(SESSION_ALIVE_KEY, '1');
                                     location.replace(path);

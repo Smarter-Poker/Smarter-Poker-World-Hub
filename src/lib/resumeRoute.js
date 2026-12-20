@@ -25,8 +25,9 @@
  * killed PWA, which is what lets that script tell a launch from a navigation.
  *
  * What is never recorded: /auth (the login flow must not be a destination),
- * error pages, the root, and anything carrying authError=, which is a
- * sign-out landing.
+ * /admin and /hub/admin (internal operator/diagnostic pages opened by alert
+ * taps must never hijack PWA relaunch), error pages, the root, and anything
+ * carrying authError=, which is a sign-out landing.
  *
  * THE HUB IS RECORDED, AND IT IS THE DEFAULT (Dan, 2026-10-24). Dan, verbatim:
  * "WHEN I ADD SMARTER.POKER TO THE DESKTOP, IT CONSTANTLY LOADS FROM THE
@@ -61,6 +62,8 @@ export const HUB_PATH = '/hub';
 const NOT_RECORDABLE = [
     /^\/$/,
     /^\/auth(\/|$)/,
+    /^\/admin(\/|$)/,
+    /^\/hub\/admin(\/|$)/,
     /^\/(404|500|_error)(\/|$)/,
 ];
 

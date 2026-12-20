@@ -25,6 +25,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+
+const require = createRequire(import.meta.url);
+const { LAST_ROUTE_RESTORE_SCRIPT } = require('../src/lib/security/inlineScripts.js');
 
 import {
     LAST_ROUTE_KEY,
@@ -90,7 +95,10 @@ test('isRecordable remembers every real page, the Hub included (Dan 2026-10-24)'
     for (const p of ['/hub', '/hub/', '/hub?tab=x', '/hub/settings', '/hub/club-arena/table/x']) {
         assert.equal(isRecordable(p), true, `${p} must be recordable`);
     }
-    for (const p of ['/', '/auth/login', '/404', '/hub/x?authError=no_session', '//evil.example/hub', null]) {
+    for (const p of [
+        '/', '/auth/login', '/admin', '/admin/signup-health', '/admin/signup-health#kings-club-tickets',
+        '/hub/admin', '/hub/admin/video-operations', '/404', '/hub/x?authError=no_session', '//evil.example/hub', null,
+    ]) {
         assert.equal(isRecordable(p), false, `${String(p)} must not be recordable`);
     }
 });
@@ -109,6 +117,7 @@ test('isResumable refuses the places that are nowhere to come back to', () => {
     for (const p of [
         '/', '/hub', '/hub/',
         '/auth', '/auth/login', '/auth/login?redirect=/hub/poker-near-me',
+        '/admin', '/admin/signup-health', '/admin/auth-health', '/hub/admin', '/hub/admin/video-operations',
         '/404', '/500', '/_error', '/404/',
         '/hub/club-arena/table/x?authError=no_session',
         '//evil.example/hub', 'https://evil.example/hub', 'hub/poker-near-me',
@@ -224,6 +233,41 @@ test('_document.js restores the recorded route before React, on a standalone lau
     assert.ok(!/MAX_AGE_MS|24 \* 60 \* 60 \* 1000/.test(script), 'the restore script carries no age limit');
     // It lives in <Head>, ahead of the body, so it runs before React hydrates.
     assert.ok(rendered < src.indexOf('</Head>'), 'the restore script must be inside <Head>');
+});
+
+test('LAST_ROUTE_RESTORE_SCRIPT refuses and clears trapped /admin routes on standalone launch, while restoring real player routes', () => {
+    const runRestore = (savedPath) => {
+        const localStorage = new MemoryStorage();
+        const sessionStorage = new MemoryStorage();
+        localStorage.setItem(LAST_ROUTE_KEY, JSON.stringify({ path: savedPath, at: Date.now() }));
+        let replacedWith = null;
+        const sandbox = {
+            location: {
+                pathname: '/hub',
+                search: '',
+                hash: '',
+                origin: 'https://smarter.poker',
+                replace: (next) => { replacedWith = next; },
+            },
+            navigator: { standalone: true },
+            document: { referrer: '' },
+            localStorage,
+            sessionStorage,
+            matchMedia: () => ({ matches: true }),
+        };
+        sandbox.window = sandbox;
+        runInNewContext(LAST_ROUTE_RESTORE_SCRIPT, sandbox);
+        return { replacedWith, remaining: localStorage.getItem(LAST_ROUTE_KEY) };
+    };
+
+    for (const trapped of ['/admin/signup-health', '/admin/signup-health#kings-club-tickets', '/admin', '/hub/admin/video-operations']) {
+        const out = runRestore(trapped);
+        assert.equal(out.replacedWith, null, `${trapped} must not hijack /hub launch`);
+        assert.equal(out.remaining, null, `stale ${trapped} must be cleared from sp:last-route`);
+    }
+
+    const valid = runRestore('/hub/club-arena/table/t1');
+    assert.equal(valid.replacedWith, '/hub/club-arena/table/t1', 'player routes still restore normally');
 });
 
 test('tournament_resumed pushes as urgent, like blinding-off, and digests with a real label', () => {
