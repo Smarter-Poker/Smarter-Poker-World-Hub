@@ -769,7 +769,7 @@ test('the webhook routes invoice.upcoming and reports a projection only from its
   assert.equal(exits.length, 1);
   assert.match(
     pipeline,
-    /finalize_vip_subscription_admission[\s\S]*return \{ projected: true, userId, tier, status, subscription \};\s*\}\s*$/
+    /finalize_vip_subscription_admission[\s\S]*return \{ projected: true, userId, tier, status, subscription, verifiedInvoice \};\s*\}\s*$/
   );
   assert.ok(!/sendVipLifecycleNotice|deliverVipLifecycleNotice|sendTransactionalEmail/.test(pipeline),
     'the membership pipeline itself never sends anything');
