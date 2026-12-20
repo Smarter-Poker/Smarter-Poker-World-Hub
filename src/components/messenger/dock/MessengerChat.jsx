@@ -1,3 +1,4 @@
+import MessengerChips from './MessengerChips';
 import { ArenaRewardMessage, useArenaRewards } from '../ArenaRewardMessage';
 import { arenaCard } from '../../../lib/messenger/arenaRewards.mjs';
 import { PokerAlias, SupportBadge } from './PokerAlias';
@@ -472,6 +473,7 @@ export default function MessengerChat({ actorId, identity, conversation, service
             <button type="button" aria-label="Minimize Conversation" onClick={onMinimize}><Minus size={20} /></button>
             <button type="button" aria-label="Close Conversation" onClick={onClose}><X size={20} /></button>
         </header>
+        <MessengerChips db={services.supabase} viewer={actorId} conversation={conversation} account={account} />
         {conversation.relationshipTags?.length > 0 && <div className="dock-chat-relationships" aria-label="Club Relationships">
             {conversation.relationshipTags.map(tag => <p key={tag.clubId}>{tag.label}</p>)}
         </div>}

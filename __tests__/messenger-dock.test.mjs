@@ -298,3 +298,86 @@ test('Kings Club managers open the exact member from a social DM, independent of
     assert.ok(!html({ ...managed, otherUser: { ...managed.otherUser, id: id(6) } }).includes('/members/'));
     assert.ok(!html({ ...managed, is_group: true }).includes('<a '));
 });
+
+test('Messenger opens the same Kings Club cashier in both direct-message views', async () => {
+    for (const path of ['pages/hub/messenger.js','src/components/messenger/dock/MessengerChat.jsx']) {
+        const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+        assert.match(source, /<MessengerChips db=\{[^}]+\} viewer=\{[^}]+\} conversation=\{[^}]+\} account=\{account\}/);
+    }
+    const { chipAmount, loadCashier, sendChips } = await import('../src/components/messenger/dock/messengerChipTransfer.mjs');
+    for (const input of ['0', '-1', '1e3', '1.001', '1000000001', '', '1,000']) assert.equal(chipAmount(input), null);
+    const club = 'a41434bb-8d0c-400a-8f0d-e8b3d65afed4';
+    const viewer = id(1), recipient = id(2);
+    const live = () => true;
+    const row = { user_id: recipient, player_wallet: 0, agent_wallet: null, promo_wallet: null };
+    let sessionId = viewer, staff = true, success = false;
+    const writes = [];
+    const db = {
+        auth: { getSession: async () => ({ data: { session: { user: { id: sessionId }, access_token: 'test' } } }) },
+        rpc(name, args) {
+            assert.equal(args.p_club_id, club);
+            return { setHeader(key, value) {
+                assert.equal(key, 'Authorization');
+                assert.equal(value, 'Bearer test');
+                return { abortSignal: async () => {
+                    if (name === 'fn_can_use_club_bank') return { data: staff };
+                    if (name === 'fn_club_money_panel') return { data: { authorized: true, club_id: club, club_treasury: 500 } };
+                    if (name === 'fn_cashier_recipient_wallet_balances') {
+                        assert.deepEqual(args.p_user_ids, [recipient]);
+                        return { data: [row] };
+                    }
+                    assert.equal(name, 'fn_club_bank_send');
+                    writes.push(args);
+                    return { data: { success: true, transaction_id: id(5), amount: 10.25, bank_after: 489.75,
+                        recipient_balance_after: 10.25, destination: success ? 'player_wallet' : 'agent_wallet' } };
+                } };
+            } };
+        },
+    };
+    const cashier = await loadCashier(db, viewer, recipient, live);
+    assert.deepEqual(cashier.wallets, ['player_wallet']);
+    staff = false;
+    await assert.rejects(loadCashier(db, viewer, recipient, live));
+    staff = true;
+    await assert.rejects(loadCashier(db, viewer, viewer, live));
+    await assert.rejects(loadCashier(db, viewer, recipient, () => false));
+    const send = (text = '10.25', dest = 'player_wallet') => sendChips(db, viewer, recipient, live, cashier, text, dest);
+    assert.throws(() => send('501'));
+    assert.throws(() => send('10', 'agent_wallet'));
+    assert.equal(writes.length, 0);
+
+    const storage = () => {
+        const map = new Map();
+        return { getItem: key => map.get(key) ?? null, removeItem: key => map.delete(key),
+            setItem: (key, value) => map.set(key, value) };
+    };
+    const prior = globalThis.window, locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    globalThis.window = { localStorage: storage(), sessionStorage: storage() };
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: async (_key, _opts, fn) => fn() } });
+    try {
+        sessionId = id(3);
+        await assert.rejects(send(), /Account Changed/);
+        assert.equal(writes.length, 0);
+        sessionId = viewer;
+        const first = send();
+        assert.equal(first, send());
+        await assert.rejects(first, /Not Confirmed/);
+        assert.equal(writes.length, 1);
+        assert.equal(writes[0].p_to_user_id, recipient);
+        assert.equal(writes[0].p_amount, 10.25);
+        assert.equal(writes[0].p_destination, 'player_wallet');
+        const { createHash } = await import('node:crypto');
+        const key = 'smarter-poker:agent-wallet-operation:v1:' + createHash('sha256').update(
+            JSON.stringify([viewer, club, recipient, 'club_bank_send', 'club_chips', '10.25'])).digest('hex');
+        assert.equal(window.localStorage.getItem(key), writes[0].p_op_id);
+        success = true;
+        await send();
+        assert.deepEqual(writes[1], writes[0]);
+        assert.equal(window.localStorage.getItem(key), null);
+        await send();
+        assert.notEqual(writes[2].p_op_id, writes[0].p_op_id);
+    } finally {
+        if (prior === undefined) delete globalThis.window; else globalThis.window = prior;
+        if (locks) Object.defineProperty(navigator, 'locks', locks); else delete navigator.locks;
+    }
+});

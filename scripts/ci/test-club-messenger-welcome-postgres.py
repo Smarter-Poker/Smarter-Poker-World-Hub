@@ -20,6 +20,47 @@ try:
  r=call([pg/'initdb','-D',cluster/'data','-U','postgres','--auth-local=trust','--auth-host=trust','--no-locale','--encoding=UTF8']);assert r.returncode==0,r.stderr
  with (cluster/'data/postgresql.conf').open('a') as f:f.write(f"\nlisten_addresses='127.0.0.1'\nunix_socket_directories=''\nport={port}\nshared_buffers='16MB'\n")
  r=call([pg/'pg_ctl','-D',cluster/'data','-l',cluster/'server.log','-w','start']);assert r.returncode==0,r.stderr+(cluster/'server.log').read_text()
+ # Test the real phone award writer with no production money or accounts.
+ ok("CREATE DATABASE phone_mint;")
+ def mint_sql(q):
+  return '\\connect phone_mint\n'+q
+ previous=(root/'supabase/migrations/20260923173305_source_matches_the_live_fn_ca_mint.sql').read_text()
+ start=previous.index('CREATE OR REPLACE FUNCTION public.fn_ca_mint(')
+ previous=previous[start:previous.index('$function$',previous.index('AS $function$',start)+14)+10]
+ previous=previous.replace('IF v_24h > v_roll THEN','IF v_24h > v_roll AND NOT public.fn_ca_launch_opening_authorized(p_op_id,v_asset,v_dest,p_target_id,p_amount) THEN')
+ setup=(root/'scripts/ci/fixtures/phone-mint-supply.sql').read_text()
+ ok(mint_sql(setup.replace('-- MINT PREIMAGE',previous+';')))
+ target=next((root/'supabase/migrations').glob('*_phone_diamond_mint_supply_snapshot.sql')).read_text()
+ # Count full scans in the current transaction. The rolling limit is stubbed
+ # above to isolate the stamp from legitimate independent register reads.
+ measure='''BEGIN;
+ SET LOCAL ROLE service_role;
+ SELECT phone_mint_fixture('signup:fixture')->>'supply_after';
+ RESET ROLE;
+ SELECT seq_scan FROM pg_stat_xact_user_tables WHERE relname='ca_mint_ledger';
+ ROLLBACK;'''
+ assert ok(mint_sql(measure))=='760\n1', 'pre-fix Mint must scan the register'
+ refused(mint_sql("UPDATE smarter_private.diamond_supply_parts SET net=0 WHERE writer_pid=0;"+target),'projection missing')
+ ok(mint_sql("UPDATE smarter_private.diamond_supply_parts SET net=300 WHERE writer_pid=0;"+target))
+ refused(mint_sql(target),'Mint definition changed')
+ refused(mint_sql("SET ROLE authenticated; SELECT phone_mint_fixture('bad');"),'permission denied')
+ assert ok(mint_sql(measure))=='760\n0', 'Mint still scans the whole ledger'
+ assert ok(mint_sql("SELECT diamonds FROM profiles; SELECT count(*) FROM ca_op_claims;"))=='10\n0'
+ assert ok(mint_sql('''SET ROLE service_role;
+ SELECT phone_mint_fixture('signup:fixture')->>'supply_after';
+ SELECT phone_mint_fixture('signup:fixture')->>'replayed';
+ RESET ROLE;
+ SELECT diamonds FROM profiles;
+ SELECT count(*) FROM ca_mint_ledger m JOIN diamond_transactions t ON m.diamond_tx_id=t.id
+ WHERE m.op_id=t.reference_id AND m.amount=t.amount AND m.amount=500 AND t.balance_after=510;
+ SELECT sum(net)=fn_ca_mint_supply('diamonds') FROM smarter_private.diamond_supply_parts;
+ '''))=='760\ntrue\n510\n1\nt'
+ ok(mint_sql("DELETE FROM smarter_private.diamond_supply_parts WHERE writer_pid=0;"))
+ assert ok(mint_sql(measure.replace('signup:fixture','fallback')))=='1260\n1'
+ rollback=target.split('-- ROLLBACK as a new migration')[1].splitlines()[1:]
+ ok(mint_sql('\n'.join(line.removeprefix('-- ') for line in rollback)))
+ ok('DROP DATABASE phone_mint; DROP ROLE anon,authenticated,service_role;')
+ print('Phone Mint old scan, drift, grants, snapshot, rollback, replay and fallback passed')
  # Qualify the measurement contract with legacy and current receipt shapes.
  fixture=(root/'scripts/ci/fixtures/arena-measurement.sql').read_text()
  clicks=next((root/'supabase/migrations').glob('*_arena_onboarding_clicks.sql')).read_text()
