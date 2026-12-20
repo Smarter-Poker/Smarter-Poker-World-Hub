@@ -52,15 +52,18 @@ export default function KingsClubOfferBanner() {
     let cancelled = false;
     const checkOffer = () => {
       const token = readAccessToken();
-      if (!token && !cancelled) setOffer(null);
-      if (!token) return;
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       fetch('/api/club-arena/my-pending-chip-offer', {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+        headers,
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
-          if (!cancelled && json?.success && json.hasOffer) {
+          if (cancelled) return;
+          if (json?.success && json.hasOffer) {
             setOffer(json);
+          } else {
+            setOffer(null);
           }
         })
         .catch(() => {
@@ -77,7 +80,7 @@ export default function KingsClubOfferBanner() {
       window.removeEventListener('storage', checkOffer);
       window.removeEventListener('smarter-auth-changed', checkOffer);
     };
-  }, [isExcluded]);
+  }, [isExcluded, router?.asPath]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -109,7 +112,7 @@ export default function KingsClubOfferBanner() {
         position: 'fixed',
         left: 16,
         right: 16,
-        bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))',
+        bottom: 'calc(var(--sp-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 14px)',
         maxWidth: 680,
         margin: '0 auto',
         zIndex: 9990,

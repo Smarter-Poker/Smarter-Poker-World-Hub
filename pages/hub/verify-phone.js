@@ -375,6 +375,24 @@ export default function VerifyPhonePage() {
         }
     }, [user?.id]);
 
+    // ── WebOTP 1-tap SMS code autofill (Android Chrome / supported browsers) ──
+    useEffect(() => {
+        if (stage !== 'code' || typeof window === 'undefined' || typeof navigator === 'undefined') return undefined;
+        if (!('OTPCredential' in window) || typeof navigator.credentials?.get !== 'function') return undefined;
+        const ac = new AbortController();
+        navigator.credentials
+            .get({ otp: { transport: ['sms'] }, signal: ac.signal })
+            .then((otp) => {
+                const digits = String(otp?.code || '').replace(/\D/g, '').slice(0, 6);
+                if (digits.length >= 4) {
+                    setCode(digits);
+                    setError('');
+                }
+            })
+            .catch(() => { /* user dismissed or timed out */ });
+        return () => { try { ac.abort(); } catch { /* ignore */ } };
+    }, [stage]);
+
     // ── Does this player still need this? ───────────────────────────────
     useEffect(() => {
         if (!user?.id) return undefined;
