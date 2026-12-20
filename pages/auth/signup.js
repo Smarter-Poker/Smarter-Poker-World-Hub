@@ -423,11 +423,12 @@ export async function getServerSideProps({ req, res, query }) {
         ]);
         const adminDb = typeof getSupabaseAdmin === 'function' ? getSupabaseAdmin() : null;
         if (adminDb) {
+          const targetClubId = (enriched || referral)?.clubId || undefined;
           const [tourneyRes, pulseRes] = await Promise.race([
             Promise.all([
-              typeof loadNextClubTournament === 'function' ? loadNextClubTournament(adminDb).catch(() => null) : Promise.resolve(null),
+              typeof loadNextClubTournament === 'function' ? loadNextClubTournament(adminDb, targetClubId).catch(() => null) : Promise.resolve(null),
               typeof fetchClubInvitePulse === 'function'
-                ? fetchClubInvitePulse(adminDb, { clubUuid: referral.clubId || '', clubNumber: referral.clubNumber || '' }).catch(() => null)
+                ? fetchClubInvitePulse(adminDb, { clubUuid: targetClubId || '', clubNumber: (enriched || referral)?.clubNumber || '' }).catch(() => null)
                 : Promise.resolve(null),
             ]),
             new Promise((resolve) => setTimeout(() => resolve([null, null]), 1800)),

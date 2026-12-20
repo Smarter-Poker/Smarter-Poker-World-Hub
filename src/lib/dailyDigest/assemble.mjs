@@ -1080,12 +1080,12 @@ export async function loadVipPromoReconciliation(sb, day) {
         const [signupRes, renewalRes] = await Promise.all([
             sb
                 .from('vip_signup_promo_awards')
-                .select('stripe_invoice_id, user_id, diamonds_status, chips_status, created_at')
+                .select('stripe_invoice_id, user_id, diamonds_status, chips_status, diamonds, chips_detail, reversed_at, created_at')
                 .gte('created_at', sinceIso)
                 .limit(200),
             sb
                 .from('vip_renewal_promo_awards')
-                .select('stripe_invoice_id, user_id, status, last_error, created_at')
+                .select('stripe_invoice_id, user_id, status, last_error, diamonds, chips, reversed_at, created_at')
                 .gte('created_at', sinceIso)
                 .limit(200),
         ]);

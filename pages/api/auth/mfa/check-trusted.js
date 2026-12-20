@@ -33,7 +33,7 @@ import { getServerUserWithFallback } from '../../../../src/lib/serverAuth';
 import { applyRateLimit, LIMITS } from '../../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../../src/lib/apiErrorHandler';
 import { resolveMfaSigningSecret } from '../../../../src/lib/adminMfaProof.js';
-import { verifyTrustedDevice, signMfaProofToken } from '../../../../src/lib/mfaGate';
+import * as mfaGate from '../../../../src/lib/mfaGate';
 import { listAuthenticatorFactors, factorMethods } from '../../../../src/lib/authenticatorFactor';
 
 let _supabase = null;
@@ -66,7 +66,10 @@ export default async function handler(req, res) {
     if (!req.headers.authorization) {
         return res.status(401).json({ error: 'Not authenticated' });
     }
-    const { user, error: authErr } = await getServerUserWithFallback(req, supabase);
+    const { user, error: authErr, status: authStatus } = await getServerUserWithFallback(req, supabase);
+    if (authStatus === 503) {
+        return res.status(503).json({ error: 'Authentication Service Unavailable. Try Again', code: 'auth_unavailable' });
+    }
     if (authErr || !user) {
         return res.status(401).json({ error: 'Invalid session' });
     }
@@ -99,15 +102,52 @@ export default async function handler(req, res) {
     const listed = await listAuthenticatorFactors(supabase, user.id);
     const methods = factorMethods(factor, listed.ok ? listed.verified : null);
 
+    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
+
+    // On read-only GET (OperatorConsoleShell status pill), also recognize an active
+    // 12h mfa_session cookie OR an already-verified Supabase aal2 TOTP bearer so
+    // admins who verified via Authenticator App or without "Remember this device"
+    // see 2FA Ready (matching withAdminSecondFactor).
+    if (isReadOnlyStatus) {
+        let hasAal2Totp = false;
+        if (listed.ok && Array.isArray(listed.verified) && listed.verified.length > 0) {
+            try {
+                const authHeader = typeof req.headers?.authorization === 'string' ? req.headers.authorization : '';
+                const rawToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+                if (rawToken) {
+                    const parts = rawToken.split('.');
+                    if (parts.length === 3) {
+                        const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+                        if (claims?.sub === user.id && claims?.aal === 'aal2') {
+                            hasAal2Totp = true;
+                        }
+                    }
+                }
+            } catch { /* ignore malformed claims */ }
+        }
+        if (hasAal2Totp) {
+            return res.status(200).json({ mfaEnabled: true, trusted: true, verifiedVia: 'authenticator', methods });
+        }
+        const sessionProof = typeof mfaGate.verifyMfaCookie === 'function' ? mfaGate.verifyMfaCookie(req, user.id) : { ok: false };
+        if (sessionProof.status === 500) {
+            return res.status(500).json({ error: 'MFA service not configured' });
+        }
+        if (sessionProof.ok && sessionProof.epoch >= proofEpoch) {
+            return res.status(200).json({ mfaEnabled: true, trusted: true, verifiedVia: 'session', methods });
+        }
+    }
+
     // ── Does this browser hold a live 30-day trusted device? ────────────
-    const trusted = verifyTrustedDevice(req, user.id);
+    const trusted = mfaGate.verifyTrustedDevice(req, user.id);
+    if (trusted.status === 500) {
+        return res.status(500).json({ error: 'MFA service not configured' });
+    }
     if (!trusted.ok) {
         return res.status(200).json({ mfaEnabled: true, trusted: false, reason: trusted.reason, methods });
     }
     // [2026-12-10, F2.12] A trusted device signed before the factor's proof
     // epoch was last raised (password change, re-enrolment, factor moved) is
     // void, and must not mint a fresh session at the new epoch.
-    const proofEpoch = Number.isSafeInteger(factor?.proof_epoch) && factor.proof_epoch >= 0 ? factor.proof_epoch : 0;
     if (!(trusted.epoch >= proofEpoch)) {
         return res.status(200).json({ mfaEnabled: true, trusted: false, reason: 'Second factor was reset on this account - please re-verify', methods });
     }
@@ -118,6 +158,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
             mfaEnabled: true,
             trusted: true,
+            verifiedVia: 'trusted_device',
             methods,
         });
     }
@@ -133,7 +174,7 @@ export default async function handler(req, res) {
     const issuedAt = Date.now();
     res.setHeader(
         'Set-Cookie',
-        `mfa_session=${signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
+        `mfa_session=${mfaGate.signMfaProofToken(user.id, issuedAt, secret, proofEpoch)}; Path=/; Max-Age=${MFA_TOKEN_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`,
     );
 
     return res.status(200).json({

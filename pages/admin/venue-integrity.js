@@ -2,7 +2,7 @@ import Head from 'next/head';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../../styles/VenueIntegrityConsole.module.css';
 import { getSessionToken } from '../../src/lib/authUtils';
-import { adminFetch, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
+import { adminFetch, buildAdminMfaHref, readLocalAccessToken } from '../../src/lib/admin/adminClientFetch';
 
 export async function getServerSideProps() {
   // A fixture-backed render path for local visual regression. It is impossible
@@ -104,6 +104,7 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [needsMfaAction, setNeedsMfaAction] = useState(false);
+  const [needsMfaEnroll, setNeedsMfaEnroll] = useState(false);
 
   const loadQueue = useCallback(async ({ preserveSelection = false, page = 1 } = {}) => {
     setState((current) => ({ ...current, loading: true, error: '' }));
@@ -203,11 +204,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA verification is required before venue data can be changed. Complete the admin challenge, then retry.');
         }
         throw new Error(payload.error || `Correction failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${selected.name} is now ${payload.location_quality?.status || 'verified'} and eligible for the next directory refresh.`);
       await loadQueue();
     } catch (error) {
@@ -234,11 +237,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before source-backed venue data can be changed.');
         }
         throw new Error(payload.error || `Enrichment failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${selected.name} enrichment was applied and recorded with source evidence.`);
       await loadQueue();
     } catch (error) {
@@ -268,11 +273,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before a duplicate can be retired.');
         }
         throw new Error(payload.error || `Duplicate retirement failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`Venue ${selected.id} now permanently redirects to canonical venue ${form.canonical_venue_id}.`);
       await loadQueue();
     } catch (error) {
@@ -283,26 +290,28 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
   }
 
   async function refreshIndex() {
-    const token = readAccessToken();
-    if (!token) return;
     setSaving(true);
     setNotice('');
     try {
-      const response = await fetch('/api/admin/venue-integrity', {
+      const { response, redirected } = await adminFetch('/api/admin/venue-integrity', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         credentials: 'include',
+        redirectPath: '/admin/venue-integrity',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'refresh' }),
       });
+      if (redirected || !response) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (payload.requiresMfa) {
           setNeedsMfaAction(true);
+          setNeedsMfaEnroll(Boolean(payload.requiresEnrollment));
           throw new Error('MFA enrollment and verification are required before the registry can be rescanned.');
         }
         throw new Error(payload.error || `Registry refresh failed (${response.status})`);
       }
       setNeedsMfaAction(false);
+      setNeedsMfaEnroll(false);
       setNotice(`${payload.refreshed || 0} venue signals were re-indexed.`);
       await loadQueue();
     } catch (error) {
@@ -401,8 +410,13 @@ export default function VenueIntegrityConsole({ previewQueue = null }) {
               {needsMfaAction && (
                 <>
                   {' '}
-                  <a href="/auth/mfa?next=%2Fadmin%2Fvenue-integrity" style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}>
-                    Complete Admin MFA Verification
+                  <a
+                    href={needsMfaEnroll
+                      ? buildAdminMfaHref(true, '/admin/venue-integrity')
+                      : '/auth/mfa?next=%2Fadmin%2Fvenue-integrity&stepUp=1'}
+                    style={{ color: '#7dd3fc', fontWeight: 700, textDecoration: 'underline' }}
+                  >
+                    {needsMfaEnroll ? 'Set Up Admin 2FA' : 'Complete Admin MFA Verification'}
                   </a>
                 </>
               )}

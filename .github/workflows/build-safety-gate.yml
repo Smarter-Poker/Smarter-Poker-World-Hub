@@ -704,7 +704,7 @@ jobs:
           - name: VIP Card Signup Over Any Running Term PostgreSQL 17
             env:
               PG17_BINDIR: ${{ env.PHASE6_POSTGRES_BIN }}
-            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs
+            run: node --test __tests__/vip-card-signup-over-any-running-term.test.mjs __tests__/vip-paid-settlement.test.mjs
 
           - name: Notice Cashout Authorization And Bank Settlement PostgreSQL
             run: python3 scripts/ci/test-notice-cashout-postgres.py

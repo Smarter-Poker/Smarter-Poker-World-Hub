@@ -84,7 +84,10 @@ function ownershipUnproven(user) {
 async function readMailboxProof(supabase, user) {
     if (!user || typeof user.id !== 'string' || !user.id) return null;
     let authUser = user;
-    if (typeof user.email_confirmed_at === 'undefined') {
+    // Hydrate whenever email_confirmed_at OR app_metadata is omitted (partial
+    // user objects or fast local-JWT shapes) so email_ownership='unproven'
+    // can never be silently bypassed.
+    if (typeof user.email_confirmed_at === 'undefined' || typeof user.app_metadata === 'undefined') {
         try {
             const { data, error } = await supabase.auth.admin.getUserById(user.id);
             if (error || !data?.user) return null;
@@ -93,8 +96,7 @@ async function readMailboxProof(supabase, user) {
             return null;
         }
     }
-    if (!authUser.email_confirmed_at) return false;
-    if (!ownershipUnproven(authUser)) return true;
+    if (authUser.email_confirmed_at && !ownershipUnproven(authUser)) return true;
     try {
         const { data, error } = await supabase
             .from('profiles')

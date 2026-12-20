@@ -7,7 +7,7 @@
  * phone/SMS/email links, inline status/notes editing, and one-click CSV export.
  */
 import Head from 'next/head';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import consoleStyles from '../../src/components/admin/OperatorAdminSurface.module.css';
 import { adminFetch, buildAdminMfaHref } from '../../src/lib/admin/adminClientFetch';
 
@@ -46,20 +46,29 @@ export default function AdminLeadsDashboard() {
   const [data, setData] = useState({ leads: [], watcher: null, summary: null, byAd: [], generatedAt: null });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [savingId, setSavingId] = useState(null);
+  const [savingIds, setSavingIds] = useState({});
   const [saveFeedback, setSaveFeedback] = useState(null);
   const [noteDrafts, setNoteDrafts] = useState({});
+  const abortRef = useRef(null);
 
   const load = useCallback(async () => {
+    if (abortRef.current) {
+      try { abortRef.current.abort(); } catch (_e) {}
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
       const { response: res, redirected } = await adminFetch('/api/admin/leads?limit=500', {
         redirectPath: '/admin/leads',
         timeoutMs: 20_000,
+        signal: controller?.signal,
       });
+      if (abortRef.current !== controller) return;
       if (redirected || !res) return;
       const json = await res.json().catch(() => ({}));
+      if (abortRef.current !== controller) return;
       if (!res.ok) {
         setError(json.error || `HTTP ${res.status}`);
         setLoading(false);
@@ -74,6 +83,7 @@ export default function AdminLeadsDashboard() {
       });
       setLoading(false);
     } catch (e) {
+      if (abortRef.current !== controller) return;
       setError(e?.name === 'AbortError' ? 'Request Timed Out After 20s. Tap Retry.' : (e?.message || 'Failed To Load Leads'));
       setLoading(false);
     }
@@ -81,6 +91,11 @@ export default function AdminLeadsDashboard() {
 
   useEffect(() => {
     load();
+    return () => {
+      if (abortRef.current) {
+        try { abortRef.current.abort(); } catch (_e) {}
+      }
+    };
   }, [load]);
 
   const filtered = useMemo(() => {
@@ -99,7 +114,7 @@ export default function AdminLeadsDashboard() {
   }, [data.leads, filter, search]);
 
   const saveLead = async (leadId, patch) => {
-    setSavingId(leadId);
+    setSavingIds((prev) => ({ ...prev, [leadId]: true }));
     setSaveFeedback(null);
     try {
       const { response: res, redirected } = await adminFetch('/api/admin/leads', {
@@ -133,11 +148,22 @@ export default function AdminLeadsDashboard() {
           ),
         }));
       }
+      if (Object.prototype.hasOwnProperty.call(patch, 'admin_notes')) {
+        setNoteDrafts((prev) => {
+          const next = { ...prev };
+          delete next[leadId];
+          return next;
+        });
+      }
       setSaveFeedback({ type: 'ok', text: 'Lead Updated.' });
     } catch (e) {
       setSaveFeedback({ type: 'error', text: e?.message || 'Failed To Save Lead Update.' });
     } finally {
-      setSavingId(null);
+      setSavingIds((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      });
     }
   };
 
@@ -189,6 +215,12 @@ export default function AdminLeadsDashboard() {
   return (
     <main className={consoleStyles.surface} style={S.page}>
       <Head><title>Facebook Leads CRM - Smarter.Poker Admin</title></Head>
+      {error && (
+        <div role="alert" style={{ ...S.err, marginBottom: 16 }}>
+          <div style={{ marginBottom: 8 }}>{error}</div>
+          <button type="button" onClick={load} style={S.btnPrimary}>Retry</button>
+        </div>
+      )}
       <header style={S.header}>
         <div>
           <h1 style={S.h1}>Facebook Leads CRM</h1>
@@ -340,7 +372,7 @@ export default function AdminLeadsDashboard() {
                     <td style={S.td}>
                       <select
                         value={r.admin_status || 'new'}
-                        disabled={savingId === r.lead_id}
+                        disabled={Boolean(savingIds[r.lead_id])}
                         onChange={(e) => saveLead(r.lead_id, { admin_status: e.target.value })}
                         style={{ ...S.select, marginBottom: 6, width: '100%' }}
                       >
@@ -356,7 +388,7 @@ export default function AdminLeadsDashboard() {
                         />
                         <button
                           type="button"
-                          disabled={savingId === r.lead_id}
+                          disabled={Boolean(savingIds[r.lead_id])}
                           onClick={() => saveLead(r.lead_id, { admin_notes: draft })}
                           style={{ ...S.btn, padding: '4px 8px', fontSize: 12 }}
                         >

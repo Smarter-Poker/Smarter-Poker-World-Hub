@@ -20,6 +20,10 @@ import { notifyOwnerOfIndependentSignup } from '../src/lib/acquisition/ownerNewU
 import { runKingsClubInviteOffers } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
 import { loadGrowthScorecard } from '../src/lib/acquisition/growthScorecard.mjs';
 import { decodeJwtExpMs, decodeJwtSub, buildAdminMfaHref, adminFetch } from '../src/lib/admin/adminClientFetch.js';
+import emailVerifiedGatePkg from '../src/lib/emailVerifiedGate.js';
+const { requireEmailVerifiedFor } = emailVerifiedGatePkg;
+import { buildKingsClubInviteSms } from '../src/lib/acquisition/kingsClubInviteOffers.mjs';
+import { persistMarkAllNotificationsRead } from '../src/lib/notificationReads.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -576,4 +580,285 @@ test('Wave 2 hardening: sp_real_humans parity, emailStatus truth, 7d dailySeries
   assert.match(viewMig, /FROM smarter_private\.sp_real_humans/);
   assert.match(viewMig, /REVOKE ALL ON public\.signup_health_view FROM PUBLIC, anon, authenticated, service_role;/);
   assert.match(viewMig, /GRANT SELECT ON public\.signup_health_view TO service_role;/);
+});
+
+test('Wave 3A runtime: emailVerifiedGate hydrates partial users and honors profiles.email_verified for unproven ownership', async () => {
+  const unconfirmedPartial = { id: 'u-partial', email: 'player@gmail.com' };
+  const mockUnprovenDb = {
+    auth: {
+      admin: {
+        getUserById: async () => ({
+          data: {
+            user: {
+              id: 'u-partial',
+              email: 'player@gmail.com',
+              email_confirmed_at: '2026-12-20T00:00:00.000Z',
+              app_metadata: { email_ownership: 'unproven' },
+            },
+          },
+          error: null,
+        }),
+      },
+    },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { email_verified: false }, error: null }),
+        }),
+      }),
+    }),
+  };
+  const denied = await requireEmailVerifiedFor(mockUnprovenDb, unconfirmedPartial);
+  assert.equal(denied.ok, false, 'unproven email_ownership with profiles.email_verified=false must be refused');
+
+  const mockVerifiedProfileDb = {
+    ...mockUnprovenDb,
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { email_verified: true }, error: null }),
+        }),
+      }),
+    }),
+  };
+  const allowed = await requireEmailVerifiedFor(mockVerifiedProfileDb, unconfirmedPartial);
+  assert.equal(allowed.ok, true, 'profiles.email_verified=true (set by /api/email/verify) must unlock email gate');
+});
+
+test('Wave 3A runtime: kingsClubInviteOffers stamps sms_error=no_phone so phoneless rows never starve queue', async () => {
+  const updates = [];
+  const mockDb = {
+    rpc: async () => ({ data: 0, error: null }),
+    from: (table) => {
+      if (table === 'club_invite_chip_offers') {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          or: () => chain,
+          order: () => chain,
+          limit: async () => ({
+            data: [{
+              id: 'offer-no-phone',
+              user_id: 'u-nophone',
+              club_id: '11111111-1111-4111-8111-111111111111',
+              invite_code: '62364',
+              amount: 100,
+              note: '[reminder_72h_sent]',
+              email_sent_at: '2026-12-19T00:00:00.000Z',
+              email_error: null,
+              sms_sent_at: null,
+              sms_error: null,
+            }],
+            error: null,
+          }),
+          update: (payload) => ({
+            eq: async (_col, id) => {
+              updates.push({ id, payload });
+              return { error: null };
+            },
+          }),
+        };
+        return chain;
+      }
+      if (table === 'profiles') {
+        return {
+          select: () => ({
+            in: async () => ({
+              data: [{ id: 'u-nophone', username: 'NoPhone', full_name: 'NoPhone', email: 'nophone@gmail.com', phone: null }],
+              error: null,
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            in: () => ({
+              gt: () => ({
+                order: () => ({
+                  limit: () => ({
+                    maybeSingle: async () => ({ data: null, error: null }),
+                  }),
+                }),
+              }),
+            }),
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+      };
+    },
+  };
+  const result = await runKingsClubInviteOffers(mockDb, {
+    autoSeedIndependent: false,
+    timeoutMs: 3000,
+    sendSms: async () => ({ ok: true }),
+  });
+  assert.ok(result, 'runKingsClubInviteOffers must return summary');
+  assert.ok(updates.some((u) => u.id === 'offer-no-phone' && u.payload.sms_error === 'no_phone'), 'phoneless offer must stamp sms_error=no_phone to exit pending queue');
+  assert.match(buildKingsClubInviteSms({ clubCode: '99999', nextTournament: null }), /99999/);
+});
+
+test('Wave 3A runtime: ownerNewUserAlert allows real names containing "probe" and rolls back claim if all channels fail', async () => {
+  const metaWrites = [];
+  const mockDb = {
+    auth: {
+      admin: {
+        getUserById: async () => ({
+          data: {
+            user: {
+              id: 'u-probert',
+              email: 'probert@gmail.com',
+              created_at: '2026-12-20T05:00:00.000Z',
+              app_metadata: { provider: 'email' },
+              user_metadata: { username: 'PaulRobert' },
+            },
+          },
+          error: null,
+        }),
+        updateUserById: async (_id, payload) => {
+          metaWrites.push(payload?.user_metadata);
+          return { data: { user: { id: 'u-probert' } }, error: null };
+        },
+      },
+    },
+    from: (table) => {
+      if (table === 'profiles') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: { id: 'u-probert', username: 'PaulRobert', is_horse: false }, error: null }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            limit: async () => ({ data: [], error: null }),
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+      };
+    },
+  };
+  const prevResend = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  try {
+    const res = await notifyOwnerOfIndependentSignup(
+      mockDb,
+      { id: 'u-probert', email: 'probert@gmail.com', app_metadata: {}, user_metadata: {} },
+      {
+        notifyFn: async () => ({ ok: false }),
+        sendEmail: async () => ({ ok: false }),
+      },
+    );
+    assert.notEqual(res.reason, 'not_eligible_signup', 'probert@gmail.com must not be filtered as a synthetic probe');
+    assert.equal(metaWrites.length, 2, 'should stamp metadata before delivery and roll back after all channels fail');
+    assert.equal(metaWrites[1]?.owner_organic_alert_sent_at, null, 'failed delivery across all channels must roll back owner_organic_alert_sent_at');
+  } finally {
+    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
+  }
+});
+
+test('Wave 3A runtime: hostInviteTicketAlert skips atomic duplicate claim when ticket upsert failed', async () => {
+  const mockDb = {
+    from: (table) => {
+      if (table === 'host_club_invite_tickets') {
+        return {
+          upsert: () => ({
+            select: () => ({
+              maybeSingle: async () => ({ data: null, error: { message: 'db down' } }),
+            }),
+          }),
+          update: () => {
+            throw new Error('must not attempt atomic claim when upsert failed');
+          },
+        };
+      }
+      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
+    },
+  };
+  const prevResend = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  try {
+    const res = await recordAndNotifyHostClubInviteSignup(mockDb, {
+      userId: 'u-1',
+      email: 'player@gmail.com',
+      username: 'PlayerOne',
+      clubId: '11111111-1111-4111-8111-111111111111',
+      clubCode: '62364',
+      clubName: 'Kings Club',
+    });
+    assert.equal(res.queued, false);
+    assert.notEqual(res.duplicate, true, 'upsert failure must not be misclassified as duplicate');
+  } finally {
+    if (prevResend !== undefined) process.env.RESEND_API_KEY = prevResend;
+  }
+});
+
+test('Wave 3A runtime: notificationReads guards missing token and returns partial-failure flags', async () => {
+  await assert.rejects(() => persistMarkAllNotificationsRead(''), /Read Status Could Not Be Saved/);
+});
+
+test('Wave 3A + 3B source-contract hardening: SW, telemetry, admin consoles, MFA, overlays, and notifications', () => {
+  // Telemetry CORS-safelisted sendBeacon + fetch fallback
+  const telSrc = read('src/lib/seo/seoFunnelTelemetry.js');
+  assert.match(telSrc, /text\/plain;charset=UTF-8/);
+  assert.match(telSrc, /keepalive:\s*true/);
+
+  // Service worker parity: accounting redaction, exact sameDestination match, cross-scope navigate guard, rotate credentials
+  for (const swPath of ['public/push/sw.js', 'worker/index.js']) {
+    const sw = read(swPath);
+    assert.match(sw, /if \(accounting\)\s*\{[\s\S]*?details\s*=\s*\{\};/);
+    assert.match(sw, /sameDestination/);
+    assert.match(sw, /\(navigated \|\| (?:c|client)\)\.focus\(\)/);
+    assert.match(sw, /credentials:\s*'same-origin'/);
+  }
+
+  // API hardening: host-ticket-action atomic reminder claim, signup-probe ok:false, auth-health-data shared cache & no negative cache, ensure-profile deferred avatar mirror
+  assert.match(read('pages/api/admin/host-ticket-action.js'), /\.is\('reminder_sent_at',\s*null\)/);
+  assert.match(read('pages/api/cron/signup-probe.js'), /signup_errors[\s\S]*?ok:\s*false/);
+  assert.match(read('pages/api/admin/auth-health-data.js'), /Never poison the 2-minute cache with failed\/degraded blocks/);
+  assert.match(read('pages/api/email/verify.js'), /email_confirm:\s*true/);
+  assert.match(read('pages/api/auth/mfa/check-trusted.js'), /authStatus === 503/);
+  assert.match(read('pages/api/auth/ensure-profile.js'), /if \(existingProfile\)/);
+
+  // Admin UI + Shell + MFA + Overlays + Notifications hardening
+  const shellJsx = read('src/components/admin/OperatorConsoleShell.jsx');
+  const shellCss = read('src/components/admin/OperatorConsoleShell.module.css');
+  assert.match(shellJsx, /data-has-hub-header/);
+  assert.match(shellJsx, /decodeJwtSub/);
+  assert.match(shellJsx, /\/auth\//);
+  assert.match(shellCss, /data-has-hub-header="true"/);
+
+  const vcr = read('src/components/video-rights/VideoCreatorRightsConsole.jsx');
+  assert.equal((vcr.match(/type="submit"/g) || []).length >= 3, true, 'all 3 VideoCreatorRightsConsole forms must have explicit type="submit" buttons');
+
+  const acf = read('src/lib/admin/adminClientFetch.js');
+  assert.match(acf, /window\.location\?\.search/);
+  assert.match(acf, /externalSignal\.addEventListener\('abort'/);
+
+  const mfaJs = read('pages/auth/mfa.js');
+  assert.match(mfaJs, /router\.query\.stepUp \?\? router\.query\.stepup/);
+  assert.match(mfaJs, /sessionStorage\.removeItem\('sp:admin-mfa-pill'\)/);
+
+  const settingsJs = read('pages/hub/settings.js');
+  assert.match(settingsJs, /sessionStorage\.removeItem\('sp:admin-mfa-pill'\)/);
+
+  const loginJs = read('pages/auth/login.js');
+  assert.match(loginJs, /hadAuthErrorRef/);
+
+  const overlay = read('src/components/ui/GlobalPageOverlay.jsx');
+  assert.match(overlay, /if \(overlayPage !== 'notifications'\) return;/);
+
+  const fullOverlay = read('src/components/ui/FullScreenPageOverlay.js');
+  assert.match(fullOverlay, /if \(isOpen && !isNative\)/);
+
+  const notifPrompt = read('src/components/ui/GlobalNotificationPrompt.jsx');
+  assert.match(notifPrompt, /if \(!userId \|\| suppressed\) return;/);
+
+  const notifFeed = read('src/components/notifications/HubNotificationsFeed.jsx');
+  assert.match(notifFeed, /busyNotifIdsRef/);
+  assert.match(notifFeed, /All Current Notifications Are Turned Off/);
+  assert.match(notifFeed, /setLoadError/);
 });

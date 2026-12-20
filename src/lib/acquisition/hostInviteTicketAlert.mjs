@@ -81,7 +81,8 @@ function escapeHtml(value) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function cleanShort(value, max = 80) {
@@ -248,27 +249,31 @@ export async function recordAndNotifyHostClubInviteSignup(
 
   // Atomically claim alert ownership before dispatching across channels so
   // concurrent signup-details + complete-registration calls cannot double-notify.
+  // Only run the claim UPDATE when the queue row was actually persisted; if the
+  // upsert failed, a 0-row UPDATE is NOT a duplicate and must not drop alerts.
   const claimIso = new Date().toISOString();
   let claimedAtomically = false;
-  try {
-    let claimQ = db
-      .from('club_invite_ticket_queue')
-      .update({ host_alert_sent_at: claimIso, updated_at: claimIso })
-      .eq('user_id', userId)
-      .eq('invite_code', cleanCode);
-    if (typeof claimQ?.is === 'function') {
-      claimQ = claimQ.is('host_alert_sent_at', null);
-      if (typeof claimQ?.select === 'function') {
-        const claimRes = await claimQ.select('id');
-        if (!claimRes?.error && Array.isArray(claimRes?.data)) {
-          if (claimRes.data.length === 0) {
-            return { queued, alerted: false, duplicate: true, riskLevel, riskFlags };
+  if (queued) {
+    try {
+      let claimQ = db
+        .from('club_invite_ticket_queue')
+        .update({ host_alert_sent_at: claimIso, updated_at: claimIso })
+        .eq('user_id', userId)
+        .eq('invite_code', cleanCode);
+      if (typeof claimQ?.is === 'function') {
+        claimQ = claimQ.is('host_alert_sent_at', null);
+        if (typeof claimQ?.select === 'function') {
+          const claimRes = await claimQ.select('id');
+          if (!claimRes?.error && Array.isArray(claimRes?.data)) {
+            if (claimRes.data.length === 0) {
+              return { queued, alerted: false, duplicate: true, riskLevel, riskFlags };
+            }
+            claimedAtomically = true;
           }
-          claimedAtomically = true;
         }
       }
-    }
-  } catch { /* fallback to post-send stamp for simplified test mocks */ }
+    } catch { /* fallback to post-send stamp for simplified test mocks */ }
+  }
 
   const isOwnerInviter = resolvedInviterId === OWNER_USER_ID;
   const label = cleanUsername || displayName || 'New Player';
@@ -331,7 +336,7 @@ export async function recordAndNotifyHostClubInviteSignup(
         <p style="margin:0 0 8px;color:#38bdf8;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Smarter.Poker · ${escapeHtml(clubLabel)} Ticket Alert</p>
         <h2 style="margin:0 0 14px;color:#ffffff;font-size:22px;">New Invited Player: ${escapeHtml(label)}</h2>
         <p style="margin:0 0 10px;font-size:15px;"><strong>Username:</strong> ${escapeHtml(label)}${displayName ? `<br/><strong>Name:</strong> ${escapeHtml(displayName)}` : ''}<br/><strong>Invite Code:</strong> ${escapeHtml(cleanCode)} (Club #${escapeHtml(clubNumber || '25450')})<br/><strong>Method:</strong> ${escapeHtml(authMethod || 'unknown')}<br/><strong>Phone Verified:</strong> ${phoneVerified ? 'Yes' : 'Not Yet'}<br/><strong>Risk:</strong> ${escapeHtml(riskBadge)}${riskFlags.length ? ` (${escapeHtml(riskFlags.join(', '))})` : ''}</p>
-        <p style="margin:18px 0 0;"><a href="${queueUrl}" style="display:inline-block;padding:12px 20px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Ticket Queue</a></p>
+        <p style="margin:18px 0 0;"><a href="${escapeHtml(queueUrl)}" style="display:inline-block;padding:12px 20px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Ticket Queue</a></p>
       </div>`;
       const res = await sendEmail({
         to: alertEmail,
@@ -340,7 +345,7 @@ export async function recordAndNotifyHostClubInviteSignup(
         text,
         idempotencyKey: `host-ticket-alert:${userId}:${cleanCode}`,
       });
-      if (res?.ok !== false) alerted = true;
+      if (res?.ok === true) alerted = true;
     }
   } catch { /* non-blocking */ }
 
@@ -348,7 +353,7 @@ export async function recordAndNotifyHostClubInviteSignup(
   try {
     const destPhone = isOwnerInviter && typeof ownerPhone === 'function' ? ownerPhone() : '';
     if (destPhone && typeof sendSmsFn === 'function') {
-      const smsBody = `Kings Club Ticket Alert (${cleanCode}): ${label}${displayName ? ` (${displayName})` : ''} just signed up [${riskBadge}]. Queue: ${queueUrl}`;
+      const smsBody = `${clubLabel} Ticket Alert (${cleanCode}): ${label}${displayName ? ` (${displayName})` : ''} just signed up [${riskBadge}]. Queue: ${queueUrl}`;
       const smsRes = await sendSmsFn(smsBody, { to: destPhone, sb: db });
       if (smsRes?.ok) alerted = true;
     }

@@ -7,9 +7,10 @@
  * counted only the status 'failed', so a refusal never showed up.
  */
 import test from 'node:test';
+import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
 import assert from 'node:assert/strict';
 
-import { applyVipPromoAward } from '../src/lib/store/vipPromoAwards.mjs';
+import { applyVipPromoAward, vipPromoAwardFor, recoverPaidVipInvoice, recordVipPromoReversal } from '../src/lib/store/vipPromoAwards.mjs';
 import { VIP_INTRO_OFFER } from '../src/lib/store/vipIntroOffer.mjs';
 import { summarizeFailedVipPromoAwards } from '../src/lib/store/vipPromoReconciliation.mjs';
 
@@ -19,17 +20,19 @@ const outcome = {
   userId: '11111111-2222-4333-8444-555555555555',
   tier: 'monthly',
   status: 'active',
-  subscription: { id: SUB, status: 'active', metadata: { vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue } },
+  subscription: { id: SUB, customer: 'cus_exact', latest_invoice: 'in_paid1', items: { data: [{ price: { unit_amount: 2000 } }] }, status: 'active', metadata: { user_id: '11111111-2222-4333-8444-555555555555', vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue } },
 };
 const invoice = (billing_reason) => ({
   id: 'in_paid1', subscription: SUB, billing_reason, status: 'paid', paid: true,
+  customer: 'cus_exact', currency: 'usd', payment_intent: 'pi_exact',
+  charge: paidCharge('in_paid1', billing_reason === 'subscription_create' ? 100 : 2000),
   amount_paid: billing_reason === 'subscription_create' ? 100 : 2000,
   status_transitions: { paid_at: 1_800_000_000 },
 });
 const apply = (reason, data) =>
   applyVipPromoAward({ rpc: async () => ({ data, error: null }) }, outcome, invoice(reason), () => {});
 const signup = (chips_status, diamonds_status = 'granted') =>
-  apply('subscription_create', { success: true, status: 'qualified', chips_status, diamonds_status });
+  apply('subscription_create', { success: true, status: 'qualified', chips_status, diamonds_status, diamonds: 500, chips: chips_status === 'granted' ? 25 : 0 });
 
 test('a signup whose chips or Diamonds could not finish yet fails the event, so Stripe sends it again', async () => {
   for (const status of ['frozen', 'error', 'disburse_refused']) await assert.rejects(signup(status), /not finished/, status);
@@ -47,7 +50,7 @@ test('a paid award, a waiting player and a final refusal are answers: the event 
     assert.equal((await signup(status)).status, 'qualified', status);
   }
   for (const data of [{ success: true, status: 'awarded' }, { success: true, status: 'already_awarded' }, { success: false, status: 'no_union_club' }]) {
-    assert.equal((await apply('subscription_cycle', data)).status, data.status);
+    assert.equal((await apply('subscription_cycle', { ...data, diamonds: 500, amount: data.success ? 20 : 0 })).status, data.status);
   }
 });
 
@@ -64,4 +67,90 @@ test('the daily digest counts every paid reward that was not delivered, not only
     renewalAwards: [{ status: 'awarded' }],
   });
   assert.equal(good.ok, true);
+});
+
+test('a paid flag cannot authorize foreign, refunded, disputed or underpaid invoices', async () => {
+  const paid = invoice('subscription_create');
+  for (const changes of [
+    { amount_paid: 1, charge: paidCharge(paid.id, 1) },
+    { amount_paid: 101, charge: paidCharge(paid.id, 101) },
+    { currency: 'cad' }, { paid_out_of_band: true }, { customer: 'cus_else' },
+    { payment_intent: 'pi_else' }, { status_transitions: {}, created: 1_800_000_000 },
+    ...[{ paid: false }, { captured: false }, { refunded: true }, { disputed: true },
+      { amount_refunded: 1 }, { amount_captured: 99 }, { customer: 'cus_other' },
+      { invoice: 'in_else' }, { currency: 'eur' }, { status: 'failed' }]
+      .map((diff) => ({ charge: { ...paid.charge, ...diff } })),
+  ]) assert.equal(vipPromoAwardFor(outcome, { ...paid, ...changes }), null);
+  for (const cents of [100, 1000, 1999, 2001, 20000]) {
+    const bad = { ...invoice('subscription_cycle'), amount_paid: cents, charge: paidCharge(paid.id, cents) };
+    assert.equal(vipPromoAwardFor(outcome, bad), null);
+  }
+  assert.equal(vipPromoAwardFor({ ...outcome, status: 'canceled' }, paid), null);
+  assert.equal(vipPromoAwardFor({ ...outcome, subscription: { ...outcome.subscription, latest_invoice: 'in_new' } }, paid), null);
+  await assert.rejects(applyVipPromoAward(null, outcome, { ...paid, charge: null }), /authority/);
+  assert.equal((await applyVipPromoAward(null, outcome, { ...paid, charge: { ...paid.charge, disputed: true } })).kind, null);
+});
+
+test('missing, partial, inflated and unknown receipts cannot acknowledge an invoice', async () => {
+  for (const malformed of [null, {}, { success: true, status: 'awarded', amount: 20 },
+    { success: true, status: 'awarded', amount: 20, diamonds: 1000 }]) {
+    await assert.rejects(apply('subscription_cycle', malformed), /not finished/);
+  }
+  for (const malformed of [null, {}, { success: true, status: 'qualified', chips_status: 'pending' },
+    { success: true, status: 'qualified', chips_status: 'granted', diamonds_status: 'granted', diamonds: 500, chips: 24 }]) {
+    await assert.rejects(apply('subscription_create', malformed), /not finished/);
+  }
+});
+
+test('explicit verification recovers only its already admitted owner and exact captured signup', async () => {
+  const paid = invoice('subscription_create');
+  const owner = outcome.userId;
+  let grants = 0;
+  const supabase = {
+    from(table) {
+      assert.equal(table, 'vip_subscriptions');
+      return { select() { return this; }, eq() { return this; }, maybeSingle() {
+        return { data: { user_id: owner, stripe_subscription_id: SUB,
+          stripe_customer_id: 'cus_exact', status: 'active', tier: 'monthly' } };
+      } };
+    },
+    async rpc(name, args) {
+      assert.equal(name, 'fn_sp_vip_signup_promo_award');
+      assert.equal(args.p_user_id, owner);
+      grants++;
+      return { data: { success: true, status: 'qualified', chips_status: 'granted',
+        diamonds_status: 'granted', chips: 25, diamonds: 500 } };
+    },
+  };
+  const stripe = {
+    subscriptions: { retrieve: async () => outcome.subscription },
+    invoices: { retrieve: async (_, params) => { assert.deepEqual(params.expand, ['charge']); return paid; } },
+  };
+  const recover = (changes) => recoverPaidVipInvoice({
+    supabase, stripe, userId: owner, subscriptionId: SUB, invoiceId: paid.id, ...changes,
+  });
+  for (const overrides of [{ userId: 'foreign' }, { invoiceId: 'in_other' }, { subscriptionId: 'sub_other' }]) {
+    assert.equal((await recover(overrides)).kind, null);
+  }
+  assert.equal((await recover()).kind, 'signup');
+  paid.charge.amount_refunded = 100;
+  assert.equal((await recover()).kind, null);
+  assert.equal(grants, 1);
+});
+
+test('refund and dispute handling correlates pinned charges and retries failed alerts', async () => {
+  const paid = invoice('subscription_create');
+  const stripe = { charges: { retrieve: async () => ({ id: 'ch_captured', invoice: paid }) } };
+  let count = 0;
+  for (const event of ['charge.refunded', 'charge.dispute.created', 'charge.dispute.funds_withdrawn', 'charge.dispute.closed']) {
+    assert.equal(await recordVipPromoReversal({ rpc: async (name, args) => {
+      assert.equal(name, 'fn_sp_vip_promo_payment_reversed');
+      assert.deepEqual(args, { p_stripe_invoice_id: paid.id, p_stripe_subscription_id: SUB, p_event: event, p_charge_id: 'ch_captured' });
+      count++;
+      return { data: true };
+    } }, stripe, 'ch_captured', event), true);
+  }
+  assert.equal(count, 4);
+  await assert.rejects(recordVipPromoReversal({ rpc: async () => ({ error: new Error('ledger unavailable') }) },
+    stripe, paid.charge, 'charge.refunded'), /ledger unavailable/);
 });

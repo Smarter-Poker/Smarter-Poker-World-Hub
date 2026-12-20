@@ -24,6 +24,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { paidCharge } from './helpers/vip-payment-fixtures.mjs';
 
 import { vipPromoAwardFor, applyVipPromoAward } from '../src/lib/store/vipPromoAwards.mjs';
 import { VIP_SIGNUP_PROMO, VIP_SIGNUP_PROMO_COPY } from '../src/lib/store/vipSignupPromo.mjs';
@@ -36,14 +37,16 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/
 const USER = '11111111-2222-4333-8444-555555555555';
 const SUB = 'sub_promo';
 const intro = (extra = {}) => ({
-  id: SUB,
+  id: SUB, customer: 'cus_exact', latest_invoice: 'in_promo1',
+  items: { data: [{ price: { unit_amount: 2000 } }] },
   status: 'active',
   metadata: { vip_tier: 'monthly', vip_intro_offer: VIP_INTRO_OFFER.metadataValue },
   ...extra,
 });
 const outcome = (extra = {}) => ({ projected: true, userId: USER, tier: 'monthly', status: 'active', subscription: intro(), ...extra });
 const invoice = (extra = {}) => ({
-  id: 'in_promo1',
+  id: 'in_promo1', customer: 'cus_exact', currency: 'usd', payment_intent: 'pi_exact',
+  charge: paidCharge(extra.id || 'in_promo1', extra.amount_paid ?? 100),
   subscription: SUB,
   billing_reason: 'subscription_create',
   status: 'paid',
@@ -77,14 +80,14 @@ test('the paid $1 first invoice earns the signup award', () => {
 });
 
 test('a paid monthly renewal earns the 20 promo chip award, once per invoice id', () => {
-  const award = vipPromoAwardFor(outcome(), invoice({ id: 'in_renew1', billing_reason: 'subscription_cycle', amount_paid: 2000 }));
+  const award = vipPromoAwardFor(outcome({ subscription: intro({ latest_invoice: 'in_renew1' }) }), invoice({ id: 'in_renew1', billing_reason: 'subscription_cycle', amount_paid: 2000 }));
   assert.equal(award.kind, 'renewal');
   assert.equal(award.rpc, 'fn_sp_vip_renewal_promo_award');
   assert.equal(award.args.p_stripe_invoice_id, 'in_renew1');
 });
 
 test('a paid yearly renewal earns the same 20 promo chips the store promises', async () => {
-  const award = vipPromoAwardFor(outcome({ tier: 'yearly' }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
+  const award = vipPromoAwardFor(outcome({ tier: 'yearly', subscription: intro({ items: { data: [{ price: { unit_amount: 20000 } }] } }) }), invoice({ billing_reason: 'subscription_cycle', amount_paid: 20000 }));
   assert.equal(award.rpc, 'fn_sp_vip_renewal_promo_award');
   assert.match(await read('pages/hub/diamond-store.js'), /20 Promo Chips Credited On Every Paid Monthly And Yearly Renewal/);
 });
@@ -108,18 +111,17 @@ test('nothing is earned by a failed, open, retrying, free or unprojected invoice
   for (const [o, i] of cases) assert.equal(vipPromoAwardFor(o, i), null, JSON.stringify(i));
 });
 
-test('a database error throws so Stripe retries; a missing award is logged, not thrown', async () => {
+test('database failures and missing award functions both require a retry', async () => {
   const db = (answer) => ({ rpc: async () => answer });
   await assert.rejects(
     applyVipPromoAward(db({ data: null, error: { code: '08006', message: 'connection lost' } }), outcome(), invoice(), () => {}),
     /failed/
   );
-  const missing = await applyVipPromoAward(
+  await assert.rejects(applyVipPromoAward(
     db({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }), outcome(), invoice(), () => {}
-  );
-  assert.equal(missing.status, 'not_installed');
+  ), /Could not find the function/);
   const refused = await applyVipPromoAward(
-    db({ data: { success: false, status: 'no_union_club' }, error: null }), outcome(), invoice({ billing_reason: 'subscription_cycle' }), () => {}
+    db({ data: { success: false, status: 'no_union_club', amount: 0, diamonds: 500 }, error: null }), outcome(), invoice({ billing_reason: 'subscription_cycle', amount_paid: 2000 }), () => {}
   );
   assert.equal(refused.status, 'no_union_club');
 });

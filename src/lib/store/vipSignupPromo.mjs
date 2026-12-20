@@ -22,12 +22,12 @@
  *     (pages/api/sms/verify-otp.js, Mint op signup:<uid>).
  *   - The paid $1 first month of VIP (a card subscription whose first invoice
  *     is paid): 500 promotional Diamonds once per account and the 25 signup
- *     chips for new players (public.fn_sp_vip_signup_promo_award, called by
+ *     chips for paid signups (public.fn_sp_vip_signup_promo_award, called by
  *     the Stripe webhook). The chips keep every existing signup-chip law:
- *     new players only, a verified phone, one award per account.
+ *     a verified phone and one award per account.
  *   - Every paid renewal invoice: 20 promo chips from the Midway Union, once
- *     per invoice (public.fn_sp_vip_renewal_promo_award), plus the existing
- *     500 Diamonds VIP monthly stipend (pages/api/cron/vip-stipend.js).
+ *     per invoice (public.fn_sp_vip_renewal_promo_award), plus 500 Diamonds on the
+ *     same invoice. The calendar stipend excludes these paid months.
  */
 
 export const VIP_SIGNUP_PROMO = Object.freeze({
@@ -49,6 +49,7 @@ export const VIP_SIGNUP_PROMO_COPY = Object.freeze({
   offerShort: '$1 VIP: 500 Diamonds + 25 Chips',
   offerIncludes: 'Includes 500 Diamonds, 25 Chips And Your First Month Of VIP',
   offerChipsNote: '25 Chips Available Once Per Account With Verified Phone.',
+  changeCard: 'A Saved Card Has Already Received The $1 Offer. No New Charge Was Made. Choose A Different Card At Checkout.',
   paymentLimit: 'One $1 Signup Per Account And Payment Method. If Your Payment Method Was Used Before, We Refund The $1 And Cancel The New Subscription.',
   reusedRefund: 'This Payment Method Already Received The $1 Offer. We Refunded The Full $1 And Canceled This Signup. No New VIP Month, Chips Or Diamonds Were Added. Use A Different Eligible Payment Method.',
   offerCta: 'Join VIP For $1',

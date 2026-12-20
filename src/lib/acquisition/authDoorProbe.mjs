@@ -36,9 +36,9 @@ export function evaluateAuthDoors({ env = process.env, attribution = null } = {}
   return {
     supabaseAuthConfigured,
     googleOneTapConfigured,
-    googleOAuthDoorWired: true,
-    facebookOAuthDoorWired: true,
-    magicLinkDoorWired: true,
+    googleOAuthDoorWired: supabaseAuthConfigured,
+    facebookOAuthDoorWired: supabaseAuthConfigured,
+    magicLinkDoorWired: supabaseAuthConfigured,
     callbackPath: '/auth/callback',
     oauthSharePct,
   };

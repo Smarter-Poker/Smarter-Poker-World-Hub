@@ -20,6 +20,7 @@ function isAuthorizedAdminProfile(profile) {
     return role === 'admin' || role === 'superadmin' || role === 'god';
 }
 import { createClient } from '../../../src/lib/supabaseServerClient';
+import { requireServiceRoleKey, sendServiceKeyMissing } from '../../../src/lib/server/serviceRoleKey';
 import { applyRateLimit, LIMITS } from '../../../src/lib/apiRateLimit';
 import { reportApiError } from '../../../src/lib/apiErrorHandler';
 import { authorizedAlert } from '../../../src/lib/operationalAlerts.mjs';
@@ -58,8 +59,8 @@ async function handler(req, res) {
 
         const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
         const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim();
-        const srKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-        if (!url || !anonKey || !srKey) {
+        const srKey = requireServiceRoleKey('api/admin/host-ticket-action');
+        if (!url || !anonKey) {
             return res.status(500).json({ error: 'Server misconfigured (missing Supabase env)' });
         }
 
@@ -131,7 +132,10 @@ async function handler(req, res) {
             .select('*')
             .eq('id', id)
             .maybeSingle();
-        if (loadErr || !row) {
+        if (loadErr) {
+            return res.status(500).json({ error: loadErr.message || 'Failed to load ticket queue entry.' });
+        }
+        if (!row) {
             return res.status(404).json({ error: 'Ticket queue entry not found.' });
         }
 
@@ -147,7 +151,9 @@ async function handler(req, res) {
             const patch = {
                 ticket_status: nextStatus,
                 updated_at: nowIso,
-                ...(action === 'mark_issued' ? { ticket_issued_at: nowIso, ticket_issued_by: actorId } : {}),
+                ...(action === 'mark_issued'
+                    ? { ticket_issued_at: nowIso, ticket_issued_by: actorId }
+                    : { ticket_issued_at: null, ticket_issued_by: null }),
                 ...(notes !== undefined ? { notes } : {}),
             };
             const { data: updated, error: updErr } = await adm
@@ -181,6 +187,22 @@ async function handler(req, res) {
             return res.status(422).json({ error: 'Player has neither an email address nor a verified phone number for reminder delivery.' });
         }
 
+        // Atomically claim reminder_sent_at BEFORE calling external email/SMS APIs
+        // so concurrent clicks or double-taps cannot send duplicate Twilio SMS.
+        const { data: claimedRow, error: claimErr } = await adm
+            .from('club_invite_ticket_queue')
+            .update({ reminder_sent_at: nowIso, updated_at: nowIso })
+            .eq('id', id)
+            .is('reminder_sent_at', null)
+            .select('*')
+            .maybeSingle();
+        if (claimErr) {
+            return res.status(500).json({ error: claimErr.message || 'Could not claim reminder delivery slot.' });
+        }
+        if (!claimedRow) {
+            return res.status(200).json({ ok: true, alreadySent: true, row });
+        }
+
         const playerName = row.username || prof?.username || row.display_name || 'Player';
         const lobbyUrl = `https://smarter.poker/hub/club-arena/invite/${encodeURIComponent(row.club_id)}?i=${encodeURIComponent(row.invite_code)}`;
         let emailSent = false;
@@ -201,7 +223,7 @@ async function handler(req, res) {
               <p style="margin:0 0 8px;color:#38bdf8;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Smarter.Poker · Kings Club</p>
               <h2 style="margin:0 0 12px;color:#ffffff;font-size:22px;">Your Tournament Ticket Is Ready, ${escapeHtml(playerName)}!</h2>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#d6e4f2;">Your host Dan (KingFish) has prepared your Kings Club tournament ticket. Jump straight into the Kings Club lobby to register before the next scheduled tournament starts.</p>
-              <p style="margin:0 0 18px;"><a href="${lobbyUrl}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
+              <p style="margin:0 0 18px;"><a href="${escapeHtml(lobbyUrl)}" style="display:inline-block;padding:13px 22px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:700;">Open Kings Club Lobby</a></p>
               <p style="margin:0;font-size:12px;color:#94a3b8;">Smarter.Poker is a free-to-play social poker platform. No real-money gambling.</p>
             </div>`;
             const eRes = await sendTransactionalEmail({
@@ -211,7 +233,7 @@ async function handler(req, res) {
                 text,
                 idempotencyKey: `kings-ticket-ready:${row.id}`,
             });
-            emailSent = Boolean(eRes && eRes.ok !== false);
+            emailSent = Boolean(eRes && eRes.ok === true);
         }
 
         if (verifiedPhone) {
@@ -223,6 +245,13 @@ async function handler(req, res) {
         }
 
         if (!emailSent && !smsSent) {
+            // Roll back the atomic claim so an operator can cleanly retry.
+            const { error: updErr } = await adm
+                .from('club_invite_ticket_queue')
+                .update({ reminder_sent_at: null, updated_at: new Date().toISOString() })
+                .eq('id', id)
+                .eq('reminder_sent_at', nowIso);
+            if (updErr) console.warn('[host-ticket-action] reminder claim rollback failed:', updErr.message);
             return res.status(502).json({
                 error: 'Reminder delivery failed on all available channels. Ticket was not stamped so you can retry.',
                 emailSent: false,
@@ -230,18 +259,9 @@ async function handler(req, res) {
             });
         }
 
-        const { data: updated, error: updErr } = await adm
-            .from('club_invite_ticket_queue')
-            .update({ reminder_sent_at: nowIso, updated_at: nowIso })
-            .eq('id', id)
-            .select('*')
-            .maybeSingle();
-        if (updErr) {
-            return res.status(500).json({ error: updErr.message || 'Reminder delivered but failed to record reminder_sent_at', emailSent, smsSent });
-        }
-
-        return res.status(200).json({ ok: true, emailSent, smsSent, row: updated || { ...row, reminder_sent_at: nowIso } });
+        return res.status(200).json({ ok: true, emailSent, smsSent, row: claimedRow });
     } catch (err) {
+        if (sendServiceKeyMissing(res, err)) return;
         try { reportApiError(err, req); } catch { /* non-blocking */ }
         if (!res.headersSent) return res.status(500).json({ error: 'Internal server error' });
     }

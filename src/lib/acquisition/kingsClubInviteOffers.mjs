@@ -115,10 +115,16 @@ export function buildKingsClubInviteSms({
   amount = KINGS_CLUB_BONUS_CHIPS,
   inviteUrl = KINGS_CLUB_INVITE_URL,
   clubName = 'KINGS CLUB',
+  clubCode = 25450,
 } = {}) {
   const prefix = name ? `${name}, ` : '';
-  return `Smarter.Poker: ${prefix}Dan (KingFish) invited you to join ${clubName} (#25450) with ${amount} FREE chips! Join here: ${inviteUrl}`;
+  const codePart = clubCode ? ` (#${clubCode})` : '';
+  return `Smarter.Poker: ${prefix}Dan (KingFish) invited you to join ${clubName}${codePart} with ${amount} FREE chips! Join here: ${inviteUrl}`;
 }
+
+const SYNTHETIC_DOMAIN_RE = /@([a-z0-9-]+\.)*(smarter\.poker|pepnationlab\.com|bekavactrading\.com)$/i;
+const EXAMPLE_DOMAIN_RE = /@example\.(com|org|net)$/i;
+const SYNTHETIC_UNAME_RE = /^(deleted-|crest_cert_|postdeploy|certpost|certmiss|reels_qa|trivia_canary|codex-|probe_|synthetic_)/i;
 
 function isInternalOrSyntheticEmail(email) {
   const lower = String(email || '').trim().toLowerCase();
@@ -127,12 +133,13 @@ function isInternalOrSyntheticEmail(email) {
     lower.endsWith('.invalid') ||
     lower.endsWith('.local') ||
     lower.endsWith('.test') ||
-    lower.endsWith('@smarter.poker') ||
-    lower.endsWith('@audit.smarter.poker') ||
     lower.endsWith('@hydra.bot') ||
-    lower.endsWith('@example.com') ||
+    lower.includes('@probe.') ||
     lower.endsWith('@mail.tm') ||
-    lower.startsWith('signup_probe')
+    lower.startsWith('signup_probe') ||
+    lower.startsWith('probe-') ||
+    SYNTHETIC_DOMAIN_RE.test(lower) ||
+    EXAMPLE_DOMAIN_RE.test(lower)
   );
 }
 
@@ -171,19 +178,22 @@ export async function runKingsClubInviteOffers(
     try {
       const minCreated = new Date(now - 168 * 3600 * 1000).toISOString();
       const maxCreated = new Date(now - 24 * 3600 * 1000).toISOString();
-      const { data: recentProfiles } = await sb
+      let profQuery = sb
         .from('profiles')
         .select('id, username, email, is_horse, referred_by, created_at')
         .eq('is_horse', false)
         .is('referred_by', null)
         .gte('created_at', minCreated)
-        .lte('created_at', maxCreated)
-        .limit(40);
+        .lte('created_at', maxCreated);
+      if (typeof profQuery?.order === 'function') {
+        profQuery = profQuery.order('created_at', { ascending: false });
+      }
+      const { data: recentProfiles } = await profQuery.limit(40);
 
       const candidates = (recentProfiles || []).filter((p) => {
         if (!p?.id || p.id === OWNER_USER_ID) return false;
-        const uname = String(p.username || '').toLowerCase();
-        if (uname.startsWith('postdeploy') || uname.startsWith('crest_cert_') || uname.startsWith('certpost')) return false;
+        const uname = String(p.username || '').trim().toLowerCase();
+        if (uname && SYNTHETIC_UNAME_RE.test(uname)) return false;
         if (p.email && isInternalOrSyntheticEmail(p.email)) return false;
         return true;
       });
@@ -362,7 +372,7 @@ export async function runKingsClubInviteOffers(
           });
           if (res?.ok) {
             summary.emails_sent += 1;
-            await sb
+            const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 email_sent_at: new Date(now).toISOString(),
@@ -370,16 +380,18 @@ export async function runKingsClubInviteOffers(
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
+            if (updErr) summary.errors.push(`email_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] emailed ${email}`);
           } else {
             summary.emails_failed += 1;
-            await sb
+            const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 email_error: String(res?.error || 'send_failed').slice(0, 240),
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
+            if (updErr) summary.errors.push(`email_err_update(${offer.user_id}): ${updErr.message}`);
           }
         } catch (err) {
           summary.emails_failed += 1;
@@ -391,6 +403,7 @@ export async function runKingsClubInviteOffers(
       offer.email_sent_at &&
       typeof sendEmail === 'function' &&
       !String(offer.note || '').includes(REMINDER_72H_TAG) &&
+      !String(offer.note || '').includes('[reminder_72h_failed]') &&
       now - new Date(offer.email_sent_at).getTime() >= REMINDER_72H_MS
     ) {
       const check = validateSignupEmail(email);
@@ -407,22 +420,42 @@ export async function runKingsClubInviteOffers(
           if (res?.ok) {
             summary.reminders_72h_sent += 1;
             const nextNote = `${String(offer.note || '').trim()} ${REMINDER_72H_TAG}`.trim();
-            await sb
+            const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 note: nextNote,
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
+            if (updErr) summary.errors.push(`rem72_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] sent 72h reminder to ${email}`);
+          } else {
+            const nextNote = `${String(offer.note || '').trim()} [reminder_72h_failed]`.trim();
+            const { error: updErr } = await sb
+              .from('club_invite_chip_offers')
+              .update({
+                note: nextNote,
+                email_error: String(res?.error || 'reminder_72h_failed').slice(0, 240),
+                updated_at: new Date(now).toISOString(),
+              })
+              .eq('id', offer.id);
+            if (updErr) summary.errors.push(`rem72_err_update(${offer.user_id}): ${updErr.message}`);
           }
         } catch (err) {
           summary.errors.push(`rem72(${offer.user_id}): ${err?.message || err}`);
         }
+      } else {
+        const nextNote = `${String(offer.note || '').trim()} ${REMINDER_72H_TAG}`.trim();
+        await sb
+          .from('club_invite_chip_offers')
+          .update({ note: nextNote, updated_at: new Date(now).toISOString() })
+          .eq('id', offer.id);
       }
     }
 
-    // 2c. SMS channel (only when a valid E.164 phone exists on file)
+    // 2c. SMS channel (only when a valid E.164 phone exists on file).
+    // Stamp sms_error='no_phone' when no phone exists so phone-less rows never
+    // permanently occupy the oldest-50 SQL queue window and starve newer offers.
     if (!offer.sms_sent_at && !offer.sms_error && typeof sendSms === 'function') {
       const phone = sendablePhone(prof.phone);
       if (phone) {
@@ -431,7 +464,7 @@ export async function runKingsClubInviteOffers(
           const res = await sendSms(body, { to: phone });
           if (res?.ok) {
             summary.sms_sent += 1;
-            await sb
+            const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 sms_sent_at: new Date(now).toISOString(),
@@ -439,21 +472,32 @@ export async function runKingsClubInviteOffers(
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
+            if (updErr) summary.errors.push(`sms_update(${offer.user_id}): ${updErr.message}`);
             log(`[kings-club-invite] texted ${phone}`);
           } else {
             summary.sms_failed += 1;
-            await sb
+            const { error: updErr } = await sb
               .from('club_invite_chip_offers')
               .update({
                 sms_error: String(res?.error || 'sms_failed').slice(0, 240),
                 updated_at: new Date(now).toISOString(),
               })
               .eq('id', offer.id);
+            if (updErr) summary.errors.push(`sms_err_update(${offer.user_id}): ${updErr.message}`);
           }
         } catch (err) {
           summary.sms_failed += 1;
           summary.errors.push(`sms(${offer.user_id}): ${err?.message || err}`);
         }
+      } else {
+        const { error: updErr } = await sb
+          .from('club_invite_chip_offers')
+          .update({
+            sms_error: 'no_phone',
+            updated_at: new Date(now).toISOString(),
+          })
+          .eq('id', offer.id);
+        if (updErr) summary.errors.push(`sms_nophone_update(${offer.user_id}): ${updErr.message}`);
       }
     }
   }

@@ -66,7 +66,10 @@ export function isRealHumanSignup(user, profile = null) {
       email.includes('@example.') ||
       email.includes('postdeploy') ||
       email.includes('crest_cert') ||
-      email.includes('probe')
+      email.startsWith('probe-') ||
+      email.startsWith('probe_') ||
+      email.startsWith('signup_probe') ||
+      email.includes('@probe.')
     ) {
       return false;
     }
@@ -104,7 +107,6 @@ function isOwnerInvitedSignup(user, { profile = null, ownerInvited = false } = {
     const appCode = String(appRef.code || '').trim().toUpperCase();
     if (appPlayerNum === OWNER_PLAYER_NUMBER) return true;
     if (appCode === OWNER_CLUB_INVITE_CODE) return true;
-    if (appRef.kind === 'club' && appCode.length > 0) return true;
   }
   return false;
 }
@@ -164,14 +166,12 @@ export function buildOwnerAlertSummary(user, profile = null, { inClub = false } 
 
 async function hydrateAuthUser(supabase, user) {
   if (!supabase || !user?.id) return user;
-  const hasUserMeta = Boolean(
-    (user.user_metadata && typeof user.user_metadata === 'object') ||
-    (user.raw_user_meta_data && typeof user.raw_user_meta_data === 'object')
-  );
-  const hasAppMeta = Boolean(
-    (user.app_metadata && typeof user.app_metadata === 'object') ||
-    (user.raw_app_meta_data && typeof user.raw_app_meta_data === 'object')
-  );
+  const userMeta = user.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : null;
+  const rawUserMeta = user.raw_user_meta_data && typeof user.raw_user_meta_data === 'object' ? user.raw_user_meta_data : null;
+  const appMeta = user.app_metadata && typeof user.app_metadata === 'object' ? user.app_metadata : null;
+  const rawAppMeta = user.raw_app_meta_data && typeof user.raw_app_meta_data === 'object' ? user.raw_app_meta_data : null;
+  const hasUserMeta = Boolean((userMeta && Object.keys(userMeta).length > 0) || (rawUserMeta && Object.keys(rawUserMeta).length > 0));
+  const hasAppMeta = Boolean((appMeta && Object.keys(appMeta).length > 0) || (rawAppMeta && Object.keys(rawAppMeta).length > 0));
   if (hasUserMeta && hasAppMeta) return user;
   try {
     const getUserById = supabase?.auth?.admin?.getUserById;
@@ -282,15 +282,18 @@ export async function notifyOwnerOfIndependentSignup(
   const summary = buildOwnerAlertSummary(resolvedUser, profile, { inClub: Boolean(resolvedInClub) });
   const sentAt = new Date().toISOString();
 
-  // Stamp idempotency marker first (best effort) so concurrent paths never double-alert
+  // Stamp idempotency marker first (best effort) so concurrent paths never double-alert;
+  // rolled back below if every delivery channel fails.
+  let stampedMeta = false;
   try {
     if (supabase?.auth?.admin?.updateUserById) {
-      await supabase.auth.admin.updateUserById(resolvedUser.id, {
+      const stampRes = await supabase.auth.admin.updateUserById(resolvedUser.id, {
         user_metadata: {
           ...meta,
           owner_organic_alert_sent_at: sentAt,
         },
       });
+      if (!stampRes?.error) stampedMeta = true;
     }
   } catch {
     /* non-blocking */
@@ -361,6 +364,7 @@ export async function notifyOwnerOfIndependentSignup(
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
+          'Idempotency-Key': alertTag,
         },
         body: JSON.stringify({
           from: fromAddr,
@@ -377,5 +381,19 @@ export async function notifyOwnerOfIndependentSignup(
     /* non-blocking */
   }
 
-  return { alerted: inAppPushOk || pushSent || emailOk, inAppPushOk, pushSent, emailOk, summary };
+  const alerted = inAppPushOk || pushSent || emailOk;
+  if (!alerted && stampedMeta && supabase?.auth?.admin?.updateUserById) {
+    try {
+      await supabase.auth.admin.updateUserById(resolvedUser.id, {
+        user_metadata: {
+          ...meta,
+          owner_organic_alert_sent_at: null,
+        },
+      });
+    } catch {
+      /* non-blocking rollback */
+    }
+  }
+
+  return { alerted, inAppPushOk, pushSent, emailOk, summary };
 }

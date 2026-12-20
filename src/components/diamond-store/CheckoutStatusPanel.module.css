@@ -123,6 +123,7 @@
 }
 
 .receipt dd {
+  overflow-wrap: anywhere;
   margin: 2px 0 0;
   color: var(--seal);
   font:

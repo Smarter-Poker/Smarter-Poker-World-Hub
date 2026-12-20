@@ -26,6 +26,13 @@ export default function FullScreenPageOverlay({ isOpen, onClose, url, title, onN
     const isNative = !!children;
     const [loaded, setLoaded] = useState(false);
     const iframeRef = useRef(null);
+
+    // Reset loading shimmer whenever an already-open framed overlay switches URL.
+    useEffect(() => {
+        if (isOpen && !isNative) {
+            setLoaded(false);
+        }
+    }, [isOpen, isNative, url]);
     const closeButtonRef = useRef(null);
     const panelRef = useRef(null);
     const previousFocusRef = useRef(null);

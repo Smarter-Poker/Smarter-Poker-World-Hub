@@ -135,9 +135,11 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     const [nextCursor, setNextCursor] = useState(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
     const [user, setUser] = useState(null);
     const hasCacheRef = useRef(false);
     const [deletingIds, setDeletingIds] = useState(new Set());
+    const busyNotifIdsRef = useRef(new Set());
     const deleteTimersRef = useRef(new Map());
     const processingReadIds = useRef(new Set());
     const failedReadIds = useRef(new Set());
@@ -376,6 +378,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             if (!res.ok) {
                 console.warn('[Notifications] feed API returned', res.status);
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
+                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
                 return;
             }
@@ -383,6 +386,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             const feedData = await res.json();
             if (!feedData.success) {
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
+                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
                 return;
             }
@@ -393,6 +397,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             const totalUnread = feedData.totalUnread ?? enriched.filter(n => !n.read).length;
 
             if (current()) {
+                if (typeof setLoadError === 'function') setLoadError(null);
                 notificationsRef.current = enriched;
                 setNotifications(enriched);
                 paginationRef.current.cursor = feedData.nextCursor || null;
@@ -414,6 +419,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             if (err?.name !== 'AbortError') {
                 console.warn('[Notifications] fetch failed:', err);
                 if (append && current()) toast.error('More Notifications Could Not Be Loaded. Please Try Again.');
+                if (!append && current() && typeof setLoadError === 'function') setLoadError('Could Not Load Notifications. Please Try Again.');
                 if (current()) setLoading(false);
             }
         } finally {
@@ -427,6 +433,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
     // ── Delete notification ──────────────────────────────────────
     const handleDelete = useCallback(async (notifId, e) => {
         if (e) { e.stopPropagation(); e.preventDefault(); }
+        if (!notifId || busyNotifIdsRef.current.has(notifId)) return;
+        busyNotifIdsRef.current.add(notifId);
         const actor = getAuthUser()?.id || user?.id;
         // [Audit#5] Synthetic poker-prefixed rows live in shared page_notifications and
         // cannot be deleted per user — mark them read instead of dropping them ephemerally.
@@ -459,6 +467,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             } catch (err) {
                 console.warn('[Delete Notif] Could not dismiss page notification:', err?.message || err);
                 if (mounted.current) toast.error('Notification Could Not Be Dismissed. Please Try Again.');
+            } finally {
+                busyNotifIdsRef.current.delete(notifId);
             }
             return;
         }
@@ -558,6 +568,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             if (wasUnread) {
                 broadcastSync('smarter_poker_notif_sync', { action: 'refresh_notifications', tabId: BROADCAST_TAB_ID, userId: actor });
             }
+        } finally {
+            busyNotifIdsRef.current.delete(notifId);
         }
     }, [fetchNotifications, publishCount, refreshNotifications, setLiveNotificationCount, user?.id]);
 
@@ -821,6 +833,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
 
     const handleAcceptFriendRequest = async (notification, e) => {
         e.stopPropagation(); // Prevent navigation
+        if (!notification?.id || busyNotifIdsRef.current.has(notification.id)) return;
 
         // Get sender_id from notification data (stored by the trigger)
         const requesterId = notification.data?.sender_id || notification.data?.actor_id || notification.actor_id;
@@ -832,6 +845,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             return;
         }
 
+        busyNotifIdsRef.current.add(notification.id);
         try {
             // Use friendship_id directly if available, otherwise find it
             let requestId = friendshipId;
@@ -891,11 +905,14 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } catch (err) {
             console.warn('Error accepting friend request:', err);
             toast.error('Failed to accept friend request. Try again.');
+        } finally {
+            busyNotifIdsRef.current.delete(notification.id);
         }
     };
 
     const handleDeclineFriendRequest = async (notification, e) => {
         e.stopPropagation(); // Prevent navigation
+        if (!notification?.id || busyNotifIdsRef.current.has(notification.id)) return;
 
         // Get sender_id from notification data (stored by the trigger)
         const requesterId = notification.data?.sender_id || notification.data?.actor_id || notification.actor_id;
@@ -907,6 +924,7 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
             return;
         }
 
+        busyNotifIdsRef.current.add(notification.id);
         try {
             const deleteQuery = friendshipId
                 ? supabase.from('friendships').delete().eq('id', friendshipId)
@@ -948,6 +966,8 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
         } catch (err) {
             console.warn('Error declining friend request:', err);
             toast.error('Failed to decline request. Try again.');
+        } finally {
+            busyNotifIdsRef.current.delete(notification.id);
         }
     };
 
@@ -1148,13 +1168,77 @@ export default function HubNotificationsFeed({ embedded = false, onNotifCleared 
                     className="notifications-list"
                     style={{ maxWidth: 680, margin: '0 auto' }}
                 >
+                    {loadError && (
+                        <div
+                            role="alert"
+                            style={{
+                                margin: '12px 16px',
+                                padding: '12px 14px',
+                                background: '#FFF1F2',
+                                border: '1px solid #FECDD3',
+                                borderRadius: 10,
+                                color: '#9F1239',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                fontSize: 13,
+                                fontWeight: 600,
+                            }}
+                        >
+                            <span>{loadError}</span>
+                            <button
+                                type="button"
+                                onClick={() => { setLoadError(null); setLoading(true); fetchNotifications(); }}
+                                style={{
+                                    background: '#9F1239',
+                                    color: '#FFFFFF',
+                                    border: 'none',
+                                    borderRadius: 8,
+                                    padding: '6px 12px',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Retry
+                            </button>
+                        </div>
+                    )}
                     {notifications.length === 0 ? (
                         <div style={{ padding: 40, textAlign: 'center' }}>
                             <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
                                 <Bell size={48} color={C.textSec} />
                             </div>
-                            <h3 style={{ color: C.text, marginTop: 8 }}>No Notifications Yet</h3>
-                            <p style={{ color: C.textSec }}>When Someone Likes, Comments, Or Tags You, You'll See It Here.</p>
+                            <h3 style={{ color: C.text, marginTop: 8 }}>{loadError ? 'Notifications Unavailable' : 'No Notifications Yet'}</h3>
+                            <p style={{ color: C.textSec }}>{loadError ? 'We Could Not Reach Your Notifications Right Now. Tap Retry Above To Try Again.' : "When Someone Likes, Comments, Or Tags You, You'll See It Here."}</p>
+                        </div>
+                    ) : visibleNotificationGroups.length === 0 ? (
+                        <div style={{ padding: 40, textAlign: 'center' }}>
+                            <div style={{ fontSize: 48, display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+                                <BellOff size={44} color={C.textSec} />
+                            </div>
+                            <h3 style={{ color: C.text, marginTop: 8 }}>All Current Notifications Are Turned Off</h3>
+                            <p style={{ color: C.textSec }}>You Turned Off The Notification Types Matching Your Current Feed.</p>
+                            {listTurnedOffNotificationTargets(mutedTypeKeys).length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowMutedManager(true)}
+                                    style={{
+                                        marginTop: 8,
+                                        background: C.blue,
+                                        color: '#FFFFFF',
+                                        border: 'none',
+                                        borderRadius: 8,
+                                        padding: '8px 16px',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Manage Turned Off Types
+                                </button>
+                            )}
                         </div>
                     ) : (
                         visibleNotificationGroups.map(group => (

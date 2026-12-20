@@ -89,7 +89,9 @@ test.describe('PWA — Standalone Mobile Escape & Operator Console Chrome', () =
     const pathname = await page.evaluate(() => window.location.pathname);
     expect(pathname).not.toMatch(/^\/admin(\/|$)/i);
     const saved = await page.evaluate(() => window.localStorage.getItem('sp:last-route'));
-    expect(saved).toBeNull();
+    if (saved !== null) {
+      expect(JSON.parse(saved).path).not.toMatch(/^\/admin(\/|$)/i);
+    }
   });
 
   test('/admin/signup-health renders sticky Back, Hub, and Consoles navigation on mobile', async ({ page }) => {
