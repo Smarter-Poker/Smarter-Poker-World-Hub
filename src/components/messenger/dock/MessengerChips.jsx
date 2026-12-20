@@ -167,7 +167,7 @@ function Transfer({ db, viewer, recipient, alias, claim, close }) {
                         </select>
                     </label>}
                     {claim && wallet === 'promo_wallet' && <span style={{ fontSize: 13, color: '#c2d4e8' }}>
-                        Promo chips can only return to a promo wallet.
+                        Promo Chips Can Only Return To A Promo Wallet.
                     </span>}
                     <label>Amount
                         <input style={field} inputMode="decimal" autoComplete="off" value={amount}
