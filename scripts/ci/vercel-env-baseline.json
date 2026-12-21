@@ -153,6 +153,12 @@
       "updatedAt": "2026-02-11T23:08:21.285Z"
     },
     {
+      "key": "NEXT_PUBLIC_GOOGLE_CLIENT_ID",
+      "target": "preview,production",
+      "type": "encrypted",
+      "updatedAt": "2026-12-21T15:00:03.471Z"
+    },
+    {
       "key": "NEXT_PUBLIC_GOOGLE_MAPS_KEY",
       "target": "preview",
       "type": "encrypted",
