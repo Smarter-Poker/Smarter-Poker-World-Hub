@@ -286,7 +286,7 @@ export default function ClubCommanderBlindStructuresPage() {
             </table>
           </div>
           <p style={{ marginTop: 14, marginBottom: 0, fontSize: 12.5, color: '#94a3b8' }}>
-            Powered By Club Commander By Smarter.Poker (https://smarter.poker/club-commander)
+            Powered By Club Commander By Smarter.Poker
           </p>
         </section>
       </main>
